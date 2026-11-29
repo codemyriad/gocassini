@@ -177,6 +177,7 @@ func listMeetingFromRaw(raw json.RawMessage) (mcpserver.ListMeeting, bool) {
 		ID               string `json:"id"`
 		Title            string `json:"title"`
 		DateLabel        string `json:"dateLabel"`
+		RecordedAtUTC    string `json:"recordedAtUtc"`
 		AudioPath        string `json:"audioPath"`
 		RoomID           string `json:"roomId"`
 		RoomName         string `json:"roomName"`
@@ -192,6 +193,7 @@ func listMeetingFromRaw(raw json.RawMessage) (mcpserver.ListMeeting, bool) {
 		ID:              strings.TrimSpace(entry.ID),
 		Title:           entry.Title,
 		DateLabel:       strings.TrimSpace(entry.DateLabel),
+		RecordedAtUTC:   strings.TrimSpace(entry.RecordedAtUTC),
 		RoomID:          strings.TrimSpace(entry.RoomID),
 		RoomName:        strings.TrimSpace(entry.RoomName),
 		RoomDisplayName: strings.TrimSpace(entry.RoomDisplayName),

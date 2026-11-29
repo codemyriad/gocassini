@@ -82,9 +82,13 @@ type ListResult struct {
 type ListMeeting struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
-	// DateLabel is a wall clock with no zone, the value from and to compare
-	// against. Empty when the archive could not date the meeting.
-	DateLabel       string `json:"dateLabel,omitempty"`
+	// DateLabel is the archive's zone-less wall-clock label, empty when it
+	// could not date the meeting.
+	DateLabel string `json:"dateLabel,omitempty"`
+	// RecordedAtUTC is when the meeting started (RFC 3339 UTC), the instant
+	// from and to compare against. Absent when unknown; DateLabel is then the
+	// only, zone-less, date.
+	RecordedAtUTC   string `json:"recordedAtUtc,omitempty"`
 	RoomID          string `json:"roomId,omitempty"`
 	RoomName        string `json:"roomName,omitempty"`
 	RoomDisplayName string `json:"roomDisplayName,omitempty"`

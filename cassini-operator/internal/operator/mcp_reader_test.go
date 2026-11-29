@@ -217,6 +217,15 @@ func TestMCPListPages(t *testing.T) {
 	}
 }
 
+// A list entry keeps the meeting's instant beside its wall-clock label, as
+// search and context do: from and to compare against it.
+func TestMCPListEntryKeepsTheInstant(t *testing.T) {
+	m, ok := listMeetingFromRaw(json.RawMessage(`{"id":"a","dateLabel":"2026-11-09 12:31","recordedAtUtc":"2026-11-09T11:31:48Z","audioPath":"./meetings/A.opus"}`))
+	if !ok || m.RecordedAtUTC != "2026-11-09T11:31:48Z" || m.DateLabel != "2026-11-09 12:31" || !m.Fetchable {
+		t.Fatalf("entry = %+v", m)
+	}
+}
+
 // rooms is the CLI's grouping of the caller's own list.
 func TestMCPRoomsGroupsTheCallersMeetings(t *testing.T) {
 	upstream := mcpUpstream(t, map[string][]string{"alice": {"JOB1.opus", "JOB2.opus", "JOB3.opus", "JOB4.opus"}, "bob": {"JOB2.opus"}})
