@@ -4762,6 +4762,18 @@ export type NamespaceAppTranslation = {
 			 */
 			audience_moderators_starter: string
 			/**
+			 * A​l​w​a​y​s​ ​i​n​c​l​u​d​e​ ​t​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​s​t​a​r​t​e​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g
+			 */
+			starter_label: string
+			/**
+			 * O​n​ ​b​y​ ​d​e​f​a​u​l​t​.​ ​T​u​r​n​ ​i​t​ ​o​f​f​ ​s​o​ ​t​h​a​t​ ​s​o​m​e​o​n​e​ ​w​h​o​ ​s​t​a​r​t​s​ ​a​ ​r​e​c​o​r​d​i​n​g​,​ ​o​r​ ​o​w​n​s​ ​a​ ​r​o​o​m​ ​t​h​a​t​ ​r​e​c​o​r​d​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​,​ ​r​e​c​e​i​v​e​s​ ​i​t​ ​o​n​l​y​ ​i​f​ ​t​h​e​y​ ​a​r​e​ ​i​n​ ​t​h​e​ ​a​u​d​i​e​n​c​e​ ​c​h​o​s​e​n​ ​a​b​o​v​e​.
+			 */
+			starter_description: string
+			/**
+			 * T​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​s​t​a​r​t​e​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​r​e​c​e​i​v​e​s​ ​i​t​ ​o​n​l​y​ ​i​f​ ​t​h​e​y​ ​a​r​e​ ​i​n​ ​t​h​i​s​ ​a​u​d​i​e​n​c​e​,​ ​o​r​ ​i​f​ ​n​o​b​o​d​y​ ​e​l​s​e​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​i​t​.
+			 */
+			starter_left_out: string
+			/**
 			 * I​n​ ​a​ ​o​n​e​-​t​o​-​o​n​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​,​ ​b​o​t​h​ ​p​e​o​p​l​e​ ​r​e​c​e​i​v​e​ ​i​t​.
 			 */
 			audience_moderators_one_to_one: string
@@ -13438,6 +13450,18 @@ export type TranslationFunctions = {
 				 * The person who started the recording always receives it.
 				 */
 				audience_moderators_starter: () => LocalizedString
+				/**
+				 * Always include the person who started the recording
+				 */
+				starter_label: () => LocalizedString
+				/**
+				 * On by default. Turn it off so that someone who starts a recording, or owns a room that records automatically, receives it only if they are in the audience chosen above.
+				 */
+				starter_description: () => LocalizedString
+				/**
+				 * The person who started the recording receives it only if they are in this audience, or if nobody else can receive it.
+				 */
+				starter_left_out: () => LocalizedString
 				/**
 				 * In a one-to-one conversation, both people receive it.
 				 */

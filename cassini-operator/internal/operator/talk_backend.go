@@ -143,7 +143,11 @@ type talkRoomState struct {
 	TitleParticipants []talkTitleParticipant
 	Status            int
 	StartActor        *talkActorData
-	StopActor         *talkActorData
+	// ShareWithStarter is the starter option as it was when recording
+	// started (#505). Nil is a recording from before the option: the starter
+	// always receives it.
+	ShareWithStarter *bool
+	StopActor        *talkActorData
 }
 
 func (rt *Runtime) talkWelcomeHandler(w http.ResponseWriter, r *http.Request) {
@@ -267,6 +271,9 @@ func (rt *Runtime) handleTalkStart(w http.ResponseWriter, r *http.Request, auth 
 		Owner:      strings.TrimSpace(payload.Start.Owner),
 		Status:     payload.Start.Status,
 		StartActor: payload.Start.Actor,
+		// Frozen now, like the audience: a settings change made while the
+		// call is recorded does not change who receives it.
+		ShareWithStarter: boolPtr(rt.currentSettings().SharesWithStarter()),
 	}
 	// Claim the room key in the same critical section as the duplicate check
 	// so concurrent duplicate starts cannot both pass the lookup (D-364).
@@ -692,6 +699,7 @@ type talkJobBinding struct {
 	TitleParticipants []talkTitleParticipant `json:"title_participants,omitempty"`
 	Status            int                    `json:"status,omitempty"`
 	StartActor        *talkActorData         `json:"start_actor,omitempty"`
+	ShareWithStarter  *bool                  `json:"share_with_starter,omitempty"`
 }
 
 func encodeTalkBinding(state *talkRoomState) (string, error) {
@@ -705,6 +713,7 @@ func encodeTalkBinding(state *talkRoomState) (string, error) {
 		TitleParticipants: state.TitleParticipants,
 		Status:            state.Status,
 		StartActor:        state.StartActor,
+		ShareWithStarter:  state.ShareWithStarter,
 	})
 	if err != nil {
 		return "", fmt.Errorf("encode talk binding: %w", err)
@@ -730,6 +739,7 @@ func decodeTalkBinding(raw string) (talkRoomState, error) {
 		TitleParticipants: binding.TitleParticipants,
 		Status:            binding.Status,
 		StartActor:        binding.StartActor,
+		ShareWithStarter:  binding.ShareWithStarter,
 	}, nil
 }
 
