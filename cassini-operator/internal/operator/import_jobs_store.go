@@ -129,6 +129,12 @@ type ImportJob struct {
 	// operator writes from fixed wording (importFailureCode).
 	ErrorCode string         `json:"errorCode,omitempty"`
 	Sharing   importAudience `json:"sharing"`
+	// Kind is importKindMeeting (a portable Cassini file) or importKindAudio
+	// (a recording Cassini builds into a meeting, #505). For audio, the title
+	// and start the person entered; the start is RFC 3339 UTC, or empty.
+	Kind               string `json:"kind"`
+	AudioTitle         string `json:"audioTitle,omitempty"`
+	AudioRecordedAtUTC string `json:"audioRecordedAtUtc,omitempty"`
 	// Provenance read from the file at validation.
 	ContentID              string `json:"contentId,omitempty"`
 	SourceRoomID           string `json:"sourceRoomId,omitempty"`
@@ -150,14 +156,21 @@ type ImportJob struct {
 // database field that could disagree with the source path.
 func (j ImportJob) isCLI() bool { return strings.HasPrefix(j.StagedPath, "local:") }
 
-const importJobColumns = `id,batch_id,created_by,source_name,staged_path,format,state,phase,error,audience_json,content_id,source_room_id,meeting_created_at_utc,meeting_recorded_at_local,delivered_name,file_id,imported_at,created_at,updated_at,expected_bytes,staging_state,cleared_at`
+// The kinds of import (ImportJob.Kind).
+const (
+	importKindMeeting = "meeting"
+	importKindAudio   = "audio"
+)
+
+const importJobColumns = `id,batch_id,created_by,source_name,staged_path,format,state,phase,error,audience_json,content_id,source_room_id,meeting_created_at_utc,meeting_recorded_at_local,delivered_name,file_id,imported_at,created_at,updated_at,expected_bytes,staging_state,cleared_at,kind,audio_title,audio_recorded_at_utc`
 
 func scanImportJob(scan func(dest ...any) error) (ImportJob, error) {
 	var j ImportJob
 	var audience string
 	err := scan(&j.ID, &j.BatchID, &j.CreatedBy, &j.SourceName, &j.StagedPath, &j.Format, &j.State, &j.Phase, &j.Error, &audience,
 		&j.ContentID, &j.SourceRoomID, &j.MeetingCreatedAtUTC, &j.MeetingRecordedAtLocal,
-		&j.DeliveredName, &j.FileID, &j.ImportedAt, &j.CreatedAt, &j.UpdatedAt, &j.ExpectedBytes, &j.StagingState, &j.ClearedAt)
+		&j.DeliveredName, &j.FileID, &j.ImportedAt, &j.CreatedAt, &j.UpdatedAt, &j.ExpectedBytes, &j.StagingState, &j.ClearedAt,
+		&j.Kind, &j.AudioTitle, &j.AudioRecordedAtUTC)
 	if err != nil {
 		return ImportJob{}, err
 	}
@@ -199,10 +212,17 @@ func (s *Store) CreateImportJobs(ctx context.Context, jobs []ImportJob) error {
 		if err != nil {
 			return err
 		}
+		kind := j.Kind
+		if kind == "" {
+			kind = importKindMeeting
+		}
+		if kind != importKindMeeting && kind != importKindAudio {
+			return fmt.Errorf("invalid import kind %q", kind)
+		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO import_jobs(id,batch_id,created_by,source_name,staged_path,state,audience_json,created_at,updated_at,expected_bytes,staging_state)
-			 VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-			j.ID, j.BatchID, j.CreatedBy, j.SourceName, j.StagedPath, state, string(audience), now, now, j.ExpectedBytes, j.StagingState); err != nil {
+			`INSERT INTO import_jobs(id,batch_id,created_by,source_name,staged_path,state,audience_json,created_at,updated_at,expected_bytes,staging_state,kind,audio_title,audio_recorded_at_utc)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			j.ID, j.BatchID, j.CreatedBy, j.SourceName, j.StagedPath, state, string(audience), now, now, j.ExpectedBytes, j.StagingState, kind, j.AudioTitle, j.AudioRecordedAtUTC); err != nil {
 			return err
 		}
 	}

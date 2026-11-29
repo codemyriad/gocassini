@@ -20,6 +20,10 @@ import (
 type portablePackOptions struct {
 	Title        string
 	CreatedAtUTC string
+	// RecordedAtUTC, when set, is when the meeting started, given by whoever
+	// built it (an uploaded recording's date). It overrides what the build
+	// worked out, and must be RFC 3339 UTC.
+	RecordedAtUTC string
 	// RoomToken and RoomName name the conversation this meeting was recorded in
 	// (D-622). Unlike Title they have no fallback chain: a room is either known
 	// or it is not, and guessing one from a file name would invent an identity.
@@ -529,6 +533,12 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 	// The build validated this; a bundle edited by hand is refused rather
 	// than sealed with a value no reader can trust.
 	recordedAtUTC := strings.TrimSpace(source.Artifact.Source.RecordedAtUTC)
+	if given := strings.TrimSpace(opts.RecordedAtUTC); given != "" {
+		if !portable.ValidRecordedAtUTC(given) {
+			return portable.Manifest{}, fmt.Errorf("recorded-at %q is not RFC 3339 UTC", given)
+		}
+		recordedAtUTC = given
+	}
 	if recordedAtUTC != "" && !portable.ValidRecordedAtUTC(recordedAtUTC) {
 		return portable.Manifest{}, fmt.Errorf("meeting bundle source.recordedAtUtc %q is not RFC 3339 UTC", recordedAtUTC)
 	}

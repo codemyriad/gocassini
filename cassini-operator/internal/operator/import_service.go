@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"cassini-operator/internal/operator/appapi"
 
@@ -137,6 +139,12 @@ var (
 // publish copy, upload) at a slow 1 MiB/s. A 4 GiB file gets about 3h50m.
 // A variable so tests can shorten it.
 var importTimeLimit = func(job ImportJob) time.Duration {
+	if job.Kind == importKindAudio {
+		// An upload also waits for recordings and is transcribed, which
+		// takes hours on a CPU for a long recording; its build has its own
+		// bound by the recording's length (#505).
+		return importAudioTimeLimit
+	}
 	const base = 30 * time.Minute
 	const bytesPerSecond = 1 << 20
 	const passes = 3
@@ -146,6 +154,9 @@ var importTimeLimit = func(job ImportJob) time.Duration {
 	}
 	return base + time.Duration(passes*size/bytesPerSecond)*time.Second
 }
+
+// importAudioTimeLimit bounds an audio upload from its claim to its delivery.
+const importAudioTimeLimit = 48 * time.Hour
 
 // Claims that cannot be written back off from importClaimRetryMin, doubling
 // to importClaimRetryMax, so a broken database is not retried every second.
@@ -227,13 +238,25 @@ func measureImportDiskHeld(dir string) (int64, error) {
 // check that Nextcloud holds what was uploaded hashes the read-back as it
 // arrives (davHashFile). A size it was not told is taken as the largest
 // allowed.
+//
+// An audio upload instead keeps the upload until it is converted, then the
+// build's input (lossless mono, about 1.5 GB for the longest recording
+// allowed), the build's own working files and the meeting it writes: the
+// upload plus importAudioWorkBytes covers them.
 func importDiskNeed(job ImportJob) int64 {
 	size := job.ExpectedBytes
 	if size <= 0 || size > maxImportUploadBytes {
 		size = maxImportUploadBytes
 	}
+	if job.Kind == importKindAudio {
+		return size + importAudioWorkBytes
+	}
 	return 2 * size
 }
+
+// importAudioWorkBytes is the work space an audio upload's build may use
+// beyond the upload itself.
+const importAudioWorkBytes = int64(4) << 30
 
 // importDiskVerdict is whether an import's disk need fits right now.
 type importDiskVerdict int
@@ -612,7 +635,52 @@ type importCreateRequest struct {
 		SourceName    string            `json:"sourceName"`
 		Share         bool              `json:"share"`
 		Audience      []importPrincipal `json:"audience"`
+		// Kind is "meeting" (the default) or "audio" (#505). An audio upload
+		// also carries the title and start the person entered; the start is
+		// RFC 3339 UTC and may be left out.
+		Kind       string `json:"kind"`
+		Title      string `json:"title"`
+		RecordedAt string `json:"recordedAt"`
 	} `json:"files"`
+}
+
+// audioUploadFields checks what an audio upload says about its meeting: a
+// title (required, as the meeting is named by it) and, optionally, when it
+// started. A portable meeting carries both in its file and may send neither.
+func audioUploadFields(kind, title, recordedAt string) (string, string, string, error) {
+	kind = strings.TrimSpace(kind)
+	if kind == "" {
+		kind = importKindMeeting
+	}
+	title, recordedAt = strings.TrimSpace(title), strings.TrimSpace(recordedAt)
+	switch kind {
+	case importKindMeeting:
+		if title != "" || recordedAt != "" {
+			return "", "", "", fmt.Errorf("a title and start are given only for an audio upload")
+		}
+		return kind, "", "", nil
+	case importKindAudio:
+	default:
+		return "", "", "", fmt.Errorf("unknown import kind %q", kind)
+	}
+	if title == "" {
+		return "", "", "", fmt.Errorf("an audio upload needs a title")
+	}
+	if len(title) > maxAudioTitleBytes || !utf8.ValidString(title) || strings.IndexFunc(title, unicode.IsControl) >= 0 {
+		return "", "", "", fmt.Errorf("the title must be plain text of at most %d bytes", maxAudioTitleBytes)
+	}
+	if recordedAt != "" {
+		at, err := time.Parse(time.RFC3339, recordedAt)
+		if err != nil || !strings.HasSuffix(recordedAt, "Z") {
+			return "", "", "", fmt.Errorf("the start must be RFC 3339 UTC, such as 2026-03-11T09:30:00Z")
+		}
+		// A day of slack for clocks; a meeting from next week is a typo.
+		if at.After(time.Now().Add(24 * time.Hour)) {
+			return "", "", "", fmt.Errorf("the start is in the future")
+		}
+		recordedAt = at.UTC().Format(time.RFC3339)
+	}
+	return kind, title, recordedAt, nil
 }
 
 func (s *importService) create(w http.ResponseWriter, r *http.Request, caller string) {
@@ -644,8 +712,14 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 			writeJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if !request.Prepare && (file.Share || len(file.Audience) > 0 || file.ExpectedBytes != 0 || strings.TrimSpace(file.SourceName) != "") {
-			writeJSONError(w, http.StatusBadRequest, "sharing is decided when the upload is registered; a submit names only staged paths")
+		if !request.Prepare && (file.Share || len(file.Audience) > 0 || file.ExpectedBytes != 0 || strings.TrimSpace(file.SourceName) != "" ||
+			file.Kind != "" || file.Title != "" || file.RecordedAt != "") {
+			writeJSONError(w, http.StatusBadRequest, "sharing and what the file is are decided when the upload is registered; a submit names only staged paths")
+			return
+		}
+		kind, audioTitle, audioRecordedAt, err := audioUploadFields(file.Kind, file.Title, file.RecordedAt)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		sharing := importAudience{Share: file.Share}
@@ -693,6 +767,7 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 			State: state, StagingState: stagingState, ExpectedBytes: file.ExpectedBytes,
 			ID: ulid.Make().String(), BatchID: batchID, CreatedBy: caller,
 			SourceName: sourceName, StagedPath: staged, Sharing: sharing,
+			Kind: kind, AudioTitle: audioTitle, AudioRecordedAtUTC: audioRecordedAt,
 		})
 	}
 	if !request.Prepare {
@@ -1307,11 +1382,12 @@ func (s *importService) performImport(ctx context.Context, job ImportJob) (meeti
 			audience = append(audience, sharePrincipal{Type: principal.Type, ID: principal.ID})
 		}
 	}
-	return s.importer.run(ctx, meetingImportRequest{
-		ImportID: job.ID, CreatedBy: job.CreatedBy, LocalPath: local, Audience: audience,
-	}, func(state, phase string) {
-		s.saveState(job.ID, state, phase, "")
-	})
+	req := meetingImportRequest{ImportID: job.ID, CreatedBy: job.CreatedBy, LocalPath: local, Audience: audience}
+	report := func(state, phase string) { s.saveState(job.ID, state, phase, "") }
+	if job.Kind == importKindAudio {
+		return s.importer.runAudio(ctx, req, job.AudioTitle, job.AudioRecordedAtUTC, report)
+	}
+	return s.importer.run(ctx, req, report)
 }
 
 func (s *importService) setState(id, state, phase, errText string) error {
