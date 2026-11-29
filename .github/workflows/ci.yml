@@ -279,7 +279,11 @@ jobs:
         run: go vet ./...
       - name: Run unit tests
         working-directory: ${{ matrix.module }}
-        run: go test -race ./...
+        # The operator's package takes close to Go's default 10-minute limit
+        # under -race on a hosted runner; a run past it fails as a panic
+        # naming whichever test happened to be running. The job's own
+        # timeout still bounds a real hang.
+        run: go test -race -timeout 20m ./...
       # Real recognition belongs in ordinary PR CI. FP32 runs on the hosted
       # CPU runner; neither full-ci nor a self-hosted GPU is needed. The tag
       # keeps model loading out of fast local unit runs, not out of CI.
