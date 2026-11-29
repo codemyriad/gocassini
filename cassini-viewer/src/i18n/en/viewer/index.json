@@ -280,6 +280,7 @@
       "running_adding": "Adding…",
       "running_preparing_audio": "Preparing the audio…",
       "running_waiting_for_recording": "Waiting for a recording to finish…",
+      "running_waiting_for_transcription": "Waiting until it can be transcribed…",
       "running_transcribing": "Transcribing…",
       "settled_upload_failed": "Upload didn't finish",
       "settled_server_failed": "Import on the server didn't finish",

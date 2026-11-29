@@ -6783,6 +6783,10 @@ export type NamespaceViewerTranslation = {
 			 */
 			running_waiting_for_recording: string
 			/**
+			 * W​a​i​t​i​n​g​ ​u​n​t​i​l​ ​i​t​ ​c​a​n​ ​b​e​ ​t​r​a​n​s​c​r​i​b​e​d​…
+			 */
+			running_waiting_for_transcription: string
+			/**
 			 * T​r​a​n​s​c​r​i​b​i​n​g​…
 			 */
 			running_transcribing: string
@@ -15336,6 +15340,10 @@ export type TranslationFunctions = {
 				 * Waiting for a recording to finish…
 				 */
 				running_waiting_for_recording: () => LocalizedString
+				/**
+				 * Waiting until it can be transcribed…
+				 */
+				running_waiting_for_transcription: () => LocalizedString
 				/**
 				 * Transcribing…
 				 */

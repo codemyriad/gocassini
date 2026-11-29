@@ -280,6 +280,7 @@
       "running_adding": "Dodavanje…",
       "running_preparing_audio": "",
       "running_waiting_for_recording": "",
+      "running_waiting_for_transcription": "",
       "running_transcribing": "",
       "settled_upload_failed": "Prijenos nije dovršen",
       "settled_server_failed": "Uvoz na poslužitelju nije dovršen",

@@ -1,7 +1,7 @@
 import { describeImportSharing } from "./imports";
 import { describe, expect, it } from "vitest";
 
-import { ImportFileError, audioRecordedAtUTC, audioTitleProblem, formatImportDuration, formatImportFileLimit, importJobTerminal, importRunningStage, localDateTimeValue, parseImportPreview, type ImportFileProblem } from "./imports";
+import { ImportFileError, audioRecordedAtUTC, audioTitleProblem, cleanAudioTitle, formatImportDuration, formatImportFileLimit, importJobTerminal, importRunningStage, localDateTimeValue, parseImportPreview, type ImportFileProblem } from "./imports";
 import { durationFormat } from "../i18n";
 
 function fileOf(name: string, bytes: Uint8Array | string): File {
@@ -123,6 +123,7 @@ describe("audio uploads", () => {
     expect(audioTitleProblem(" ")).toBe("empty");
     expect(audioTitleProblem("é".repeat(81))).toBe("too_long");
     expect(audioTitleProblem("Board call")).toBe("");
+    expect(cleanAudioTitle("Board\tcall\n")).toBe("Board call");
     const now = new Date(2026, 2, 11, 12, 0);
     expect(audioRecordedAtUTC("", now)).toBe("");
     expect(audioRecordedAtUTC("2026-03-11T09:30", now)).toBe(new Date(2026, 2, 11, 9, 30).toISOString().replace(/\.\d{3}Z$/, "Z"));

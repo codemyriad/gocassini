@@ -121,9 +121,12 @@ func TestAudioIsProbedAndPrepared(t *testing.T) {
 	if probe.Duration < 1500*time.Millisecond || probe.Duration > 3*time.Second {
 		t.Fatalf("duration %s", probe.Duration)
 	}
-	input, err := audioToBuildInput(context.Background(), mp3, dir, probe.Duration)
+	input, measured, err := audioToBuildInput(context.Background(), mp3, dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if measured < 1500*time.Millisecond || measured > 3*time.Second {
+		t.Fatalf("measured %s", measured)
 	}
 	out, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "stream=codec_name,channels,sample_rate", "-of", "csv=p=0", input).Output()
 	if err != nil || strings.TrimSpace(string(out)) != "flac,48000,1" {
@@ -136,6 +139,35 @@ func TestAudioIsProbedAndPrepared(t *testing.T) {
 	}
 	if _, err := probeAudioSource(context.Background(), text); err == nil || importFailureCode(err.Error()) != importFailInvalidFile {
 		t.Fatalf("text: %v", err)
+	}
+}
+
+// The length a file claims is not trusted: what is decoded is cut at the
+// longest length allowed and measured, so a header saying one second for an
+// hour cannot fill the disk. Its tags are dropped, as the build would read
+// some as the speaker's name.
+func TestAudioIsMeasuredNotTrustedAndLosesItsTags(t *testing.T) {
+	requireFFmpeg(t)
+	dir := t.TempDir()
+	tagged := filepath.Join(dir, "staged")
+	out, err := exec.Command("ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+		"-metadata:s:a:0", "TITLE=Someone Else", "-metadata:s:a:0", "PARTICIPANT_NAME=Mallory", "-c:a", "libopus", "-f", "ogg", tagged).CombinedOutput()
+	if err != nil {
+		t.Skipf("no Opus encoder: %v: %s", err, out)
+	}
+	input, _, err := audioToBuildInput(context.Background(), tagged, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tags, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "stream_tags:format_tags", "-of", "json", input).Output()
+	if err != nil || strings.Contains(string(tags), "Mallory") || strings.Contains(string(tags), "Someone Else") {
+		t.Fatalf("tags kept: %s %v", tags, err)
+	}
+
+	defer func(old time.Duration) { maxAudioDuration = old }(maxAudioDuration)
+	maxAudioDuration = time.Second
+	if _, _, err := audioToBuildInput(context.Background(), tagged, t.TempDir()); err == nil || importFailureCode(err.Error()) != importFailInvalidFile {
+		t.Fatalf("a recording longer than allowed: %v", err)
 	}
 }
 
@@ -154,7 +186,7 @@ func TestAudioThatPointsElsewhereIsRefused(t *testing.T) {
 	if _, err := probeAudioSource(context.Background(), playlist); err == nil {
 		t.Fatal("a playlist naming a local file was accepted")
 	}
-	if _, err := audioToBuildInput(context.Background(), playlist, dir, time.Second); err == nil {
+	if _, _, err := audioToBuildInput(context.Background(), playlist, dir); err == nil {
 		t.Fatal("a playlist naming a local file was converted")
 	}
 }
@@ -310,5 +342,59 @@ func TestAudioBuildYieldsToARecordingAndStartsAgain(t *testing.T) {
 	}
 	if raw, err := os.ReadFile(filepath.Join(dir, "meeting.opus")); err != nil || string(raw) != "meeting" {
 		t.Fatalf("meeting: %q %v", raw, err)
+	}
+}
+
+// A recording build waiting for the lock goes before an upload's build that
+// was waiting too, even once it has left the queue.
+func TestARecordingBuildGoesBeforeAnUpload(t *testing.T) {
+	rt := audioBuildRuntime(t)
+	rt.recordingBuildsWaiting.Add(1)
+	var phases phaseLog
+	got := make(chan error, 1)
+	go func() {
+		got <- rt.lockForUploadBuild(context.Background(), func() { phases.report("", importPhaseWaitingBuild) })
+	}()
+	select {
+	case <-got:
+		t.Fatal("the upload took the lock before the recording build")
+	case <-time.After(300 * time.Millisecond):
+	}
+	if !phases.has(importPhaseWaitingBuild) {
+		t.Fatal("the wait was not reported")
+	}
+	rt.recordingBuildsWaiting.Add(-1)
+	select {
+	case err := <-got:
+		if err != nil {
+			t.Fatal(err)
+		}
+		rt.buildExecutionMu.Unlock()
+	case <-time.After(2 * time.Second):
+		t.Fatal("the upload never got the lock")
+	}
+	// A queued recording build, likewise.
+	rt.buildQueue <- buildTask{JobID: "rec"}
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	if err := rt.lockForUploadBuild(ctx, func() {}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("took the lock with a recording build queued: %v", err)
+	}
+}
+
+// Transcription that keeps not fitting is given up, as for a recording: the
+// meeting is built with its audio.
+func TestAnUploadStopsWaitingForTranscriptionInTheEnd(t *testing.T) {
+	rt := audioBuildRuntime(t)
+	rt.maxBuildResourceDeferrals = 1
+	bin := fakeBuild(t, "")
+	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
+	dir := t.TempDir()
+	if err := imp.buildAudioMeetingOnce(context.Background(), rt, filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", time.Minute, true, nil); err != nil {
+		t.Fatal(err)
+	}
+	env, _ := os.ReadFile(bin + ".env")
+	if !strings.Contains(string(env), "CASSINI_TRANSCRIPTION=off") || !strings.Contains(string(env), "CASSINI_TRANSCRIPTION_REASON="+transcriptionReasonInsufficientResources) {
+		t.Fatalf("env:\n%s", env)
 	}
 }

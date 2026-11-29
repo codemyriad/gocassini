@@ -36,16 +36,22 @@ const (
 	// runes: the title becomes a file name on the way through the build.
 	maxAudioTitleBytes = 160
 
-	// maxAudioDuration is the longest recording an upload may be. The build
-	// holds the operator's one build slot for about as long as transcription
-	// takes, and a day-long file is far more likely a mistake than a meeting.
-	maxAudioDuration = 12 * time.Hour
-
 	// audioTranscriptionRetry is how long an upload waits before asking
 	// again when transcription cannot run yet (the model is installing, or
 	// the memory it needs is in use). The build slot is free meanwhile.
 	audioTranscriptionRetry = time.Minute
+
+	// maxAudioBuildInputBytes caps the converted copy, whatever the upload
+	// claims about its length: 16-bit mono FLAC of the longest recording
+	// allowed is about 2 GB even for noise-like audio.
+	maxAudioBuildInputBytes = int64(3) << 30
 )
+
+// maxAudioDuration is the longest recording an upload may be. The build holds
+// the operator's one build slot for about as long as transcription takes, and
+// a day-long file is far more likely a mistake than a meeting. A variable so
+// tests can shorten it.
+var maxAudioDuration = 12 * time.Hour
 
 // Phases an audio import reports while it is in importStateValidating,
 // before the import engine's own: the panel words them (#505).
@@ -53,6 +59,8 @@ const (
 	importPhasePreparing    = "preparing"
 	importPhaseWaitingBuild = "waiting_for_recording"
 	importPhaseTranscribing = "transcribing"
+	// Transcription cannot run yet (the model installing, memory in use).
+	importPhaseWaitingTranscription = "waiting_for_transcription"
 )
 
 // audioInputGuards are on every ffprobe and ffmpeg run over an uploaded file.
@@ -129,20 +137,29 @@ func probeAudioSource(ctx context.Context, path string) (audioProbe, error) {
 }
 
 // audioToBuildInput turns the upload into the Matroska file the build reads:
-// its first audio stream, as lossless mono FLAC at 48 kHz. Re-encoding rather
-// than copying means a codec Matroska cannot hold never fails halfway, and
-// mono at the meeting's own rate keeps the copy small (about 1.5 GB for the
-// longest upload) without losing anything the meeting's Opus would keep.
-func audioToBuildInput(ctx context.Context, src, dir string, duration time.Duration) (string, error) {
+// its first audio stream, as lossless 16-bit mono FLAC at 48 kHz. Re-encoding
+// rather than copying means a codec Matroska cannot hold never fails halfway,
+// and 16-bit mono at the meeting's own rate keeps the copy small (about 2 GB
+// at most for the longest upload) without losing anything the meeting's Opus
+// would keep.
+//
+// The length the file claims is not trusted: a header can say one second for
+// an hour of audio. The output is cut at the longest length allowed and at a
+// size cap, and its real length is measured afterwards. Tags are dropped, as
+// the build reads some stream tags as speaker names and timing.
+func audioToBuildInput(ctx context.Context, src, dir string) (string, time.Duration, error) {
 	out := filepath.Join(dir, "audio.mkv")
-	ctx, cancel := context.WithTimeout(ctx, mediaTimeoutFor(duration, 10*time.Minute, 2*time.Hour))
+	ctx, cancel := context.WithTimeout(ctx, mediaTimeoutFor(maxAudioDuration, 10*time.Minute, 2*time.Hour))
 	defer cancel()
 	args := append([]string{"-nostdin", "-v", "error", "-y"}, audioInputGuards...)
 	args = append(args,
 		"-i", src,
 		"-map", "0:a:0", "-vn", "-sn", "-dn",
-		"-ac", "1", "-ar", "48000",
+		"-map_metadata", "-1", "-map_metadata:s:a", "-1", "-map_chapters", "-1",
+		"-ac", "1", "-ar", "48000", "-sample_fmt", "s16",
 		"-c:a", "flac", "-compression_level", "0",
+		"-t", strconv.FormatInt(int64((maxAudioDuration+time.Second)/time.Second), 10),
+		"-fs", strconv.FormatInt(maxAudioBuildInputBytes, 10),
 		"-f", "matroska", out,
 	)
 	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
@@ -153,14 +170,23 @@ func audioToBuildInput(ctx context.Context, src, dir string, duration time.Durat
 	cmd.Cancel = func() error { return killProcessGroup(cmd.Process) }
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return "", 0, ctx.Err()
 		}
-		return "", fmt.Errorf("%s: the audio could not be decoded: %s", importInvalidPrefix, tailOfOutput(stderr.String()))
+		return "", 0, fmt.Errorf("%s: the audio could not be decoded: %s", importInvalidPrefix, tailOfOutput(stderr.String()))
 	}
-	if info, err := os.Stat(out); err != nil || info.Size() <= 0 {
-		return "", fmt.Errorf("prepare the audio: ffmpeg wrote nothing")
+	info, err := os.Stat(out)
+	if err != nil || info.Size() <= 0 {
+		return "", 0, fmt.Errorf("prepare the audio: ffmpeg wrote nothing")
 	}
-	return out, nil
+	// What was actually decoded, not what the upload said.
+	probe, err := probeAudioSource(ctx, out)
+	if err != nil {
+		return "", 0, err
+	}
+	if info.Size() >= maxAudioBuildInputBytes {
+		return "", 0, fmt.Errorf("%s: the recording is longer than the most this server builds (%s)", importInvalidPrefix, maxAudioDuration)
+	}
+	return out, probe.Duration, nil
 }
 
 // mediaTimeoutFor bounds a media step by the recording's length, with a floor
@@ -170,6 +196,40 @@ func mediaTimeoutFor(duration, floor, ceiling time.Duration) time.Duration {
 		return timeout
 	}
 	return ceiling
+}
+
+// lockForUploadBuild takes the build lock for an uploaded recording's build
+// once nothing of a recording's comes before it: no recording running (as
+// the processing policy has it), no recording build queued or waiting for
+// the lock. It waits without the lock, so a recording build that arrives
+// meanwhile takes it first. waiting is called once, if it has to wait.
+func (rt *Runtime) lockForUploadBuild(ctx context.Context, waiting func()) error {
+	said := false
+	for {
+		if rt.uploadBuildMayStart() && rt.buildExecutionMu.TryLock() {
+			// Checked again holding the lock: a recording build queued
+			// between the two goes first.
+			if rt.uploadBuildMayStart() {
+				return nil
+			}
+			rt.buildExecutionMu.Unlock()
+		}
+		if !said {
+			waiting()
+			said = true
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-rt.ctx.Done():
+			return rt.ctx.Err()
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
+func (rt *Runtime) uploadBuildMayStart() bool {
+	return len(rt.buildQueue) == 0 && rt.recordingBuildsWaiting.Load() == 0 && rt.buildCanStartNow()
 }
 
 // errAudioBuildYielded is a build stopped because a recording started, or one
@@ -193,15 +253,20 @@ func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, t
 	if rt == nil || strings.TrimSpace(imp.sink.cassiniBin) == "" {
 		return fmt.Errorf("build the meeting: the operator cannot run builds here")
 	}
+	// Like a recording's build, transcription that keeps not fitting is
+	// given up after as many waits, and the meeting keeps its audio.
+	waits := 0
 	for {
-		err := imp.buildAudioMeetingOnce(ctx, rt, input, out, title, recordedAt, duration, report)
+		withoutTranscript := waits >= rt.buildResourceDeferralLimit()
+		err := imp.buildAudioMeetingOnce(ctx, rt, input, out, title, recordedAt, duration, withoutTranscript, report)
 		var wait errAudioTranscriptionWait
 		switch {
 		case errors.Is(err, errAudioBuildYielded):
 			imp.logf("audio import: the build yielded to a recording; it starts again when the recording is done")
 		case errors.As(err, &wait):
+			waits++
 			imp.logf("audio import: transcription cannot run yet (%v); asking again in %s", wait.cause, audioTranscriptionRetry)
-			report(importStateValidating, importPhaseWaitingBuild)
+			report(importStateValidating, importPhaseWaitingTranscription)
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
@@ -222,21 +287,12 @@ func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, t
 
 // buildAudioMeetingOnce is one attempt, behind the same gate as a recording's
 // build: the build lock, recordings idle, then the speech model admitted.
-func (imp *meetingImporter) buildAudioMeetingOnce(ctx context.Context, rt *Runtime, input, out, title, recordedAt string, duration time.Duration, report importPhaseFunc) error {
-	if len(rt.buildQueue) > 0 || !rt.buildCanStartNow() || !rt.buildExecutionMu.TryLock() {
-		report(importStateValidating, importPhaseWaitingBuild)
-		// Recordings come first: builds of real meetings already waiting run
-		// before an upload takes the slot.
-		for {
-			if len(rt.buildQueue) == 0 && rt.buildExecutionMu.TryLock() {
-				break
-			}
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(250 * time.Millisecond):
-			}
-		}
+func (imp *meetingImporter) buildAudioMeetingOnce(ctx context.Context, rt *Runtime, input, out, title, recordedAt string, duration time.Duration, withoutTranscript bool, report importPhaseFunc) error {
+	if report == nil {
+		report = func(string, string) {}
+	}
+	if err := rt.lockForUploadBuild(ctx, func() { report(importStateValidating, importPhaseWaitingBuild) }); err != nil {
+		return err
 	}
 	defer rt.buildExecutionMu.Unlock()
 	buildCtx, release, err := rt.beginBackgroundBuildFor(ctx)
@@ -248,7 +304,10 @@ func (imp *meetingImporter) buildAudioMeetingOnce(ctx context.Context, rt *Runti
 	settings := rt.currentSettings()
 	limits := resourceLimitsFromEnv()
 	device, model, mode, reason := deviceCPU, "", "off", "disabled"
-	if settings.TranscriptionEnabled {
+	if withoutTranscript {
+		imp.logf("audio import: transcription still cannot run after %d waits; building without a transcript", rt.buildResourceDeferralLimit())
+		reason = transcriptionReasonInsufficientResources
+	} else if settings.TranscriptionEnabled {
 		selected, admitted, err := rt.admitTranscription(buildCtx, settings, limits, false)
 		switch {
 		case err == nil:
@@ -364,11 +423,12 @@ func (imp *meetingImporter) runAudio(ctx context.Context, req meetingImportReque
 		return meetingImportResult{}, err
 	}
 	defer func() { _ = os.RemoveAll(staging) }()
-	probe, err := probeAudioSource(ctx, req.LocalPath)
-	if err != nil {
+	// A precise refusal up front; the length is measured again on the
+	// converted copy, as a header can lie.
+	if _, err := probeAudioSource(ctx, req.LocalPath); err != nil {
 		return meetingImportResult{}, err
 	}
-	input, err := audioToBuildInput(ctx, req.LocalPath, staging, probe.Duration)
+	input, duration, err := audioToBuildInput(ctx, req.LocalPath, staging)
 	if err != nil {
 		return meetingImportResult{}, err
 	}
@@ -377,7 +437,7 @@ func (imp *meetingImporter) runAudio(ctx context.Context, req meetingImportReque
 		return meetingImportResult{}, fmt.Errorf("remove the fetched upload: %w", err)
 	}
 	built := filepath.Join(staging, "meeting.opus")
-	if err := imp.buildAudioMeeting(ctx, input, built, title, recordedAt, probe.Duration, report); err != nil {
+	if err := imp.buildAudioMeeting(ctx, input, built, title, recordedAt, duration, report); err != nil {
 		return meetingImportResult{}, err
 	}
 	if err := os.Remove(input); err != nil {

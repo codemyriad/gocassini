@@ -25,6 +25,7 @@
     importRunningStage,
     parseImportPreview,
     audioTitleProblem,
+    cleanAudioTitle,
     audioRecordedAtUTC,
     importAcceptTypes,
     localDateTimeValue,
@@ -373,7 +374,7 @@
           // An audio file is built into a meeting with the title and start
           // entered above; the server checks them again.
           const audio = item.preview?.format === "audio"
-            ? { title: (item.audioTitle ?? "").trim(), recordedAt: audioRecordedAtUTC(item.audioStart ?? "") || undefined }
+            ? { title: cleanAudioTitle(item.audioTitle ?? ""), recordedAt: audioRecordedAtUTC(item.audioStart ?? "") || undefined }
             : undefined;
           const stagedPath = await dataProvider.stageImportUpload(item.file, (sent) => {
             patch(item.key, { sentBytes: sent });
@@ -495,6 +496,8 @@
         return text.running_preparing_audio();
       case "waiting_for_recording":
         return text.running_waiting_for_recording();
+      case "waiting_for_transcription":
+        return text.running_waiting_for_transcription();
       case "transcribing":
         return text.running_transcribing();
       default:

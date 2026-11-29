@@ -395,6 +395,9 @@ const browse = {
     // summarised. Transcribing can take a while.
     running_preparing_audio: "Preparing the audio…",
     running_waiting_for_recording: "Waiting for a recording to finish…",
+    // Transcription cannot run yet: the speech model is being installed, or
+    // the memory it needs is in use.
+    running_waiting_for_transcription: "Waiting until it can be transcribed…",
     running_transcribing: "Transcribing…",
     // What a finished import says.
     settled_upload_failed: "Upload didn't finish",

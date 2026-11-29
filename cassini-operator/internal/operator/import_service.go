@@ -240,9 +240,9 @@ func measureImportDiskHeld(dir string) (int64, error) {
 // allowed.
 //
 // An audio upload instead keeps the upload until it is converted, then the
-// build's input (lossless mono, about 1.5 GB for the longest recording
-// allowed), the build's own working files and the meeting it writes: the
-// upload plus importAudioWorkBytes covers them.
+// build's input (at most maxAudioBuildInputBytes), the uncompressed mix the
+// build writes beside it (about 4 GB for the longest recording allowed) and
+// the meeting itself: the upload plus importAudioWorkBytes covers them.
 func importDiskNeed(job ImportJob) int64 {
 	size := job.ExpectedBytes
 	if size <= 0 || size > maxImportUploadBytes {
@@ -256,7 +256,7 @@ func importDiskNeed(job ImportJob) int64 {
 
 // importAudioWorkBytes is the work space an audio upload's build may use
 // beyond the upload itself.
-const importAudioWorkBytes = int64(4) << 30
+const importAudioWorkBytes = int64(8) << 30
 
 // importDiskVerdict is whether an import's disk need fits right now.
 type importDiskVerdict int

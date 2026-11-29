@@ -280,6 +280,7 @@
       "running_adding": "Ajout…",
       "running_preparing_audio": "",
       "running_waiting_for_recording": "",
+      "running_waiting_for_transcription": "",
       "running_transcribing": "",
       "settled_upload_failed": "Le téléversement n’a pas abouti",
       "settled_server_failed": "L’importation sur le serveur n’a pas abouti",

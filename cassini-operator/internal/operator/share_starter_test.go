@@ -39,6 +39,24 @@ func TestTheStarterCanBeLeftOutOfARecordingsAudience(t *testing.T) {
 	if f.shared("0/alice") || !f.shared("0/olga") {
 		t.Fatalf("shares: %v", f.posted)
 	}
+	// The run counts who it was shared with: olga alone.
+	job, err := f.rt.store.GetJob(context.Background(), directPublishJob)
+	if err != nil || capturedAudienceCount(job) != 1 {
+		t.Fatalf("audience count %d %v", capturedAudienceCount(job), err)
+	}
+}
+
+// Everyone else held back by Nextcloud's limit on new shares: the starter is
+// tried too, and waits with them rather than the recording reaching nobody.
+func TestTheStarterIsTriedWhenTheShareLimitHoldsEveryoneElse(t *testing.T) {
+	f := starterFixture(t, boolPtr(false), []sharePrincipal{{Type: "user", ID: "olga"}})
+	f.allow = 0
+	if err := f.deliver(); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.posted) != 2 || f.posted[1] != "alice" {
+		t.Fatalf("asked for: %v", f.posted)
+	}
 }
 
 func TestTheStarterIsSharedWithByDefaultAndOnOlderRecordings(t *testing.T) {

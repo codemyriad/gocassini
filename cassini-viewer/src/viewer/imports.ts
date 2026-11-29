@@ -123,6 +123,7 @@ export type ImportRunningStage =
   // An audio upload's own steps (#505).
   | "preparing"
   | "waiting_for_recording"
+  | "waiting_for_transcription"
   | "transcribing";
 
 export function importRunningStage(job: Pick<ImportJobRecord, "state" | "queuePosition" | "phase">): ImportRunningStage {
@@ -130,6 +131,7 @@ export function importRunningStage(job: Pick<ImportJobRecord, "state" | "queuePo
     switch (job.phase) {
       case "preparing":
       case "waiting_for_recording":
+      case "waiting_for_transcription":
       case "transcribing":
         return job.phase;
     }
@@ -242,7 +244,8 @@ export async function parseImportPreview(file: File, maxBytes = maxImportFileByt
   // that may be JSON) is read whole; other audio is never loaded (#505).
   const head = await read(file.slice(0, 4));
   const ogg = head[0] === 0x4f && head[1] === 0x67 && head[2] === 0x67 && head[3] === 0x53;
-  const textual = head.length > 0 && (head[0] === 0x7b || head[0] === 0xef || /\s/.test(String.fromCharCode(head[0])));
+  // JSON opens with "{", a UTF-8 BOM or ASCII whitespace.
+  const textual = head.length > 0 && [0x7b, 0xef, 0x20, 0x09, 0x0a, 0x0d].includes(head[0]);
   if (!ogg && !textual) {
     if (looksLikeAudio(file)) return describeAudioUpload(file);
     throw new ImportFileError("not_cassini", "neither an Ogg/Opus recording, a JSON transcription document, nor audio");
@@ -314,10 +317,16 @@ function describeAudioUpload(file: File): ImportPreview {
 // audioTitleProblem says what is wrong with a title entered for an audio
 // upload, or "" when it is fine.
 export function audioTitleProblem(title: string): "" | "empty" | "too_long" {
-  const trimmed = title.trim();
+  const trimmed = cleanAudioTitle(title);
   if (trimmed === "") return "empty";
   if (new TextEncoder().encode(trimmed).length > maxAudioTitleBytes) return "too_long";
   return "";
+}
+
+// cleanAudioTitle is the title as it is sent: control characters (a pasted
+// tab or line break) become spaces, and the ends are trimmed.
+export function cleanAudioTitle(title: string): string {
+  return title.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
 }
 
 // A datetime-local value ("2026-03-11T09:30") read in this browser's zone,
@@ -329,6 +338,8 @@ export function audioRecordedAtUTC(local: string, now = new Date()): string | nu
   if (!match) return null;
   const at = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]));
   if (Number.isNaN(at.getTime()) || at.getTime() > now.getTime() + 60_000) return null;
+  // A time the clocks skip (moving to summer time) does not exist here.
+  if (at.getHours() !== Number(match[4]) || at.getMinutes() !== Number(match[5])) return null;
   return at.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 

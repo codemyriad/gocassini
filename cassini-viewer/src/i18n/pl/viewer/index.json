@@ -280,6 +280,7 @@
       "running_adding": "Dodawanie…",
       "running_preparing_audio": "",
       "running_waiting_for_recording": "",
+      "running_waiting_for_transcription": "",
       "running_transcribing": "",
       "settled_upload_failed": "Przesyłanie nie zostało ukończone",
       "settled_server_failed": "Import na serwerze nie został ukończony",

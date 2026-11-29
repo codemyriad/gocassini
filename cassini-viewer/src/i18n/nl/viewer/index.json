@@ -280,6 +280,7 @@
       "running_adding": "Toevoegen…",
       "running_preparing_audio": "",
       "running_waiting_for_recording": "",
+      "running_waiting_for_transcription": "",
       "running_transcribing": "",
       "settled_upload_failed": "Upload niet voltooid",
       "settled_server_failed": "Import op de server niet voltooid",

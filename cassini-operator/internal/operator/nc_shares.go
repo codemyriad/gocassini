@@ -548,18 +548,11 @@ func (c ExAppConfig) reconcileRecordingSharesFor(ctx context.Context, client *ht
 		}
 	}
 	c.supportShare(ctx, "share_verify", "", "", nil, len(required))
-	if !shareStarter && mode != shareComplete && len(required) == 0 && !anyShareDeferred(skipped) {
+	// Others held back by Nextcloud's limit on new shares count as nobody yet:
+	// the starter is tried too, and waits with them if the limit holds.
+	if !shareStarter && mode != shareComplete && len(required) == 0 {
 		more, err := c.reconcileRecordingSharesFor(ctx, client, relPath, audience[:1], public, mode, note, true)
 		return append(skipped, more...), err
 	}
 	return skipped, nil
-}
-
-func anyShareDeferred(skipped []skippedShare) bool {
-	for _, skip := range skipped {
-		if skip.ShareLimit == shareLimitDeferred {
-			return true
-		}
-	}
-	return false
 }
