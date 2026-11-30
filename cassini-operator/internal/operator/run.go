@@ -204,7 +204,10 @@ type Runtime struct {
 	// VRAM headroom probe are not safely reservable between concurrent workers.
 	// Serializing here makes the resource check and ensuing launch atomic with
 	// respect to every other build in this operator process.
-	buildExecutionMu              sync.Mutex
+	buildExecutionMu sync.Mutex
+	// recordingBuildsWaiting counts recording builds blocked on
+	// buildExecutionMu; an upload's build waits while any are (#505).
+	recordingBuildsWaiting        atomic.Int32
 	priorityMu                    sync.Mutex
 	priorityBuildCancel           context.CancelCauseFunc
 	lastRecordFinished            time.Time

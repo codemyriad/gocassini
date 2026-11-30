@@ -17,6 +17,9 @@
   export let shareAudience: ShareAudience = "room";
   export let settingsLoaded = true;
   export let onShareAudienceChange: (value: ShareAudience) => void = () => {};
+  // Whether the person who started a recording always receives it (#505).
+  export let shareWithStarter = true;
+  export let onShareWithStarterChange: (value: boolean) => void = () => {};
   let error = "";
   // Confirms a fix made from this panel; a healthy setup otherwise says nothing.
   let fixed = false;
@@ -83,6 +86,13 @@
         </span>
       </label>
     </div>
+    <label class="audience-option">
+      <input type="checkbox" checked={shareWithStarter} on:change={(event) => onShareWithStarterChange(event.currentTarget.checked)} disabled={disabled || !settingsLoaded} />
+      <span>
+        <strong>{$LL.app.settings.direct_share.starter_label()}</strong>
+        <span class="audience-description">{$LL.app.settings.direct_share.starter_description()}</span>
+      </span>
+    </label>
     <div class="audience-effects" role="note">
       <p class="audience-effects-heading">{$LL.app.settings.direct_share.audience_effects_heading()}</p>
       <ul class="access-points">
@@ -92,11 +102,15 @@
           <li>{$LL.app.settings.direct_share.audience_chat_skipped()}</li>
         {:else if shareAudience === "moderators"}
           <li>{$LL.common.audience.point_moderators()}</li>
-          <li>{$LL.app.settings.direct_share.audience_moderators_starter()}</li>
           <li>{$LL.app.settings.direct_share.audience_moderators_one_to_one()}</li>
           <li>{$LL.app.settings.direct_share.audience_chat_skipped()}</li>
         {:else}
           <li>{$LL.common.audience.point_participants()}</li>
+        {/if}
+        {#if shareWithStarter}
+          <li>{$LL.app.settings.direct_share.audience_moderators_starter()}</li>
+        {:else}
+          <li>{$LL.app.settings.direct_share.starter_left_out()}</li>
         {/if}
         <li>{$LL.common.audience.point_guests()}</li>
         {#if shareAudience === "moderators"}

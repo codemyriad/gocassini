@@ -510,6 +510,7 @@ func TestNewestMigrationHasARollbackTest(t *testing.T) {
 		"share_notice_dismissals":  true,
 		"job_audience_mode":        true,
 		"event_outbox":             true,
+		"import_audio":             true,
 	}
 	newest := migrations[len(migrations)-1].Name
 	if !covered[newest] {
@@ -781,5 +782,46 @@ func TestMigrateDownDropsEventOutbox(t *testing.T) {
 	}
 	if event, ok, err := store.nextDueEvent(ctx, nowUTCString()); err != nil || !ok || event.ID != "evt_after_upgrade" {
 		t.Fatalf("nextDueEvent() after re-upgrade = %+v, %v, %v", event, ok, err)
+	}
+}
+
+// A rollback past 0029 forgets which imports were audio: their rows stay, and
+// the re-upgrade reads them as portable meetings. An audio row still queued
+// then fails as not a valid meeting file, which says what happened; nothing
+// already delivered changes.
+func TestMigrateDownForgetsImportKinds(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatalf("loadMigrations() error = %v", err)
+	}
+	at := migrationIndex(migrations, "import_audio")
+	if at < 0 {
+		t.Fatal("no import_audio migration")
+	}
+	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatalf("OpenStore() error = %v", err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	job := ImportJob{ID: "AUDIO1", BatchID: "B", CreatedBy: "alice", SourceName: "call.mp3", StagedPath: ".CassiniImports/call.mp3", Kind: importKindAudio, AudioTitle: "Board call", AudioRecordedAtUTC: "2026-03-11T09:30:00Z"}
+	if err := store.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
+		t.Fatalf("CreateImportJobs() error = %v", err)
+	}
+	if got, ok, err := store.ImportJob(ctx, "AUDIO1"); err != nil || !ok || got.Kind != importKindAudio || got.AudioTitle != "Board call" || got.AudioRecordedAtUTC != "2026-03-11T09:30:00Z" {
+		t.Fatalf("ImportJob() = %+v, %v, %v", got, ok, err)
+	}
+	if err := store.migrateDownTo(migrations[at].Version - 1); err != nil {
+		t.Fatalf("migrateDownTo(%d) error = %v", migrations[at].Version-1, err)
+	}
+	if _, err := store.db.Exec(`SELECT kind FROM import_jobs`); err == nil {
+		t.Fatal("import_jobs.kind survived the down migration")
+	}
+	if err := store.ensureSchema(); err != nil {
+		t.Fatalf("ensureSchema() error = %v", err)
+	}
+	got, ok, err := store.ImportJob(ctx, "AUDIO1")
+	if err != nil || !ok || got.Kind != importKindMeeting || got.AudioTitle != "" || got.SourceName != "call.mp3" {
+		t.Fatalf("ImportJob() after re-upgrade = %+v, %v, %v", got, ok, err)
 	}
 }

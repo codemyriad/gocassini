@@ -44,6 +44,17 @@ started it and the run carries a notice; **Re-share with moderators** on that
 run reads the room's moderators at that moment, saves that list for the
 recording and shares with them.
 
+In every mode the person who started the recording receives it, while
+**Always include the person who started the recording** is on (the default).
+Turned off, the starter receives a recording only if the chosen audience
+includes them: someone who starts a recording for others, or owns a room that
+records automatically, then does not receive calls they were not part of. A
+recording is never left with nobody: when no one else could be given it (no
+audience captured, or every share refused), the starter still is, and a
+starter Nextcloud refuses then stops the publish as before. Like the audience,
+the choice is saved on the job when recording starts; recordings from before
+the option behave as if it were on.
+
 ## Access checks
 
 The meeting list starts from the caller's current Nextcloud shares. Cassini's
@@ -150,6 +161,31 @@ Every imported meeting is listed under one **Imported meetings** room,
 regardless of who imported it: the ones you brought in and the ones shared
 with you sit together there. The room the meeting was recorded in on its
 source installation is not shown; it is kept on the import record only.
+
+## Uploaded recordings
+
+An audio recording made anywhere (mp3, m4a, wav, ogg/opus, flac, webm and
+the like) can be added in the same Import tab, and Cassini builds a meeting
+from it (#505). The person uploading gives it a title and, optionally, when
+it started; the operator converts the first audio track, builds it with the
+ordinary `cassini build` and this server's transcription and summary
+settings, then delivers it as above, with the same audience choice and the
+uploader always shared with. The result is listed under **Uploaded meetings**
+with an Uploaded badge, not with imported ones.
+
+- The whole recording is one speaker: a mix is not split by voice.
+- The build runs one at a time, after recording builds already waiting, and
+  never while a call is recorded; a recording that starts stops it, and it
+  starts again afterwards. A long recording can take hours on a CPU.
+- With transcription off in Settings, or no usable speech model, the meeting
+  has its audio and no transcript; a transcription that cannot run yet (the
+  model installing, memory in use) is waited for.
+- Recordings over 12 hours are refused, as is anything ffmpeg cannot read
+  from a local file of the containers offered: the file cannot make the
+  build open another file or a URL. The build gets none of the operator's
+  own credentials.
+- A Cassini file that is damaged, or from a newer Cassini, is refused as
+  such rather than built as plain audio.
 
 ## Storage and scale
 

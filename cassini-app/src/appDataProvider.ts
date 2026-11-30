@@ -52,7 +52,7 @@ import {
 } from "./imports/client";
 import { nextcloudRootPath } from "./operator/ncSetup";
 import { readServedMessage } from "./servedMessage";
-import type { AgentConnection, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/dataProvider";
+import type { AgentConnection, ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/dataProvider";
 
 // The in-Nextcloud shell's data provider (D-626).
 //
@@ -260,8 +260,13 @@ export class AppDataProvider extends StaticCatalogProvider {
   // writes into the caller's own Nextcloud Files and the jobs run on the
   // operator, neither of which a standalone export has, so the Import tab is
   // absent everywhere else rather than present and failing.
-  stageImportUpload(file: File, onProgress?: (sentBytes: number, totalBytes: number) => void, sharing?: ImportSharingRequest): Promise<string> {
-    return davStageImportUpload(file, onProgress, sharing);
+  stageImportUpload(
+    file: File,
+    onProgress?: (sentBytes: number, totalBytes: number) => void,
+    sharing?: ImportSharingRequest,
+    audio?: ImportAudioDetails,
+  ): Promise<string> {
+    return davStageImportUpload(file, onProgress, sharing, audio);
   }
 
   startImports(files: ImportFileRequest[]): Promise<ImportJobRecord[]> {

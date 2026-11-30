@@ -12,7 +12,7 @@
 import { get } from "svelte/store";
 import { LL } from "cassini-viewer/i18n";
 import { resolvePublishedUrl } from "cassini-viewer/dataProvider";
-import type { ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
+import type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
 import { formatImportFileLimit, maxImportFileBytes } from "cassini-viewer/imports";
 
 // The staging folder inside the caller's Files. Must match the operator's
@@ -113,12 +113,16 @@ export async function stageImportUpload(
   file: File,
   onProgress?: (sentBytes: number, totalBytes: number) => void,
   sharing: ImportSharingRequest = { share: false, audience: [] },
+  audio?: ImportAudioDetails,
 ): Promise<string> {
   const name = stagedName(file.name);
   const stagedPath = `${STAGING_DIR}/${name}`;
+  // An audio file is registered as such, with the meeting's title and start
+  // (#505); a Cassini file says both itself.
+  const kind = audio ? { kind: "audio", title: audio.title, ...(audio.recordedAt ? { recordedAt: audio.recordedAt } : {}) } : {};
   const prepared = await importsRequest<{ imports: ImportJobRecord[] }>("", {
     prepare: true,
-    files: [{ stagedPath, sourceName: file.name, expectedBytes: file.size, ...sharing }],
+    files: [{ stagedPath, sourceName: file.name, expectedBytes: file.size, ...sharing, ...kind }],
   });
   const job = prepared.imports[0];
   if (!job) throw new Error(get(LL).app.shell.imports_client.register_failed());
