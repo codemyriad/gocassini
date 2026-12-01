@@ -1100,6 +1100,9 @@ jobs:
       - name: Run CUDA transcribe smoke and transcript quality
         env:
           IMAGE_REF: ${{ steps.load.outputs.ref }}
+          # Under runner.temp, which the runner empties before every job: the
+          # self-hosted runner's /tmp is never cleared (D-1227).
+          LOG_DIR: ${{ runner.temp }}/transcribe-smoke
           # Assert quality on the same fresh transcript used to prove GPU use.
           # The 0.50 floor catches empty/gibberish output; it is not a WER SLA.
           MIN_LEVENSHTEIN: "0.50"
@@ -1206,6 +1209,8 @@ jobs:
       - name: Run manual-install Talk e2e (GPU)
         env:
           IMAGE_REF: ${{ steps.load.outputs.ref }}
+          # See transcribe-smoke-cuda: runner.temp, not the runner's /tmp.
+          LOG_DIR: ${{ runner.temp }}/talk-rec-e2e
           # Digest references carry no -cuda tag for the harness to inspect.
           TALK_E2E_USE_GPU: "1"
           RECORD_DURATION_SECONDS: "75"
@@ -1290,6 +1295,8 @@ jobs:
       - name: Run summary template e2e (GPU)
         env:
           IMAGE_REF: ${{ steps.load.outputs.ref }}
+          # See transcribe-smoke-cuda: runner.temp, not the runner's /tmp.
+          LOG_DIR: ${{ runner.temp }}/summary-tpl-e2e
           TALK_E2E_USE_GPU: "1"
           RECORD_DURATION_SECONDS: "75"
         run: ./harness/bin/ci-e2e-summary-template.sh

@@ -61,6 +61,14 @@ cleanup() {
   docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+# A cancelled job sends SIGINT, then SIGTERM; without handlers bash skips the
+# EXIT trap and the container outlives the job (D-1227).
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# shellcheck source=./lib/stale-sweep.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/stale-sweep.sh"
+harness_sweep_stale cassini-short-clip
 
 log() { printf '[short-clip] %s\n' "$*"; }
 

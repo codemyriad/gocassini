@@ -78,6 +78,15 @@ cleanup() {
   docker volume rm "${MODEL_VOLUME}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+# A cancelled job sends SIGINT, then SIGTERM. Without these handlers bash
+# dies on the signal without running the EXIT trap, and the container and
+# its models volume outlive the job (D-1227). `exit` here runs it once.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# shellcheck source=./lib/stale-sweep.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/stale-sweep.sh"
+harness_sweep_stale cassini-transcribe-smoke
 
 # Select an explicit model for the native device supported by this image.
 read_env() {

@@ -76,6 +76,13 @@ export NEXTCLOUD_HOST_PORT
 CONTAINER_NAME="${CONTAINER_NAME:-${TALK_RT_PREFIX}-app}"
 LOG_DIR="${LOG_DIR:-/tmp/${TALK_RT_PREFIX}-$$}"
 mkdir -p "$LOG_DIR"
+# The operator's state (including the multi-GB model it installs) and the
+# published site live in per-run volumes, not under LOG_DIR. As bind mounts
+# they were written as root, so the runner could not delete them, and every
+# GPU run left a full model copy in /tmp (94 GB on the runner, D-1227).
+# Named <prefix>-<pid>-..., so the stale-run sweep reaps a leaked pair.
+OPERATOR_VOLUME="${TALK_RT_PREFIX}-$$-operator-work"
+SITE_VOLUME="${TALK_RT_PREFIX}-$$-site"
 
 # The standalone signaling server only accepts sessions for backend URLs
 # in its allowlist; the stock config pins port 28080. Render a per-run
@@ -143,11 +150,12 @@ talk_rt_cleanup() {
     done
     if [[ "${KEEP_ON_FAIL:-0}" == "1" ]]; then
       log "KEEP_ON_FAIL=1 — leaving stack up for debugging"
-      log "  manual teardown: docker rm -f $CONTAINER_NAME; docker compose -p $PROJECT_NAME -f $COMPOSE_FILE down --volumes"
+      log "  manual teardown: docker rm -f $CONTAINER_NAME; docker volume rm $OPERATOR_VOLUME $SITE_VOLUME; docker compose -p $PROJECT_NAME -f $COMPOSE_FILE down --volumes"
       return 0
     fi
   fi
   docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+  docker volume rm "$OPERATOR_VOLUME" "$SITE_VOLUME" >/dev/null 2>&1 || true
   compose down --volumes >/dev/null 2>&1 || true
 }
 
@@ -274,12 +282,11 @@ talk_rt_phase3_exapp() {
 
   docker pull "$IMAGE_REF" >>"$LOG_DIR/docker.log" 2>&1 || true
 
-  # Pre-create the bind-mount target subdirs so the operator's record doctor
-  # finds /var/lib/cassini-operator/tmp (the image ships it, but our bind
-  # mount replaces the image's dir). Same for /srv/cassini-site — without
-  # the bind mount, publish promote hits overlayfs EXDEV on dir rename.
-  mkdir -p "$LOG_DIR/operator-work/tmp" "$LOG_DIR/operator-work/jobs"
-  mkdir -p "$LOG_DIR/site"
+  # Both state dirs are mounted volumes (see OPERATOR_VOLUME). A new volume
+  # starts as a copy of the image's directory, so the operator's record
+  # doctor still finds /var/lib/cassini-operator/tmp. /srv/cassini-site must
+  # be a mount too: on the container's overlayfs, publish promote hits EXDEV
+  # on dir rename. Everything reads them through `docker exec`.
 
   # AppAPI lifecycle env (so the operator's middleware works) plus the
   # Talk-recording-backend shared secret (so the HMAC adapter accepts
@@ -308,8 +315,8 @@ talk_rt_phase3_exapp() {
     --name "$CONTAINER_NAME" \
     --network host \
     "${GPU_ARGS[@]}" \
-    -v "$LOG_DIR/operator-work:/var/lib/cassini-operator" \
-    -v "$LOG_DIR/site:/srv/cassini-site" \
+    -v "$OPERATOR_VOLUME:/var/lib/cassini-operator" \
+    -v "$SITE_VOLUME:/srv/cassini-site" \
     -e "APP_HOST=0.0.0.0" \
     -e "APP_PORT=${OPERATOR_HOST_PORT}" \
     -e "APP_ID=$APP_ID" \
