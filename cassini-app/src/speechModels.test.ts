@@ -118,7 +118,7 @@ describe("the topic suggestions model card", () => {
     expect(topicSuggestionsModel(inv)).toEqual(embedder);
     expect(voiceSeparationModel(inv)).toEqual(diarizer);
     expect(topicSuggestionsModel(inventory([speech, { ...embedder, kind: undefined }]))).toBeUndefined();
-    expect(SpeechModelsSource).not.toContain("TopicSuggestionsSettings");
+    expect(SpeechModelCellSource).not.toContain("TopicSuggestionsSettings");
   });
 
   it("offers the download with its size and says it does not switch suggestions on", () => {
