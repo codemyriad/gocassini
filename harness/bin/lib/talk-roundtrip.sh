@@ -317,6 +317,7 @@ talk_rt_phase3_exapp() {
     "${GPU_ARGS[@]}" \
     -v "$OPERATOR_VOLUME:/var/lib/cassini-operator" \
     -v "$SITE_VOLUME:/srv/cassini-site" \
+    -e CASSINI_MODEL_MIRROR \
     -e "APP_HOST=0.0.0.0" \
     -e "APP_PORT=${OPERATOR_HOST_PORT}" \
     -e "APP_ID=$APP_ID" \

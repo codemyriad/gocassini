@@ -1097,6 +1097,19 @@ jobs:
         # has no sudo.
         run: git lfs pull --include="harness/media/processed/showcase-lantern-festival-v1/mira.ogg,harness/media/processed/showcase-lantern-festival-v1/leo.ogg"
 
+      - name: Start the runner's model mirror
+        # D-1227: model installs read from a cache on this runner instead of
+        # downloading ~1.4 GB each from dist.gocassini.com. If the mirror
+        # cannot start, installs fall back to the origin: a cache problem
+        # costs bandwidth, never the job.
+        run: |
+          echo "MODEL_MIRROR_SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          if url=$(./harness/bin/ci-model-mirror.sh); then
+            echo "CASSINI_MODEL_MIRROR=$url" >> "$GITHUB_ENV"
+          else
+            echo "::warning::model mirror unavailable; installs download from dist.gocassini.com"
+          fi
+
       - name: Run CUDA transcribe smoke and transcript quality
         env:
           IMAGE_REF: ${{ steps.load.outputs.ref }}
@@ -1126,6 +1139,8 @@ jobs:
         # is safe. A host-side hourly cron is the primary guard; this trims
         # right after each heavy job so bursts can't outrun the cron.
         run: |
+          # What this job's model installs got from the mirror (HIT = local).
+          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" cassini-ci-model-mirror 2>&1 | grep '"/models/files/' || true
           docker container prune -f --filter until=2h || true
           docker image prune -af --filter until=6h || true
           docker builder prune -af --filter until=6h || true
@@ -1206,6 +1221,19 @@ jobs:
         # See sibling CPU job — splits image transfer time and registry
         # failures out of the harness step.
         run: docker compose -f harness/compose.yml --profile full pull
+      - name: Start the runner's model mirror
+        # D-1227: model installs read from a cache on this runner instead of
+        # downloading ~1.4 GB each from dist.gocassini.com. If the mirror
+        # cannot start, installs fall back to the origin: a cache problem
+        # costs bandwidth, never the job.
+        run: |
+          echo "MODEL_MIRROR_SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          if url=$(./harness/bin/ci-model-mirror.sh); then
+            echo "CASSINI_MODEL_MIRROR=$url" >> "$GITHUB_ENV"
+          else
+            echo "::warning::model mirror unavailable; installs download from dist.gocassini.com"
+          fi
+
       - name: Run manual-install Talk e2e (GPU)
         env:
           IMAGE_REF: ${{ steps.load.outputs.ref }}
@@ -1224,6 +1252,8 @@ jobs:
         # disk-exhaustion guard. The roundtrip script already sweeps its own
         # compose stacks; this trims accumulated image layers on top.
         run: |
+          # What this job's model installs got from the mirror (HIT = local).
+          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" cassini-ci-model-mirror 2>&1 | grep '"/models/files/' || true
           docker container prune -f --filter until=2h || true
           docker image prune -af --filter until=6h || true
           docker builder prune -af --filter until=6h || true
@@ -1292,6 +1322,19 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Pre-pull compose stack images
         run: docker compose -f harness/compose.yml --profile full --profile fake-llm pull
+      - name: Start the runner's model mirror
+        # D-1227: model installs read from a cache on this runner instead of
+        # downloading ~1.4 GB each from dist.gocassini.com. If the mirror
+        # cannot start, installs fall back to the origin: a cache problem
+        # costs bandwidth, never the job.
+        run: |
+          echo "MODEL_MIRROR_SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          if url=$(./harness/bin/ci-model-mirror.sh); then
+            echo "CASSINI_MODEL_MIRROR=$url" >> "$GITHUB_ENV"
+          else
+            echo "::warning::model mirror unavailable; installs download from dist.gocassini.com"
+          fi
+
       - name: Run summary template e2e (GPU)
         env:
           IMAGE_REF: ${{ steps.load.outputs.ref }}
@@ -1306,6 +1349,8 @@ jobs:
         # See transcribe-smoke-cuda: same self-hosted GPU runner, same D-377
         # disk-exhaustion guard.
         run: |
+          # What this job's model installs got from the mirror (HIT = local).
+          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" cassini-ci-model-mirror 2>&1 | grep '"/models/files/' || true
           docker container prune -f --filter until=2h || true
           docker image prune -af --filter until=6h || true
           docker builder prune -af --filter until=6h || true

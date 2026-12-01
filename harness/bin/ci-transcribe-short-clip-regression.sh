@@ -90,8 +90,10 @@ if [[ "$DEVICE" == "cuda" || "${DOCKER_RUN_GPU:-0}" == "1" ]]; then
 fi
 
 log "starting container $CONTAINER_NAME from $IMAGE_REF (device=$DEVICE)"
+# CASSINI_MODEL_MIRROR passes through when set (see ci-model-mirror.sh).
 docker run -d --rm \
   --name "$CONTAINER_NAME" \
+  -e CASSINI_MODEL_MIRROR \
   "${GPU_FLAGS[@]}" \
   --entrypoint /bin/sh \
   "$IMAGE_REF" -c 'tail -f /dev/null' >/dev/null

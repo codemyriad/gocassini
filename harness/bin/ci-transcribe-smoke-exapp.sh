@@ -130,9 +130,13 @@ fi
 # Start the container with the entrypoint overridden so we have a quiet host
 # to docker-exec into (no operator startup, no frpc dial-out, no listener).
 log "starting container ${CONTAINER_NAME} ${GPU_FLAGS[*]:-(cpu)}"
+# CASSINI_MODEL_MIRROR passes through when set (the GPU runner's local
+# model cache, harness/bin/ci-model-mirror.sh); unset, docker leaves it out
+# and installs download from dist.gocassini.com as before.
 docker run -d --rm \
   --name "${CONTAINER_NAME}" \
   -v "${MODEL_VOLUME}:/var/lib/cassini-operator" \
+  -e CASSINI_MODEL_MIRROR \
   "${GPU_FLAGS[@]}" \
   --entrypoint /bin/sh \
   "${IMAGE_REF}" \
