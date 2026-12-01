@@ -65,6 +65,23 @@ export interface TopicTagRooms {
   roomCount: number;
 }
 
+export interface TopicPreviewPassage {
+  meetingId: string;
+  title: string;
+  date: string;
+  startMs: number;
+  endMs: number;
+  quote?: string;
+}
+
+export interface TopicMatchPreview {
+  checked: number;
+  available: number;
+  matched: number;
+  matches: TopicPreviewPassage[];
+  closest: TopicPreviewPassage[];
+}
+
 export const DEFINITION_LIMIT = 1000;
 
 // The one line that says the feature is a preview, wherever it is marked.

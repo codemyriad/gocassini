@@ -6,9 +6,12 @@
 
   import { colorFor, styleName, type TagColorId } from "../../viewer/tagPalette";
   import { DEFINITION_LIMIT, roomWarning, TOPIC_NOTICE, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import type { DataProvider } from "../../viewer/dataProvider";
+  import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import ColorSwatchPicker from "../tags/ColorSwatchPicker.svelte";
 
   // The topic being edited, or null for a new one.
+  export let provider: Pick<DataProvider, "previewTopicMatches"> = {};
   export let topic: Topic | null = null;
   // Describing an existing tag: its id and label.
   export let fromTag: { tagId: string; label: string; color?: TagColorId | "" } | null = null;
@@ -113,6 +116,7 @@
       on:input={() => (error = null)}></textarea>
     <span class="justify-self-end tabular-nums" class:text-error={remaining < 0} aria-live="polite">{remaining} characters left</span>
   </label>
+  <TopicMatchExamples {provider} {definition} tagId={topic?.tagId} />
   <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
   {#if warning}<p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{warning}</p>{/if}
   {#if error}

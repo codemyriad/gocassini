@@ -112,6 +112,12 @@ manual or suggested tag to a recording requires read access to that recording.
 
 - **New topic**: choose an editable example or start with a name and a definition of up to 1,000 characters, written in
   your own words as you would explain the subject to a new colleague. People who can tag meetings can see the name and definition.
+- As you type a definition, **Passage preview** checks up to your 60 newest
+  indexed meetings. It shows the total number of qualifying spans, up to three
+  matching excerpts, and up to three of the closest passages that fall short.
+  Click a timestamp to open the transcript in another tab and keep editing.
+  The preview includes previously reviewed passages. It saves no topics,
+  suggestions or tags.
 - **Write the definition in the language the meetings are held in.** A
   definition in another language matches less: on our two Italian meetings,
   English definitions found 3 of the 7 labelled topics.
@@ -391,6 +397,7 @@ GET  annotations/topics/coverage[?room=<roomId>]
 GET  annotations/topics/review[?tag=&room=&cursor=&limit=]
 POST annotations/topics/review/batch                    {requestId, tagId, meetingIds[≤100], decision: "confirm" | "reject"}
 GET  annotations/topics/proposals[?room=<roomId>]
+POST annotations/topics/matches                         {definition, tagId?} → {checked, available, matched, matches, closest}
 POST annotations/topics/proposals/<id>                  {requestId, action: "approve" | "link" | "dismiss" | "restore", label?, definition?, color?, tagId?, confirmTerms?}
 ```
 

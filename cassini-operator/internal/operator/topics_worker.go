@@ -73,6 +73,8 @@ type topicsService struct {
 	wake    chan struct{}
 	start   sync.Once
 
+	previewSlot chan struct{}
+
 	versionsMu sync.Mutex
 	versionsAt time.Time
 	versions   topicVersions
@@ -118,7 +120,7 @@ func newTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) *topic
 		return nil
 	}
 	vectors.lifecycle = rt.store
-	s := &topicsService{rt: rt, exapp: exapp, store: newTopicsStore(store), vectors: vectors, logger: logger, wake: make(chan struct{}, 1)}
+	s := &topicsService{rt: rt, exapp: exapp, store: newTopicsStore(store), vectors: vectors, logger: logger, previewSlot: make(chan struct{}, 1), wake: make(chan struct{}, 1)}
 	s.store.lifecycle = rt.store
 	if exapp.appAPIActive() {
 		client := exapp.archiveDeliveredState()
@@ -834,31 +836,50 @@ func (s *topicsService) ensureTextVectors(ctx context.Context, v topicVersions) 
 	if len(missing) == 0 {
 		return nil
 	}
+	vectors, tooLong, err := s.embedTopicTexts(ctx, v, missing)
+	if err != nil {
+		return err
+	}
+	for t, vector := range vectors {
+		if err := s.store.putTextVector(ctx, t.Kind, t.SHA, v, vector); err != nil {
+			return err
+		}
+	}
+	s.logf("embedded %d definitions and controls", len(vectors))
+	if len(tooLong) > 0 {
+		s.skipTooLong(ctx, tooLong, v)
+	}
+	return nil
+}
+
+// embedTopicTexts uses the same query embedding recipe for saved and draft definitions.
+// Only the worker persists vectors for saved definitions.
+func (s *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, texts []topicText) (map[topicText][]float32, []topicText, error) {
 	// Embedding definitions loads the model like a meeting does.
 	if err := s.memory(ctx); err != nil {
 		if ctx.Err() != nil {
-			return errTopicsLockWait
+			return nil, nil, errTopicsLockWait
 		}
-		return err
+		return nil, nil, err
 	}
 	tmp, err := os.MkdirTemp(s.rt.cfg.WorkRoot, "topics-texts-")
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	defer os.RemoveAll(tmp)
 	in := filepath.Join(tmp, "texts.jsonl")
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	byID := map[string]topicText{}
-	for i, t := range missing {
+	for i, t := range texts {
 		id := fmt.Sprintf("t%d", i)
 		byID[id] = t
 		if err := enc.Encode(map[string]string{"id": id, "text": t.Text}); err != nil {
-			return err
+			return nil, nil, err
 		}
 	}
 	if err := os.WriteFile(in, buf.Bytes(), 0o600); err != nil {
-		return err
+		return nil, nil, err
 	}
 	out := filepath.Join(tmp, "vectors.jsonl")
 	// A definition over the token cap is left out, not the whole batch: one
@@ -876,31 +897,24 @@ func (s *topicsService) ensureTextVectors(ctx context.Context, v topicVersions) 
 			}
 		}
 	}); err != nil {
-		return err
+		return nil, nil, err
 	}
 	vectors, revision, recipe, err := readTopicTextVectors(out)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	if revision != v.ModelRevision || recipe != v.RecipeVersion {
 		// The model changed under us: the next pass sees the new versions.
 		s.invalidateVersions()
-		return fmt.Errorf("definitions were embedded with %s/%s, expected %s/%s", revision, recipe, v.ModelRevision, v.RecipeVersion)
+		return nil, nil, fmt.Errorf("definitions were embedded with %s/%s, expected %s/%s", revision, recipe, v.ModelRevision, v.RecipeVersion)
 	}
+	result := make(map[topicText][]float32, len(vectors))
 	for id, vector := range vectors {
-		t, ok := byID[id]
-		if !ok {
-			continue
-		}
-		if err := s.store.putTextVector(ctx, t.Kind, t.SHA, v, vector); err != nil {
-			return err
+		if t, ok := byID[id]; ok {
+			result[t] = vector
 		}
 	}
-	s.logf("embedded %d definitions and controls", len(vectors))
-	if len(tooLong) > 0 {
-		s.skipTooLong(ctx, tooLong, v)
-	}
-	return nil
+	return result, tooLong, nil
 }
 
 func tooLongKey(t topicText, v topicVersions) string {

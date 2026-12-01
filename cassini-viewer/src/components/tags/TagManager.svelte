@@ -20,7 +20,7 @@
   import type { TopicLibrary } from "../../viewer/topics";
 
   export let tags: VocabularyTag[] = [];
-  export let provider: TagProvider & Partial<Pick<DataProvider, "loadTopicLibrary" | "saveTopic" | "loadTopicHistory" | "redactTopicRevision" | "loadTopicTagRooms" | "loadTopicProposals" | "decideTopicProposal">>;
+  export let provider: TagProvider & Partial<Pick<DataProvider, "previewTopicMatches" | "loadTopicLibrary" | "saveTopic" | "loadTopicHistory" | "redactTopicRevision" | "loadTopicTagRooms" | "loadTopicProposals" | "decideTopicProposal">>;
   export let open = false;
 
   $: text = $LL.viewer.browse.tags;

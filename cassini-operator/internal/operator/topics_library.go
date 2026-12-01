@@ -157,6 +157,8 @@ func (s *annotationService) routeTopics(w http.ResponseWriter, r *http.Request, 
 		s.serveTopicLibrary(w, r, caller)
 	case len(parts) == 0:
 		writeMethodNotAllowed(w, http.MethodGet)
+	case parts[0] == "matches" && len(parts) == 1 && r.Method == http.MethodPost:
+		s.previewTopicMatches(w, r, caller)
 	case parts[0] == "library" && len(parts) == 1 && r.Method == http.MethodPost:
 		s.createTopic(w, r, caller)
 	case parts[0] == "library" && len(parts) == 2 && r.Method == http.MethodPost:

@@ -8,9 +8,10 @@
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { DEFINITION_LIMIT, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, type Topic, type TopicProposal } from "../../viewer/topics";
+  import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
 
-  export let provider: Pick<DataProvider, "loadTopicProposals" | "decideTopicProposal" | "saveTopic">;
+  export let provider: Pick<DataProvider, "previewTopicMatches" | "loadTopicProposals" | "decideTopicProposal" | "saveTopic">;
   // Active topics, to link a proposal to.
   export let topics: readonly Topic[] = [];
 
@@ -142,6 +143,7 @@
       <p class="text-xs">Sharpen the definition of “{edit.topic.label}” so it covers this theme too?</p>
       <textarea use:focusOnMount class="textarea textarea-sm" rows="3" aria-label="New definition" value={edit.definition}
         on:input={(e) => sharpening && (sharpening = { ...sharpening, definition: e.currentTarget.value, confirm: false })}></textarea>
+      <TopicMatchExamples {provider} definition={edit.definition} tagId={edit.topic.tagId} />
       {#if edit.confirm}
         <p class="text-xs text-base-content/70" role="status">Save this wording to the shared topic library?</p>
       {/if}
@@ -192,6 +194,7 @@
             <input class="input input-sm" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "" })} />
             <textarea class="textarea textarea-sm" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
               on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
+            <TopicMatchExamples {provider} definition={draft.definition} />
             {#if draft.confirm}
               <p class="text-xs text-base-content/70" role="status">Create this topic in the shared library?</p>
             {:else}

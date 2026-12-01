@@ -44,7 +44,7 @@ import type {
   VocabularyTag,
 } from "./annotations";
 import type { SpeakerEditsDoc, SpeakerEditsState } from "./speakerEdits";
-import type { MeetingSuggestions, ProposalAction, Topic, TopicBatchResult, TopicProposal, TopicCoverage, TopicDecision, TopicPassageRange, TopicLibrary, TopicQueue, TopicQueueQuery, TopicRevision, TopicSave, TopicTagRooms } from "./topics";
+import type { MeetingSuggestions, ProposalAction, Topic, TopicBatchResult, TopicProposal, TopicCoverage, TopicDecision, TopicPassageRange, TopicMatchPreview, TopicLibrary, TopicQueue, TopicQueueQuery, TopicRevision, TopicSave, TopicTagRooms } from "./topics";
 import {
   searchMeetingTranscripts,
   type MeetingSearchOptions,
@@ -166,6 +166,7 @@ export interface DataProvider {
   // AnnotationError whose code the editor acts on: label-taken,
   // topic-retired (with the retired topic's tagId), revision-conflict,
   // rate-limited, library-full, disabled.
+  previewTopicMatches?(definition: string, tagId?: string, signal?: AbortSignal): Promise<TopicMatchPreview>;
   loadTopicLibrary?(): Promise<TopicLibrary>;
   saveTopic?(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null }>;
   loadTopicHistory?(tagId: string): Promise<TopicRevision[]>;

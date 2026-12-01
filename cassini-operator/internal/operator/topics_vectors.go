@@ -156,8 +156,14 @@ func (s *topicsVectorStore) replaceMeeting(ctx context.Context, name string, set
 // meeting reads one meeting's passages; ok is false when none are stored.
 func (s *topicsVectorStore) meeting(ctx context.Context, name string) (topicPassageSet, bool, error) {
 	var set topicPassageSet
+	// Keep the header and passages on the same revision if a worker replaces the set.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return set, false, err
+	}
+	defer tx.Rollback()
 	var speakers string
-	err := s.db.QueryRowContext(ctx, `SELECT embed_key,model_revision,chunker_version,recipe_version,payload_sha256,language,language_confidence,detector_version,speaker_terms FROM passage_set WHERE opus_name=?`, name).
+	err = tx.QueryRowContext(ctx, `SELECT embed_key,model_revision,chunker_version,recipe_version,payload_sha256,language,language_confidence,detector_version,speaker_terms FROM passage_set WHERE opus_name=?`, name).
 		Scan(&set.EmbedKey, &set.ModelRevision, &set.ChunkerVersion, &set.RecipeVersion, &set.PayloadSHA256, &set.Language, &set.LanguageConfidence, &set.DetectorVersion, &speakers)
 	_ = json.Unmarshal([]byte(speakers), &set.SpeakerTermHashes)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -166,7 +172,7 @@ func (s *topicsVectorStore) meeting(ctx context.Context, name string) (topicPass
 	if err != nil {
 		return set, false, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT ordinal,start_ms,end_ms,word_count,token_count,boundary,starter_cues,vector FROM passage WHERE opus_name=? ORDER BY ordinal`, name)
+	rows, err := tx.QueryContext(ctx, `SELECT ordinal,start_ms,end_ms,word_count,token_count,boundary,starter_cues,vector FROM passage WHERE opus_name=? ORDER BY ordinal`, name)
 	if err != nil {
 		return set, false, err
 	}

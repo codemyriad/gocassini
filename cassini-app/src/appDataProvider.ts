@@ -30,7 +30,7 @@ import {
   type SpeakerSummaryChoice,
   type SummaryRequestState,
 } from "cassini-viewer/meetingSummary";
-import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicCoverage, type TopicDecision, type TopicPassageRange, type TopicQueue, type TopicQueueQuery, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "cassini-viewer/topics";
+import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicCoverage, type TopicDecision, type TopicPassageRange, type TopicQueue, type TopicQueueQuery, type TopicMatchPreview, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "cassini-viewer/topics";
 
 import {
   listInsights as fetchInsightRuns,
@@ -208,6 +208,10 @@ export class AppDataProvider extends StaticCatalogProvider {
     return requestAnnotations("topics");
   }
 
+  previewTopicMatches(definition: string, tagId?: string, signal?: AbortSignal): Promise<TopicMatchPreview> {
+    return requestAnnotations("topics/matches", { definition, tagId }, readAnnotationError, signal);
+  }
+
   saveTopic(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null }> {
     const { tagId, ...body } = save;
     const path = tagId ? `topics/library/${encodeURIComponent(tagId)}` : "topics/library";
@@ -364,6 +368,7 @@ async function requestAnnotations<T>(
   path: string,
   body?: object,
   readError: (response: Response) => Promise<Error> = readAnnotationError,
+  signal?: AbortSignal,
 ): Promise<T> {
   const url = new URL(`../annotations/${path}`, resolvePublishedUrl("")).toString();
   const init: RequestInit =
@@ -375,7 +380,7 @@ async function requestAnnotations<T>(
           body: JSON.stringify(body),
         };
   // no-store: AppAPI caches a proxied GET for an hour.
-  const response = await fetch(url, { ...init, cache: "no-store" });
+  const response = await fetch(url, { ...init, cache: "no-store", signal });
   if (!response.ok) {
     throw await readError(response);
   }

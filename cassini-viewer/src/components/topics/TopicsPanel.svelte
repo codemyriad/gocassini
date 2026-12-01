@@ -12,7 +12,7 @@
   import PreviewBadge from "../ui/PreviewBadge.svelte";
   import TopicEditor from "./TopicEditor.svelte";
 
-  type TopicProvider = Pick<DataProvider, "saveTopic" | "loadTopicHistory" | "redactTopicRevision" | "loadTopicTagRooms">;
+  type TopicProvider = Pick<DataProvider, "previewTopicMatches" | "saveTopic" | "loadTopicHistory" | "redactTopicRevision" | "loadTopicTagRooms">;
 
   export let library: TopicLibrary;
   export let provider: TopicProvider;
@@ -144,7 +144,7 @@
   {#if notice}<p class="text-xs" role="status">{notice}</p>{/if}
   {#if editing && !editing.topic}
     <div class="rounded-box border border-base-300 bg-base-200 p-3">
-      <TopicEditor fromTag={editing.fromTag} rooms={editing.rooms} error={editing.error} {busy} {tags}
+      <TopicEditor {provider} fromTag={editing.fromTag} rooms={editing.rooms} error={editing.error} {busy} {tags}
         loadRooms={provider.loadTopicTagRooms ? (id) => provider.loadTopicTagRooms?.(id) ?? Promise.resolve(null) : null}
         on:save={(e) => save(e.detail)} on:cancel={() => (editing = null)} on:restore={(e) => restoreByID(e.detail)} />
     </div>
@@ -158,7 +158,7 @@
     {#each active as topic (topic.tagId)}
       <li class="topic-row grid gap-1 rounded-box px-1 py-2" data-tag-color={colorFor({ tagId: topic.tagId, color: topic.color ?? "" })}>
         {#if editing?.topic?.tagId === topic.tagId}
-          <TopicEditor {topic} error={editing.error} {busy} on:save={(e) => save(e.detail)} on:cancel={() => (editing = null)} />
+          <TopicEditor {provider} {topic} error={editing.error} {busy} on:save={(e) => save(e.detail)} on:cancel={() => (editing = null)} />
         {:else}
           <div class="flex flex-wrap items-center gap-2">
             <TagChip label={topic.label} color={colorFor({ tagId: topic.tagId, color: topic.color ?? "" })} icon={topic.icon ?? ""} />
