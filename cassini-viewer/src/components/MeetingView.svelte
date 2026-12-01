@@ -353,7 +353,7 @@
   let searchSlot: HTMLElement | null = null;
   let overlayEl: HTMLElement | null = null;
   let playerEl: HTMLElement | null = null;
-  let transcriptFrame: { remeasure: () => void } | null = null;
+  let transcriptFrame: { remeasure: () => void; revealTime: (ms: number) => boolean } | null = null;
   let searchToggleEl: HTMLButtonElement | null = null;
   let searchOpen = false;
   let tabSwitching = false;
@@ -545,10 +545,7 @@
     restoreSharedSelection();
     if (!readViewerRange(hostHash())) {
       const time = parseTimeHash(hostHash());
-      if (time !== null) {
-        activeTab = "transcript";
-        seekTo(time);
-      }
+      if (time !== null) await showTranscriptAt(time);
     }
   }
 
@@ -751,6 +748,9 @@
       await maybeApplyUrlTranscript(entry);
       if (request !== artifactRequest) return;
       restoreSharedSelection();
+      const time = parseTimeHash(hostHash());
+      if (time !== null && !readViewerRange(hostHash())) await showTranscriptAt(time);
+      if (request !== artifactRequest) return;
       // Real speaker/segment/duration counts → shell updates the list card.
       dispatch("enriched", mergeMeetingRuntimeSummary(entry, artifact));
     } catch (error) {
@@ -1021,6 +1021,17 @@
       return;
     }
     audioEl.pause();
+  }
+
+  export async function showTranscriptAt(ms: number) {
+    onlyMatching = false;
+    seekTo(ms);
+    await selectTab("transcript");
+    await tick();
+    if (!transcriptFrame?.revealTime(ms)) {
+      const row = rowKeyNear(ms);
+      if (row) await scrollSegmentIntoView(row, "auto");
+    }
   }
 
   function seekTo(ms: number) {
@@ -1493,13 +1504,14 @@
   // a lookup, so covering blocks that are currently hidden costs a few map
   // entries, while missing one a row still renders would drop its words (D-734).
   $: wordPartsByBlock = new Map(displaySegments.map((block) => [block.id, transcriptWordParts(block)]));
-  $: timedWords = wordsByTime([...wordPartsByBlock.values()].flat());
+  $: transcriptWordPartsFlat = [...wordPartsByBlock.values()].flat();
+  $: timedWords = wordsByTime(transcriptWordPartsFlat);
   // The open topic suggestion's evidence, drawn in the transcript.
   let topicEvidence: { startMs: number; endMs: number }[] = [];
   // A quote for a suggestion's evidence, from the transcript already loaded.
   $: quoteRange = (startMs: number, endMs: number): string => {
     let text = "";
-    for (const part of [...wordPartsByBlock.values()].flat()) {
+    for (const part of transcriptWordPartsFlat) {
       if (part.startMs === undefined || part.startMs < startMs || part.startMs >= endMs) continue;
       text += (text ? part.prefix || " " : "") + part.text;
       if (text.length > 220) return text.slice(0, 220).trimEnd() + "…";
@@ -1761,7 +1773,7 @@
         </span>
         <MeetingTags session={marks} vocabulary={tagVocabulary} preview={previewTags} />
         {#if !bundled && dataProvider.loadMeetingSuggestions && dataProvider.decideSuggestion}
-          <SuggestedTopics entry={meeting} provider={dataProvider} quote={quoteRange} seek={seekTo} marksRevision={$marks.annotations?.revision ?? null}
+          <SuggestedTopics entry={meeting} provider={dataProvider} quote={quoteRange} seek={showTranscriptAt} marksRevision={$marks.annotations?.revision ?? null}
             on:evidence={(event) => (topicEvidence = event.detail)} on:annotations={(event) => marks.accept(event.detail)} />
         {/if}
       </div>

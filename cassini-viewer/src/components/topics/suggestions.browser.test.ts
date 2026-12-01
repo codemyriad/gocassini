@@ -47,7 +47,7 @@ function show() {
     decideSuggestion: vi.fn(async (_e: unknown, tagId: string, decision: TopicDecision, requestId: string) => {
       decisions.push({ tagId, decision, requestId });
       if (failWith) throw failWith;
-      if (decision === "confirm") {
+      if (decision === "confirm" || decision === "confirm-passages") {
         view = suggestionsView({ suggestions: [], decided: [{ tagId, label: "Release planning", verdict: "confirmed", source: "review", at: "" }] });
         return { annotations: { meetingId: "m1", revision: 2 } as never };
       }
@@ -81,8 +81,34 @@ describe("suggested topics on the meeting page", () => {
     await expect.element(dialog.getByText("Not saved to the recording until someone confirms it.", { exact: false })).toBeVisible();
     await expect.element(dialog.getByText("Suggestions have not been checked for this meeting's language.")).toBeVisible();
     expect(events.evidence.at(-1)).toEqual([{ startMs: 32000, endMs: 48000 }, { startMs: 49000, endMs: 67000 }]);
-    await dialog.getByRole("button", { name: "Play from 0:32" }).click();
+    await dialog.getByRole("button", { name: "Show transcript at 0:32" }).click();
     expect(seek).toHaveBeenCalledWith(32000);
+  });
+
+  it("keeps actions inside a short meeting pane and tags eight chosen passages after a transcript jump", async () => {
+    host.className = "meeting-viewer";
+    host.style.cssText = "position:fixed;top:80px;height:220px;width:420px;overflow:hidden";
+    const evidence = Array.from({ length: 10 }, (_, i) => ({ startMs: 1000 * i, endMs: 1000 * i + 700, wordCount: 20, counted: true }));
+    view.suggestions![0].evidence = evidence;
+    const { provider } = show();
+    const chip = page.getByRole("button", { name: "Suggested topic Release planning" });
+    await chip.click();
+    const choose = page.getByRole("checkbox", { name: "Choose passages to tag" });
+    await choose.click();
+    const include = (n: number) => page.getByRole("checkbox", { name: new RegExp(`^Include passage ${n} at`) });
+    await include(2).click();
+    await include(9).click();
+    await page.getByRole("button", { name: "Show transcript at 0:08" }).click();
+    await chip.click();
+    await expect.element(include(2)).not.toBeChecked();
+    const save = page.getByRole("button", { name: "Tag 8 passages" });
+    const footer = save.element().getBoundingClientRect();
+    const bounds = host.getBoundingClientRect();
+    expect(footer.bottom).toBeLessThanOrEqual(bounds.bottom);
+    expect(footer.top).toBeGreaterThanOrEqual(bounds.top);
+    await save.click();
+    expect(provider.decideSuggestion).toHaveBeenCalledWith(entry, "tag_release", "confirm-passages", expect.any(String),
+      evidence.filter((_, i) => i !== 1 && i !== 8).map(({ startMs, endMs }) => ({ startMs, endMs })));
   });
 
   it("stays marked Preview when nothing is pending", async () => {

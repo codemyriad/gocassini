@@ -21,7 +21,7 @@ export function isOutside(event: Event, ...inside: (Element | null | undefined)[
   return !inside.some((element) => element && path.includes(element));
 }
 
-type PopoverOptions = { anchor: HTMLElement | null; close: () => void };
+type PopoverOptions = { anchor: HTMLElement | null; close: () => void; fitTo?: HTMLElement | null };
 
 // Pins a popover under its anchor — above it when there is no room below —
 // inside the viewport, so no screen positions a popover itself. It closes on
@@ -29,7 +29,7 @@ type PopoverOptions = { anchor: HTMLElement | null; close: () => void };
 // the anchor is left to the anchor, which toggles it. Focus lost with the
 // popover goes back to the anchor.
 export function popover(node: HTMLElement, options: PopoverOptions) {
-  let { anchor, close } = options;
+  let { anchor, close, fitTo } = options;
   const place = () => {
     if (!anchor) {
       return;
@@ -37,12 +37,20 @@ export function popover(node: HTMLElement, options: PopoverOptions) {
     node.style.position = "fixed";
     const box = anchor.getBoundingClientRect();
     const gap = 4;
+    const bounds = fitTo?.getBoundingClientRect();
+    const upper = Math.max(0, bounds?.top ?? 0) + gap;
+    const lower = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight) - gap;
+    if (fitTo !== undefined) node.style.maxHeight = `${Math.max(0, lower - upper)}px`;
     const height = node.offsetHeight;
-    const fitsBelow = box.bottom + gap + height <= window.innerHeight || box.top - gap - height < 0;
-    const top = fitsBelow ? box.bottom + gap : box.top - gap - height;
+    const below = box.bottom + gap;
+    const above = box.top - height - gap;
+    const preferred = below + height <= lower || above < upper ? below : above;
+    const top = Math.max(upper, Math.min(preferred, lower - height));
     const width = node.offsetWidth;
-    const start = box.left + width <= window.innerWidth - gap ? box.left : box.right - width;
-    const left = Math.max(gap, Math.min(start, window.innerWidth - width - gap));
+    const minLeft = Math.max(0, bounds?.left ?? 0) + gap;
+    const maxRight = Math.min(window.innerWidth, bounds?.right ?? window.innerWidth) - gap;
+    const start = box.left + width <= maxRight ? box.left : box.right - width;
+    const left = Math.max(minLeft, Math.min(start, maxRight - width));
     node.style.top = `${top}px`;
     node.style.left = `${left}px`;
     const placed = node.getBoundingClientRect();
@@ -66,6 +74,9 @@ export function popover(node: HTMLElement, options: PopoverOptions) {
       close();
     }
   };
+  const observer = new ResizeObserver(place);
+  observer.observe(node);
+  if (fitTo) observer.observe(fitTo);
   place();
   window.addEventListener("resize", place);
   window.addEventListener("scroll", place, true);
@@ -74,10 +85,11 @@ export function popover(node: HTMLElement, options: PopoverOptions) {
   node.addEventListener("focusout", onFocusout);
   return {
     update(next: PopoverOptions) {
-      ({ anchor, close } = next);
+      ({ anchor, close, fitTo } = next);
       place();
     },
     destroy() {
+      observer.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("pointerdown", onPointerdown);

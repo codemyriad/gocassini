@@ -69,7 +69,7 @@ locked.
 **Needs review** in the rooms list opens the queue: every suggestion waiting
 on the meetings you can read (in the selected room, when one is), grouped by
 topic, each with a short quote. Select its timestamp to open the quoted passage. Confirm or reject one meeting at a time, or
-select several (up to 100) and **Confirm selected**: each meeting is decided
+use **Select all shown meetings**, uncheck any exceptions, and choose **Confirm selected** (up to 100 meetings): each meeting is decided
 exactly as it would be on its own page. From the keyboard, the arrows move
 between meetings, Space selects, C confirms and R says "not this meeting".
 
@@ -129,14 +129,14 @@ Cassini suggests for it, with a dashed outline. Opening one shows:
 - the topic's definition;
 - why it was suggested, in words ("Discussed for about 3 minutes across 2
   passages", or "One short, focused discussion");
-- up to four passages it rests on, quoted from the transcript, each with its
-  time; a click plays from there. While it is open, those passages are
+- the passages it rests on, each with a transcript excerpt and a timestamp.
+  Select a time to open the transcript, scroll to the words, and seek the player. While it is open, those passages are
   underlined with dots in the transcript;
 - "Suggested from the transcript. Not saved to the recording until someone
   confirms it.", the preview line, and, until the meeting's language has been
   validated, "Suggestions have not been checked for this meeting's language."
 
-**Confirm** writes the topic into the recording as an ordinary tag on the
+**Confirm meeting** writes the topic into the recording as an ordinary tag on the
 whole meeting, credited to you, exactly as if you had added it yourself. Where
 the recording already has a tag with the same name, that tag is used, so the
 meeting never shows two chips with one name. **Not this meeting** records a
@@ -144,6 +144,11 @@ rejection: the topic is never suggested for that meeting again, whatever
 changes later (a rerun, a new model, a new definition). Both can be undone
 from the message that follows, and a rejection can be **reopened** later from
 "Decided for this meeting".
+
+To tag specific moments, turn on **Choose passages to tag**. All passages start
+selected. Uncheck any exceptions, then choose **Tag N passages**. Cassini saves
+one time-range mark for each selected passage. The selection survives opening
+a timestamp and returning to that topic. **Undo** takes back the whole group.
 
 A meeting whose audio changed after it was tagged must have its old tags
 sorted out before a topic can be confirmed; rejecting still works.
@@ -357,7 +362,7 @@ answer.
 
 ```http
 GET  annotations/topics/meetings/<meetingId>
-POST annotations/topics/meetings/<meetingId>/<tagId>   {requestId, decision: "confirm" | "reject" | "undo" | "reopen"}
+POST annotations/topics/meetings/<meetingId>/<tagId>   {requestId, decision: "confirm" | "confirm-passages" | "reject" | "undo" | "reopen", passages?: [{startMs, endMs}]}
 GET  annotations/topics/coverage[?room=<roomId>]
 GET  annotations/topics/review[?tag=&room=&cursor=&limit=]
 POST annotations/topics/review/batch                    {requestId, tagId, meetingIds[≤100], decision: "confirm" | "reject"}
@@ -373,6 +378,9 @@ decided:[{tagId, label, verdict, source, by, at}]}`; no score is served. A
 confirm writes a whole-meeting mark credited to the caller and the verdict in
 one transaction, and answers `{verdict, annotations}` with the meeting's new
 annotations; a retry with the same `requestId` replays the first answer.
+For `confirm-passages`, provide 1–200 distinct ranges from the current suggestion.
+The server writes the selected time-range marks and the decision atomically.
+A stale range returns `evidence-changed`; Undo reverses the group.
 Refusals: `marks-unresolved`, `not-pending`, `already-decided`, `confirmed`
 (reopen of a confirm: remove the tag instead), `topic-retired`. Coverage
 counts the caller's visible meetings: `{visible, checked, waiting, notChecked,

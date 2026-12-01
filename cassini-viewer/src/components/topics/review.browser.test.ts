@@ -74,6 +74,17 @@ describe("Needs review", () => {
     expect(events.changed).toBe(1);
   });
 
+  it("selects a whole topic group and leaves unchecked meetings pending", async () => {
+    queue.groups[0].items = Array.from({ length: 10 }, (_, n) => item(`m${n}`, `Meeting ${n}`));
+    queue.groups[0].total = 10;
+    show();
+    const group = page.getByRole("region", { name: "Suggested: Audio bugs" });
+    await group.getByRole("checkbox", { name: "Select all shown meetings" }).click();
+    for (const n of [2, 7]) await group.getByRole("checkbox", { name: `Select Meeting ${n}`, exact: true }).click();
+    await group.getByRole("button", { name: "Confirm selected (8)" }).click();
+    expect(batches[0].meetingIds).toEqual(["m0", "m1", "m3", "m4", "m5", "m6", "m8", "m9"]);
+  });
+
   it("decides from the keyboard", async () => {
     show();
     await expect.element(page.getByTestId("coverage-line")).toBeVisible();

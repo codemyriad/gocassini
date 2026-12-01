@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -120,6 +121,88 @@ func TestConfirmWritesAPersonsMarkAndTheVerdictTogether(t *testing.T) {
 	}
 	if view := meetingSuggestions(t, h, "alice"); len(view.Suggestions) != 1 || len(view.Decided) != 0 {
 		t.Fatalf("after undo %+v", view)
+	}
+}
+
+func TestConfirmOnlySelectedPassages(t *testing.T) {
+	service, h, topics := topicLibraryService(t, "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	var ranges []topicPassageRange
+	for i := 1; i <= 9; i++ {
+		start := int64(i * 1000)
+		if _, err := topics.store.db.Exec(`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES('MEETING1.opus','tag_release',?,?,?,25,1)`, i, start, start+400); err != nil {
+			t.Fatal(err)
+		}
+		if i != 2 && i != 7 {
+			ranges = append(ranges, topicPassageRange{start, start + 400})
+		}
+	}
+	ranges = append(ranges, topicPassageRange{1000, 40000})
+	call := func(req string, ranges []topicPassageRange) *httptest.ResponseRecorder {
+		t.Helper()
+		data, _ := json.Marshal(topicDecisionRequest{RequestID: req, Decision: topicDecisionPassages, Passages: ranges})
+		return reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", string(data))
+	}
+	for _, invalid := range [][]topicPassageRange{nil, {}, {ranges[0], ranges[0]}, {{0, 0}}} {
+		if res := call("invalid", invalid); res.Code != 400 {
+			t.Fatalf("invalid choice: %d %s", res.Code, res.Body)
+		}
+	}
+	if res := call("stale", []topicPassageRange{ranges[0], {1800, 1900}}); res.Code != 409 || !strings.Contains(res.Body.String(), "evidence-changed") {
+		t.Fatalf("stale choice: %d %s", res.Code, res.Body)
+	}
+	marks := func() map[topicPassageRange]bool {
+		t.Helper()
+		doc, err := service.rt.annotationReads().document(context.Background(), "MEETING1.opus")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var parsed projectedDocument
+		if err = json.Unmarshal(doc.Annotations, &parsed); err != nil {
+			t.Fatal(err)
+		}
+		got := map[topicPassageRange]bool{}
+		for _, item := range parsed.Items {
+			if item.TagID != "tag_release" {
+				continue
+			}
+			if item.Target.Kind != "time-range" {
+				t.Fatalf("unexpected whole-meeting mark: %+v", item)
+			}
+			got[topicPassageRange{*item.Target.StartMS, *item.Target.EndMS}] = true
+		}
+		return got
+	}
+	if got := marks(); len(got) != 0 {
+		t.Fatalf("partial write after stale choice: %v", got)
+	}
+	if res := call("choose", ranges); res.Code != 200 {
+		t.Fatalf("confirm: %d %s", res.Code, res.Body)
+	}
+	got := marks()
+	if len(got) != 8 {
+		t.Fatalf("wrote %d distinct marks", len(got))
+	}
+	for _, p := range ranges {
+		if !got[p] {
+			t.Fatalf("missing range %v", p)
+		}
+	}
+	slices.Reverse(ranges)
+	if res := call("choose", ranges); res.Code != 200 || !strings.Contains(res.Body.String(), `"replayed":true`) {
+		t.Fatalf("retry: %d %s", res.Code, res.Body)
+	}
+	if res := call("choose", ranges[:2]); res.Code != 409 {
+		t.Fatalf("changed retry: %d %s", res.Code, res.Body)
+	}
+	if res := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"undo","decision":"undo"}`); res.Code != 200 {
+		t.Fatalf("undo: %d %s", res.Code, res.Body)
+	}
+	if got := marks(); len(got) != 0 {
+		t.Fatalf("undo left %v", got)
+	}
+	if view := meetingSuggestions(t, h, "alice"); len(view.Suggestions) != 1 || len(view.Decided) != 0 {
+		t.Fatalf("undo did not reopen: %+v", view)
 	}
 }
 

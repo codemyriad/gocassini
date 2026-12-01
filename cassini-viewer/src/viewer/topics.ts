@@ -101,9 +101,12 @@ export function roomWarning(rooms: TopicTagRooms | null, fromTag: boolean, adopt
 
 // Review on the meeting page (S5).
 
-export interface TopicEvidence {
+export interface TopicPassageRange {
   startMs: number;
   endMs: number;
+}
+
+export interface TopicEvidence extends TopicPassageRange {
   wordCount: number;
   // Counted toward the rule that made the suggestion.
   counted: boolean;
@@ -142,7 +145,7 @@ export interface MeetingSuggestions {
   decided?: TopicDecided[];
 }
 
-export type TopicDecision = "confirm" | "reject" | "undo" | "reopen";
+export type TopicDecision = "confirm" | "confirm-passages" | "reject" | "undo" | "reopen";
 
 export interface TopicCoverage {
   enabled?: boolean;

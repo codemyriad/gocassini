@@ -139,6 +139,7 @@
 
   let catalogMeetings: MeetingCatalogEntry[] = [];
   let selectedMeetingId = "";
+  let meetingSheetView: { showTranscriptAt: (ms: number) => Promise<void> } | undefined;
   let bundledMode = false;
   // Shell-level errors: listError = catalog load failure (shown in the list
   // footer); notFoundMessage = a selected meeting id that isn't in the catalog
@@ -298,7 +299,11 @@
     needsReviewOpen = false;
     tagManagerOpen = false;
     if (startMs == null) loadCatalogMeeting(found);
-    else openSearchMoment({ entry: found, startMs, query: "" });
+    else {
+      const current = meetingId === selectedMeetingId ? meetingSheetView : undefined;
+      openSearchMoment({ entry: found, startMs, query: "" });
+      if (current) void current.showTranscriptAt(startMs);
+    }
   }
 
   // Delete a meeting (D-861). The ids already deleted keep the catalog's
@@ -2013,6 +2018,7 @@
                than the artifact's — what a meeting was used FOR is not part of
                the recording — so it is handed down rather than looked up. -->
           <MeetingView
+            bind:this={meetingSheetView}
             initialQuery={transcriptQueryForMeeting}
             {dataProvider}
             meeting={selectedMeeting}

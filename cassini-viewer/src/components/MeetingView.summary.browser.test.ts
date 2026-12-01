@@ -47,6 +47,29 @@ const openPeople = () => page.getByRole("button", { name: "Meeting details" }).c
 const SUMMARY = "# Summary\n\nThe team agreed to ship on Friday.";
 
 describe("asking for a meeting's summary", () => {
+  it("opens the transcript and scrolls to the evidence from a summary", async () => {
+    fixture = speakersFixture();
+    fixture.summaryWritten(SUMMARY);
+    fixture.provider.loadMeetingSuggestions = async () => ({
+      enabled: true, suggestions: [{ tagId: "tag_ship", label: "Shipping", definition: "Planning a release",
+        color: null, icon: null, rule: "supporting-words", supportWords: 90,
+        evidence: [{ startMs: 20000, endMs: 23000, counted: true, wordCount: 90 }] }],
+    });
+    fixture.provider.decideSuggestion = async () => ({});
+    mountView();
+    root.querySelector<HTMLElement>(".meeting-viewer")!.style.maxHeight = "420px";
+    await expect.element(page.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("button", { name: "Suggested topic Shipping" }).click();
+    await page.getByRole("button", { name: "Show transcript at 0:20" }).click();
+    await expect.element(page.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => root.querySelector(".mv-scroll")?.scrollTop ?? 0).toBeGreaterThan(0);
+    const passage = root.querySelectorAll<HTMLElement>("[data-word-id]")[40].getBoundingClientRect();
+    const pane = root.querySelector(".mv-scroll")!.getBoundingClientRect();
+    expect(passage.top).toBeGreaterThanOrEqual(pane.top);
+    expect(passage.bottom).toBeLessThanOrEqual(pane.bottom);
+    await expect.element(page.getByRole("dialog", { name: "Suggested topic: Shipping" })).not.toBeInTheDocument();
+  });
+
   it("writes a missing one only after the cost is shown, then shows it", async () => {
     fixture = speakersFixture();
     fixture.summaryRequest({ available: true, reason: undefined, canWrite: true });

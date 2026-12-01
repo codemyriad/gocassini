@@ -10,7 +10,7 @@
   import { AnnotationError, type AnnotationResult } from "../../viewer/annotations";
   import type { DataProvider, MeetingCatalogEntry } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
-  import { meetingNote, newRequestId, type MeetingSuggestions, type TopicDecision, type TopicSuggestion } from "../../viewer/topics";
+  import { meetingNote, newRequestId, type MeetingSuggestions, type TopicDecision, type TopicPassageRange, type TopicSuggestion } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
   import SuggestionPopover from "./SuggestionPopover.svelte";
@@ -30,6 +30,7 @@
   let view: MeetingSuggestions | null = null;
   let loadedFor = "";
   let open: { suggestion: TopicSuggestion; anchor: HTMLElement } | null = null;
+  let draft: { tagId: string; omitted: string[] } | null = null;
   let busy = false;
   let error = "";
   let toast: { text: string; tagId: string; label: string; entry: MeetingCatalogEntry } | null = null;
@@ -51,6 +52,7 @@
     toast = null;
     error = "";
     requestIds.clear();
+    draft = null;
     view = null;
     void load(meeting);
   }
@@ -68,34 +70,31 @@
     }
   }
 
-  function requestFor(tagId: string, decision: TopicDecision) {
-    const key = `${tagId}:${decision}`;
-    let id = requestIds.get(key);
-    if (!id) requestIds.set(key, (id = newRequestId()));
-    return id;
-  }
-
-  async function decide(meeting: MeetingCatalogEntry, tagId: string, label: string, decision: TopicDecision) {
+  async function decide(meeting: MeetingCatalogEntry, tagId: string, label: string, decision: TopicDecision, passages?: TopicPassageRange[]) {
     if (!provider.decideSuggestion || busy) return;
     busy = true;
     error = "";
-    const requestId = requestFor(tagId, decision);
+    const key = JSON.stringify([tagId, decision, passages]);
+    const requestId = requestIds.get(key) ?? newRequestId();
+    requestIds.set(key, requestId);
     let ok = false;
     try {
-      const result = await provider.decideSuggestion(meeting, tagId, decision, requestId);
-      requestIds.delete(`${tagId}:${decision}`);
+      const result = await provider.decideSuggestion(meeting, tagId, decision, requestId, passages);
+      requestIds.delete(key);
       // The answer belongs to the meeting it was asked for.
       if (meeting.id !== entry.id) return;
       ok = true;
       if (result.annotations) dispatch("annotations", result.annotations as unknown as AnnotationResult);
       open = null;
+      draft = null;
       if (decision === "confirm") showToast(`Tagged “${label}”.`, tagId, label);
+      else if (passages) showToast(`Tagged ${passages.length} ${passages.length === 1 ? "passage" : "passages"} with “${label}”.`, tagId, label);
       else if (decision === "reject") showToast(`“${label}” won't be suggested for this meeting.`, tagId, label);
       else toast = null;
     } catch (e) {
       if (meeting.id !== entry.id) return;
       const code = e instanceof AnnotationError ? e.code : "";
-      error = code === "marks-unresolved"
+      error = code === "evidence-changed" ? "The suggested passages changed. Open the topic to review them again." : code === "marks-unresolved"
         ? "This meeting's old tags need attention before a topic can be confirmed."
         : code === "already-decided" || code === "not-pending"
           ? "Someone decided this meanwhile."
@@ -103,8 +102,9 @@
             ? `“${label}” is still a tag on this meeting. Remove the tag first.`
             : "That did not work. Try again.";
       if (decision === "undo") showToast(`The change to “${label}” could not be undone.`, tagId, label);
-      if (code === "already-decided" || code === "not-pending" || code === "confirmed") {
-        requestIds.delete(`${tagId}:${decision}`);
+      if (code === "evidence-changed" || code === "already-decided" || code === "not-pending" || code === "confirmed") {
+        draft = null;
+        requestIds.delete(key);
         ok = true;
       }
     } finally {
@@ -173,7 +173,10 @@
     {@const current = open}
     <SuggestionPopover suggestion={current.suggestion} anchor={current.anchor} {quote} {busy}
       validatedLanguage={!!view.validatedLanguage} confirmable={view.confirmable !== false}
-      on:close={() => (open = null)} on:seek={(e) => seek(e.detail)}
+      omitted={draft?.tagId === current.suggestion.tagId ? draft.omitted : null}
+      on:select={(e) => (draft = e.detail === null ? null : { tagId: current.suggestion.tagId, omitted: e.detail })}
+      on:tag={(e) => decide(entry, current.suggestion.tagId, current.suggestion.label, "confirm-passages", e.detail)}
+      on:close={() => (open = null)} on:seek={(e) => { open = null; seek(e.detail); }}
       on:confirm={() => decide(entry, current.suggestion.tagId, current.suggestion.label, "confirm")}
       on:reject={() => decide(entry, current.suggestion.tagId, current.suggestion.label, "reject")} />
   {/if}

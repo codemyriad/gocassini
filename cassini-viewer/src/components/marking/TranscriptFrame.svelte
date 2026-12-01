@@ -354,6 +354,14 @@
   }
   $: view, pageAt, width, void tick().then(placeBrackets);
 
+  export function revealTime(ms: number): boolean {
+    const index = spanForDrag(words, ms, ms)?.from;
+    const element = index === undefined ? undefined : page[pageAt.get(words[index].id) ?? -1];
+    if (!element) return false;
+    element.scrollIntoView({ block: "center", behavior: "instant" });
+    return true;
+  }
+
   function reveal(wordId: string | undefined, block: ScrollLogicalPosition = "center", behavior: ScrollBehavior = "auto") {
     page[pageAt.get(wordId ?? "") ?? -1]?.scrollIntoView({ block, behavior });
   }

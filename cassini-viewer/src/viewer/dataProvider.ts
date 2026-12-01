@@ -44,7 +44,7 @@ import type {
   VocabularyTag,
 } from "./annotations";
 import type { SpeakerEditsDoc, SpeakerEditsState } from "./speakerEdits";
-import type { MeetingSuggestions, ProposalAction, Topic, TopicBatchResult, TopicProposal, TopicCoverage, TopicDecision, TopicLibrary, TopicQueue, TopicQueueQuery, TopicRevision, TopicSave, TopicTagRooms } from "./topics";
+import type { MeetingSuggestions, ProposalAction, Topic, TopicBatchResult, TopicProposal, TopicCoverage, TopicDecision, TopicPassageRange, TopicLibrary, TopicQueue, TopicQueueQuery, TopicRevision, TopicSave, TopicTagRooms } from "./topics";
 import {
   searchMeetingTranscripts,
   type MeetingSearchOptions,
@@ -177,7 +177,7 @@ export interface DataProvider {
   // so the public viewer never shows a suggestion. A confirm answers the
   // meeting's new annotations, as applyAnnotationOps does.
   loadMeetingSuggestions?(entry: MeetingCatalogEntry): Promise<MeetingSuggestions>;
-  decideSuggestion?(entry: MeetingCatalogEntry, tagId: string, decision: TopicDecision, requestId: string): Promise<{ annotations?: AnnotationResult; replayed?: boolean }>;
+  decideSuggestion?(entry: MeetingCatalogEntry, tagId: string, decision: TopicDecision, requestId: string, passages?: TopicPassageRange[]): Promise<{ annotations?: AnnotationResult; replayed?: boolean }>;
   loadTopicCoverage?(room?: string): Promise<TopicCoverage>;
 
   // OPTIONAL: the review queue across the caller's meetings and a decision

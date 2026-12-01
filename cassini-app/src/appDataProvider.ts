@@ -30,7 +30,7 @@ import {
   type SpeakerSummaryChoice,
   type SummaryRequestState,
 } from "cassini-viewer/meetingSummary";
-import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicCoverage, type TopicDecision, type TopicQueue, type TopicQueueQuery, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "cassini-viewer/topics";
+import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicCoverage, type TopicDecision, type TopicPassageRange, type TopicQueue, type TopicQueueQuery, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "cassini-viewer/topics";
 
 import {
   listInsights as fetchInsightRuns,
@@ -230,8 +230,8 @@ export class AppDataProvider extends StaticCatalogProvider {
     return requestAnnotations(`topics/meetings/${encodeURIComponent(entry.id)}`);
   }
 
-  decideSuggestion(entry: MeetingCatalogEntry, tagId: string, decision: TopicDecision, requestId: string): Promise<{ annotations?: AnnotationResult; replayed?: boolean }> {
-    return requestAnnotations(`topics/meetings/${encodeURIComponent(entry.id)}/${encodeURIComponent(tagId)}`, { requestId, decision });
+  decideSuggestion(entry: MeetingCatalogEntry, tagId: string, decision: TopicDecision, requestId: string, passages?: TopicPassageRange[]): Promise<{ annotations?: AnnotationResult; replayed?: boolean }> {
+    return requestAnnotations(`topics/meetings/${encodeURIComponent(entry.id)}/${encodeURIComponent(tagId)}`, { requestId, decision, passages });
   }
 
   loadReviewQueue(query: TopicQueueQuery = {}): Promise<TopicQueue> {

@@ -177,6 +177,13 @@
             <button type="button" class="btn btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "confirm")}>Confirm selected{chosen.length ? ` (${chosen.length})` : ""}</button>
             <button type="button" class="btn btn-ghost btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "reject")}>Not these</button>
           </div>
+          <label class="inline-flex w-fit items-center gap-2 px-2 text-xs">
+            <input type="checkbox" class="checkbox checkbox-xs" disabled={busy}
+              checked={chosen.length > 0 && chosen.length === Math.min(shown.size, MAX_BATCH)}
+              indeterminate={chosen.length > 0 && chosen.length < Math.min(shown.size, MAX_BATCH)}
+              on:change={(event) => selected = { ...selected, [group.tagId]: event.currentTarget.checked ? new Set([...shown].slice(0, MAX_BATCH)) : new Set() }} />
+            {shown.size > MAX_BATCH ? `Select first ${MAX_BATCH} meetings` : "Select all shown meetings"}
+          </label>
           {#if full}<p class="text-xs text-base-content/60">At most {MAX_BATCH} meetings at once.</p>{/if}
           {#if reports[group.tagId]}<p class="text-xs" role="status">{reports[group.tagId]}</p>{/if}
           <ul class="grid gap-0.5">
