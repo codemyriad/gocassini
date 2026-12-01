@@ -218,6 +218,11 @@ export interface Settings {
    * frozen on the job at recording start.
    */
   share_audience?: ShareAudience;
+  /**
+   * Whether the person who started a recording always receives it, whatever
+   * the audience (#505). Missing means true.
+   */
+  share_with_starter?: boolean;
   active_model?: string;
   active_revision?: string;
   quality: SettingsQuality;
@@ -242,6 +247,7 @@ export interface SettingsUpdate {
   source_retention?: "storage-policy" | "delete-after-processing";
   transcription_enabled?: boolean;
   share_audience?: ShareAudience;
+  share_with_starter?: boolean;
   active_model?: string;
   active_revision?: string;
   quality?: SettingsQuality;

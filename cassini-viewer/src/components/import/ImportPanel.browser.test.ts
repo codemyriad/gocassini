@@ -186,14 +186,14 @@ it("says why a dropped file was skipped", async () => {
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: async () => [] });
  open(provider);
  const transfer = new DataTransfer();
- transfer.items.add(new File(["RIFF....WAVE"], "song.opus"));
+ transfer.items.add(new File(["RIFF....WAVE"], "song.bin"));
  transfer.items.add(new File([JSON.stringify({ kind: "cassini-transcription", version: 2 })], "future.json"));
  const input = host.querySelector('input[type="file"]') as HTMLInputElement;
  input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
- await expect.element(page.getByText("Not a meeting file from Cassini, so it was skipped.")).toBeVisible();
+ await expect.element(page.getByText("Not a meeting file from Cassini or an audio recording, so it was skipped.")).toBeVisible();
  await expect.element(page.getByText(/^This file was made by a newer version of Cassini/)).toBeVisible();
  // The parser's words stay on hover.
- expect(page.getByText("Not a meeting file from Cassini, so it was skipped.").element().getAttribute("title")).toMatch(/neither an Ogg\/Opus/);
+ expect(page.getByText("Not a meeting file from Cassini or an audio recording, so it was skipped.").element().getAttribute("title")).toMatch(/neither an Ogg\/Opus/);
 });
 
 it("imports a 51-file selection without hitting the server batch limit", async () => {
@@ -273,4 +273,73 @@ it("groups the people a meeting is shared with, and an empty list means only me"
  await page.getByRole("button", { name: "Remove Sales" }).click();
  await expect.element(page.getByText("Groups", { exact: true })).not.toBeInTheDocument();
  await expect.element(page.getByRole("button", { name: "Only me" })).toBeVisible();
+});
+
+// #508: a file over the administrator's limit is skipped naming that limit,
+// and a later change to the limit rechecks it.
+it("skips a file over the server's size limit, and rechecks it when the limit changes", async () => {
+ let limit = 2 ** 20;
+ const importMaxFileBytes = vi.fn(() => limit);
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: async () => [], importMaxFileBytes });
+ open(provider);
+ const drop = (file: File) => {
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+  input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ };
+ // The first list has told the panel the limit.
+ await vi.waitFor(() => expect(importMaxFileBytes).toHaveBeenCalled());
+ drop(new File([new Uint8Array(2 ** 20 + 1)], "big.bin"));
+ await expect.element(page.getByText("This file is larger than 1 MiB, so it was skipped.")).toBeVisible();
+ // The limit is raised; the next list (a new drop asks for one) rechecks it.
+ limit = 4 * 2 ** 30;
+ drop(new File(["RIFF....WAVE"], "song.bin"));
+ await expect.element(page.getByText(/^This file is larger than/)).not.toBeInTheDocument();
+ await vi.waitFor(() => expect(page.getByText("Not a meeting file from Cassini or an audio recording, so it was skipped.").elements()).toHaveLength(2));
+});
+
+// #505: an audio recording gets a title and start, editable before upload,
+// and is registered as audio with them; a row without a title holds the
+// import back.
+it("lets the person name and date an audio recording before it is uploaded", async () => {
+ const stageImportUpload = vi.fn(async () => ".CassiniImports/x-call.wav");
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [],
+  stageImportUpload,
+  startImports: vi.fn(async () => []),
+ });
+ open(provider);
+ const transfer = new DataTransfer();
+ transfer.items.add(new File(["RIFF....WAVE"], "Board call.wav", { type: "audio/wav", lastModified: new Date(2026, 2, 11, 9, 30).getTime() }));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ const title = page.getByLabelText("Title");
+ await expect.element(title).toHaveValue("Board call");
+ await expect.element(page.getByLabelText("Started")).toHaveValue("2026-03-11T09:30");
+ await expect.element(page.getByText("Audio recording · transcribed here")).toBeVisible();
+
+ await title.fill(" ");
+ await expect.element(page.getByText("Give the meeting a title.")).toBeVisible();
+ await expect.element(page.getByRole("button", { name: "Import 1 meeting" })).toBeDisabled();
+
+ await title.fill("Weekly sync");
+ await page.getByRole("button", { name: "Import 1 meeting" }).click();
+ await vi.waitFor(() => expect(stageImportUpload).toHaveBeenCalled());
+ const audio = (stageImportUpload.mock.calls[0] as unknown[])[3];
+ expect(audio).toEqual({ title: "Weekly sync", recordedAt: new Date(2026, 2, 11, 9, 30).toISOString().replace(/\.\d{3}Z$/, "Z") });
+});
+
+it("says what an audio import is doing", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   { ...job("waiting", "validating"), kind: "audio" as const, phase: "waiting_for_recording", audioTitle: "Board call" },
+   { ...job("built", "done"), kind: "audio" as const, audioTitle: "Weekly sync" },
+  ],
+ });
+ open(provider);
+ await expect.element(page.getByText("Board call")).toBeVisible();
+ await expect.element(page.getByText("Waiting for a recording to finish…")).toBeVisible();
+ await expect.element(page.getByText("Weekly sync")).toBeVisible();
+ await expect.element(page.getByText("Meeting created")).toBeVisible();
 });

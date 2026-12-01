@@ -56,6 +56,10 @@ type meetingImportRequest struct {
 	CreatedBy string
 	LocalPath string
 	Audience  []sharePrincipal
+	// Uploaded marks a meeting Cassini built here from an uploaded recording
+	// (#505): it is filed under Uploaded meetings and stamped "uploaded"
+	// rather than "imported", since it came from no other archive.
+	Uploaded bool
 }
 
 // meetingImportResult is what the ingest settled.
@@ -270,7 +274,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	result.ImportedAtUTC = nowUTCString()
 
 	if s.rt.meetingMetadata != nil {
-		stamped, err := stampImportedEntry(entry, req.CreatedBy, result.ImportedAtUTC)
+		stamped, err := stampImportedEntry(entry, req.CreatedBy, result.ImportedAtUTC, req.Uploaded)
 		if err != nil {
 			return result, err
 		}
@@ -528,14 +532,20 @@ func sniffPortableMeetingExtension(file string) (string, error) {
 const (
 	importedRoomID   = "imported"
 	importedRoomName = "Imported meetings"
+	// Meetings built here from an uploaded recording have their own bucket:
+	// filing them with imported ones would say they came from another
+	// archive. Same id shape rules as above.
+	uploadedRoomID   = "uploaded"
+	uploadedRoomName = "Uploaded meetings"
 )
 
 // stampImportedEntry records the local-only provenance on the catalog entry:
 // who brought the meeting in and when, and files it under the Imported
-// meetings room in place of the source room. Everything else the entry
-// carries came out of the file. Visible to everyone the meeting is shared with
-// — it is attribution, the same way marks carry their authors.
-func stampImportedEntry(entry json.RawMessage, importedBy, importedAtUTC string) (json.RawMessage, error) {
+// meetings room in place of the source room — or, for a meeting built from an
+// uploaded recording, as "uploaded" under Uploaded meetings. Everything else
+// the entry carries came out of the file. Visible to everyone the meeting is
+// shared with — it is attribution, the same way marks carry their authors.
+func stampImportedEntry(entry json.RawMessage, importedBy, importedAtUTC string, uploaded bool) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(entry, &fields); err != nil {
 		return nil, err
@@ -544,12 +554,16 @@ func stampImportedEntry(entry json.RawMessage, importedBy, importedAtUTC string)
 	if err != nil {
 		return nil, err
 	}
-	fields["imported"] = stamp
-	roomID, err := json.Marshal(importedRoomID)
+	field, id, label := "imported", importedRoomID, importedRoomName
+	if uploaded {
+		field, id, label = "uploaded", uploadedRoomID, uploadedRoomName
+	}
+	fields[field] = stamp
+	roomID, err := json.Marshal(id)
 	if err != nil {
 		return nil, err
 	}
-	roomName, err := json.Marshal(importedRoomName)
+	roomName, err := json.Marshal(label)
 	if err != nil {
 		return nil, err
 	}
