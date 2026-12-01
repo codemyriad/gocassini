@@ -85,7 +85,7 @@ describe("the Topics tab", () => {
     await page.getByLabelText("Topic name").fill("Hiring");
     await expect.element(page.getByRole("button", { name: "Add topic" })).toBeDisabled();
     await page.getByLabelText("Definition").fill("Recruiting: job descriptions, interviews and offers.");
-    await expect.element(page.getByText("Do not paste text from a meeting.", { exact: false })).toBeVisible();
+    await expect.element(page.getByText("People who can tag meetings can see this topic’s name and definition.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Add topic" }).click();
     await vi.waitFor(() => expect(saves).toHaveLength(1));
     expect(saves[0]).toMatchObject({ label: "Hiring", definition: "Recruiting: job descriptions, interviews and offers." });

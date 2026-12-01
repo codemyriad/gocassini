@@ -92,7 +92,7 @@ func (s *annotationService) serveProposals(w http.ResponseWriter, r *http.Reques
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
@@ -264,7 +264,7 @@ type proposalAction struct {
 	Color      *string `json:"color"`
 	TagID      string  `json:"tagId"`
 	// ConfirmTerms: the person saw that their label or definition shares
-	// words with the draft name, which comes from these meetings.
+	// multiple distinct terms with the draft name or hints.
 	ConfirmTerms bool `json:"confirmTerms"`
 }
 
@@ -296,7 +296,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	if !s.topicsOn(w, r) {
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
@@ -325,7 +325,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	p := *visible
 	if in.Action == "approve" {
 		draft := append([]string{p.DraftName}, p.Hints...)
-		if terms := sharedTopicTerms(*in.Label+" "+*in.Definition, draft); len(terms) > 0 && !in.ConfirmTerms {
+		if terms := sharedTopicTerms(*in.Label+" "+*in.Definition, draft); len(terms) > 1 && !in.ConfirmTerms {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": "terms-from-meetings", "terms": terms})
 			return
 		}
@@ -405,7 +405,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 			// The words are checked against the proposal as it is now: a
 			// pass may have renamed it since.
 			draft := append([]string{still[0].DraftName}, still[0].Hints...)
-			if terms := sharedTopicTerms(*in.Label+" "+*in.Definition, draft); len(terms) > 0 && !in.ConfirmTerms {
+			if terms := sharedTopicTerms(*in.Label+" "+*in.Definition, draft); len(terms) > 1 && !in.ConfirmTerms {
 				return refuseTopic(http.StatusConflict, "terms-from-meetings", "terms", terms)
 			}
 			// An adopted tag may have become a topic since it was resolved.

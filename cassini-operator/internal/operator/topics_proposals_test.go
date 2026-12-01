@@ -216,6 +216,11 @@ func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T)
 	if !exists || row.Label != "Parking permits" || origin != "proposal" || proposal != "tp_visible" {
 		t.Fatalf("topic %+v %s %s", row, origin, proposal)
 	}
+	insert("tp_single", proposalOpen, "MEETING1.opus")
+	rec = reviewCall(h, http.MethodPost, "proposals/tp_single", "alice", `{"requestId":"single","action":"approve","label":"Garage","definition":"Using the garage."}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("one distinct draft term in both fields should save directly: %d %s", rec.Code, rec.Body)
+	}
 	var verdicts int
 	db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`).Scan(&verdicts)
 	if verdicts != 0 {
@@ -508,9 +513,9 @@ func TestApproveRechecksTheDraftAndTheAdoptedTagInItsTransaction(t *testing.T) {
 		}
 		db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,1)`, id)
 	}
-	// A pass renames the draft after the request's own check.
+	// A pass adds a second shared term after the request's initial check.
 	proposalBeforeDecide = func() {
-		db.Exec(`UPDATE topic_proposal SET draft_name='budget',hints_json='["budget"]' WHERE id='tp_renamed'`)
+		db.Exec(`UPDATE topic_proposal SET draft_name='budget / money',hints_json='["budget","money"]' WHERE id='tp_renamed'`)
 	}
 	rec := reviewCall(h, http.MethodPost, "proposals/tp_renamed", "alice", `{"requestId":"r1","action":"approve","label":"Budget","definition":"Money for the year."}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "budget") {

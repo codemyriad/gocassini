@@ -149,9 +149,21 @@ func TestTopicEditsNeedTheRevisionAndAreLimited(t *testing.T) {
 }
 
 func TestTopicLibraryNeedsAVisibleMeetingAndServesNoUserIDs(t *testing.T) {
-	_, empty, _ := topicLibraryService(t)
+	_, empty, topics := topicLibraryService(t)
+	ctx := context.Background()
+	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error {
+		return insertLibraryTopic(ctx, tx, "alice", 1, libraryInsert{TagID: "tag_budget", Label: "Budget", Definition: "Spending.", Origin: "manual"})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if rec := topicCall(empty, http.MethodGet, "", "carol", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("a caller who can read no meeting: %d", rec.Code)
+	}
+	if rec := topicCall(empty, http.MethodPost, "/library", "carol", createTopicBody("r1", "Hiring", "Recruitment.")); rec.Code != http.StatusNotFound {
+		t.Fatalf("creating a topic without a readable meeting: %d", rec.Code)
+	}
+	if rec := topicCall(empty, http.MethodPost, "/library/tag_budget", "carol", `{"requestId":"r2","expectRevision":1,"definition":"Annual spending."}`); rec.Code != http.StatusNotFound {
+		t.Fatalf("editing a topic without a readable meeting: %d", rec.Code)
 	}
 	s, h, _ := topicLibraryService(t, "MEETING1.opus")
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))

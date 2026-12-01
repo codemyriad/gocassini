@@ -509,7 +509,7 @@ This leaks nothing: library labels are already visible to every caller who can t
 - Labels, definitions, colours, icons, status and the time of the last edit are visible to all of these callers.
 - **User ids are not served** on library routes. The audit log, with actor ids, is visible to admins only (open question 8).
 - Usage and pending counts are computed over the caller's visible set only. No global counts, first-seen or last-used dates are ever served.
-- The editor says: "Everyone who can tag will see this name and definition. Do not paste text from a meeting."
+- The editor says: "People who can tag meetings can see this topic’s name and definition."
 - Adopting a tag that so far appears only in a private room publishes its name deployment-wide. The editor warns about this whenever `fromTagId` is used, and whenever the caller's visible meetings that carry the tag come from fewer than 2 rooms (catalog entries carry `roomId`, `search_endpoint.go:389-394`). The warning names those rooms.
 
 ## Review: states and API
@@ -621,7 +621,7 @@ The existing settings wildcard allows only GET and PUT (`info.xml:271-273`), so 
 
 **Actions** (anyone who can see the proposal):
 
-- **Create topic:** opens the editor with **empty** label and definition fields. The draft name and hints are shown next to the fields, labelled "Words from meetings in <room>". The library is visible to everyone who can tag, while the draft name comes from transcripts that only this proposal's audience can read; it can hold names of people or projects, and the room may be a private 1:1 call (room type is not stored, open question 5). If the label or definition the person types shares a term with the draft name or the hints, saving needs a blocking confirmation: "These words come from meetings in <room>. Everyone who can tag will see them." A human-written label and definition are required. The topic gets origin `proposal`. Its suggestions then go through review; nothing is confirmed automatically.
+- **Create topic:** opens the editor with **empty** label and definition fields. The draft name and hints are shown next to the fields, labelled "Words from meetings in <room>". The library is visible to everyone who can tag, while the draft name comes from transcripts that only this proposal's audience can read; it can hold names of people or projects, and the room may be a private 1:1 call (room type is not stored, open question 5). One shared keyword saves directly. When the label and definition together reuse at least two distinct draft terms, the form asks the author to confirm the wording for the shared library. A human-written label and definition are required. The topic gets origin `proposal`. Its suggestions then go through review; nothing is confirmed automatically.
 - **Link to topic:** records `linked_tag_id`, rescores that topic on the member meetings, and offers to edit its definition. The same term-overlap confirmation applies to that edit.
 - **Dismiss:** durable; suppresses future matches. **Restore** undoes it.
 

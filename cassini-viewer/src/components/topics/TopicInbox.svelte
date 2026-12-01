@@ -28,17 +28,17 @@
   let room = "";
   let busy = false;
   let notice = "";
-  let creating: { id: string; label: string; definition: string; confirm: string[] | null; error: string } | null = null;
+  let creating: { id: string; label: string; definition: string; confirm: boolean; error: string } | null = null;
   let linking: { id: string; tagId: string } | null = null;
   // After a link: the linked topic's definition, open for sharpening.
-  let sharpening: { proposal: TopicProposal; topic: Topic; definition: string; confirm: string[] | null; error: string } | null = null;
+  let sharpening: { proposal: TopicProposal; topic: Topic; definition: string; confirm: boolean; error: string } | null = null;
 
-  async function sharpen(confirmed = false) {
+  async function sharpen() {
     if (!sharpening || !provider.saveTopic || busy) return;
-    const { proposal, topic, definition } = sharpening;
+    const { proposal, topic, definition, confirm } = sharpening;
     const terms = sharedTerms(definition, [proposal.draftName, ...proposal.hints]).filter((term) => !sharedTerms(topic.definition, [term]).length);
-    if (terms.length && !confirmed) {
-      sharpening = { ...sharpening, confirm: terms };
+    if (terms.length > 1 && !confirm) {
+      sharpening = { ...sharpening, confirm: true };
       return;
     }
     busy = true;
@@ -94,7 +94,7 @@
       const code = e instanceof AnnotationError ? e.code : "";
       const editing = action.action === "approve" && creating?.id === proposal.id ? creating : null;
       if (editing && code === "terms-from-meetings") {
-        creating = { ...editing, confirm: sharedTerms(`${editing.label} ${editing.definition}`, [proposal.draftName, ...proposal.hints]) };
+        creating = { ...editing, confirm: true };
       } else if (editing) {
         creating = { ...editing, error: code === "label-taken" ? "Another topic already has that name." : "The topic could not be created." };
       } else {
@@ -108,9 +108,9 @@
     }
   }
 
-  async function create(proposal: TopicProposal, confirmTerms = false) {
+  async function create(proposal: TopicProposal) {
     if (!creating) return;
-    const ok = await act(proposal, { requestId: newRequestId(), action: "approve", label: creating.label.trim(), definition: creating.definition.trim(), confirmTerms }, `“${creating.label.trim()}” is a topic now. Its suggestions will need review like any other.`);
+    const ok = await act(proposal, { requestId: newRequestId(), action: "approve", label: creating.label.trim(), definition: creating.definition.trim(), confirmTerms: creating.confirm }, `“${creating.label.trim()}” is a topic now. Its suggestions will need review like any other.`);
     if (ok) creating = null;
   }
 
@@ -141,20 +141,14 @@
     <div class="grid gap-1.5 rounded-box border border-base-300 p-3" aria-label={`Definition of ${edit.topic.label}`} role="group">
       <p class="text-xs">Sharpen the definition of “{edit.topic.label}” so it covers this theme too?</p>
       <textarea use:focusOnMount class="textarea textarea-sm" rows="3" aria-label="New definition" value={edit.definition}
-        on:input={(e) => sharpening && (sharpening = { ...sharpening, definition: e.currentTarget.value, confirm: null })}></textarea>
+        on:input={(e) => sharpening && (sharpening = { ...sharpening, definition: e.currentTarget.value, confirm: false })}></textarea>
       {#if edit.confirm}
-        <div class="alert alert-warning alert-soft grid gap-1 py-2 text-xs" role="alertdialog" aria-label="Words from these meetings">
-          <p>These words come from meetings in {edit.proposal.room}: <strong>{edit.confirm.join(", ")}</strong>. Everyone who can tag will see them.</p>
-          <div class="flex gap-2">
-            <button type="button" class="btn btn-xs" disabled={busy} on:click={() => sharpen(true)}>Save anyway</button>
-            <button type="button" class="btn btn-ghost btn-xs" on:click={() => sharpening && (sharpening = { ...sharpening, confirm: null })}>Change the words</button>
-          </div>
-        </div>
+        <p class="text-xs text-base-content/70" role="status">Save this wording to the shared topic library?</p>
       {/if}
       {#if edit.error}<p class="text-xs text-error" role="alert">{edit.error}</p>{/if}
       <div class="flex justify-end gap-2">
         <button type="button" class="btn btn-ghost btn-xs" on:click={() => (sharpening = null)}>Not now</button>
-        <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !edit.definition.trim() || edit.definition.trim() === edit.topic.definition} on:click={() => sharpen()}>Save definition</button>
+        <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !edit.definition.trim() || edit.definition.trim() === edit.topic.definition} on:click={sharpen}>{edit.confirm ? "Confirm changes" : "Save definition"}</button>
       </div>
     </div>
   {/if}
@@ -195,24 +189,19 @@
           {@const draft = creating}
           <div class="grid gap-1.5 rounded-box bg-base-200 p-2">
             <p class="text-xs text-base-content/70">Draft: <strong>{proposal.draftName}</strong>{#if proposal.hints.length} · words from meetings in {proposal.room}: {proposal.hints.join(", ")}{/if}</p>
-            <input class="input input-sm" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" bind:value={draft.label} on:input={() => creating && (creating = { ...creating, confirm: null, error: "" })} />
-            <textarea class="textarea textarea-sm" rows="3" aria-label="Definition" placeholder="What is this topic about?" bind:value={draft.definition}
-              on:input={() => creating && (creating = { ...creating, confirm: null, error: "" })}></textarea>
-            <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
+            <input class="input input-sm" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "" })} />
+            <textarea class="textarea textarea-sm" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
+              on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
             {#if draft.confirm}
-              <div class="alert alert-warning alert-soft grid gap-1 py-2 text-xs" role="alertdialog" aria-label="Words from these meetings">
-                <p>These words come from meetings in {proposal.room}: <strong>{draft.confirm.join(", ")}</strong>. Everyone who can tag will see them.</p>
-                <div class="flex gap-2">
-                  <button type="button" class="btn btn-xs" disabled={busy} on:click={() => create(proposal, true)}>Save anyway</button>
-                  <button type="button" class="btn btn-ghost btn-xs" on:click={() => creating && (creating = { ...creating, confirm: null })}>Change the words</button>
-                </div>
-              </div>
+              <p class="text-xs text-base-content/70" role="status">Create this topic in the shared library?</p>
+            {:else}
+              <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
             {/if}
             {#if draft.error}<p class="text-xs text-error" role="alert">{draft.error}</p>{/if}
             <div class="flex justify-end gap-2">
               <button type="button" class="btn btn-ghost btn-xs" on:click={() => (creating = null)}>Cancel</button>
               <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !draft.label.trim() || !draft.definition.trim() || [...draft.definition].length > DEFINITION_LIMIT}
-                on:click={() => create(proposal)}>Create topic</button>
+                on:click={() => create(proposal)}>{draft.confirm ? "Confirm topic" : "Create topic"}</button>
             </div>
           </div>
         {:else if linking?.id === proposal.id}
@@ -228,14 +217,14 @@
                 const target = topics.find((topic) => topic.tagId === linking?.tagId);
                 if (await act(proposal, { requestId: newRequestId(), action: "link", tagId: linking.tagId }, "Linked. That topic is checked again on these meetings.")) {
                   linking = null;
-                  if (target && provider.saveTopic) sharpening = { proposal, topic: target, definition: target.definition, confirm: null, error: "" };
+                  if (target && provider.saveTopic) sharpening = { proposal, topic: target, definition: target.definition, confirm: false, error: "" };
                 }
               }}>Link</button>
             <button type="button" class="btn btn-ghost btn-xs" on:click={() => (linking = null)}>Cancel</button>
           </div>
         {:else}
           <div class="flex flex-wrap gap-2">
-            <button type="button" class="btn btn-xs" on:click={() => (creating = { id: proposal.id, label: "", definition: "", confirm: null, error: "" })}>Create topic</button>
+            <button type="button" class="btn btn-xs" on:click={() => (creating = { id: proposal.id, label: "", definition: "", confirm: false, error: "" })}>Create topic</button>
             <button type="button" class="btn btn-ghost btn-xs" disabled={topics.length === 0} on:click={() => (linking = { id: proposal.id, tagId: proposal.nearest?.tagId ?? "" })}>Link to topic</button>
             <button type="button" class="btn btn-ghost btn-xs" disabled={busy} on:click={() => act(proposal, { requestId: newRequestId(), action: "dismiss" }, "Dismissed: it will not be proposed again.")}>Dismiss</button>
           </div>

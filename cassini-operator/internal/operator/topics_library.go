@@ -176,26 +176,6 @@ func (s *annotationService) routeTopics(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-// topicCaller resolves the caller's visible set: 502 when it cannot be
-// worked out, 404 when it is empty ("can tag" means "can read a meeting").
-func (s *annotationService) topicCaller(w http.ResponseWriter, r *http.Request, caller string) (tagScope, bool) {
-	store := s.rt.annotationReads()
-	if store == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, tagIndexUnavailableMessage)
-		return tagScope{}, false
-	}
-	entries, ok := s.exapp.resolveVisibleMeetings(r.Context(), w, s.client, caller, s.logger, "annotations topics")
-	if !ok {
-		return tagScope{}, false
-	}
-	visible := visibleOpusNames(entries)
-	if len(visible) == 0 {
-		http.NotFound(w, r)
-		return tagScope{}, false
-	}
-	return tagScope{store: store, caller: caller, entries: entries, visible: visible}, true
-}
-
 // topicsOn refuses a write while topic suggestions are off.
 func (s *annotationService) topicsOn(w http.ResponseWriter, r *http.Request) bool {
 	if !s.rt.topicSuggestionsOn(r.Context()) {
@@ -210,7 +190,7 @@ func (s *annotationService) serveTopicLibrary(w http.ResponseWriter, r *http.Req
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
@@ -447,7 +427,7 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 	if !s.topicsOn(w, r) {
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
@@ -608,7 +588,7 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 	if !s.topicsOn(w, r) {
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
@@ -874,7 +854,7 @@ func (s *annotationService) serveTopicHistory(w http.ResponseWriter, r *http.Req
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
 		return
 	}
-	if _, ok := s.topicCaller(w, r, caller); !ok {
+	if _, ok := s.resolveTagScope(w, r, caller); !ok {
 		return
 	}
 	t := s.rt.topics
@@ -948,7 +928,7 @@ func (s *annotationService) redactTopicRevision(w http.ResponseWriter, r *http.R
 	if !s.topicsOn(w, r) {
 		return
 	}
-	if _, ok := s.topicCaller(w, r, caller); !ok {
+	if _, ok := s.resolveTagScope(w, r, caller); !ok {
 		return
 	}
 	ctx := r.Context()
@@ -1040,7 +1020,7 @@ func (s *annotationService) serveTopicRooms(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}

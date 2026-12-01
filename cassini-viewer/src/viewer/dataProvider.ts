@@ -186,7 +186,7 @@ export interface DataProvider {
   loadReviewQueue?(query?: TopicQueueQuery): Promise<TopicQueue>;
   // OPTIONAL: recurring-topic proposals, per room, and what people decide
   // about them. Approve answers 409 terms-from-meetings (with the terms) when
-  // the typed label or definition shares words with the draft name and
+  // the typed label and definition reuse two or more distinct draft terms and
   // confirmTerms was not set.
   loadTopicProposals?(room?: string): Promise<{ enabled: boolean; proposals?: TopicProposal[] }>;
   decideTopicProposal?(id: string, action: ProposalAction & { requestId: string }): Promise<{ proposal: { id: string; state: string }; topic?: { tagId: string } }>;

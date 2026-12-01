@@ -765,7 +765,7 @@ func (s *annotationService) serveTopicCoverage(w http.ResponseWriter, r *http.Re
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
@@ -937,7 +937,7 @@ func (s *annotationService) serveReviewQueue(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
@@ -1143,7 +1143,7 @@ func (s *annotationService) decideSuggestionBatch(w http.ResponseWriter, r *http
 	if !s.topicsOn(w, r) {
 		return
 	}
-	scope, ok := s.topicCaller(w, r, caller)
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}

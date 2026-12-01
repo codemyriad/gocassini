@@ -125,6 +125,26 @@ type tagScope struct {
 	visible []string
 }
 
+// resolveTagScope checks the Nextcloud readership used by both tag management
+// and the shared topic library. Each operation then checks its target in that scope.
+func (s *annotationService) resolveTagScope(w http.ResponseWriter, r *http.Request, caller string) (tagScope, bool) {
+	store := s.rt.annotationReads()
+	if store == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, tagIndexUnavailableMessage)
+		return tagScope{}, false
+	}
+	entries, ok := s.exapp.resolveVisibleMeetings(r.Context(), w, s.client, caller, s.logger, "annotations")
+	if !ok {
+		return tagScope{}, false
+	}
+	visible := visibleOpusNames(entries)
+	if len(visible) == 0 {
+		http.NotFound(w, r)
+		return tagScope{}, false
+	}
+	return tagScope{store: store, caller: caller, entries: entries, visible: visible}, true
+}
+
 // tagEdit is the body of POST annotations/tags/<id>.
 type tagEdit struct {
 	Label *string `json:"label"`
@@ -183,17 +203,11 @@ func (s *annotationService) changeTag(w http.ResponseWriter, r *http.Request, ca
 		writeJSONError(w, http.StatusBadRequest, refusal)
 		return
 	}
-	store := s.rt.annotationReads()
-	if store == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, tagIndexUnavailableMessage)
-		return
-	}
-	entries, ok := s.exapp.resolveVisibleMeetings(r.Context(), w, s.client, caller, s.logger, "annotations tags")
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
-	scope := tagScope{store: store, caller: caller, entries: entries, visible: visibleOpusNames(entries)}
-	tags, err := store.Vocabulary(r.Context(), scope.visible)
+	tags, err := scope.store.Vocabulary(r.Context(), scope.visible)
 	if err != nil {
 		s.tagIndexFailed(w, caller, err)
 		return

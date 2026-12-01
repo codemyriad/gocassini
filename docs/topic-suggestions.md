@@ -105,13 +105,13 @@ Restarting or switching the preview back on preserves those choices.
 
 ## Describing topics
 
-Anyone who can read at least one meeting can describe topics, in **Manage tags
-→ Topics** (the tab appears once suggestions are switched on):
+Once an administrator enables suggestions, any signed-in reader with access to
+at least one meeting can create and edit definitions in **Manage tags → Topics**.
+The library includes topics that have yet to match a recording. Applying a
+manual or suggested tag to a recording requires read access to that recording.
 
 - **New topic**: choose an editable example or start with a name and a definition of up to 1,000 characters, written in
-  your own words as you would explain the subject to a new colleague. Never
-  paste text from a meeting: everyone who can tag sees the name and the
-  definition.
+  your own words as you would explain the subject to a new colleague. People who can tag meetings can see the name and definition.
 - **Write the definition in the language the meetings are held in.** A
   definition in another language matches less: on our two Italian meetings,
   English definitions found 3 of the 7 labelled topics.
@@ -199,12 +199,12 @@ transcripts, and quotes from them.
 - Themes that are mostly greetings and wrap-ups, or that come up in most of a
   room's meetings, are listed last and folded.
 - **Create topic** asks for a name and a definition written by you; the draft
-  stays beside the fields. If what you type shares words with the draft, you
-  confirm that those words, from that room's meetings, may be shown to
-  everyone who can tag. The new topic's suggestions are then reviewed like any
+  stays beside the fields. You can reuse a keyword directly. If you reuse two
+  or more distinct draft terms, confirm the wording for the shared library. The new topic's suggestions are then reviewed like any
   other; nothing is confirmed automatically.
 - **Link to topic** says the theme is an existing topic, and checks that topic
-  again on these meetings.
+  again on these meetings. If you edit its definition, the same confirmation
+  applies to newly added draft terms.
 - **Dismiss** keeps the theme from being proposed again, even after a model
   change; **Restore** undoes it.
 
@@ -423,6 +423,6 @@ Proposals are listed only when every meeting they draw on is in the caller's
 visible set: `{proposals:[{id, roomId, room, state, draftName, hints,
 flags:{edges, routine}, nearest?, meetings, days, evidence:[{meetingId, title,
 date, startMs, endMs, quote}]}]}`. `approve` needs a `label` and `definition`
-and answers 409 `terms-from-meetings` with the shared `terms` until
-`confirmTerms` is set; it creates the topic with origin `proposal`. `link`
+and answers 409 `terms-from-meetings` when they reuse two or more distinct
+draft terms unless `confirmTerms` is set; it creates the topic with origin `proposal`. `link`
 needs an active topic's `tagId`.

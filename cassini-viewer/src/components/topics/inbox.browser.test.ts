@@ -38,7 +38,6 @@ function show(events: Record<string, (e: CustomEvent) => void> = {}) {
     loadTopicProposals: vi.fn(async () => ({ enabled: true, proposals })),
     decideTopicProposal: vi.fn(async (id: string, action: Record<string, unknown>) => {
       actions.push({ id, action });
-      if (action.action === "approve" && !action.confirmTerms) throw new AnnotationError(409, "terms-from-meetings");
       return { proposal: { id, state: "approved" } };
     }),
     saveTopic: vi.fn(async (save: Record<string, unknown>) => {
@@ -62,16 +61,33 @@ describe("New topics", () => {
     expect((host.querySelector('[aria-label="New topic: thanks / everyone"]') as HTMLDetailsElement).open).toBe(false);
   });
 
-  it("needs a person's name and definition, and a confirmation for the meetings' words", async () => {
+  it("creates a topic with one suggested keyword on the first save", async () => {
+    proposals = [proposal({ draftName: "trademark", hints: ["trademark"] })];
     show();
     await page.getByRole("button", { name: "Create topic" }).first().click();
     await expect.element(page.getByRole("textbox", { name: "Topic name" })).toHaveValue("");
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Trademark");
+    await page.getByRole("textbox", { name: "Definition" }).fill("Registering a trademark.");
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await expect.element(page.getByRole("status")).toHaveTextContent("is a topic now");
+    expect(actions).toHaveLength(1);
+    expect(actions[0].action).toMatchObject({ label: "Trademark", definition: "Registering a trademark.", confirmTerms: false });
+  });
+
+  it("confirms multiple shared terms inline and resets confirmation when the wording changes", async () => {
+    const provider = show();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
     await page.getByRole("textbox", { name: "Topic name" }).fill("Parking permits");
     await page.getByRole("textbox", { name: "Definition" }).fill("Staff car parking and the permits for it.");
+    const confirmTerms = () => provider.decideTopicProposal.mockRejectedValueOnce(new AnnotationError(409, "terms-from-meetings"));
+    confirmTerms();
     await page.getByRole("button", { name: "Create topic" }).first().click();
-    await expect.element(page.getByRole("alertdialog", { name: "Words from these meetings" })).toHaveTextContent("parking, permits");
-    await page.getByRole("button", { name: "Save anyway" }).click();
-    await vi.waitFor(() => expect(actions.at(-1)?.action).toMatchObject({ action: "approve", label: "Parking permits", confirmTerms: true }));
+    await expect.element(page.getByRole("button", { name: "Confirm topic" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Parking at work");
+    confirmTerms();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await page.getByRole("button", { name: "Confirm topic" }).click();
+    await vi.waitFor(() => expect(actions.at(-1)?.action).toMatchObject({ action: "approve", label: "Parking at work", confirmTerms: true }));
   });
 
   it("links, dismisses and restores", async () => {
@@ -87,16 +103,18 @@ describe("New topics", () => {
     await vi.waitFor(() => expect(actions.at(-1)).toMatchObject({ id: "tp3", action: { action: "restore" } }));
   });
 
-  it("offers to sharpen a linked topic's definition, confirming the meetings' words", async () => {
+  it.each([
+    { definition: "A parking space for staff parking.", confirmation: false },
+    { definition: "Office buildings, rooms and the parking garage.", confirmation: true },
+  ])("saves a linked definition with confirmation=$confirmation", async ({ definition, confirmation }) => {
     show();
     await page.getByRole("button", { name: "Link to topic" }).first().click();
     await page.getByRole("combobox", { name: "Topic to link to" }).selectOptions("tag_fac");
     await page.getByRole("button", { name: "Link", exact: true }).click();
-    await page.getByRole("textbox", { name: "New definition" }).fill("Office buildings, rooms and the parking garage.");
+    await page.getByRole("textbox", { name: "New definition" }).fill(definition);
     await page.getByRole("button", { name: "Save definition" }).click();
-    await expect.element(page.getByRole("alertdialog", { name: "Words from these meetings" })).toHaveTextContent("parking, garage");
-    await page.getByRole("button", { name: "Save anyway" }).click();
-    await vi.waitFor(() => expect(saved).toEqual([{ tagId: "tag_fac", expectRevision: 3, definition: "Office buildings, rooms and the parking garage." }]));
+    if (confirmation) await page.getByRole("button", { name: "Confirm changes" }).click();
+    await vi.waitFor(() => expect(saved).toEqual([{ tagId: "tag_fac", expectRevision: 3, definition }]));
   });
 
   it("shows the draft beside the fields", async () => {
