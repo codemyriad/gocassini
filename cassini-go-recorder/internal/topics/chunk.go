@@ -10,7 +10,8 @@ import (
 
 // ChunkerVersion names the passage rules below. A change to any of them must
 // bump it: stored passages made under other rules cover other words.
-const ChunkerVersion = "natural-1"
+// Version 2 also records starter-topic speech cues on each passage.
+const ChunkerVersion = "natural-2"
 
 // The natural-passage rules, ported from the prototype's natural_chunks
 // (docs/proposals/automatic-tagging, "Chunking").

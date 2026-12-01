@@ -211,6 +211,9 @@ func (t *topicsService) fitGates(ctx context.Context, versions topicVersions) er
 	}
 	active := map[string]bool{}
 	for _, topic := range inputs.Topics {
+		if topic.Starter != nil {
+			continue
+		}
 		active[topic.TagID] = true
 		if ctx.Err() != nil {
 			return ctx.Err()

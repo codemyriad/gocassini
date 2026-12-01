@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"cassini-annotations/startertopics"
+
 	"gocassini/internal/inspect"
 	"gocassini/internal/topics"
 	"gocassini/internal/transcribe"
@@ -53,13 +55,14 @@ type topicsPassagesHeader struct {
 }
 
 type topicsPassageLine struct {
-	Ordinal    int       `json:"ordinal"`
-	StartMS    int64     `json:"startMs"`
-	EndMS      int64     `json:"endMs"`
-	WordCount  int       `json:"wordCount"`
-	TokenCount int       `json:"tokenCount"`
-	Boundary   string    `json:"boundary"`
-	Vector     []float32 `json:"vector"`
+	StarterCues uint8     `json:"starterCues,omitempty"`
+	Ordinal     int       `json:"ordinal"`
+	StartMS     int64     `json:"startMs"`
+	EndMS       int64     `json:"endMs"`
+	WordCount   int       `json:"wordCount"`
+	TokenCount  int       `json:"tokenCount"`
+	Boundary    string    `json:"boundary"`
+	Vector      []float32 `json:"vector"`
 }
 
 func runTopicsEmbed(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -256,7 +259,7 @@ func writeTopicsPassages(path string, header topicsPassagesHeader, passages []to
 	err = enc.Encode(header)
 	for i := 0; err == nil && i < len(passages); i++ {
 		p := passages[i]
-		err = enc.Encode(topicsPassageLine{Ordinal: p.Ordinal, StartMS: p.StartMS, EndMS: p.EndMS, WordCount: p.WordCount, TokenCount: p.TokenCount, Boundary: p.Boundary, Vector: embeddings[i].Vector})
+		err = enc.Encode(topicsPassageLine{Ordinal: p.Ordinal, StartMS: p.StartMS, EndMS: p.EndMS, WordCount: p.WordCount, TokenCount: p.TokenCount, Boundary: p.Boundary, StarterCues: startertopics.Cues(p.Text), Vector: embeddings[i].Vector})
 	}
 	if err == nil {
 		err = w.Flush()

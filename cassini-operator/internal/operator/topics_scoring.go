@@ -1,6 +1,8 @@
 package operator
 
 import (
+	"cassini-annotations/startertopics"
+
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -104,6 +106,7 @@ func (s *topicsStore) missingTextVectors(ctx context.Context, v topicVersions) (
 
 // topicForScoring is an active library topic with its definition vector.
 type topicForScoring struct {
+	Starter       *startertopics.Starter
 	TagID         string
 	LabelFolded   string
 	DefinitionSHA string
@@ -154,7 +157,7 @@ func (s *topicsStore) scoringInputs(ctx context.Context, v topicVersions) (topic
 		}
 		in.Controls = append(in.Controls, vector)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT l.tag_id,l.label_folded,l.definition_sha,t.vector FROM topic_library l
+	rows, err := s.db.QueryContext(ctx, `SELECT l.tag_id,l.label_folded,l.definition_sha,l.origin,t.vector FROM topic_library l
  JOIN topic_text_vector t ON t.kind=? AND t.sha=l.definition_sha AND t.model_revision=? AND t.recipe_version=?
  WHERE l.status='active' ORDER BY l.tag_id`, topicTextDefinition, v.ModelRevision, v.RecipeVersion)
 	if err != nil {
@@ -164,12 +167,14 @@ func (s *topicsStore) scoringInputs(ctx context.Context, v topicVersions) (topic
 	for rows.Next() {
 		var t topicForScoring
 		var blob []byte
-		if err := rows.Scan(&t.TagID, &t.LabelFolded, &t.DefinitionSHA, &blob); err != nil {
+		var origin string
+		if err := rows.Scan(&t.TagID, &t.LabelFolded, &t.DefinitionSHA, &origin, &blob); err != nil {
 			return in, false, err
 		}
 		if t.Vector, err = decodeTopicVector(blob); err != nil {
 			return in, false, err
 		}
+		t.Starter = currentStarter(origin, t.DefinitionSHA)
 		t.Params, t.ScorerKey = topicScorerV1, in.ScorerKey
 		in.Topics = append(in.Topics, t)
 	}
@@ -181,7 +186,7 @@ func (s *topicsStore) scoringInputs(ctx context.Context, v topicVersions) (topic
 		return in, false, err
 	}
 	for i, t := range in.Topics {
-		if g, ok := gates[t.TagID]; ok && g.appliesTo(t, v) {
+		if g, ok := gates[t.TagID]; t.Starter == nil && ok && g.appliesTo(t, v) {
 			in.Topics[i].Params.Threshold, in.Topics[i].Params.Margin = g.Threshold, g.Margin
 			in.Topics[i].ScorerKey = topicScorerKeyFor(in.Topics[i].Params)
 		}
@@ -199,7 +204,13 @@ type topicMeetingScore struct {
 func scoreMeetingTopics(passages []topicPassage, in topicScoringInputs) []topicMeetingScore {
 	out := make([]topicMeetingScore, 0, len(in.Topics))
 	for _, t := range in.Topics {
-		out = append(out, topicMeetingScore{Topic: t, Decision: scoreTopic(passages, t.Vector, in.Controls, t.params())})
+		var decision topicDecision
+		if t.Starter != nil {
+			decision = scoreStarter(passages, t, in.Controls)
+		} else {
+			decision = scoreTopic(passages, t.Vector, in.Controls, t.params())
+		}
+		out = append(out, topicMeetingScore{Topic: t, Decision: decision})
 	}
 	return out
 }
@@ -301,6 +312,8 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 		rule := "supporting-words"
 		if d.Reason == topicReasonStrong {
 			rule = "short-strong"
+		} else if d.Reason == topicReasonStarter {
+			rule = topicReasonStarter
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,peak,min_margin,definition_sha,scorer_key,created_at,updated_at)
  VALUES(?,?,'pending',?,?,?,?,?,?,?,?) ON CONFLICT(opus_name,tag_id) DO UPDATE SET state='pending',rule=excluded.rule,support_words=excluded.support_words,

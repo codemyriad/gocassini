@@ -207,6 +207,12 @@ func (rt *Runtime) putTopicSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if updated.TopicSuggestions.Enabled {
+		if err := s.store.installStarters(r.Context()); err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "could not prepare the starter topics")
+			return
+		}
+	}
 	if err := Save(rt.settingsPath, updated); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("save settings: %v", err))
 		return

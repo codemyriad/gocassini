@@ -205,3 +205,26 @@ this is a first-use smoke check on familiar material. The examples offered in
 the editor are pricing and product naming. Short call checks still need their
 own passage-level evaluation. The trial leaves the meeting scorer at its
 existing gates.
+
+## Starter topics on the local Nextcloud trial
+
+The six English starter definitions were tried on ten recordings from one
+organization, eight standups and two conversations. Each suggestion below is
+one meeting and topic pair. Each passage opens at its scored timestamp.
+
+| Starter | Meetings suggested | Passages |
+| --- | ---: | ---: |
+| Action items | 6 | 11 |
+| Decisions | 2 | 2 |
+| Tech check | 6 | 10 |
+| Chitchat | 1 | 1 |
+| Agenda | 0 | 0 |
+| Wrapping up | 7 | 10 |
+
+Reviewing the excerpts exposed an offer of help withdrawn in the same exchange
+and a goodbye followed by several more minutes of discussion. The latter
+informed the two-minute closing window. An explicit assignment and audio
+troubleshooting gave useful time anchors. Agenda found no qualifying passage.
+These counts describe the development trial. Measuring recall requires
+independently labelled recordings. Measuring usefulness across users requires
+testing with other organizations and types of meeting.

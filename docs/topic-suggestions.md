@@ -81,6 +81,28 @@ carry a dashed "2 suggested" badge. Tag filters and search never match a
 suggestion. Like search, the queue lists the meetings your current shares let
 you read; opening or deciding one checks your access to that recording again.
 
+## Starter topics
+
+Switching on the preview installs six editable topics, also on servers already
+trying it. **Agenda** finds someone setting out what the meeting will cover.
+**Chitchat** finds greetings and personal catch-ups near the start. **Tech check**
+finds people checking sound, video or screen sharing during the call.
+**Decisions** finds someone stating a choice the group or a participant made.
+**Action items** finds requests and commitments to do concrete follow-up work.
+**Wrapping up** finds recaps and goodbyes near the end. Pricing and Product
+naming remain optional examples in the topic editor.
+
+These starters look for an English speech cue and compare its surrounding passage
+to the definition. One matching passage can be enough. Agenda and Chitchat look
+in the first fifth of the transcript, up to five minutes. Wrapping up looks in
+the last fifth, up to two minutes. Implicit decisions, unfamiliar phrasing and very short
+exchanges can be missed. Open **Needs review**, choose a timestamp, then use
+**Choose passages to tag** to keep the moments you want.
+
+An existing topic with the same name takes precedence. You can retire a starter
+or edit its definition. An edited definition uses the regular topic scorer.
+Restarting or switching the preview back on preserves those choices.
+
 ## Describing topics
 
 Anyone who can read at least one meeting can describe topics, in **Manage tags
@@ -239,6 +261,8 @@ operator does the work.
 
 ## Topics that tune themselves
 
+Custom definitions use the following threshold fitting. The six original starter definitions use their speech cues and fixed thresholds.
+
 Every confirm and reject is kept with the scores that led to the suggestion.
 Once a topic has at least 20 reviewed suggestions on its current definition, 5
 of them rejected, Cassini tries a stricter bar for that topic alone.
@@ -260,7 +284,7 @@ shows these numbers, for the reason in [What Settings shows](#what-settings-show
 
 | Where | What | Disposable? |
 |---|---|---|
-| `topics.sqlite3`, beside the operator database | For each checked meeting: passage times, word counts and vectors. No text, titles, rooms or user ids. About 280 KiB per meeting. | Yes. If it is deleted, Cassini reads every meeting again. |
+| `topics.sqlite3`, beside the operator database | For each checked meeting: passage times, word counts, starter cue flags and vectors. No text, titles, rooms or user ids. About 280 KiB per meeting. | Yes. If it is deleted, Cassini reads every meeting again. |
 | `annotations.sqlite3` | The topic library: names, definitions, colours and every revision with who made it (shown to administrators only, in the topic suggestions status). |  No. |
 | `annotations.sqlite3` | The work queue: which meetings were checked, when, why one could not be, and which model read it. The vectors of the built-in control texts. | No: back it up with the rest of the annotations database. |
 

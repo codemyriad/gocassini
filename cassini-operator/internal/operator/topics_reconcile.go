@@ -24,6 +24,11 @@ const (
 const topicSecondsPerMeeting = 10
 
 func (s *topicsService) reconcile(ctx context.Context) error {
+	if s.on(ctx) {
+		if err := s.store.installStarters(ctx); err != nil {
+			return err
+		}
+	}
 	if _, err := s.store.recoverRunning(ctx); err != nil {
 		return err
 	}

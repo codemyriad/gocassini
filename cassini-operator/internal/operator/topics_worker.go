@@ -980,13 +980,14 @@ func readTopicPassages(path string) (topicPassageSet, topicPassagesHeader, error
 			continue
 		}
 		var line struct {
-			Ordinal    int       `json:"ordinal"`
-			StartMS    int64     `json:"startMs"`
-			EndMS      int64     `json:"endMs"`
-			WordCount  int       `json:"wordCount"`
-			TokenCount int       `json:"tokenCount"`
-			Boundary   string    `json:"boundary"`
-			Vector     []float32 `json:"vector"`
+			Ordinal     int       `json:"ordinal"`
+			StartMS     int64     `json:"startMs"`
+			EndMS       int64     `json:"endMs"`
+			WordCount   int       `json:"wordCount"`
+			TokenCount  int       `json:"tokenCount"`
+			Boundary    string    `json:"boundary"`
+			StarterCues uint8     `json:"starterCues"`
+			Vector      []float32 `json:"vector"`
 		}
 		if err := json.Unmarshal(scanner.Bytes(), &line); err != nil {
 			return set, header, fmt.Errorf("%s line %d: %w", path, i+1, err)
@@ -995,7 +996,7 @@ func readTopicPassages(path string) (topicPassageSet, topicPassagesHeader, error
 			return set, header, fmt.Errorf("%s line %d: %d dimensions, the header says %d", path, i+1, len(line.Vector), header.Dimensions)
 		}
 		set.Passages = append(set.Passages, topicStoredPassage{
-			topicPassage: topicPassage{StartMS: line.StartMS, EndMS: line.EndMS, WordCount: line.WordCount, Vector: line.Vector},
+			topicPassage: topicPassage{StartMS: line.StartMS, EndMS: line.EndMS, WordCount: line.WordCount, Vector: line.Vector, StarterCues: line.StarterCues},
 			Ordinal:      line.Ordinal, TokenCount: line.TokenCount, Boundary: line.Boundary,
 		})
 	}

@@ -22,7 +22,7 @@ import (
 // or text.
 const (
 	topicsVectorsFilename      = "topics.sqlite3"
-	topicsVectorsSchemaVersion = 2
+	topicsVectorsSchemaVersion = 3
 )
 
 const topicsVectorsSchemaSQL = `
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS passage_set (
 CREATE TABLE IF NOT EXISTS passage (
   opus_name TEXT NOT NULL REFERENCES passage_set ON DELETE CASCADE,
   ordinal INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL,
-  word_count INTEGER NOT NULL, token_count INTEGER NOT NULL, boundary TEXT NOT NULL,
+  word_count INTEGER NOT NULL, token_count INTEGER NOT NULL, boundary TEXT NOT NULL, starter_cues INTEGER NOT NULL DEFAULT 0,
   vector BLOB NOT NULL,
   PRIMARY KEY (opus_name, ordinal));
 `
@@ -139,13 +139,13 @@ func (s *topicsVectorStore) replaceMeeting(ctx context.Context, name string, set
 			name, set.EmbedKey, set.ModelRevision, set.ChunkerVersion, set.RecipeVersion, time.Now().Unix(), set.PayloadSHA256, set.Language, set.LanguageConfidence, set.DetectorVersion, speakerTermsJSON(set.SpeakerTermHashes)); err != nil {
 			return err
 		}
-		stmt, err := tx.PrepareContext(ctx, `INSERT INTO passage(opus_name,ordinal,start_ms,end_ms,word_count,token_count,boundary,vector) VALUES(?,?,?,?,?,?,?,?)`)
+		stmt, err := tx.PrepareContext(ctx, `INSERT INTO passage(opus_name,ordinal,start_ms,end_ms,word_count,token_count,boundary,starter_cues,vector) VALUES(?,?,?,?,?,?,?,?,?)`)
 		if err != nil {
 			return err
 		}
 		defer stmt.Close()
 		for _, p := range set.Passages {
-			if _, err := stmt.ExecContext(ctx, name, p.Ordinal, p.StartMS, p.EndMS, p.WordCount, p.TokenCount, p.Boundary, encodeTopicVector(p.Vector)); err != nil {
+			if _, err := stmt.ExecContext(ctx, name, p.Ordinal, p.StartMS, p.EndMS, p.WordCount, p.TokenCount, p.Boundary, p.StarterCues, encodeTopicVector(p.Vector)); err != nil {
 				return err
 			}
 		}
@@ -166,7 +166,7 @@ func (s *topicsVectorStore) meeting(ctx context.Context, name string) (topicPass
 	if err != nil {
 		return set, false, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT ordinal,start_ms,end_ms,word_count,token_count,boundary,vector FROM passage WHERE opus_name=? ORDER BY ordinal`, name)
+	rows, err := s.db.QueryContext(ctx, `SELECT ordinal,start_ms,end_ms,word_count,token_count,boundary,starter_cues,vector FROM passage WHERE opus_name=? ORDER BY ordinal`, name)
 	if err != nil {
 		return set, false, err
 	}
@@ -174,7 +174,7 @@ func (s *topicsVectorStore) meeting(ctx context.Context, name string) (topicPass
 	for rows.Next() {
 		var p topicStoredPassage
 		var blob []byte
-		if err := rows.Scan(&p.Ordinal, &p.StartMS, &p.EndMS, &p.WordCount, &p.TokenCount, &p.Boundary, &blob); err != nil {
+		if err := rows.Scan(&p.Ordinal, &p.StartMS, &p.EndMS, &p.WordCount, &p.TokenCount, &p.Boundary, &p.StarterCues, &blob); err != nil {
 			return set, false, err
 		}
 		if p.Vector, err = decodeTopicVector(blob); err != nil {

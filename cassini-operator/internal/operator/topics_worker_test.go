@@ -454,6 +454,9 @@ func TestTopicsCrashLeftoversAreQueuedAgain(t *testing.T) {
 func TestTopicsLostSidecarQueuesDoneMeetingsAndKeepsTextVectors(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
+	if err := s.store.installStarters(ctx); err != nil {
+		t.Fatal(err)
+	}
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	s.runOnce(ctx)
 	path := s.vectors.path

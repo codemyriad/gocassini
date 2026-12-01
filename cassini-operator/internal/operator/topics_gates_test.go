@@ -356,11 +356,11 @@ func TestProposalsTreatAPassageAsCoveredAtTheTopicsOwnGate(t *testing.T) {
 	strict := topicScorerV1
 	strict.Threshold = 0.74
 	inputs := topicScoringInputs{Controls: gateControls, Topics: []topicForScoring{{TagID: "t", Vector: gateTopic, Params: strict}}}
-	if coveredByATopic(gateVector(0.705), inputs) {
+	if coveredByATopic(topicPassage{Vector: gateVector(0.705)}, 0, inputs) {
 		t.Fatal("below the topic's fitted gate, a passage is not covered")
 	}
 	inputs.Topics[0].Params = topicScorerV1
-	if !coveredByATopic(gateVector(0.705), inputs) {
+	if !coveredByATopic(topicPassage{Vector: gateVector(0.705)}, 0, inputs) {
 		t.Fatal("above the global gate it is")
 	}
 }

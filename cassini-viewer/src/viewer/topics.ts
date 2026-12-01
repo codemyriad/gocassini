@@ -118,7 +118,7 @@ export interface TopicSuggestion {
   definition: string;
   color: TagColorId | null;
   icon: TagIconId | null;
-  rule: "supporting-words" | "short-strong";
+  rule: "supporting-words" | "short-strong" | "starter-passage";
   supportWords: number;
   evidence: TopicEvidence[];
 }
@@ -166,6 +166,7 @@ export const UNRESOLVED_NOTE = "This meeting's audio changed since its tags were
 
 // whyLine says, in words, why a topic was suggested.
 export function whyLine(s: TopicSuggestion): string {
+  if (s.rule === "starter-passage") return s.evidence.length === 1 ? "One matching passage" : `${s.evidence.length} matching passages`;
   if (s.rule === "short-strong") return "One short, focused discussion";
   const counted = s.evidence.filter((e) => e.counted);
   const ms = counted.reduce((sum, e) => sum + Math.max(0, e.endMs - e.startMs), 0);
@@ -220,7 +221,7 @@ export interface TopicQueueItem {
   title: string;
   date: string;
   room?: string;
-  rule: "supporting-words" | "short-strong";
+  rule: "supporting-words" | "short-strong" | "starter-passage";
   supportWords: number;
   quote?: string;
   quoteStartMs?: number;

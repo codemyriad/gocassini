@@ -302,7 +302,7 @@ func (t *topicsService) proposalCandidates(ctx context.Context, meetings map[str
 			duration = max(duration, p.EndMS)
 		}
 		for _, p := range set.Passages {
-			if p.WordCount < proposalMinWords || coveredByATopic(p.Vector, inputs) {
+			if p.WordCount < proposalMinWords || coveredByATopic(p.topicPassage, duration, inputs) {
 				continue
 			}
 			out = append(out, proposalCandidate{Opus: name, At: meetings[name].At, StartMS: p.StartMS, EndMS: p.EndMS, Duration: duration, Vector: p.Vector})
@@ -313,7 +313,8 @@ func (t *topicsService) proposalCandidates(ctx context.Context, meetings map[str
 
 // coveredByATopic says whether a passage supports some active topic at the
 // same gate suggestions use.
-func coveredByATopic(vector []float32, inputs topicScoringInputs) bool {
+func coveredByATopic(passage topicPassage, duration int64, inputs topicScoringInputs) bool {
+	vector := passage.Vector
 	if len(inputs.Controls) == 0 {
 		return false
 	}
@@ -323,6 +324,12 @@ func coveredByATopic(vector []float32, inputs topicScoringInputs) bool {
 	}
 	for _, topic := range inputs.Topics {
 		score := topicCosine(vector, topic.Vector)
+		if topic.Starter != nil {
+			if starterMatch(topic.Starter, passage, duration, score, score-control) {
+				return true
+			}
+			continue
+		}
 		if p := topic.params(); score >= p.Threshold && score-control >= p.Margin {
 			return true
 		}
