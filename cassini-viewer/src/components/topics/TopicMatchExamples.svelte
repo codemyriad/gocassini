@@ -21,18 +21,23 @@
     request?.abort();
   }
 
-  function schedule(source: typeof provider, text: string, id: string | undefined) {
+  let requestedPage = 0;
+  $: pageCount = result ? Math.ceil(result.matched / result.pageSize) : 0;
+  $: firstMatch = result && result.page > 0 ? (result.page - 1) * result.pageSize + 1 : 1;
+
+  function load(source: typeof provider, text: string, id: string | undefined, page: number, debounce = false) {
     cancel();
-    result = null;
+    if (debounce) result = null;
     error = "";
     loading = false;
+    requestedPage = page;
     if (!source.previewTopicMatches || !text || [...text].length > DEFINITION_LIMIT || typeof window === "undefined") return;
     const controller = new AbortController();
     request = controller;
     loading = true;
-    timer = setTimeout(async () => {
+    const fetchPage = async () => {
       try {
-        const response = await source.previewTopicMatches!(text, id, controller.signal);
+        const response = await source.previewTopicMatches!(text, id, controller.signal, page || undefined);
         if (!controller.signal.aborted) result = response;
       } catch (e) {
         if (!controller.signal.aborted) {
@@ -43,9 +48,14 @@
       } finally {
         if (!controller.signal.aborted) loading = false;
       }
-    }, 550);
+    };
+    if (debounce) timer = setTimeout(fetchPage, 550);
+    else void fetchPage();
   }
-  $: schedule(provider, definition.trim(), tagId);
+  function showPage(page: number) {
+    load(provider, definition.trim(), tagId, page);
+  }
+  $: load(provider, definition.trim(), tagId, 0, true);
   onDestroy(cancel);
 </script>
 
@@ -53,18 +63,38 @@
   <section class="grid gap-2 rounded-box border border-base-300 p-2.5 text-xs" aria-label="Passage preview">
     <strong>Passage preview</strong>
     <p role="status" class="text-base-content/70">
-      {#if loading}Finding passages…
-      {:else if error}{error} <button type="button" class="link" on:click={() => schedule(provider, definition.trim(), tagId)}>Retry</button>
+      {#if error}
+        {error} <button type="button" class="link" on:click={() => showPage(requestedPage)}>Retry</button>
+      {:else if loading && !result}Finding passages…
       {:else if result && !result.checked}No indexed meetings available to preview.
       {:else if result}
-        {result.matched} matching {result.matched === 1 ? "passage" : "passages"} · {result.checked} of {result.available} indexed {result.available === 1 ? "meeting" : "meetings"} checked.
+        {#if result.matches.length < result.matched}
+          Showing {firstMatch}–{firstMatch + result.matches.length - 1} of {result.matched} matching passages
+        {:else}
+          {result.matched} matching {result.matched === 1 ? "passage" : "passages"}
+        {/if}
+        · {result.checked} of {result.available} indexed {result.available === 1 ? "meeting" : "meetings"} checked.
+        {#if loading}Loading passages…{/if}
       {/if}
     </p>
     {#if result}
-      {#each [ { title: "Matching passages", rows: result.matches }, { title: "Closest passages below the tagging rules", rows: result.closest } ] as group}
+      {#each [ { title: "Matching passages", rows: result.matches }, { title: "Closest passages below the tagging rules", rows: result.closest } ] as group, i}
         {#if group.rows.length}
           <div class="grid gap-1">
             <h4 class="font-semibold">{group.title}</h4>
+            {#if i === 0 && result.page > 0}
+              <nav class="flex flex-wrap items-center gap-2" aria-label="Matching passage pages">
+                <button type="button" class="btn btn-xs" disabled={loading || result.page <= 1} on:click={() => showPage(result!.page - 1)}>Previous</button>
+                <select class="select select-xs w-auto" aria-label="Match page" value={loading && requestedPage > 0 ? requestedPage : result.page} disabled={loading}
+                  on:change={(event) => showPage(Number(event.currentTarget.value))}>
+                  {#each Array.from({ length: pageCount }, (_, index) => index + 1) as page}
+                    <option value={page}>Page {page} of {pageCount}</option>
+                  {/each}
+                </select>
+                <button type="button" class="btn btn-xs" disabled={loading || result.page >= pageCount} on:click={() => showPage(result!.page + 1)}>Next</button>
+                <button type="button" class="link" disabled={loading} on:click={() => showPage(0)}>Back to preview</button>
+              </nav>
+            {/if}
             <ul class="grid gap-2">
               {#each group.rows as p}
                 <li>
@@ -75,6 +105,9 @@
                 </li>
               {/each}
             </ul>
+            {#if i === 0 && result.page === 0 && result.matched > result.matches.length}
+              <button type="button" class="link justify-self-start" disabled={loading} on:click={() => showPage(1)}>Browse all {result.matched} matches</button>
+            {/if}
           </div>
         {/if}
       {/each}

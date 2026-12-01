@@ -75,6 +75,8 @@ export interface TopicPreviewPassage {
 }
 
 export interface TopicMatchPreview {
+  page: number;
+  pageSize: number;
   checked: number;
   available: number;
   matched: number;

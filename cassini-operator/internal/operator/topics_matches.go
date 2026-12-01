@@ -14,8 +14,11 @@ import (
 
 const previewMeetingLimit = 60
 const previewExampleLimit = 3
+const previewMatchPageSize = 20
 
 type topicMatchPreview struct {
+	Page      int              `json:"page"`
+	PageSize  int              `json:"pageSize"`
 	Checked   int              `json:"checked"`
 	Available int              `json:"available"`
 	Matched   int              `json:"matched"`
@@ -48,6 +51,7 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 	var draft struct {
 		Definition string `json:"definition"`
 		TagID      string `json:"tagId"`
+		Page       int    `json:"page"`
 	}
 	if !s.topicsOn(w, r) || !readTopicRequest(w, r, &draft) {
 		return
@@ -55,6 +59,10 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 	draft.Definition = strings.TrimSpace(draft.Definition)
 	if draft.Definition == "" || utf8.RuneCountInString(draft.Definition) > maxTopicDefinitionRunes {
 		writeJSONError(w, http.StatusBadRequest, "invalid definition")
+		return
+	}
+	if draft.Page < 0 {
+		writeJSONError(w, http.StatusBadRequest, "invalid page")
 		return
 	}
 	scope, ok := s.resolveTagScope(w, r, caller)
@@ -75,7 +83,7 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 		writeJSONError(w, http.StatusServiceUnavailable, reason)
 		return
 	}
-	result, err := t.matchDraft(ctx, scope, draft.Definition, draft.TagID)
+	result, err := t.matchDraft(ctx, scope, draft.Definition, draft.TagID, draft.Page)
 	switch {
 	case err == nil:
 		writeJSON(w, http.StatusOK, result)
@@ -91,8 +99,8 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 var errPreviewTooLong = errors.New("definition exceeds model token limit")
 var errPreviewPreparing = errors.New("preview index is preparing")
 
-func (t *topicsService) matchDraft(ctx context.Context, scope tagScope, definition, tagID string) (topicMatchPreview, error) {
-	out := topicMatchPreview{Matches: []previewPassage{}, Closest: []previewPassage{}}
+func (t *topicsService) matchDraft(ctx context.Context, scope tagScope, definition, tagID string, page int) (topicMatchPreview, error) {
+	out := topicMatchPreview{PageSize: previewMatchPageSize, Matches: []previewPassage{}, Closest: []previewPassage{}}
 	v, err := t.currentVersions(ctx)
 	if err != nil {
 		return out, err
@@ -138,6 +146,7 @@ func (t *topicsService) matchDraft(ctx context.Context, scope tagScope, definiti
 			break
 		}
 	}
+	out.selectMatchPage(page)
 	for _, group := range [][]previewPassage{out.Matches, out.Closest} {
 		for i := range group {
 			p := &group[i]
@@ -145,6 +154,20 @@ func (t *topicsService) matchDraft(ctx context.Context, scope tagScope, definiti
 		}
 	}
 	return out, ctx.Err()
+}
+
+// Page zero is the compact preview. Rank all matches before selecting a page
+// so the preview and full list agree even when scores tie across meetings.
+func (out *topicMatchPreview) selectMatchPage(page int) {
+	sort.SliceStable(out.Matches, func(i, j int) bool { return out.Matches[i].score > out.Matches[j].score })
+	out.Matched = len(out.Matches)
+	if page == 0 || out.Matched == 0 {
+		out.Matches = out.Matches[:min(previewExampleLimit, out.Matched)]
+		return
+	}
+	out.Page = min(page, 1+(out.Matched-1)/out.PageSize)
+	start := (out.Page - 1) * out.PageSize
+	out.Matches = out.Matches[start:min(start+out.PageSize, out.Matched)]
 }
 
 func (t *topicsService) checkedPreviewMeetings(ctx context.Context, visibleNames []string, v topicVersions) (map[string]string, error) {
@@ -234,8 +257,7 @@ func (out *topicMatchPreview) scorePreviewMeeting(e catalogHydration, passages [
 			if !d.counts(span) {
 				continue
 			}
-			out.Matched++
-			out.Matches = strongestPreview(out.Matches, example(span.StartMS, span.EndMS, span.PeakScore))
+			out.Matches = append(out.Matches, example(span.StartMS, span.EndMS, span.PeakScore))
 			for i := span.FirstPassage; i <= span.LastPassage; i++ {
 				matched[i] = true
 			}

@@ -208,8 +208,8 @@ export class AppDataProvider extends StaticCatalogProvider {
     return requestAnnotations("topics");
   }
 
-  previewTopicMatches(definition: string, tagId?: string, signal?: AbortSignal): Promise<TopicMatchPreview> {
-    return requestAnnotations("topics/matches", { definition, tagId }, readAnnotationError, signal);
+  previewTopicMatches(definition: string, tagId?: string, signal?: AbortSignal, page?: number): Promise<TopicMatchPreview> {
+    return requestAnnotations("topics/matches", { definition, tagId, page }, readAnnotationError, signal);
   }
 
   saveTopic(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null }> {

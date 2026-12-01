@@ -166,7 +166,7 @@ export interface DataProvider {
   // AnnotationError whose code the editor acts on: label-taken,
   // topic-retired (with the retired topic's tagId), revision-conflict,
   // rate-limited, library-full, disabled.
-  previewTopicMatches?(definition: string, tagId?: string, signal?: AbortSignal): Promise<TopicMatchPreview>;
+  previewTopicMatches?(definition: string, tagId?: string, signal?: AbortSignal, page?: number): Promise<TopicMatchPreview>;
   loadTopicLibrary?(): Promise<TopicLibrary>;
   saveTopic?(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null }>;
   loadTopicHistory?(tagId: string): Promise<TopicRevision[]>;

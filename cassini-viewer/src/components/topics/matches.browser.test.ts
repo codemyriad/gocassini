@@ -7,7 +7,7 @@ import TopicEditor from "./TopicEditor.svelte";
 it("previews the latest definition, ignores late replies and keeps the unsaved draft", async () => {
   const host = document.createElement("div");
   document.body.append(host);
-  const empty: TopicMatchPreview = { checked: 1, available: 1, matched: 0, matches: [], closest: [] };
+  const empty: TopicMatchPreview = { page: 0, pageSize: 20, checked: 1, available: 1, matched: 0, matches: [], closest: [] };
   let release!: (result: TopicMatchPreview) => void;
   const previewTopicMatches = vi.fn(async (_text: string, _tag?: string, _signal?: AbortSignal) => empty)
     .mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
@@ -29,6 +29,42 @@ it("previews the latest definition, ignores late replies and keeps the unsaved d
     await input.fill("");
     await vi.waitFor(() => expect(host.querySelector('[aria-label="Passage preview"]')).toBeNull());
     expect(previewTopicMatches).toHaveBeenCalledTimes(2);
+  } finally {
+    await unmount(app);
+    host.remove();
+  }
+});
+
+it("browses every match and resets to the sample when the definition changes", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const all = Array.from({ length: 43 }, (_, i) => ({
+    meetingId: "m1", title: "Design review", date: "Tuesday", startMs: 1000 * i, endMs: 1000 * (i + 1), quote: `Passage ${i + 1}.`,
+  }));
+  const previewTopicMatches = vi.fn(async (_text: string, _tag?: string, _signal?: AbortSignal, page = 0): Promise<TopicMatchPreview> => ({
+    page, pageSize: 20, checked: 1, available: 1, matched: all.length,
+    matches: page === 0 ? all.slice(0, 3) : all.slice((page - 1) * 20, page * 20),
+    closest: [],
+  }));
+  const app = mount(TopicEditor, { target: host, props: { provider: { previewTopicMatches } } });
+  try {
+    const input = page.getByRole("textbox", { name: "Definition" });
+    await input.fill("User experience");
+    const browse = page.getByRole("button", { name: "Browse all 43 matches" });
+    await expect.element(page.getByText("Showing 1–3 of 43 matching passages", { exact: false })).toBeVisible();
+    await browse.click();
+    await expect.element(page.getByText("“Passage 20.”")).toBeVisible();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect.element(page.getByText("Showing 21–40 of 43 matching passages", { exact: false })).toBeVisible();
+    await page.getByRole("combobox", { name: "Match page" }).selectOptions("3");
+    await expect.element(page.getByText("“Passage 43.”")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+    await page.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect.element(page.getByText("“Passage 21.”")).toBeVisible();
+    await input.fill("A different description");
+    await expect.element(browse).toBeVisible();
+    expect(page.getByRole("combobox", { name: "Match page" }).query()).toBeNull();
+    expect(previewTopicMatches.mock.calls.at(-1)?.[0]).toBe("A different description");
   } finally {
     await unmount(app);
     host.remove();
