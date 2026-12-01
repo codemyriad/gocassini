@@ -222,7 +222,7 @@ func TestStampImportedEntry(t *testing.T) {
 		`{"id":"01X","title":"Retro","roomId":"rm_abc","roomName":"Design"}`,
 		`{"id":"01X","title":"Retro"}`,
 	} {
-		stamped, err := stampImportedEntry(json.RawMessage(entry), "alice", "2026-10-15T10:00:00Z")
+		stamped, err := stampImportedEntry(json.RawMessage(entry), "alice", "2026-10-15T10:00:00Z", false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -243,6 +243,23 @@ func TestStampImportedEntry(t *testing.T) {
 			fields.Imported.By != "alice" || fields.Imported.AtUTC != "2026-10-15T10:00:00Z" {
 			t.Fatalf("stamp of %s: %+v", entry, fields)
 		}
+	}
+}
+
+// #505: a meeting built from an uploaded recording is stamped "uploaded" and
+// filed under Uploaded meetings, not passed off as imported.
+func TestStampUploadedEntry(t *testing.T) {
+	stamped, err := stampImportedEntry(json.RawMessage(`{"id":"01X","title":"Board call"}`), "alice", "2026-10-15T10:00:00Z", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(stamped, &fields); err != nil {
+		t.Fatal(err)
+	}
+	uploaded, _ := fields["uploaded"].(map[string]any)
+	if fields["roomId"] != uploadedRoomID || fields["roomName"] != uploadedRoomName || uploaded["by"] != "alice" || fields["imported"] != nil {
+		t.Fatalf("stamp: %v", fields)
 	}
 }
 

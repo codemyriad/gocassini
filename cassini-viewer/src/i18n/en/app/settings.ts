@@ -304,7 +304,16 @@ const settings = {
     audience_moderators_label: "Only the room's moderators",
     audience_moderators_description:
       "The room's owner and moderators, whether or not they were on the call. Other members of the room do not receive it.",
+    // In the list of what the setting does, whatever the audience, while
+    // the checkbox below (starter_label) is on.
     audience_moderators_starter: "The person who started the recording always receives it.",
+    // A checkbox under the audience choices (#505).
+    starter_label: "Always include the person who started the recording",
+    starter_description:
+      "On by default. Turn it off so that someone who starts a recording, or owns a room that records automatically, receives it only if they are in the audience chosen above.",
+    // In the list of what the setting does, while that checkbox is off.
+    starter_left_out:
+      "The person who started the recording receives it only if they are in this audience, or if nobody else can receive it.",
     audience_moderators_one_to_one: "In a one-to-one conversation, both people receive it.",
     // Heading above the list of what the selected choice does.
     audience_effects_heading: "With this setting",

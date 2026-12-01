@@ -132,7 +132,7 @@ func cassiniViewerURL(base, appID, meetingID string) (string, error) {
 
 // importFailureAdvice is the notification's second line for a failed import:
 // what happened, when the server knows, and what to do.
-func importFailureAdvice(errText string) string {
+func importFailureAdvice(errText string, audio bool) string {
 	switch importFailureCode(errText) {
 	case importFailDiskShort:
 		return "It is too big to import right now. Ask your administrator."
@@ -141,6 +141,9 @@ func importFailureAdvice(errText string) string {
 	case importFailTimedOut:
 		return "It took too long. Try again from Cassini's Import."
 	case importFailInvalidFile:
+		if audio {
+			return "The audio could not be read, or is longer than 12 hours."
+		}
 		return "It is not a valid meeting file from Cassini."
 	}
 	return "Open Cassini's Import to see why and try again."
@@ -163,6 +166,10 @@ func (s *importService) notifySettled(job ImportJob, done bool, errText string) 
 		ctx = context.WithoutCancel(rt.ctx)
 	}
 	name := strings.TrimSpace(job.SourceName)
+	audio := job.Kind == importKindAudio
+	if audio && strings.TrimSpace(job.AudioTitle) != "" {
+		name = strings.TrimSpace(job.AudioTitle)
+	}
 	var subject, message, link string
 	base := rt.readinessBackendURL()
 	if done {
@@ -170,10 +177,14 @@ func (s *importService) notifySettled(job ImportJob, done bool, errText string) 
 			name = title
 		}
 		subject = "{meeting} was imported"
+		if audio {
+			// Built here from a recording, not brought in (#505).
+			subject = "{meeting} is ready"
+		}
 		link, _ = cassiniViewerURL(base, s.exapp.AppID, job.ID)
 	} else {
 		subject = "Import of {meeting} failed"
-		message = importFailureAdvice(errText)
+		message = importFailureAdvice(errText, audio)
 		link, _ = cassiniViewerURL(base, s.exapp.AppID, "")
 	}
 	params := map[string]any{"meeting": map[string]string{"type": "highlight", "id": job.ID, "name": notificationText(name, 80)}}

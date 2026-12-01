@@ -57,7 +57,11 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 	// MaxBuildWorkers controls queue consumers, not simultaneous GPU inference.
 	// Hold one process-wide admission lock across claim, resource checks, and the
 	// complete build so two workers cannot both observe the same RAM/VRAM as free.
+	// Counted while it waits, so an uploaded recording's build lets it go
+	// first (#505): a dequeued task is no longer in buildQueue.
+	rt.recordingBuildsWaiting.Add(1)
 	rt.buildExecutionMu.Lock()
+	rt.recordingBuildsWaiting.Add(-1)
 	defer rt.buildExecutionMu.Unlock()
 	if rt.ctx.Err() != nil {
 		return

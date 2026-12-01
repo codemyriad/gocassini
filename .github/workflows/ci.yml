@@ -279,7 +279,11 @@ jobs:
         run: go vet ./...
       - name: Run unit tests
         working-directory: ${{ matrix.module }}
-        run: go test -race ./...
+        # The operator's package takes close to Go's default 10-minute limit
+        # under -race on a hosted runner; a run past it fails as a panic
+        # naming whichever test happened to be running. The job's own
+        # timeout still bounds a real hang.
+        run: go test -race -timeout 20m ./...
       # Real recognition belongs in ordinary PR CI. FP32 runs on the hosted
       # CPU runner; neither full-ci nor a self-hosted GPU is needed. The tag
       # keeps model loading out of fast local unit runs, not out of CI.
@@ -303,7 +307,7 @@ jobs:
           mkdir -p "$CASSINI_CACHE_ROOT/vad"
           if [[ ! -s "$CASSINI_CACHE_ROOT/vad/silero_vad.onnx" ]]; then
             curl --fail --location --retry 3 \
-              https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx \
+              https://raw.githubusercontent.com/snakers4/silero-vad/63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01/src/silero_vad/data/silero_vad.onnx \
               -o "$CASSINI_CACHE_ROOT/vad/silero_vad.onnx"
           fi
           cd "$CASSINI_CACHE_ROOT"

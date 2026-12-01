@@ -94,6 +94,9 @@ export interface MeetingCatalogEntry {
   // provenance — and is visible to everyone the meeting is shared with, the
   // same way marks travel with their authors. Absent on recordings made here.
   imported?: { by?: string; atUtc?: string };
+  // Stamped instead on a meeting Cassini built here from an uploaded
+  // recording (#505): who uploaded it and when. Same shape, different act.
+  uploaded?: { by?: string; atUtc?: string };
   // Where this meeting's summary was sent (#532), added by the operator once a
   // webhook receiver accepted it: the receiver's host and the admin's reason.
   summarySentTo?: SummarySentTo;
