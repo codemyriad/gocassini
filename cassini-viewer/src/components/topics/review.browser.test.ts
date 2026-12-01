@@ -12,7 +12,7 @@ let queue: TopicQueue;
 let batches: { tagId: string; meetingIds: string[]; decision: string }[];
 let props: Record<string, unknown>;
 
-const item = (meetingId: string, title: string, quote?: string) => ({ meetingId, title, date: "14 Oct", room: "Team", rule: "supporting-words" as const, supportWords: 90, quote });
+const item = (meetingId: string, title: string, quote?: string) => ({ meetingId, title, date: "14 Oct", room: "Team", rule: "supporting-words" as const, supportWords: 90, quote, quoteStartMs: quote ? 0 : undefined });
 
 beforeEach(() => {
   queue = {
@@ -43,11 +43,11 @@ function show() {
       return { results: request.meetingIds.map((meetingId) => ({ meetingId, status: request.decision === "confirm" ? "confirmed" as const : "rejected" as const })) };
     }),
   };
-  const events = { opened: [] as string[], changed: 0 };
+  const events = { opened: [] as { meetingId: string; startMs?: number }[], changed: 0 };
   props = reactiveProps<Record<string, unknown>>({ open: true, provider, room: "" });
   app = mount(NeedsReview, {
     target: host, props: props as never,
-    events: { openMeeting: (e: CustomEvent<string>) => events.opened.push(e.detail), changed: () => events.changed++ },
+    events: { openMeeting: (e: CustomEvent<{ meetingId: string; startMs?: number }>) => events.opened.push(e.detail), changed: () => events.changed++ },
   });
   return { provider, events };
 }
@@ -85,7 +85,8 @@ describe("Needs review", () => {
   it("opens a meeting", async () => {
     const { events } = show();
     await page.getByRole("region", { name: "Suggested: Release planning" }).getByRole("button", { name: "Planning", exact: true }).click();
-    expect(events.opened).toEqual(["m2"]);
+    await page.getByRole("button", { name: "Open passage at 0:00" }).click();
+    expect(events.opened).toEqual([{ meetingId: "m2" }, { meetingId: "m1", startMs: 0 }]);
   });
 
   it("ignores shortcuts and keys meant for a row's buttons", async () => {

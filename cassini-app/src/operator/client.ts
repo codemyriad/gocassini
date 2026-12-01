@@ -259,8 +259,8 @@ export class OperatorClient {
   async putTopicSettings(payload: { enabled?: boolean; threads?: number }): Promise<TopicSettingsStatus> {
     return this.#request<TopicSettingsStatus>("/settings/topics", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   }
-  async startTopicBackfill(since?: string): Promise<TopicBackfillResult> {
-    return this.#request<TopicBackfillResult>("/settings/topics/backfill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(since ? { since } : {}) });
+  async startTopicBackfill(since?: string, limit?: number): Promise<TopicBackfillResult> {
+    return this.#request<TopicBackfillResult>("/settings/topics/backfill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ since, limit }) });
   }
   async retryTopicMeetings(meetings?: string[]): Promise<{ retried: number }> {
     return this.#request<{ retried: number }>("/settings/topics/retry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(meetings ? { meetings } : {}) });

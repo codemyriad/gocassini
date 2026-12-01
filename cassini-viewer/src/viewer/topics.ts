@@ -202,13 +202,7 @@ export function coverageLine(c: TopicCoverage): string {
     parts.push(`${unavailable} could not be checked (${reasons})`);
   }
   if (c.blocked) parts.push(`${c.blocked} failed`);
-  if (c.checkedSince) {
-    const since = new Date(c.checkedSince);
-    const label = Number.isNaN(since.getTime()) ? c.checkedSince : since.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-    parts.push(`meetings before ${label} not checked yet`);
-  } else if (c.notChecked) {
-    parts.push(`${c.notChecked} not checked yet`);
-  }
+  if (c.notChecked) parts.push(`${c.notChecked} not checked yet`);
   if (c.unvalidatedLanguage) parts.push(`${c.unvalidatedLanguage} in languages not yet validated`);
   if (c.unknownLanguage) parts.push(`${c.unknownLanguage} language unknown`);
   return parts.join(" · ") + ".";
@@ -226,6 +220,7 @@ export interface TopicQueueItem {
   rule: "supporting-words" | "short-strong";
   supportWords: number;
   quote?: string;
+  quoteStartMs?: number;
 }
 
 export interface TopicQueueGroup {

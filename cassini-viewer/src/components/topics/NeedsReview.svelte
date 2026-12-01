@@ -8,6 +8,7 @@
   import type { DataProvider } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
   import { COVERAGE_LIMITS, MAX_BATCH, TOPICS_PREVIEW_NOTE, coverageLine, newRequestId, type TopicQueue, type TopicQueueGroup } from "../../viewer/topics";
+  import { formatClockTime } from "../../core/transcript";
   import TagChip from "../tags/TagChip.svelte";
   import CloseButton from "../ui/CloseButton.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
@@ -19,7 +20,7 @@
   export let room = "";
   export let roomLabel = "";
 
-  const dispatch = createEventDispatcher<{ close: void; openMeeting: string; changed: void }>();
+  const dispatch = createEventDispatcher<{ close: void; openMeeting: { meetingId: string; startMs?: number }; changed: void }>();
 
   let queue: TopicQueue | null = null;
   let loading = false;
@@ -152,7 +153,17 @@
       {/if}
       {#if error}<p class="mt-2 text-sm text-error" role="alert">{error}</p>{/if}
       {#if queue && queue.groups.length === 0}
-        <p class="py-6 text-sm text-base-content/60">Nothing to review.</p>
+        <p class="py-6 text-sm text-base-content/60">
+          {#if queue.coverage.waiting}
+            Meetings are waiting to be checked. Reopen Needs review after processing finishes.
+          {:else if queue.coverage.visible === 0}
+            No meetings to review here.
+          {:else if queue.coverage.checked === 0 && queue.coverage.notChecked > 0}
+            An administrator can check past meetings in Settings.
+          {:else}
+            Nothing to review. To try another topic, open Manage tags → Topics.
+          {/if}
+        </p>
       {/if}
       {#each queue?.groups ?? [] as group (group.tagId)}
         {@const shown = new Set(group.items.map((item) => item.meetingId))}
@@ -176,8 +187,12 @@
                   checked={chosen.includes(item.meetingId)} disabled={full && !chosen.includes(item.meetingId)}
                   on:change={() => toggle(group.tagId, item.meetingId)} />
                 <div class="min-w-0">
-                  <button type="button" class="link truncate text-left text-sm font-medium" on:click={() => dispatch("openMeeting", item.meetingId)}>{item.title}</button>
+                  <button type="button" class="link truncate text-left text-sm font-medium" on:click={() => dispatch("openMeeting", { meetingId: item.meetingId })}>{item.title}</button>
                   <p class="text-xs text-base-content/60">{[item.date, item.room].filter(Boolean).join(" · ")}{item.rule === "short-strong" ? " · one short, focused discussion" : ` · ${item.supportWords} words on it`}</p>
+                  {#if item.quote && item.quoteStartMs != null}
+                    <button type="button" class="link text-xs tabular-nums" aria-label={`Open passage at ${formatClockTime(item.quoteStartMs)}`}
+                      on:click={() => dispatch("openMeeting", { meetingId: item.meetingId, startMs: item.quoteStartMs })}>{formatClockTime(item.quoteStartMs)}</button>
+                  {/if}
                   {#if item.quote}<q class="line-clamp-2 text-xs text-base-content/75">{item.quote}</q>{/if}
                 </div>
                 <div class="flex gap-1">

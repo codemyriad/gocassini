@@ -292,11 +292,13 @@
       // A failed refresh keeps the last counts rather than hiding the queue.
     }
   }
-  function openReviewedMeeting(meetingId: string) {
+  function openTopicMeeting({ meetingId, startMs }: { meetingId: string; startMs?: number }) {
     const found = catalogMeetings.find((meeting) => meeting.id === meetingId);
     if (!found) return;
     needsReviewOpen = false;
-    loadCatalogMeeting(found);
+    tagManagerOpen = false;
+    if (startMs == null) loadCatalogMeeting(found);
+    else openSearchMoment({ entry: found, startMs, query: "" });
   }
 
   // Delete a meeting (D-861). The ids already deleted keep the catalog's
@@ -2086,7 +2088,7 @@
         room={selectedRoomKey ?? ""} roomLabel={roomBuckets.find((bucket) => bucket.key === selectedRoomKey)?.name ?? ""}
         on:close={() => { needsReviewOpen = false; void refreshReviewCounts(); }}
         on:changed={() => { void refreshReviewCounts(); void refreshTags(true); }}
-        on:openMeeting={(event) => openReviewedMeeting(event.detail)} />
+        on:openMeeting={(event) => openTopicMeeting(event.detail)} />
     {/if}
     <!-- Opened from the rail's footer (D-813). Its scrim is clear rather than
          dimmed: the panel is a reference card read beside the list, not a step
@@ -2141,13 +2143,7 @@
         open={tagManagerOpen}
         on:close={() => (tagManagerOpen = false)}
         on:changed={() => refreshTags(true)}
-        on:openMeeting={(event) => {
-          const found = catalogMeetings.find((meeting) => meeting.id === event.detail.meetingId);
-          if (found) {
-            tagManagerOpen = false;
-            loadCatalogMeeting(found);
-          }
-        }}
+        on:openMeeting={(event) => openTopicMeeting(event.detail)}
       />
     {/if}
 

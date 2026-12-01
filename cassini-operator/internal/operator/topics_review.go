@@ -840,6 +840,7 @@ type topicQueueItem struct {
 	Rule         string `json:"rule"`
 	SupportWords int    `json:"supportWords"`
 	Quote        string `json:"quote,omitempty"`
+	QuoteStartMS *int64 `json:"quoteStartMs,omitempty"`
 }
 
 type topicQueueGroup struct {
@@ -973,7 +974,7 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 		entry := byName[r.name]
 		item := r.item
 		item.MeetingID, item.Title, item.Date, item.Room = entry.id, entry.title, entry.dateLabel, entry.roomName
-		item.Quote = t.queueQuote(ctx, search, r.name, r.group.TagID)
+		item.Quote, item.QuoteStartMS = t.queueQuote(ctx, search, r.name, r.group.TagID)
 		if last := len(out.Groups) - 1; last >= 0 && out.Groups[last].TagID == r.group.TagID {
 			out.Groups[last].Items = append(out.Groups[last].Items, item)
 			continue
@@ -988,35 +989,46 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 // queueQuote is one short quote from a suggestion's strongest evidence, read
 // from the search index of a meeting the caller can read; "" when search
 // does not hold it.
-func (t *topicsService) queueQuote(ctx context.Context, search *searchStore, opusName, tagID string) string {
+func (t *topicsService) queueQuote(ctx context.Context, search *searchStore, opusName, tagID string) (string, *int64) {
 	if search == nil {
-		return ""
+		return "", nil
 	}
 	var start, end int64
 	if err := t.store.db.QueryRowContext(ctx, `SELECT start_ms,end_ms FROM topic_evidence WHERE opus_name=? AND tag_id=? ORDER BY counted DESC,word_count DESC,ordinal LIMIT 1`, opusName, tagID).Scan(&start, &end); err != nil {
-		return ""
+		return "", nil
 	}
-	rows, err := search.db.QueryContext(ctx, `SELECT text FROM segment_ref WHERE opus_name=? AND end_ms>? AND start_ms<? ORDER BY start_ms LIMIT 4`, opusName, start, end)
+	rows, err := search.db.QueryContext(ctx, `SELECT start_ms,text FROM segment_ref WHERE opus_name=? AND end_ms>? AND start_ms<? ORDER BY start_ms LIMIT 4`, opusName, start, end)
 	if err != nil {
-		return ""
+		return "", nil
 	}
 	defer rows.Close()
 	var b strings.Builder
+	var first int64
 	for rows.Next() {
 		var text string
-		if rows.Scan(&text) != nil {
-			return ""
+		var segmentStart int64
+		if rows.Scan(&segmentStart, &text) != nil {
+			return "", nil
 		}
-		if b.Len() > 0 {
+		text = strings.TrimSpace(text)
+		if text == "" {
+			continue
+		}
+		if b.Len() == 0 {
+			first = segmentStart
+		} else {
 			b.WriteString(" ")
 		}
-		b.WriteString(strings.TrimSpace(text))
+		b.WriteString(text)
+	}
+	if rows.Err() != nil || b.Len() == 0 {
+		return "", nil
 	}
 	quote := []rune(b.String())
 	if len(quote) > topicQuoteRunes {
-		return strings.TrimSpace(string(quote[:topicQuoteRunes])) + "…"
+		return strings.TrimSpace(string(quote[:topicQuoteRunes])) + "…", &first
 	}
-	return string(quote)
+	return string(quote), &first
 }
 
 type topicBatchRequest struct {

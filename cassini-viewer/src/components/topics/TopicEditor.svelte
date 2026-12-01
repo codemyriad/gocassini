@@ -22,6 +22,11 @@
   export let tags: readonly { tagId: string; label: string }[] = [];
   export let loadRooms: ((tagId: string) => Promise<TopicTagRooms | null>) | null = null;
 
+  const starters = [
+    { label: "Pricing", definition: "Deciding what to charge customers, comparing pricing plans and setting subscription prices." },
+    { label: "Product naming", definition: "Brainstorming possible names for a product and deciding which name to use." },
+  ];
+
   const dispatch = createEventDispatcher<{ save: TopicSave; cancel: void; restore: string }>();
   let label = topic?.label ?? fromTag?.label ?? "";
   let definition = topic?.definition ?? "";
@@ -80,6 +85,18 @@
 </script>
 
 <form class="grid gap-2" aria-label={topic ? `Edit topic ${topic.label}` : "New topic"} on:submit|preventDefault={() => save()}>
+  {#if !topic && !fromTag && !label && !definition}
+    <fieldset class="flex flex-wrap gap-1">
+      <legend class="mb-1 text-xs">Start with an example</legend>
+      {#each starters as starter}
+        <button type="button" class="btn btn-xs" on:click={() => {
+          label = starter.label;
+          definition = starter.definition;
+          input.focus();
+        }}>{starter.label}</button>
+      {/each}
+    </fieldset>
+  {/if}
   <div class="flex items-center gap-1.5" data-tag-color={color}>
     <input bind:this={input} bind:value={label} type="text" maxlength="64" autocomplete="off" aria-label="Topic name"
       class="input input-sm min-w-0 flex-1 text-[14px]" disabled={!!fromTag && !topic} on:input={() => (error = null)} />

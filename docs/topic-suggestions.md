@@ -68,7 +68,7 @@ locked.
 
 **Needs review** in the rooms list opens the queue: every suggestion waiting
 on the meetings you can read (in the selected room, when one is), grouped by
-topic, each with a short quote. Confirm or reject one meeting at a time, or
+topic, each with a short quote. Select its timestamp to open the quoted passage. Confirm or reject one meeting at a time, or
 select several (up to 100) and **Confirm selected**: each meeting is decided
 exactly as it would be on its own page. From the keyboard, the arrows move
 between meetings, Space selects, C confirms and R says "not this meeting".
@@ -86,7 +86,7 @@ you read; opening or deciding one checks your access to that recording again.
 Anyone who can read at least one meeting can describe topics, in **Manage tags
 → Topics** (the tab appears once suggestions are switched on):
 
-- **New topic**: a name and a definition of up to 1,000 characters, written in
+- **New topic**: choose an editable example or start with a name and a definition of up to 1,000 characters, written in
   your own words as you would explain the subject to a new colleague. Never
   paste text from a meeting: everyone who can tag sees the name and the
   definition.
@@ -198,7 +198,7 @@ Unlock them first: see [Unannounced preview](#unannounced-preview).
    until the model's check passes. The preview line above it says what to
    expect.
 3. Optionally, **Check past meetings**, with a start date if you want only the
-   recent ones. Switching suggestions on does not do this by itself, because it
+   recent ones. The first batch defaults to up to 10 meetings. Repeat to check another batch, or select **All matching meetings**. Switching suggestions on does not do this by itself, because it
    costs about 10 s of CPU per meeting on a host shared with Nextcloud and Talk.
 
 From then on, every published meeting is read once. A rerun with the same
@@ -236,7 +236,7 @@ operator does the work.
 
 Every confirm and reject is kept with the scores that led to the suggestion.
 Once a topic has at least 20 reviewed suggestions on its current definition, 5
-of them rejected, Cassini tries a stricter or looser bar for that topic alone.
+of them rejected, Cassini tries a stricter bar for that topic alone.
 Tags people added by hand do not count: they say nothing about the meetings
 nobody tagged. It
 keeps the new bar only if it decides those meetings better than the shared
@@ -313,7 +313,7 @@ root-mounted, and in the installed ExApp the settings routes take the
 ```http
 GET  /settings/topics
 PUT  /settings/topics            {"enabled": true, "threads": 0}
-POST /settings/topics/backfill   {"since": "2026-06-01"}
+POST /settings/topics/backfill   {"since": "2026-06-01", "limit": 10}
 POST /settings/topics/retry      {"meetings": ["<name>.opus"]}
 ```
 
@@ -381,7 +381,7 @@ unknownLanguage}`.
 
 The review queue pages pending suggestions over the caller's visible meetings
 (at most 50 a page): `{groups:[{tagId, label, color, icon, total,
-items:[{meetingId, title, date, room, rule, supportWords, quote?}]}], next,
+items:[{meetingId, title, date, room, rule, supportWords, quote?, quoteStartMs?}]}], next,
 total, byMeeting, coverage}`. A quote comes from the search index, for a
 meeting the caller can read. A batch decides each named meeting as a single
 decision would and answers `{results:[{meetingId, status, error?}]}`, where

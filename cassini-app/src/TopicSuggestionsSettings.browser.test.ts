@@ -46,8 +46,8 @@ beforeEach(() => {
       current = { ...current, enabled: body.enabled };
     }
     if (path === "/settings/topics/backfill") {
-      current = { ...current, backfillSince: body.since ?? "all", counts: { ...current.counts, queued: 12 } };
-      return Response.json({ queued: 12, estimateSeconds: 120 });
+      current = { ...current, backfillSince: body.limit ? current.backfillSince : body.since ?? "all", counts: { ...current.counts, queued: body.limit || 12 } };
+      return Response.json({ queued: body.limit || 12, estimateSeconds: (body.limit || 12) * 10 });
     }
     if (path === "/settings/topics/retry") {
       current = { ...current, blocked: [], counts: { ...current.counts, blocked: 0, queued: (current.counts.queued ?? 0) + 1 } };
@@ -91,12 +91,14 @@ describe("topic suggestions in Settings", () => {
     await toggle.click();
     await expect.element(toggle).toBeChecked();
     expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ enabled: true });
-    await expect.element(page.getByText(/Meetings from before suggestions were switched on are not checked yet/)).toBeVisible();
+    await expect.element(page.getByText(/Use Check past meetings to include earlier recordings/)).toBeVisible();
 
     await page.getByLabelText("Check meetings recorded on or after").fill("2026-06-01");
     await page.getByRole("button", { name: "Check past meetings" }).click();
-    await expect.element(page.getByText("Queued 12 past meetings. About 2 minutes of work is waiting.")).toBeVisible();
-    expect(requests.find((r) => r.path === "/settings/topics/backfill")?.body).toEqual({ since: "2026-06-01" });
+    await expect.element(page.getByText("Queued 10 past meetings. About 2 minutes of work is waiting.")).toBeVisible();
+    expect(requests.find((r) => r.path === "/settings/topics/backfill")?.body).toEqual({ since: "2026-06-01", limit: 10 });
+    await page.getByLabelText("Batch").selectOptions("0");
+    await page.getByRole("button", { name: "Check past meetings" }).click();
     await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 3 · 12 waiting. Meetings since 2026-06-01 are included.");
   });
 

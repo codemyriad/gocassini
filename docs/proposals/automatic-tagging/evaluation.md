@@ -184,3 +184,24 @@ The replay used local fp32 EmbeddingGemma with the retrieval prompts, segment ti
 | Use the mean of the two closest controls | 2 | 2 | 8 |
 
 Multiple descriptions recovered discussions the original definition missed, at the cost of more review work. A brief mention of a related subject could also trigger a suggestion. The results support keeping the default recipe while evaluating multiple descriptions at matched precision on full meetings. They do not measure the effect of per-topic calibration.
+
+### Hidden-release trial on recent recordings
+
+On 1 December 2026 the release branch's amd64 CLI installed the catalogue int8
+model into an empty cache and passed its CPU probe. The operator's offline
+scorer ran recipe r2, scorer 3 and all 14 production controls over six complete
+Nextcloud transcripts from two rooms (20–30 November). The connector returned
+timed speaker segments. For replay, words were spaced evenly within each
+segment, so the passage boundaries approximate those from the original files.
+
+Across 943 passages, product naming was suggested on six meetings, pricing on
+five and audio troubleshooting on five. These counts measure review workload.
+For a separate check, one model reader marked substantive discussions in the
+opening three-minute window of each meeting before scoring those windows.
+Across 18 window/topic pairs, the scorer found the two labelled pricing and
+naming discussions. It missed both labelled audio checks. Neither suggested
+window was a false positive. Topics were chosen after reading the excerpts, so
+this is a first-use smoke check on familiar material. The examples offered in
+the editor are pricing and product naming. Short call checks still need their
+own passage-level evaluation. The trial leaves the meeting scorer at its
+existing gates.

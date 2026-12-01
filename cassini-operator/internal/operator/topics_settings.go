@@ -239,8 +239,13 @@ func (s *topicsService) pausedWithSettings(ctx context.Context, settings topicSe
 func (rt *Runtime) postTopicBackfill(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Since string `json:"since"`
+		Limit int    `json:"limit"`
 	}
 	if !readTopicJSON(w, r, &in) {
+		return
+	}
+	if in.Limit < 0 {
+		writeJSONError(w, http.StatusBadRequest, "limit must be zero or positive")
 		return
 	}
 	since, err := parseTopicSince(in.Since)
@@ -262,7 +267,7 @@ func (rt *Runtime) postTopicBackfill(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadGateway, fmt.Sprintf("read the recordings archive: %v", err))
 		return
 	}
-	result, err := queueTopicBackfill(r.Context(), s.store, rt.store, targets, since, 0)
+	result, err := queueTopicBackfill(r.Context(), s.store, rt.store, targets, since, in.Limit)
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return

@@ -23,6 +23,7 @@
   let busy = false;
   let error = "";
   let since = "";
+  let limit = 10;
   let queuedNote = "";
   let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -64,9 +65,9 @@
 
   const toggle = (enabled: boolean) => run(() => client!.putTopicSettings({ enabled }));
   const backfill = () => run(async () => {
-    const result = await client!.startTopicBackfill(since || undefined);
+    const result = await client!.startTopicBackfill(since || undefined, limit);
     queuedNote = result.queued === 0
-      ? "Every past meeting is already checked or waiting."
+      ? "No additional meetings in this range were queued."
       : `Queued ${result.queued} past ${result.queued === 1 ? "meeting" : "meetings"}. About ${duration(result.estimateSeconds)} of work is waiting.`;
   });
   const retry = () => run(() => client!.retryTopicMeetings());
@@ -112,12 +113,17 @@
         {#if pausedText}<p class="op-error" role="status">{pausedText}</p>{/if}
         <p class="set-row-sub" data-testid="topic-counts">
           {countLine}
-          {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings since {status.backfillSince} are included.{:else}Meetings from before suggestions were switched on are not checked yet.{/if}
+          {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings since {status.backfillSince} are included.{:else}Use Check past meetings to include earlier recordings.{/if}
         </p>
         <div class="topics-backfill">
           <label>From <input type="date" class="input input-xs" bind:value={since} aria-label="Check meetings recorded on or after" /></label>
+          <label>Batch <select class="select select-xs" bind:value={limit}>
+            <option value={10}>Up to 10 meetings</option>
+            <option value={0}>All matching meetings</option>
+          </select></label>
           <button type="button" class="btn btn-xs" disabled={busy} on:click={backfill}>Check past meetings</button>
         </div>
+        <p class="set-row-sub">Choose a subject in Manage tags → Topics, then open Needs review to see matching meetings.</p>
         {#if queuedNote}<p class="set-row-sub" role="status">{queuedNote}</p>{/if}
         {#if status.blocked.length}
           <div class="topics-blocked">

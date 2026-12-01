@@ -39,7 +39,7 @@ func TestReviewQueueGroupsTheCallersPendingSuggestionsWithAQuote(t *testing.T) {
 		t.Fatalf("queue %+v", q)
 	}
 	release := q.Groups[1]
-	if release.TagID != "tag_release" || release.Total != 1 || release.Items[0].MeetingID != "MEETING1" || release.Items[0].Quote != "We cut the release on Thursday." {
+	if release.TagID != "tag_release" || release.Total != 1 || release.Items[0].MeetingID != "MEETING1" || release.Items[0].QuoteStartMS == nil || *release.Items[0].QuoteStartMS != 0 || release.Items[0].Quote != "We cut the release on Thursday." {
 		t.Fatalf("release group %+v", release)
 	}
 	// Paging.

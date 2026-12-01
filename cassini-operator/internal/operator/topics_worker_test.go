@@ -791,6 +791,39 @@ func TestTopicsBackfillQueuesOnlyMeetingsWithNoRowSinceADate(t *testing.T) {
 	}
 }
 
+func TestBoundedTopicBackfillLeavesTheRestForAnotherBatch(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"one", "one.opus"}, {"two", "two.opus"}}, nil
+	}
+	post := func(body string, want int) topicBackfillResult {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		s.rt.postTopicBackfill(rec, httptest.NewRequest(http.MethodPost, "/settings/topics/backfill", strings.NewReader(body)))
+		if rec.Code != want {
+			t.Fatalf("backfill: %d %s", rec.Code, rec.Body)
+		}
+		var result topicBackfillResult
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	post(`{"limit":-1}`, http.StatusBadRequest)
+	for _, want := range []int{1, 1, 0} {
+		if got := post(`{"limit":1}`, http.StatusOK); got.Queued != want {
+			t.Fatalf("bounded backfill queued %d, want %d", got.Queued, want)
+		}
+	}
+	if v, err := s.store.meta(context.Background(), topicMetaBackfillSince); err != nil || v != "" {
+		t.Fatalf("bounded backfill advertised a complete date range: %q, %v", v, err)
+	}
+	post(`{}`, http.StatusOK)
+	if v, err := s.store.meta(context.Background(), topicMetaBackfillSince); err != nil || v != "all" {
+		t.Fatalf("full backfill coverage: %q, %v", v, err)
+	}
+}
+
 func TestRecordingStartCancelsEveryRunningPriorityTask(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()

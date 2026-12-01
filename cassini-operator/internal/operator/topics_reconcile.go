@@ -249,6 +249,11 @@ func queueTopicBackfill(ctx context.Context, store *topicsStore, jobs *Store, ta
 		return out, err
 	}
 	out.EstimateSeconds = waiting * topicSecondsPerMeeting
+	// A bounded trial only describes the meetings it queued. It cannot
+	// establish that the entire date range was included.
+	if limit > 0 {
+		return out, nil
+	}
 	value := "all"
 	if !since.IsZero() {
 		value = since.UTC().Format(time.DateOnly)

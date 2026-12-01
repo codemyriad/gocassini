@@ -92,6 +92,19 @@ describe("the Topics tab", () => {
     expect(p.loadTopicLibrary.mock.calls.length).toBeGreaterThan(1);
   });
 
+  it("lets a reviewer edit a starter before adding it", async () => {
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "New topic" }).click();
+    await page.getByRole("button", { name: "Pricing" }).click();
+    await expect.element(page.getByLabelText("Topic name")).toHaveValue("Pricing");
+    await expect.element(page.getByLabelText("Definition")).toHaveValue("Deciding what to charge customers, comparing pricing plans and setting subscription prices.");
+    expect(saves).toHaveLength(0);
+    await page.getByLabelText("Topic name").fill("Support pricing");
+    await page.getByRole("button", { name: "Add topic" }).click();
+    await vi.waitFor(() => expect(saves[0]?.label).toBe("Support pricing"));
+  });
+
   it("offers Restore or a separate topic when the name belongs to a retired one", async () => {
     saveError = new AnnotationError(409, "topic-retired", "tag_old");
     open();
