@@ -114,7 +114,9 @@ manual or suggested tag to a recording requires read access to that recording.
   your own words as you would explain the subject to a new colleague. People who can tag meetings can see the name and definition.
 - As you type a definition, **Passage preview** checks up to your 60 newest
   indexed meetings. It shows the total number of qualifying spans, up to three
-  matching excerpts, and up to three of the closest passages that fall short.
+  matching excerpts, and up to three **Possible missed matches**. Cassini picks
+  these last examples from the passages it would skip, choosing the ones most
+  similar in meaning to your definition.
   Choose **Browse all matches** to see all qualifying passages in pages of 20,
   ordered by match strength. Click a timestamp to open the transcript in another tab and keep editing.
   The preview includes previously reviewed passages. It saves no topics,

@@ -78,10 +78,13 @@
       {/if}
     </p>
     {#if result}
-      {#each [ { title: "Matching passages", rows: result.matches }, { title: "Closest passages below the tagging rules", rows: result.closest } ] as group, i}
+      {#each [ { title: "Matching passages", rows: result.matches }, { title: "Possible missed matches", rows: result.closest } ] as group, i}
         {#if group.rows.length}
           <div class="grid gap-1">
             <h4 class="font-semibold">{group.title}</h4>
+            {#if i === 1}
+              <p class="text-base-content/70">Of the passages Cassini would skip, these are the most similar to your definition. If one belongs under this tag, try adjusting the definition.</p>
+            {/if}
             {#if i === 0 && result.page > 0}
               <nav class="flex flex-wrap items-center gap-2" aria-label="Matching passage pages">
                 <button type="button" class="btn btn-xs" disabled={loading || result.page <= 1} on:click={() => showPage(result!.page - 1)}>Previous</button>
