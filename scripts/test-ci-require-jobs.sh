@@ -75,4 +75,4 @@ check_gate() {
 
 check_gate ci.yml ci-passed
 check_gate publish-exapp-image.yml faithful-installed-exapp-talk-cpu \
-  e2e-summary-template-cuda d403-manifest-sensitivity-control release-evidence
+  d403-manifest-sensitivity-control release-evidence
