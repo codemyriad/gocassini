@@ -14,6 +14,11 @@ runs:
         node-version: 22
         cache: npm
         cache-dependency-path: package-lock.json
+    # Covers Playwright's own apt-get for --with-deps too (D-1228).
+    - name: Cache apt downloads
+      uses: ./.github/actions/apt-cache
+      with:
+        key: jq libxml2-utils ffmpeg playwright-${{ hashFiles('package-lock.json') }}
     - name: Install host validation tools
       shell: bash
       run: |

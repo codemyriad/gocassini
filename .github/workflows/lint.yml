@@ -60,6 +60,10 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Cache apt downloads
+        uses: ./.github/actions/apt-cache
+        with:
+          key: shellcheck xsltproc libxml2-utils ripgrep python3-numpy
       - name: Install tools
         run: |
           set -euo pipefail
