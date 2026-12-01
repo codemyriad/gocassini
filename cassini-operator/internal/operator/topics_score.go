@@ -15,7 +15,8 @@ import (
 // definitions, the validated languages and the expected detector version.
 // Changing any of them changes topicsScorerKey, which rescores every meeting
 // without embedding it again.
-const topicsScorerVersion = 2
+// Version 3 invalidates fits that could lower a cutoff below the global gate.
+const topicsScorerVersion = 3
 
 // topicScorerParams are the scorer's constants.
 type topicScorerParams struct {

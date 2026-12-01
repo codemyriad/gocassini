@@ -90,8 +90,9 @@
   </div>
   <label class="grid gap-1 text-xs">
     <span class="font-medium text-base-content/80">What is this topic about?</span>
+    <span class="text-base-content/70">Describe one subject in the language people use in your meetings.</span>
     <textarea bind:value={definition} rows="4" class="textarea textarea-sm w-full text-[13.5px]" aria-label="Definition"
-      placeholder="Describe the subject in your own words, as you would explain it to a new colleague."
+      placeholder="For example: Preparing a software release, testing it on staging, and deciding when to publish it."
       on:input={() => (error = null)}></textarea>
     <span class="justify-self-end tabular-nums" class:text-error={remaining < 0} aria-live="polite">{remaining} characters left</span>
   </label>

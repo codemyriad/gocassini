@@ -27,12 +27,12 @@ const (
 	topicGateRefitSeconds = 3600
 )
 
-// topicGateGrid are the gates a fit chooses from: Threshold 0.60 to 0.80 and
-// Margin 0 to 0.12, by 0.01, around the global 0.68/0.06.
+// topicGateGrid are the gates a fit chooses from: both cutoffs start at the global gate.
+// Verdicts on surfaced suggestions cannot validate newly admitted meetings.
 var topicGateGrid = func() [][2]float64 {
 	var grid [][2]float64
-	for t := 60; t <= 80; t++ {
-		for m := 0; m <= 12; m++ {
+	for t := int(math.Round(topicScorerV1.Threshold * 100)); t <= 80; t++ {
+		for m := int(math.Round(topicScorerV1.Margin * 100)); m <= 12; m++ {
 			grid = append(grid, [2]float64{float64(t) / 100, float64(m) / 100})
 		}
 	}

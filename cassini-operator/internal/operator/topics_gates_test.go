@@ -21,6 +21,14 @@ func gateSample(meeting string, c float64, positive bool) topicGateSample {
 
 var gateTopic, gateControls = []float32{1, 0, 0, 0}, [][]float32{{0, 0, 0, 1}}
 
+func TestReviewFitsCannotRelaxEitherGlobalCutoff(t *testing.T) {
+	for _, gate := range topicGateGrid {
+		if gate[0] < topicScorerV1.Threshold || gate[1] < topicScorerV1.Margin {
+			t.Fatalf("review-only fit admits unreviewed candidates: %v", gate)
+		}
+	}
+}
+
 func TestAGateFitsRejectionsAboveTheGlobalGate(t *testing.T) {
 	var samples []topicGateSample
 	for i := range 22 {

@@ -165,5 +165,22 @@ The nearest-topic hint (0.78) and the identity test (0.90) were mapped from r1 b
 
 ### Per-topic gates
 
-In production, a topic with at least 20 review verdicts on its current definition, 5 of them rejections, all from meetings with vectors in the current space, gets `T` and `M` fitted from a grid (0.60 to 0.80 and 0 to 0.12, in steps of 0.01, around the global 0.68/0.06). The fit is kept only when its leave-one-meeting-out accuracy beats the global gate's accuracy on the same verdicts. Direct confirms (a meeting that already carried the tag) are left out: rejections exist only where a suggestion was made, so direct confirms below the gate would pull every fit looser. Rejections copied by a merge are left out for the opposite reason: the merged topic's confirms are not copied. A fit is tied to the definition, the vector space and the global scorer key; a change to any of them voids it. `cassini-operator topics-export` gives the verdict rows for checking this offline.
+In production, a topic with at least 20 review verdicts on its current definition, 5 of them rejections, all from meetings with vectors in the current space, gets `T` and `M` fitted from a grid (0.68 to 0.80 and 0.06 to 0.12, in steps of 0.01). Starting with scorer version 3, review-based fits can only tighten either cutoff. A lower cutoff would admit unseen cases whose error rate the review queue cannot measure. The fit is kept only when its leave-one-meeting-out accuracy beats the global gate's accuracy on the same verdicts. Direct confirms (a meeting that already carried the tag) are left out: rejections exist only where a suggestion was made, so direct confirms below the gate would pull every fit looser. Rejections copied by a merge are left out for the opposite reason: the merged topic's confirms are not copied. A fit is tied to the definition, the vector space and the global scorer key; a change to any of them voids it. `cassini-operator topics-export` gives the verdict rows for checking this offline.
 
+
+### November standup excerpt review
+
+An exploratory review used one three-minute request window from each of eight later English standups. The requested start rotated between minutes 0, 3 and 6. The transcript service returned whole segments at the edges. One model reader labelled four topics on each excerpt before scoring, counting substantive discussion as positive. Of the 32 excerpt–topic pairs, 10 were positive. These are excerpt decisions from one room. Gate 2 remains the meeting-level evaluation.
+
+The replay used local fp32 EmbeddingGemma with the retrieval prompts, segment timestamps for pauses, and the production word-count and score gates. It approximates the shipped int8 scorer and word-level boundaries. The variants below each changed one part of that replay.
+
+| Variant | Correct suggestions | False suggestions | Missed positives |
+|---|---:|---:|---:|
+| Single written definition | 2 | 2 | 8 |
+| Best of the definition and two shorter descriptions | 7 | 10 | 3 |
+| Attach immediate neighbours at 0.62 score and 0.03 margin | 2 | 3 | 8 |
+| Allow a six-second pause to close a passage after 12 words | 2 | 2 | 8 |
+| Smooth adjacent scores with weights 0.15 / 0.70 / 0.15 | 1 | 0 | 9 |
+| Use the mean of the two closest controls | 2 | 2 | 8 |
+
+Multiple descriptions recovered discussions the original definition missed, at the cost of more review work. A brief mention of a related subject could also trigger a suggestion. The results support keeping the default recipe while evaluating multiple descriptions at matched precision on full meetings. They do not measure the effect of per-topic calibration.
