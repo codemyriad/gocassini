@@ -62,15 +62,18 @@ describe("SummarySentChip", () => {
   });
 
   it("opens a one-line popover with the stock sentence and the reason as written", async () => {
-    mountChip({ host: "flows.example.org", reason: "We keep them in our wiki." });
+    // Short enough to fit the popover's 560px in any common sans: the
+    // runners' DejaVu Sans is about 7% wider than Noto Sans, and the sentence
+    // with a longer reason (556px there) wrapped on CI only.
+    mountChip({ host: "flows.example.org", reason: "Kept in our wiki." });
     await chip().click();
-    const text = popover().getByText("A summary of this meeting was sent to flows.example.org. We keep them in our wiki.", { exact: true });
+    const text = popover().getByText("A summary of this meeting was sent to flows.example.org. Kept in our wiki.", { exact: true });
     await expect.element(text).toBeVisible();
     expect(lineCount(text.element())).toBe(1);
     await expect.element(chip()).toHaveAttribute("aria-expanded", "true");
     // A screen reader reads the sentence with the dialog's name.
     await expect.element(popover()).toHaveAccessibleDescription(
-      "A summary of this meeting was sent to flows.example.org. We keep them in our wiki.",
+      "A summary of this meeting was sent to flows.example.org. Kept in our wiki.",
     );
     const describedBy = popover().element().getAttribute("aria-describedby");
     expect(describedBy && document.getElementById(describedBy)).toBe(text.element());
