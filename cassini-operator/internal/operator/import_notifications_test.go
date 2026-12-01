@@ -196,6 +196,30 @@ func TestNotificationsAppOffIsLoggedOnce(t *testing.T) {
 	}
 }
 
+// #505: an audio import is "ready" when built, and a bad file is bad audio.
+func TestAnAudioImportIsNotifiedInItsOwnWords(t *testing.T) {
+	n := &notificationServer{}
+	server := n.serve(t)
+	s, _ := notifyingService(t, server, nil)
+	job := queueTestJob("a1", "alice")
+	job.Kind, job.AudioTitle = importKindAudio, "Board call"
+	s.notifySettled(job, true, "")
+	s.notifySettled(job, false, importInvalidPrefix+": the file has no audio in it")
+	s.rt.workerWG.Wait()
+	got := n.sent()
+	var ready, failed sentNotification
+	for _, sent := range got {
+		if sent.subject == "{meeting} is ready" {
+			ready = sent
+		} else {
+			failed = sent
+		}
+	}
+	if len(got) != 2 || ready.name != "Board call" || !strings.Contains(failed.message, "audio could not be read") {
+		t.Fatalf("sent: %+v", got)
+	}
+}
+
 func TestImportFailureAdviceSaysWhatToDo(t *testing.T) {
 	for errText, want := range map[string]string{
 		importDiskShortMessage:                     "Ask your administrator",
@@ -203,7 +227,7 @@ func TestImportFailureAdviceSaysWhatToDo(t *testing.T) {
 		"not a valid portable meeting: exit 1":     "not a valid meeting file",
 		"mkdir: read-only file system":             "see why and try again",
 	} {
-		if got := importFailureAdvice(errText); !strings.Contains(got, want) {
+		if got := importFailureAdvice(errText, false); !strings.Contains(got, want) {
 			t.Errorf("%q: %q, want %q in it", errText, got, want)
 		}
 	}

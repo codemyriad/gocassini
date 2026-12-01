@@ -52,6 +52,13 @@ const browse = {
     imported_on: "Imported on {date}",
     imported_here: "Imported into this archive",
     imported_badge: "Imported",
+    // Tooltip on a row's Uploaded badge: the meeting was built here from an
+    // uploaded audio recording. {name} is who uploaded it, {date} the day.
+    uploaded_by_on: "Uploaded by {name} on {date}",
+    uploaded_by: "Uploaded by {name}",
+    uploaded_on: "Uploaded on {date}",
+    uploaded_here: "Uploaded into this archive",
+    uploaded_badge: "Uploaded",
     // The search field's placeholder, by what the list is showing and what search can find.
     search_label: {
       meetings: {
@@ -320,18 +327,25 @@ const browse = {
     title: "Import meetings",
     close: "Close import",
     intro:
-      "Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json).",
+      "Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json). Or add an audio recording made anywhere, and Cassini makes it a meeting.",
     drop_label: "Drop files to import",
     drop_here: "Drop files here",
     drop_more: "Drop more files",
     choose_files: "Choose files",
-    note: "Speaker names, tags and the summary come with the file. You choose who can see each meeting before it is added.",
+    note: "Speaker names, tags and the summary come with a Cassini file. An audio recording is transcribed and summarised here, with one speaker for the whole recording. You choose who can see each meeting before it is added.",
     share_all_with: "Share all with",
     share_all_placeholder: "A person, group or team",
     files_label: "Files to import",
     // Why a dropped file was skipped: it is not a meeting file from Cassini.
     // The other reasons are the file_* strings below.
-    not_a_meeting: "Not a meeting file from Cassini, so it was skipped.",
+    not_a_meeting: "Not a meeting file from Cassini or an audio recording, so it was skipped.",
+    // An audio recording, before it is uploaded: the meeting's title and
+    // when it started, both editable (#505).
+    audio_title_label: "Title",
+    audio_start_label: "Started",
+    audio_title_empty: "Give the meeting a title.",
+    audio_title_too_long: "This title is too long.",
+    audio_start_invalid: "Choose a date and time that is not in the future.",
     reading: "Reading…",
     // {percent} is a number from 0 to 100.
     uploading_percent: "Uploading {percent}%",
@@ -376,6 +390,15 @@ const browse = {
     // The server is checking the file is a meeting it can import.
     running_checking: "Checking…",
     running_adding: "Adding…",
+    // An audio recording's own steps (#505): converted, waiting while a call
+    // is being recorded (recordings come first), then transcribed and
+    // summarised. Transcribing can take a while.
+    running_preparing_audio: "Preparing the audio…",
+    running_waiting_for_recording: "Waiting for a recording to finish…",
+    // Transcription cannot run yet: the speech model is being installed, or
+    // the memory it needs is in use.
+    running_waiting_for_transcription: "Waiting until it can be transcribed…",
+    running_transcribing: "Transcribing…",
     // What a finished import says.
     settled_upload_failed: "Upload didn't finish",
     settled_server_failed: "Import on the server didn't finish",
@@ -386,11 +409,17 @@ const browse = {
     failed_stalled: "The download from your Files stopped. Try again.",
     failed_timed_out: "The import took too long. Try again.",
     failed_invalid_file: "Not a valid meeting file from Cassini",
+    // The same for an audio recording: unreadable, or longer than allowed.
+    failed_invalid_audio: "This audio can't be used: it can't be read, or it is longer than 12 hours",
     settled_staged: "Uploaded, not started",
     settled_canceled: "Canceled",
     settled_imported: "Imported",
+    // An audio recording that has become a meeting.
+    settled_created: "Meeting created",
     // Parts of a dropped file's summary line, joined with " · ".
     preview_transcript_only: "Transcript only",
+    // A dropped audio recording, to be transcribed here.
+    preview_audio: "Audio recording · transcribed here",
     // Plural; see the translator guide. {count}: speakers in the file.
     preview_speakers: "{count:number|num} {{speaker|speakers}}",
     // Plural; see the translator guide. {count}: tags in the file.

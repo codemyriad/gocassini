@@ -110,6 +110,16 @@ it("saves the recording audience option", async () => {
   await expect.element(moderators).toBeChecked();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => saved.share_audience).toBe("moderators");
+
+  // #505: the starter can be left out, whatever the audience.
+  const starter = page.getByRole("checkbox", { name: /^Always include the person who started the recording/ });
+  await expect.element(starter).toBeChecked();
+  await expect.element(page.getByText("The person who started the recording always receives it.")).toBeVisible();
+  await starter.click();
+  await expect.element(page.getByText(/^The person who started the recording receives it only if/)).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => (saved as Record<string, unknown>).share_with_starter).toBe(false);
+  await expect.element(starter).not.toBeChecked();
 });
 
 it("keeps publication separate from source retention and explicitly opts into deletion", async () => {

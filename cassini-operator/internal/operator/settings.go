@@ -32,7 +32,13 @@ type STTSettings struct {
 	// recorded. A string rather than a boolean so another audience can be added
 	// without a migration. The chosen mode is frozen on the job at recording
 	// start, so a later settings change cannot alter an in-progress recording.
-	ShareAudience      string   `json:"share_audience"`
+	ShareAudience string `json:"share_audience"`
+	// ShareWithStarter says whether the person who started a recording (the
+	// room owner, for automatic recordings) always receives it, even when the
+	// audience above leaves them out (#505). Nil is the historical default,
+	// true, so a settings file from before the option keeps that behaviour.
+	// Like the audience, it is frozen on a recording when it starts.
+	ShareWithStarter   *bool    `json:"share_with_starter,omitempty"`
 	ActiveModel        string   `json:"active_model,omitempty"`
 	ActiveRevision     string   `json:"active_revision,omitempty"`
 	Quality            string   `json:"quality"`
@@ -284,6 +290,12 @@ func normalizeQuality(s string) string {
 	default:
 		return sttQualityBalanced
 	}
+}
+
+// SharesWithStarter is whether the starter always receives a recording: true
+// unless an administrator turned it off.
+func (s STTSettings) SharesWithStarter() bool {
+	return s.ShareWithStarter == nil || *s.ShareWithStarter
 }
 
 // normalizeShareAudience returns the persisted named audience mode, defaulting
@@ -686,6 +698,7 @@ type settingsUpdate struct {
 	// means "leave the audience alone", so a client that does not know about
 	// the option cannot switch it off by omitting it.
 	ShareAudience      *string   `json:"share_audience"`
+	ShareWithStarter   *bool     `json:"share_with_starter"`
 	ActiveModel        *string   `json:"active_model"`
 	ActiveRevision     *string   `json:"active_revision"`
 	Quality            *string   `json:"quality,omitempty"`
@@ -827,6 +840,10 @@ func (rt *Runtime) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		updated.ShareAudience = audience
 	}
+	if in.ShareWithStarter != nil {
+		value := *in.ShareWithStarter
+		updated.ShareWithStarter = &value
+	}
 	if in.ActiveModel != nil {
 		updated.ActiveModel = *in.ActiveModel
 	}
@@ -909,3 +926,5 @@ func (rt *Runtime) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	rt.setSettings(updated)
 	writeJSON(w, http.StatusOK, settingsResponse{STTSettings: updated, Effective: rt.effectiveFor(updated)})
 }
+
+func boolPtr(value bool) *bool { return &value }

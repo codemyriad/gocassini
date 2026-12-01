@@ -49,7 +49,7 @@ import {
   type MeetingSearchOptions,
   type MeetingSearchOutcome,
 } from "./meetingSearch";
-import type { ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "./imports";
+import type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "./imports";
 
 // Re-exported so a provider implemented outside this package (cassini-app's,
 // which has an operator behind it) can type its methods without reaching past
@@ -57,7 +57,7 @@ import type { ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingReq
 export type { MeetingCatalogEntry, InsightRecord, MeetingSearchOptions, MeetingSearchOutcome };
 // The import types, for the same reason: cassini-app's provider implements the
 // optional import methods below.
-export type { ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest };
+export type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest };
 // The speaker-edit types and their error, for the same reason: a provider with
 // an operator behind it implements the two optional methods below.
 export { SpeakerEditsError } from "./speakerEdits";
@@ -261,11 +261,13 @@ export interface DataProvider {
   // file into the CALLER'S OWN Files (the operator later pulls it as the
   // caller and removes it after a successful import) and resolves to the
   // staged path startImports is given. Progress is byte-level, for the
-  // per-file bar.
+  // per-file bar. With audio, the file is a recording the server builds into
+  // a meeting with that title and start (#505), also final from then on.
   stageImportUpload?(
     file: File,
     onProgress?: (sentBytes: number, totalBytes: number) => void,
     sharing?: ImportSharingRequest,
+    audio?: ImportAudioDetails,
   ): Promise<string>;
   // startImports queues registered uploads whose bytes have landed. A file is
   // named by its staged path only; sharing was decided at registration.
