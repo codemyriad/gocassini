@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"gocassini/internal/portable"
 	"gocassini/internal/transcribe"
 )
 
@@ -31,6 +32,11 @@ type buildOptions struct {
 	// A rebuild of a meeting that was already published passes the policy it
 	// was built with, so its audio, and the marks bound to it, stay the same.
 	audioEncode string
+	// title and recordedAt describe a meeting the input cannot: an uploaded
+	// audio file has no Cassini report, so the operator passes what the
+	// person entered. Empty keeps the defaults (the --out name; no time).
+	title      string
+	recordedAt string
 }
 
 func runBuild(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -43,6 +49,8 @@ func runBuild(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	fs.StringVar(&opts.device, "device", "auto", "transcriber device: auto, cpu, cuda")
 	fs.BoolVar(&opts.keepWork, "keep-work", false, "keep transcriber work files inside the meeting bundle")
 	fs.BoolVar(&opts.rebuild, "rebuild-image", false, "ignored (kept for compatibility)")
+	fs.StringVar(&opts.title, "title", "", "portable meeting title (default: the --out file name)")
+	fs.StringVar(&opts.recordedAt, "recorded-at", "", "when the meeting started, RFC 3339 UTC such as 2026-03-11T09:30:00Z (default: from the recording, when it says)")
 	fs.StringVar(&opts.audioEncode, "audio-encode", "", "meeting audio encode policy: "+transcribe.AudioEncodeMatchSource+" (default, sized from the sources) or "+transcribe.AudioEncodeFixed64k+" (to rebuild a meeting first built with it, before D-850)")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
@@ -168,8 +176,9 @@ func runBuildPortable(ctx context.Context, opts buildOptions, stdout, stderr io.
 
 	fmt.Fprintln(stdout, "[4/4] Writing portable meeting file")
 	if err := packMeetingBundle(ctx, bundle.RootDir, outPath, portablePackOptions{
-		Title:        titleFromOutputPath(outPath),
-		CreatedAtUTC: buildInputCreatedAtUTC(input),
+		Title:         firstNonEmpty(opts.title, titleFromOutputPath(outPath)),
+		CreatedAtUTC:  buildInputCreatedAtUTC(input),
+		RecordedAtUTC: opts.recordedAt,
 	}); err != nil {
 		fmt.Fprintf(stderr, "write portable meeting file: %v\n", err)
 		printPortableResumeHint(stderr, workspace.RootDir, outPath)
@@ -192,6 +201,15 @@ func validateBuildOptions(opts buildOptions) error {
 	case "auto", "cpu", "cuda":
 	default:
 		return fmt.Errorf("invalid --device %q", opts.device)
+	}
+	if (opts.title != "" || opts.recordedAt != "") && !isPortableMeetingOutput(opts.outDir) {
+		return errors.New("--title and --recorded-at need a portable .opus --out")
+	}
+	if strings.TrimSpace(opts.title) != opts.title || strings.ContainsAny(opts.title, "\x00\n\r") {
+		return fmt.Errorf("invalid --title %q", opts.title)
+	}
+	if opts.recordedAt != "" && !portable.ValidRecordedAtUTC(opts.recordedAt) {
+		return fmt.Errorf("invalid --recorded-at %q: want RFC 3339 UTC, such as 2026-03-11T09:30:00Z", opts.recordedAt)
 	}
 	if !transcribe.ValidAudioEncodePolicy(opts.audioEncode) {
 		return fmt.Errorf("invalid --audio-encode %q (known: %s, %s)", opts.audioEncode, transcribe.AudioEncodeMatchSource, transcribe.AudioEncodeFixed64k)
@@ -309,6 +327,15 @@ func buildInputCreatedAtUTC(input buildInput) string {
 	case "mkv":
 		if info, err := os.Stat(input.SourcePath); err == nil {
 			return info.ModTime().UTC().Format(time.RFC3339)
+		}
+	}
+	return ""
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
 		}
 	}
 	return ""

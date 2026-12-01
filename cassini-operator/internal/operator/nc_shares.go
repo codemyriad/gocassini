@@ -409,6 +409,17 @@ const (
 //
 // note goes on every share made here; see meetingFacts.shareNote.
 func (c ExAppConfig) reconcileRecordingShares(ctx context.Context, client *http.Client, relPath string, audience []sharePrincipal, public bool, mode shareMode, note string) ([]skippedShare, error) {
+	return c.reconcileRecordingSharesFor(ctx, client, relPath, audience, public, mode, note, true)
+}
+
+// reconcileRecordingSharesFor is reconcileRecordingShares where the starter,
+// audience[0], may be left out (#505): with shareStarter false, an
+// administrator turned off always sharing with whoever started a recording,
+// so only the rest of the audience is shared with — the starter included if
+// they are in it. A recording is never left with nobody: when none of the
+// others could be given it, the starter is, under the usual rule that a
+// refused starter stops the publish.
+func (c ExAppConfig) reconcileRecordingSharesFor(ctx context.Context, client *http.Client, relPath string, audience []sharePrincipal, public bool, mode shareMode, note string, shareStarter bool) ([]skippedShare, error) {
 	if len(audience) == 0 || audience[0].Type != "user" || audience[0].ID == "" || audience[0].ID == ncRecordingsOwner {
 		return nil, fmt.Errorf("recording has no local starter to share with")
 	}
@@ -426,7 +437,7 @@ func (c ExAppConfig) reconcileRecordingShares(ctx context.Context, client *http.
 		permissions |= ncShareReshare
 	}
 	for index, principal := range audience {
-		if index == 0 && mode == shareComplete {
+		if index == 0 && (mode == shareComplete || !shareStarter) {
 			continue
 		}
 		principal.Type = strings.TrimSpace(principal.Type)
@@ -537,5 +548,11 @@ func (c ExAppConfig) reconcileRecordingShares(ctx context.Context, client *http.
 		}
 	}
 	c.supportShare(ctx, "share_verify", "", "", nil, len(required))
+	// Others held back by Nextcloud's limit on new shares count as nobody yet:
+	// the starter is tried too, and waits with them if the limit holds.
+	if !shareStarter && mode != shareComplete && len(required) == 0 {
+		more, err := c.reconcileRecordingSharesFor(ctx, client, relPath, audience[:1], public, mode, note, true)
+		return append(skipped, more...), err
+	}
 	return skipped, nil
 }

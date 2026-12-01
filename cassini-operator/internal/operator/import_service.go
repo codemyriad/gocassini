@@ -12,8 +12,11 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"cassini-operator/internal/operator/appapi"
 
@@ -104,6 +107,11 @@ type importService struct {
 	// import, by import ID; guarded by mu. Lost on restart, which only
 	// starts the tries over.
 	shareRetries map[string]shareCompletionRetry
+	// watchers is who has asked for their imports lately: they are watching,
+	// and are not notified (#523). notificationsOff remembers that AppAPI said
+	// the Notifications app is disabled, so it is logged once.
+	watchers         importWatchers
+	notificationsOff atomic.Bool
 }
 
 // defaultMaxConcurrentImports is how many imports run at once across all
@@ -131,6 +139,12 @@ var (
 // publish copy, upload) at a slow 1 MiB/s. A 4 GiB file gets about 3h50m.
 // A variable so tests can shorten it.
 var importTimeLimit = func(job ImportJob) time.Duration {
+	if job.Kind == importKindAudio {
+		// An upload also waits for recordings and is transcribed, which
+		// takes hours on a CPU for a long recording; its build has its own
+		// bound by the recording's length (#505).
+		return importAudioTimeLimit
+	}
 	const base = 30 * time.Minute
 	const bytesPerSecond = 1 << 20
 	const passes = 3
@@ -140,6 +154,9 @@ var importTimeLimit = func(job ImportJob) time.Duration {
 	}
 	return base + time.Duration(passes*size/bytesPerSecond)*time.Second
 }
+
+// importAudioTimeLimit bounds an audio upload from its claim to its delivery.
+const importAudioTimeLimit = 48 * time.Hour
 
 // Claims that cannot be written back off from importClaimRetryMin, doubling
 // to importClaimRetryMax, so a broken database is not retried every second.
@@ -221,13 +238,25 @@ func measureImportDiskHeld(dir string) (int64, error) {
 // check that Nextcloud holds what was uploaded hashes the read-back as it
 // arrives (davHashFile). A size it was not told is taken as the largest
 // allowed.
+//
+// An audio upload instead keeps the upload until it is converted, then the
+// build's input (at most maxAudioBuildInputBytes), the uncompressed mix the
+// build writes beside it (about 4 GB for the longest recording allowed) and
+// the meeting itself: the upload plus importAudioWorkBytes covers them.
 func importDiskNeed(job ImportJob) int64 {
 	size := job.ExpectedBytes
 	if size <= 0 || size > maxImportUploadBytes {
 		size = maxImportUploadBytes
 	}
+	if job.Kind == importKindAudio {
+		return size + importAudioWorkBytes
+	}
 	return 2 * size
 }
+
+// importAudioWorkBytes is the work space an audio upload's build may use
+// beyond the upload itself.
+const importAudioWorkBytes = int64(8) << 30
 
 // importDiskVerdict is whether an import's disk need fits right now.
 type importDiskVerdict int
@@ -368,7 +397,7 @@ func importFailureCode(errText string) string {
 // The sheet falls back to the English for any other refusal.
 const (
 	importRefusalBusy          = "import_busy"            // try again in a moment
-	importRefusalTooLarge      = "import_too_large"       // over maxImportUploadBytes
+	importRefusalTooLarge      = "import_too_large"       // over the size setting; carries max_file_bytes
 	importRefusalAddAgain      = "import_add_again"       // the upload cannot be used: add the file again
 	importRefusalUploading     = "import_uploading"       // the file is still uploading or importing
 	importRefusalCancelTooLate = "import_cancel_too_late" // the meeting is already added and shared
@@ -579,6 +608,7 @@ func (s *importService) ownJob(w http.ResponseWriter, r *http.Request, caller, i
 }
 
 func (s *importService) list(w http.ResponseWriter, r *http.Request, caller string) {
+	s.watchers.saw(caller)
 	s.reconcileUploads(r.Context(), caller)
 	jobs, err := s.rt.store.ImportJobsFor(r.Context(), caller)
 	if err != nil {
@@ -586,7 +616,9 @@ func (s *importService) list(w http.ResponseWriter, r *http.Request, caller stri
 		return
 	}
 	setImportQueuePositions(jobs, s.runningIDs())
-	writeJSON(w, http.StatusOK, map[string]any{"imports": jobs})
+	// The size limit rides along so the browser can skip a file that is too
+	// large before uploading it.
+	writeJSON(w, http.StatusOK, map[string]any{"imports": jobs, "max_file_bytes": s.rt.importMaxFileBytes()})
 }
 
 // importCreateRequest serves two calls. With prepare, it REGISTERS uploads: one
@@ -603,7 +635,52 @@ type importCreateRequest struct {
 		SourceName    string            `json:"sourceName"`
 		Share         bool              `json:"share"`
 		Audience      []importPrincipal `json:"audience"`
+		// Kind is "meeting" (the default) or "audio" (#505). An audio upload
+		// also carries the title and start the person entered; the start is
+		// RFC 3339 UTC and may be left out.
+		Kind       string `json:"kind"`
+		Title      string `json:"title"`
+		RecordedAt string `json:"recordedAt"`
 	} `json:"files"`
+}
+
+// audioUploadFields checks what an audio upload says about its meeting: a
+// title (required, as the meeting is named by it) and, optionally, when it
+// started. A portable meeting carries both in its file and may send neither.
+func audioUploadFields(kind, title, recordedAt string) (string, string, string, error) {
+	kind = strings.TrimSpace(kind)
+	if kind == "" {
+		kind = importKindMeeting
+	}
+	title, recordedAt = strings.TrimSpace(title), strings.TrimSpace(recordedAt)
+	switch kind {
+	case importKindMeeting:
+		if title != "" || recordedAt != "" {
+			return "", "", "", fmt.Errorf("a title and start are given only for an audio upload")
+		}
+		return kind, "", "", nil
+	case importKindAudio:
+	default:
+		return "", "", "", fmt.Errorf("unknown import kind %q", kind)
+	}
+	if title == "" {
+		return "", "", "", fmt.Errorf("an audio upload needs a title")
+	}
+	if len(title) > maxAudioTitleBytes || !utf8.ValidString(title) || strings.IndexFunc(title, unicode.IsControl) >= 0 {
+		return "", "", "", fmt.Errorf("the title must be plain text of at most %d bytes", maxAudioTitleBytes)
+	}
+	if recordedAt != "" {
+		at, err := time.Parse(time.RFC3339, recordedAt)
+		if err != nil || !strings.HasSuffix(recordedAt, "Z") {
+			return "", "", "", fmt.Errorf("the start must be RFC 3339 UTC, such as 2026-03-11T09:30:00Z")
+		}
+		// A day of slack for clocks; a meeting from next week is a typo.
+		if at.After(time.Now().Add(24 * time.Hour)) {
+			return "", "", "", fmt.Errorf("the start is in the future")
+		}
+		recordedAt = at.UTC().Format(time.RFC3339)
+	}
+	return kind, title, recordedAt, nil
 }
 
 func (s *importService) create(w http.ResponseWriter, r *http.Request, caller string) {
@@ -635,8 +712,14 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 			writeJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if !request.Prepare && (file.Share || len(file.Audience) > 0 || file.ExpectedBytes != 0 || strings.TrimSpace(file.SourceName) != "") {
-			writeJSONError(w, http.StatusBadRequest, "sharing is decided when the upload is registered; a submit names only staged paths")
+		if !request.Prepare && (file.Share || len(file.Audience) > 0 || file.ExpectedBytes != 0 || strings.TrimSpace(file.SourceName) != "" ||
+			file.Kind != "" || file.Title != "" || file.RecordedAt != "") {
+			writeJSONError(w, http.StatusBadRequest, "sharing and what the file is are decided when the upload is registered; a submit names only staged paths")
+			return
+		}
+		kind, audioTitle, audioRecordedAt, err := audioUploadFields(file.Kind, file.Title, file.RecordedAt)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		sharing := importAudience{Share: file.Share}
@@ -655,12 +738,16 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 		if sourceName == "" {
 			sourceName = path.Base(staged)
 		}
-		if request.Prepare && file.ExpectedBytes > maxImportUploadBytes {
-			writeImportRefusal(w, http.StatusBadRequest, importRefusalTooLarge, "upload must be between 1 byte and 4 GiB")
+		if limit := s.rt.importMaxFileBytes(); request.Prepare && file.ExpectedBytes > limit {
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":          fmt.Sprintf("%s is larger than %d MiB, the most this server imports", sourceName, limit>>20),
+				"error_code":     importRefusalTooLarge,
+				"max_file_bytes": limit,
+			})
 			return
 		}
 		if request.Prepare && file.ExpectedBytes <= 0 {
-			writeJSONError(w, http.StatusBadRequest, "upload must be between 1 byte and 4 GiB")
+			writeJSONError(w, http.StatusBadRequest, "an upload must not be empty")
 			return
 		}
 		state, stagingState := "", ""
@@ -680,6 +767,7 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 			State: state, StagingState: stagingState, ExpectedBytes: file.ExpectedBytes,
 			ID: ulid.Make().String(), BatchID: batchID, CreatedBy: caller,
 			SourceName: sourceName, StagedPath: staged, Sharing: sharing,
+			Kind: kind, AudioTitle: audioTitle, AudioRecordedAtUTC: audioRecordedAt,
 		})
 	}
 	if !request.Prepare {
@@ -1113,6 +1201,7 @@ func (s *importService) runImportJob(job ImportJob) importRunOutcome {
 		// learns only what they can act on.
 		s.logf("import %s (%s): not enough free disk space: %s", job.ID, job.SourceName, detail)
 		s.saveState(job.ID, importStateFailed, "", importDiskShortMessage)
+		s.notifySettled(job, false, importDiskShortMessage)
 		return importSettled
 	}
 	defer releaseDisk()
@@ -1148,6 +1237,7 @@ func (s *importService) runImportJob(job ImportJob) importRunOutcome {
 	if err != nil {
 		s.logf("import %s (%s): %v", job.ID, job.SourceName, err)
 		s.saveState(job.ID, importStateFailed, "", err.Error())
+		s.notifySettled(job, false, err.Error())
 		return importSettled
 	}
 	if err := rt.store.SetImportJobProvenance(context.Background(), job.ID, result.Format, result.ContentID, result.SourceRoomID, result.CreatedAtUTC, result.RecordedAtLocal); err != nil {
@@ -1171,6 +1261,7 @@ func (s *importService) runImportJob(job ImportJob) importRunOutcome {
 	}
 	s.logf("import succeeded id=%s source=%q delivered=%s file_id=%d shared_with=%d not_shared_with=%d waiting_for_share_limit=%d searchable=%t",
 		job.ID, job.SourceName, result.DeliveredName, result.FileID, result.SharedWith, len(refused), len(waiting), result.SearchIndexed)
+	s.notifySettled(job, true, "")
 	// The staged copy is spent. Best effort: a leftover costs the caller some
 	// quota and is theirs to see; it never fails a landed import.
 	if err := s.exapp.davDeleteUserFile(context.Background(), s.client, job.CreatedBy, job.StagedPath); err != nil {
@@ -1291,11 +1382,12 @@ func (s *importService) performImport(ctx context.Context, job ImportJob) (meeti
 			audience = append(audience, sharePrincipal{Type: principal.Type, ID: principal.ID})
 		}
 	}
-	return s.importer.run(ctx, meetingImportRequest{
-		ImportID: job.ID, CreatedBy: job.CreatedBy, LocalPath: local, Audience: audience,
-	}, func(state, phase string) {
-		s.saveState(job.ID, state, phase, "")
-	})
+	req := meetingImportRequest{ImportID: job.ID, CreatedBy: job.CreatedBy, LocalPath: local, Audience: audience}
+	report := func(state, phase string) { s.saveState(job.ID, state, phase, "") }
+	if job.Kind == importKindAudio {
+		return s.importer.runAudio(ctx, req, job.AudioTitle, job.AudioRecordedAtUTC, report)
+	}
+	return s.importer.run(ctx, req, report)
 }
 
 func (s *importService) setState(id, state, phase, errText string) error {

@@ -328,9 +328,10 @@ export type NamespaceAppTranslation = {
 			 */
 			refused_busy: string
 			/**
-			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​l​a​r​g​e​r​ ​t​h​a​n​ ​4​ ​G​i​B​ ​a​n​d​ ​c​a​n​'​t​ ​b​e​ ​i​m​p​o​r​t​e​d​.
+			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​l​a​r​g​e​r​ ​t​h​a​n​ ​{​l​i​m​i​t​}​ ​a​n​d​ ​c​a​n​'​t​ ​b​e​ ​i​m​p​o​r​t​e​d​.
+			 * @param {unknown} limit
 			 */
-			refused_too_large: string
+			refused_too_large: RequiredParams<'limit'>
 			/**
 			 * T​h​i​s​ ​u​p​l​o​a​d​ ​c​a​n​'​t​ ​b​e​ ​u​s​e​d​ ​a​n​y​ ​m​o​r​e​.​ ​A​d​d​ ​t​h​e​ ​f​i​l​e​ ​a​g​a​i​n​.
 			 */
@@ -4417,7 +4418,7 @@ export type NamespaceAppTranslation = {
 			 */
 			heading: string
 			/**
-			 * H​o​w​ ​m​a​n​y​ ​m​e​e​t​i​n​g​ ​i​m​p​o​r​t​s​ ​r​u​n​ ​a​t​ ​t​h​e​ ​s​a​m​e​ ​t​i​m​e​,​ ​a​c​r​o​s​s​ ​e​v​e​r​y​o​n​e​.​ ​E​a​c​h​ ​p​e​r​s​o​n​'​s​ ​o​w​n​ ​i​m​p​o​r​t​s​ ​s​t​i​l​l​ ​r​u​n​ ​o​n​e​ ​a​t​ ​a​ ​t​i​m​e​.
+			 * H​o​w​ ​m​a​n​y​ ​m​e​e​t​i​n​g​ ​i​m​p​o​r​t​s​ ​r​u​n​ ​a​t​ ​t​h​e​ ​s​a​m​e​ ​t​i​m​e​,​ ​a​c​r​o​s​s​ ​e​v​e​r​y​o​n​e​,​ ​a​n​d​ ​h​o​w​ ​l​a​r​g​e​ ​a​n​ ​i​m​p​o​r​t​e​d​ ​f​i​l​e​ ​m​a​y​ ​b​e​.​ ​E​a​c​h​ ​p​e​r​s​o​n​'​s​ ​o​w​n​ ​i​m​p​o​r​t​s​ ​s​t​i​l​l​ ​r​u​n​ ​o​n​e​ ​a​t​ ​a​ ​t​i​m​e​.
 			 */
 			intro: string
 			/**
@@ -4434,7 +4435,7 @@ export type NamespaceAppTranslation = {
 			 */
 			save_label: string
 			/**
-			 * E​a​c​h​ ​r​u​n​n​i​n​g​ ​i​m​p​o​r​t​ ​k​e​e​p​s​ ​i​t​s​ ​f​i​l​e​,​ ​u​p​ ​t​o​ ​4​ ​G​i​B​,​ ​a​n​d​ ​a​ ​w​o​r​k​i​n​g​ ​c​o​p​y​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​d​i​s​k​,​ ​w​h​i​c​h​ ​r​e​c​o​r​d​i​n​g​s​ ​a​l​s​o​ ​u​s​e​.​ ​A​n​ ​i​m​p​o​r​t​ ​s​t​a​r​t​s​ ​o​n​l​y​ ​w​h​e​n​ ​i​t​ ​f​i​t​s​ ​w​h​i​l​e​ ​5​ ​G​i​B​ ​s​t​a​y​ ​f​r​e​e​ ​f​o​r​ ​r​e​c​o​r​d​i​n​g​s​.
+			 * E​a​c​h​ ​r​u​n​n​i​n​g​ ​i​m​p​o​r​t​ ​k​e​e​p​s​ ​i​t​s​ ​f​i​l​e​ ​a​n​d​ ​a​ ​w​o​r​k​i​n​g​ ​c​o​p​y​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​d​i​s​k​,​ ​w​h​i​c​h​ ​r​e​c​o​r​d​i​n​g​s​ ​a​l​s​o​ ​u​s​e​.​ ​A​n​ ​i​m​p​o​r​t​ ​s​t​a​r​t​s​ ​o​n​l​y​ ​w​h​e​n​ ​i​t​ ​f​i​t​s​ ​w​h​i​l​e​ ​5​ ​G​i​B​ ​s​t​a​y​ ​f​r​e​e​ ​f​o​r​ ​r​e​c​o​r​d​i​n​g​s​.
 			 */
 			help: string
 			/**
@@ -4443,9 +4444,28 @@ export type NamespaceAppTranslation = {
 			 */
 			default_hint: RequiredParams<'value'>
 			/**
-			 * S​a​v​e​d​.​ ​R​u​n​n​i​n​g​ ​i​m​p​o​r​t​s​ ​f​i​n​i​s​h​;​ ​n​e​w​ ​o​n​e​s​ ​s​t​a​r​t​ ​w​i​t​h​i​n​ ​t​h​e​ ​n​e​w​ ​l​i​m​i​t​.
+			 * S​a​v​e​d​.​ ​R​u​n​n​i​n​g​ ​i​m​p​o​r​t​s​ ​f​i​n​i​s​h​;​ ​n​e​w​ ​o​n​e​s​ ​s​t​a​r​t​ ​w​i​t​h​i​n​ ​t​h​e​ ​n​e​w​ ​l​i​m​i​t​s​.
 			 */
 			saved: string
+			/**
+			 * L​a​r​g​e​s​t​ ​f​i​l​e​ ​(​M​i​B​)
+			 */
+			size_label: string
+			/**
+			 * 1​ ​t​o​ ​{​m​a​x​}
+			 * @param {unknown} max
+			 */
+			size_range: RequiredParams<'max'>
+			/**
+			 * A​ ​l​a​r​g​e​r​ ​f​i​l​e​ ​i​s​ ​r​e​f​u​s​e​d​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​u​p​l​o​a​d​e​d​.​ ​T​h​e​ ​d​e​f​a​u​l​t​ ​a​n​d​ ​t​h​e​ ​m​o​s​t​ ​a​l​l​o​w​e​d​ ​i​s​ ​{​m​a​x​}​ ​M​i​B​ ​(​4​ ​G​i​B​)​.​ ​I​m​p​o​r​t​s​ ​a​l​r​e​a​d​y​ ​a​c​c​e​p​t​e​d​ ​a​r​e​ ​n​o​t​ ​a​f​f​e​c​t​e​d​ ​b​y​ ​a​ ​l​o​w​e​r​ ​v​a​l​u​e​.
+			 * @param {unknown} max
+			 */
+			size_help: RequiredParams<'max'>
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​w​h​o​l​e​ ​n​u​m​b​e​r​ ​o​f​ ​M​i​B​ ​f​r​o​m​ ​1​ ​t​o​ ​{​m​a​x​}​.​ ​{​m​a​x​}​ ​i​s​ ​t​h​e​ ​m​o​s​t​ ​t​h​e​ ​s​e​r​v​e​r​ ​a​l​l​o​w​s​.
+			 * @param {unknown} max
+			 */
+			size_out_of_range: RequiredParams<'max' | 'max'>
 			/**
 			 * L​o​a​d​i​n​g​ ​i​m​p​o​r​t​ ​s​e​t​t​i​n​g​s​…
 			 */
@@ -4741,6 +4761,18 @@ export type NamespaceAppTranslation = {
 			 * T​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​s​t​a​r​t​e​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​a​l​w​a​y​s​ ​r​e​c​e​i​v​e​s​ ​i​t​.
 			 */
 			audience_moderators_starter: string
+			/**
+			 * A​l​w​a​y​s​ ​i​n​c​l​u​d​e​ ​t​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​s​t​a​r​t​e​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g
+			 */
+			starter_label: string
+			/**
+			 * O​n​ ​b​y​ ​d​e​f​a​u​l​t​.​ ​T​u​r​n​ ​i​t​ ​o​f​f​ ​s​o​ ​t​h​a​t​ ​s​o​m​e​o​n​e​ ​w​h​o​ ​s​t​a​r​t​s​ ​a​ ​r​e​c​o​r​d​i​n​g​,​ ​o​r​ ​o​w​n​s​ ​a​ ​r​o​o​m​ ​t​h​a​t​ ​r​e​c​o​r​d​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​,​ ​r​e​c​e​i​v​e​s​ ​i​t​ ​o​n​l​y​ ​i​f​ ​t​h​e​y​ ​a​r​e​ ​i​n​ ​t​h​e​ ​a​u​d​i​e​n​c​e​ ​c​h​o​s​e​n​ ​a​b​o​v​e​.
+			 */
+			starter_description: string
+			/**
+			 * T​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​s​t​a​r​t​e​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​r​e​c​e​i​v​e​s​ ​i​t​ ​o​n​l​y​ ​i​f​ ​t​h​e​y​ ​a​r​e​ ​i​n​ ​t​h​i​s​ ​a​u​d​i​e​n​c​e​,​ ​o​r​ ​i​f​ ​n​o​b​o​d​y​ ​e​l​s​e​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​i​t​.
+			 */
+			starter_left_out: string
 			/**
 			 * I​n​ ​a​ ​o​n​e​-​t​o​-​o​n​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​,​ ​b​o​t​h​ ​p​e​o​p​l​e​ ​r​e​c​e​i​v​e​ ​i​t​.
 			 */
@@ -5798,6 +5830,30 @@ export type NamespaceViewerTranslation = {
 			 * I​m​p​o​r​t​e​d
 			 */
 			imported_badge: string
+			/**
+			 * U​p​l​o​a​d​e​d​ ​b​y​ ​{​n​a​m​e​}​ ​o​n​ ​{​d​a​t​e​}
+			 * @param {unknown} date
+			 * @param {unknown} name
+			 */
+			uploaded_by_on: RequiredParams<'date' | 'name'>
+			/**
+			 * U​p​l​o​a​d​e​d​ ​b​y​ ​{​n​a​m​e​}
+			 * @param {unknown} name
+			 */
+			uploaded_by: RequiredParams<'name'>
+			/**
+			 * U​p​l​o​a​d​e​d​ ​o​n​ ​{​d​a​t​e​}
+			 * @param {unknown} date
+			 */
+			uploaded_on: RequiredParams<'date'>
+			/**
+			 * U​p​l​o​a​d​e​d​ ​i​n​t​o​ ​t​h​i​s​ ​a​r​c​h​i​v​e
+			 */
+			uploaded_here: string
+			/**
+			 * U​p​l​o​a​d​e​d
+			 */
+			uploaded_badge: string
 			search_label: {
 				meetings: {
 					/**
@@ -6535,7 +6591,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			close: string
 			/**
-			 * A​d​d​ ​m​e​e​t​i​n​g​s​ ​d​o​w​n​l​o​a​d​e​d​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​h​e​r​e​ ​o​r​ ​o​n​ ​a​n​o​t​h​e​r​ ​N​e​x​t​c​l​o​u​d​:​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​(​.​o​p​u​s​)​,​ ​o​r​ ​j​u​s​t​ ​i​t​s​ ​t​r​a​n​s​c​r​i​p​t​ ​(​.​j​s​o​n​)​.
+			 * A​d​d​ ​m​e​e​t​i​n​g​s​ ​d​o​w​n​l​o​a​d​e​d​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​h​e​r​e​ ​o​r​ ​o​n​ ​a​n​o​t​h​e​r​ ​N​e​x​t​c​l​o​u​d​:​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​(​.​o​p​u​s​)​,​ ​o​r​ ​j​u​s​t​ ​i​t​s​ ​t​r​a​n​s​c​r​i​p​t​ ​(​.​j​s​o​n​)​.​ ​O​r​ ​a​d​d​ ​a​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​m​a​d​e​ ​a​n​y​w​h​e​r​e​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​m​a​k​e​s​ ​i​t​ ​a​ ​m​e​e​t​i​n​g​.
 			 */
 			intro: string
 			/**
@@ -6555,7 +6611,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			choose_files: string
 			/**
-			 * S​p​e​a​k​e​r​ ​n​a​m​e​s​,​ ​t​a​g​s​ ​a​n​d​ ​t​h​e​ ​s​u​m​m​a​r​y​ ​c​o​m​e​ ​w​i​t​h​ ​t​h​e​ ​f​i​l​e​.​ ​Y​o​u​ ​c​h​o​o​s​e​ ​w​h​o​ ​c​a​n​ ​s​e​e​ ​e​a​c​h​ ​m​e​e​t​i​n​g​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​a​d​d​e​d​.
+			 * S​p​e​a​k​e​r​ ​n​a​m​e​s​,​ ​t​a​g​s​ ​a​n​d​ ​t​h​e​ ​s​u​m​m​a​r​y​ ​c​o​m​e​ ​w​i​t​h​ ​a​ ​C​a​s​s​i​n​i​ ​f​i​l​e​.​ ​A​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​t​r​a​n​s​c​r​i​b​e​d​ ​a​n​d​ ​s​u​m​m​a​r​i​s​e​d​ ​h​e​r​e​,​ ​w​i​t​h​ ​o​n​e​ ​s​p​e​a​k​e​r​ ​f​o​r​ ​t​h​e​ ​w​h​o​l​e​ ​r​e​c​o​r​d​i​n​g​.​ ​Y​o​u​ ​c​h​o​o​s​e​ ​w​h​o​ ​c​a​n​ ​s​e​e​ ​e​a​c​h​ ​m​e​e​t​i​n​g​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​a​d​d​e​d​.
 			 */
 			note: string
 			/**
@@ -6571,9 +6627,29 @@ export type NamespaceViewerTranslation = {
 			 */
 			files_label: string
 			/**
-			 * N​o​t​ ​a​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 * N​o​t​ ​a​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​ ​o​r​ ​a​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
 			 */
 			not_a_meeting: string
+			/**
+			 * T​i​t​l​e
+			 */
+			audio_title_label: string
+			/**
+			 * S​t​a​r​t​e​d
+			 */
+			audio_start_label: string
+			/**
+			 * G​i​v​e​ ​t​h​e​ ​m​e​e​t​i​n​g​ ​a​ ​t​i​t​l​e​.
+			 */
+			audio_title_empty: string
+			/**
+			 * T​h​i​s​ ​t​i​t​l​e​ ​i​s​ ​t​o​o​ ​l​o​n​g​.
+			 */
+			audio_title_too_long: string
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​d​a​t​e​ ​a​n​d​ ​t​i​m​e​ ​t​h​a​t​ ​i​s​ ​n​o​t​ ​i​n​ ​t​h​e​ ​f​u​t​u​r​e​.
+			 */
+			audio_start_invalid: string
 			/**
 			 * R​e​a​d​i​n​g​…
 			 */
@@ -6699,6 +6775,22 @@ export type NamespaceViewerTranslation = {
 			 */
 			running_adding: string
 			/**
+			 * P​r​e​p​a​r​i​n​g​ ​t​h​e​ ​a​u​d​i​o​…
+			 */
+			running_preparing_audio: string
+			/**
+			 * W​a​i​t​i​n​g​ ​f​o​r​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​t​o​ ​f​i​n​i​s​h​…
+			 */
+			running_waiting_for_recording: string
+			/**
+			 * W​a​i​t​i​n​g​ ​u​n​t​i​l​ ​i​t​ ​c​a​n​ ​b​e​ ​t​r​a​n​s​c​r​i​b​e​d​…
+			 */
+			running_waiting_for_transcription: string
+			/**
+			 * T​r​a​n​s​c​r​i​b​i​n​g​…
+			 */
+			running_transcribing: string
+			/**
 			 * U​p​l​o​a​d​ ​d​i​d​n​'​t​ ​f​i​n​i​s​h
 			 */
 			settled_upload_failed: string
@@ -6727,6 +6819,10 @@ export type NamespaceViewerTranslation = {
 			 */
 			failed_invalid_file: string
 			/**
+			 * T​h​i​s​ ​a​u​d​i​o​ ​c​a​n​'​t​ ​b​e​ ​u​s​e​d​:​ ​i​t​ ​c​a​n​'​t​ ​b​e​ ​r​e​a​d​,​ ​o​r​ ​i​t​ ​i​s​ ​l​o​n​g​e​r​ ​t​h​a​n​ ​1​2​ ​h​o​u​r​s
+			 */
+			failed_invalid_audio: string
+			/**
 			 * U​p​l​o​a​d​e​d​,​ ​n​o​t​ ​s​t​a​r​t​e​d
 			 */
 			settled_staged: string
@@ -6739,9 +6835,17 @@ export type NamespaceViewerTranslation = {
 			 */
 			settled_imported: string
 			/**
+			 * M​e​e​t​i​n​g​ ​c​r​e​a​t​e​d
+			 */
+			settled_created: string
+			/**
 			 * T​r​a​n​s​c​r​i​p​t​ ​o​n​l​y
 			 */
 			preview_transcript_only: string
+			/**
+			 * A​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​·​ ​t​r​a​n​s​c​r​i​b​e​d​ ​h​e​r​e
+			 */
+			preview_audio: string
 			/**
 			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​s​p​e​a​k​e​r​|​s​p​e​a​k​e​r​s​}​}
 			 * @param {number} count
@@ -6840,9 +6944,10 @@ export type NamespaceViewerTranslation = {
 			 */
 			file_empty: string
 			/**
-			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​l​a​r​g​e​r​ ​t​h​a​n​ ​4​ ​G​i​B​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​l​a​r​g​e​r​ ​t​h​a​n​ ​{​l​i​m​i​t​}​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 * @param {unknown} limit
 			 */
-			file_too_large: string
+			file_too_large: RequiredParams<'limit'>
 			/**
 			 * T​h​i​s​ ​f​i​l​e​ ​c​o​u​l​d​n​'​t​ ​b​e​ ​r​e​a​d​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​T​r​y​ ​a​d​d​i​n​g​ ​i​t​ ​a​g​a​i​n​.
 			 */
@@ -9201,9 +9306,9 @@ export type TranslationFunctions = {
 				 */
 				refused_busy: () => LocalizedString
 				/**
-				 * This file is larger than 4 GiB and can't be imported.
+				 * This file is larger than {limit} and can't be imported.
 				 */
-				refused_too_large: () => LocalizedString
+				refused_too_large: (arg: { limit: unknown }) => LocalizedString
 				/**
 				 * This upload can't be used any more. Add the file again.
 				 */
@@ -13024,7 +13129,7 @@ export type TranslationFunctions = {
 				 */
 				heading: () => LocalizedString
 				/**
-				 * How many meeting imports run at the same time, across everyone. Each person's own imports still run one at a time.
+				 * How many meeting imports run at the same time, across everyone, and how large an imported file may be. Each person's own imports still run one at a time.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -13040,7 +13145,7 @@ export type TranslationFunctions = {
 				 */
 				save_label: () => LocalizedString
 				/**
-				 * Each running import keeps its file, up to 4 GiB, and a working copy on this server's disk, which recordings also use. An import starts only when it fits while 5 GiB stay free for recordings.
+				 * Each running import keeps its file and a working copy on this server's disk, which recordings also use. An import starts only when it fits while 5 GiB stay free for recordings.
 				 */
 				help: () => LocalizedString
 				/**
@@ -13048,9 +13153,25 @@ export type TranslationFunctions = {
 				 */
 				default_hint: (arg: { value: unknown }) => LocalizedString
 				/**
-				 * Saved. Running imports finish; new ones start within the new limit.
+				 * Saved. Running imports finish; new ones start within the new limits.
 				 */
 				saved: () => LocalizedString
+				/**
+				 * Largest file (MiB)
+				 */
+				size_label: () => LocalizedString
+				/**
+				 * 1 to {max}
+				 */
+				size_range: (arg: { max: unknown }) => LocalizedString
+				/**
+				 * A larger file is refused before it is uploaded. The default and the most allowed is {max} MiB (4 GiB). Imports already accepted are not affected by a lower value.
+				 */
+				size_help: (arg: { max: unknown }) => LocalizedString
+				/**
+				 * Choose a whole number of MiB from 1 to {max}. {max} is the most the server allows.
+				 */
+				size_out_of_range: (arg: { max: unknown }) => LocalizedString
 				/**
 				 * Loading import settings…
 				 */
@@ -13333,6 +13454,18 @@ export type TranslationFunctions = {
 				 * The person who started the recording always receives it.
 				 */
 				audience_moderators_starter: () => LocalizedString
+				/**
+				 * Always include the person who started the recording
+				 */
+				starter_label: () => LocalizedString
+				/**
+				 * On by default. Turn it off so that someone who starts a recording, or owns a room that records automatically, receives it only if they are in the audience chosen above.
+				 */
+				starter_description: () => LocalizedString
+				/**
+				 * The person who started the recording receives it only if they are in this audience, or if nobody else can receive it.
+				 */
+				starter_left_out: () => LocalizedString
 				/**
 				 * In a one-to-one conversation, both people receive it.
 				 */
@@ -14319,6 +14452,26 @@ export type TranslationFunctions = {
 				 * Imported
 				 */
 				imported_badge: () => LocalizedString
+				/**
+				 * Uploaded by {name} on {date}
+				 */
+				uploaded_by_on: (arg: { date: unknown, name: unknown }) => LocalizedString
+				/**
+				 * Uploaded by {name}
+				 */
+				uploaded_by: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * Uploaded on {date}
+				 */
+				uploaded_on: (arg: { date: unknown }) => LocalizedString
+				/**
+				 * Uploaded into this archive
+				 */
+				uploaded_here: () => LocalizedString
+				/**
+				 * Uploaded
+				 */
+				uploaded_badge: () => LocalizedString
 				search_label: {
 					meetings: {
 						/**
@@ -15004,7 +15157,7 @@ export type TranslationFunctions = {
 				 */
 				close: () => LocalizedString
 				/**
-				 * Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json).
+				 * Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json). Or add an audio recording made anywhere, and Cassini makes it a meeting.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -15024,7 +15177,7 @@ export type TranslationFunctions = {
 				 */
 				choose_files: () => LocalizedString
 				/**
-				 * Speaker names, tags and the summary come with the file. You choose who can see each meeting before it is added.
+				 * Speaker names, tags and the summary come with a Cassini file. An audio recording is transcribed and summarised here, with one speaker for the whole recording. You choose who can see each meeting before it is added.
 				 */
 				note: () => LocalizedString
 				/**
@@ -15040,9 +15193,29 @@ export type TranslationFunctions = {
 				 */
 				files_label: () => LocalizedString
 				/**
-				 * Not a meeting file from Cassini, so it was skipped.
+				 * Not a meeting file from Cassini or an audio recording, so it was skipped.
 				 */
 				not_a_meeting: () => LocalizedString
+				/**
+				 * Title
+				 */
+				audio_title_label: () => LocalizedString
+				/**
+				 * Started
+				 */
+				audio_start_label: () => LocalizedString
+				/**
+				 * Give the meeting a title.
+				 */
+				audio_title_empty: () => LocalizedString
+				/**
+				 * This title is too long.
+				 */
+				audio_title_too_long: () => LocalizedString
+				/**
+				 * Choose a date and time that is not in the future.
+				 */
+				audio_start_invalid: () => LocalizedString
 				/**
 				 * Reading…
 				 */
@@ -15160,6 +15333,22 @@ export type TranslationFunctions = {
 				 */
 				running_adding: () => LocalizedString
 				/**
+				 * Preparing the audio…
+				 */
+				running_preparing_audio: () => LocalizedString
+				/**
+				 * Waiting for a recording to finish…
+				 */
+				running_waiting_for_recording: () => LocalizedString
+				/**
+				 * Waiting until it can be transcribed…
+				 */
+				running_waiting_for_transcription: () => LocalizedString
+				/**
+				 * Transcribing…
+				 */
+				running_transcribing: () => LocalizedString
+				/**
 				 * Upload didn't finish
 				 */
 				settled_upload_failed: () => LocalizedString
@@ -15188,6 +15377,10 @@ export type TranslationFunctions = {
 				 */
 				failed_invalid_file: () => LocalizedString
 				/**
+				 * This audio can't be used: it can't be read, or it is longer than 12 hours
+				 */
+				failed_invalid_audio: () => LocalizedString
+				/**
 				 * Uploaded, not started
 				 */
 				settled_staged: () => LocalizedString
@@ -15200,9 +15393,17 @@ export type TranslationFunctions = {
 				 */
 				settled_imported: () => LocalizedString
 				/**
+				 * Meeting created
+				 */
+				settled_created: () => LocalizedString
+				/**
 				 * Transcript only
 				 */
 				preview_transcript_only: () => LocalizedString
+				/**
+				 * Audio recording · transcribed here
+				 */
+				preview_audio: () => LocalizedString
 				/**
 				 * {count|num} {{speaker|speakers}}
 				 */
@@ -15292,9 +15493,9 @@ export type TranslationFunctions = {
 				 */
 				file_empty: () => LocalizedString
 				/**
-				 * This file is larger than 4 GiB, so it was skipped.
+				 * This file is larger than {limit}, so it was skipped.
 				 */
-				file_too_large: () => LocalizedString
+				file_too_large: (arg: { limit: unknown }) => LocalizedString
 				/**
 				 * This file couldn't be read, so it was skipped. Try adding it again.
 				 */

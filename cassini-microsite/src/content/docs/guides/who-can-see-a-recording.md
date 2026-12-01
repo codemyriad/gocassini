@@ -18,8 +18,10 @@ extra Nextcloud app to install.
 - **Groups and Teams are shared as themselves**, not expanded into a list of
   people, so changing a group or Team's membership changes who can open the
   recordings shared with it.
-- **The person who started the recording** always gets a share, even if Talk's
-  room list leaves them out.
+- **The person who started the recording** gets a share, even if Talk's room
+  list leaves them out, while **Always include the person who started the
+  recording** is on (the default). Turned off, they receive it only if the
+  audience includes them, or if nobody else can receive it.
 - **Guests, email invitees and federated participants** get nothing. They have no
   local account to share with. Share the file from Files by hand if somebody
   needs it.
@@ -47,6 +49,19 @@ option, and no public link is ever created.
 Imported meetings all sit in one **Imported meetings** room in Browse — the
 ones you imported and the ones shared with you alike. The room the meeting was
 recorded in on its source installation is not shown.
+
+An audio recording made anywhere can be added in the same **Import** tab:
+give it a title and when it started, choose who sees it, and Cassini
+transcribes and summarises it into a meeting, with one speaker for the whole
+recording. It waits while a call is being recorded, and a long one can take a
+while. These meetings sit in an **Uploaded meetings** room, marked Uploaded.
+
+Whoever imports a meeting gets a Nextcloud notification when it has been
+added, linking to it, or when it failed, saying what to do. Nobody else is
+notified, and nothing is sent while the importer still has Cassini open and
+can see it happen. This needs Nextcloud's **Notifications** app; without it,
+imports work the same and nobody is notified.
+The notification is in English for now.
 
 ## Where recordings live
 

@@ -172,7 +172,7 @@ func (s *directSharesPublishSink) reshare(ctx context.Context, jobID string) (*j
 		return nil, err
 	}
 	note := s.rt.meetingFactsFor(ctx, jobID).shareNote(false)
-	skipped, err := s.cfg.reconcileRecordingShares(ctx, s.client, remote, audience, public, shareReapply, note)
+	skipped, err := s.cfg.reconcileRecordingSharesFor(ctx, s.client, remote, audience, public, shareReapply, note, s.sharesWithStarter(jobID, audience))
 	if err != nil {
 		return nil, err
 	}
