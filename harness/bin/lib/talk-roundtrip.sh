@@ -1,8 +1,9 @@
 # shellcheck shell=bash  # sourced by the harness scripts; it has no shebang of its own
-# Phases 1-7 of the manual-install Talk recording roundtrip, shared by
+# The phases of the manual-install Talk recording roundtrip, shared by
 # ci-e2e-talk-record-roundtrip.sh and every scenario that needs the same
 # recorded, published meeting before asserting something else about it
-# (ci-e2e-summary-template.sh). Extracted verbatim from the roundtrip so the
+# (ci-e2e-summary-template.sh): recording (1-7) and the roundtrip's own checks
+# on the result (7b-7d). Extracted verbatim from the roundtrip so the
 # scenarios cannot drift apart; the roundtrip's comment block describes the
 # phases.
 #
@@ -39,8 +40,9 @@
 TALK_RT_PREFIX="${TALK_RT_PREFIX:-cassini-talk-rec-e2e}"
 TALK_RT_LOG_TAG="${TALK_RT_LOG_TAG:-talk-rec-e2e}"
 TALK_RT_COMPOSE_PROFILES="${TALK_RT_COMPOSE_PROFILES:-}"
-# Every scenario family built on this lib. They run as separate jobs on the
-# same single-runner GPU host, so each run's sweep reaps all of them: on one
+# Every scenario family built on this lib. CI runs one of them per GPU job
+# (D-1228), but local runs and older branches use either prefix on the same
+# single-runner GPU host, so each run's sweep reaps all of them: on one
 # runner any match is debris, whichever scenario leaked it.
 TALK_RT_SWEEP_PREFIXES=(cassini-talk-rec-e2e cassini-summary-tpl-e2e)
 
@@ -709,9 +711,12 @@ case "$DAV_STATUS" in
   207)
     # The folder exists (a previous run, an unrelated Talk recording, or a
     # pre-created tree). It must contain no files — only the collection itself.
-    python3 - "$DAV_PROPFIND" <<'PY' || fail "Cassini uploaded a file to Talk's recording store (PROPFIND response: $DAV_PROPFIND)"
+    TALK_RT_LOG_TAG="$TALK_RT_LOG_TAG" python3 - "$DAV_PROPFIND" <<'PY' || fail "Cassini uploaded a file to Talk's recording store (PROPFIND response: $DAV_PROPFIND)"
+import os
 import sys
 import xml.etree.ElementTree as ET
+
+TAG = "[" + os.environ.get("TALK_RT_LOG_TAG", "talk-rec-e2e") + "]"
 
 ns = {"d": "DAV:"}
 files = []
@@ -733,7 +738,7 @@ for resp in ET.parse(sys.argv[1]).getroot().findall("d:response", ns):
 
 if files:
     print(
-        "[talk-rec-e2e] FAIL Talk's recording folder is not empty — Cassini "
+        f"{TAG} FAIL Talk's recording folder is not empty — Cassini "
         f"must never upload through the recording store (D-551): {files}",
         file=sys.stderr,
     )
@@ -783,8 +788,10 @@ if [[ -z "$EXPECTED_TEXT" ]]; then
   fail "could not derive expected text from $SCENARIO_PATH"
 fi
 
-python3 - "$TRANSCRIPT_HOST" "$EXPECTED_TEXT" "$MIN_LEVENSHTEIN" "${MIN_CAPTURED_RUN_WORDS:-6}" <<'PY'
-import json, re, sys, unicodedata
+TALK_RT_LOG_TAG="$TALK_RT_LOG_TAG" python3 - "$TRANSCRIPT_HOST" "$EXPECTED_TEXT" "$MIN_LEVENSHTEIN" "${MIN_CAPTURED_RUN_WORDS:-6}" <<'PY'
+import json, os, re, sys, unicodedata
+
+TAG = "[" + os.environ.get("TALK_RT_LOG_TAG", "talk-rec-e2e") + "]"
 
 transcript_path = sys.argv[1]
 expected = sys.argv[2]
@@ -850,17 +857,17 @@ got = normalise(" ".join(words))
 want = normalise(expected)
 
 if not got:
-    print("[talk-rec-e2e] FAIL transcript empty after normalisation")
+    print(f"{TAG} FAIL transcript empty after normalisation")
     sys.exit(1)
 
 distance = lev(got, want)
 ratio = 1.0 - distance / max(len(got), len(want))
-print(f"[talk-rec-e2e] expected ({len(want)} chars): {want[:120]!r}...")
-print(f"[talk-rec-e2e] got      ({len(got)} chars): {got[:120]!r}...")
-print(f"[talk-rec-e2e] edit-distance={distance} ratio={ratio:.4f} levenshtein-threshold={min_ratio:.2f}")
+print(f"{TAG} expected ({len(want)} chars): {want[:120]!r}...")
+print(f"{TAG} got      ({len(got)} chars): {got[:120]!r}...")
+print(f"{TAG} edit-distance={distance} ratio={ratio:.4f} levenshtein-threshold={min_ratio:.2f}")
 
 if ratio >= min_ratio:
-    print(f"[talk-rec-e2e] OK   Levenshtein ratio {ratio:.4f} >= threshold {min_ratio:.2f}")
+    print(f"{TAG} OK   Levenshtein ratio {ratio:.4f} >= threshold {min_ratio:.2f}")
     sys.exit(0)
 
 # Partial-capture fallback: with multi-bot rotation the recorder typically
@@ -872,11 +879,11 @@ got_words = got.split()
 want_words = want.split()
 run_len, run_start = longest_word_run_in(got_words, want_words)
 got_slice = " ".join(got_words[run_start : run_start + run_len])
-print(f"[talk-rec-e2e] longest captured run inside expected text: {run_len} words")
+print(f"{TAG} longest captured run inside expected text: {run_len} words")
 if run_len >= min_captured_run:
-    print(f"[talk-rec-e2e] OK   captured run of {run_len} words verbatim: {got_slice[:160]!r}")
+    print(f"{TAG} OK   captured run of {run_len} words verbatim: {got_slice[:160]!r}")
     sys.exit(0)
-print(f"[talk-rec-e2e] FAIL Levenshtein {ratio:.4f} < {min_ratio:.2f} and longest verbatim run {run_len} < {min_captured_run}")
+print(f"{TAG} FAIL Levenshtein {ratio:.4f} < {min_ratio:.2f} and longest verbatim run {run_len} < {min_captured_run}")
 sys.exit(1)
 PY
 }
