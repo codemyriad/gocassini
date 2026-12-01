@@ -23,7 +23,7 @@ type recordedAtFixture struct {
 func newRecordedAtFixture(t *testing.T) *recordedAtFixture {
 	t.Helper()
 	dir := t.TempDir()
-	store, err := OpenStore(filepath.Join(dir, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(dir, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}
