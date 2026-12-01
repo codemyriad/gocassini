@@ -18,8 +18,10 @@ extra Nextcloud app to install.
 - **Groups and Teams are shared as themselves**, not expanded into a list of
   people, so changing a group or Team's membership changes who can open the
   recordings shared with it.
-- **The person who started the recording** always gets a share, even if Talk's
-  room list leaves them out.
+- **The person who started the recording** gets a share, even if Talk's room
+  list leaves them out, while **Always include the person who started the
+  recording** is on (the default). Turned off, they receive it only if the
+  audience includes them, or if nobody else can receive it.
 - **Guests, email invitees and federated participants** get nothing. They have no
   local account to share with. Share the file from Files by hand if somebody
   needs it.
@@ -48,6 +50,19 @@ Imported meetings all sit in one **Imported meetings** room in Browse — the
 ones you imported and the ones shared with you alike. The room the meeting was
 recorded in on its source installation is not shown.
 
+An audio recording made anywhere can be added in the same **Import** tab:
+give it a title and when it started, choose who sees it, and Cassini
+transcribes and summarises it into a meeting, with one speaker for the whole
+recording. It waits while a call is being recorded, and a long one can take a
+while. These meetings sit in an **Uploaded meetings** room, marked Uploaded.
+
+Whoever imports a meeting gets a Nextcloud notification when it has been
+added, linking to it, or when it failed, saying what to do. Nobody else is
+notified, and nothing is sent while the importer still has Cassini open and
+can see it happen. This needs Nextcloud's **Notifications** app; without it,
+imports work the same and nobody is notified.
+The notification is in English for now.
+
 ## Where recordings live
 
 Every recording belongs to the `cassini` service account, in its private
@@ -62,6 +77,21 @@ The shares are ordinary Nextcloud file shares, so change them the usual way:
 sign in as `cassini`, open the recording's `.opus` in Files, and use the sharing
 panel. Removing a share removes access in Cassini straight away, because Cassini
 checks the caller's current shares on every request.
+
+## A recording waiting for your acceptance
+
+Nextcloud can hold a file shared with you until you accept it. That is a
+setting on your own account (**Personal settings › Sharing**), and an
+administrator can make it the rule for everyone. Until you accept, the
+recording is not in your list.
+
+Browse tells you. It says how many recordings are waiting for you, lists them
+with their date and length, and offers **Accept** for one or **Accept all**.
+Nextcloud's own notification shows the same share, with Accept and Decline.
+Cassini never accepts for you: it accepts only when you ask, and only shares
+that are waiting for you and are its own recordings. Each share carries a
+note naming the meeting, its date and its length, so you can tell it apart in
+Files.
 
 ## A recording you may not read looks like one that does not exist
 
@@ -81,14 +111,25 @@ and annotation goes through Nextcloud as the person asking.
 ## When a share cannot be made
 
 - If Cassini cannot share a recording with the person who started it, the
-  recording is not published.
-- A failed group or Team share also stops publication, because it could leave
-  many people out.
-- One person's share being refused is a warning, and everybody else keeps
-  access.
+  recording is not published, and the run says so.
+- Anyone else Nextcloud refuses — a person, a group or a Team — is left out,
+  and everybody else keeps access. The run says "Published, but not shared with
+  everyone" and lists who was left out and why; the run list flags it. Once the
+  cause is fixed, an administrator can re-share the meeting with its room.
+- The person left out is told as well, in Browse, one notice per meeting
+  naming its room and when it was recorded: a recording that could not be
+  shared with them, or one they started that was not published. Each carries
+  a link to hand to an administrator; past two of a kind, they are grouped
+  under one line. Each can be dismissed, and a dismissed notice does not come
+  back. Once the recording reaches them (a rerun or a re-share after the
+  setting is fixed), its notice goes by itself as the meeting appears in the
+  list.
+- A refusal almost always comes from one of Nextcloud's sharing settings, which
+  apply to Cassini's account like to anyone else. **Doctor › Recording sharing**
+  checks them before anyone records and names the setting to change.
 
-The warning and the state of the setup are under **Operator › Settings › Publish
-pipeline › Who can see recordings**, and on `/operator/status` as `recordings_access`.
+The state of the setup is under **Operator › Settings › Publish pipeline › Who
+can see recordings**, and on `/operator/status` as `recordings_access`.
 
 ## Recordings from before direct shares
 

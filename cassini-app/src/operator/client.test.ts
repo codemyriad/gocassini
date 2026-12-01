@@ -74,7 +74,7 @@ describe("operator settings client", () => {
             effective: {
               quality: "balanced",
               device: "cpu",
-              model: "parakeet-ultra-0.6b-int8",
+              model: "parakeet-ultra-0.6b-int8-v2",
               note: "no usable GPU on this host",
             },
           }),
@@ -88,7 +88,7 @@ describe("operator settings client", () => {
     expect(settings.effective).toEqual({
       quality: "balanced",
       device: "cpu",
-      model: "parakeet-ultra-0.6b-int8",
+      model: "parakeet-ultra-0.6b-int8-v2",
       model_download_mb: 0,
       min_free_memory_mb: 0,
       note: "no usable GPU on this host",
@@ -296,4 +296,26 @@ it("installs without implicitly writing settings", async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(String(fetchMock.mock.calls[0][0])).toContain("/operator/settings/models/install");
   expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({model: "fast-model", revision: "revision-a", device: "cpu"});
+});
+
+// The saved audience has to survive the read: the panel sends it back with
+// every save, so a dropped value would reset it to the whole room.
+describe("the saved share audience", () => {
+  const read = async (body: unknown) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })),
+    );
+    return (await new OperatorClient("https://operator.test").getSettings()).share_audience;
+  };
+
+  it("is kept for each named choice", async () => {
+    expect(await read({ share_audience: "attendees" })).toBe("attendees");
+    expect(await read({ share_audience: "moderators" })).toBe("moderators");
+    expect(await read({ share_audience: "room" })).toBe("room");
+  });
+
+  it("reads as the whole room from an operator that does not report it", async () => {
+    expect(await read({})).toBe("room");
+  });
 });

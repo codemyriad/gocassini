@@ -1,6 +1,8 @@
 # Changelog
 
-All notable user-facing changes to Cassini will be documented in this file.
+Every change to Cassini, in detail: the developer record. The curated notes for
+people who run Cassini are at https://gocassini.com/changelog, and the App Store
+and GitHub releases show those (see [`docs/release-notes.md`](docs/release-notes.md)).
 
 This project follows semantic versioning for Nextcloud App Store releases.
 The version in `appinfo/info.xml`, the ExApp Docker image tag, and the release
@@ -13,6 +15,243 @@ sections below are script-managed: `scripts/fold-changelog.sh` (run by
 `scripts/prepare-release.sh`) folds those fragments into this file under the new
 version and removes the consumed fragments. Edit released sections only to fix
 mistakes; add new entries as fragments. See [`docs/release.md`](docs/release.md).
+
+## [0.4.1] - 2026-11-18
+
+### Added
+- Support bundles now say whether Cassini's data is on storage that does not survive the container (data_on_ephemeral_storage in configuration.json). The value is safe in a scrubbed bundle.
+- The start-up log now says when settings.json or llm-settings.json was not found, so a support bundle shows that settings started from defaults.
+
+### Changed
+- The two setup warnings above the meeting list are now one-line strips: **Recording setup isn't finished** and **New recordings can't be saved**. Administrators get **Open Operator › Doctor**, where the checks and the steps to fix them are; everyone else gets **Copy link for an administrator**. Only one shows at a time.
+- Cassini reads settings.json and llm-settings.json once, at start. Opening Settings or AI providers no longer reads or writes either file, so a hand edit of these files needs a restart.
+- settings.json is now created by the first save in Settings, not when Cassini starts.
+- The startup lines that explain a reset, such as a new Talk recording secret or a missing settings file, are now kept in the support journal, so support bundles include them.
+- When Cassini generates a new Talk recording secret, the log now says to press Connect Talk again if Talk already used Cassini for recording.
+- The warning for data on temporary storage is now logged once, by the operator, instead of also by the container start script. It now also checks the work root. It names the cause: data on the container layer is lost when the container is recreated or the app is updated; data on tmpfs is lost at every container stop and host reboot.
+- Every small state file next to jobs.sqlite3 (settings.json, llm-settings.json, talk-provisioning.json, recording-setup.json, the retention and event webhook settings) is now saved the same way: through its own temporary file, then synced to disk together with its folder. A leftover temporary file can no longer block a save, and a save is less likely to be lost by a power cut right after it.
+- The Connect Talk panel now tells Nextcloud All-in-One administrators to turn off AIO's Talk Recording-server and set NEXTCLOUD_KEEP_DISABLED_APPS=true; otherwise AIO removes Talk's recording backend every time Nextcloud starts.
+- When Talk refuses Cassini, the check now adds that a refusal after every Nextcloud restart, update or backup means something in Nextcloud's startup resets Talk's recording backend, as Nextcloud All-in-One does by default.
+- The install guide's storage section now treats the whole AppAPI volume as one unit to back up and restore, and says what survives a container restart, a recreate and a host reboot.
+
+### Removed
+- The recording setup guide no longer describes the Connect Talk command generator, the administrator request and the backup file it made. They were removed before 0.2.0. Rollback now points to the install guide.
+- Cassini no longer writes app-state.json. Nothing read it. An existing file is left alone and can be deleted; backup scripts should treat it as optional.
+
+### Fixed
+- The recording setup warning no longer pushes the bottom of the meeting list out of reach. For people who aren't administrators, it hid the selection bar and its **Prepare** button.
+- A host reboot no longer marks installed transcription models as not ready. A model is checked again after an upgrade or a GPU driver change, not after every reboot.
+- A Nextcloud that is busy or still starting no longer makes Cassini refuse recordings. Only a definite answer, such as a missing recordings account or a disabled share API, refuses them. A server error, a rate limit or a timeout now gives a "degraded" state, and the next publish checks again. If the share API keeps failing, a call is still recorded; its publish then fails, keeps the local media, and can be run again.
+- When Cassini starts before Nextcloud answers, for example after a server reboot, the "New recordings can't be saved" notice now clears by itself within about five minutes of Nextcloud answering.
+- Cassini checks Nextcloud storage once at start, not twice.
+- The check at start no longer forgets the saved Talk test room when Talk answers "not found" for a moment. Only an administrator's Check again can forget it.
+- A hardware change at start, such as a GPU that appears late or a different CPU count, no longer rewrites settings.json or drops a pinned device. A pinned GPU that is missing at start is ignored until the next start; the saved pin is kept.
+- A settings file that loads correctly is no longer replaced by defaults when Cassini cannot write to its folder at start.
+- Opening Settings while settings.json or llm-settings.json is missing no longer writes defaults over the running settings.
+- When settings.json or llm-settings.json cannot be loaded at start, Cassini keeps the file as settings.json.rejected-N (or llm-settings.json.rejected-N) before a save can replace it, and the log says how to restore it.
+- While settings.json cannot be loaded, new recordings are shared with attendees only, not with the whole room. A fresh install still shares with the room by default.
+- Enabling the app or its first-time setup in AppAPI can no longer fail with an error because app-state.json is damaged or the volume is full.
+- Saving retention settings no longer reports an error for a change that was already saved, when only the folder sync failed.
+- Cassini commands run inside the AppAPI container with docker exec, such as cassini models import, now use the operator's model store on the persistent volume, not a folder inside the image.
+- Fixed an HTTP 403 that prevented agents from connecting to Cassini over MCP when Nextcloud AppAPI forwarded the configured public hostname to a local operator.
+
+### Security
+- CPU and CUDA ExApp images opt out of ONNX Runtime telemetry ahead of the upgrade to 1.29.
+
+## [0.4.0] - 2026-11-13
+
+### Added
+- The meeting Export menu now offers **Download summary**, saving the meeting's notes as a Markdown file beside the transcript and audio exports. The item is disabled when the meeting has no summary.
+- A **Share recordings with** named choice in Operator › Publish pipeline: **Everyone in the Talk room** (the default) or **Only people who were in the call**. The attendee roster comes from Talk's in-call flag at recording start and stop plus every local account the recorder saw during the call, so late joiners and leavers are included and a standing channel's non-attendees stay out.
+- The chosen audience is saved on the job at recording start and drives both captures, publication, the viewer label and Re-share; changing settings mid-recording or later does not rewrite an existing recording.
+- In attendee mode the Talk room chat post is skipped, because the whole room would otherwise see the recording's title and link. If no attendee list was captured, the recording is shared only with the person who started it and the run shows a notice.
+- Added opt-in signed lifecycle webhooks: `recording.started`, `recording.stopped`, `recording.published`, `recording.failed`, `summary.completed` and `summary.failed`. A `summary.completed` event carries the summary Markdown, so an external workflow can post it without polling or parsing the portable meeting. Delivery uses a persistent outbox that retries for up to 24 hours, HMAC signatures and an event allow-list.
+- The receiver URL, secret, allow-list and request timeout are set with `PUT operator/settings/webhook`, so enabling, rotating or changing them does not require recreating the ExApp. The secret is write-only: the API never returns it. See `docs/events.md`.
+- A third **Share recordings with** choice in Operator › Publish pipeline: **Only the room's moderators**. Each recording is shared with the Talk room's owner and moderators, whether or not they were in the call; other members of the room receive nothing and no message is posted in the room's chat. The shares are read-only, so recipients cannot reshare the file.
+- If Cassini could not read the room's moderators during the call, the recording is shared only with the person who started it, and the run shows a notice with **Re-share with moderators**, which reads the room's moderators then.
+- Operator › Doctor is now translated too: each check's message, the steps to fix it, and the reason a recording could not get its recording time. Raw errors from Nextcloud and the system stay in English, so they can be searched for and quoted in a bug report.
+- `/operator/status` and the readiness checks also send the values each message is built from (`params`), an `id` on each remedy step, and a `reason_code` with `reason_params` for a blocked recording. The English text is still sent.
+- The app can now be shown in French, Spanish, Italian, Portuguese (Portugal), German (informal and formal), Dutch, Danish, Polish and Croatian as well as English. It follows the language set in each user's Nextcloud account and falls back to English. The non-English languages start as machine translations, which people are checking and correcting on Weblate (https://gocassini.com/docs/guides/translate).
+- Dates and times are written the way each user's Nextcloud locale writes them (Personal info › Locale): day and month order, 12- or 24-hour clock, and month names. Outside Nextcloud, they follow the browser. This includes the meeting list, meeting headers, insights, exported transcripts and the operator pages.
+- The `<cassini-meeting>` embed takes a `lang` attribute. Without it, the embed uses the language of the page around it, then the reader's browser.
+- Talk recordings now record exactly when they started. The meeting file gains `meeting.recordedAtUtc` (mirrored as the `CASSINI_RECORDED_AT_UTC` tag), its `DATE` tag holds that start instead of the time the file was built, and `catalog.json`, the meeting list, search hits, the rooms list and MCP results carry `recordedAtUtc`. `dateLabel` is unchanged for older clients.
+- `cassini retag --recorded-at-utc <RFC 3339 UTC>` adds the recording start to an existing file without changing its meeting id.
+- `cassini inspect` prints a meeting's `recorded_at` fields and a `meeting_start` line, and warns when `CASSINI_RECORDED_AT_UTC` disagrees with the manifest. `inspect --meeting-times` and `meetings context` add `meetingStart` (`source`, `value`): `recordedAtUtc`, else a `DATE` tag with an offset that is not the build time, else the `recordedAtLocal` label.
+
+### Changed
+- The note on a shared recording, which Nextcloud also puts in the share email, now says the file is a Cassini meeting recording (or an imported Cassini meeting), followed by the meeting's name, date and length.
+- The support bundle download moved out of the strip above the meeting list.
+  Everyone now finds it under **Help** at the bottom of the meeting browser's
+  sidebar, next to Connect an agent, and its text says what the bundle holds.
+  Administrators download the installation bundle from the new
+  **Operator › Help** page, which replaces the download at the top of Doctor.
+- CPU transcription at **Balanced** is more accurate (`parakeet-ultra-0.6b-int8-v2`). On a CPU, Cassini uses a shrunk-down copy of the speech model so that it fits in memory and runs quickly. The `sherpa-onnx` project found a better way to shrink this kind of model so that it keeps more of the full model's accuracy. We applied that method and ship a new model (~465 MB download, 1 MB larger on disk). Upgraded servers download the new model automatically and transcribe with the previous model until the new one is ready (~640 MiB each on disk until Cassini removes the old folder). If your server has no internet access, run `cassini models pack` on a connected machine, then `cassini models import` on the server. If you roll back to an older Cassini release after the upgrade completes, you must download the previous model again.
+- Meeting times are shown in your local time zone: the viewer's meeting list, meeting header, search, insight names and exported transcripts, and the CLI's `list`, `rooms`, `search`, `meetings context` and `inspect --meeting-times`. Sorting, month headings and date filters follow the time shown. Meetings that carry only the older date label are shown as before.
+- Past ExApp recordings are corrected on upgrade in the meeting list: the ExApp works out each one's start from what it kept (the recording's own timeline, then the recorder's start, then the job) and adds it there. Imported and cron-era meetings are left as they are.
+- Writing that start into the delivered `.opus` files themselves is up to the administrator: Operator › Doctor › Recording times in past recordings shows how many recordings need it and runs it when asked (once it has finished counting them), with Pause and Resume. Before anything is written it says what a rewrite does in this Nextcloud, read from its capabilities: each file gets a new version (if versioning is on, the earlier one stays in the service account's data, outside its quota, until Nextcloud expires it), and, if the Activity app is on, everyone the meeting is shared with gets a "file changed" entry, which by Nextcloud's defaults is neither emailed nor notified; people who turned those on get a notification per recording, and email in their usual activity digest. Shares, marks and file ids are kept, and pausing never leaves a file half-written: one whose upload was sent is finished, one not yet uploaded is left as it was. It runs at about one file every 30 seconds per worker (two workers); a file that cannot be rewritten (missing, or a CLI too old) is listed with the reason and retried from the same button. `/operator/status` reports the same as `recorded_at_migration`; `POST /operator/migrations/recorded-at/start` and `/pause` are the admin routes behind the buttons.
+- `cassini meetings list --from/--to` are read in your local time zone. `published/meetings-list` and the MCP `list` tool accept `from`/`to` as an instant with its offset (`2026-08-11T14:30:05+02:00`); dates without a zone match what they matched before, and a meeting known only by its date label is compared against the bound's own digits, as the CLI always did.
+- The viewer and the static exporters date a file with no `meeting.recordedAtUtc` by its `DATE` tag when that carries an offset and is not the file's build time, before falling back to `recordedAtLocal`.
+- Retention counts a meeting's age from `recordedAtUtc` when it has one, then `recordedAtLocal`, then `createdAtUtc`; storage usage dates meetings the same way. Meetings whose age was already fixed keep it.
+- Talk recordings no longer write `recordedAtLocal`. The recorder never knew the room's time zone, so the value was UTC digits presented as local time.
+
+### Fixed
+- A recording where every participant was muted or silent now fails with `no_audio_captured` instead of a generic "Process exited with error". The recorder exits with code 4, the operator keeps the run failed, and the app says "No audio was captured. Were all participants muted?" with a yellow warning and no rerun, because there is no recording to transcribe or publish.
+- The **Share recordings with** choice now stays selected after the settings page is reloaded. Before, the page showed **Everyone in the Talk room** again, and saving any other setting switched later recordings back to the whole room.
+- Escape closes the open meeting, Help, Connect an agent and Manage tags again inside Nextcloud. Nextcloud's Notifications app cancels every Escape key press before Cassini sees it, so these panels stayed open.
+- Tag labels sit centred in their chips in Firefox; they were drawn about a pixel low.
+
+## [0.3.1] - 2026-11-07
+
+### Fixed
+- Releases publish again with GitHub's immutable releases turned on. The release workflow published the GitHub release before attaching the signed package and evidence, which an immutable release refuses, so v0.3.0 was published without them and never reached the App Store. It now attaches them to a draft and publishes last, and stops with a clear error on a release that is already published and immutable.
+
+## [0.3.0] - 2026-11-06
+
+### Added
+- Select a stretch of transcript and copy a link that opens it highlighted, with playback positioned at its start. Sharing works without tagging the selection and keeps the recording’s existing access restrictions.
+- Connect an AI agent to your meetings: Cassini now runs an MCP server, so
+  Claude Code or any MCP client can list, search and read the meetings you can
+  read, signed in with a Nextcloud app password. It sees exactly what you see
+  and can only read. **Connect an agent**, at the foot of the rooms list in
+  Browse, shows the address and the three steps to connect.
+- `cassini meetings context --from/--to` (and `fromMs`/`toMs` on
+  `published/meetings-context`) read just a stretch of a meeting, so an agent
+  can read around a search hit instead of the whole transcript. The document
+  says which stretch it holds.
+- `published/meetings-rooms` serves the room list `cassini meetings rooms`
+  prints.
+- Meeting files now record what happened to their summary: written, switched off, not configured, no transcript, or failed. A missing summary can be told apart from one that failed.
+- `cassini meetings summarize` also summarizes a meeting bundle, so a summary added afterwards survives later speaker edits and republishes. `--estimate` reports the words and estimated input tokens a summary would use without calling the model, and `--json` prints machine-readable reports.
+- Anyone who can read a meeting can ask for its missing summary to be written, after seeing what it costs. Replacing an existing summary is for Nextcloud administrators and the owners and moderators of the meeting's Talk room, the people Talk lets record it. A person can ask for up to 10 summaries an hour (`CASSINI_SUMMARY_WRITES_PER_HOUR`).
+- A meeting without a summary now says why when its file knows: summaries were off, no language model was set up, or the summary could not be generated. In the app, a **Write summary** button appears there for anyone who can read the meeting. Before anything is sent, it shows the number of model calls, the model and the estimated size, and whether the transcript leaves your network. The summary appears once it has been written.
+- Administrators and the moderators of a meeting's Talk room can **Regenerate** an existing summary from under it, with the same confirmation.
+- When they save speaker changes on a meeting with a summary, administrators and room moderators can tick **Also rewrite the summary for these names**, shown with its cost. It's off by default. Everyone else's changes keep the summary, and the People panel says who can rewrite it.
+- Administrators can write a missing summary, or regenerate an existing one, for a published meeting from its run in the Operator, without transcribing it again, even after retention has deleted the original recording. The run shows that step as "Summary" rather than "Build". Before anything is sent, a confirmation shows the number of model calls, the model and provider, the estimated input tokens and words, and whether the transcript leaves your network.
+- Settings says that summaries cost one model call per recording, and whether the chosen provider is an external service that may bill for it.
+- The operator API can list the published meetings that have no summary, with the estimated cost of writing them all (`GET /operator/summaries/missing`), for backfilling older meetings.
+- A run's detail in the Operator names the models that made the meeting — the speech model and whether it ran on the GPU or the CPU, and the summary model — for the run and for each attempt. Attempts processed before this update show them once their meeting is published.
+- Each attempt's record, build, seal and publish logs open in place from the run detail, showing the end of the log, with a download of the whole file. A log that retention has removed says so instead.
+- A run and each of its attempts always show the same fields in the same places, with "Not available" where there is nothing to show, and every attempt offers all four logs, greyed out when one cannot be opened.
+- Each attempt says why it ran under "Reason" (the recording ending and why it stopped, a rerun, a summary requested, or speakers renamed with the summary rewritten or kept) and describes its steps by what that kind of attempt does: a summary-only or speaker-edit attempt says its transcript was reused and from which attempt, and the summary field says when a summary was skipped and why, failed, or was kept as it was, instead of "Not available". An attempt that transcribed the meeting shows its processing time against the meeting's length, as the run does; Queued, Processing and Completed share one line.
+- A run's detail now says how long the meeting took to process against its length, as in "12m · 4.8× real time", so you can tell whether your server keeps up. Each attempt shows how long each of its steps took.
+- The run's own progress bar describes the meeting as it stands: Record, Build, Summary, Seal and Publish, each taken from the attempt that produced it, with its time. A summary written later no longer hides the build that transcribed the meeting, a summary written during the build says so, and one skipped (for example with summaries turned off) says "Skipped". A step still running says "In progress", "Queued" or "Blocked". An attempt in progress, or one that failed, shows on the steps it reached.
+- Administrators can write their own insight templates in Operator › Insight templates: write one from scratch or duplicate a built-in one, give it a name, a one-line description and a prompt (for example, to write in Spanish), and save. Put `{{QUESTION}}` in the prompt and people are asked for a question when they pick it; there is no other input yet. A template that would not run is refused with the reason. Custom templates are kept on the app's volume, so they survive updates.
+- Meeting summaries can use a custom template: choose it in Publish pipeline › Summary. The meeting file records which template, and which version of it, wrote the summary. If the chosen template cannot run, the built-in one writes the summary and the run shows a warning.
+- Everyone, not only administrators, can now choose the insight template when generating an insight, and sees what each one does.
+- An administrator viewing a run in the Operator gets an **Open in Files** link to its recording. The link opens Files with the recording's sharing details, and appears only when Nextcloud finds the recording among that administrator's own files.
+- You can now import meetings downloaded from Cassini: the Import button
+  beside search opens a side panel that takes `.opus` recordings and
+  transcript-only `.json` files, shows what each file holds before uploading,
+  and lets you choose per meeting whether to keep it to yourself or share it
+  with selected people, groups and Teams (recipients may pass it along). Imported meetings sit in
+  one **Imported meetings** room — yours and the ones shared with you — and
+  list, play, search and tag like any recording; retention manages them from
+  the meeting's own dates.
+- Operators can import from the server with `cassini-operator import-meeting`,
+  which replaces the manual move-and-share runbook for old archives and backup
+  restores.
+- Production frontend builds include JavaScript source maps, available to every signed-in Nextcloud UI user, for profiling and debugging installed releases.
+- A run in the Operator now says when its meeting was published without a transcript or without a summary, and why: the transcription crashed (with the line that names the cause, such as a GPU out-of-memory error), there was not enough memory or GPU to transcribe, no speech model could run, summaries are off or not set up, or the summary could not be generated. When rerunning can fix it, the run says so. Meetings published before this show it too.
+- A meeting can now be deleted from the viewer — from the meeting itself, a
+  list row, or a selection of meetings. Anyone who can open a meeting can
+  delete it; after a confirmation, the recording leaves the archive, the list,
+  search, tags and the agent CLI for everyone, and the operator reclaims the
+  job's local working files. The file moves into the service account's
+  Nextcloud trash bin, which Nextcloud empties on its own schedule; restoring
+  it from there does not bring the meeting back. Insights that read a deleted
+  meeting keep their answer and say the source is no longer available.
+- You can now rename a meeting: a pencil on the meeting's title in the viewer,
+  or `cassini meetings rename` from the CLI. Anyone with access to the meeting
+  can rename it, everyone sees the new name, and the name travels inside the
+  meeting's portable file — it survives republishes, index rebuilds and
+  downloads. Clearing the title restores the default.
+- Add a shared, editable room-name lookup in the existing meetings database, preserving original Talk names and portable recordings.
+- Default private room labels to both conversation members and recover older local defaults where retained Talk lineage permits it.
+- Rename or reset a room from the Rooms rail pencil, with keyboard/touch access, fresh recording authorization, and conflict handling.
+- Use local names across browsing, search, context, CLI, and operator labels; preserve them through database migrations and index resets while keeping meeting-pack imports local to their destination.
+- `scripts/sync-release-to-main.sh --version X.Y.Z` brings a release cut on `release/X.Y` back to main: it adds the release's changelog section to main's `CHANGELOG.md` in version order and deletes the fragments that release consumed, so cherry-picked fixes aren't released twice, and moves main's `info.xml` version above the release (to the next minor's untagged `X.Y.0-alpha.0`), so main builds never report a version below what has shipped. `prepare-release.sh` prints the step after a cut on a release branch.
+- Doctor has a **Recording sharing** check. Cassini shares every recording from its own `cassini` account, so Nextcloud's sharing settings apply to it like to anyone: "Allow apps to use the Share API", "Exclude some groups from sharing" / "Limit sharing to some groups", "Restrict users to only share with users in their groups" (with the groups it ignores) and "Allow sharing with groups". The check reads them, and the groups `cassini` is in, before anyone records. It fails when no recording could be shared at all, warns and names the groups Cassini can reach when only some people would get recordings, and says which Nextcloud setting to change. It never stops recording. `/status` reports it as `recordings_access.sharing_policy`.
+- A run whose meeting Nextcloud would not share with everyone says so: the run list flags it "Not shared with everyone", and the run detail lists who was refused and why. Once the cause is fixed, **Re-share with room audience** shares it with whoever is missing. It only adds shares, so it also brings back anyone removed by hand.
+- Browse tells you about recordings Nextcloud is holding for you. When your account accepts shared files by hand (or the server asks everyone to), a recording shared with you is not in your list until you accept it. Browse now says how many are waiting, lists them with their date and length, and offers **Accept** and **Accept all**. Cassini accepts as you, and only what is waiting for you; it never accepts on its own. Nextcloud's own notification works as before.
+- Browse also tells you, one notice per meeting naming its room and when it was recorded, when a recording could not be shared with you, or when a recording you started was not published because Nextcloud refused to share it with you, with a link to hand to an administrator. More than two of a kind are grouped under one line. You can dismiss each notice, and it does not come back; once the recording reaches you, its notice goes by itself.
+- A link to a meeting you cannot open yet — from Talk's chat or a Nextcloud notification — no longer says "Meeting not found". When the share is waiting for you, the meeting asks you to accept it, and opens once you do. When a sharing setting refused it, the meeting says so in the words the list uses, with the link to hand to an administrator, even after you dismissed that notice in the list.
+- Every recording share carries a note naming the meeting, its date and its length, so the file is recognisable in Files.
+- Doctor's **Recording sharing** check says how many published recordings are currently not shared with everyone, how many people and groups are missing one, and since when.
+- `GET operator/setup` reports the caller's waiting recording shares and refusals as `sharing` (with `dismissed_refused` and `dismissed_refused_started`, the job ids whose notices the caller dismissed); `POST operator/shares/accept` accepts them, and `POST operator/shares/dismiss` dismisses a recording's notice. A run's `sharing` carries `audience_count`, how many recipients its publication used.
+- Download a support bundle from the meeting browser or Operator → Doctor.
+  Signed-in users receive their own access diagnostics; administrators also
+  receive bounded job history, logs and health findings. Original diagnostics
+  are the default, with optional scrubbing; users can review/edit the ZIP or
+  share it as downloaded. Nothing is uploaded automatically.
+- Preserve bounded operator and sharing diagnostics across restarts, including
+  share refusals outside stage logs. Diagnostic storage follows Logs retention.
+- Transcripts record the url and comment of the encoder that ran.
+- A Support Cassini page in the Operator area, for administrators only. It links to a payment page where you choose any amount from €2, and to a setup call for organisations. Paying unlocks nothing: every feature stays free.
+- The App Store listing and the GitHub repository show a Support Cassini button.
+
+### Changed
+- The native speech runtime is now built from upstream sherpa-onnx's development branch (2.0.1 plus 16 later commits) instead of the 2.0.1 release. The version stays 2.0.1. Transcripts with the default greedy decoding are unchanged. The later commits include an upstream fix to beam search for Parakeet models, which affects only setups that turn name hints back on.
+- Editing speakers no longer rewrites a meeting's summary automatically, which cost a model call each time. The summary is kept and marked as written before the edits; `cassini speakers apply --summary rewrite` asks for a new one.
+- Saving speaker edits no longer rewrites the meeting's summary unless the save asks for it, and only administrators and the room's moderators can ask. Otherwise the summary is kept and marked as written before the edits. A rerun still rewrites it for the edited names.
+- A run's detail in the Operator shows what you check a run for — when it was recorded and for how long, how long processing took, the capture mode, why the recording stopped, and links to the conversation in Talk and the recording in Files. The run id, bookkeeping timestamps and each attempt's artifact and log paths are folded under "Technical details", and the provider and the attempt and rerun counts are gone. Each attempt now says how long it took to process,, the run list says when each meeting was recorded rather than when its run last changed, and a run whose files are gone says so once, in its rerun warning.
+- Talk publication notifications now use named Cassini viewer links prefixed with “Meeting recording available: ” and containing the room name, date, duration and available speaker names, also listed under Shared items → Other without granting additional file access.
+- A meeting published audio-only because memory or GPU was still short when the build stopped waiting is now reported as a failed transcription, not as a missing speech model.
+- A 1:1 call is no longer titled after just the other person: new recordings
+  of one-to-one conversations default to both participants' names, such as
+  "Alex & Chris". Group and public rooms keep the room name.
+- Speech is now decoded with greedy search on every quality tier, on CPU and GPU, and participant names and the transcript vocabulary no longer bias decoding: the beam search that hints need dropped whole passages of speech, and keeping speech matters more than spelling names. `CASSINI_STT_HINTS_DISABLED` now keeps hints off unless it is set to `0`, `false`, `no` or `off`, which brings hints and beam search back for research. A deployment that already sets one of those values explicitly keeps hints after upgrading; remove it to get the new default. Search spellings work as before, and each transcript's provenance records that hints were not applied and why.
+- A GPU build now starts only when 7 GiB of video memory is free instead of 5.5 GiB (`CASSINI_GPU_MIN_FREE_MB`, default 7168): greedy decoding of Parakeet Ultra peaks at 6.9 GiB. An 8 GiB card that nothing else uses still qualifies; on a GPU shared with other workloads, builds wait for the memory and are retried.
+- `scripts/prepare-release.sh` cuts each version on its own branch: the next release's alphas on main, everything else in an X.Y line on `release/X.Y`. It fetches origin's tags first, refuses a branch that is behind origin, and checks the version only against tags in the same X.Y line, so a patch can ship after the next minor's alpha. `--bump patch` now goes straight to stable instead of starting at `-alpha.1`.
+- The `:latest`, `:latest-rocm`, `:latest-cuda` and `:cuda` image tags now track main's newest build only. Release tags no longer move them, so a patch on an older release line can't point them back at that line. Pull `:X.Y.Z` (or `:X.Y.Z-cuda`) for a release; AppAPI installs already do.
+- Release branches (`release/X.Y`) get the same push CI and branch images as main, and a release tag is refused unless its commit is on the branch its version is cut on. A tag build on a release branch pins FFmpeg to the version the line's previous release shipped (falling back to main's image, then upstream), so a patch doesn't change FFmpeg. A `backport release/X.Y` label on a merged PR opens the cherry-pick PR to that branch.
+- Doctor's advice to add `cassini` to a group now says to keep it there: with "Restrict users to only share with users in their groups" on, Nextcloud removes people's access to the recordings shared through a group when `cassini` leaves it.
+- A refused group or Team share no longer stops a recording's publication: the meeting is published for everyone Nextcloud allows, and the refused group is listed on the run. A refused share for the person who started the recording still stops publication, and the run now says that was why. Imported meetings keep the previous rule.
+- Recording storage's passing message no longer says Cassini can share recordings; the Recording sharing check says whether it can.
+- The Recording sharing check's messages read the same way in every state: who can receive recordings, which Nextcloud setting causes it, and what follows. Each step is one sentence naming where to change it.
+- A run's Summary step now shows how long the summary took, even when it was written during the build, and the Build step no longer includes that time. The run's processing figure ("10m · 5.8× real time") leaves the summary out too, so a slow summary model no longer looks like a server that can't keep up; hover it to see how long the summary model was waited on. A summary that failed now shows as failed on the run's bar. Meetings processed before this update show the run as they did.
+- The meeting file records when its summary was written (`processing.meetingSummary.startedAt` and `finishedAt`).
+- Release branches take no operator migrations, and lint fails on a change to one that adds, edits or removes a migration, including a backport PR. A fix that needs a schema change ships in the next minor release, so an installation on a patch release can always upgrade to the next minor.
+- Raised the minimum Go version to 1.25 and updated container builds and CI to match.
+- Parakeet Ultra replaces Parakeet v3; installs download it on upgrade. Moondream's Parakeet Ultra 0.6B (CC-BY-4.0), a post-training of NVIDIA Parakeet 0.6B v3, is now the model of every quality tier on a GPU (fp32) and of Balanced (int8) and Best (fp32) on a CPU; Fast stays the 110M model. An install set to a v3 model moves to the Ultra model of its tier on its device, downloads it (Settings shows the progress), and v3's files are deleted once Ultra has passed its check. Until then, recordings are transcribed with the v3 model still on disk, the Publishing status strip in Settings says so, and the transcript records that v3 stood in for Ultra and why; no v3 download is ever started, and an install without v3's files waits for Ultra as before. A recording under "delete audio after processing", made before the upgrade or after it, is transcribed with the v3 files when they are still installed, and otherwise keeps its audio until Ultra is installed, also when its download failed (retry it in Settings) or downloads are disabled (import it with `cassini models import`). If the download could not be queued, or the operator stopped before it was, the next start queues it again. Existing transcripts are unchanged.
+- The App Store listing rates speech-to-text with Parakeet Ultra 🟠, because Moondream has not published its post-training code or data; the CPU's Fast tier (NVIDIA Parakeet 110M) stays 🟡.
+- A CPU build of the balanced tier now waits for 3 GiB of free memory instead of 2.75 GiB, after new measurements of its peak.
+- The native speech runtime loads Moondream Parakeet Ultra exports that keep their own model URL, including the plain Ultra URL, instead of exiting. Nemotron diarization is unchanged.
+- macOS builds (Apple silicon and Intel) now use Cassini's own sherpa-onnx libraries, built and tested on GitHub runners, instead of the stock ones, so Parakeet Ultra and Nemotron diarization work there too; before, only the fast tier's 110M model transcribed. The Windows libraries are pinned to the matching Cassini release as well. Linux arm32 still uses the stock library.
+- The Publish pipeline's "After each meeting" card reads as four numbered steps, each in its own panel, with the status strip's chips numbered after them.
+- The Transcript step is one list: Off, or a quality tier. Each tier shows its model, its size and whether it is installed, with the Download button on the tier itself; a tier whose model is not ready is greyed. Picking a tier turns transcription on, and so does a download started from the page once the model is ready. The transcription switch and the separate model row are gone.
+- The Summary step greys out while there is no transcript, with an amber "needs a transcript" note instead of a switch that could not be used. Its description now says where each transcript goes and that the provider may bill one request per meeting.
+- What participants receive is a dropdown that describes each option; "Transcript only" says in place that it needs transcription on. The step, and "What media stays on the server" (formerly "What stays on this server"; its chip reads "Media retention"), stay editable while transcription is off.
+- Each release now has notes written for the people who run Cassini, published on gocassini.com/changelog: what is new, what got better, and what to do before upgrading. The GitHub release shows them first, with every change folded underneath. The App Store's changelog shows them instead of the developer changelog. `prepare-release.sh` refuses a stable version until its notes are merged (`--no-user-notes` overrides). For a release cut on a release branch, `sync-release-to-main.sh` brings its published notes back to main, which puts them on the site. `scripts/user-release-notes.sh --sources` gathers what the next notes must cover. See `docs/release-notes.md`.
+- The native speech runtime moves to sherpa-onnx 2.0.1 (Cassini's `v2.0.1-cassini` libraries on Linux, macOS and Windows, and the matching CUDA build). Quiet speech is now handled by upstream's own fix instead of Cassini's patched frontend. New transcripts change slightly: about 5% of words differ from the same recording transcribed before, with the same accuracy overall (meeting test set, word error rate: Parakeet Ultra int8 on CPU 9.24% against 9.18%, Ultra fp32 on GPU 7.92% against 7.31%; neither difference is significant, and the GPU one comes from a single passage of one meeting). Existing transcripts are not re-transcribed, and no model is downloaded again. "Separate voices" gives the same speaker turns as before.
+- Transcript provenance now records the speech frontend as `nativeFrontend: "nemo-log-guard"` instead of `referenceFrontend`, doctor names that frontend, and the operator's `/status` reports `stt.runtime_supports_model` instead of `stt.reference_frontend`. A recorder that finds an older (1.13.7) sherpa library on its library path refuses to transcribe and says so, instead of running it with mismatched structures.
+- The GPU (`-cuda`) image moves from CUDA 12.4 to CUDA 12.9, which the new runtime needs to use the GPU. The host's NVIDIA driver must support CUDA 12.9: 575 or newer for a GeForce card; data-centre, professional and virtual GPUs also work with the 535, 550, 560, 565 and 570 drivers, the exceptions NVIDIA's `nvidia/cuda:12.9.1` image declares in `NVIDIA_REQUIRE_CUDA`. With an older driver the container toolkit refuses to start the image. Check with `docker run --rm --gpus all nvidia/cuda:12.9.1-base-ubuntu22.04 nvidia-smi`.
+
+### Removed
+- Removed the transcript hints vocabulary editor from Settings ahead of retiring hint support. Search spellings remain available in their own card.
+
+### Fixed
+- Bulk meeting tags now appear immediately, and you can continue tagging while changes save in the background.
+- GPU (`-cuda`) builds are back to their earlier speed. The move to the sherpa-onnx 2.0.1 runtime had made them 22-42% slower, because its ONNX Runtime asks CUDA for the GPU's properties (about 1 ms each) 77 times for every speech segment of a new length. Cassini's CUDA runtime now answers those repeat calls from a cache, which brings a 21-minute meeting from 35 s back to 28 s on an RTX 5060. Transcripts are byte-identical to before.
+- You can now rename a meeting participant from the People list without separating voices first, and the list shows the new name. Before, only separated voices could be named, so a participant recorded under a placeholder such as `participant-IOv3iaL_` kept it.
+- Meeting search now clears outdated transcript results and shows pending feedback instead of premature result counts or “Nothing matches” while a query is running.
+- Interrupted meeting deletion no longer loses the obligation to clean up
+  local recordings, transcripts and logs if the cleanup handoff fails.
+- Deletion confirmations stay above the meeting sheet on desktop and mobile.
+- A failed bulk deletion restores each meeting only once, even if the catalog
+  refreshes during the operation, and preserves refreshed meeting details.
+- Room-name editing opens immediately with the listed name and preserves drafts
+  while the latest room details load in the background.
+- The room-name editor now inherits the embedded app's theme, closes with
+  Escape or an outside click, and returns focus to its pencil button.
+- Adding a tag immediately after renaming or resetting a meeting's title now
+  succeeds in the same open meeting view, without closing or reloading it.
+- Default 1:1 titles use both conversation members' names captured when recording
+  starts, even if only one sends media. Account names such as `admin` are valid
+  display names; the saved names survive operator restarts and rebuilds.
+- A meeting with more than 20 recipients is now published. Nextcloud lets one account create only 20 shares every 10 minutes, and Cassini shares every recording from its `cassini` account, so the 21st share used to fail the whole publication after the first people already had it. Cassini now publishes, the run names who the limit held back, and **Re-share with the room** shares with them once the window has passed. Doctor counts those meetings and shows how an administrator can raise the limit.
+- With "Allow apps to use the Share API" off, Doctor's **Recording storage** check names that setting and how to turn it on, instead of a general storage failure.
+- The Operator refuses to start, naming the migration, when its database applied a schema migration under a different name than this version has, instead of taking the migration as applied and skipping it. This can only happen to a database that ran an unreleased development build.
+- The `<unk>` placeholder a speech model emits for an unrecognised sound no longer appears in transcripts.
 
 ## [0.2.0] - 2026-10-13
 

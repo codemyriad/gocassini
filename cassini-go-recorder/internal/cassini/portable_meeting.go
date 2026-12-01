@@ -20,6 +20,10 @@ import (
 type portablePackOptions struct {
 	Title        string
 	CreatedAtUTC string
+	// RecordedAtUTC, when set, is when the meeting started, given by whoever
+	// built it (an uploaded recording's date). It overrides what the build
+	// worked out, and must be RFC 3339 UTC.
+	RecordedAtUTC string
 	// RoomToken and RoomName name the conversation this meeting was recorded in
 	// (D-622). Unlike Title they have no fallback chain: a room is either known
 	// or it is not, and guessing one from a file name would invent an identity.
@@ -70,6 +74,7 @@ type portableMeetingArtifact struct {
 	Source      struct {
 		Basename        string `json:"basename"`
 		DurationMS      int64  `json:"durationMs"`
+		RecordedAtUTC   string `json:"recordedAtUtc"`
 		RecordedAtLocal string `json:"recordedAtLocal"`
 	} `json:"source"`
 	Provenance *portable.Provenance `json:"provenance"`
@@ -82,6 +87,8 @@ type portableMeetingArtifact struct {
 	} `json:"files"`
 	SpeakerCount int `json:"speakerCount"`
 	WordCount    int `json:"wordCount"`
+	// Summary names the template that wrote summary.md (D-819).
+	Summary *transcribe.SummaryTemplateRecord `json:"summary,omitempty"`
 }
 
 // portableMeetingTranscriptInputFile describes one transcript file in a
@@ -523,6 +530,18 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 		recordedAtLocal = meetingtime.InferRecordedAtLocal(source.Artifact.Source.Basename)
 	}
 	processedAtUTC := strings.TrimSpace(source.Artifact.GeneratedAt)
+	// The build validated this; a bundle edited by hand is refused rather
+	// than sealed with a value no reader can trust.
+	recordedAtUTC := strings.TrimSpace(source.Artifact.Source.RecordedAtUTC)
+	if given := strings.TrimSpace(opts.RecordedAtUTC); given != "" {
+		if !portable.ValidRecordedAtUTC(given) {
+			return portable.Manifest{}, fmt.Errorf("recorded-at %q is not RFC 3339 UTC", given)
+		}
+		recordedAtUTC = given
+	}
+	if recordedAtUTC != "" && !portable.ValidRecordedAtUTC(recordedAtUTC) {
+		return portable.Manifest{}, fmt.Errorf("meeting bundle source.recordedAtUtc %q is not RFC 3339 UTC", recordedAtUTC)
+	}
 
 	manifest := portable.NormalizePublishedManifest(portable.Manifest{
 		Processing: source.Artifact.Processing,
@@ -530,6 +549,7 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 			ID:              portable.MeetingIDFromAudioHash(audio.OpusSHA256),
 			Title:           title,
 			CreatedAtUTC:    createdAt,
+			RecordedAtUTC:   recordedAtUTC,
 			RecordedAtLocal: recordedAtLocal,
 			ProcessedAtUTC:  processedAtUTC,
 			DurationMS:      audio.DurationMS,
@@ -562,7 +582,7 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 		Provenance: source.Artifact.Provenance,
 	})
 	if len(source.SummaryMarkdown) > 0 {
-		manifest.Summary = buildPortableSummaryMetadata(source.Artifact.Provenance)
+		manifest.Summary = buildPortableSummaryMetadata(source.Artifact.Provenance, source.Artifact.Summary)
 		manifest.Attachments = append(manifest.Attachments, map[string]any{
 			"name":          "summary.md",
 			"mime":          "text/markdown",
@@ -572,14 +592,32 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 	return manifest, nil
 }
 
-func buildPortableSummaryMetadata(prov *portable.Provenance) map[string]any {
-	meta := map[string]any{
-		"format":          "markdown",
-		"templateVersion": "v0",
-	}
+func buildPortableSummaryMetadata(prov *portable.Provenance, template *transcribe.SummaryTemplateRecord) map[string]any {
+	meta := summaryTemplateMetadata(template)
 	if prov != nil && prov.MeetingSummary != nil {
 		if model := strings.TrimSpace(prov.MeetingSummary.Model); model != "" {
 			meta["model"] = model
+		}
+	}
+	return meta
+}
+
+// summaryTemplateMetadata is the portable file's summary block as far as the
+// template goes (D-819). A summary written since the summary step recorded its
+// template names it in the bundle manifest (or hands it straight here, for a
+// backfill), and the block says exactly that; a bundle built before then says
+// the shipped version, which is approximate for a meeting summarised before a
+// template change.
+func summaryTemplateMetadata(template *transcribe.SummaryTemplateRecord) map[string]any {
+	meta := map[string]any{
+		"format":          "markdown",
+		"templateVersion": transcribe.SummaryWorkflowVersion,
+	}
+	if template != nil && template.TemplateID != "" {
+		meta["templateId"] = template.TemplateID
+		meta["templateVersion"] = template.TemplateVersion
+		if template.TemplateSHA256 != "" {
+			meta["templateSha256"] = template.TemplateSHA256
 		}
 	}
 	return meta

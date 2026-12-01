@@ -56,6 +56,12 @@ at release time rather than silently dropped.
 Good fragments are short and user/operator-facing. Do not list every file
 changed, implementation step, test helper, or agent action.
 
+Fragments are the developer record, and they can be detailed. The short notes
+that users read are written from them once per release, not per PR (see
+[`docs/release-notes.md`](../docs/release-notes.md)). A fragment helps whoever
+writes those notes when it says what someone will notice, and what an
+administrator has to do, if anything.
+
 ## Release Process
 
 Fragments are folded into `CHANGELOG.md` by `scripts/fold-changelog.sh`, not by
@@ -74,3 +80,8 @@ inserts a `## [<version>] - <date>` section right after `## [Unreleased]`
 (defaulting the date to today), and removes the consumed fragments on `--write`.
 `README.md` is never treated as a fragment. `scripts/prepare-release.sh` calls
 this as part of the full release flow.
+
+A release cut on a `release/X.Y` branch consumes the fragments cherry-picked
+there, while main keeps its copies. `scripts/sync-release-to-main.sh
+--version X.Y.Z`, run on a branch from main, copies that release's section into
+main's `CHANGELOG.md` and deletes those fragments, so they aren't released twice.

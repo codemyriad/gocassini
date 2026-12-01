@@ -1,11 +1,14 @@
 package operator
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -20,6 +23,7 @@ import (
 //	GET  insights/<id>            one run + document    200 {run, "document": "…"}
 //	POST insights/<id>/retry      retry a failed run    200 {run} · 409 if busy
 //	POST insights/<id>/name       rename a run          200 {run}
+//	POST insights/<id>/delete     delete a finished run 204 · 409 if busy
 //
 // Mounted on the ROOT mux beside /published/, not under the operator's
 // BasePath, because they are their own top-level prefix in appinfo/info.xml.
@@ -37,7 +41,8 @@ import (
 //     one that does not exist. This is the archive's standing rule (D-521): a
 //     recording you may not read must never reveal that it exists, and the run
 //     that names it inherits that.
-//   - 409 — a retry against a run that is not failed. BeginAttempt is the lock,
+//   - 409 — a retry against a run that is not failed, or a delete against one
+//     that is queued or running. BeginAttempt is the lock,
 //     so of two retries pressed at once one attempt starts and one is refused.
 //   - 502 — a failed scan, or a request with no verified caller identity. The
 //     second means the AppAPI middleware did not run: answering "you may read
@@ -104,7 +109,7 @@ type insightListResponse struct {
 	Insights []InsightRun `json:"insights"`
 }
 
-// register mounts the five operations on the root mux. Two patterns, because
+// register mounts the six operations on the root mux. Two patterns, because
 // Go's ServeMux resolves "/insights" and "/insights/" separately and the
 // manifest declares both the bare and the trailing-slash form of each route.
 func (s *insightService) register(root *http.ServeMux) {
@@ -142,7 +147,7 @@ func (s *insightService) serveCollection(w http.ResponseWriter, r *http.Request)
 	}
 }
 
-// serveItem routes the three per-run paths. The trailing-slash form of the
+// serveItem routes the four per-run paths. The trailing-slash form of the
 // collection lands here too — AppAPI's `^insights\/?$` matches it — so it is
 // forwarded rather than treated as a run whose id is empty.
 func (s *insightService) serveItem(w http.ResponseWriter, r *http.Request) {
@@ -181,6 +186,12 @@ func (s *insightService) serveItem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.rename(w, r, caller, id)
+	case "delete":
+		if r.Method != http.MethodPost {
+			writeMethodNotAllowed(w, http.MethodPost)
+			return
+		}
+		s.delete(w, r, caller, id)
 	default:
 		http.NotFound(w, r)
 	}
@@ -421,47 +432,61 @@ func (e *insightRegistryUnavailableError) Unwrap() error { return e.err }
 
 // resolveWorkflow decides which prompt this run sends, SERVER-side.
 //
-// In order: what the request named, else the configured insight template, else
-// the shipped default. The registry lives in the recorder — the operator cannot
-// import it and must not keep a second copy of the set — so the candidate is
-// resolved against what `cassini insight workflows --json` prints, which is the
-// same list the settings panel shows.
+// What the request named, refused when it cannot run; else the default
+// defaultInsightWorkflow picks, the same one the USER listing advertises: the
+// configured insight template when it can run, else the built-in summary. The
+// registry lives in the recorder — the operator cannot import it and must not
+// keep a second copy of the set — so the candidate is resolved against what
+// `cassini insight workflows --json` prints, which is the same list the
+// settings panel shows.
 //
-// The last fallback is the registry's FIRST entry rather than an id written
-// here. The run row has to carry a concrete id, version and content hash — a
-// document that cannot say which prompt made it is a claim with no way to check
-// it — so the default has to resolve to a real entry at create time, and the
-// registry's own listing order is the one statement of "the first one we offer"
-// that the settings panel and this share.
+// The run row has to carry a concrete id, version and content hash — a
+// document that cannot say which prompt made it is a claim with no way to
+// check it — so the default has to resolve to a real entry at create time.
 func (s *insightService) resolveWorkflow(r *http.Request, request insightCreateRequest) (workflowView, error) {
-	entries, err := readWorkflowRegistry(r.Context(), strings.TrimSpace(s.rt.cfg.CassiniBin))
+	entries, err := s.rt.readWorkflowRegistry(r.Context())
 	if err != nil {
 		return workflowView{}, &insightRegistryUnavailableError{err: err}
 	}
-	if len(entries) == 0 {
-		return workflowView{}, &insightRegistryUnavailableError{err: errors.New("this deployment ships no workflows")}
-	}
 
-	wanted := request.Workflow
-	if wanted == "" {
-		wanted = strings.TrimSpace(s.rt.currentLLMSettings().Insight.Template)
-	}
-
-	chosen := entries[0]
-	if wanted != "" {
+	var chosen workflowView
+	if wanted := request.Workflow; wanted != "" {
 		found := false
+		problem := ""
 		for _, entry := range entries {
-			if entry.ID == wanted {
-				chosen, found = entry, true
-				break
+			if entry.ID != wanted {
+				continue
 			}
+			// A custom file can share a built-in's id and be listed broken
+			// beside it; the runnable one is the one that answers to the id.
+			if !entry.runnable() {
+				problem = entry.Error
+				continue
+			}
+			chosen, found = entry, true
+			break
+		}
+		if !found && problem != "" {
+			return workflowView{}, fmt.Errorf("the template %q cannot run: %s", wanted, problem)
 		}
 		if !found {
 			ids := make([]string, 0, len(entries))
 			for _, entry := range entries {
-				ids = append(ids, entry.ID)
+				if entry.runnable() {
+					ids = append(ids, entry.ID)
+				}
 			}
 			return workflowView{}, fmt.Errorf("no workflow called %q; this deployment ships %s", wanted, strings.Join(ids, ", "))
+		}
+	} else {
+		configured := strings.TrimSpace(s.rt.currentLLMSettings().Insight.Template)
+		var ok bool
+		chosen, ok = defaultInsightWorkflow(entries, configured)
+		if !ok {
+			return workflowView{}, &insightRegistryUnavailableError{err: errors.New("this deployment ships no workflows")}
+		}
+		if configured != "" && chosen.ID != configured {
+			s.rt.logger.Printf("insight: the configured insight template %q cannot run; this run uses %q", configured, chosen.ID)
 		}
 	}
 
@@ -589,6 +614,13 @@ func (s *insightService) retry(w http.ResponseWriter, r *http.Request, caller, i
 		writeJSONError(w, http.StatusConflict, message)
 		return
 	}
+	if existing.Reason == insightReasonTemplateChanged {
+		// A retry re-runs the stored request, template hash included, so it
+		// would be refused for the same reason every time. Running today's
+		// template instead would put it under the provenance of the old one.
+		writeJSONError(w, http.StatusConflict, "The template changed before this insight ran. Generate it again to use the template as it is now.")
+		return
+	}
 	run, err := s.store.BeginAttempt(r.Context(), id)
 	switch {
 	case err == nil:
@@ -639,6 +671,110 @@ func (s *insightService) rename(w http.ResponseWriter, r *http.Request, caller, 
 		return
 	}
 	writeJSON(w, http.StatusOK, run)
+}
+
+// --- POST insights/<id>/delete ------------------------------------------------------
+
+// delete removes a finished run and the document it delivered (#499).
+//
+// POST to an action path rather than DELETE on the run, as meeting delete is
+// (D-861): every mutating USER route in the manifest is a POST, and the run's own
+// path is declared GET.
+//
+// The document goes first, as the caller, so Nextcloud puts it in their trash
+// bin where they can restore it. Only then does the row go: a delete that fails
+// at Nextcloud leaves the insight listed and retryable, and one that fails at
+// the row is retried against a document that is already gone, which
+// deleteInsightDocument treats as done.
+//
+// A queued or running run is refused. Its attempt is about to deliver a file, and
+// deleting the row underneath it would leave that file in the caller's Files
+// with nothing in Cassini pointing at it.
+func (s *insightService) delete(w http.ResponseWriter, r *http.Request, caller, id string) {
+	run, ok := s.ownRun(w, r, caller, id)
+	if !ok {
+		return
+	}
+	if run.Status != insightStatusSucceeded && run.Status != insightStatusFailed {
+		writeJSONError(w, http.StatusConflict, "This insight is still running. Delete it once it has finished.")
+		return
+	}
+	if err := s.deleteInsightDocument(r.Context(), run); err != nil {
+		s.logf("insights: delete document of run=%s for caller=%s: %v", id, caller, err)
+		writeJSONError(w, http.StatusBadGateway, "the insight's document could not be deleted from your files")
+		return
+	}
+	err := s.store.DeleteRun(r.Context(), id)
+	switch {
+	case err == nil:
+	case errors.Is(err, errInsightRunBusy):
+		writeJSONError(w, http.StatusConflict, "This insight is still running. Delete it once it has finished.")
+		return
+	case errors.Is(err, sql.ErrNoRows):
+		http.NotFound(w, r)
+		return
+	default:
+		s.logf("insights: delete run=%s for caller=%s: %v", id, caller, err)
+		writeJSONError(w, http.StatusBadGateway, "the insight could not be deleted")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteInsightDocument removes the run's delivered document from the caller's
+// own files, as them.
+//
+// The path is the one the run wrote, but the caller owns that folder and may
+// have moved the document away and put something else under its name. Where the
+// run kept the file id (D-792), the file at the path is checked against it, and
+// a different file is left alone: deleting an insight must never delete a file
+// it did not write. A run delivered before the id was kept (before 0.2.0) has
+// only its path to go on, which cannot tell its document from a file the caller
+// later saved under the same name, so its file is left in place and only the
+// insight goes; the caller can still delete the document from Files.
+//
+// The check and the DELETE are two requests by path. A file swapped in between
+// them would be deleted; that window is the length of one round trip, and the
+// DELETE goes to the caller's trash bin, so it is accepted rather than closed.
+//
+// A document that is no longer at its path counts as deleted. The insight is
+// what the caller asked to remove, and a file they already moved is theirs.
+func (s *insightService) deleteInsightDocument(ctx context.Context, run InsightRun) error {
+	relPath := strings.TrimSpace(run.DocumentPath)
+	if relPath == "" {
+		return nil
+	}
+	// The operator only ever delivers into its own folder (see deliver). A path
+	// outside it is not one this run wrote, whatever the row says.
+	// Cleaned first, so a ".." cannot climb out of the folder after the prefix
+	// has matched.
+	if path.Clean(relPath) != relPath || !strings.HasPrefix(relPath, ncInsightsRoot+"/") {
+		return fmt.Errorf("document path %q is outside %s", relPath, ncInsightsRoot)
+	}
+	wantID := strings.TrimSpace(run.DocumentFileID)
+	if wantID == "" {
+		s.logf("insights: run=%s predates document file ids; leaving %s in caller=%s's files", run.ID, relPath, run.CreatedBy)
+		return nil
+	}
+	leaf, err := s.exapp.davPropfindLeafState(ctx, s.client, run.CreatedBy, relPath)
+	if err != nil {
+		return err
+	}
+	if !leaf.Exists {
+		return nil
+	}
+	if leaf.FileID == 0 {
+		// Nextcloud did not say which file this is, so it cannot be told
+		// apart from somebody else's. Refusing keeps the insight listed and
+		// the delete retryable, rather than dropping the row and leaving the
+		// document behind with nothing pointing at it.
+		return fmt.Errorf("PROPFIND %s returned no file id", relPath)
+	}
+	if strconv.FormatInt(leaf.FileID, 10) != wantID {
+		s.logf("insights: run=%s document path %s now holds a different file (id %d, run wrote %s); leaving it in caller=%s's files", run.ID, relPath, leaf.FileID, wantID, run.CreatedBy)
+		return nil
+	}
+	return s.exapp.davDeleteUserFile(ctx, s.client, run.CreatedBy, relPath)
 }
 
 // ownRun loads a run the caller may see.

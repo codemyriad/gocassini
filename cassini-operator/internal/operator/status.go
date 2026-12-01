@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"cassini-operator/internal/operator/appapi"
 )
 
 // GET /status is the admin doctor endpoint (D-363): it answers "is this
@@ -72,6 +74,11 @@ type statusResponse struct {
 	// recordings per-participant readable is actually there (D-554). It is the
 	// last recorded outcome of provisioning, not a live probe.
 	RecordingsAccess statusRecordingsAccess `json:"recordings_access"`
+	// RecordedAtMigration is whether past recordings' delivered files still
+	// need recordedAtUtc written into them, how far an administrator-started
+	// rewrite has got, and what a rewrite does in Nextcloud
+	// (recorded_at_migration.go). Informational: it never affects OK.
+	RecordedAtMigration recordedAtMigrationStatus `json:"recorded_at_migration"`
 	// Topics is topic suggestions' work state, content-free; absent where
 	// they cannot run.
 	Topics *statusTopics `json:"topics,omitempty"`
@@ -101,8 +108,8 @@ type statusRecordingsAccess struct {
 	State string `json:"state"`
 	OK    bool   `json:"ok"`
 	// Step names the provisioning step that stopped, in a stable machine-readable
-	// form a monitor or a test can key on: "owner_account",
-	// "administrator", "mount_mapping:everyone".
+	// form a monitor or a test can key on: "nextcloud_probe", "owner_account",
+	// "private_archive", "sharing_api".
 	Step   string `json:"step,omitempty"`
 	Detail string `json:"detail,omitempty"`
 	// Cause is the same failure said in one plain sentence, with no command, no
@@ -112,14 +119,28 @@ type statusRecordingsAccess struct {
 	// administrator reads is what is wrong rather than which step recorded it.
 	// Empty when this build has no sentence for the step.
 	Cause string `json:"cause,omitempty"`
-	// AdminUser is the account provisioning resolved and acted as. Its absence
-	// is itself the diagnosis when Step is "administrator".
+	// AdminUser is the account provisioning resolved and acted as. Empty when
+	// no administrator could be resolved (Step "nextcloud_probe").
 	AdminUser string `json:"admin_user,omitempty"`
 	Warning   string `json:"warning,omitempty"`
 	// Direct shares are the only recording model. Root names the owner archive.
 	Mode      string `json:"mode,omitempty"`
 	Root      string `json:"root,omitempty"`
 	CheckedAt string `json:"checked_at,omitempty"`
+	// SharingPolicy is whether Nextcloud's sharing settings let Cassini share
+	// recordings (D-885): the Recording sharing row, for a monitor. Absent
+	// until a preflight has evaluated it.
+	SharingPolicy *statusSharingPolicy `json:"sharing_policy,omitempty"`
+}
+
+type statusSharingPolicy struct {
+	State   string `json:"state"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// ShareableGroups are the groups Cassini can share through while Nextcloud
+	// restricts sharing to group members.
+	ShareableGroups []string `json:"shareable_groups,omitempty"`
+	CheckedAt       string   `json:"checked_at,omitempty"`
 }
 
 type statusSTT struct {
@@ -338,6 +359,7 @@ func (rt *Runtime) statusHandler(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	resp.RecordedAtMigration = rt.recordedAtMigrationStatus(r.Context())
 	resp.ImageTag = resp.Version
 	resp.DB = statusCheck{OK: true, Path: rt.cfg.DBPath}
 	if err := rt.store.Ping(r.Context()); err != nil {
@@ -386,6 +408,11 @@ type setupResponse struct {
 	State string `json:"state"`
 	// The public audience hint names the single direct-share model.
 	Mode string `json:"mode"`
+	// Audience is which share audience the operator is configured to use:
+	// "participants" (everyone in the Talk room, the default) or "attendees"
+	// (only the people Talk reports in the call). It is public because the
+	// viewer's audience chip must say the same thing to every reader.
+	Audience string `json:"audience"`
 	// Cause is why recordings cannot be served, in one plain sentence (D-759).
 	// Empty whenever they can, and empty whenever the honest cause cannot be
 	// told without naming an account, a path or an app — the same rule the rest
@@ -405,6 +432,11 @@ type setupResponse struct {
 	// (docs/exapp-update-constraints.md §5a) — a field on an already-declared
 	// route costs nothing.
 	Features setupFeatures `json:"features"`
+	// Sharing is the caller's own view of recording shares (D-885): what is
+	// waiting for their acceptance and what could not be shared with them.
+	// Computed for the caller alone, by reads that run as them; see
+	// pending_shares.go. It rides here for the same reason Features does.
+	Sharing setupSharing `json:"sharing"`
 }
 
 // setupFeatures answers the two questions every unconfigured state reduces to:
@@ -464,6 +496,13 @@ func (rt *Runtime) setupHandler(w http.ResponseWriter, r *http.Request) {
 	// viewer re-asks when the Prepare panel opens, and a cached "no AI
 	// endpoint" would defeat that (D-749).
 	w.Header().Set("Cache-Control", "no-store")
+	audience := "participants"
+	switch rt.currentSettings().ShareAudience {
+	case shareAudienceAttendees:
+		audience = "attendees"
+	case shareAudienceModerators:
+		audience = "moderators"
+	}
 	writeJSON(w, http.StatusOK, setupResponse{
 		// RecordingState is this branch's own addition and is orthogonal to the
 		// storage model: it says whether RECORDING is verified to work, which is
@@ -472,11 +511,13 @@ func (rt *Runtime) setupHandler(w http.ResponseWriter, r *http.Request) {
 		OK:             access.OK,
 		State:          access.State,
 		Mode:           "direct_shares",
+		Audience:       audience,
 		Cause:          storageUserCauseFor(access.Step),
 		Features: setupFeatures{
 			Summaries: llm.Effective.Summary != nil,
 			Insights:  llm.Effective.Insight != nil,
 		},
+		Sharing: rt.sharingForCaller(r.Context(), appapi.UserID(r.Context())),
 	})
 }
 

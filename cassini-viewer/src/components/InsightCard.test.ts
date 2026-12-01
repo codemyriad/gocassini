@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { get } from "svelte/store";
+
+import { LL } from "../i18n";
 
 import insightCardSource from "./InsightCard.svelte?raw";
 
@@ -35,6 +38,16 @@ describe("InsightCard", () => {
     // meetingIds.length would disclose a meeting they may not read.
     expect(insightCardSource).toContain("export let sourceCount = 0;");
     expect(insightCardSource).not.toMatch(/\{insight\.meetingIds/);
+  });
+
+  it("marks an insight that lost a source, from the shell's count, with the sheet's sentence as its tooltip", () => {
+    // #499: the note was only visible once the insight was opened.
+    expect(insightCardSource).toContain("export let missingSourceCount = 0;");
+    expect(insightCardSource).toContain("{#if missingSourceCount > 0}");
+    expect(insightCardSource).toContain("$LL.viewer.insights.card.sources_unavailable({ count: missingSourceCount })");
+    expect(insightCardSource).toContain("$LL.viewer.insights.document.missing_sources({ count: missingSourceCount })");
+    expect(get(LL).viewer.insights.card.sources_unavailable({ count: 1 })).toBe("1 source unavailable");
+    expect(get(LL).viewer.insights.card.sources_unavailable({ count: 2 })).toBe("2 sources unavailable");
   });
 
   it("takes its accent from the app's own colour", () => {
@@ -74,7 +87,7 @@ describe("InsightCard surface", () => {
     expect(insightCardSource).not.toMatch(/<button[^>]*class="insight-card"/);
     const open = insightCardSource.indexOf('class="insight-open"');
     const openEnd = insightCardSource.indexOf("</button>", open);
-    const retry = insightCardSource.indexOf("{#if failed && canRetry}");
+    const retry = insightCardSource.indexOf("{#if failed && canRetry && insightRetryable(insight)}");
     const cardEnd = insightCardSource.indexOf("</div>", retry);
     expect(retry).toBeGreaterThan(openEnd);
     expect(cardEnd).toBeGreaterThan(retry);
@@ -87,7 +100,10 @@ describe("InsightCard surface", () => {
     // Laid over the card rather than taking a flex slot from the open button.
     expect(insightCardSource).toContain(".insight-card {\n    position: relative;");
     expect(insightCardSource).toContain(".insight-retry {\n    position: absolute;");
-    expect(insightCardSource).toContain('{retrying ? "Retrying…" : "Retry"}');
+    expect(insightCardSource).toContain(
+      "{retrying ? $LL.common.action.retrying() : $LL.common.action.retry()}",
+    );
+    expect(get(LL).common.action.retry()).toBe("Retry");
     expect(insightCardSource).toContain('<p class="insight-retry-error" role="status">{retryError}</p>');
   });
 });

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { get } from "svelte/store";
+import { LL } from "cassini-viewer/i18n";
 
 import generateCardSource from "./GenerateCard.svelte?raw";
 
@@ -32,11 +34,36 @@ describe("GenerateCard", () => {
 
   it("has no second notion of admin", () => {
     // The client is null for exactly the people the operator boundary probe
-    // denied, and `operator/settings/workflows` is ADMIN at the proxy — so the
-    // template picker exists precisely where it would not 403.
+    // denied; it decides whether "Edit templates" is offered, and nothing else.
     expect(generateCardSource).toContain("$: isAdmin = operatorClient !== null;");
     expect(generateCardSource).toContain("{#if isAdmin}");
-    expect(generateCardSource).toContain("This runs the template your administrator configured");
+    expect(generateCardSource).toContain("$LL.app.insights.generate_card.configured_template()");
+    expect(get(LL).app.insights.generate_card.configured_template()).toContain(
+      "This runs the template your administrator configured",
+    );
+  });
+
+  it("offers every user the template picker, from the names-only list (D-819)", () => {
+    expect(generateCardSource).toContain("const listing = await listInsightTemplates(operatorBasePath);");
+    // Opens on the deployment's default, which the operator names (D-819).
+    expect(generateCardSource).toContain("chosenWorkflow = listing.defaultId || workflows[0].id;");
+    expect(generateCardSource).not.toContain("SHIPPED_DEFAULT_WORKFLOW");
+    expect(generateCardSource).toContain('$: if (operatorBasePath !== "" && !workflowsAsked) {');
+    expect(generateCardSource).toContain("{#if workflows.length > 0}");
+    // The ADMIN registry, with its instruction bytes, is not read here.
+    expect(generateCardSource).not.toContain("listInsightWorkflows");
+  });
+
+  it("links an administrator to the templates panel from the picker's label line", () => {
+    // On the label's line, not between the picker and the description: the
+    // two are read together and nothing else sits between them.
+    expect(generateCardSource).toMatch(
+      /<div class="tpl-field-head">\s*<label for=\{templatePickerId\}>\{\$LL\.app\.insights\.generate_card\.template_label\(\)\}<\/label>\s*\{#if isAdmin\}\s*<a [^>]*>.*\{\$LL\.app\.insights\.generate_card\.edit_templates\(\)\}<\/a>/,
+    );
+    expect(generateCardSource).toMatch(/<\/select>[\s\S]*?<\/div>\s*\{#if chosenWorkflowEntry\?\.description\}/);
+    expect(generateCardSource).toContain('dispatch("open", { panel: "templates", href: templatesUrl() });');
+    // The href follows the fragment too, rebuilt before it can be followed.
+    expect(generateCardSource).toContain("on:pointerenter={refreshTemplatesHref} on:focus={refreshTemplatesHref}");
   });
 
   it("lists no runs, its own included", () => {
@@ -51,22 +78,24 @@ describe("GenerateCard", () => {
     // "This deployment's default" named no template and disclosed no question,
     // and the template it stood for was in the list beside it.
     expect(generateCardSource).not.toContain("This deployment's default");
-    expect(generateCardSource).toContain('const SHIPPED_DEFAULT_WORKFLOW = "summarise";');
+    expect(generateCardSource).toContain("listing.defaultId");
     expect(generateCardSource).toContain("workflows[0].id");
   });
 
-  it("shows what the chosen template will ask, and nothing about it twice", () => {
-    // The name says nothing about what the model is asked to do, so the
-    // question is the affordance. The registry's description restated it in
-    // other words, which is a second sentence about one thing.
-    expect(generateCardSource).toContain("chosenWorkflowEntry.question");
-    expect(generateCardSource).not.toContain("chosenWorkflowEntry.description");
+  it("shows what the chosen template does, in its one description", () => {
+    // The name says nothing about what the model is asked to do; the
+    // description does, for a built-in and a custom template alike. There is
+    // no separate "what it asks" line any more.
+    expect(generateCardSource).toContain("{#if chosenWorkflowEntry?.description}");
+    expect(generateCardSource).toContain("{chosenWorkflowEntry.description}");
+    expect(generateCardSource).not.toContain("chosenWorkflowEntry.question");
   });
 
   it("folds the provider and model away, under what they are set to", () => {
     // The first provider and its default model are the right answer for most
     // people; the ones who want another are the ones who open this.
-    expect(generateCardSource).toContain("Provider and model");
+    expect(generateCardSource).toContain("$LL.app.insights.generate_card.provider_and_model()");
+    expect(get(LL).app.insights.generate_card.provider_and_model()).toBe("Provider and model");
     expect(generateCardSource).toContain("providerName(chosenProvider)");
     expect(generateCardSource).toContain("<details class=\"ins-endpoint\">");
   });
@@ -78,7 +107,8 @@ describe("GenerateCard", () => {
     expect(generateCardSource).toContain("defaultInsightName(");
     expect(generateCardSource).toContain("$: if (!nameTouched) {");
     expect(generateCardSource).toContain("on:input={() => (nameTouched = true)}");
-    expect(generateCardSource).toContain("You can rename it later from the insight.");
+    expect(generateCardSource).toContain("$LL.app.insights.generate_card.name_hint()");
+    expect(get(LL).app.insights.generate_card.name_hint()).toBe("You can rename it later from the insight.");
   });
 
   it("never names an insight after the question", () => {
@@ -104,7 +134,7 @@ describe("GenerateCard", () => {
     const first = generateCardSource.indexOf("{@render nameField()}");
     expect(first).toBeGreaterThan(box);
     expect(first).toBeLessThan(boxEnd);
-    const nonAdmin = generateCardSource.indexOf("This runs the template your administrator configured");
+    const nonAdmin = generateCardSource.indexOf("$LL.app.insights.generate_card.configured_template()");
     expect(generateCardSource.indexOf("{@render nameField()}", nonAdmin)).toBeGreaterThan(nonAdmin);
   });
 
@@ -119,16 +149,14 @@ describe("GenerateCard", () => {
     // The model call uses the instance's key, so a run is attributable to the
     // deployment; the document lands in the requester's own files. Both are
     // said here rather than discovered afterwards.
-    expect(generateCardSource).toContain("transcripts are sent to the AI provider");
-    expect(generateCardSource).toContain("document in your Nextcloud files");
+    expect(generateCardSource).toContain("$LL.app.insights.generate_card.where_it_goes()");
+    expect(get(LL).app.insights.generate_card.where_it_goes()).toContain("transcripts are sent to the AI provider");
+    expect(get(LL).app.insights.generate_card.where_it_goes()).toContain("document in your Nextcloud files");
   });
 
   it("never puts a raw workflow id in front of somebody who has no names", () => {
-    // The registry is ADMIN at the proxy, so a non-admin can look nothing up —
-    // and they have no picker either, so the only run this card ever shows them
-    // is one they started against the deployment's configured template. It is
-    // named by the question asked, or by the template's display name where this
-    // reader has one, never by the raw id.
+    // A run is named by the question asked, or by the template's display name
+    // where this reader has one, never by the raw id.
     expect(generateCardSource).not.toContain("run.workflowId");
   });
 
@@ -164,7 +192,8 @@ describe("GenerateCard", () => {
     // The first endpoint is chosen through the same path a change is, so the
     // opening default is pre-filled too.
     expect(generateCardSource).toContain("chooseProvider(providers[0].id);");
-    expect(generateCardSource).toContain('placeholder="endpoint default"');
+    expect(generateCardSource).toContain("placeholder={$LL.app.insights.generate_card.model_placeholder()}");
+    expect(get(LL).app.insights.generate_card.model_placeholder()).toBe("endpoint default");
     expect(generateCardSource).toContain("model: chosenModel,");
     expect(generateCardSource).not.toContain("putLLMSettings");
   });

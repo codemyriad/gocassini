@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -65,6 +66,11 @@ type Config struct {
 	// ModelCacheRoot is independent from image layers and persists in the
 	// AppAPI volume (or the operator data root for standalone deployments).
 	ModelCacheRoot string
+	// TemplatesRoot is the directory custom insight templates live in, one
+	// <id>.md file each (D-819). It sits beside the model cache on the AppAPI
+	// volume, so a template survives an app update; every child that resolves
+	// a workflow receives it as CASSINI_TEMPLATES_DIR.
+	TemplatesRoot string
 	// DisallowModelDownload forbids model-network acquisition. Local import,
 	// runtime checks, activation, and audio-only operation remain available.
 	DisallowModelDownload bool
@@ -82,6 +88,15 @@ type Config struct {
 }
 
 type Runtime struct {
+	// dataOnEphemeralStorage is set once by Run before it listens: the job
+	// database, work root or a local site root is on overlay or tmpfs.
+	dataOnEphemeralStorage bool
+
+	supportJournal *supportJournal
+	supportGate    supportGate
+	// requestLog is the operator logger without the support journal tee.
+	// Per-request lines carry no diagnostic signal and would dominate it.
+	requestLog        *log.Logger
 	remoteRetentionMu sync.RWMutex
 	remoteRetention   *annotationService
 	retention         *retentionConfig
@@ -123,6 +138,23 @@ type Runtime struct {
 	// meetingMetadata is a disposable description index. Visibility always
 	// comes from the caller's current Nextcloud shares, never from these rows.
 	meetingMetadata *meetingMetadataStore
+	// recordedAtFiles writes recordedAtUtc back into delivered files
+	// (recorded_at_files.go); nil where no file can be rewritten.
+	// recordingAnchorProbe reads a run bundle's recording.mkv anchors; nil
+	// means ffprobe. Tests stub it.
+	recordedAtFiles      atomic.Pointer[recordedAtFileWorker]
+	recordingAnchorProbe recordingAnchorProbe
+	// recordedAtIndexWait is the meeting index backfill's wait between two
+	// passes (sleepCtx when nil); recordedAtIndexBeforeStamp, when set (tests
+	// only), runs before each entry is stamped; recordedAtBeforeRepublishStamp
+	// (tests only) runs after a publish's entry is read, before it is stamped.
+	recordedAtIndexWait            func(ctx context.Context, d time.Duration) bool
+	recordedAtIndexBeforeStamp     func(row recordedAtIndexRow)
+	recordedAtBeforeRepublishStamp func()
+	// recordedAtIndexChecked is set once a meeting index pass has completed
+	// since this start: from then on the needed count is the enumeration of
+	// files to rewrite, not a partial one.
+	recordedAtIndexChecked atomic.Bool
 	// roomNameRetry backs off reconcile passes per room when its default keeps
 	// failing to reach a terminal source, bounding the repeated lineage proofs
 	// (full-file digest + CLI exec) for rooms that may never resolve.
@@ -146,13 +178,39 @@ type Runtime struct {
 	recordMu      sync.Mutex
 	recordJobs    map[string]*recordProcessState
 	recordWG      sync.WaitGroup
+
+	// eventWebhook is the delivery worker, nil while delivery is off.
+	// eventWebhookMu serialises settings changes and guards the fields below.
+	eventWebhook   atomic.Pointer[eventWebhook]
+	eventWebhookMu sync.Mutex
+	// importSlots is how many imports run at once, set from the panel and
+	// applied live; importSettingsMu orders its saves (import_settings.go).
+	importSlots *importSlotPool
+	// importsServed is set once the import routes are mounted; without them
+	// the setting is not offered.
+	importsServed      bool
+	importSettingsPath string
+	// importMaxFileMiB is the largest file a new import may be, in MiB; 0
+	// means the default (importMaxFileBytes).
+	importMaxFileMiB         atomic.Int64
+	importSettingsMu         sync.Mutex
+	eventWebhookSettings     EventWebhookSettings
+	eventWebhookSettingsPath string
+	eventWebhookLoadError    string
+	eventWebhookCancel       context.CancelFunc
+	// eventWebhookStopped is set by Shutdown: no worker is started after it.
+	eventWebhookStopped bool
+
 	// buildExecutionMu is the final admission gate around the whole build. The
 	// configured worker count may exceed one, but CUDA recognizers and the RAM/
 	// VRAM headroom probe are not safely reservable between concurrent workers.
 	// Serializing here makes the resource check and ensuing launch atomic with
 	// respect to every other build in this operator process.
 	buildExecutionMu sync.Mutex
-	priorityMu       sync.Mutex
+	// recordingBuildsWaiting counts recording builds blocked on
+	// buildExecutionMu; an upload's build waits while any are (#505).
+	recordingBuildsWaiting atomic.Int32
+	priorityMu             sync.Mutex
 	// priorityCancels holds the cancel of every running build and topic
 	// embed, so a recording that starts can stop them all.
 	priorityCancels               map[uint64]context.CancelCauseFunc
@@ -193,6 +251,11 @@ type Runtime struct {
 	talkAudienceRetryGap time.Duration
 	// fetchTalkParticipants resolves the room's local share recipients.
 	fetchTalkParticipants talkParticipantsFetcher
+	// fetchTalkAttendees resolves only the people Talk reports in the call.
+	// The operator's "Share recordings with" setting chooses between them.
+	fetchTalkAttendees talkParticipantsFetcher
+	// fetchTalkModerators resolves only the room's owner and moderators.
+	fetchTalkModerators talkParticipantsFetcher
 	// recordStopAckGrace and recordStopFinalizeGrace default to the package
 	// constants; tests shrink them to exercise stop enforcement quickly.
 	recordStopAckGrace      time.Duration
@@ -250,15 +313,22 @@ type Runtime struct {
 	settings     STTSettings
 	settingsPath string
 	// settingsWriteMu serializes every read-modify-write of the STT policy
-	// (PUT /settings, the GET refresh from disk, the retired-model
-	// migration, PUT /settings/topics), so a writer never saves a copy older than another
-	// writer's. settingsMu only guards the in-memory copy.
+	// (PUT /settings, the retired-model migration, PUT /settings/topics), so a writer never saves a
+	// copy older than another writer's. settingsMu only guards the in-memory
+	// copy.
 	settingsWriteMu sync.Mutex
 	// LLM policy (D-696): persisted beside the STT policy, guarded the same way
 	// for job-spawn reads against PUT /settings/llm writes.
 	llmMu           sync.RWMutex
 	llm             LLMSettings
 	llmSettingsPath string
+	// templatesMu serialises custom template saves and deletes (D-819): each
+	// one writes a file and then re-reads the registry to check it, and two
+	// interleaved would check each other's file.
+	templatesMu sync.Mutex
+	// workflowListing keeps the last parsed `cassini insight workflows --json`
+	// so a GET does not spawn the recorder each time (D-819).
+	workflowListing workflowListingCache
 	// storageUsage is an explicitly refreshed, process-local index. GET reads it
 	// in constant time; only POST /storage/usage performs filesystem and WebDAV
 	// traversal. storageUsageRefreshMu keeps two administrator-triggered scans
@@ -307,6 +377,9 @@ type jobDetailResponse struct {
 	// It is not a grant: the operator page asks Nextcloud, as the signed-in
 	// admin, whether they can open it, and links to Files only if they can.
 	RecordingFileID int64 `json:"recording_file_id,omitempty"`
+	// Sharing is who the published meeting could not be shared with (D-885);
+	// absent when no reconciliation was recorded for it.
+	Sharing *jobShareOutcome `json:"sharing,omitempty"`
 }
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
@@ -341,8 +414,6 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	logger := log.New(stderr, "cassini-operator: ", log.LstdFlags)
-
 	cfg, exitCode, err := loadConfig(args, stderr)
 	if err != nil {
 		if exitCode == 0 {
@@ -359,6 +430,21 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	cfg.BindAddr = exappCfg.applyToBindAddr(cfg.BindAddr)
 
+	// Take the work-root lock before anything writes to the volume, so a second
+	// operator on the same root exits before it can generate a Talk secret.
+	unlockRoot, err := lockWorkRoot(cfg.WorkRoot)
+	if err != nil {
+		fmt.Fprintf(stderr, "work root: %v\n", err)
+		return 1
+	}
+	defer unlockRoot()
+	// Then start the support journal, so every startup line below reaches
+	// support bundles. requestLog stays stderr-only: NewRuntime gets the plain
+	// logger and tees its own operator logger into this journal.
+	journal := newSupportJournal(cfg.WorkRoot)
+	stderrLog := log.New(stderr, "cassini-operator: ", log.LstdFlags)
+	logger := log.New(io.MultiWriter(stderr, journal), stderrLog.Prefix(), stderrLog.Flags())
+
 	// Zero-config Talk recording (D-447): generate + persist a recording secret
 	// when none was supplied, and derive the backend URL to register in spreed.
 	// An explicit CASSINI_TALK_RECORDING_SECRET still wins. The persisted secret
@@ -368,29 +454,28 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	cfg.TalkSecretSource = prov.SecretSource
 	cfg.TalkRecordingBackendURL = prov.BackendURL
 
-	unlockRoot, err := lockWorkRoot(cfg.WorkRoot)
-	if err != nil {
-		fmt.Fprintf(stderr, "work root: %v\n", err)
-		return 1
-	}
-	defer unlockRoot()
 	store, err := OpenStore(cfg.DBPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "open store: %v\n", err)
+		logger.Printf("open store: %v", err)
 		return 1
 	}
 	defer store.Close()
 	interruptedAt := nowUTCString()
 	interrupted, err := store.MarkIncompleteJobsInterrupted(context.Background(), interruptedAt)
 	if err != nil {
-		fmt.Fprintf(stderr, "mark interrupted jobs: %v\n", err)
+		logger.Printf("mark interrupted jobs: %v", err)
 		return 1
 	}
 	if interrupted > 0 {
 		logger.Printf("startup interrupted_jobs -> %d", interrupted)
 	}
 
-	runtime := NewRuntime(ctx, store, cfg, logger, stdout, stderr)
+	runtime := NewRuntime(ctx, store, cfg, journal, stderrLog, stdout, stderr)
+	logger = runtime.logger
+	if interrupted > 0 {
+		runtime.emitInterruptedAtStartup(interruptedAt)
+	}
+	exappCfg.supportJournal = runtime.supportJournal
 	exappCfg.meetingMetadata = runtime.meetingMetadata
 	exappCfg.lifecycle = store
 	// Conditional, so a missing store stays a nil interface rather than a
@@ -403,6 +488,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	defer runtime.Shutdown()
 	runtime.fetchTalkRoomName = exappCfg.talkRoomNameFetcher()
 	runtime.fetchTalkParticipants = exappCfg.talkParticipantsFetcher()
+	runtime.fetchTalkAttendees = exappCfg.talkAttendeesFetcher()
+	runtime.fetchTalkModerators = exappCfg.talkModeratorsFetcher()
 	runtime.startRoomNamesWorker()
 
 	// Resolve the publish destination. An explicit name always wins; an unset
@@ -443,7 +530,6 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 				exappCfg.preflightDirectShares(runtime.ctx, logger)
 			}
 		}
-		go exappCfg.preflightDirectShares(runtime.ctx, logger)
 	}
 	if interrupted > 0 {
 		// A restart mid-recording leaves spreed convinced the room is still
@@ -466,7 +552,11 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// started after the ExApp configuration is complete because the index may
 	// read Nextcloud Files as well as local artifacts.
 	runtime.startDetailedStorageUsageRebuilder(exappCfg)
-	warnIfEphemeral(logger, filepath.Dir(cfg.DBPath), cfg.SiteRoot)
+	// The site root counts for support bundles only when it is the publish
+	// destination; with Nextcloud Files it holds only legacy content.
+	dataEphemeral := warnIfEphemeral(logger, filepath.Dir(cfg.DBPath), cfg.WorkRoot)
+	siteEphemeral := warnIfEphemeral(logger, cfg.SiteRoot)
+	runtime.dataOnEphemeralStorage = dataEphemeral || (siteEphemeral && sink.Name() == publishSinkLocal)
 
 	server := &http.Server{
 		Handler:           newHTTPHandler(logger, runtime, exappCfg),
@@ -479,8 +569,11 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	defer listener.Close()
-	// One baseline check when the container boots. NOT a timer, and not the
-	// panel triggering work on load — both of those are still refused.
+	// One baseline check when the container boots. Not the panel triggering
+	// work on load, which is still refused. The only timed re-check is the
+	// storage-usage tick repeating a storage check that ended "degraded"
+	// because Nextcloud did not answer (recheckDegradedStorage); it runs
+	// nothing else and costs a healthy install no request.
 	//
 	// Removed earlier on the reading that checks should only run when asked, and
 	// restored because a cold operator cannot answer the question the panel
@@ -491,11 +584,25 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// probe result, and there was none. A first look was not merely uninformative
 	// but wrong.
 	//
-	// Provisioning is separate and always ran: preflightOnRestart above owns the
-	// restart-convergence path (D-541/D-669).
+	// Storage runs first and once, tracked, with the configured ExAppConfig,
+	// because the Talk probe acts as the administrator that check resolves
+	// (D-541/D-669). The readiness run then skips storage, and it keeps the
+	// saved test room: nobody is watching at boot, and Talk answers 404 for a
+	// disabled Talk app as well as for a deleted room. Only an administrator's
+	// Check again may forget it.
 	if exappCfg.Active {
+		bootCfg := exappCfg
 		runtime.workerWG.Add(1)
-		go func() { defer runtime.workerWG.Done(); runtime.checkRecordingReadiness(runtime.ctx) }()
+		go func() {
+			defer runtime.workerWG.Done()
+			if sink.Name() == publishSinkNextcloudFiles {
+				bootCfg.preflightDirectShares(runtime.ctx, logger)
+			}
+			scope := allReadinessScopes()
+			scope.storage = false
+			scope.keepTestRoom = true
+			runtime.checkRecordingReadinessScoped(runtime.ctx, scope)
+		}()
 	}
 
 	fmt.Fprintf(stdout, "listening -> http://%s\n", listener.Addr().String())
@@ -636,6 +743,10 @@ func loadConfig(args []string, stderr io.Writer) (Config, int, error) {
 		envOrDefaultAny([]string{"CASSINI_CACHE_ROOT"}, ""),
 		imageDefaultCacheRoot, "operator/models",
 		filepath.Join(defaultDataRoot, "models")), "persistent root for installed model revisions and partial downloads")
+	fs.StringVar(&cfg.TemplatesRoot, "templates-root", exAppDataPathDefault(persistRoot,
+		envOrDefaultAny([]string{envTemplatesDir}, ""),
+		"", "operator/templates",
+		filepath.Join(defaultDataRoot, "templates")), "persistent directory of custom insight templates (<id>.md files)")
 	fs.StringVar(&cfg.CassiniBin, "cassini-bin", envOrDefaultAny([]string{"CASSINI_BIN"}, defaultCassiniBinPath(repoRoot)), "Cassini CLI binary path")
 	fs.StringVar(&cfg.TalkSharedSecret, "talk-shared-secret", envOrDefaultAny([]string{"CASSINI_TALK_RECORDING_SECRET", "TALK_RECORDING_SECRET"}, ""), "shared secret for Talk recording backend requests")
 	fs.StringVar(&cfg.TalkBackendURL, "talk-backend-url", envOrDefaultAny([]string{"CASSINI_TALK_BACKEND_URL", "TALK_BACKEND_URL"}, ""), "Nextcloud Talk base URL for operator-to-Nextcloud calls")
@@ -821,29 +932,36 @@ func normalizeBasePath(value string) (string, error) {
 	return normalized, nil
 }
 
-func NewRuntime(ctx context.Context, store *Store, cfg Config, logger *log.Logger, stdout, stderr io.Writer) *Runtime {
+// NewRuntime tees logger into journal for operator output. logger itself must
+// write to stderr only: it becomes requestLog, which the journal never sees.
+func NewRuntime(ctx context.Context, store *Store, cfg Config, journal *supportJournal, logger *log.Logger, stdout, stderr io.Writer) *Runtime {
+	cleanupSupportTemps(os.TempDir(), time.Now())
+	requestLog := logger
+	logger = log.New(io.MultiWriter(logger.Writer(), journal), logger.Prefix(), logger.Flags())
 	queueCapacity := cfg.MaxBuildWorkers * 16
 	if queueCapacity < 16 {
 		queueCapacity = 16
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	rt := &Runtime{
-		retention:    newRetentionConfig(filepath.Join(filepath.Dir(cfg.DBPath), "retention_settings.json")),
-		ctx:          ctx,
-		cancel:       cancel,
-		store:        store,
-		cfg:          cfg,
-		logger:       logger,
-		stdout:       stdout,
-		stderr:       stderr,
-		recordSlots:  make(chan struct{}, cfg.MaxRecordWorkers),
-		buildQueue:   make(chan buildTask, queueCapacity),
-		sealQueue:    make(chan sealTask, queueCapacity),
-		publishQueue: make(chan publishTask, 16),
-		events:       newEventHub(),
-		recordJobs:   map[string]*recordProcessState{},
-		talkRooms:    map[string]*talkRoomState{},
-		talkJobs:     map[string]*talkRoomState{},
+		supportJournal: journal,
+		requestLog:     requestLog,
+		retention:      newRetentionConfig(filepath.Join(filepath.Dir(cfg.DBPath), "retention_settings.json")),
+		ctx:            ctx,
+		cancel:         cancel,
+		store:          store,
+		cfg:            cfg,
+		logger:         logger,
+		stdout:         stdout,
+		stderr:         stderr,
+		recordSlots:    make(chan struct{}, cfg.MaxRecordWorkers),
+		buildQueue:     make(chan buildTask, queueCapacity),
+		sealQueue:      make(chan sealTask, queueCapacity),
+		publishQueue:   make(chan publishTask, 16),
+		events:         newEventHub(),
+		recordJobs:     map[string]*recordProcessState{},
+		talkRooms:      map[string]*talkRoomState{},
+		talkJobs:       map[string]*talkRoomState{},
 
 		recordStopAckGrace:      recordStopAckGrace,
 		recordStopFinalizeGrace: recordStopFinalizeGrace,
@@ -861,6 +979,7 @@ func NewRuntime(ctx context.Context, store *Store, cfg Config, logger *log.Logge
 		recordHealthTimeout:       recordHealthProbeTimeout,
 		settingsPath:              settingsPath(cfg),
 		llmSettingsPath:           llmSettingsPath(cfg),
+		eventWebhookSettingsPath:  eventWebhookSettingsPath(cfg),
 	}
 	// The search index is disposable and nothing depends on it, so a failure to
 	// open it must not take the operator down — it degrades search, and the
@@ -888,24 +1007,47 @@ func NewRuntime(ctx context.Context, store *Store, cfg Config, logger *log.Logge
 		rt.annotations = annotationIndex
 	}
 
-	// Detect hardware on first start (or track it under an auto default) and
-	// load the persisted STT policy. A failure here must not take the operator
-	// down: fall back to an in-memory auto default so jobs still run (D-435).
+	// Load the persisted STT policy, once: after this, memory is the truth and
+	// only a save writes the file. A missing file gives the detected defaults.
+	// A failure here must not take the operator down: fall back to in-memory
+	// defaults so jobs still run (D-435), and keep the rejected file before a
+	// save can replace it. An absent file is logged: boot is the only place
+	// that state arises, and support needs to see it.
+	settingsExisted := fileExists(rt.settingsPath)
 	if settings, err := LoadOrInitSettingsWithMigrationReporter(rt.settingsPath, rt.reportSettingsMigration); err != nil {
-		logger.Printf("stt_settings load failed (%v); using in-memory auto default", err)
-		rt.settings = detectSettings()
+		logger.Print(settingsLoadFailedMessage("stt_settings", rt.settingsPath, "running on defaults (transcription off, new recordings shared with attendees only)", "Settings", err))
+		fallback := detectSettings()
+		// The rejected file may have narrowed the audience; never widen who
+		// sees a recording because it could not be read. A fresh install
+		// (no file) keeps the room default.
+		fallback.ShareAudience = shareAudienceAttendees
+		rt.settings = fallback
 	} else {
 		rt.settings = settings
+		if !settingsExisted {
+			logger.Printf("%s was not found; using detected defaults (transcription off) until an administrator saves Settings", filepath.Base(rt.settingsPath))
+		}
 	}
-	// Same for the LLM policy: seed from the deploy env on first start; on a
+	// How many imports run at once, and how large one may be: the saved values, else the
+	// defaults. Only a save in the panel writes the file.
+	rt.importSettingsPath = importSettingsPath(cfg)
+	saved := loadImportSettings(rt.importSettingsPath, logger)
+	rt.importSlots = newImportSlotPool(saved.MaxConcurrentImports)
+	rt.importMaxFileMiB.Store(int64(saved.MaxFileMiB))
+	// The LLM policy: seed from the deploy env on first start; on a
 	// load failure keep running on the deploy env rather than refusing to start.
+	llmExisted := fileExists(rt.llmSettingsPath)
 	if llm, err := LoadOrInitLLMSettings(rt.llmSettingsPath, os.Getenv); err != nil {
-		logger.Printf("llm_settings load failed (%v); using the deploy environment", err)
+		logger.Print(settingsLoadFailedMessage("llm_settings", rt.llmSettingsPath, "using the deploy environment", "AI providers", err))
 		rt.llm = SeedLLMSettings(os.Getenv)
 	} else {
 		rt.llm = llm
+		if !llmExisted {
+			logger.Printf("llm_settings created from the deploy environment (%s was not found)", filepath.Base(rt.llmSettingsPath))
+		}
 	}
 	store.SetStateChangePublisher(rt.publishStateChangeEvent)
+	rt.startEventWebhook()
 	rt.recordJobFn = rt.executeRecordCLI
 	rt.buildJobFn = rt.withSpeakerEdits(rt.executeBuildCLI)
 	rt.sealJobFn = rt.executeSealCLIWithTimeout
@@ -984,6 +1126,7 @@ func (rt *Runtime) searchDeps() searchDeps {
 
 func (rt *Runtime) Shutdown() {
 	rt.cancel()
+	rt.stopEventWebhook()
 	rt.workerWG.Wait()
 	// After the workers, so nothing is still writing rows when the handle goes.
 	if rt.searchStore != nil {
@@ -1026,8 +1169,17 @@ func operatorAPIRoutes(rt *Runtime, exappCfg ExAppConfig) []struct {
 		{"/summaries/missing", http.HandlerFunc(rt.missingSummariesHandler)},
 		{"/events", http.HandlerFunc(rt.eventsHandler)},
 		{"/status", http.HandlerFunc(rt.statusHandler)},
+		{supportAdminPath, rt.supportBundleHandler(exappCfg, true)},
 		{"/setup", http.HandlerFunc(rt.setupHandler)},
+		// USER: accept the recording shares waiting for the caller (D-885).
+		{"/shares/accept", http.HandlerFunc(rt.sharesAcceptHandler)},
+		// USER: dismiss the caller's own Browse notices for recordings they
+		// started that could not be published (D-885).
+		{"/shares/dismiss", http.HandlerFunc(rt.sharesDismissHandler)},
 		{"/ai/providers", http.HandlerFunc(rt.aiProvidersHandler)},
+		// The template names every caller may pick from (D-819), USER at the
+		// proxy; the instruction bytes stay on /settings/workflows (ADMIN).
+		{"/insights/workflows", http.HandlerFunc(rt.insightWorkflowsHandler)},
 		{"/ai/providers/", http.HandlerFunc(rt.aiProviderModelsHandler)},
 		{"/settings", http.HandlerFunc(rt.settingsHandler)},
 		{"/settings/models", http.HandlerFunc(rt.modelsHandler)},
@@ -1041,6 +1193,14 @@ func operatorAPIRoutes(rt *Runtime, exappCfg ExAppConfig) []struct {
 		// settings handler (docs/proposals/automatic-tagging).
 		{"/settings/topics", http.HandlerFunc(rt.topicsSettingsHandler)},
 		{"/settings/topics/", http.HandlerFunc(rt.topicsSettingsHandler)},
+		// One custom template, written or removed from the panel (D-819).
+		{"/settings/workflows/", http.HandlerFunc(rt.settingsWorkflowHandler)},
+		// The lifecycle event receiver (docs/events.md); exact, so it wins
+		// over the prefix below.
+		{"/settings/webhook", http.HandlerFunc(rt.eventWebhookSettingsHandler)},
+		// How many imports run at once (import_settings.go); exact, so it
+		// wins over the prefix below.
+		{"/settings/imports", http.HandlerFunc(rt.importSettingsHandler)},
 		{"/settings/", http.HandlerFunc(rt.llmSettingsHandler)},
 		{"/storage/usage", exappCfg.storageUsageHandler(rt)},
 		{"/storage/usage/details", exappCfg.detailedStorageUsageHandler(rt)},
@@ -1064,6 +1224,9 @@ func operatorAPIRoutes(rt *Runtime, exappCfg ExAppConfig) []struct {
 		{"/health/check", http.HandlerFunc(rt.readinessHandler)},
 		{"/health/repair", http.HandlerFunc(rt.readinessHandler)},
 		{"/talk/setup", http.HandlerFunc(rt.recordingSetupHandler)},
+		// ADMIN: start and pause rewriting recordedAtUtc into delivered
+		// files; progress is on /status (recorded_at_migration.go).
+		{recordedAtMigrationPath + "/", http.HandlerFunc(rt.recordedAtMigrationHandler)},
 	}
 }
 
@@ -1086,6 +1249,7 @@ func newHTTPHandler(logger *log.Logger, rt *Runtime, exappCfg ExAppConfig) http.
 	}
 
 	root := http.NewServeMux()
+	root.Handle(supportUserPath, rt.supportBundleHandler(exappCfg, false))
 	exappCfg.lifecycle = rt.store
 	exappCfg.meetingMetadata = rt.meetingMetadata
 	if exappCfg.appAPIActive() && exappCfg.PublishSink == publishSinkNextcloudFiles {
@@ -1112,7 +1276,7 @@ func newHTTPHandler(logger *log.Logger, rt *Runtime, exappCfg ExAppConfig) http.
 		search.importAnnotations = annotations.importListedDocuments
 	}
 	// ExApp lifecycle + static prefixes (no-op when their env paths are unset).
-	exappCfg.installRoutes(root, filepath.Dir(rt.cfg.DBPath), logger, search)
+	exappCfg.installRoutes(root, logger, search)
 	// Insights (D-700): their own top-level prefix, mounted on the ROOT mux
 	// beside /published/ rather than under BasePath, because that is where
 	// appinfo/info.xml declares them — `^insights\/…`, USER, and the app's first
@@ -1128,6 +1292,7 @@ func newHTTPHandler(logger *log.Logger, rt *Runtime, exappCfg ExAppConfig) http.
 	// wherever an import could not be performed (see newImportService).
 	if imports := newImportService(rt, exappCfg, logger); imports != nil {
 		imports.register(root)
+		rt.importsServed = true
 	}
 	// Tags and marks (D-737): a sibling of insights on the ROOT mux, for the same
 	// reason — appinfo/info.xml declares `^annotations\/…` at that level. Nil, and
@@ -1146,6 +1311,25 @@ func newHTTPHandler(logger *log.Logger, rt *Runtime, exappCfg ExAppConfig) http.
 				}
 			}()
 		}
+		// Delivered files are rewritten through the annotation pipeline's
+		// client and locks, so only where that pipeline runs.
+		if files := newRecordedAtFileWorker(rt, exappCfg, annotations.client, logger); files != nil {
+			rt.recordedAtFiles.Store(files)
+			files.startWorkers()
+		}
+	}
+	// Past recordings get their instant in the meeting index in the
+	// background; their files are only enumerated, and rewritten by the
+	// worker above once an administrator asks (recorded_at_migration.go).
+	rt.startRecordedAtIndexBackfill(logger)
+	// The MCP server (D-813): agents outside Cassini read meetings as the
+	// person who connected them. A sibling of insights on the ROOT mux —
+	// appinfo/info.xml declares `^mcp\/?$`, POST, USER — so it sits inside the
+	// AppAPI middleware that names the caller. Nil, and unmounted, wherever no
+	// caller could be named (see newMCPHandler).
+	if mcp := newMCPHandler(exappCfg, search, annotations, logger); mcp != nil {
+		root.Handle(mcpURLPath, mcp)
+		root.Handle(mcpURLPath+"/{$}", mcp)
 	}
 	// Operator JSON API under BasePath ("/" or "/operator", etc).
 	mountBasePathOnto(root, rt.cfg.BasePath, apiHandler, patterns)
@@ -1161,7 +1345,13 @@ func newHTTPHandler(logger *log.Logger, rt *Runtime, exappCfg ExAppConfig) http.
 	outer.HandleFunc("/api/v1/room/", rt.talkRoomHandler)
 	outer.Handle("/", exappCfg.wrap(root, logger))
 
-	return requestLogger(logger, outer)
+	// Keep request lines out of the support journal. A caller-supplied logger
+	// that is not the runtime's own (tests) is used as given.
+	requestLog := logger
+	if rt.requestLog != nil && logger == rt.logger {
+		requestLog = rt.requestLog
+	}
+	return requestLogger(requestLog, outer)
 }
 
 // mountBasePathOnto registers the operator api mux under basePath on the given
@@ -1249,9 +1439,22 @@ func (rt *Runtime) jobsHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusInternalServerError, "load meeting lifecycle")
 			return
 		}
+		unshared, err := rt.store.partiallySharedJobs(r.Context())
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "load share outcomes")
+			return
+		}
+		retired, err := rt.store.retiredMeetingJobs(r.Context())
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, "load meeting lifecycle")
+			return
+		}
 		for i := range jobs {
 			jobs[i].SourceExpired = expired[jobs[i].ID]
 			jobs[i].MeetingDeleted = deleted[jobs[i].ID]
+			if !retired[jobs[i].ID] {
+				jobs[i].UnsharedCount = unshared[jobs[i].ID]
+			}
 			jobs[i].MediaCleanup = rt.mediaCleanupStatus(jobs[i], jobs[i].MeetingDeleted)
 		}
 		rt.projectJobRoomNames(r.Context(), jobs)
@@ -1344,20 +1547,31 @@ func (rt *Runtime) runRecordJob(job Job, req TriggerRequest) {
 		return
 	}
 	rt.logger.Printf("record started id=%s", job.ID)
+	rt.emitEvent(eventRecordingStarted, job.ID, job.CurrentAttemptNumber, map[string]any{"started_at": startedAt})
 
 	result, err := rt.recordJobFn(rt.ctx, job, req)
 	releaseSlot()
 	finishedAt := nowUTCString()
 	if err != nil {
 		rt.logger.Printf("record failed id=%s: %v", job.ID, err)
+		// A no-audio run is a failure, but "cassini record: exit status 4"
+		// says nothing to the person who pressed Record. Store the real
+		// reason; the app turns it into "No audio was captured. Were all
+		// participants muted?".
+		failureText := err.Error()
+		if result.StopReason == stopReasonNoAudio {
+			failureText = "no audio captured: every participant was muted or silent"
+		}
 		if talkState, ok := rt.lookupTalkJobState(job.ID); ok {
 			if notifyErr := rt.notifyTalkFailed(talkState); notifyErr != nil {
 				rt.logger.Printf("talk failed callback failed id=%s: %v", job.ID, notifyErr)
 			}
 		}
-		if updateErr := rt.store.MarkRecordFailed(context.Background(), job.ID, err.Error(), result, finishedAt); updateErr != nil {
+		if updateErr := rt.store.MarkRecordFailed(context.Background(), job.ID, failureText, result, finishedAt); updateErr != nil {
 			rt.logger.Printf("record fail update failed id=%s: %v", job.ID, updateErr)
+			return
 		}
+		rt.emitAttemptFailure(job.ID, job.CurrentAttemptNumber, "record", failureText, false)
 		return
 	}
 	canonicalRunPath, promoteErr := promoteRunBundle(rt.cfg.WorkRoot, result.ArtifactRunPath, job.ID)
@@ -1365,16 +1579,29 @@ func (rt *Runtime) runRecordJob(job Job, req TriggerRequest) {
 		rt.logger.Printf("record promote failed id=%s run=%s: %v", job.ID, result.ArtifactRunPath, promoteErr)
 		if failErr := rt.store.MarkRecordFailed(context.Background(), job.ID, promoteErr.Error(), result, finishedAt); failErr != nil {
 			rt.logger.Printf("record promote failure update failed id=%s: %v", job.ID, failErr)
+			return
 		}
+		rt.emitAttemptFailure(job.ID, job.CurrentAttemptNumber, "record", promoteErr.Error(), false)
 		return
 	}
 	if updateErr := rt.store.UpdateRecordOutcome(context.Background(), job.ID, result, canonicalRunPath, finishedAt); updateErr != nil {
 		rt.logger.Printf("record outcome update failed id=%s: %v", job.ID, updateErr)
 		if failErr := rt.store.MarkRecordFailed(context.Background(), job.ID, updateErr.Error(), result, finishedAt); failErr != nil {
 			rt.logger.Printf("record outcome failure update failed id=%s: %v", job.ID, failErr)
+			return
 		}
+		rt.emitAttemptFailure(job.ID, job.CurrentAttemptNumber, "record", updateErr.Error(), false)
 		return
 	}
+	if len(result.SeenParticipants) > 0 && rt.jobAudienceIncludesAttendees(job.ID) {
+		// #479: the recorder saw everyone who was ever in the call, including
+		// people the stop capture cannot see after the recorder left. Merge
+		// that list into the saved audience before the build and publish.
+		if mergeErr := rt.store.MergeJobRoomAudience(context.Background(), job.ID, result.SeenParticipants, finishedAt); mergeErr != nil {
+			rt.logger.Printf("seen participants merge failed id=%s: %v", job.ID, mergeErr)
+		}
+	}
+	rt.emitEvent(eventRecordingStopped, job.ID, job.CurrentAttemptNumber, map[string]any{"stopped_at": finishedAt, "stop_reason": strings.TrimSpace(result.StopReason)})
 	rt.removeSuccessfulCaptureDuplicate(job.ID, job.CurrentAttemptNumber)
 	// Tell spreed the recording stopped. Status only — the meeting itself
 	// goes to Nextcloud as the published .opus, never through Talk's
@@ -1393,7 +1620,9 @@ func (rt *Runtime) runRecordJob(job Job, req TriggerRequest) {
 		rt.logger.Printf("build queue update failed id=%s: %v", job.ID, err)
 		if updateErr := rt.store.MarkBuildFailed(context.Background(), job.ID, "", err.Error(), finishedAt); updateErr != nil {
 			rt.logger.Printf("build queue failure update failed id=%s: %v", job.ID, updateErr)
+			return
 		}
+		rt.emitAttemptFailure(job.ID, job.CurrentAttemptNumber, "build", err.Error(), false)
 		return
 	}
 	rt.logger.Printf("record succeeded id=%s attempt_run=%s canonical_run=%s build_queued_at=%s stop_reason=%s", job.ID, result.ArtifactRunPath, canonicalRunPath, finishedAt, strings.TrimSpace(result.StopReason))
@@ -1455,6 +1684,7 @@ func (rt *Runtime) prepareRecordJob(ctx context.Context, provider, requestBody s
 		CreatedAt:            now,
 		UpdatedAt:            now,
 		RecordQueuedAt:       &now,
+		AudienceMode:         normalizeSavedAudience(settings.ShareAudience),
 	}
 	if err := rt.store.InsertQueuedJob(ctx, job); err != nil {
 		rt.releaseRecordSlot()
@@ -1575,15 +1805,19 @@ func (s *Store) Close() error {
 }
 
 type Job struct {
-	MediaCleanup         *mediaCleanupStatus `json:"media_cleanup,omitempty"`
-	SourceExpired        bool                `json:"source_expired,omitempty"`
-	MeetingDeleted       bool                `json:"meeting_deleted,omitempty"`
-	ID                   string              `json:"id"`
-	Provider             string              `json:"provider"`
-	RequestJSON          string              `json:"request_json"`
-	Stage                string              `json:"stage"`
-	State                string              `json:"state"`
-	CurrentAttemptNumber int                 `json:"current_attempt_number"`
+	MediaCleanup   *mediaCleanupStatus `json:"media_cleanup,omitempty"`
+	SourceExpired  bool                `json:"source_expired,omitempty"`
+	MeetingDeleted bool                `json:"meeting_deleted,omitempty"`
+	// UnsharedCount is how many of the room's audience a published meeting
+	// could not be shared with (D-885), for the run list's flag. Who they are
+	// is in the job detail.
+	UnsharedCount        int    `json:"unshared_count,omitempty"`
+	ID                   string `json:"id"`
+	Provider             string `json:"provider"`
+	RequestJSON          string `json:"request_json"`
+	Stage                string `json:"stage"`
+	State                string `json:"state"`
+	CurrentAttemptNumber int    `json:"current_attempt_number"`
 	// CurrentTriggerKind is what the current attempt does (record, rerun,
 	// refine, summarize), so a reader can name its stages: a summarize's
 	// build stage writes a summary and transcribes nothing.
@@ -1654,6 +1888,16 @@ type Job struct {
 	// tier. An empty RoomAudience WITH a timestamp is a different state: the
 	// room really had no grantable members.
 	RoomAudienceAt *string `json:"-"`
+	// AudienceMode is the share audience chosen when this recording started:
+	// "room" (everyone in the Talk room), "attendees" (only people Talk
+	// reported in the call) or "moderators" (the room's owner and moderators).
+	// It is frozen here so a settings change while a
+	// recording is in progress cannot alter its captures, publication,
+	// re-share or label (#472 review).
+	AudienceMode string `json:"audience_mode,omitempty"`
+	// AudienceNotice is a run-level warning about the audience, e.g. attendee
+	// mode had no saved roster and only the starter received the recording.
+	AudienceNotice string `json:"audience_notice,omitempty"`
 }
 
 func (s *Store) InsertQueuedJob(ctx context.Context, job Job) error {
@@ -1667,8 +1911,8 @@ func (s *Store) InsertQueuedJob(ctx context.Context, job Job) error {
 INSERT INTO jobs (
   id, provider, request_json, stage, state,
   current_attempt_number, rerun_count,
-  created_at, updated_at, record_queued_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  created_at, updated_at, record_queued_at, audience_mode
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		job.ID,
 		job.Provider,
 		job.RequestJSON,
@@ -1679,6 +1923,7 @@ INSERT INTO jobs (
 		job.CreatedAt,
 		job.UpdatedAt,
 		stringOrNil(job.RecordQueuedAt),
+		nullableString(firstNonEmpty(job.AudienceMode, shareAudienceRoom)),
 	)
 	if err != nil {
 		return fmt.Errorf("insert job: %w", err)
@@ -1808,59 +2053,6 @@ WHERE job_id = ? AND attempt_number = ?`, nullableString(result.StopReason), int
 	return nil
 }
 
-func (s *Store) MarkRecordSucceededTerminal(ctx context.Context, id, canonicalRunPath, attemptRunPath string, result recordResult, finishedAt string) error {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("begin record success update: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	_, err = tx.ExecContext(ctx, `
-UPDATE jobs
-SET stage = ?, state = ?,
-    artifact_run_path = ?, artifact_meeting_path = NULL, artifact_site_path = NULL,
-    error = NULL,
-    stop_reason = ?, record_exit_code = ?, record_stop_detail = ?,
-    updated_at = ?, record_finished_at = ?, completed_at = ?,
-    build_queued_at = NULL, build_started_at = NULL, build_finished_at = NULL,
-    publish_queued_at = NULL, publish_started_at = NULL, publish_finished_at = NULL,
-    interrupted_at = NULL
-WHERE id = ?`,
-		"done", "succeeded",
-		canonicalRunPath,
-		nullableString(result.StopReason), intOrNil(result.ExitCode), nullableString(result.StopDetail),
-		finishedAt, finishedAt, finishedAt,
-		id)
-	if err != nil {
-		return fmt.Errorf("update record success: %w", err)
-	}
-	attemptNumber, err := currentAttemptNumberTx(ctx, tx, id)
-	if err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `
-UPDATE job_attempts
-SET stage = ?, state = ?,
-    artifact_run_path = ?,
-    error = NULL,
-    stop_reason = ?, record_exit_code = ?, record_stop_detail = ?,
-    updated_at = ?, record_finished_at = ?, completed_at = ?,
-    interrupted_at = NULL
-WHERE job_id = ? AND attempt_number = ?`,
-		"done", "succeeded",
-		attemptRunPath,
-		nullableString(result.StopReason), intOrNil(result.ExitCode), nullableString(result.StopDetail),
-		finishedAt, finishedAt, finishedAt,
-		id, attemptNumber); err != nil {
-		return fmt.Errorf("update attempt record success: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit record success update: %w", err)
-	}
-	s.emitStateChange(ctx, "job.updated", id, attemptNumber)
-	return nil
-}
-
 func (s *Store) MarkRecordFailed(ctx context.Context, id, errText string, result recordResult, finishedAt string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -1936,7 +2128,7 @@ SELECT id, provider, request_json, stage, state,
        publish_queued_at, publish_started_at, publish_finished_at,
        interrupted_at, completed_at,
        talk_binding, talk_stopped_at,
-       room_token, room_name, room_audience, room_audience_at,
+       room_token, room_name, room_audience, room_audience_at, audience_mode, audience_notice,
        COALESCE((SELECT trigger_kind FROM job_attempts a WHERE a.job_id = jobs.id AND a.attempt_number = jobs.current_attempt_number), '')
 FROM jobs
 ORDER BY created_at DESC, id DESC`)
@@ -1975,7 +2167,7 @@ SELECT id, provider, request_json, stage, state,
        publish_queued_at, publish_started_at, publish_finished_at,
        interrupted_at, completed_at,
        talk_binding, talk_stopped_at,
-       room_token, room_name, room_audience, room_audience_at,
+       room_token, room_name, room_audience, room_audience_at, audience_mode, audience_notice,
        COALESCE((SELECT trigger_kind FROM job_attempts a WHERE a.job_id = jobs.id AND a.attempt_number = jobs.current_attempt_number), '')
 FROM jobs
 WHERE id = ?`, id)
@@ -2024,6 +2216,8 @@ func scanJob(scanner rowScanner) (Job, error) {
 	var roomName sql.NullString
 	var roomAudience sql.NullString
 	var roomAudienceAt sql.NullString
+	var audienceMode sql.NullString
+	var audienceNotice sql.NullString
 
 	err := scanner.Scan(
 		&job.ID,
@@ -2068,6 +2262,8 @@ func scanJob(scanner rowScanner) (Job, error) {
 		&roomName,
 		&roomAudience,
 		&roomAudienceAt,
+		&audienceMode,
+		&audienceNotice,
 		&job.CurrentTriggerKind,
 	)
 	if err != nil {
@@ -2109,6 +2305,13 @@ func scanJob(scanner rowScanner) (Job, error) {
 	job.RoomName = nullableStringPtr(roomName)
 	job.RoomAudience = nullableStringPtr(roomAudience)
 	job.RoomAudienceAt = nullableStringPtr(roomAudienceAt)
+	job.AudienceMode = strings.TrimSpace(audienceMode.String)
+	if job.AudienceMode == "" {
+		job.AudienceMode = shareAudienceRoom
+	}
+	if audienceNotice.Valid {
+		job.AudienceNotice = audienceNotice.String
+	}
 	return job, nil
 }
 
@@ -2129,6 +2332,10 @@ func nullableIntPtr(v sql.NullInt64) *int {
 }
 
 func (rt *Runtime) jobDetailHandler(w http.ResponseWriter, r *http.Request) {
+	if id, attempt, stage, ok := parseAttemptLogPath(r.URL.Path); ok {
+		rt.handleAttemptLog(w, r, id, attempt, stage)
+		return
+	}
 	id, action, ok := parseJobPath(r.URL.Path)
 	if !ok {
 		http.NotFound(w, r)
@@ -2156,6 +2363,14 @@ func (rt *Runtime) jobDetailHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		rt.handleRerunJob(w, r, id)
+		return
+	}
+	if action == "reshare" {
+		if r.Method != http.MethodPost {
+			writeMethodNotAllowed(w, http.MethodPost)
+			return
+		}
+		rt.handleReshareJob(w, r, id)
 		return
 	}
 	if action == "summary" {
@@ -2194,23 +2409,24 @@ func (rt *Runtime) jobDetailHandler(w http.ResponseWriter, r *http.Request) {
 	rt.projectJobRoomNames(r.Context(), projectedJobs)
 	job = projectedJobs[0]
 	job.MeetingDeleted = rt.store.meetingDeleted(r.Context(), job.ID)
+	sharing := rt.jobSharing(r.Context(), &job)
 	availability := rt.artifactAvailability(job)
 	rt.fillPublishedStepOutcomes(id, availability.PublishedAttempt, attempts)
-	writeJSON(w, http.StatusOK, jobDetailResponse{Job: job, Attempts: attempts, Availability: availability, RecordingFileID: rt.recordingFileID(r.Context(), id)})
+	writeJSON(w, http.StatusOK, jobDetailResponse{Job: job, Attempts: attempts, Availability: availability, RecordingFileID: rt.recordingFileID(r.Context(), id), Sharing: sharing})
 }
 
 // fillPublishedStepOutcomes reads the outcomes of a published attempt built
 // before they were recorded from the bundle it published, so a meeting from
-// before D-854 still says it has no transcript or no summary. Nothing is
-// stored: the bundle stays the source, and a read that fails leaves the
-// attempt as it was.
+// before D-854 still says it has no transcript or no summary, and one from
+// before D-816 still names the models that made it. Nothing is stored: the
+// bundle stays the source, and a read that fails leaves the attempt as it was.
 func (rt *Runtime) fillPublishedStepOutcomes(jobID string, published int, attempts []JobAttempt) {
 	if published <= 0 {
 		return
 	}
 	for i := range attempts {
 		a := &attempts[i]
-		if a.AttemptNumber != published || a.TranscriptionStatus != "" || a.SummaryStatus != "" {
+		if a.AttemptNumber != published || !missingStepOutcomes(*a) {
 			continue
 		}
 		outcomes, err := readBundleStepOutcomes(canonicalMeetingPath(rt.cfg.WorkRoot, jobID))
@@ -2220,10 +2436,29 @@ func (rt *Runtime) fillPublishedStepOutcomes(jobID string, published int, attemp
 			}
 			return
 		}
-		a.TranscriptionStatus, a.TranscriptionReason = outcomes.TranscriptionStatus, outcomes.TranscriptionReason
-		a.SummaryStatus, a.SummaryReason = outcomes.SummaryStatus, outcomes.SummaryReason
+		if a.TranscriptionStatus == "" && a.SummaryStatus == "" {
+			a.TranscriptionStatus, a.TranscriptionReason = outcomes.TranscriptionStatus, outcomes.TranscriptionReason
+			a.SummaryStatus, a.SummaryReason = outcomes.SummaryStatus, outcomes.SummaryReason
+		}
+		if a.TranscriptionModel == "" {
+			a.TranscriptionModel, a.TranscriptionRevision = outcomes.TranscriptionModel, outcomes.TranscriptionRevision
+			a.TranscriptionDevice = outcomes.TranscriptionDevice
+		}
+		if a.SummaryModel == "" {
+			a.SummaryModel = outcomes.SummaryModel
+		}
 		return
 	}
+}
+
+// missingStepOutcomes says an attempt was built before its outcomes, or the
+// models of the steps that ran, were recorded on it.
+func missingStepOutcomes(a JobAttempt) bool {
+	if a.TranscriptionStatus == "" && a.SummaryStatus == "" {
+		return true
+	}
+	return (a.TranscriptionStatus == "completed" && a.TranscriptionModel == "") ||
+		(a.SummaryStatus == "completed" && a.SummaryModel == "")
 }
 
 // recordingFileID looks up the delivered recording of job id by the name the
@@ -2286,6 +2521,14 @@ func writeMethodNotAllowed(w http.ResponseWriter, allow string) {
 
 func writeJSONError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// writeCodedJSONError is writeJSONError for a refusal a reader sees as a
+// sentence: error stays the English, and error_code lets the app word it in
+// the reader's language (D-921). Every code is in
+// cassini-app/src/operator/doctorCatalog.json (doctor_catalog_test.go).
+func writeCodedJSONError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, map[string]string{"error": message, "error_code": code})
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

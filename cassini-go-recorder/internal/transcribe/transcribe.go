@@ -4,15 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"gocassini/internal/insight"
 	"gocassini/internal/modelstore"
 	"gocassini/internal/portable"
 	"io"
 	"io/fs"
 	"os"
+	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // BuildConfig holds runtime options for the transcription pipeline.
@@ -62,7 +65,7 @@ type BuildConfig struct {
 }
 
 var (
-	buildMeetingSummaryFn = BuildMeetingSummary
+	buildMeetingSummaryFn = buildMeetingSummaryWith
 	// ensureModelFn / ensureVADFn / buildSpeakerEnvelopesFn are seams so the
 	// pipeline can be exercised end-to-end with a registered fake backend and
 	// no multi-hundred-MB model download.
@@ -82,7 +85,7 @@ var (
 func BuildMeetingArtifact(ctx context.Context, mkvPath, outputDir string, cfg BuildConfig, stdout io.Writer) error {
 	// --- 1. Probe MKV ---
 	fmt.Fprintln(stdout, "  probing audio streams...")
-	streams, srcDurationMS, recordedAtLocal, err := probeMKV(mkvPath)
+	streams, srcDurationMS, recordedAtUTC, err := probeMKV(mkvPath)
 	if err != nil {
 		return fmt.Errorf("probe MKV: %w", err)
 	}
@@ -126,13 +129,13 @@ func BuildMeetingArtifact(ctx context.Context, mkvPath, outputDir string, cfg Bu
 		if reason == "transcription_failed" || reason == "insufficient_resources" {
 			status = "failed"
 		}
-		return writeUntranscribed(outputDir, mkvPath, recordedAtLocal, streams, srcDurationMS, audioDurationMS, sha256hex, enc, status, reason)
+		return writeUntranscribed(outputDir, mkvPath, recordedAtUTC, streams, srcDurationMS, audioDurationMS, sha256hex, enc, status, reason)
 	}
 	// A checkpoint lets the operator salvage audio after a native process crash.
 	if err := os.WriteFile(filepath.Join(outputDir, ".transcription-started"), []byte("1"), 0600); err != nil {
 		return err
 	}
-	err = transcribePrepared(ctx, mkvPath, outputDir, webmPath, recordedAtLocal, streams, srcDurationMS, audioDurationMS, sha256hex, enc, cfg, stdout)
+	err = transcribePrepared(ctx, mkvPath, outputDir, webmPath, recordedAtUTC, streams, srcDurationMS, audioDurationMS, sha256hex, enc, cfg, stdout)
 	if err == nil {
 		return nil
 	}
@@ -144,12 +147,12 @@ func BuildMeetingArtifact(ctx context.Context, mkvPath, outputDir string, cfg Bu
 		status, reason = "skipped", "model_unavailable"
 	}
 	fmt.Fprintf(stdout, "  transcription %s: %v; preserving audio\n", status, err)
-	return writeUntranscribed(outputDir, mkvPath, recordedAtLocal, streams, srcDurationMS, audioDurationMS, sha256hex, enc, status, reason)
+	return writeUntranscribed(outputDir, mkvPath, recordedAtUTC, streams, srcDurationMS, audioDurationMS, sha256hex, enc, status, reason)
 }
 
 var errModelUnavailable = errors.New("model unavailable")
 
-func writeUntranscribed(outputDir, mkvPath, recordedAtLocal string, streams []AudioStream, srcDurationMS, audioDurationMS int64, hash string, enc AudioEncode, status, reason string) error {
+func writeUntranscribed(outputDir, mkvPath, recordedAtUTC string, streams []AudioStream, srcDurationMS, audioDurationMS int64, hash string, enc AudioEncode, status, reason string) error {
 	for _, name := range []string{"captions.vtt", "summary.md"} {
 		_ = os.Remove(filepath.Join(outputDir, name))
 	}
@@ -165,8 +168,8 @@ func writeUntranscribed(outputDir, mkvPath, recordedAtLocal string, streams []Au
 		return err
 	}
 	return WriteManifest(filepath.Join(outputDir, "manifest.json"), ManifestInput{
-		RecordedAtLocal: recordedAtLocal,
-		SrcBasename:     filepath.Base(mkvPath), SrcDurationMS: srcDurationMS, DigestDurationMS: audioDurationMS, Streams: streams,
+		RecordedAtUTC: recordedAtUTC,
+		SrcBasename:   filepath.Base(mkvPath), SrcDurationMS: srcDurationMS, DigestDurationMS: audioDurationMS, Streams: streams,
 		AudioEncode: &enc,
 		// No words, so nothing for the summary step to read; saying so keeps a
 		// failed transcription from reading as a failed or switched-off summary.
@@ -177,7 +180,7 @@ func writeUntranscribed(outputDir, mkvPath, recordedAtLocal string, streams []Au
 	})
 }
 
-func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recordedAtLocal string, streams []AudioStream, srcDurationMS, audioDurationMS int64, sha256hex string, enc AudioEncode, cfg BuildConfig, stdout io.Writer) error {
+func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recordedAtUTC string, streams []AudioStream, srcDurationMS, audioDurationMS int64, sha256hex string, enc AudioEncode, cfg BuildConfig, stdout io.Writer) error {
 	// Resolve the STT execution policy for this host: an explicit device/model
 	// always wins; otherwise derive both from the quality tier and detected
 	// hardware (a GPU box runs fp32, a CPU box int8). CUDA uses one host thread
@@ -211,7 +214,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		backend,
 		cfg.Device, cfg.ModelID, cfg.NumThreads, NormalizeQuality(string(cfg.Quality)))
 	if cfg.CacheDir == "" {
-		cfg.CacheDir = defaultCacheDir()
+		cfg.CacheDir = DefaultCacheDir()
 	}
 
 	unlock, err := lockModelRuntime(ctx, cfg.CacheDir)
@@ -372,7 +375,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		fmt.Fprintf(stdout, "  excluding %d low-confidence words from the summary input\n", removed)
 		summaryInput = filtered
 	}
-	summaryStatus, err := writeSummaryArtifact(outputDir, streams, summaryInput, cfg, stdout)
+	summaryStatus, summaryTemplate, err := writeSummaryArtifact(outputDir, streams, summaryInput, cfg, stdout)
 	if err != nil {
 		return err
 	}
@@ -386,7 +389,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 			MeetingSummary: &summaryStatus,
 		},
 		SrcBasename:      srcBasename,
-		RecordedAtLocal:  recordedAtLocal,
+		RecordedAtUTC:    recordedAtUTC,
 		SrcDurationMS:    srcDurationMS,
 		DigestDurationMS: audioDurationMS,
 		AudioEncode:      &enc,
@@ -398,6 +401,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		Hints:            hintsProv,
 		SummaryModel:     cfg.SummaryLLM.Model,
 		HasSummary:       summaryStatus.Status == portable.SummaryCompleted,
+		SummaryTemplate:  SummaryTemplateRecordOf(summaryTemplate),
 		Additional:       additionalTranscripts,
 		Attribution:      attrProv,
 		WordTimings:      wordEnds.provenance(),
@@ -1028,40 +1032,68 @@ func defaultDevice() string {
 // writeSummaryArtifact runs the summary step and says what it did, so the
 // manifest can tell a summary that was switched off from one that failed: both
 // leave no summary.md behind. A failed model call is still not a build error.
-func writeSummaryArtifact(outputDir string, streams []AudioStream, segments []Segment, cfg BuildConfig, stdout io.Writer) (portable.SummaryStatus, error) {
+func writeSummaryArtifact(outputDir string, streams []AudioStream, segments []Segment, cfg BuildConfig, stdout io.Writer) (portable.SummaryStatus, insight.WorkflowRef, error) {
 	switch {
 	case cfg.SummaryLLM.Disabled:
-		return portable.SummaryStatus{Status: portable.SummarySkipped, Reason: portable.SummaryReasonDisabled}, nil
+		return portable.SummaryStatus{Status: portable.SummarySkipped, Reason: portable.SummaryReasonDisabled}, insight.WorkflowRef{}, nil
 	case !cfg.SummaryLLM.IsConfigured():
-		return portable.SummaryStatus{Status: portable.SummarySkipped, Reason: portable.SummaryReasonNotConfigured}, nil
+		return portable.SummaryStatus{Status: portable.SummarySkipped, Reason: portable.SummaryReasonNotConfigured}, insight.WorkflowRef{}, nil
 	case len(segments) == 0:
-		return portable.SummaryStatus{Status: portable.SummarySkipped, Reason: portable.SummaryReasonNoTranscript}, nil
+		return portable.SummaryStatus{Status: portable.SummarySkipped, Reason: portable.SummaryReasonNoTranscript}, insight.WorkflowRef{}, nil
 	}
 
 	fmt.Fprintln(stdout, "  generating meeting summary...")
-	body, err := buildMeetingSummaryFn(cfg.SummaryLLM, streams, segments)
+	// A configured template that cannot run is not a reason to go without a
+	// summary: the built-in writes it, this log says why, and the step's
+	// reason tells the Operator it happened.
+	workflow, fallback := resolveSummaryWorkflow()
+	if fallback != "" {
+		fmt.Fprintf(stdout, "  warn: %s\n", fallback)
+	}
+	started := time.Now()
+	body, err := buildMeetingSummaryFn(cfg.SummaryLLM, workflow, streams, segments)
+	finished := time.Now()
 	if err != nil {
 		fmt.Fprintf(stdout, "  warn: summary generation failed: %v — skipping summary\n", err)
-		return portable.SummaryStatus{Status: portable.SummaryFailed, Reason: portable.SummaryReasonLLMFailed}, nil
+		return portable.SummaryStatus{Status: portable.SummaryFailed, Reason: portable.SummaryReasonLLMFailed}.Timed(started, finished), insight.WorkflowRef{}, nil
 	}
 
 	summaryPath := filepath.Join(outputDir, "summary.md")
 	if err := os.WriteFile(summaryPath, []byte(body), 0o644); err != nil {
-		return portable.SummaryStatus{}, fmt.Errorf("write summary: %w", err)
+		return portable.SummaryStatus{}, insight.WorkflowRef{}, fmt.Errorf("write summary: %w", err)
 	}
-	return portable.SummaryStatus{Status: portable.SummaryCompleted, Model: cfg.SummaryLLM.Model}, nil
+	status := portable.SummaryStatus{Status: portable.SummaryCompleted, Model: cfg.SummaryLLM.Model}.Timed(started, finished)
+	if fallback != "" {
+		status.Reason = portable.SummaryReasonTemplateFallback
+	}
+	return status, workflow.Ref(), nil
 }
 
-// defaultCacheDir returns the default cache directory for models.
-func defaultCacheDir() string {
-	if v := os.Getenv("CASSINI_CACHE_ROOT"); v != "" {
-		return v
+// imageDefaultCacheRoot is the CASSINI_CACHE_ROOT the operator images bake.
+// It names a directory in the image layer, not on the AppAPI volume.
+const imageDefaultCacheRoot = "/var/lib/cassini-operator/models"
+
+// DefaultCacheDir is the model root a CLI command uses when it is given none.
+// Under an AppAPI deploy (APP_PERSISTENT_STORAGE set) with CASSINI_CACHE_ROOT
+// unset or still at the image default, it is the operator's own root on the
+// volume, so a `docker exec … cassini models …` reads and writes what the
+// operator uses. Otherwise CASSINI_CACHE_ROOT, then ~/.cache/cassini. The
+// operator always hands its children an explicit root.
+func DefaultCacheDir() string {
+	env := strings.TrimSpace(os.Getenv("CASSINI_CACHE_ROOT"))
+	if persist := strings.TrimSpace(os.Getenv("APP_PERSISTENT_STORAGE")); persist != "" && (env == "" || env == imageDefaultCacheRoot) {
+		return filepath.Join(persist, "operator", "models")
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return filepath.Join(".", ".cache", "cassini")
+	if env != "" {
+		return env
 	}
-	return filepath.Join(home, ".cache", "cassini")
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		return filepath.Join(home, ".cache", "cassini")
+	}
+	if u, err := user.Current(); err == nil && u.HomeDir != "" {
+		return filepath.Join(u.HomeDir, ".cache", "cassini")
+	}
+	return filepath.Join(".", ".cache", "cassini")
 }
 
 func envBool(name string) bool {

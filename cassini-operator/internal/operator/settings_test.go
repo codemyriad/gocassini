@@ -1,7 +1,6 @@
 package operator
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -162,7 +161,7 @@ func TestNormalizeTranscriptionTermsEnforcesBounds(t *testing.T) {
 	}
 }
 
-func TestLoadOrInitSettingsFirstStartWritesAutoDefault(t *testing.T) {
+func TestLoadOrInitSettingsMissingFileGivesAutoDefaultWithoutWriting(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 
 	s, err := LoadOrInitSettings(path)
@@ -184,13 +183,17 @@ func TestLoadOrInitSettingsFirstStartWritesAutoDefault(t *testing.T) {
 		t.Fatalf("Cores = %d, want >= 1", s.Cores)
 	}
 
-	// File exists and round-trips.
-	loaded, err := LoadOrInitSettings(path)
+	// settings.json is created by the first save, not by a load, so its
+	// absence stays visible across restarts.
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("loading created settings.json: %v", err)
+	}
+	again, err := LoadOrInitSettings(path)
 	if err != nil {
 		t.Fatalf("second LoadOrInitSettings() error = %v", err)
 	}
-	if loaded.Source != s.Source || loaded.Quality != s.Quality || loaded.HardwareFingerprint != s.HardwareFingerprint {
-		t.Fatalf("round-trip mismatch: %#v vs %#v", loaded, s)
+	if again.Source != s.Source || again.Quality != s.Quality || again.HardwareFingerprint != s.HardwareFingerprint {
+		t.Fatalf("defaults differ between loads: %#v vs %#v", again, s)
 	}
 }
 
@@ -500,44 +503,6 @@ func TestGetSettingsReturnsEffectiveView(t *testing.T) {
 	}
 }
 
-func TestGetSettingsLogsPersistedPolicyMigration(t *testing.T) {
-	rt, cleanup := newTestRuntime(t)
-	defer cleanup()
-
-	legacy := STTSettings{
-		Quality:            sttQualityBest,
-		DeviceOverride:     "tpu",
-		TranscriptionTerms: []string{"Gocassini"},
-		Source:             sttSourceUser,
-	}
-	raw, err := json.Marshal(legacy)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(rt.settingsPath, raw, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var logs bytes.Buffer
-	rt.logger = log.New(&logs, "operator: ", 0)
-
-	req := httptest.NewRequest(http.MethodGet, "/settings", nil)
-	rec := httptest.NewRecorder()
-	rt.settingsHandler(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /settings = %d, want 200 body=%s", rec.Code, rec.Body.String())
-	}
-	for _, bit := range []string{
-		"operator: stt_settings migrated",
-		`unsupported device_override="tpu"`,
-		"the policy now auto-selects the device",
-	} {
-		if !strings.Contains(logs.String(), bit) {
-			t.Errorf("migration log %q does not contain %q", logs.String(), bit)
-		}
-	}
-}
-
 func TestLoadPreservesStoredCPUOverrideWithoutMigrating(t *testing.T) {
 	// A pinned CPU device is a supported policy, not a legacy value to heal:
 	// clearing it (as the GPU-only loader did) silently changed what the
@@ -749,6 +714,63 @@ func TestPutSettingsAcceptsSearchAliases(t *testing.T) {
 	}
 }
 
+// TestPutSettingsAcceptsShareAudience covers the named audience choice through
+// the same route the admin panel uses: it persists, reports back, and an
+// unrelated update does not silently reset it.
+func TestPutSettingsAcceptsShareAudience(t *testing.T) {
+	rt := newSettingsTestRuntime(t)
+
+	rec := httptest.NewRecorder()
+	rt.handlePutSettings(rec, httptest.NewRequest(http.MethodPut, "/settings",
+		strings.NewReader(`{"quality":"balanced","share_audience":"attendees"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("code = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
+	}
+
+	saved, err := LoadOrInitSettings(rt.settingsPath)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if saved.ShareAudience != shareAudienceAttendees {
+		t.Fatalf("share_audience = %q, want attendees", saved.ShareAudience)
+	}
+
+	// An omitted field preserves the choice, the same rule as the other
+	// options; a client too old to know the field must not switch it off.
+	rec = httptest.NewRecorder()
+	rt.handlePutSettings(rec, httptest.NewRequest(http.MethodPut, "/settings",
+		strings.NewReader(`{"quality":"fast"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("unrelated update code = %d, want 200", rec.Code)
+	}
+	saved, err = LoadOrInitSettings(rt.settingsPath)
+	if err != nil {
+		t.Fatalf("load after unrelated update: %v", err)
+	}
+	if saved.ShareAudience != shareAudienceAttendees {
+		t.Fatal("an update that omitted share_audience reset it")
+	}
+
+	// And it can be switched back to the default.
+	rec = httptest.NewRecorder()
+	rt.handlePutSettings(rec, httptest.NewRequest(http.MethodPut, "/settings",
+		strings.NewReader(`{"share_audience":"room"}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("switch-room code = %d, want 200", rec.Code)
+	}
+	if rt.currentSettings().ShareAudience != shareAudienceRoom {
+		t.Fatalf("share_audience = %q, want room", rt.currentSettings().ShareAudience)
+	}
+
+	// An unknown named audience is refused, rather than silently coerced.
+	rec = httptest.NewRecorder()
+	rt.handlePutSettings(rec, httptest.NewRequest(http.MethodPut, "/settings",
+		strings.NewReader(`{"share_audience":"everyone"}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid audience code = %d, want 400", rec.Code)
+	}
+}
+
 // A client that does not know about aliases must not erase them by omitting
 // the field.
 func TestPutSettingsWithoutAliasesKeepsThem(t *testing.T) {
@@ -801,7 +823,7 @@ func TestPutSettingsRejectsUnboundedAliases(t *testing.T) {
 func TestPutSettingsChecksTheModelOnlyWhenTheSelectionChanges(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = fakeModelCassini(t, `[{"id":"parakeet-ultra-0.6b-int8","revision":"r1","installed":true,"ready":false,"device":"cpu"}]`)
+	rt.cfg.CassiniBin = fakeModelCassini(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":true,"ready":false,"device":"cpu"}]`)
 	rt.cfg.ModelCacheRoot = t.TempDir()
 	rt.setSettings(STTSettings{
 		TranscriptionEnabled: true, ActiveModel: modelParakeetUltraInt8, ActiveRevision: "r1",
@@ -863,20 +885,29 @@ func TestMeetingFormatSettingsPersistAndValidate(t *testing.T) {
 	}
 }
 
+func TestSavedAudienceFailsClosed(t *testing.T) {
+	if got := normalizeSavedAudience(""); got != shareAudienceRoom {
+		t.Fatalf("empty saved mode = %q, want room", got)
+	}
+	if got := normalizeSavedAudience("a-mode-from-the-future"); got != shareAudienceAttendees {
+		t.Fatalf("unrecognised saved mode = %q, want attendees (narrower)", got)
+	}
+}
+
 func TestMeetingFormatSurvivesHardwareRefresh(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
-	if err := Save(path, STTSettings{Source: "auto", Quality: "balanced", HardwareFingerprint: "old-host", MeetingFormat: "json"}); err != nil {
+	if err := Save(path, STTSettings{Source: "auto", Quality: "balanced", HardwareFingerprint: "old-host", MeetingFormat: "json", ShareAudience: "attendees"}); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err := LoadOrInitSettings(path)
-	if err != nil || loaded.MeetingFormat != "json" {
-		t.Fatalf("hardware refresh changed publication: %+v %v", loaded, err)
+	if err != nil || loaded.MeetingFormat != "json" || loaded.ShareAudience != shareAudienceAttendees {
+		t.Fatalf("hardware refresh changed publication or audience: %+v %v", loaded, err)
 	}
 	if err := os.WriteFile(path, []byte(`{"quality":"balanced","source":"user"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	loaded, err = LoadOrInitSettings(path)
-	if err != nil || loaded.MeetingFormat != "opus" {
+	if err != nil || loaded.MeetingFormat != "opus" || loaded.ShareAudience != shareAudienceRoom {
 		t.Fatalf("legacy settings: %+v %v", loaded, err)
 	}
 }

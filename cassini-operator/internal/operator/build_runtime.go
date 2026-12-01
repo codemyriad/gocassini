@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -56,7 +57,11 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 	// MaxBuildWorkers controls queue consumers, not simultaneous GPU inference.
 	// Hold one process-wide admission lock across claim, resource checks, and the
 	// complete build so two workers cannot both observe the same RAM/VRAM as free.
+	// Counted while it waits, so an uploaded recording's build lets it go
+	// first (#505): a dequeued task is no longer in buildQueue.
+	rt.recordingBuildsWaiting.Add(1)
 	rt.buildExecutionMu.Lock()
+	rt.recordingBuildsWaiting.Add(-1)
 	defer rt.buildExecutionMu.Unlock()
 	if rt.ctx.Err() != nil {
 		return
@@ -90,7 +95,11 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 		// group has exited before buildJobFn returns.
 		if cleanErr := os.RemoveAll(attemptMeetingPath(rt.cfg.WorkRoot, task.JobID, task.AttemptNumber)); cleanErr != nil {
 			rt.logger.Printf("build priority cleanup failed id=%s: %v", task.JobID, cleanErr)
-			_ = rt.store.MarkBuildFailed(context.Background(), task.JobID, "", cleanErr.Error(), finishedAt)
+			if updateErr := rt.store.MarkBuildFailed(context.Background(), task.JobID, "", cleanErr.Error(), finishedAt); updateErr != nil {
+				rt.logger.Printf("build priority cleanup failure update failed id=%s: %v", task.JobID, updateErr)
+				return
+			}
+			rt.emitAttemptFailure(task.JobID, task.AttemptNumber, "build", cleanErr.Error(), false)
 			return
 		}
 		retry := time.Now().UTC()
@@ -132,7 +141,9 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 				if deletesSourceMedia(job) {
 					if err := rt.store.MarkBuildFailed(context.Background(), task.JobID, builtMeetingPath, unavailable.Error(), finishedAt); err != nil {
 						rt.logger.Printf("terminal build failure: %v", err)
+						return
 					}
+					rt.emitAttemptFailure(task.JobID, task.AttemptNumber, "build", unavailable.Error(), false)
 					return
 				}
 				blocked, blockErr := rt.store.MarkBuildBlocked(
@@ -176,7 +187,9 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 		rt.logger.Printf("build failed id=%s attempt=%d worker=%d: %s", task.JobID, task.AttemptNumber, workerIndex, detail)
 		if updateErr := rt.store.MarkBuildFailed(context.Background(), task.JobID, builtMeetingPath, detail, finishedAt); updateErr != nil {
 			rt.logger.Printf("build fail update failed id=%s attempt=%d worker=%d: %v", task.JobID, task.AttemptNumber, workerIndex, updateErr)
+			return
 		}
+		rt.emitAttemptFailure(task.JobID, task.AttemptNumber, "build", detail, false)
 		return
 	}
 	// Stamp the Talk room into the ATTEMPT bundle, before it is promoted. The
@@ -202,10 +215,14 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 	// What the transcription and summary steps did, onto the attempt, so the
 	// run can say it published without either (D-854, D-814). Best-effort and
 	// logged: a missing record costs the Operator a chip, never the meeting.
+	var summaryOutcomes *stepOutcomes
 	if outcomes, err := readBundleStepOutcomes(builtMeetingPath); err != nil {
 		rt.logger.Printf("step outcomes unreadable id=%s attempt=%d meeting=%s: %v", task.JobID, task.AttemptNumber, builtMeetingPath, err)
-	} else if err := rt.store.RecordAttemptStepOutcomes(context.Background(), task.JobID, task.AttemptNumber, outcomes); err != nil {
-		rt.logger.Printf("step outcomes update failed id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, err)
+	} else {
+		if err := rt.store.RecordAttemptStepOutcomes(context.Background(), task.JobID, task.AttemptNumber, outcomes); err != nil {
+			rt.logger.Printf("step outcomes update failed id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, err)
+		}
+		summaryOutcomes = &outcomes
 	}
 	// Current output denotes the last successful publication, never a build.
 	canonicalMeetingPath := builtMeetingPath
@@ -220,10 +237,64 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 		rt.logger.Printf("seal queue update failed id=%s attempt=%d worker=%d: %v", task.JobID, task.AttemptNumber, workerIndex, err)
 		if updateErr := rt.store.MarkSealFailed(context.Background(), task.JobID, "", err.Error(), finishedAt); updateErr != nil {
 			rt.logger.Printf("seal queue failure update failed id=%s attempt=%d worker=%d: %v", task.JobID, task.AttemptNumber, workerIndex, updateErr)
+			return
 		}
+		rt.emitAttemptFailure(task.JobID, task.AttemptNumber, "seal", err.Error(), false)
 		return
 	}
+	// After the hand-off, so the event describes a meeting that is on its way
+	// to publication.
+	if summaryOutcomes != nil {
+		rt.emitSummaryOutcomes(task, builtMeetingPath, *summaryOutcomes)
+	}
 	rt.logger.Printf("build succeeded id=%s attempt=%d worker=%d attempt_meeting=%s canonical_meeting=%s seal_queued_at=%s", task.JobID, task.AttemptNumber, workerIndex, builtMeetingPath, canonicalMeetingPath, finishedAt)
+}
+
+// emitSummaryOutcomes emits the catalog event that matches the summary step of
+// a build that succeeded, from the bundle's step outcomes: a normal build's
+// summary is written inside `cassini build`, a summarize attempt's by
+// `cassini meetings summarize`, and both leave the same record. A speaker-edit
+// attempt works on a copy of the published meeting, whose summary it rewrites
+// only when asked; the copy's record of an earlier attempt's summary is not a
+// new one.
+func (rt *Runtime) emitSummaryOutcomes(task buildTask, meetingPath string, outcomes stepOutcomes) {
+	// Nothing below is read unless a receiver is going to be told.
+	if !rt.eventEnabled(eventSummaryCompleted, eventSummaryFailed) {
+		return
+	}
+	status, model := outcomes.SummaryStatus, outcomes.SummaryModel
+	attempt, err := rt.store.GetJobAttempt(context.Background(), task.JobID, task.AttemptNumber)
+	if err != nil {
+		// Without the attempt there is no telling a speaker edit from a
+		// build, and a speaker edit's bundle describes an earlier summary.
+		rt.logger.Printf("summary event skipped id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, err)
+		return
+	}
+	if attempt.TriggerKind == triggerKindRefine {
+		// A speaker-edit attempt works on a copy of the published meeting, so
+		// the bundle's summary step is an earlier attempt's: its status, model
+		// and reason say nothing about this one. What this attempt did is
+		// what its replay reported. A rewrite that ran left its finish time
+		// and wrote summary.md; one that kept the summary left nothing.
+		if attempt.SummaryFinishedAt == "" {
+			return
+		}
+		status, model = "completed", ""
+	}
+	switch status {
+	case "completed":
+		markdown := ""
+		if raw, err := os.ReadFile(filepath.Join(meetingPath, "summary.md")); err == nil {
+			markdown = string(raw)
+		}
+		data := map[string]any{"summary_markdown": markdown}
+		if model != "" {
+			data["summary_model"] = model
+		}
+		rt.emitEvent(eventSummaryCompleted, task.JobID, task.AttemptNumber, data)
+	case "failed":
+		rt.emitEvent(eventSummaryFailed, task.JobID, task.AttemptNumber, map[string]any{"phase": "summary", "error": outcomes.SummaryReason})
+	}
 }
 
 func exponentialBuildRetryDelay(base time.Duration, deferralCount int) time.Duration {
@@ -369,7 +440,7 @@ func (rt *Runtime) admitTranscription(ctx context.Context, settings STTSettings,
 	// detail are what the transcript records; detail is a fixed sentence,
 	// never cause's text, which can carry a command's output.
 	standIn := func(cause error, reason, detail string) (string, STTSettings, error) {
-		retired, ok, waitErr := rt.admitStandIn(ctx, inventory, selected, device, limits, retiredPin)
+		retired, ok, waitErr := rt.admitStandIn(ctx, inventory, selected, device, limits)
 		if !ok {
 			// The selected model may have become ready since the inventory was
 			// read: a `cassini models import` or `install` run outside the
@@ -479,15 +550,15 @@ func (rt *Runtime) notInstalledReason(ctx context.Context, m modelInfo, device s
 
 // admitStandIn returns the retired model that stands in for selected on
 // device while selected is not ready: one selected Replaces whose files are
-// still installed (`models list` marks it replaced_by selected), preferring
-// the job's own retired pin. The CUDA path runs only an fp32 one. A stand-in
+// still installed (`models list` marks it replaced_by selected), in
+// selected.Replaces order. The CUDA path runs only an fp32 one. A stand-in
 // that has not passed its runtime check on this runtime is checked here,
 // first, as the selected model would be; one that fails is not tried again
 // until a restart. A check that has to wait for memory returns that error, so
 // the build can wait for it too. Nothing here ever downloads a retired model:
 // there is only what an upgraded install still has.
-func (rt *Runtime) admitStandIn(ctx context.Context, inventory []modelInfo, selected modelInfo, device string, limits resourceLimits, retiredPin string) (standIn modelInfo, ok bool, waitErr error) {
-	for _, m := range rt.standInCandidates(inventory, selected, device, retiredPin) {
+func (rt *Runtime) admitStandIn(ctx context.Context, inventory []modelInfo, selected modelInfo, device string, limits resourceLimits) (standIn modelInfo, ok bool, waitErr error) {
+	for _, m := range rt.standInCandidates(inventory, selected, device) {
 		if m.Ready {
 			return m, true, nil
 		}
@@ -517,9 +588,9 @@ func (rt *Runtime) admitStandIn(ctx context.Context, inventory []modelInfo, sele
 }
 
 // standInCandidates lists the installed retired models that may stand in for
-// selected on device, retiredPin first, leaving out any whose runtime check
-// failed since the start.
-func (rt *Runtime) standInCandidates(inventory []modelInfo, selected modelInfo, device, retiredPin string) []modelInfo {
+// selected on device, in selected.Replaces order, leaving out any whose
+// runtime check failed since the start.
+func (rt *Runtime) standInCandidates(inventory []modelInfo, selected modelInfo, device string) []modelInfo {
 	rt.standInMu.Lock()
 	defer rt.standInMu.Unlock()
 	var candidates []modelInfo
@@ -528,12 +599,11 @@ func (rt *Runtime) standInCandidates(inventory []modelInfo, selected modelInfo, 
 			(isCUDA(device) && !modelSupportsCUDA(m.ID)) || rt.standInCheckFailed[standInKey(m, device)] {
 			continue
 		}
-		if m.ID == retiredPin {
-			candidates = append([]modelInfo{m}, candidates...)
-		} else {
-			candidates = append(candidates, m)
-		}
+		candidates = append(candidates, m)
 	}
+	slices.SortFunc(candidates, func(a, b modelInfo) int {
+		return cmp.Compare(slices.Index(selected.Replaces, a.ID), slices.Index(selected.Replaces, b.ID))
+	})
 	return candidates
 }
 

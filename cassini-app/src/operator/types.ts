@@ -1,3 +1,7 @@
+/** Who receives a recording: the whole Talk room, the people who were in the
+ *  call, or the room's owner and moderators. */
+export type ShareAudience = "room" | "attendees" | "moderators";
+
 export interface MediaCleanupStatus {
   status: "waiting" | "pending" | "error" | "completed";
   last_error?: string;
@@ -10,6 +14,9 @@ export interface Job {
 	source_expired?: boolean;
 	/** True when a user deleted the published meeting (D-861). */
 	meeting_deleted?: boolean;
+	/** How many of the room's audience a published meeting could not be shared
+	 * with (D-885). Who they are is in the job detail's `sharing`. */
+	unshared_count?: number;
   id: string;
   provider: string;
   request_json: string;
@@ -53,6 +60,10 @@ export interface Job {
    * for any job recorded before the operator promoted the room to a column. */
   room_name: string | null;
   room_display_name?: string;
+  /** The audience saved on the job when recording started; old jobs are room. */
+  audience_mode?: ShareAudience;
+  /** A run-level audience warning, e.g. no attendee list was captured. */
+  audience_notice?: string;
 }
 
 export interface JobAttempt {
@@ -104,6 +115,18 @@ export interface JobAttempt {
   transcription_detail?: string;
   summary_status?: string;
   summary_reason?: string;
+  // The models the steps ran (D-816): the speech model, its revision and the
+  // device it ran on ("cpu" or "cuda"), and the summary model.
+  transcription_model?: string;
+  transcription_revision?: string;
+  transcription_device?: string;
+  summary_model?: string;
+  /** A speaker-edit attempt's summary choice: "rewrite", or absent to keep it. */
+  summary_mode?: string;
+  // When this attempt wrote its summary (D-899): the build's model call, or a
+  // speaker-edit rewrite. Absent when it wrote none, and before D-899.
+  summary_started_at?: string;
+  summary_finished_at?: string;
 }
 
 // What writing (or rewriting) a meeting's summary would do and cost, as
@@ -130,6 +153,34 @@ export interface JobDetailResponse {
   // The Nextcloud file id of the run's delivered recording; absent when the
   // operator has none indexed (D-825).
   recording_file_id?: number;
+  // Who the published meeting could not be shared with (D-885); absent when
+  // the operator recorded no share reconciliation for it.
+  sharing?: JobShareOutcome;
+}
+
+/** One audience member Nextcloud refused a share for. `type` is user, group
+ * or circle (a Nextcloud Team); `reason` is Nextcloud's own refusal. */
+export interface SkippedShare {
+  type: string;
+  id: string;
+  reason?: string;
+}
+
+/** The last share reconciliation of a published meeting (D-885).
+ * `starter_refused`: the person who started the recording could not be given
+ * it, so it was not published. `partial`: published, with `skipped` refused.
+ * `deferred`: published, nobody refused, but Nextcloud's limit on new shares
+ * held some back; `deferred` names them, with a partial outcome too. */
+export interface JobShareOutcome {
+  status: "complete" | "partial" | "starter_refused" | "deferred" | string;
+  skipped?: SkippedShare[];
+  /** Who Nextcloud's limit on new shares held back. Not refused: a re-share
+   * once the limit allows reaches them. */
+  deferred?: SkippedShare[];
+  updated_at?: string;
+  /** The size of the room audience the publish used — the list a re-share
+   * re-applies. Absent when the operator did not have it at hand. */
+  audience_count?: number;
 }
 
 export type SettingsQuality = "fast" | "balanced" | "best";
@@ -159,6 +210,19 @@ export interface Settings {
   meeting_format?: "opus" | "json";
   source_retention?: "storage-policy" | "delete-after-processing";
   transcription_enabled?: boolean;
+  /**
+   * Share a recording's Files file (and so its summary) with all of the Talk
+   * room's participants ("room", the default), only the people Talk reports
+   * in the call while it is being recorded ("attendees"), or only the room's
+   * owner and moderators ("moderators"). The chosen mode is
+   * frozen on the job at recording start.
+   */
+  share_audience?: ShareAudience;
+  /**
+   * Whether the person who started a recording always receives it, whatever
+   * the audience (#505). Missing means true.
+   */
+  share_with_starter?: boolean;
   active_model?: string;
   active_revision?: string;
   quality: SettingsQuality;
@@ -182,6 +246,8 @@ export interface SettingsUpdate {
   meeting_format?: "opus" | "json";
   source_retention?: "storage-policy" | "delete-after-processing";
   transcription_enabled?: boolean;
+  share_audience?: ShareAudience;
+  share_with_starter?: boolean;
   active_model?: string;
   active_revision?: string;
   quality?: SettingsQuality;
@@ -289,8 +355,17 @@ export interface StorageStatus {
 }
 
 // --- Insight templates (D-718): mirror GET <basePath>/settings/workflows.
-// Read-only. The workflows are prompts compiled into the recorder image, so
-// there is nothing to write back and no PUT to write it with.
+// Built-ins are compiled into the recorder image and cannot be written; custom
+// templates are files on the app's volume, written with
+// PUT/DELETE <basePath>/settings/workflows/<id> (D-819).
+
+// What the panel sends to save a custom template. The version is the
+// operator's to bump, so it is not part of the request.
+export interface InsightTemplateDraft {
+  name: string;
+  description: string;
+  instruction: string;
+}
 
 export interface InsightWorkflow {
   id: string;
@@ -301,18 +376,21 @@ export interface InsightWorkflow {
   // document a month old can be traced to the prompt that made it.
   sha256: string;
   name: string;
-  // What this workflow asks of a set of meetings, in a person's words. The
-  // name says nothing about what the model is asked to do, so this is what a
-  // row discloses under it.
-  question: string;
+  // One sentence for the person choosing it: what it does and what comes
+  // back. Built-ins and custom templates have the same three visible parts,
+  // name, description and prompt; whether one asks for a question is read off
+  // the instruction's {{QUESTION}} slot, never declared.
   description: string;
   // Where the bytes came from — "Built in" for everything shipped in the
-  // image. Derived by the recorder, so a second resolver would say something
-  // else here without any row being edited to admit it.
+  // image, "Custom" for a template file on the app's volume (D-819). Derived
+  // by the recorder, never written on a row.
   origin: string;
   // The system prompt with its template already spliced in: the exact bytes
   // sent to the model, not a description of them.
   instruction: string;
+  // Set on a custom template that cannot run, saying why. Such a row has no
+  // hash, cannot be chosen, and is listed so an administrator can fix it.
+  error: string;
 }
 
 export interface SpeechModel {

@@ -15,9 +15,13 @@
   import SettingsPanel from "./SettingsPanel.svelte";
   import StorageUsagePanel from "./StorageUsagePanel.svelte";
   import RetentionPanel from "./RetentionPanel.svelte";
+  import ImportSettingsPanel from "./ImportSettingsPanel.svelte";
   import RecordingSetup from "./RecordingSetup.svelte";
+  import RecordedAtMigration from "./RecordedAtMigration.svelte";
   import LLMSettingsPanel from "./LLMSettingsPanel.svelte";
   import InsightTemplatesPanel from "./InsightTemplatesPanel.svelte";
+  import SupportPanel from "./SupportPanel.svelte";
+  import HelpPanel from "./HelpPanel.svelte";
   import { applyJob, applyPanel, type OperatorPanel } from "./surfaceRouting";
 
   export let panel: OperatorPanel = "endpoints";
@@ -34,6 +38,16 @@
     url.hash = applyJob(applyPanel(window.location.hash, "recordings"), jobId).replace(/^#/, "");
     window.history.pushState({}, "", url);
     window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
+  // The Publish pipeline step a link asked for, scrolled to once the panel
+  // has loaded. Forgotten on leaving the panel, so the nav opens it at its top.
+  let pipelineFocus: "" | "summary" = "";
+  $: if (panel !== "pipeline") pipelineFocus = "";
+
+  function openPipeline(step: "summary"): void {
+    pipelineFocus = step;
+    dispatch("panel", "pipeline");
   }
 
   let operatorClient: OperatorClient | null = null;
@@ -54,12 +68,16 @@
          pipeline because that is where recording setup was configured, which
          made the one screen that answers "is this working" the hardest one to
          find. -->
-    <RecordingSetup {operatorClient} on:openStorage={() => dispatch("panel", "pipeline")} on:openRun={(event) => openRun(event.detail)} />
+    <RecordingSetup {operatorClient} on:openStorage={() => dispatch("panel", "pipeline")} on:openRun={(event) => openRun(event.detail)} on:openRuns={() => dispatch("panel", "recordings")} />
+    <!-- Below the checks: not a check, a one-off migration an administrator
+         starts (and can pause) once they have read what it does. -->
+    {#if operatorClient}<RecordedAtMigration {operatorClient} />{/if}
   {:else if panel === "endpoints"}
     <LLMSettingsPanel {operatorClient} />
   {:else if panel === "pipeline"}
     <SettingsPanel
       {operatorClient}
+      focus={pipelineFocus}
       on:openProviders={() => dispatch("panel", "endpoints")}
       on:openTemplates={() => dispatch("panel", "templates")}
       on:openStorage={() => dispatch("panel", "storage")}
@@ -67,11 +85,18 @@
   {:else if panel === "storage"}
     <StorageUsagePanel {operatorClient} />
     <RetentionPanel {operatorClient} />
+    <!-- Imports share the work disk with recordings, so their limit sits here. -->
+    <ImportSettingsPanel {operatorClient} />
   {:else if panel === "templates"}
     <InsightTemplatesPanel
       {operatorClient}
       on:openProviders={() => dispatch("panel", "endpoints")}
+      on:openPipeline={(event) => openPipeline(event.detail)}
     />
+  {:else if panel === "help"}
+    <HelpPanel />
+  {:else if panel === "support"}
+    <SupportPanel />
   {:else}
     <!-- Unreachable: the operator surface renders the run console itself and
          only mounts this host for a Settings panel. Saying so beats a blank

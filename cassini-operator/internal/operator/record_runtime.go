@@ -118,6 +118,9 @@ type recordResult struct {
 	StopReason      string
 	StopDetail      string
 	ExitCode        *int
+	// SeenParticipants are the local accounts the recorder saw in the call,
+	// including people who joined and left before the stop capture (#479).
+	SeenParticipants []sharePrincipal
 }
 
 type recordLiveSignalWriter struct {
@@ -317,7 +320,42 @@ func (rt *Runtime) executeRecordCLI(_ context.Context, job Job, req TriggerReque
 	if _, err := os.Stat(filepath.Join(runPath, "cassini.json")); err != nil {
 		return result, fmt.Errorf("record output missing cassini.json: %w", err)
 	}
+	if seen, seenErr := readSeenParticipants(filepath.Join(runPath, "seen-participants.json")); seenErr != nil {
+		if !os.IsNotExist(seenErr) {
+			rt.logger.Printf("seen participants read failed id=%s: %v", job.ID, seenErr)
+		}
+	} else {
+		result.SeenParticipants = seen
+	}
 	return result, nil
+}
+
+// readSeenParticipants maps the recorder's monotonic local account list into
+// share principals. Guests and federated participants have no Nextcloud account
+// to grant, so they are skipped here as they are in the Talk captures.
+func readSeenParticipants(path string) ([]sharePrincipal, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ActorType string `json:"actorType"`
+		ActorID   string `json:"actorId"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		return nil, fmt.Errorf("parse seen participants: %w", err)
+	}
+	seen := make([]sharePrincipal, 0, len(rows))
+	added := make(map[string]bool, len(rows))
+	for _, row := range rows {
+		id := strings.TrimSpace(row.ActorID)
+		if row.ActorType != "users" || id == "" || added[id] {
+			continue
+		}
+		added[id] = true
+		seen = append(seen, sharePrincipal{Type: "user", ID: id})
+	}
+	return seen, nil
 }
 
 func (rt *Runtime) runRecordDoctor() error {
@@ -559,7 +597,7 @@ func parseJobPath(path string) (id string, action string, ok bool) {
 		if parts[0] == "" || parts[1] == "" {
 			return "", "", false
 		}
-		if parts[1] != "stop" && parts[1] != "rerun" && parts[1] != "cleanup" && parts[1] != "summary" {
+		if parts[1] != "stop" && parts[1] != "rerun" && parts[1] != "cleanup" && parts[1] != "summary" && parts[1] != "reshare" {
 			return "", "", false
 		}
 		return parts[0], parts[1], true
@@ -740,6 +778,17 @@ func reverseLogLines(logs string) []string {
 	return lines
 }
 
+// stopReasonNoAudio is the stop reason of a failed run that captured no audio
+// at all: every participant was muted or silent. The recorder exits 4 for it
+// and the app shows the real cause instead of a generic process exit; the run
+// remains failed because somebody pressed Record and got no recording.
+const stopReasonNoAudio = "no_audio_captured"
+
+// recordExitNoAudioCaptured is the exit code `cassini record` reserves for
+// that run (exitNoAudioCaptured in the recorder's cli.go). 3 is taken: it
+// marks a room the recorder could not join.
+const recordExitNoAudioCaptured = 4
+
 func classifyRecordStopReason(stopAccepted bool, exitCode *int, stopDetail string, runErr error) string {
 	if stopAccepted && runErr == nil {
 		return "operator_requested"
@@ -751,6 +800,10 @@ func classifyRecordStopReason(stopAccepted bool, exitCode *int, stopDetail strin
 		combined = combined + " " + strings.ToLower(strings.TrimSpace(runErr.Error()))
 	}
 	switch {
+	case exitCode != nil && *exitCode == recordExitNoAudioCaptured:
+		return stopReasonNoAudio
+	case strings.Contains(combined, "no audio captured"):
+		return stopReasonNoAudio
 	case strings.Contains(combined, "room empty"):
 		return "room_empty"
 	case strings.Contains(combined, "duration limit reached"):

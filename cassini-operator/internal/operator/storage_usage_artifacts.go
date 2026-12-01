@@ -121,6 +121,12 @@ func (rt *Runtime) startDetailedStorageUsageRebuilder(c ExAppConfig) {
 				ctx, cancel := context.WithTimeout(rt.ctx, storageUsageTimeout)
 				rt.refreshDetailedStorageUsage(ctx, c)
 				cancel()
+				// A start before Nextcloud answers leaves storage "degraded"
+				// until something looks again. This tick already talks to
+				// Nextcloud, so it looks again, only in that one state.
+				recheckCtx, recheckCancel := context.WithTimeout(rt.ctx, ncProvisionTimeout)
+				c.recheckDegradedStorage(recheckCtx, rt.logger)
+				recheckCancel()
 				timer.Reset(time.Until(nextStorageUsageRebuild(time.Now())))
 			}
 		}
@@ -156,6 +162,7 @@ func (c ExAppConfig) scanDetailedStorageUsage(ctx context.Context, workRoot stri
 	for _, root := range []struct{ id, label, path string }{
 		{"current", "Working archive", currentRoot(workRoot)},
 		{"runs", "Build history", runsRoot(workRoot)},
+		{"diagnostics", "Diagnostic logs", filepath.Join(workRoot, "diagnostics")},
 	} {
 		result.Directories = append(result.Directories, scanArtifactStorageRoot(ctx, root.id, root.label, root.path, visit...))
 	}

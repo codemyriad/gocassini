@@ -168,11 +168,19 @@ type artifactManifest struct {
 	AudioEncode *AudioEncode    `json:"audioEncode,omitempty"`
 	WordCount   int             `json:"wordCount"`
 	Provenance  *provenanceInfo `json:"provenance,omitempty"`
+	// Summary names the template that wrote summary.md (D-819). Pack carries
+	// it into the portable file's summary block. Absent with no summary, and on
+	// bundles built before the summary step recorded its template.
+	Summary *SummaryTemplateRecord `json:"summary,omitempty"`
 }
 
 type artifactSource struct {
-	Basename        string `json:"basename"`
-	DurationMS      int64  `json:"durationMs"`
+	Basename   string `json:"basename"`
+	DurationMS int64  `json:"durationMs"`
+	// RecordedAtUTC is the instant at position 0 of the meeting timeline,
+	// derived from the MKV's wall-clock anchors (recordedAtUTCFromStreams).
+	// Pack carries it to meeting.recordedAtUtc.
+	RecordedAtUTC   string `json:"recordedAtUtc,omitempty"`
 	RecordedAtLocal string `json:"recordedAtLocal,omitempty"`
 }
 
@@ -316,8 +324,13 @@ type HintsProvenance struct {
 // the point where a reader could tell the two device strings and the three
 // booleans apart at a call site.
 type ManifestInput struct {
-	Processing       *portable.Processing
-	SrcBasename      string
+	Processing  *portable.Processing
+	SrcBasename string
+	// RecordedAtUTC is the instant at position 0 of the meeting timeline
+	// (RFC 3339 UTC ending in Z), or "" when unknown.
+	RecordedAtUTC string
+	// RecordedAtLocal is a zone-less label, written only by a caller that
+	// knows the recording site's zone. The Talk build path does not.
 	RecordedAtLocal  string
 	SrcDurationMS    int64
 	DigestDurationMS int64
@@ -334,6 +347,8 @@ type ManifestInput struct {
 
 	SummaryModel string
 	HasSummary   bool
+	// SummaryTemplate is the template that wrote the summary (D-819).
+	SummaryTemplate *SummaryTemplateRecord
 
 	Additional     []AdditionalTranscript
 	Attribution    *AttributionProvenance
@@ -417,6 +432,10 @@ func WriteManifest(path string, in ManifestInput) error {
 	} else {
 		recordedAtLocal = meetingtime.InferRecordedAtLocal(in.SrcBasename)
 	}
+	recordedAtUTC := strings.TrimSpace(in.RecordedAtUTC)
+	if recordedAtUTC != "" && !portable.ValidRecordedAtUTC(recordedAtUTC) {
+		return fmt.Errorf("invalid recordedAtUtc %q", recordedAtUTC)
+	}
 	doc := artifactManifest{
 		Processing:  in.Processing,
 		Kind:        "cassini.meeting-artifact.v1",
@@ -425,6 +444,7 @@ func WriteManifest(path string, in ManifestInput) error {
 		Source: artifactSource{
 			Basename:        in.SrcBasename,
 			DurationMS:      in.SrcDurationMS,
+			RecordedAtUTC:   recordedAtUTC,
 			RecordedAtLocal: recordedAtLocal,
 		},
 		Files:            files,
@@ -434,6 +454,9 @@ func WriteManifest(path string, in ManifestInput) error {
 		AudioEncode:      in.AudioEncode,
 		WordCount:        wordCount,
 		Provenance:       prov,
+	}
+	if in.HasSummary && files.Summary != "" {
+		doc.Summary = in.SummaryTemplate
 	}
 	return writeJSON(path, doc)
 }

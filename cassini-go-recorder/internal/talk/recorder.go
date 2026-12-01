@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"gocassini/internal/config"
@@ -103,6 +104,15 @@ var ErrUnjoinable = errors.New("talk room unjoinable")
 // stranding an hour of valid footage over a last-minute disconnect.
 var ErrAbnormalStop = errors.New("talk recorder stopped abnormally")
 
+// ErrNoAudio marks a run that captured no audio at all although the recorder
+// held a live, audio-bearing subscription for the participants in the call:
+// they were muted, or silent for the whole call. There is nothing to compose,
+// transcribe or publish. The run is still a failure — somebody pressed Record
+// and got no recording — but it has its own reason so the operator can show
+// the real cause instead of a generic process exit. `cassini record` exits 4
+// for it and keeps the session artifacts and logs for diagnosis.
+var ErrNoAudio = errors.New("no audio captured: every participant was muted or silent")
+
 type roomEmptyTimerAction uint8
 
 const (
@@ -134,10 +144,13 @@ type Recorder struct {
 	segmentsDir     string
 	startedAt       time.Time
 
-	sessionMu           sync.Mutex
-	sessionsByRemote    map[string]*sessionCapture
-	sessionOrder        []*sessionCapture
-	identityByRemote    map[string]participantIdentity
+	sessionMu        sync.Mutex
+	sessionsByRemote map[string]*sessionCapture
+	sessionOrder     []*sessionCapture
+	identityByRemote map[string]participantIdentity
+	// seenParticipants is monotonic: every local account seen in the call,
+	// including people who joined and left before the stop capture (#479).
+	seenParticipants    map[string]participantIdentity
 	remoteByRoomSession map[string]string
 
 	mu          sync.Mutex
@@ -160,6 +173,15 @@ type Recorder struct {
 	// tearing shared state down.
 	trackWG sync.WaitGroup
 
+	// audioSubscribed records that at least one subscriber answered a remote
+	// offer that carried sendable audio — i.e. the recorder was actually
+	// listening for audio, not merely connected to the signaling room. A run
+	// that captured nothing then means the participants sent nothing (muted
+	// or silent), which composeFinalOutputFromSessionArtifact reports as
+	// ErrNoAudio rather than a generic capture error. Without this, "no audio"
+	// is indistinguishable from a broken subscription.
+	audioSubscribed atomic.Bool
+
 	subscriberUpdates chan struct{}
 }
 
@@ -177,6 +199,10 @@ type sessionCapture struct {
 type participantIdentity struct {
 	DisplayName   string
 	ParticipantID string
+	// ActorType is Talk's actor type ("users", "guests", "federated"). Only
+	// local users can receive a Nextcloud share; the recorder writes those
+	// accounts into the run bundle for #479.
+	ActorType string
 }
 
 type localICESignal struct {
@@ -254,10 +280,12 @@ func Run(ctx context.Context, cfg config.Config) error {
 		inCallEver:          make(map[string]struct{}),
 		sessionsByRemote:    make(map[string]*sessionCapture),
 		identityByRemote:    make(map[string]participantIdentity),
+		seenParticipants:    make(map[string]participantIdentity),
 		remoteByRoomSession: make(map[string]string),
 		startedAt:           time.Now().UTC(),
 		subscriberUpdates:   make(chan struct{}, 1),
 	}
+	defer r.writeSeenParticipants()
 	return r.run(ctx)
 }
 
@@ -529,6 +557,12 @@ func (r *Recorder) bootstrapInternalHPB(ctx context.Context) error {
 // both errors surface and the run stays failed.
 func fatalRunError(loopErr, cleanupErr error) error {
 	if cleanupErr != nil {
+		// The run-loop error is the real failure; ErrNoAudio only says the
+		// capture had nothing to compose. Keep it out of the joined error so
+		// a signaling drop is never mistaken for the no-audio cause.
+		if errors.Is(cleanupErr, ErrNoAudio) {
+			return loopErr
+		}
 		return errors.Join(loopErr, cleanupErr)
 	}
 	return fmt.Errorf("%w: %w", ErrAbnormalStop, loopErr)
@@ -687,7 +721,14 @@ func (r *Recorder) cleanup(ctx context.Context) error {
 		if firstErr == nil {
 			firstErr = err
 		}
-		log.Printf("compose final output failed: %v", err)
+		if errors.Is(err, ErrNoAudio) {
+			// The call was silent. The CLI turns this into a failed run with
+			// exit code 4 so the operator can name the real reason instead
+			// of reporting a generic process exit.
+			log.Printf("no audio captured: %v (recording failed)", err)
+		} else {
+			log.Printf("compose final output failed: %v", err)
+		}
 	} else {
 		composeOK = true
 		log.Printf("composed final multi-track output: %s", r.finalOutputPath)
@@ -1408,7 +1449,7 @@ func (r *Recorder) handleRoomEvent(roomEvent map[string]any) error {
 				r.sessionMu.Lock()
 				r.mapRemoteSessionLocked(remoteSessionID, roomSessionID, participantID)
 				r.sessionMu.Unlock()
-				r.rememberParticipantIdentity(remoteSessionID, displayName, participantID)
+				r.rememberParticipantIdentity(remoteSessionID, displayName, participantID, "", false)
 			}
 		case "leave":
 			r.removeParticipantSessions(asSlice(roomEvent["leave"]))
@@ -1474,10 +1515,10 @@ func (r *Recorder) handleParticipantsEvent(update map[string]any) error {
 			// The entry omits inCall: it describes room presence, not
 			// call membership. Neither create nor remove a subscriber,
 			// but remember the participant's identity (e.g. guest display name).
-			r.rememberParticipantIdentity(remoteSessionID, identity.DisplayName, identity.ParticipantID)
+			r.rememberParticipantIdentity(remoteSessionID, identity.DisplayName, identity.ParticipantID, identity.ActorType, false)
 			continue
 		case callStateInCall:
-			r.rememberParticipantIdentity(remoteSessionID, identity.DisplayName, identity.ParticipantID)
+			r.rememberParticipantIdentity(remoteSessionID, identity.DisplayName, identity.ParticipantID, identity.ActorType, true)
 			if err := r.ensureInCallSubscriber(remoteSessionID); err != nil {
 				return err
 			}
@@ -1556,7 +1597,7 @@ func (r *Recorder) handleNickChanged(fromSession string, payload any) {
 	if known := strings.TrimSpace(current.DisplayName); known != "" && !isPlaceholderParticipantName(known, remoteSessionID, current.ParticipantID) {
 		return
 	}
-	r.rememberParticipantIdentity(remoteSessionID, name, "")
+	r.rememberParticipantIdentity(remoteSessionID, name, "", "", false)
 }
 
 // ensureSubscriber returns an existing peer or registers a new peer and issues
@@ -1686,7 +1727,7 @@ func (r *Recorder) syncRemoteParticipants(active map[string]participantIdentity)
 	}
 
 	for remoteSessionID, identity := range active {
-		r.rememberParticipantIdentity(remoteSessionID, identity.DisplayName, identity.ParticipantID)
+		r.rememberParticipantIdentity(remoteSessionID, identity.DisplayName, identity.ParticipantID, identity.ActorType, true)
 		if err := r.ensureInCallSubscriber(remoteSessionID); err != nil {
 			return err
 		}
@@ -1739,7 +1780,7 @@ func stopAndDrainTimer(timer *time.Timer) {
 	}
 }
 
-func (r *Recorder) rememberParticipantIdentity(remoteSessionID, displayName, participantID string) {
+func (r *Recorder) rememberParticipantIdentity(remoteSessionID, displayName, participantID, actorType string, inCall bool) {
 	if remoteSessionID == "" {
 		return
 	}
@@ -1756,9 +1797,23 @@ func (r *Recorder) rememberParticipantIdentity(remoteSessionID, displayName, par
 	if participantID == "" {
 		participantID = current.ParticipantID
 	}
+	if actorType == "" {
+		actorType = current.ActorType
+	}
 	r.identityByRemote[remoteSessionID] = participantIdentity{
 		DisplayName:   displayName,
 		ParticipantID: participantID,
+		ActorType:     actorType,
+	}
+	// Keep a monotonic account list for #479. Only a local user can receive a
+	// Nextcloud share; guests and federated participants are skipped. Only an
+	// in-call identity counts: room presence is not attendance.
+	if inCall && actorType == "users" && participantID != "" {
+		r.seenParticipants[participantID] = participantIdentity{
+			DisplayName:   displayName,
+			ParticipantID: participantID,
+			ActorType:     actorType,
+		}
 	}
 
 	if session := r.sessionsByRemote[remoteSessionID]; session != nil {
@@ -1966,6 +2021,12 @@ func parseParticipantUpdate(user map[string]any) (string, string, participantIde
 			"participantId",
 			"participantID",
 			"uid",
+		),
+		ActorType: firstNonEmpty(
+			scopes,
+			"actorType",
+			"actor_type",
+			"actortype",
 		),
 	}
 
@@ -2265,6 +2326,18 @@ func (r *Recorder) composeFinalOutputFromSessionArtifact() error {
 	}
 
 	if r.sessionArtifact != nil && !r.sessionArtifact.hasAudio() {
+		// Zero packets is only conclusive when the recorder was really
+		// listening: at least one subscription was answered with sendable
+		// audio and the capture itself did not lose media. Then nobody sent
+		// audio — every participant was muted or silent — and the run fails
+		// with the no-audio reason (exit code 4), not a generic capture
+		// error. A run with no audio-bearing subscription, with capture
+		// damage, or with captured video stays a generic hard error so a
+		// genuinely broken capture — or real media — is not passed off as a
+		// quiet meeting.
+		if r.sessionArtifact.captureFailure() == nil && r.audioSubscribed.Load() && !r.sessionArtifact.hasVideo() {
+			return ErrNoAudio
+		}
 		return errors.New("no captured audio: no usable audio packets received")
 	}
 	workDir := filepath.Join(r.segmentsDir, "artifact-remux-work")
@@ -2679,6 +2752,14 @@ func (p *subscriberPeer) markAnswerSentLocked() bool {
 	p.pendingAnswerSID = ""
 	p.pendingAnswerSince = time.Time{}
 	p.answerRetransmits = 0
+	// We now hold an answered subscription for this participant. If the offer
+	// carried sendable audio, the recorder is genuinely listening: a later
+	// zero-packet run means they sent nothing (muted/silent) and should fail
+	// with the no-audio reason rather than a generic capture error. See
+	// ErrNoAudio.
+	if !p.noEligibleAudio && p.owner != nil {
+		p.owner.audioSubscribed.Store(true)
+	}
 	startFlush := len(p.pendingLocalICESignals) != 0 && !p.localICEFlushing
 	if startFlush {
 		p.localICEFlushing = true

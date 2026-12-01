@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
+import { get } from "svelte/store";
+
+import { LL } from "../i18n";
 
 import type { VocabularyTag } from "../viewer/annotations";
 import RoomsRail from "./RoomsRail.svelte";
@@ -10,7 +13,8 @@ describe("RoomsRail Show filter", () => {
     // Both are narrowings of the same archive, so they belong in the same
     // column — which is the design prototype's own arrangement. It was in the
     // list header while `types` was list-local state.
-    expect(roomsRailSource).toContain(">Show</h2>");
+    expect(roomsRailSource).toContain(">{text.show_heading()}</h2>");
+    expect(get(LL).viewer.browse.rooms_rail.show_heading()).toBe("Show");
     expect(roomsRailSource).toContain('data-type="meetings"');
     expect(roomsRailSource).toContain('data-type="insights"');
   });
@@ -20,7 +24,7 @@ describe("RoomsRail Show filter", () => {
     // narrows to a kind of thing which cannot exist here is a promise the build
     // cannot keep.
     expect(roomsRailSource).toContain("export let insightsOffered = false;");
-    expect(roomsRailSource).toMatch(/\{#if insightsOffered\}[\s\S]{0,200}>Show<\/h2>/);
+    expect(roomsRailSource).toMatch(/\{#if insightsOffered\}[\s\S]{0,200}>\{text\.show_heading\(\)\}<\/h2>/);
   });
 
   it("cannot be narrowed down to showing nothing at all", () => {
@@ -103,15 +107,29 @@ describe("RoomsRail audience notice", () => {
   it("names each audience in two words and explains it on hover, focus or tap", () => {
     const participants = html("participants");
     expect(participants).toContain("Shared with participants");
-    // The grant is the room's attendee list at publish, not who was present in
-    // the call (talk_participants.go, audience_test.go), so the wording must not
-    // say "in the call".
+    // The default grant is the room's participant list at publish, not who was
+    // present in the call (talk_participants.go, audience_test.go), so the
+    // wording must not say "in the call" for this mode.
     expect(participants).toContain("whether they were present on the call or not");
     expect(participants).not.toContain("in each call");
   });
 
+  it("names the call-attendee audience when the operator shares only with attendees", () => {
+    const attendees = html("attendees");
+    expect(attendees).toContain("Shared with call attendees");
+    expect(attendees).toContain("only with the people who were in the call while it was being recorded");
+    expect(attendees).not.toContain("whether they were present on the call or not");
+  });
+
+  it("names the moderator audience when the operator shares only with moderators", () => {
+    const moderators = html("moderators");
+    expect(moderators).toContain("Shared with moderators");
+    expect(moderators).toContain("only with the Talk room's owner and moderators");
+    expect(moderators).not.toContain("who were in the call while it was being recorded");
+  });
+
   it("points readers to Nextcloud Files for each recording's access", () => {
-    for (const audience of ["participants"]) {
+    for (const audience of ["participants", "attendees", "moderators"]) {
       expect(html(audience)).toContain("Nextcloud Files controls who can read each recording.");
     }
   });
@@ -135,5 +153,25 @@ describe("RoomsRail needs review", () => {
     // Marked as a preview, between the name and the count; no room is.
     expect(rail).toMatch(/Needs review<\/span>\s*<span class="preview-badge[^"]*">Preview<\/span>(<!---->)?\s*<span class="room-count[^"]*">4</);
     expect(rail.match(/>Preview</g)).toHaveLength(1);
+  });
+});
+
+describe("RoomsRail Help (D-910)", () => {
+  it("shows Help in the footer only when the shell offers it", () => {
+    // A standalone export has nothing to download, so no Help at all.
+    expect(render(RoomsRail as never, { props: {} } as never).body).not.toContain("rail-foot");
+    const offered = render(RoomsRail as never, { props: { helpOffered: true } } as never).body;
+    expect(offered).toMatch(/class="rail-foot[^"]*"[\s\S]*lucide-life-buoy[\s\S]*Help<\/button>/);
+  });
+
+  it("puts Help before Connect an agent in the one footer", () => {
+    const both = render(RoomsRail as never, { props: { helpOffered: true, agentOffered: true } } as never).body;
+    expect(both.match(/class="rail-foot /g)).toHaveLength(1);
+    expect(both.indexOf("Help</button>")).toBeLessThan(both.indexOf("Connect an agent"));
+  });
+
+  it("opens the sheet and closes the drawer", () => {
+    expect(roomsRailSource).toMatch(/dispatch\("openSupport"\);\s*dispatch\("close"\);/);
+    expect(roomsRailSource).toContain("aria-expanded={supportOpen}");
   });
 });

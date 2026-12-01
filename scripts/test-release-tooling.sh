@@ -67,8 +67,10 @@ rejects rv_validate 0.2.0-gamma.1  # unknown prerelease type
 rejects rv_validate 0.2.0-alpha.1+build   # build metadata
 rejects rv_validate 0.2.0+meta            # build metadata
 
-echo "rv_bump — patch/minor/major restart at alpha.1"
-transition rv_bump patch 0.2.0 0.2.1-alpha.1
+echo "rv_bump — minor/major restart at alpha.1, a patch goes straight to stable"
+transition rv_bump patch 0.2.0 0.2.1
+transition rv_bump patch 0.2.9 0.2.10
+transition_fails rv_bump patch 0.3.0-rc.1
 transition rv_bump minor 0.2.0 0.3.0-alpha.1
 transition rv_bump major 0.2.0 1.0.0-alpha.1
 # From a prerelease the suffix is dropped and the base re-targeted.
@@ -76,7 +78,85 @@ transition rv_bump minor 0.2.0-alpha.1 0.3.0-alpha.1
 transition rv_bump major 1.4.9-rc.2 2.0.0-alpha.1
 transition_fails rv_bump sideways 0.2.0
 
+echo "rv_release_branch — main for the next release's alphas, release/X.Y otherwise"
+eq "0.3.0-alpha.2 on main" "main" "$(rv_release_branch 0.3.0-alpha.2)"
+eq "0.3.0-beta.1 on release/0.3" "release/0.3" "$(rv_release_branch 0.3.0-beta.1)"
+eq "0.3.0-rc.1 on release/0.3" "release/0.3" "$(rv_release_branch 0.3.0-rc.1)"
+eq "0.3.0 on release/0.3" "release/0.3" "$(rv_release_branch 0.3.0)"
+eq "0.2.1 on release/0.2" "release/0.2" "$(rv_release_branch 0.2.1)"
+eq "0.2.1-rc.1 on release/0.2" "release/0.2" "$(rv_release_branch 0.2.1-rc.1)"
+eq "1.0.0-alpha.1 on main" "main" "$(rv_release_branch 1.0.0-alpha.1)"
+eq "1.10.0 on release/1.10" "release/1.10" "$(rv_release_branch 1.10.0)"
+
+eq "release-version.sh branch (used by the release workflows)" "release/0.2" "$("$SCRIPT_DIR/release-version.sh" branch 0.2.1)"
+
+echo "rv_previous_in_line — the newest lower version in the same X.Y line"
+tags=$'0.2.0
+0.2.1
+0.3.0-alpha.1
+0.2.0-beta.8
+not-a-version
+0.2.3'
+eq "previous of 0.2.2" "0.2.1" "$(rv_previous_in_line 0.2.2 <<<"$tags")"
+eq "previous of 0.2.1" "0.2.0" "$(rv_previous_in_line 0.2.1 <<<"$tags")"
+eq "previous of 0.3.0-beta.1" "0.3.0-alpha.1" "$(rv_previous_in_line 0.3.0-beta.1 <<<"$tags")"
+eq "previous of 0.4.0-beta.1 (none)" "" "$(rv_previous_in_line 0.4.0-beta.1 <<<"$tags")"
+eq "release-version.sh previous" "0.2.1" "$("$SCRIPT_DIR/release-version.sh" previous 0.2.2 <<<"$tags")"
+
+echo "check-tag-branch.sh — a tag's commit is on its version's branch (gh stubbed)"
+GHSTUB="$(mktemp -d)"
+cat >"$GHSTUB/gh" <<'STUB'
+#!/usr/bin/env bash
+# Echo the compare status named by GH_STUB; fail like gh does for "fail-*".
+case "$GH_STUB" in
+  fail-404) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  fail-500) echo "gh: Server Error (HTTP 500)" >&2; exit 1 ;;
+  *) echo "$GH_STUB" ;;
+esac
+STUB
+chmod +x "$GHSTUB/gh"
+# ctb <stub> <version> — run the check against the stub, echo its output.
+ctb() { PATH="$GHSTUB:$PATH" GH_STUB="$1" GITHUB_REPOSITORY=o/r GITHUB_ACTIONS='' "$SCRIPT_DIR/check-tag-branch.sh" "$2" abc123 2>&1; }
+if out="$(ctb behind 0.2.1)" && grep -qF "v0.2.1 is on release/0.2" <<<"$out"; then ok "check-tag-branch passes a commit on its branch"; else bad "check-tag-branch should pass 'behind' (got: $out)"; fi
+if out="$(ctb identical 0.3.0-alpha.1)" && grep -qF "on main" <<<"$out"; then ok "check-tag-branch passes an alpha at main's head"; else bad "check-tag-branch should pass 'identical' (got: $out)"; fi
+if ! out="$(ctb diverged 0.2.1)" && grep -qF "is not on it (compare: diverged)" <<<"$out"; then ok "check-tag-branch refuses a commit off its branch"; else bad "check-tag-branch should refuse 'diverged' (got: $out)"; fi
+if ! out="$(ctb fail-404 0.2.1)" && grep -qF "which GitHub doesn't have" <<<"$out"; then ok "check-tag-branch names a missing branch"; else bad "check-tag-branch should name a 404 (got: $out)"; fi
+if ! out="$(ctb fail-500 0.2.1)" && grep -qF "could not compare abc123 with release/0.2: gh: Server Error (HTTP 500)" <<<"$out"; then ok "check-tag-branch reports an API failure as one"; else bad "check-tag-branch should report the API error (got: $out)"; fi
+rm -rf "$GHSTUB"
+
+echo "check-release-migrations.sh — release branches take no operator migrations"
+MR="$(mktemp -d)"
+MD="cassini-operator/internal/operator/migrations"
+git -C "$MR" init -q
+git -C "$MR" config user.email t@t; git -C "$MR" config user.name t
+mkdir -p "$MR/$MD" "$MR/docs"
+echo "SELECT 1;" >"$MR/$MD/0001_first.up.sql"
+git -C "$MR" add -A; git -C "$MR" commit -qm "release branch point"
+base="$(git -C "$MR" rev-parse HEAD)"
+# crm — run the check from inside the fixture against the branch point.
+crm() { (cd "$MR" && GITHUB_ACTIONS='' "$SCRIPT_DIR/check-release-migrations.sh" "$base" 2>&1); }
+echo "fix" >"$MR/docs/fix.md"; echo "more" >>"$MR/$MD/README.md"
+git -C "$MR" add -A; git -C "$MR" commit -qm "a fix and a migrations README edit"
+if out="$(crm)"; then ok "check-release-migrations passes a fix that changes no migration"; else bad "check-release-migrations should pass a non-migration fix (got: $out)"; fi
+echo "SELECT 2;" >"$MR/$MD/0002_backport.up.sql"
+git -C "$MR" add -A; git -C "$MR" commit -qm "a backported migration"
+if ! out="$(crm)" && grep -qF "$MD/0002_backport.up.sql" <<<"$out"; then ok "check-release-migrations refuses an added migration and names it"; else bad "check-release-migrations should refuse an added migration (got: $out)"; fi
+git -C "$MR" rm -q "$MD/0002_backport.up.sql"; echo "SELECT 3;" >>"$MR/$MD/0001_first.up.sql"
+git -C "$MR" add -A; git -C "$MR" commit -qm "an edited migration"
+if ! out="$(crm)" && grep -qF "$MD/0001_first.up.sql" <<<"$out"; then ok "check-release-migrations refuses an edited migration"; else bad "check-release-migrations should refuse an edited migration (got: $out)"; fi
+if ! out="$(cd "$MR" && GITHUB_ACTIONS='' "$SCRIPT_DIR/check-release-migrations.sh" deadbeefdeadbeefdeadbeefdeadbeefdeadbeef 2>&1)" && grep -qF "is not a commit in this checkout" <<<"$out"; then ok "check-release-migrations refuses a base it can't resolve"; else bad "check-release-migrations should refuse an unknown base (got: $out)"; fi
+rm -rf "$MR"
+
+echo "rv_same_line — MAJOR.MINOR"
+if rv_same_line 0.2.1 0.2.0-beta.3; then ok "0.2.1 and 0.2.0-beta.3 share a line"; else bad "0.2.1 and 0.2.0-beta.3 should share a line"; fi
+if rv_same_line 0.2.1 0.3.0-alpha.1; then bad "0.2.1 and 0.3.0-alpha.1 should not share a line"; else ok "0.2.1 and 0.3.0-alpha.1 are different lines"; fi
+if rv_same_line 1.2.0 0.2.0; then bad "1.2.0 and 0.2.0 should not share a line"; else ok "1.2.0 and 0.2.0 are different lines"; fi
+
 echo "rv_promote — ladder"
+transition rv_promote alpha  0.3.0-alpha.0 0.3.0-alpha.1
+transition rv_promote alpha  0.3.0-alpha.1 0.3.0-alpha.2
+transition rv_promote beta   0.3.0-alpha.0 0.3.0-beta.1
+transition_fails rv_promote alpha 0.3.0-beta.1   # past the alphas
 transition rv_promote beta   0.2.0-alpha.1 0.2.0-beta.1
 transition rv_promote rc.1   0.2.0-beta.1  0.2.0-rc.1
 transition rv_promote rc.2   0.2.0-rc.1    0.2.0-rc.2
@@ -253,11 +333,11 @@ rm -rf "$REPO"
 
 echo "prepare-release.sh — end-to-end (local commit + tag)"
 PR="$(mktemp -d)"
-git -C "$PR" init -q
+git -C "$PR" init -q -b main
 git -C "$PR" config user.email t@t
 git -C "$PR" config user.name t
 mkdir -p "$PR/scripts" "$PR/appinfo" "$PR/changelog.d"
-cp "$SCRIPT_DIR"/{lib-release-version.sh,release-version.sh,fold-changelog.sh,extract-release-notes.sh,prepare-release.sh} "$PR/scripts/"
+cp "$SCRIPT_DIR"/{lib-release-version.sh,release-version.sh,fold-changelog.sh,extract-release-notes.sh,user-release-notes.sh,prepare-release.sh} "$PR/scripts/"
 cat >"$PR/appinfo/info.xml" <<'EOF'
 <?xml version="1.0"?>
 <info>
@@ -307,21 +387,257 @@ if [[ -z "$(git -C "$PR" remote)" ]]; then ok "prepare-release added no remote /
 if git -C "$PR" diff --quiet && git -C "$PR" diff --cached --quiet; then ok "worktree clean after prepare-release"; else bad "worktree should be clean after commit"; fi
 
 # Re-running for a non-greater version is rejected (tag collision / ordering).
-if prep --version 0.2.0 >/dev/null 2>&1; then bad "prepare-release should reject a non-greater version"; else ok "prepare-release rejects non-greater version"; fi
+out="$(prep --version 0.3.0-alpha.1 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "tag v0.3.0-alpha.1 already exists" <<<"$out"; then ok "prepare-release rejects an existing tag"; else bad "prepare-release should reject an existing tag (got: $out)"; fi
+git -C "$PR" tag v0.3.0-alpha.3
+out="$(prep --version 0.3.0-alpha.2 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "not greater than v0.3.0-alpha.3, the latest release tag in its line" <<<"$out"; then ok "prepare-release rejects a version below its line's latest tag"; else bad "prepare-release should reject 0.3.0-alpha.2 after v0.3.0-alpha.3 (got: $out)"; fi
+git -C "$PR" tag -d v0.3.0-alpha.3 >/dev/null
 
-# --push pushes the release commit + tag to origin (0.3.0-alpha.1 -> beta.1).
+# Each version is cut on its own branch (docs/release.md#branches).
+out="$(prep --version 0.2.1 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "branch it from the line's last release: git switch -c release/0.2 v0.2.0" <<<"$out"; then ok "prepare-release refuses a patch on main and says to branch from the last release"; else bad "prepare-release should refuse a patch on main (got: $out)"; fi
+out="$(prep --promote beta --allow-empty-changelog 2>&1 || true)"
+if grep -qF "git switch -c release/0.3 main" <<<"$out"; then ok "prepare-release refuses the first beta on main"; else bad "prepare-release should refuse a beta on main (got: $out)"; fi
+( cd "$PR" && ./scripts/release-version.sh set 0.4.0-alpha.0 >/dev/null ) && git -C "$PR" commit -qam "main develops 0.4.0"
+out="$(prep --version 0.3.0-alpha.2 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "not greater than main's version 0.4.0-alpha.0" <<<"$out"; then ok "prepare-release refuses an alpha on main below main's version"; else bad "prepare-release should refuse 0.3.0-alpha.2 below main's 0.4.0-alpha.0 (got: $out)"; fi
+git -C "$PR" reset -q --hard HEAD~1
+
+# A patch on an older line ships after the next minor's alpha: the version is
+# checked against its own X.Y line only.
+git -C "$PR" switch -q -c release/0.2 v0.2.0
+printf '### Fixed\n- Fixed a crash.\n' >"$PR/changelog.d/60.fix.md"
+git -C "$PR" add -A; git -C "$PR" commit -qm fix
+if prep --bump patch --no-user-notes >/dev/null 2>&1; then ok "prepare-release cuts 0.2.1 on release/0.2 after 0.3.0-alpha.1"; else bad "prepare-release should cut 0.2.1 on release/0.2"; fi
+eq "patch goes straight to stable" "0.2.1" "$(rv_read_version "$PR/appinfo/info.xml")"
+if git -C "$PR" rev-parse -q --verify refs/tags/v0.2.1 >/dev/null; then ok "tag v0.2.1 created"; else bad "tag v0.2.1 should be created"; fi
+out="$(prep --version 0.2.0-rc.1 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "not greater than v0.2.1, the latest release tag in its line" <<<"$out"; then ok "prepare-release rejects 0.2.0-rc.1 after v0.2.1 on its line"; else bad "prepare-release should reject 0.2.0-rc.1 after v0.2.1 (got: $out)"; fi
+out="$(prep --version 0.3.0-alpha.2 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "cut on main, not release/0.2" <<<"$out"; then ok "prepare-release refuses an alpha on a release branch"; else bad "prepare-release should refuse an alpha on release/0.2 (got: $out)"; fi
+git -C "$PR" switch -q --detach
+out="$(prep --version 0.2.2 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "HEAD is detached" <<<"$out"; then ok "prepare-release refuses a detached HEAD"; else bad "prepare-release should refuse a detached HEAD (got: $out)"; fi
+
+# --push pushes the release branch + tag to origin (0.3.0-alpha.1 -> beta.1 on
+# a new release/0.3).
 BARE="$(mktemp -d)/origin.git"; git init -q --bare "$BARE"
 git -C "$PR" remote add origin "$BARE"
-git -C "$PR" push -q origin HEAD
+git -C "$PR" switch -q main
+git -C "$PR" push -q origin main release/0.2 --tags
+git -C "$PR" switch -q -c release/0.3 main
 ( cd "$PR" && ./scripts/prepare-release.sh --promote beta --allow-empty-changelog --push ) >/dev/null 2>&1
-if git --git-dir="$BARE" tag --list | grep -qx v0.3.0-beta.1; then
-  ok "prepare-release --push pushes the release tag to origin"
+if git --git-dir="$BARE" tag --list | grep -qx v0.3.0-beta.1 \
+   && git --git-dir="$BARE" rev-parse -q --verify refs/heads/release/0.3 >/dev/null; then
+  ok "prepare-release --push pushes the release branch and tag to origin"
 else
-  bad "prepare-release --push should push the release tag to origin"
+  bad "prepare-release --push should push the release branch and tag to origin"
 fi
-rm -rf "$BARE"
+
+# Tags and branch heads cut elsewhere are fetched before the checks.
+OTHER="$(mktemp -d)"
+git clone -q "$BARE" "$OTHER"
+git -C "$OTHER" config user.email t@t; git -C "$OTHER" config user.name t
+git -C "$OTHER" tag v0.2.2 origin/release/0.2
+git -C "$OTHER" push -q origin v0.2.2
+git -C "$PR" switch -q release/0.2
+out="$(prep --version 0.2.2 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "tag v0.2.2 already exists" <<<"$out"; then ok "prepare-release fetches a tag cut elsewhere"; else bad "prepare-release should fetch origin's tags (got: $out)"; fi
+git -C "$OTHER" switch -q release/0.2
+git -C "$OTHER" commit -q --allow-empty -m "another fix"
+git -C "$OTHER" push -q origin release/0.2
+out="$(prep --version 0.2.3 --allow-empty-changelog 2>&1 || true)"
+if grep -qF "release/0.2 is behind origin/release/0.2" <<<"$out"; then ok "prepare-release refuses a branch behind origin"; else bad "prepare-release should refuse a branch behind origin (got: $out)"; fi
+rm -rf "$BARE" "$OTHER"
+
+# A stable version needs user-facing notes (docs/release-notes.md). 0.3.0 is
+# cut on release/0.3; origin is gone, so the checks use local tags.
+git -C "$PR" remote remove origin
+git -C "$PR" switch -q release/0.3
+printf '### Fixed\n- Fixed a thing.\n' >"$PR/changelog.d/61.fix.md"
+git -C "$PR" add -A && git -C "$PR" commit -q -m fragment
+if prep --version 0.3.0 >/dev/null 2>&1; then
+  bad "prepare-release should refuse a stable version without user-facing notes"
+else
+  ok "prepare-release refuses a stable version without user-facing notes"
+fi
+eq "refused stable release changes nothing" "0.3.0-beta.1" "$(rv_read_version "$PR/appinfo/info.xml")"
+mkdir -p "$PR/cassini-microsite/src/content/changelog"
+printf -- '---\ntitle: "Release prep in one command"\ndate: 2026-07-10\nversion: 0.3.0\ndraft: true\n---\n\nOne command prepares a release.\n' \
+  >"$PR/cassini-microsite/src/content/changelog/2026-07-10-v0-3-0.md"
+git -C "$PR" add -A && git -C "$PR" commit -q -m notes
+if prep --version 0.3.0 >/dev/null 2>&1; then ok "prepare-release cuts a stable version once it has notes"; else bad "prepare-release should cut a stable version with notes"; fi
+body="$(cat "$PR/build/release/gocassini-0.3.0-notes.md" 2>/dev/null || true)"
+if [[ "$(head -1 <<<"$body")" == "One command prepares a release." && "$body" == *"<details>"*"- Fixed a thing."* ]]; then
+  ok "release body leads with the notes and folds the developer section"
+else
+  bad "release body should lead with the notes and fold the developer section"
+fi
+if ! grep -q '^draft:' "$PR/cassini-microsite/src/content/changelog/2026-07-10-v0-3-0.md" \
+   && git -C "$PR" diff --quiet; then
+  ok "the release commit takes the notes out of draft"
+else
+  bad "the release commit should take the notes out of draft"
+fi
 
 rm -rf "$PR"
+
+echo "sync-release-to-main.sh — a branch release back to main"
+SY="$(mktemp -d)"
+git -C "$SY" init -q -b main
+git -C "$SY" config user.email t@t
+git -C "$SY" config user.name t
+mkdir -p "$SY/scripts" "$SY/appinfo" "$SY/changelog.d"
+cp "$SCRIPT_DIR"/{lib-release-version.sh,fold-changelog.sh,extract-release-notes.sh,prepare-release.sh,sync-release-to-main.sh,user-release-notes.sh} "$SY/scripts/"
+printf '<?xml version="1.0"?>\n<info><version>0.2.0</version><external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app></info>\n' > "$SY/appinfo/info.xml"
+printf '# Changelog\n\n## [Unreleased]\n\n## [0.2.0] - 2026-10-13\n\n### Added\n- Initial.\n' > "$SY/CHANGELOG.md"
+printf '# Fragments\n' > "$SY/changelog.d/README.md"
+git -C "$SY" add -A; git -C "$SY" commit -qm init; git -C "$SY" tag v0.2.0
+# commit_frag <name> <entry> — commit one fragment on the current branch.
+commit_frag() { printf '### Fixed\n- %s\n' "$2" > "$SY/changelog.d/$1"; git -C "$SY" add -A; git -C "$SY" commit -qm "$1"; }
+sy_prep() { ( cd "$SY" && ./scripts/prepare-release.sh "$@" ) >/dev/null 2>&1; }
+sync_cl() { ( cd "$SY" && ./scripts/sync-release-to-main.sh "$@" ) 2>&1; }
+
+# main: a feature ships in 0.3.0-alpha.1, then a fix lands and is cherry-picked
+# onto release/0.2 next to a fix written on the branch only, with 0.2.1's notes
+# drafted on main and backported; 0.2.1 is cut there.
+commit_frag 70.feature.md "A feature."
+sy_prep --bump minor
+commit_frag 60.fix.md "A fix from main."
+fix="$(git -C "$SY" rev-parse HEAD)"
+SYN="cassini-microsite/src/content/changelog"
+mkdir -p "$SY/$SYN"
+printf -- '---\ntitle: Old notes\ndate: 2026-10-13\nversion: 0.2.0\n---\n\nNotes for 0.2.0.\n' >"$SY/$SYN/2026-10-13-v0-2-0.md"
+printf -- '---\ntitle: Draft\ndate: 2026-11-01\nversion: 0.2.1\ndraft: true\n---\n\nNotes for 0.2.1.\n' >"$SY/$SYN/2026-11-01-v0-2-1.md"
+git -C "$SY" add -A; git -C "$SY" commit -qm "notes for 0.2.1"
+notes_commit="$(git -C "$SY" rev-parse HEAD)"
+git -C "$SY" switch -q -c release/0.2 v0.2.0
+git -C "$SY" cherry-pick -x "$fix" >/dev/null
+git -C "$SY" cherry-pick -x "$notes_commit" >/dev/null
+# Edited on the branch before the release: main gets the tagged text.
+sed -i 's/^Notes for 0.2.1.$/Notes for 0.2.1, as released./' "$SY/$SYN/2026-11-01-v0-2-1.md"
+git -C "$SY" commit -qam "edit the notes"
+commit_frag 65.branch-only.md "A fix only on the branch."
+hint="$( cd "$SY" && ./scripts/prepare-release.sh --bump patch 2>&1 )"
+if grep -qF "sync-release-to-main.sh --version 0.2.1" <<<"$hint"; then ok "a cut on a release branch prints the sync step"; else bad "prepare-release should print the sync step (got: $hint)"; fi
+hint="$( cd "$SY" && ./scripts/prepare-release.sh --version 0.2.2 --allow-empty-changelog --no-user-notes --no-tag 2>&1 )"
+if grep -qF "sync-release-to-main" <<<"$hint"; then bad "an untagged cut should not print the sync step"; else ok "an untagged cut prints no sync step"; fi
+git -C "$SY" reset -q --hard HEAD~1
+git -C "$SY" switch -q main
+
+out="$(sync_cl --version 0.2.1)"
+cl="$SY/CHANGELOG.md"
+if grep -qF "## [0.2.1]" "$cl"; then ok "sync adds the release's section to main"; else bad "sync should add the 0.2.1 section (got: $out)"; fi
+order="$(grep -o '^## \[[^]]*\]' "$cl" | tr '\n' ' ')"
+eq "sections in version order" "## [Unreleased] ## [0.3.0-alpha.1] ## [0.2.1] ## [0.2.0] " "$order"
+if awk '/^## \[0.2.1\]/{s=1;next} /^## \[/{s=0} s' "$cl" | grep -qF -- "- A fix only on the branch."; then ok "section copied as tagged, entries included"; else bad "section should carry the release's entries"; fi
+if [[ ! -e "$SY/changelog.d/60.fix.md" ]]; then ok "sync removes the released fragment from main"; else bad "sync should remove 60.fix.md"; fi
+if grep -qF "65.branch-only.md is not on this branch" <<<"$out"; then ok "sync names a fragment written only on the release branch"; else bad "sync should note the branch-only fragment (got: $out)"; fi
+eq "sync commits once" "chore(release): bring 0.2.1 back to main" "$(git -C "$SY" log -1 --format=%s)"
+eq "main already above 0.2.1 keeps its version" "0.3.0-alpha.1" "$(rv_read_version "$SY/appinfo/info.xml")"
+if git -C "$SY" diff --quiet HEAD; then ok "worktree clean after sync"; else bad "worktree should be clean after sync"; fi
+eq "CHANGELOG.md keeps its mode" "$(stat -c %a "$SY/appinfo/info.xml")" "$(stat -c %a "$cl")"
+synced="$SY/$SYN/2026-11-01-v0-2-1.md"
+if ! grep -q '^draft:' "$synced" && grep -qx 'Notes for 0.2.1, as released.' "$synced"; then
+  ok "sync puts the release notes on main as tagged, out of draft"
+else
+  bad "sync should replace main's draft notes with the tagged entry"
+fi
+eq "sync leaves other versions' notes alone" "Notes for 0.2.0." "$(tail -1 "$SY/$SYN/2026-10-13-v0-2-0.md")"
+
+out="$(sync_cl --version 0.2.1 || true)"
+if grep -qF "main already has everything from 0.2.1" <<<"$out"; then ok "sync refuses a release already on main"; else bad "sync should refuse a second run (got: $out)"; fi
+
+# The first beta of 0.3 on a new release/0.3, with nothing folded: main's
+# version moves above it, to the untagged next minor.
+git -C "$SY" switch -q -c release/0.3 main
+( cd "$SY" && ./scripts/prepare-release.sh --promote beta --allow-empty-changelog ) >/dev/null 2>&1
+git -C "$SY" switch -q main
+out="$(sync_cl --version 0.3.0-beta.1)"
+eq "main moves to the next minor's alpha.0" "0.4.0-alpha.0" "$(rv_read_version "$SY/appinfo/info.xml")"
+if grep -qF "has no 0.3.0-beta.1 section" <<<"$out"; then ok "sync notes a release with no changelog section"; else bad "sync should note the missing section (got: $out)"; fi
+if ! grep -qF "## [0.3.0-beta.1]" "$cl"; then ok "no section invented for an empty release"; else bad "sync should not add an empty section"; fi
+# A section header with no entries is an extraction failure, not "no
+# section": the sync stops before touching main's fragments.
+git -C "$SY" switch -q release/0.2
+printf '### Fixed\n- Another.\n' > "$SY/changelog.d/66.next.md"
+git -C "$SY" add -A; git -C "$SY" commit -qm next
+( cd "$SY" && ./scripts/prepare-release.sh --version 0.2.2 --no-user-notes ) >/dev/null 2>&1
+git -C "$SY" tag -d v0.2.2 >/dev/null
+awk '/^## \[0.2.2\]/{print; skip=1; next} /^## \[/{skip=0} !skip' "$SY/CHANGELOG.md" > "$SY/cl.tmp" && mv "$SY/cl.tmp" "$SY/CHANGELOG.md"
+git -C "$SY" commit -q --amend -a --no-edit; git -C "$SY" tag v0.2.2
+git -C "$SY" switch -q main
+before="$(git -C "$SY" rev-parse HEAD)"
+out="$(sync_cl --version 0.2.2 || true)"
+if grep -qF "could not extract the 0.2.2 section" <<<"$out" && [[ "$(git -C "$SY" rev-parse HEAD)" == "$before" ]] && git -C "$SY" diff --quiet HEAD; then
+  ok "sync stops on a section it can't extract, changing nothing"
+else
+  bad "sync should stop on an empty 0.2.2 section (got: $out)"
+fi
+git -C "$SY" reset -q --hard
+
+out="$(sync_cl --version 0.3.0-alpha.1 || true)"
+if grep -qF "cut on main" <<<"$out"; then ok "sync refuses a release cut on main"; else bad "sync should refuse a main release (got: $out)"; fi
+git -C "$SY" switch -q release/0.2
+out="$(sync_cl --version 0.2.1 || true)"
+if grep -qF "not release/0.2" <<<"$out"; then ok "sync refuses to run on a release branch"; else bad "sync should refuse release/0.2 (got: $out)"; fi
+# 0.2.3 ships without notes while main has a draft for it: the draft stays.
+printf '### Fixed\n- Yet another.\n' > "$SY/changelog.d/67.more.md"
+git -C "$SY" add -A; git -C "$SY" commit -qm more
+( cd "$SY" && ./scripts/prepare-release.sh --version 0.2.3 --no-user-notes ) >/dev/null 2>&1
+git -C "$SY" switch -q main
+printf -- '---\ntitle: Draft\ndate: 2026-11-20\nversion: 0.2.3\ndraft: true\n---\n\nNotes for 0.2.3.\n' >"$SY/$SYN/2026-11-20-v0-2-3.md"
+git -C "$SY" add -A; git -C "$SY" commit -qm "notes for 0.2.3"
+out="$(sync_cl --version 0.2.3 2>&1 || true)"
+if [[ -f "$SY/$SYN/2026-11-20-v0-2-3.md" ]] && grep -qF "main's (" <<<"$out"; then
+  ok "sync keeps main's notes when the release has none"
+else
+  bad "sync should keep main's draft when the tag has no notes (got: $out)"
+fi
+rm -rf "$SY"
+
+echo "user-release-notes.sh — curated notes"
+UN="$(mktemp -d)"
+git -C "$UN" init -q
+mkdir -p "$UN/changelog.d" "$UN/cassini-microsite/src/content/changelog"
+printf '%s\n' '# Changelog' '' '## [Unreleased]' '' \
+  '## [0.3.0] - 2026-07-20' '' '### Added' '- Dev entry for 0.3.0.' '' \
+  '## [0.2.1] - 2026-07-10' '' '### Fixed' '- Dev entry for 0.2.1.' '' \
+  '## [0.2.0] - 2026-07-01' '' '### Added' '- Dev entry for 0.2.0.' >"$UN/CHANGELOG.md"
+echo "# Fragments" >"$UN/changelog.d/README.md"
+printf '### Added\n- Pending entry.\n' >"$UN/changelog.d/70.pending.md"
+NOTES="$UN/cassini-microsite/src/content/changelog"
+printf -- '---\ntitle: Zero two\ndate: 2026-07-01\nversion: 0.2.0\n---\n\nNotes for 0.2.0.\n' >"$NOTES/2026-07-01-v0-2-0.md"
+printf -- '---\ntitle: "First feature"\ndate: 2026-07-10\nversion: "0.2.1"\n---\nFirst body.\n' >"$NOTES/2026-07-10-1-first.md"
+printf -- '---\ntitle: Second feature\ndate: 2026-07-10\nversion: 0.2.1\n---\nSecond body.\n' >"$NOTES/2026-07-10-2-second.md"
+printf -- '---\ntitle: Not yet\ndate: 2026-07-20\nversion: 0.3.0\ndraft: true\n---\nDraft body.\n' >"$NOTES/2026-07-20-v0-3-0.md"
+un() { ( cd "$UN" && "$SCRIPT_DIR/user-release-notes.sh" "$@" ); }
+
+eq "--version prints one entry's body without frontmatter" "Notes for 0.2.0." "$(un --version 0.2.0)"
+eq "--version puts several entries under their titles" \
+  "### First feature|First body.|### Second feature|Second body." \
+  "$(un --version 0.2.1 | grep -v '^$' | paste -sd'|')"
+eq "--version counts a draft" "Draft body." "$(un --version 0.3.0)"
+if un --version 0.4.0 >/dev/null 2>&1; then bad "--version should fail without notes"; else ok "--version fails without notes"; fi
+rm "$NOTES/2026-07-20-v0-3-0.md"
+sources="$(un --sources)"
+if [[ "$sources" == *"Dev entry for 0.3.0."* && "$sources" == *"Pending entry."* && "$sources" != *"Dev entry for 0.2.1."* ]]; then
+  ok "--sources covers what shipped since the last notes, and pending fragments"
+else
+  bad "--sources should cover only what shipped since the last notes, plus pending fragments"
+fi
+rendered="$(un --changelog)"
+if [[ "$rendered" == *"## [0.2.1] - 2026-07-10"*"### First feature"* \
+   && "$rendered" == *"## [0.3.0] - 2026-07-20"*"Dev entry for 0.3.0."* \
+   && "$rendered" != *"Dev entry for 0.2.1."* ]]; then
+  ok "--changelog uses notes where a version has them, the developer section otherwise"
+else
+  bad "--changelog should use notes where a version has them, the developer section otherwise"
+fi
+eq "--release-body without notes is the developer section" "### Added|- Dev entry for 0.3.0." \
+  "$(un --release-body 0.3.0 | paste -sd'|')"
+rm -rf "$UN"
 
 echo "build/validate-appstore-tarball.sh — packaging"
 # Build against the real repo's source files, writing only into a temp dir.
@@ -338,6 +654,12 @@ fi
 files="$(tar -tzf "$TARBALL" | grep -v '/$' | LC_ALL=C sort | tr '\n' ',')"
 expected="gocassini/CHANGELOG.md,gocassini/LICENSE,gocassini/appinfo/app.php,gocassini/appinfo/info.xml,gocassini/img/app.svg,"
 eq "package contains only expected files" "$expected" "$files"
+packaged_changelog="$(tar -xzOf "$TARBALL" gocassini/CHANGELOG.md)"
+if [[ "$packaged_changelog" == *"What changed in each Cassini release."* ]]; then
+  ok "package CHANGELOG.md is the user-facing rendering"
+else
+  bad "package CHANGELOG.md should be the user-facing rendering"
+fi
 # The listing is captured ONCE and grepped from a variable rather than piped.
 # `tar -tzf … | grep -q …` is a trap under `set -o pipefail`: grep -q exits at
 # the first match, tar is killed by SIGPIPE (141), and pipefail makes that the
@@ -476,11 +798,11 @@ rm -rf "$BD"
 
 echo "fold-changelog.sh --preview / release-preview.sh — decide the next move"
 PV="$(mktemp -d)"
-git -C "$PV" init -q
+git -C "$PV" init -q -b main
 git -C "$PV" config user.email t@t
 git -C "$PV" config user.name t
 mkdir -p "$PV/scripts" "$PV/appinfo" "$PV/changelog.d"
-cp "$SCRIPT_DIR"/{lib-release-version.sh,fold-changelog.sh,release-preview.sh} "$PV/scripts/"
+cp "$SCRIPT_DIR"/{lib-release-version.sh,fold-changelog.sh,extract-release-notes.sh,user-release-notes.sh,release-preview.sh} "$PV/scripts/"
 printf '# Changelog\n\n## [Unreleased]\n' > "$PV/CHANGELOG.md"
 printf '# Fragments\n' > "$PV/changelog.d/README.md"
 prev() { ( cd "$PV" && "$PV/scripts/release-preview.sh" ); }
@@ -502,8 +824,8 @@ fi
 
 # release-preview on a STABLE version shows patch/minor/major candidates.
 sp="$(prev)"
-if grep -qF "0.2.1-alpha.1" <<<"$sp" && grep -qF "0.3.0-alpha.1" <<<"$sp" && grep -qF "1.0.0-alpha.1" <<<"$sp"; then
-  ok "release-preview shows patch/minor/major candidates on a stable version"
+if grep -qE "patch +→ 0\.2\.1 .*on release/0\.2" <<<"$sp" && grep -qE "0\.3\.0-alpha\.1 .*on main" <<<"$sp" && grep -qF "1.0.0-alpha.1" <<<"$sp"; then
+  ok "release-preview shows patch/minor/major candidates and their branches on a stable version"
 else
   bad "release-preview should show bump candidates on a stable version"
 fi
@@ -518,15 +840,20 @@ if grep -qF "promote rc.1" <<<"$pp" && grep -qF "0.3.0-rc.1" <<<"$pp" && grep -q
 else
   bad "release-preview should show promote/jump options on a prerelease"
 fi
+if grep -qE "bump minor +→ 0\.4\.0-alpha\.1" <<<"$pp"; then
+  ok "release-preview on main past alpha offers the next minor's alpha"
+else
+  bad "release-preview on main past alpha should offer bump minor"
+fi
 rm -rf "$PV"
 
 echo "prepare-release.sh — guided (interactive) mode"
 GD="$(mktemp -d)"
-git -C "$GD" init -q
+git -C "$GD" init -q -b main
 git -C "$GD" config user.email t@t
 git -C "$GD" config user.name t
 mkdir -p "$GD/scripts" "$GD/appinfo" "$GD/changelog.d"
-cp "$SCRIPT_DIR"/{lib-release-version.sh,release-version.sh,fold-changelog.sh,extract-release-notes.sh,prepare-release.sh,release-preview.sh} "$GD/scripts/"
+cp "$SCRIPT_DIR"/{lib-release-version.sh,release-version.sh,fold-changelog.sh,extract-release-notes.sh,user-release-notes.sh,prepare-release.sh,release-preview.sh} "$GD/scripts/"
 printf '<?xml version="1.0"?>\n<info><version>0.2.0</version><external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app></info>\n' > "$GD/appinfo/info.xml"
 printf '# Changelog\n\n## [Unreleased]\n' > "$GD/CHANGELOG.md"
 printf '# Fragments\n' > "$GD/changelog.d/README.md"
@@ -555,6 +882,19 @@ if [[ "$(rv_read_version "$GD/appinfo/info.xml")" == "0.3.0-alpha.1" ]] \
   ok "guided: choosing minor + confirm cuts v0.3.0-alpha.1"
 else
   bad "guided minor + confirm should cut the release"
+fi
+
+# Main at the untagged next version (what the sync to main sets): 'alpha' cuts
+# its first alpha.
+( cd "$GD" && ./scripts/release-version.sh set 0.4.0-alpha.0 >/dev/null )
+printf '### Added\n- next feature.\n' > "$GD/changelog.d/20.f.md"
+git -C "$GD" add -A; git -C "$GD" commit -qm "main develops 0.4.0"
+guided alpha y
+if [[ "$(rv_read_version "$GD/appinfo/info.xml")" == "0.4.0-alpha.1" ]] \
+   && git -C "$GD" rev-parse -q --verify refs/tags/v0.4.0-alpha.1 >/dev/null; then
+  ok "guided: 'alpha' from 0.4.0-alpha.0 cuts v0.4.0-alpha.1"
+else
+  bad "guided 'alpha' from 0.4.0-alpha.0 should cut v0.4.0-alpha.1"
 fi
 rm -rf "$GD"
 

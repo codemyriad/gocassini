@@ -66,6 +66,12 @@ type insightDAV struct {
 	// raced is a file that appears between the run's HEAD and its PUT: HEAD says
 	// 404, and a PUT that asked for a new file (If-None-Match: *) finds it.
 	raced map[string]bool
+	// fileIDs is the Nextcloud file id PROPFIND reports for a held document;
+	// deleted records each DELETE, and failDelete answers it 500.
+	fileIDs      map[string]int64
+	deleted      []string
+	failDelete   bool
+	failPropfind bool
 }
 
 type insightPut struct {
@@ -75,7 +81,7 @@ type insightPut struct {
 
 func newInsightDAV(t *testing.T, catalog string, visible ...string) *insightDAV {
 	t.Helper()
-	dav := &insightDAV{existing: map[string]bool{}, documents: map[string]string{}, refusePut: map[string]int{}, raced: map[string]bool{}}
+	dav := &insightDAV{existing: map[string]bool{}, documents: map[string]string{}, refusePut: map[string]int{}, raced: map[string]bool{}, fileIDs: map[string]int64{}}
 	allowed := make(map[string]bool, len(visible))
 	for _, name := range visible {
 		allowed[name] = true
@@ -92,6 +98,44 @@ func newInsightDAV(t *testing.T, catalog string, visible ...string) *insightDAV 
 		switch {
 		case r.Method == http.MethodGet && base == "catalog.json":
 			_, _ = w.Write([]byte(catalog))
+		case r.Method == "PROPFIND" && strings.HasSuffix(base, ".md"):
+			dav.mu.Lock()
+			if dav.failPropfind {
+				dav.mu.Unlock()
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			_, held := dav.documents[rel]
+			fileID := dav.fileIDs[rel]
+			dav.mu.Unlock()
+			if !held {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusMultiStatus)
+			_, _ = fmt.Fprintf(w, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">`+
+				`<d:response><d:href>%s</d:href><d:propstat><d:prop><oc:fileid>%d</oc:fileid></d:prop>`+
+				`<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`, r.URL.Path, fileID)
+		case r.Method == http.MethodDelete:
+			if !isHome || !strings.HasPrefix(rel, "alice/") {
+				t.Errorf("insight DELETE to %s, want the caller's own home", r.URL.Path)
+			}
+			dav.mu.Lock()
+			if dav.failDelete {
+				dav.mu.Unlock()
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			_, held := dav.documents[rel]
+			dav.deleted = append(dav.deleted, rel)
+			delete(dav.documents, rel)
+			delete(dav.existing, rel)
+			dav.mu.Unlock()
+			if !held {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 		case r.Method == "PROPFIND":
 			w.WriteHeader(http.StatusMultiStatus)
 			body := strings.Builder{}
@@ -211,6 +255,12 @@ func (d *insightDAV) dropDocument(relPath string) {
 	defer d.mu.Unlock()
 	delete(d.documents, relPath)
 	delete(d.existing, relPath)
+}
+
+func (d *insightDAV) deletes() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]string(nil), d.deleted...)
 }
 
 func (d *insightDAV) markExisting(relPath string) {
@@ -647,6 +697,7 @@ func TestInsightExitReasonGivesEachCodeItsOwnToken(t *testing.T) {
 		3:  insightReasonNoProvider,
 		4:  insightReasonProviderRefused,
 		5:  insightReasonModelFailed,
+		6:  insightReasonTemplateChanged,
 		-1: insightReasonUnknown,
 		9:  insightReasonUnknown,
 	}
@@ -766,6 +817,31 @@ func TestPerformDeliversTheDocumentIntoTheRequestersOwnHome(t *testing.T) {
 	}
 	if strings.Contains(string(argv), "--out") {
 		t.Error("the document must come back on stdout so it can be capped as it is written")
+	}
+}
+
+// The child is held to the hash the row recorded at create time, so a custom
+// template edited or deleted while the run waited is refused, not run under
+// the old provenance (D-819).
+func TestPerformHoldsTheChildToTheRecordedTemplateHash(t *testing.T) {
+	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
+	bin, argvPath := fakeInsightCassini(t, "---\n---\n\n# x\n", 0)
+	service, _ := insightTestService(t, dav.server.URL, bin, nil)
+	run := insightTestRun()
+	run.WorkflowSHA256 = "abc123"
+	service.perform(context.Background(), run)
+	argv, err := os.ReadFile(argvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(argv), "--workflow-sha256\nabc123\n") {
+		t.Errorf("the child was not held to the recorded hash; argv:\n%s", argv)
+	}
+
+	bin, _ = fakeInsightCassini(t, "", 6)
+	service, _ = insightTestService(t, dav.server.URL, bin, nil)
+	if outcome := service.perform(context.Background(), run); outcome.Status != insightStatusFailed || outcome.Error != insightReasonTemplateChanged {
+		t.Errorf("exit 6 = %+v, want failed with %q", outcome, insightReasonTemplateChanged)
 	}
 }
 

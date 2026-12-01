@@ -12,6 +12,12 @@ maintainer tasks handled at release time (see [Releases](#releases)).
 - Use `docs/exapp-install.md` for production ExApp behavior.
 - Use the harness under `harness/` and `sandbox/` only for local validation.
 
+## Translations
+
+The app's words are translated on [Weblate](https://weblate.codemyriad.io/projects/cassini/).
+To add or change a string in code, see [docs/translations.md](docs/translations.md).
+To help translate, see [Help translate Cassini](https://gocassini.com/docs/guides/translate).
+
 ## Secrets
 
 Do not commit private keys, certificates, CSRs, tokens, `.env` files, app-store
@@ -27,6 +33,11 @@ them as public and unsuitable for any real deployment.
 - Add a `changelog.d/` fragment for user-facing changes, install/release
   behavior, app-store metadata, security posture, or operator documentation.
   Do not edit `CHANGELOG.md` directly except during release preparation.
+- Never just tighten a settings limit (term counts, lengths, alias bounds,
+  retention rules, LLM provider limits). Cassini rejects the whole settings file
+  when one saved value breaks a limit, so a lower limit turns transcription off
+  on every install that saved more. A PR that tightens a limit must make the
+  loader trim or drop the offending value, with a log line, instead.
 
 ## PR conflict warnings
 
@@ -45,3 +56,8 @@ and an hourly refresh keep the comments current.
 Maintainers cut releases with `scripts/prepare-release.sh` and the **Release**
 workflow. See [`docs/release.md`](docs/release.md) for the version ladder, the
 local release-prep flow, and the App Store publish path.
+
+Open pull requests against `main`, including fixes. Each minor version has a
+`release/X.Y` branch that releases are cut from; a fix that should reach a
+released version is cherry-picked there after it merges to main (label the PR
+`backport release/X.Y`). See [Branches](docs/release.md#branches).

@@ -2,6 +2,9 @@
   import { createEventDispatcher, onDestroy, onMount } from "svelte";
   import { cubicOut } from "svelte/easing";
   import { fade } from "svelte/transition";
+  import { get } from "svelte/store";
+  import { LL } from "./i18n";
+  import { escapeClaimed } from "./components/ui/escapeClaim";
   import type { PortableMeetingSummary } from "./viewer/loadArtifact";
   import {
     filterMeetingCatalogEntries,
@@ -19,6 +22,7 @@
   import { resolveCatalogSelection } from "./viewer/catalogSelection";
   import { buildViewerHash, readViewerHash, viewerUrlWithHash } from "./viewer/hashRouting";
   import {
+    audienceForRooms,
     buildRoomBuckets,
     filterMeetingsByRoom,
     type RoomBucket,
@@ -40,6 +44,7 @@
   import {
     ALL_BROWSE_TYPES,
     filterInsightsByRoom,
+    insightHeadline,
     insightsForMeeting,
     missingInsightSources,
     resolveInsightSources,
@@ -68,7 +73,10 @@
     type TagMatch,
   } from "./viewer/listTags";
   import { createMeetingMarksSessions } from "./components/marking/sessions";
+  import ImportButton from "./components/import/ImportButton.svelte";
   import ImportPanel from "./components/import/ImportPanel.svelte";
+  import type { ImportStatus } from "./components/import/importStatus";
+  import ConnectAgentPanel from "./components/ConnectAgentPanel.svelte";
   import InsightDocument from "./components/InsightDocument.svelte";
   import MeetingList from "./components/MeetingList.svelte";
   import MeetingView from "./components/MeetingView.svelte";
@@ -79,8 +87,9 @@
   import ConfirmDialog from "./components/ui/ConfirmDialog.svelte";
   import NeedsReview from "./components/topics/NeedsReview.svelte";
   import RoomsRail from "./components/RoomsRail.svelte";
+  import SupportPanel from "./components/SupportPanel.svelte";
   import SelectionBar from "./components/SelectionBar.svelte";
-  import { focusLayer } from "./components/ui/focusLayer";
+  import { focusLayer, focusLayerWhile } from "./components/ui/focusLayer";
 
   // The shell (D-420, re-laid-out in D-654): owns the catalog/list, which room
   // is selected, which meeting is open, the `meeting` hash param, theme, and
@@ -111,7 +120,22 @@
   // fact comes from the deployment's operator, which this layer cannot reach
   // and a standalone export does not have. "" is "nobody said", and the chip
   // renders nothing.
-  export let audience: "" | "participants" = "";
+  export let audience: "" | "participants" | "attendees" | "moderators" = "";
+
+  // Whether the shell fills the list's `list-empty` slot (D-885): see the prop
+  // of the same name on MeetingList. Forwarded, not decided, like the slot.
+  export let listEmptyFilled = false;
+
+  // The meeting ids the shell fills the `meeting-not-found` slot for (D-885):
+  // a deep link (Talk's chat, a Nextcloud notification) to a meeting the
+  // reader's list does not have, which the shell can explain — a share
+  // waiting for them to accept, or one a sharing setting refused. Any other
+  // missing meeting keeps the plain not-found card.
+  export let notFoundFilledFor: readonly string[] = [];
+  // Whether the shell fills the Help sheet (D-910). A slot cannot be
+  // provided conditionally, so the viewer is told; without it the rail shows
+  // no Help section.
+  export let supportOffered = false;
 
   let catalogMeetings: MeetingCatalogEntry[] = [];
   let selectedMeetingId = "";
@@ -159,6 +183,11 @@
   // next click — and a selection is a thing you are doing, not a place you are.
   let selection: MeetingSelection = EMPTY_SELECTION;
   let prepareOpen = false;
+  // The Connect an agent panel (D-813), opened from the rooms rail's footer.
+  let agentOpen = false;
+  // Help, opened from the rooms rail footer (D-910).
+  let supportOpen = false;
+  $: if (!supportOffered) supportOpen = false;
   // The floating bar's real height, so the list can leave exactly that much
   // room under its last row.
   let selectionDockHeight = 0;
@@ -177,10 +206,12 @@
   // into view, not a thing over it, and the tabs stay usable while it is open.
   $: overlayOpen = prepareOpen || tagManagerOpen || needsReviewOpen || Boolean(selectedInsight || selectedMeetingId);
   // Which layer is on top, in the order they stack: the meeting sheet, then
-  // Prepare, then the rooms drawer (only ever open on a phone), then Manage
-  // tags. Everything under it is inert, so neither Tab nor a screen reader
-  // wanders into a page the reader cannot see for the drawer over it.
-  $: topLayer = deleteConfirm ? 5 : tagManagerOpen || needsReviewOpen ? 4 : railOpen ? 3 : prepareOpen ? 2 : selectedInsight || selectedMeetingId ? 1 : 0;
+  // Prepare or Connect an agent, then the rooms drawer (only ever open on a
+  // phone), then Manage tags. Everything under it is inert, so neither Tab nor
+  // a screen reader wanders into a page the reader cannot see for the drawer
+  // over it. Prepare and Connect an agent share a level: each is opened from a
+  // control the other makes inert, so they are never open together.
+  $: topLayer = deleteConfirm || insightDeleteConfirm ? 5 : tagManagerOpen || needsReviewOpen ? 4 : railOpen ? 3 : prepareOpen || agentOpen || supportOpen ? 2 : selectedInsight || selectedMeetingId ? 1 : 0;
   $: dispatch("overlay", overlayOpen);
   $: if (prepareOpen) {
     dispatch("prepareOpen");
@@ -520,7 +551,7 @@
     const entry = async () => {
       const found = catalogMeetings.find((meeting) => meeting.id === meetingId);
       if (!found) {
-        throw new Error(`Meeting not found in catalog: ${meetingId}`);
+        throw new Error(get(LL).viewer.browse.app.meeting_not_found({ id: meetingId }));
       }
       return found;
     };
@@ -552,7 +583,7 @@
   function loadSelectedBundle(): Promise<string> {
     const provider = dataProvider;
     if (!provider.loadContextBundle) {
-      return Promise.reject(new Error("This build cannot assemble a context bundle."));
+      return Promise.reject(new Error(get(LL).viewer.browse.app.no_context_bundle()));
     }
     return provider.loadContextBundle(pickedMeetings);
   }
@@ -575,6 +606,18 @@
       prepareOpen = false;
       return;
     }
+    if (agentOpen) {
+      agentOpen = false;
+      return;
+    }
+    if (supportOpen) {
+      supportOpen = false;
+      return;
+    }
+    if (importOpen) {
+      importOpen = false;
+      return;
+    }
     if (selectedInsightId || selectedMeetingId) {
       closeSheet();
     }
@@ -582,10 +625,17 @@
 
   function handleShellKeydown(event: KeyboardEvent) {
     if (editingRoomId) return;
-    if (event.key !== "Escape" || event.defaultPrevented) {
+    if (event.key !== "Escape" || escapeClaimed(event)) {
       return;
     }
     if (rootEl?.querySelector("dialog[open]")) {
+      return;
+    }
+    // A confirmation answers its own Escape, but only while focus is inside it.
+    // While its request is in flight its buttons are disabled and focus falls
+    // out, so Escape lands here; closing the sheet under it would also drop a
+    // refusal that arrives afterwards.
+    if (deleteConfirm || insightDeleteConfirm) {
       return;
     }
     if (needsReviewOpen) {
@@ -601,9 +651,32 @@
       prepareOpen = false;
       return;
     }
+    if (agentOpen) {
+      agentOpen = false;
+      return;
+    }
+    if (supportOpen) {
+      supportOpen = false;
+      return;
+    }
+    if (importOpen) {
+      importOpen = false;
+      return;
+    }
     if (selectedInsightId || selectedMeetingId) {
       closeSheet();
     }
+  }
+
+  // A press anywhere outside the Import sheet (and its button, which toggles it)
+  // closes the sheet. The path, not the target: inside a shadow root the
+  // target is retargeted to the host element.
+  function handleShellPointerDown(event: PointerEvent) {
+    if (!importOpen) return;
+    const inside = event.composedPath().some(
+      (node) => node instanceof Element && (node.classList.contains("import-sheet") || node.classList.contains("import-button")),
+    );
+    if (!inside) importOpen = false;
   }
 
   function handlePopState() {
@@ -621,7 +694,7 @@
       const found = catalogMeetings.find((entry) => entry.id === urlMeetingId);
       selectedMeetingId = urlMeetingId;
       if (!found) {
-        notFoundMessage = `Meeting not found in catalog: ${urlMeetingId}`;
+        notFoundMessage = get(LL).viewer.browse.app.meeting_not_found({ id: urlMeetingId });
       }
     } else {
       selectedMeetingId = "";
@@ -681,20 +754,33 @@
     isMeetingSearchAvailable() &&
     searchRouteServed;
 
-  function handleSearchQuery(query: string) {
-    searchQuery = query;
+  // Stops whatever search is pending or in flight from ever landing. Bumping
+  // the run matters on its own: a provider may still resolve a request after
+  // its signal has been aborted, and the debounce window has no request yet.
+  function cancelSearch() {
     clearTimeout(searchDebounce);
-    // Abort whatever is in flight: its answer is about the previous question.
     searchAbort?.abort();
     searchAbort = undefined;
+    searchRun += 1;
+  }
 
-    if (query.trim() === "" || !dataProvider.searchMeetings) {
-      searchRun += 1;
+  function clearSearchResults() {
+    searchMessage = "";
+    transcriptHits = new Map();
+    transcriptOnlyMeetings = [];
+    searchCoverage = null;
+  }
+
+  function handleSearchQuery(query: string) {
+    searchQuery = query;
+    cancelSearch();
+    // A new question: the moments on screen answered the previous one.
+    clearSearchResults();
+    // Not "searching" where there is nothing to ask (a standalone export, or a
+    // route that answered 404): the list would promise a search of what was
+    // said that is never going to run.
+    if (query.trim() === "" || !searchOffered) {
       searchState = "idle";
-      searchMessage = "";
-      transcriptHits = new Map();
-      transcriptOnlyMeetings = [];
-      searchCoverage = null;
       return;
     }
     searchState = "searching";
@@ -706,7 +792,13 @@
     if (!search) {
       return;
     }
-    const run = ++searchRun;
+    // Room/tag changes re-run the same query without going through typing. The
+    // moments already on screen stay: they still answer this query, and the
+    // list drops the ones outside the new narrowing on its own.
+    cancelSearch();
+    searchState = "searching";
+    searchMessage = "";
+    const run = searchRun;
     const controller = new AbortController();
     searchAbort = controller;
 
@@ -726,7 +818,7 @@
       }
       if (run === searchRun) {
         searchState = "failed";
-        searchMessage = "Could not search the meetings.";
+        searchMessage = get(LL).viewer.browse.app.search_failed();
       }
       return;
     }
@@ -740,9 +832,7 @@
       // having offered it. The box still narrows names and dates.
       searchRouteServed = false;
       searchState = "idle";
-      searchMessage = "";
-      transcriptHits = new Map();
-      transcriptOnlyMeetings = [];
+      clearSearchResults();
       return;
     }
     if (outcome.status !== "ok") {
@@ -855,8 +945,8 @@
       catalogMeetings = sortMeetingCatalogEntries([...restored.values()]);
       deleteNotice =
         failed.length === 1
-          ? `“${failed[0].title}” could not be deleted.`
-          : `${failed.length} meetings could not be deleted.`;
+          ? get(LL).viewer.browse.app.delete_failed_named({ title: failed[0].title })
+          : get(LL).viewer.browse.app.delete_failed({ count: failed.length });
     }
     deleteFailed = failed;
     deleteBusy = false;
@@ -1026,7 +1116,7 @@
       } else if (selectedMeetingId) {
         notFoundMessage = listedMeetings.some((entry) => entry.id === selectedMeetingId)
           ? ""
-          : `Meeting not found in catalog: ${selectedMeetingId}`;
+          : get(LL).viewer.browse.app.meeting_not_found({ id: selectedMeetingId });
       }
       pendingMeetingId = null;
     } catch (error) {
@@ -1076,7 +1166,8 @@
       if (destroyed) {
         return;
       }
-      insights = listed;
+      // A listing fetched before a delete landed would put the insight back.
+      insights = listed.filter((record) => !deletedInsightIds.has(record.id));
       insightsLoaded = true;
       insightsError = "";
     } catch (error) {
@@ -1151,7 +1242,7 @@
     if (renamingInsightId !== "") {
       // Said, not swallowed: the sheet keeps its input open on an error, and a
       // request that was never sent must not close it as if it had been.
-      insightRenameError = { id: record.id, message: "Another rename is still saving. Try again in a moment." };
+      insightRenameError = { id: record.id, message: get(LL).viewer.browse.app.insight_rename_busy() };
       return;
     }
     renamingInsightId = record.id;
@@ -1173,6 +1264,93 @@
     } finally {
       renamingInsightId = "";
     }
+  }
+
+  // Deleting an insight (#499) goes through a confirmation, like deleting a
+  // meeting. Not optimistic: the dialog stays up, busy, until the operator has
+  // answered, so a refusal (still running, or Files would not let go of the
+  // document) is shown on the insight that is still open rather than as a card
+  // that vanished and came back. Once deleted, the id is remembered so a
+  // listing already in flight cannot bring it back.
+  const deletedInsightIds = new Set<string>();
+  let insightDeleteConfirm: InsightRecord | null = null;
+  let insightDeleteBusy = false;
+  let insightDeleteError: { id: string; message: string } | null = null;
+
+  function requestDeleteSelectedInsight() {
+    if (selectedInsight && canDeleteInsight && !insightDeleteBusy) {
+      insightDeleteError = null;
+      insightDeleteConfirm = selectedInsight;
+    }
+  }
+
+  async function confirmDeleteInsight() {
+    const record = insightDeleteConfirm;
+    const provider = dataProvider;
+    if (!record || !provider.deleteInsight || insightDeleteBusy) {
+      return;
+    }
+    insightDeleteBusy = true;
+    try {
+      await provider.deleteInsight(record.id);
+      if (destroyed) {
+        return;
+      }
+      forgetDeletedInsight(record.id);
+    } catch (error) {
+      if (destroyed) {
+        return;
+      }
+      // A refused delete may be for a run that is already gone: deleted from
+      // another tab, or by an earlier request whose answer was lost. A 404
+      // cannot say so on its own, since an operator without the route answers
+      // the same way, so the listing settles it.
+      if (await insightNoLongerListed(record.id)) {
+        if (!destroyed) {
+          forgetDeletedInsight(record.id);
+        }
+        return;
+      }
+      if (destroyed) {
+        return;
+      }
+      insightDeleteError = {
+        id: record.id,
+        message: error instanceof Error ? error.message : String(error),
+      };
+    } finally {
+      insightDeleteBusy = false;
+      insightDeleteConfirm = null;
+    }
+    void refreshInsights();
+  }
+
+  function forgetDeletedInsight(id: string) {
+    deletedInsightIds.add(id);
+    insights = insights.filter((row) => row.id !== id);
+    if (selectedInsightId === id) {
+      closeSheet();
+    }
+  }
+
+  // insightNoLongerListed is true only when a fresh listing answered and does
+  // not carry the run. A listing that fails proves nothing.
+  async function insightNoLongerListed(id: string): Promise<boolean> {
+    const provider = dataProvider;
+    if (!provider.listInsights) {
+      return false;
+    }
+    try {
+      const listed = await provider.listInsights();
+      return !listed.some((row) => row.id === id);
+    } catch (error) {
+      console.warn("cassini: could not check whether a refused insight delete had already landed", error);
+      return false;
+    }
+  }
+
+  $: if (insightDeleteError && insightDeleteError.id !== selectedInsightId) {
+    insightDeleteError = null;
   }
 
   function renameSelectedInsight(event: CustomEvent<string>) {
@@ -1259,6 +1437,9 @@
   }
 
   $: roomBuckets = buildRoomBuckets(catalogMeetings);
+  // The viewer label follows the recordings' saved modes, not the current
+  // operator setting; fall back to the deployment signal for legacy catalogs.
+  $: catalogAudience = audienceForRooms(roomBuckets);
   // A room the catalog no longer describes (its last meeting was removed, or a
   // refresh re-tagged it) must not leave the list narrowed to nothing with no
   // chip that explains why.
@@ -1292,7 +1473,14 @@
     tagMatch,
   );
   $: bulkTagState = wholeTagState(meetingTags, selection.ids);
-  $: annotationCalls = bindAnnotations(dataProvider, selectedMeetingId);
+  // Marks are read only for a meeting the catalog has. A link to one it does
+  // not have (deleted, or not shared with the reader yet) has no marks to
+  // read, and asking anyway put "Meeting not found in catalog" in the list's
+  // notice line, over whatever the meeting view says about it (D-885). A
+  // string, so a catalog refresh that keeps the meeting does not rebind;
+  // one that brings it (a share just accepted) does.
+  $: marksMeetingId = selectedMeetingId && catalogMeetings.some((meeting) => meeting.id === selectedMeetingId) ? selectedMeetingId : "";
+  $: annotationCalls = bindAnnotations(dataProvider, marksMeetingId);
 
   // A picked meeting can leave the archive under a 15-second refresh; run this
   // against every catalog the shell observes.
@@ -1322,22 +1510,32 @@
   $: insightsOffered = typeof dataProvider.listInsights === "function";
 
   // Import exists only where a provider can stage, start and list (D-828): the
-  // in-Nextcloud build. Without it there is no tab switcher at all, so the
+  // in-Nextcloud build. Without it there is no Import button or sheet, so the
   // static, public and bundled builds render pixel-identically.
   $: importsOffered =
     typeof dataProvider.stageImportUpload === "function" &&
     typeof dataProvider.startImports === "function" &&
     typeof dataProvider.listImports === "function";
-  // Which half of Browse the right-hand pane shows. The Import tab is a
-  // persistent workbench, not an overlay: Escape and the layer bookkeeping are
-  // untouched by it.
-  let browseTab: "meetings" | "import" = "meetings";
-  // True while imports are staging or running server-side — the dot on the tab
-  // label, reported by the panel (which stays mounted so the dot is honest
-  // before the tab is first opened).
-  let importActivity = false;
+  // The Import sheet over the list. It is not a layer: the list beside it
+  // stays usable, and the panel stays mounted while closed so uploads and the
+  // button's status carry on. Escape closes it after Prepare.
+  let importOpen = false;
+  // What the Import button says, reported by the panel.
+  let importStatus: ImportStatus = { kind: "idle", count: 0 };
   $: if (!importsOffered) {
-    browseTab = "meetings";
+    importOpen = false;
+  }
+  // Opening a meeting or insight puts its sheet on top; import steps aside.
+  $: if (selectedMeetingId || selectedInsightId) {
+    importOpen = false;
+  }
+  $: catalogIds = new Set(catalogMeetings.map((meeting) => meeting.id));
+  // "Connect an agent" (D-813) exists only where a provider knows the MCP
+  // endpoint: the in-Nextcloud build. Same rule as Import — no way in at all
+  // rather than instructions that cannot work.
+  $: agentConnection = typeof dataProvider.agentConnection === "function" ? dataProvider.agentConnection() : null;
+  $: if (!agentConnection) {
+    agentOpen = false;
   }
   // Which kinds the browse list is showing. Owned here rather than in the list
   // because the control that changes it is in the rail: two components reading
@@ -1356,6 +1554,7 @@
   // sheet render the control only when the provider has the method.
   $: canRetryInsight = typeof dataProvider.retryInsight === "function";
   $: canRenameInsight = typeof dataProvider.renameInsight === "function";
+  $: canDeleteInsight = typeof dataProvider.deleteInsight === "function";
   // The offline copy (D-792). Files is only where there is a Nextcloud to open
   // it in; a source links to its own sheet in this viewer, wherever this is.
   $: insightFilesUrl =
@@ -1370,6 +1569,14 @@
   $: insightSourceCounts = new Map(
     [...insightSources].map(([id, sources]) => [id, sources.length]),
   );
+  // Only against a catalog that has actually arrived: before one has (or when
+  // the first fetch failed) every source would read as gone, and every card
+  // would say so.
+  $: insightMissingSourceCounts = catalogMode
+    ? new Map(
+        insights.map((record) => [record.id, missingInsightSources(record, insightSources.get(record.id) ?? [])]),
+      )
+    : new Map<string, number>();
   // An insight carries no tags, so a tag filter leaves none of them.
   $: roomInsights = activeTagIds.length > 0 ? [] : filterInsightsByRoom(insights, selectedRoomKey);
   // Called from a reactive statement rather than being one, for the reason
@@ -1398,11 +1605,12 @@
   $: selectedMeeting = selectedMeetingId
     ? catalogMeetings.find((entry) => entry.id === selectedMeetingId) ?? null
     : null;
+  $: appText = $LL.viewer.browse.app;
   $: documentTitle = selectedMeeting
-    ? `${selectedMeeting.title} | Cassini Viewer`
+    ? appText.document_title_meeting({ title: selectedMeeting.title })
     : catalogMeetings.length > 0
-      ? "Cassini Meetings"
-      : "Cassini Viewer";
+      ? appText.document_title_list()
+      : appText.document_title_default();
 
   onMount(() => void refreshReviewCounts());
   // A meeting's decisions change the counts: refresh when its sheet closes.
@@ -1530,11 +1738,11 @@
   <title>{documentTitle}</title>
   <meta
     name="description"
-    content="Static audio and transcript viewer for transcript.words.v1 meeting artifacts."
+    content={appText.meta_description()}
   />
 </svelte:head>
 
-<svelte:window on:keydown={handleShellKeydown} />
+<svelte:window on:keydown={handleShellKeydown} on:pointerdown={handleShellPointerDown} />
 
 <!-- .cassini-root carries the daisyUI theme (data-theme) and the theme-switching
      transition-suppression for the whole app. It lives here (in-tree), not on
@@ -1562,33 +1770,8 @@
     />
   </div>
 {:else}
-  <div class="browse-shell" class:with-tabs={importsOffered}>
-    {#if importsOffered}
-      <!-- Second-level tabs, visually subordinate to the shell's Browse/Operator
-           nav above. A segmented control rather than another nav bar. -->
-      <div class="browse-tabs" inert={topLayer > 0} role="tablist" aria-label="Browse sections">
-        <button
-          type="button"
-          role="tab"
-          class="browse-tab"
-          class:active={browseTab === "meetings"}
-          aria-selected={browseTab === "meetings"}
-          on:click={() => (browseTab = "meetings")}
-        >Meetings</button>
-        <button
-          type="button"
-          role="tab"
-          class="browse-tab"
-          class:active={browseTab === "import"}
-          aria-selected={browseTab === "import"}
-          on:click={() => (browseTab = "import")}
-        >
-          Import
-          {#if importActivity}<span class="tab-dot" role="status" aria-label="Imports are running"></span>{/if}
-        </button>
-      </div>
-    {/if}
-    <div class="contents" class:tab-hidden={browseTab === "import"} inert={topLayer > 0 && topLayer !== 3}>
+  <div class="browse-shell">
+    <div class="contents" inert={topLayer > 0 && topLayer !== 3}>
     <RoomsRail
       rooms={roomBuckets}
       editable={!!dataProvider.loadRoomName && !!dataProvider.saveRoomName}
@@ -1611,16 +1794,22 @@
       tagsLoading={canTag && !vocabularyTags && !tagsFailed}
       selectedTagIds={activeTagIds}
       {tagMatch}
-      {audience}
+      audience={catalogAudience === "room" ? "participants" : catalogAudience || audience}
       on:toggleTag={(event) => toggleTagFilter(event.detail)}
       on:tagMatch={(event) => (tagMatch = event.detail)}
       on:manageTags={() => (tagManagerOpen = true)}
       reviewCount={reviewCounts ? reviewCounts.total : null}
       on:needsReview={() => (needsReviewOpen = true)}
+      agentOffered={agentConnection !== null}
+      {agentOpen}
+      on:connectAgent={() => (agentOpen = true)}
+      helpOffered={supportOffered}
+      {supportOpen}
+      on:openSupport={() => (supportOpen = true)}
     />
     </div>
 
-    <div class="contents" class:tab-hidden={browseTab === "import"} inert={topLayer > 0}>
+    <div class="contents" inert={topLayer > 0}>
     <MeetingList
       suggestedCounts={reviewCounts?.byMeeting ?? {}}
       meetings={roomMeetings}
@@ -1632,6 +1821,8 @@
       {insightsLoaded}
       {insightsError}
       {insightSourceCounts}
+      {insightMissingSourceCounts}
+      {listEmptyFilled}
       insightsRetryable={canRetryInsight}
       {retryingInsightId}
       {insightRetryError}
@@ -1663,6 +1854,8 @@
       on:clearRoom={() => (selectedRoomKey = null)}
       on:openRooms={() => (railOpen = true)}
       on:toggleTheme={toggleTheme}
+      importOffered={importsOffered}
+      on:openImport={() => (importOpen = true)}
       {meetingTags}
       tags={vocabularyTags}
       tagFilterCount={activeTagIds.length}
@@ -1683,20 +1876,45 @@
       on:clearTags={() => (selectedTagIds = [])}
       on:dismissTagNotice={() => annotationNotice ? meetingMarks.dismiss(annotationNotice.meetingId) : listTagSession.dismissNotice()}
       on:retryTag={() => annotationNotice ? meetingMarks.retry(annotationNotice.meetingId) : listTagSession.retry()}
-    />
+    >
+      <!-- Forwarded, not decided, like Prepare's readiness slot (D-722): what
+           a reader with an empty list should be told, and what sits above a
+           full one, are facts about the deployment around this viewer — the
+           Cassini shell knows them and a standalone export has none. The
+           refresh rides down as a slot prop so the shell can re-read the list
+           after it changes what the reader can see, through the same path an
+           import takes, without remounting anything; the listed meetings ride
+           with it, so the shell can tell when one it was warning about has
+           arrived (D-885). -->
+      <svelte:fragment slot="list-empty"><slot name="list-empty" refresh={refreshCatalog} meetings={catalogMeetings} /></svelte:fragment>
+      <svelte:fragment slot="list-notice"><slot name="list-notice" refresh={refreshCatalog} meetings={catalogMeetings} /></svelte:fragment>
+      <svelte:fragment slot="search-actions">
+        {#if importsOffered}
+          <ImportButton status={importStatus} expanded={importOpen} on:click={() => (importOpen = !importOpen)} />
+        {/if}
+      </svelte:fragment>
+    </MeetingList>
     </div>
 
     {#if importsOffered}
-      <ImportPanel
-        {dataProvider}
-        active={browseTab === "import"}
-        on:activity={(event) => (importActivity = event.detail)}
-        on:imported={() => void refreshCatalog()}
-      />
+      <aside class="import-sheet" class:import-sheet-closed={!importOpen} aria-label={appText.import_sheet_label()} inert={topLayer > 0}>
+        <ImportPanel
+          {dataProvider}
+          open={importOpen}
+          openableIds={catalogIds}
+          on:status={(event) => (importStatus = event.detail)}
+          on:imported={() => void refreshCatalog()}
+          on:close={() => (importOpen = false)}
+          on:openMeeting={(event) => {
+            const entry = catalogMeetings.find((meeting) => meeting.id === event.detail);
+            if (entry) loadCatalogMeeting(entry);
+          }}
+        />
+      </aside>
     {/if}
 
     {#if selectionBarUp}
-      <div class="selection-dock" class:tab-hidden={browseTab === "import"} bind:offsetHeight={selectionDockHeight} inert={topLayer > 0}>
+      <div class="selection-dock" bind:offsetHeight={selectionDockHeight} inert={topLayer > 0}>
         <SelectionBar
           count={selection.ids.length}
           hiddenCount={hiddenSelectedCount}
@@ -1729,7 +1947,7 @@
         class="shell-scrim rail-scrim"
         tabindex="-1"
         inert={topLayer > 3}
-        aria-label="Close the room list"
+        aria-label={appText.close_room_list()}
         transition:fade={scrimFade()}
         on:click={() => (railOpen = false)}
       ></button>
@@ -1748,7 +1966,7 @@
         class="shell-scrim sheet-scrim"
         tabindex="-1"
         inert={topLayer > 1}
-        aria-label={selectedInsight ? "Close the insight" : "Close the meeting"}
+        aria-label={selectedInsight ? appText.close_insight() : appText.close_meeting()}
         transition:fade={scrimFade()}
         on:click={closeSheet}
       ></button>
@@ -1781,6 +1999,9 @@
             on:retry={retrySelectedInsight}
             on:rename={renameSelectedInsight}
             on:renameCancel={() => (insightRenameError = null)}
+            canDelete={canDeleteInsight}
+            deleteError={insightDeleteError?.id === selectedInsight.id ? insightDeleteError.message : ""}
+            on:delete={requestDeleteSelectedInsight}
           />
         {:else}
           <!-- The other direction (D-721): a meeting says which insights read
@@ -1800,6 +2021,7 @@
             {prefersReducedMotion}
             hasCatalog={catalogMeetings.length > 0}
             {notFoundMessage}
+            notFoundFilled={!!selectedMeetingId && notFoundFilledFor.includes(selectedMeetingId)}
             {linkedInsights}
             {insightSourceCounts}
             on:back={handleBackToList}
@@ -1813,7 +2035,11 @@
             applyAnnotations={annotationCalls.apply}
             marksSession={annotationCalls.session}
             on:tagsChanged={(event) => reconcileMeetingTags(event.detail)}
-          />
+          >
+            <!-- Forwarded, not decided, like the list's slots: refresh re-reads
+                 the catalog, so a share accepted here opens the meeting. -->
+            {#snippet notFound()}<slot name="meeting-not-found" meetingId={selectedMeetingId} refresh={refreshCatalog} />{/snippet}
+          </MeetingView>
         {/if}
       </aside>
     {/if}
@@ -1824,7 +2050,7 @@
         class="shell-scrim prepare-scrim"
         tabindex="-1"
         inert={topLayer > 2}
-        aria-label="Close Prepare"
+        aria-label={appText.close_prepare()}
         transition:fade={scrimFade()}
         on:click={() => (prepareOpen = false)}
       ></button>
@@ -1862,6 +2088,51 @@
         on:changed={() => { void refreshReviewCounts(); void refreshTags(true); }}
         on:openMeeting={(event) => openReviewedMeeting(event.detail)} />
     {/if}
+    <!-- Opened from the rail's footer (D-813). Its scrim is clear rather than
+         dimmed: the panel is a reference card read beside the list, not a step
+         that takes the page over, but a click beside it still closes it. -->
+    {#if agentOpen && agentConnection}
+      <button
+        type="button"
+        class="shell-scrim agent-scrim"
+        tabindex="-1"
+        inert={topLayer > 2}
+        aria-label={appText.close_connect_agent()}
+        on:click={() => (agentOpen = false)}
+      ></button>
+      <aside class="agent-sheet" inert={topLayer > 2} use:focusLayer transition:sheetSlide={{}}>
+        <ConnectAgentPanel connection={agentConnection} on:close={() => (agentOpen = false)} />
+      </aside>
+    {/if}
+
+    <!-- Help (D-910), opened from the rail footer. Same sheet geometry and
+         clear scrim as Connect an agent; the body is the shell's. Hidden rather
+         than unmounted when closed, like Import: a download started before
+         closing must not be cancelled by closing. -->
+    {#if supportOpen}
+      <button
+        type="button"
+        class="shell-scrim agent-scrim"
+        tabindex="-1"
+        inert={topLayer > 2}
+        aria-label={appText.close_help()}
+        on:click={() => (supportOpen = false)}
+      ></button>
+    {/if}
+    {#if supportOffered}
+      <aside
+        class="agent-sheet"
+        class:support-sheet-closed={!supportOpen}
+        aria-label={appText.help_sheet_label()}
+        inert={!supportOpen || topLayer > 2}
+        use:focusLayerWhile={supportOpen}
+      >
+        <SupportPanel on:close={() => (supportOpen = false)}>
+          <slot name="support" close={() => (supportOpen = false)} />
+        </SupportPanel>
+      </aside>
+    {/if}
+
     <!-- Kept mounted while closed, so a job started before closing still reports. -->
     {#if dataProvider.updateTag}
       <TagManager
@@ -1885,13 +2156,25 @@
     {#if deleteConfirm}
       <ConfirmDialog
         title={deleteConfirm.length === 1
-          ? `Delete “${deleteConfirm[0].title}”?`
-          : `Delete ${deleteConfirm.length} meetings?`}
-        body="Deleting removes the recording, transcript and tags for everyone who can see it. This cannot be undone."
-        confirmLabel={deleteConfirm.length === 1 ? "Delete meeting" : `Delete ${deleteConfirm.length} meetings`}
+          ? appText.delete_confirm_title_named({ title: deleteConfirm[0].title })
+          : appText.delete_confirm_title({ count: deleteConfirm.length })}
+        body={appText.delete_confirm_body()}
+        confirmLabel={appText.delete_confirm_button({ count: deleteConfirm.length })}
         busy={deleteBusy}
         on:cancel={() => (deleteConfirm = null)}
         on:confirm={confirmDeleteMeetings}
+      />
+    {/if}
+    {#if insightDeleteConfirm}
+      <ConfirmDialog
+        title={$LL.viewer.insights.delete.confirm_title({ name: insightHeadline(insightDeleteConfirm) })}
+        body={insightDeleteConfirm.documentPath
+          ? $LL.viewer.insights.delete.confirm_body()
+          : $LL.viewer.insights.delete.confirm_body_no_document()}
+        confirmLabel={$LL.viewer.insights.delete.confirm_button()}
+        busy={insightDeleteBusy}
+        on:cancel={() => (insightDeleteConfirm = null)}
+        on:confirm={() => void confirmDeleteInsight()}
       />
     {/if}
   </div>
@@ -1922,51 +2205,22 @@
     overflow: hidden;
     background-color: var(--color-base-100);
   }
-  /* With the Import tab offered, a tabs row spans both columns above the rail
-     and the list (D-828). Only then: without it the single implicit row keeps
-     the layout every other build has. */
-  .browse-shell.with-tabs {
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .browse-tabs {
-    grid-column: 1 / -1;
-    display: flex;
-    gap: 2px;
-    width: max-content;
-    margin: 8px 12px 0;
-    padding: 2px;
-    border: 1px solid var(--color-base-300);
-    border-radius: calc(var(--radius-box, 12px) - 2px);
-    background: var(--color-base-200);
-  }
-  .browse-tab {
-    position: relative;
-    padding: 4px 16px;
-    border-radius: calc(var(--radius-box, 12px) - 4px);
-    font-weight: 600;
-    font-size: 0.875rem;
-    color: var(--color-base-content);
-    opacity: 0.65;
-    cursor: pointer;
-  }
-  .browse-tab.active {
-    background: var(--color-base-100);
-    opacity: 1;
-    box-shadow: 0 1px 2px oklch(0% 0 0 / 0.12);
-  }
-  .tab-dot {
+  /* The Import sheet: over the list from the right, like the prepare sheet,
+     but below the meeting sheet. Hidden rather than unmounted when closed. */
+  .import-sheet {
     position: absolute;
-    top: 4px;
-    right: 6px;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--color-primary);
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    width: min(440px, 100%);
+    background-color: var(--color-base-100);
+    border-left: 1px solid var(--color-base-300);
+    box-shadow: -8px 0 30px oklch(0% 0 0 / 0.22);
   }
-  /* Hides a pane the inactive tab owns. !important because the wrappers carry
-     Tailwind's `.contents` (display: contents), which would otherwise win. */
-  .tab-hidden {
-    display: none !important;
+  .import-sheet-closed,
+  .support-sheet-closed {
+    display: none;
   }
 
   .shell-scrim {
@@ -2045,6 +2299,24 @@
     box-shadow: -8px 0 30px oklch(0% 0 0 / 0.22);
   }
 
+  /* Same level as Prepare (see topLayer), and narrower still: three steps and
+     an address. The scrim catches the click beside it without dimming. */
+  .agent-scrim {
+    z-index: 34;
+    background-color: transparent;
+  }
+  .agent-sheet {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    width: min(400px, 100%);
+    background-color: var(--color-base-100);
+    border-left: 1px solid var(--color-base-300);
+    box-shadow: -8px 0 24px oklch(0% 0 0 / 0.12);
+  }
+
   @media (max-width: 720px) {
     /* The rail is out of flow down here (it is the drawer), so the list gets
        the whole shell rather than being squeezed beside an empty track. */
@@ -2056,7 +2328,8 @@
       left: 8px;
       right: 8px;
     }
-    .prepare-sheet {
+    .prepare-sheet,
+    .agent-sheet {
       top: auto;
       left: 0;
       right: 0;

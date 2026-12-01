@@ -96,12 +96,18 @@ const (
 	envReadableDisabled = "CASSINI_READABLE_DISABLED"
 	envLLMTimeoutSec    = "CASSINI_LLM_TIMEOUT_SEC"
 	envLLMMaxTokens     = "CASSINI_LLM_MAX_TOKENS"
+	// envSummaryTemplate is the workflow the publish pipeline's summary step
+	// runs (internal/transcribe: SummaryTemplateEnv). Unset means the shipped
+	// summarise (D-819).
+	envSummaryTemplate = "CASSINI_SUMMARY_TEMPLATE"
 
 	llmStepSummary = "SUMMARY"
 	llmStepInsight = "INSIGHT"
 
 	openRouterBaseURL = "https://openrouter.ai/api/v1"
 
+	// Settings limits: see the review rule above maxTranscriptionTerms. A
+	// tighter limit here must trim on load, not reject llm-settings.json.
 	maxLLMProviders      = 20
 	maxLLMFieldRunes     = 200
 	llmDiscoveryMaxBytes = 8 << 20
@@ -140,6 +146,7 @@ func inheritedLLMEnv() map[string]bool {
 		// Retired names an older deploy may still carry: the readable-cleanup
 		// kill switch and its per-step wire (the cleanup step was removed).
 		envReadableDisabled: true, "READABLE_BASE_URL": true, "READABLE_API_KEY": true, "READABLE_MODEL": true,
+		envSummaryTemplate: true,
 	}
 	for _, step := range []string{llmStepSummary, llmStepInsight} {
 		b, k, m, t, n := llmStepEnv(step)
@@ -229,7 +236,7 @@ func LoadOrInitLLMSettings(path string, getenv func(string) string) (LLMSettings
 		if os.IsNotExist(err) {
 			s := SeedLLMSettings(getenv)
 			if err := SaveLLMSettings(path, s); err != nil {
-				return LLMSettings{}, err
+				return LLMSettings{}, fmt.Errorf("the AI endpoint from the deploy environment cannot be saved: %w", err)
 			}
 			return s, nil
 		}
@@ -264,13 +271,9 @@ func SaveLLMSettings(path string, s LLMSettings) error {
 		return fmt.Errorf("marshal llm settings: %w", err)
 	}
 	data = append(data, '\n')
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("write llm settings temp: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("rename llm settings: %w", err)
+	// Keep write-temp-then-rename: keepRejectedCopy's hard link relies on it.
+	if err := writeFileAtomic(path, data, 0o600); err != nil {
+		return fmt.Errorf("write llm settings: %w", err)
 	}
 	return nil
 }
@@ -508,6 +511,9 @@ func (s LLMSettings) ChildEnv(base []string) []string {
 	}
 	summaryProvider, summaryOK := s.provider(s.Summary)
 	out = s.appendStepEnv(out, llmStepSummary, summaryProvider, modelFor(summaryProvider, s.Summary.Model), summaryOK)
+	if template := strings.TrimSpace(s.Summary.Template); template != "" {
+		out = append(out, envSummaryTemplate+"="+template)
+	}
 	insightProvider, insightModel, insightOK := s.insightEndpoint()
 	out = s.appendStepEnv(out, llmStepInsight, insightProvider, insightModel, insightOK)
 	return out
@@ -596,6 +602,16 @@ func (rt *Runtime) childEnv() []string {
 	// so a doctor run from here would report an installed model as missing.
 	if root := strings.TrimSpace(rt.cfg.ModelCacheRoot); root != "" {
 		env = setEnvKey(env, envCacheRoot, root)
+	}
+	return rt.withTemplatesDir(env)
+}
+
+// withTemplatesDir names the custom templates directory to a child, so every
+// command that resolves a workflow id — the listing, an insight run, the
+// publish pipeline's summary step — reads the same set (D-819).
+func (rt *Runtime) withTemplatesDir(env []string) []string {
+	if dir := strings.TrimSpace(rt.cfg.TemplatesRoot); dir != "" {
+		return setEnvKey(env, envTemplatesDir, dir)
 	}
 	return env
 }
@@ -735,16 +751,9 @@ func (rt *Runtime) llmSettingsHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Runtime) handleGetLLMSettings(w http.ResponseWriter) {
-	// Re-read from disk so an out-of-band edit is reflected, and refresh the
-	// in-memory copy used at job spawn time; fall back to memory if the disk
-	// is unreadable so the admin can still see and re-set the policy.
-	s, err := LoadOrInitLLMSettings(rt.llmSettingsPath, os.Getenv)
-	if err != nil {
-		s = rt.currentLLMSettings()
-	} else {
-		rt.setLLMSettings(s)
-	}
-	writeJSON(w, http.StatusOK, s.view())
+	// A read never writes: the file is loaded once at start and replaced only
+	// by a save, which updates memory too.
+	writeJSON(w, http.StatusOK, rt.currentLLMSettings().view())
 }
 
 func (rt *Runtime) handlePutLLMSettings(w http.ResponseWriter, r *http.Request) {
@@ -758,6 +767,12 @@ func (rt *Runtime) handlePutLLMSettings(w http.ResponseWriter, r *http.Request) 
 		writeJSONError(w, http.StatusBadRequest, "The request could not be read.")
 		return
 	}
+
+	// Held with the template saves and deletes: a delete checks that no step
+	// names the template, and a step set to it at the same moment would
+	// otherwise land after that check and name a file that is gone (D-819).
+	rt.templatesMu.Lock()
+	defer rt.templatesMu.Unlock()
 
 	updated := rt.currentLLMSettings()
 	if in.Providers != nil {
@@ -791,6 +806,15 @@ func (rt *Runtime) handlePutLLMSettings(w http.ResponseWriter, r *http.Request) 
 	updated, err = normalizeLLMSettings(updated)
 	if err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if status, err := rt.checkStepTemplates(r, rt.currentLLMSettings(), updated); err != nil {
+		if status >= http.StatusInternalServerError {
+			rt.logger.Printf("llm settings: %v", err)
+			writeJSONError(w, status, "the templates could not be listed to check the step templates")
+			return
+		}
+		writeJSONError(w, status, err.Error())
 		return
 	}
 	if err := SaveLLMSettings(rt.llmSettingsPath, updated); err != nil {
@@ -1029,4 +1053,49 @@ func (rt *Runtime) aiProviderModelsHandler(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	writeJSON(w, http.StatusOK, llmModelsResponse{Provider: id, Models: models})
+}
+
+// checkStepTemplates refuses a step template that was changed to one that
+// cannot run: one that does not exist (deleted a moment ago, or never there)
+// or is listed broken. A template that was already set is not re-checked, so
+// a settings save never fails over a value the administrator did not touch.
+// The caller holds templatesMu. It returns the HTTP status to answer with.
+func (rt *Runtime) checkStepTemplates(r *http.Request, before, after LLMSettings) (int, error) {
+	var changed []string
+	for _, pair := range [][2]string{
+		{before.Summary.Template, after.Summary.Template},
+		{before.Insight.Template, after.Insight.Template},
+	} {
+		if next := strings.TrimSpace(pair[1]); next != "" && next != strings.TrimSpace(pair[0]) {
+			changed = append(changed, next)
+		}
+	}
+	if len(changed) == 0 || strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+		return 0, nil
+	}
+	entries, err := rt.readWorkflowRegistry(r.Context())
+	if err != nil {
+		return http.StatusBadGateway, err
+	}
+	for _, id := range changed {
+		runnable, problem := false, ""
+		for _, entry := range entries {
+			if entry.ID != id {
+				continue
+			}
+			if entry.runnable() {
+				runnable = true
+			} else if problem == "" {
+				problem = entry.Error
+			}
+		}
+		switch {
+		case runnable:
+		case problem != "":
+			return http.StatusBadRequest, fmt.Errorf("the template %q cannot run: %s", id, problem)
+		default:
+			return http.StatusBadRequest, fmt.Errorf("there is no template %q", id)
+		}
+	}
+	return 0, nil
 }

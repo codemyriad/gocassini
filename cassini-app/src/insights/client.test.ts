@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { get } from "svelte/store";
+
+import { LL } from "cassini-viewer/i18n";
 
 import {
   createInsight,
+  deleteInsight,
   describeAIFailure,
   isTerminalStatus,
   listAIProviderModels,
   listAIProviders,
   listInsights,
+  listInsightTemplates,
   pollDelayMs,
   readInsight,
   readRun,
@@ -49,7 +54,7 @@ function run(overrides: Partial<InsightRun> = {}): InsightRun {
   });
 }
 
-function respondWith(body: string, init?: ResponseInit) {
+function respondWith(body: string | null, init?: ResponseInit) {
   return vi.fn(() => Promise.resolve(new Response(body, init)));
 }
 
@@ -307,6 +312,42 @@ describe("renameInsight", () => {
   });
 });
 
+describe("deleteInsight", () => {
+  it("posts to the run's own delete path and takes the empty 204 as success", async () => {
+    const fetchMock = respondWith(null, { status: 204 });
+
+    await expect(deleteInsight("ins_0123456789abcdef", fetchMock)).resolves.toBeUndefined();
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${PROXY_BASE}insights/ins_0123456789abcdef/delete`);
+    expect(init.method).toBe("POST");
+  });
+
+  it("words a run that is still running in the reader's language, not the operator's English", async () => {
+    const fetchMock = respondWith(JSON.stringify({ error: "operator sentence, in English" }), { status: 409 });
+
+    await expect(deleteInsight("ins_0123456789abcdef", fetchMock)).rejects.toThrow(
+      get(LL).app.insights.client.delete_running(),
+    );
+  });
+
+  it("says the document may still be in Files when Cassini could not delete it", async () => {
+    const fetchMock = respondWith("", { status: 502 });
+
+    await expect(deleteInsight("ins_0123456789abcdef", fetchMock)).rejects.toThrow(
+      "Cassini could not delete the insight. Its document may still be in your Files.",
+    );
+  });
+
+  it("does not blame creating on a 404", async () => {
+    const fetchMock = respondWith("404 page not found\n", { status: 404 });
+
+    await expect(deleteInsight("ins_0123456789abcdef", fetchMock)).rejects.toThrow(
+      "That insight is no longer there, or this deployment cannot delete insights.",
+    );
+  });
+});
+
 describe("readRun", () => {
   it("refuses a status this build does not understand", () => {
     // Guessing is worse than saying so either way round: read as terminal, a
@@ -354,6 +395,61 @@ describe("which workflows can be asked a question", () => {
     // the box back in front of the people least able to recover from a 400.
     expect(workflowTakesQuestion(null)).toBe(false);
     expect(workflowTakesQuestion({})).toBe(false);
+  });
+});
+
+describe("the template list everybody reads (D-819)", () => {
+  it("takes the operator's takesQuestion when there are no bytes to read", () => {
+    expect(workflowTakesQuestion({ takesQuestion: true })).toBe(true);
+    expect(workflowTakesQuestion({ takesQuestion: false, instruction: "{{QUESTION}}" })).toBe(false);
+  });
+
+  it("reads GET operator/insights/workflows uncached, names only", async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            default: "pregunta",
+            templates: [
+              { id: "summarise", name: "Meeting summary", description: "d", takesQuestion: false, origin: "Built in" },
+              { id: "pregunta", name: "Pregunta", description: "", takesQuestion: true, origin: "Custom" },
+              { id: "", name: "no id" },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+    const { defaultId, templates: choices } = await listInsightTemplates(
+      "/apps/app_api/proxy/gocassini/operator/",
+      fetchImpl as unknown as typeof fetch,
+    );
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/apps/app_api/proxy/gocassini/operator/insights/workflows",
+      expect.objectContaining({ method: "GET", cache: "no-store" }),
+    );
+    expect(choices.map((c) => c.id)).toEqual(["summarise", "pregunta"]);
+    expect(choices[1]).toEqual({ id: "pregunta", name: "Pregunta", description: "", takesQuestion: true, origin: "Custom" });
+    expect(defaultId).toBe("pregunta");
+  });
+
+  it("names no default the list does not hold", async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ default: "gone", templates: [{ id: "summarise", name: "Meeting summary", takesQuestion: false }] }),
+          { status: 200 },
+        ),
+    );
+    const listing = await listInsightTemplates("/op", fetchImpl as unknown as typeof fetch);
+    expect(listing.defaultId).toBe("");
+    expect(listing.templates.map((c) => c.id)).toEqual(["summarise"]);
+  });
+
+  it("raises a failed listing with what the operator said", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: "the templates could not be listed" }), { status: 502 }));
+    await expect(listInsightTemplates("/op", fetchImpl as unknown as typeof fetch)).rejects.toThrow(
+      "The insight templates could not be listed: the templates could not be listed",
+    );
   });
 });
 

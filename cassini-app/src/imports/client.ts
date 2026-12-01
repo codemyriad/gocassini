@@ -9,8 +9,11 @@
 // The operator later pulls the staged file AS THE CALLER and removes it after
 // a successful import.
 
+import { get } from "svelte/store";
+import { LL } from "cassini-viewer/i18n";
 import { resolvePublishedUrl } from "cassini-viewer/dataProvider";
-import type { ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
+import type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
+import { formatImportFileLimit, maxImportFileBytes } from "cassini-viewer/imports";
 
 // The staging folder inside the caller's Files. Must match the operator's
 // importStagingDir — it refuses staged paths anywhere else.
@@ -37,7 +40,7 @@ function currentUserId(): string {
   const oc = nextcloudGlobals();
   const uid = oc?.getCurrentUser?.()?.uid ?? oc?.currentUser ?? "";
   if (!uid) {
-    throw new Error("Import needs a Nextcloud session, and this page has none.");
+    throw new Error(get(LL).app.shell.imports_client.no_session());
   }
   return uid;
 }
@@ -98,7 +101,7 @@ async function ensureStagingDir(): Promise<void> {
   });
   // 405 is "it already exists" — the normal case after the first import.
   if (!response.ok && response.status !== 405) {
-    throw new Error(`Could not prepare the staging folder (HTTP ${response.status}).`);
+    throw new Error(get(LL).app.shell.imports_client.staging_failed({ status: response.status }));
   }
 }
 
@@ -110,15 +113,19 @@ export async function stageImportUpload(
   file: File,
   onProgress?: (sentBytes: number, totalBytes: number) => void,
   sharing: ImportSharingRequest = { share: false, audience: [] },
+  audio?: ImportAudioDetails,
 ): Promise<string> {
   const name = stagedName(file.name);
   const stagedPath = `${STAGING_DIR}/${name}`;
+  // An audio file is registered as such, with the meeting's title and start
+  // (#505); a Cassini file says both itself.
+  const kind = audio ? { kind: "audio", title: audio.title, ...(audio.recordedAt ? { recordedAt: audio.recordedAt } : {}) } : {};
   const prepared = await importsRequest<{ imports: ImportJobRecord[] }>("", {
     prepare: true,
-    files: [{ stagedPath, sourceName: file.name, expectedBytes: file.size, ...sharing }],
+    files: [{ stagedPath, sourceName: file.name, expectedBytes: file.size, ...sharing, ...kind }],
   });
   const job = prepared.imports[0];
-  if (!job) throw new Error("Could not register the upload.");
+  if (!job) throw new Error(get(LL).app.shell.imports_client.register_failed());
   try {
     await ensureStagingDir();
     const url = `${davBase()}/${encodeURIComponent(STAGING_DIR)}/${encodeURIComponent(name)}`;
@@ -134,16 +141,17 @@ export async function stageImportUpload(
       };
       // Set before xhr.abort() so the rejection says why the browser gave up.
       let abortReason = "";
-      xhr.onerror = () => reject(new Error("The upload failed — check the connection and try again."));
-      xhr.onabort = () => reject(new Error(abortReason || "The upload was interrupted."));
+      const t = get(LL).app.shell.imports_client;
+      xhr.onerror = () => reject(new Error(t.upload_failed()));
+      xhr.onabort = () => reject(new Error(abortReason || t.upload_interrupted()));
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           onProgress?.(file.size, file.size);
           resolve();
         } else if (xhr.status === 507) {
-          reject(new Error("Not enough space in your Nextcloud Files for this upload."));
+          reject(new Error(t.not_enough_space()));
         } else {
-          reject(new Error(`The upload was refused (HTTP ${xhr.status}).`));
+          reject(new Error(t.upload_refused({ status: xhr.status })));
         }
       };
       let heartbeatPending = false;
@@ -159,8 +167,8 @@ export async function stageImportUpload(
           if (heartbeatVerdict(error, misses) === "abort") {
             abortReason =
               requestStatus(error) === 409 || requestStatus(error) === 404
-                ? "This upload is no longer registered with Cassini; add the file again."
-                : "Cassini stopped answering during the upload, so it was interrupted; add the file again.";
+                ? t.upload_unregistered()
+                : t.upload_unanswered();
             xhr.abort();
           }
         } finally {
@@ -210,8 +218,17 @@ export async function startImports(files: ImportFileRequest[]): Promise<ImportJo
   return result.imports;
 }
 
+// The largest file the server imports, as its last list said (#508).
+let lastMaxFileBytes: number | undefined;
+
+export function importMaxFileBytes(): number | undefined {
+  return lastMaxFileBytes;
+}
+
 export async function listImports(): Promise<ImportJobRecord[]> {
-  return (await importsRequest<{ imports: ImportJobRecord[] }>("")).imports;
+  const listed = await importsRequest<{ imports: ImportJobRecord[]; max_file_bytes?: unknown }>("");
+  if (typeof listed.max_file_bytes === "number" && listed.max_file_bytes > 0) lastMaxFileBytes = listed.max_file_bytes;
+  return listed.imports;
 }
 
 export async function cancelImport(id: string): Promise<void> {
@@ -231,21 +248,36 @@ export async function retryImport(id: string): Promise<void> {
 }
 
 async function describeImportFailure(response: Response): Promise<string> {
+  const t = get(LL).app.shell.imports_client;
   let served = "";
+  let code = "";
+  let maxFileBytes = maxImportFileBytes;
   try {
-    const payload = JSON.parse(await response.text()) as { error?: unknown };
+    const payload = JSON.parse(await response.text()) as { error?: unknown; error_code?: unknown; max_file_bytes?: unknown };
     if (typeof payload.error === "string") served = payload.error.trim();
+    if (typeof payload.error_code === "string") code = payload.error_code;
+    if (typeof payload.max_file_bytes === "number" && payload.max_file_bytes > 0) maxFileBytes = payload.max_file_bytes;
   } catch {
     // Not JSON: the status is all there is.
   }
+  // A refusal the operator coded is worded in the reader's language (#510).
+  const refusals: Record<string, () => string> = {
+    import_busy: t.refused_busy,
+    import_too_large: () => t.refused_too_large({ limit: formatImportFileLimit(maxFileBytes) }),
+    import_add_again: t.refused_add_again,
+    import_uploading: t.refused_uploading,
+    import_cancel_too_late: t.refused_cancel_too_late,
+  };
+  if (Object.hasOwn(refusals, code)) return refusals[code]();
+  // Any other: the operator's own sentence, shown as it was sent.
   if (served) return served;
   switch (response.status) {
     case 404:
-      return "This deployment does not serve meeting imports.";
+      return t.imports_not_served();
     case 502:
-      return "Cassini could not verify who you are; reload and try again.";
+      return t.identity_unverified();
     default:
-      return `The import request failed (HTTP ${response.status}).`;
+      return t.request_failed({ status: response.status });
   }
 }
 
@@ -288,7 +320,7 @@ export async function searchImportSharees(query: string): Promise<ImportSharee[]
     },
   });
   if (!response.ok) {
-    throw new Error(`People search failed (HTTP ${response.status}).`);
+    throw new Error(get(LL).app.shell.imports_client.people_search_failed({ status: response.status }));
   }
   const payload = (await response.json()) as OcsShareesPayload;
   const data = payload.ocs?.data;

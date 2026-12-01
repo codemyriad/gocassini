@@ -33,6 +33,10 @@ func TestPackedMeetingKeysAreDeclaredBySchema(t *testing.T) {
 	if err := writeReadyMeetingBundleFixture(bundleDir, "/tmp/source.mkv"); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
+	// A Talk build records when the recording started; pack seals it as
+	// meeting.recordedAtUtc, so the schema must declare it and its pattern
+	// must accept the writer's value.
+	setBundleSourceRecordedAtUTC(t, bundleDir, "2026-11-09T11:31:48.250Z")
 	outPath := filepath.Join(tmp, "conformance.opus")
 	var stdout, stderr bytes.Buffer
 	code := Run(context.Background(), []string{
@@ -80,6 +84,43 @@ func TestPackedMeetingKeysAreDeclaredBySchema(t *testing.T) {
 	sort.Strings(undeclared)
 	if len(undeclared) > 0 {
 		t.Errorf("%s does not declare meeting field(s) a packed file emits: %v", schemaPath, undeclared)
+	}
+	var recordedAtUTC string
+	if err := json.Unmarshal(document.Meeting["recordedAtUtc"], &recordedAtUTC); err != nil {
+		t.Fatalf("packed meeting has no recordedAtUtc: %v", err)
+	}
+	property, _ := declared["recordedAtUtc"].(map[string]any)
+	pattern, _ := property["pattern"].(string)
+	if !compileSchemaPattern(t, pattern).MatchString(recordedAtUTC) {
+		t.Errorf("schema recordedAtUtc pattern %q rejects the writer's %q", pattern, recordedAtUTC)
+	}
+}
+
+// setBundleSourceRecordedAtUTC edits a meeting bundle's manifest.json the way
+// a Talk build writes it: source.recordedAtUtc from the MKV's anchors.
+func setBundleSourceRecordedAtUTC(t *testing.T, bundleDir, value string) {
+	t.Helper()
+	path := filepath.Join(bundleDir, "manifest.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	source, _ := doc["source"].(map[string]any)
+	if source == nil {
+		source = map[string]any{}
+		doc["source"] = source
+	}
+	source["recordedAtUtc"] = value
+	updated, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, updated, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -384,7 +425,7 @@ func TestTranscriptionStandInSurvivesPackingAndMatchesTheSchema(t *testing.T) {
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	standIn := &portable.TranscriptionStandIn{For: "parakeet-ultra-0.6b-int8", Reason: portable.StandInReasonInstalling, Detail: "replaces retired parakeet-tdt-0.6b-v3-int8; being installed (downloading, 40%)"}
+	standIn := &portable.TranscriptionStandIn{For: "parakeet-ultra-0.6b-int8-v2", Reason: portable.StandInReasonInstalling, Detail: "replaces retired parakeet-tdt-0.6b-v3-int8; being installed (downloading, 40%)"}
 	manifest["processing"] = portable.Processing{Transcription: portable.TranscriptionStatus{Status: "completed", Model: "parakeet-tdt-0.6b-v3-int8", Revision: "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf", StandIn: standIn}}
 	raw, _ = json.Marshal(manifest)
 	if err := os.WriteFile(path, raw, 0o600); err != nil {

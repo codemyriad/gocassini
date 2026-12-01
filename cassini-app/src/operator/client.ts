@@ -1,6 +1,21 @@
 import type { RecordingReadiness, RecordingSetupUpdate } from "./readiness";
+import type { LogStage } from "./attemptModels";
 import type { RetentionSettings } from "./retention";
+
+// GET/PUT operator/settings/imports. A 404 means the server does not serve
+// imports.
+export interface ImportSettings {
+  max_concurrent_imports: number;
+  default: number;
+  max: number;
+  // The largest file one import may be, in MiB (#508); the default and the
+  // highest allowed are both max_file_mib_limit, 4096.
+  max_file_mib: number;
+  max_file_mib_limit: number;
+}
+import { normalizeRecordedAtMigration, type RecordedAtMigration } from "./recordedAtMigration";
 import type {
+  InsightTemplateDraft,
   InsightWorkflow,
   Job,
   JobAttempt,
@@ -41,6 +56,7 @@ export interface OperatorStateChangeEvent {
   at: string;
   job: Job;
   attempt?: JobAttempt;
+  sharing?: JobDetailResponse["sharing"];
 }
 
 interface OperatorStreamHandlers {
@@ -64,11 +80,15 @@ interface RerunJobResponse {
 
 export class OperatorHttpError extends Error {
   status: number;
+  // The error body's other fields, for a refusal that names more than its
+  // sentence (a 409 on a template delete names the step that uses it).
+  details: Record<string, unknown>;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, details: Record<string, unknown> = {}) {
     super(message);
     this.name = "OperatorHttpError";
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -111,6 +131,34 @@ export class OperatorClient {
     return this.#request<RecordingReadiness>("/talk/setup", {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
+  }
+
+  // The recordedAtUtc file migration (recorded_at_migration.go). Read from
+  // /status, which answers 503 with the same body when something ELSE is
+  // unhealthy — the migration's block is still the answer then.
+  async getRecordedAtMigration(): Promise<RecordedAtMigration> {
+    const response = await fetch(`${this.#baseUrl}/status`, { headers: { Accept: "application/json" }, cache: "no-store" });
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch {
+      // not the operator's status body
+    }
+    const block = payload && typeof payload === "object" ? (payload as Record<string, unknown>).recorded_at_migration : undefined;
+    if (!response.ok && block === undefined) {
+      const message = payload && typeof payload === "object" && typeof (payload as { error?: unknown }).error === "string"
+        ? (payload as { error: string }).error : `${response.status} ${response.statusText}`;
+      throw new OperatorHttpError(response.status, message);
+    }
+    return normalizeRecordedAtMigration(block);
+  }
+
+  async startRecordedAtMigration(): Promise<RecordedAtMigration> {
+    return normalizeRecordedAtMigration(await this.#request<unknown>("/migrations/recorded-at/start", { method: "POST" }));
+  }
+
+  async pauseRecordedAtMigration(): Promise<RecordedAtMigration> {
+    return normalizeRecordedAtMigration(await this.#request<unknown>("/migrations/recorded-at/pause", { method: "POST" }));
   }
 
   async listJobs(): Promise<Job[]> {
@@ -159,8 +207,38 @@ export class OperatorClient {
     });
   }
 
+  // Where one step's log for an attempt is served; ?download=1 is the whole
+  // file as an attachment (D-816).
+  attemptLogUrl(jobId: string, attempt: number, stage: LogStage, download = false): string {
+    return `${this.#baseUrl}/jobs/${encodeURIComponent(jobId)}/attempts/${attempt}/logs/${stage}${download ? "?download=1" : ""}`;
+  }
+
+  // The end of one step's log, and whether anything before it was left out.
+  async getAttemptLog(jobId: string, attempt: number, stage: LogStage): Promise<{ text: string; truncated: boolean }> {
+    const response = await fetch(this.attemptLogUrl(jobId, attempt, stage), { headers: { Accept: "text/plain" } });
+    if (!response.ok) {
+      let message = `${response.status} ${response.statusText}`;
+      try {
+        const payload = (await response.json()) as { error?: string };
+        if (typeof payload.error === "string" && payload.error.trim() !== "") message = payload.error;
+      } catch {
+        // keep the status text
+      }
+      throw new OperatorHttpError(response.status, message);
+    }
+    return { text: await response.text(), truncated: response.headers.get("X-Cassini-Log-Truncated") === "1" };
+  }
+
   async rerunJob(jobId: string): Promise<RerunJobResponse> {
     return this.#request<RerunJobResponse>(`/jobs/${encodeURIComponent(jobId)}/rerun`, {
+      method: "POST",
+    });
+  }
+
+  /** Shares a published meeting with its room's audience again, adding only
+   * who is missing (D-885). Answers with the new share outcome. */
+  async reshareJob(jobId: string): Promise<{ sharing?: JobDetailResponse["sharing"] }> {
+    return this.#request<{ sharing?: JobDetailResponse["sharing"] }>(`/jobs/${encodeURIComponent(jobId)}/reshare`, {
       method: "POST",
     });
   }
@@ -280,6 +358,19 @@ export class OperatorClient {
     });
   }
 
+  // How many imports run at once and how large one may be: the
+  // administrator's values, saved on the operator's volume, applied without a
+  // restart and kept across redeploys.
+  getImportSettings(): Promise<ImportSettings> {
+    return this.#request<ImportSettings>("/settings/imports", { cache: "no-store" });
+  }
+  putImportSettings(update: { max_concurrent_imports?: number; max_file_mib?: number }): Promise<ImportSettings> {
+    return this.#request<ImportSettings>("/settings/imports", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(update),
+    });
+  }
+
   // Re-probe Nextcloud after browser-side account creation.
   async recheckStorage(): Promise<StorageStatus> {
     return normalizeStorage(
@@ -293,6 +384,36 @@ export class OperatorClient {
 
   async listInsightWorkflows(): Promise<InsightWorkflow[]> {
     return normalizeInsightWorkflows(await this.#request<unknown>("/settings/workflows"));
+  }
+
+  // Writes one custom template. The operator checks it against the recorder's
+  // registry and refuses (400, with the recorder's reason) one that would not
+  // run, so a rejection here is the message to show. createOnly sends
+  // `If-None-Match: *`: the operator answers 412 rather than replace a
+  // template that is already there under this id.
+  async saveInsightTemplate(
+    id: string,
+    draft: InsightTemplateDraft,
+    options: { createOnly?: boolean } = {},
+  ): Promise<InsightWorkflow> {
+    const saved = normalizeInsightWorkflows([
+      await this.#request<unknown>(`/settings/workflows/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          ...(options.createOnly ? { "If-None-Match": "*" } : {}),
+        },
+        body: JSON.stringify(draft),
+      }),
+    ]);
+    if (saved.length !== 1) {
+      throw new Error("the saved template came back in a shape this app does not understand");
+    }
+    return saved[0];
+  }
+
+  async deleteInsightTemplate(id: string): Promise<void> {
+    await this.#request<unknown>(`/settings/workflows/${encodeURIComponent(id)}`, { method: "DELETE" });
   }
 
   openEventStream(handlers: OperatorStreamHandlers): EventSource {
@@ -324,15 +445,19 @@ export class OperatorClient {
     });
     if (!response.ok) {
       let message = `${response.status} ${response.statusText}`;
+      let details: Record<string, unknown> = {};
       try {
-        const payload = (await response.json()) as { error?: string };
+        const payload = (await response.json()) as { error?: string } & Record<string, unknown>;
         if (typeof payload.error === "string" && payload.error.trim() !== "") {
           message = payload.error;
+        }
+        if (payload && typeof payload === "object") {
+          details = payload;
         }
       } catch {
         // ignore JSON parse failures and keep status text
       }
-      throw new OperatorHttpError(response.status, message);
+      throw new OperatorHttpError(response.status, message, details);
     }
     return (await response.json()) as T;
   }
@@ -360,6 +485,12 @@ function normalizeSettings(raw: unknown): Settings {
     source_retention: value.source_retention === "delete-after-processing" ? "delete-after-processing" : "storage-policy",
     transcription_enabled: value.transcription_enabled === true,
     retain_video: value.retain_video === true,
+    // Kept, or the panel would show the whole room after a reload and the next
+    // save, of any setting, would send that and widen later recordings.
+    share_audience:
+      value.share_audience === "attendees" || value.share_audience === "moderators" ? value.share_audience : "room",
+    // Likewise: only an explicit false leaves the starter out.
+    share_with_starter: value.share_with_starter !== false,
     active_model: asString(value.active_model),
     active_revision: asString(value.active_revision),
     quality: normalizeQuality(value.quality),
@@ -608,10 +739,16 @@ function normalizeInsightWorkflows(raw: unknown): InsightWorkflow[] {
       version: asString(item.version),
       sha256: asString(item.sha256),
       name: asString(item.name),
-      question: asString(item.question),
       description: asString(item.description),
       origin: asString(item.origin),
       instruction: asString(item.instruction),
+      error: asString(item.error),
     }))
-    .filter((item) => item.id !== "" && item.sha256 !== "");
+    .filter((item) => item.id !== "" && (item.sha256 !== "" || item.error !== ""));
+}
+
+// runnableWorkflows drops the broken custom templates the registry lists for
+// the panel's sake: they cannot be chosen anywhere a template runs (D-819).
+export function runnableWorkflows<T extends { error?: string }>(list: readonly T[]): T[] {
+  return list.filter((workflow) => !workflow.error);
 }

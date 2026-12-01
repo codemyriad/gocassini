@@ -2,6 +2,7 @@
   import { createEventDispatcher } from "svelte";
   import { X } from "@lucide/svelte";
 
+  import { LL } from "../../i18n";
   import type { TagColorId, TagIconId } from "../../viewer/tagPalette";
   import TagIcon from "./TagIcon.svelte";
 
@@ -35,7 +36,7 @@
       type="button"
       class="tag-chip-remove"
       {disabled}
-      aria-label={`Remove ${label}`}
+      aria-label={$LL.viewer.browse.tags.remove_named({ name: label })}
       on:click|stopPropagation={() => dispatch("remove")}
     >
       <X size={12} aria-hidden="true" />
@@ -83,6 +84,13 @@
     text-overflow: ellipsis;
     text-box: trim-both ex alphabetic;
     translate: 0 0.5px;
+  }
+  /* Without text-box (Firefox) the label is centred on its whole line box, which
+     leaves the letters about a pixel low; lift them to where trimming puts them. */
+  @supports not (text-box: trim-both ex alphabetic) {
+    .tag-chip-label {
+      translate: 0 -0.5px;
+    }
   }
   .tag-chip-remove {
     display: inline-flex;

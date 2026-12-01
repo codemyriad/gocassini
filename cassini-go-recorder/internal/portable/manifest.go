@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 )
 
 const (
@@ -48,13 +49,34 @@ type Processing struct {
 }
 
 // SummaryStatus is the summary step's outcome: "completed" (Model says which
-// model wrote it), "skipped" (Reason: disabled, not_configured, no_transcript)
+// model wrote it; Reason template_fallback when the configured template could
+// not run and the built-in wrote it instead), "skipped" (Reason: disabled, not_configured, no_transcript)
 // or "failed" (Reason: llm_failed). The failure itself stays in the build log;
 // the file only says that it happened.
+//
+// StartedAt and FinishedAt bracket the model call, when one was made (D-899):
+// the summary is written inside the build, and these are what separate its
+// time from the transcription's. Absent when the step was skipped, and in
+// files written before they were recorded.
 type SummaryStatus struct {
-	Status string `json:"status"`
-	Reason string `json:"reason,omitempty"`
-	Model  string `json:"model,omitempty"`
+	Status     string `json:"status"`
+	Reason     string `json:"reason,omitempty"`
+	Model      string `json:"model,omitempty"`
+	StartedAt  string `json:"startedAt,omitempty"`
+	FinishedAt string `json:"finishedAt,omitempty"`
+}
+
+// Timed records when the summary's model call started and finished, in UTC
+// with milliseconds: a summary can take under a second.
+func (s SummaryStatus) Timed(started, finished time.Time) SummaryStatus {
+	s.StartedAt = FormatStepTime(started)
+	s.FinishedAt = FormatStepTime(finished)
+	return s
+}
+
+// FormatStepTime is how a step's time is written in a manifest.
+func FormatStepTime(t time.Time) string {
+	return t.UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
 // The summary step's statuses and reasons, as SummaryStatus carries them.
@@ -67,6 +89,10 @@ const (
 	SummaryReasonNotConfigured = "not_configured"
 	SummaryReasonNoTranscript  = "no_transcript"
 	SummaryReasonLLMFailed     = "llm_failed"
+	// SummaryReasonTemplateFallback goes with completed: the built-in
+	// template wrote the summary because the configured one could not run.
+	// Why is in the build log.
+	SummaryReasonTemplateFallback = "template_fallback"
 )
 
 type TranscriptionStatus struct {
@@ -257,9 +283,17 @@ type HintsProvenance struct {
 }
 
 type Meeting struct {
-	ID              string `json:"id"`
-	Title           string `json:"title"`
-	CreatedAtUTC    string `json:"createdAtUtc"`
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	CreatedAtUTC string `json:"createdAtUtc"`
+	// RecordedAtUTC is the instant of playback position 0 of the audio, so a
+	// word's wall-clock time is RecordedAtUTC + startMs. RFC 3339 UTC ending
+	// in Z (see ValidRecordedAtUTC). Optional: absent when the producer does
+	// not know when the recording started. Mirrored as the
+	// CASSINI_RECORDED_AT_UTC tag, and DATE carries the same value.
+	RecordedAtUTC string `json:"recordedAtUtc,omitempty"`
+	// RecordedAtLocal is a zone-less wall-clock label, never an instant.
+	// Producers write it only when they know the recording site's zone.
 	RecordedAtLocal string `json:"recordedAtLocal,omitempty"`
 	ProcessedAtUTC  string `json:"processedAtUtc,omitempty"`
 	DurationMS      int64  `json:"durationMs"`

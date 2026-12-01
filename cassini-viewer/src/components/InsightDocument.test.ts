@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "svelte/server";
+import { get } from "svelte/store";
+
+import { LL } from "../i18n";
 
 import InsightDocument from "./InsightDocument.svelte";
 import insightDocumentSource from "./InsightDocument.svelte?raw";
@@ -28,7 +31,11 @@ describe("InsightDocument", () => {
     // shell to what this caller may read, and passed in.
     expect(insightDocumentSource).toContain("export let sources: MeetingCatalogEntry[] = [];");
     expect(insightDocumentSource).toContain("{#each sources as source (source.id)}");
-    expect(insightDocumentSource).toContain("Context from {sources.length}");
+    expect(insightDocumentSource).toContain(
+      "$LL.viewer.insights.document.sources_heading({ count: sources.length })",
+    );
+    expect(get(LL).viewer.insights.document.sources_heading({ count: 1 })).toBe("Context from 1 meeting");
+    expect(get(LL).viewer.insights.document.sources_heading({ count: 3 })).toBe("Context from 3 meetings");
   });
 
   it("opens each source as itself, in the sheet", () => {
@@ -166,6 +173,55 @@ describe("InsightDocument", () => {
     });
   });
 
+  describe("delete (#499)", () => {
+    const finished = (status: InsightRecord["status"]): InsightRecord => ({
+      id: "ins_0123456789abcdef",
+      status,
+      createdBy: "alice",
+      attemptNumber: 1,
+      workflowId: "summarise",
+      workflowVersion: "v0",
+      workflowSha256: "abc",
+      meetingIds: [],
+      roomIds: [],
+      question: "",
+      name: "Design sync",
+      provider: "",
+      model: "",
+      documentPath: "",
+      reason: "",
+      error: "",
+      createdAt: "2026-09-03T10:00:00Z",
+      updatedAt: "2026-09-03T10:00:00Z",
+    });
+    const label = () => get(LL).viewer.insights.document.delete_button_label();
+
+    it("offers the bin on a finished insight where the provider can delete", () => {
+      for (const status of ["succeeded", "failed"] as const) {
+        expect(render(InsightDocument, { props: { insight: finished(status), canDelete: true } }).body).toContain(
+          `aria-label="${label()}"`,
+        );
+      }
+      expect(render(InsightDocument, { props: { insight: finished("succeeded") } }).body).not.toContain(label());
+    });
+
+    it("hides it while the run is queued or running, which the operator would refuse", () => {
+      for (const status of ["queued", "running"] as const) {
+        expect(render(InsightDocument, { props: { insight: finished(status), canDelete: true } }).body).not.toContain(
+          label(),
+        );
+      }
+    });
+
+    it("dispatches rather than deleting, and shows the shell's refusal", () => {
+      expect(insightDocumentSource).toContain('dispatch("delete")');
+      const html = render(InsightDocument, {
+        props: { insight: finished("succeeded"), canDelete: true, deleteError: "Cassini could not delete the insight." },
+      }).body;
+      expect(html).toContain("Cassini could not delete the insight.");
+    });
+  });
+
   describe("rename", () => {
     const named: InsightRecord = {
       id: "ins_0123456789abcdef",
@@ -201,13 +257,16 @@ describe("InsightDocument", () => {
 
     it("saves on Enter, cancels on Escape, and dispatches rather than performing one", () => {
       expect(insightDocumentSource).toContain('if (event.key !== "Enter" && event.key !== "Escape") {');
-      expect(insightDocumentSource).toMatch(/if \(event\.key === "Enter"\) \{\s*saveRename\(\);\s*\} else \{\s*cancelRename\(\);/);
+      expect(insightDocumentSource).toMatch(/if \(event\.key === "Enter"\) \{\s*event\.preventDefault\(\);\s*saveRename\(\);\s*\} else \{\s*claimEscape\(event\);\s*cancelRename\(\);/);
       expect(insightDocumentSource).toContain('dispatch("rename", name)');
       expect(insightDocumentSource).not.toContain("fetch(");
     });
 
     it("has Cancel and Save beside the name, as the tag editor does, and does not leave on blur", () => {
-      expect(insightDocumentSource).toContain("on:click={cancelRename}>Cancel</button>");
+      expect(insightDocumentSource).toContain(
+        "on:click={cancelRename}>{$LL.common.action.cancel()}</button>",
+      );
+      expect(get(LL).common.action.cancel()).toBe("Cancel");
       expect(insightDocumentSource).toContain("on:click={saveRename}");
       expect(insightDocumentSource).not.toContain("on:blur");
     });

@@ -1,12 +1,19 @@
 <script lang="ts">
+  import { claimEscape } from "../ui/escapeClaim";
   // A small people/groups/Teams combobox over the provider's sharee search.
   // Deliberately minimal: type, pick, repeat — the chips beside it are the
   // state, so the picker itself holds nothing but the current query.
   import { createEventDispatcher, onDestroy } from "svelte";
+  import { LL } from "../../i18n";
   import type { ImportSharee } from "../../viewer/imports";
 
   export let search: (query: string) => Promise<ImportSharee[]>;
-  export let placeholder = "Add a person or group…";
+  // Empty means "Add a person or group…", in the reader's language.
+  export let placeholder = "";
+  $: text = $LL.viewer.browse.import;
+  $: label = placeholder || text.sharee_placeholder();
+  // Fill the container's width instead of the fixed inline size.
+  export let wide = false;
 
   const dispatch = createEventDispatcher<{ pick: ImportSharee }>();
 
@@ -56,7 +63,7 @@
   }
 
   function kindLabel(sharee: ImportSharee): string {
-    return sharee.type === "user" ? "" : sharee.type === "group" ? "group" : "team";
+    return sharee.type === "user" ? "" : sharee.type === "group" ? text.kind_group() : text.kind_team();
   }
 
   onDestroy(() => {
@@ -64,15 +71,17 @@
   });
 </script>
 
-<div class="sharee-picker">
+<div class="sharee-picker" class:sharee-picker-wide={wide}>
   <input
     type="text"
-    class="input input-sm input-bordered w-52 max-w-full"
-    {placeholder}
+    class="input input-sm input-bordered max-w-full {wide ? 'w-full' : 'w-52'}"
+    placeholder={label}
     bind:value={query}
     on:input={handleInput}
     on:keydown={(event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && open) {
+        // Closes the results only, not the sheet around the picker.
+        claimEscape(event);
         open = false;
       } else if (event.key === "Enter" && results.length > 0) {
         event.preventDefault();
@@ -82,14 +91,14 @@
     on:blur={() => setTimeout(() => (open = false), 150)}
     role="combobox"
     aria-expanded={open}
-    aria-label={placeholder}
+    aria-label={label}
   />
   {#if open}
     <ul class="sharee-results menu menu-sm" role="listbox">
       {#if failed}
-        <li class="px-3 py-1.5 text-sm opacity-70">Could not search people right now.</li>
+        <li class="px-3 py-1.5 text-sm opacity-70">{text.sharee_search_failed()}</li>
       {:else if results.length === 0}
-        <li class="px-3 py-1.5 text-sm opacity-70">{searching ? "Searching…" : "Nobody matches that."}</li>
+        <li class="px-3 py-1.5 text-sm opacity-70">{searching ? text.sharee_searching() : text.sharee_none()}</li>
       {:else}
         {#each results as sharee (sharee.type + sharee.id)}
           <li>
@@ -110,6 +119,9 @@
   .sharee-picker {
     position: relative;
     display: inline-block;
+  }
+  .sharee-picker-wide {
+    display: block;
   }
   .sharee-results {
     position: absolute;

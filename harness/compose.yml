@@ -62,7 +62,7 @@ services:
   # only NC's PHP and the ExApp container resolve "reverse-proxy" via
   # the compose network.
   reverse-proxy:
-    image: ${COMPAT_PROXY_IMAGE:-nginx:alpine}
+    image: ${COMPAT_PROXY_IMAGE:-nginx:1.31-alpine}
     restart: unless-stopped
     depends_on:
       - nextcloud
@@ -74,6 +74,10 @@ services:
   # them via FRP tunnels. HaRP injects HP_FRP_ADDRESS/PORT/SHARED_KEY at
   # deploy; the Cassini entrypoint starts its frpc tunnel when those are
   # present and runs tunnel-less otherwise.
+  #
+  # `:release` floats on purpose: it is what admins install (our docs and
+  # upstream's), so the Integration jobs follow the HaRP people actually run.
+  # The compatibility matrix pins its own HaRP digest via COMPAT_HARP_IMAGE.
   appapi-harp:
     image: ${COMPAT_HARP_IMAGE:-ghcr.io/nextcloud/nextcloud-appapi-harp:release}
     restart: unless-stopped
@@ -136,7 +140,7 @@ services:
       - ${SIGNALING_CONF:-./config/signaling.conf}:/config/server.conf:ro
 
   signaling-public-proxy:
-    image: ${COMPAT_PROXY_IMAGE:-nginx:alpine}
+    image: ${COMPAT_PROXY_IMAGE:-nginx:1.31-alpine}
     profiles: ["remote"]
     restart: unless-stopped
     depends_on:
@@ -172,6 +176,29 @@ services:
     command: ["-c", "/etc/coturn/turnserver.conf"]
     volumes:
       - ${TURN_CONF:-./config/turnserver.conf}:/etc/coturn/turnserver.conf:ro
+
+  # Fake OpenAI-compatible endpoint (D-895): /v1/models and a canned
+  # /v1/chat/completions that echoes the SHA-256 of the system prompt it was
+  # sent, logging every request to $FAKE_LLM_LOG_DIR/requests.jsonl. Opt-in
+  # profile, so no existing stack starts it; ci-e2e-summary-template.sh does.
+  # The host port is ephemeral unless FAKE_LLM_HOST_PORT is set: read it with
+  # `docker compose port fake-llm 8000`.
+  #   FAKE_LLM_LOG_DIR  host directory for requests.jsonl (default
+  #                     ./runtime/fake-llm, created by Docker if missing)
+  #   FAKE_LLM_USER     uid:gid to run as; unset runs as the image's root, which
+  #                     can write any log dir. CI sets the runner's own uid:gid
+  #                     so the log it leaves stays removable.
+  fake-llm:
+    image: ${FAKE_LLM_IMAGE:-python:3.12.7-alpine3.20}
+    profiles: ["fake-llm"]
+    restart: "no"
+    user: "${FAKE_LLM_USER:-}"
+    command: ["python3", "-u", "/app/fake_llm.py", "--port", "8000", "--log", "/log/requests.jsonl"]
+    ports:
+      - "127.0.0.1:${FAKE_LLM_HOST_PORT:-}:8000"
+    volumes:
+      - ./fake-llm/fake_llm.py:/app/fake_llm.py:ro
+      - ${FAKE_LLM_LOG_DIR:-./runtime/fake-llm}:/log
 
 volumes:
   db_data:

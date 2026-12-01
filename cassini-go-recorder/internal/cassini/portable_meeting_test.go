@@ -257,6 +257,45 @@ func TestPortableManifestEmbedsSummaryWhenPresent(t *testing.T) {
 	}
 }
 
+// An uploaded recording has no Cassini report; the title and start time the
+// person entered are passed in and win over what the build worked out.
+func TestPortableManifestTakesTheGivenTitleAndStart(t *testing.T) {
+	root := t.TempDir()
+	writePortableMinimalFixture(t, root)
+	source, err := loadPortableMeetingSource(root)
+	if err != nil {
+		t.Fatalf("loadPortableMeetingSource: %v", err)
+	}
+	audio := portableAudioIntegrity{SampleRate: 48000, Channels: 1, SampleCount: 59232, DurationMS: 1234, OpusSHA256: "opus-sha"}
+	manifest, err := buildPortableMeetingManifest(source, audio, filepath.Join(root, "meeting.opus"), portablePackOptions{Title: "Board call", RecordedAtUTC: "2026-03-11T09:30:00Z"})
+	if err != nil {
+		t.Fatalf("buildPortableMeetingManifest: %v", err)
+	}
+	if manifest.Meeting.Title != "Board call" || manifest.Meeting.RecordedAtUTC != "2026-03-11T09:30:00Z" {
+		t.Fatalf("meeting = %+v", manifest.Meeting)
+	}
+	if _, err := buildPortableMeetingManifest(source, audio, filepath.Join(root, "meeting.opus"), portablePackOptions{RecordedAtUTC: "2026-03-11 09:30"}); err == nil {
+		t.Fatal("a start time that is not RFC 3339 UTC was accepted")
+	}
+}
+
+func TestBuildRefusesABadTitleOrStart(t *testing.T) {
+	base := buildOptions{device: "auto", outDir: "x.opus"}
+	for _, bad := range []buildOptions{
+		{device: "auto", outDir: "x.opus", recordedAt: "2026-03-11T09:30:00+01:00"},
+		{device: "auto", outDir: "x.opus", title: "two\nlines"},
+		{device: "auto", outDir: "x.meeting", title: "Board call"},
+	} {
+		if err := validateBuildOptions(bad); err == nil {
+			t.Errorf("accepted %+v", bad)
+		}
+	}
+	base.title, base.recordedAt = "Board call", "2026-03-11T09:30:00Z"
+	if err := validateBuildOptions(base); err != nil {
+		t.Fatalf("refused %+v: %v", base, err)
+	}
+}
+
 func TestPortableManifestOmitsSummaryWhenAbsent(t *testing.T) {
 	root := t.TempDir()
 	writePortableMinimalFixture(t, root)

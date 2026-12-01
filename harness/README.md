@@ -189,7 +189,7 @@ Installed ExApp setup is opt-in. It also enables the patch/image phases below.
 |---|---|---|
 | `--exapp-image-mode build` or `--build` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=build` | Builds `deployment/Dockerfile.exapp` as `cassini-exapp:e2e-v3-cpu-gpu`, then tags it as the production image reference from `appinfo/info.xml`. |
 | `--exapp-image-mode reuse-local` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=reuse-local` | Default. Reuses an existing local `cassini-exapp:e2e-v3-cpu-gpu` image and tags it as the production reference. Fails if the local image is missing. |
-| `--exapp-image-mode pull` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=pull` | Leaves the `ghcr.io` image unmapped so AppAPI can pull the image declared by `appinfo/info.xml`. |
+| `--exapp-image-mode pull` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=pull` | Leaves the `ghcr.io` image unmapped so AppAPI can pull the image declared by `appinfo/info.xml`. Only works on a release tag's checkout: main's manifest names its development version, which is never published ([Main's version](../docs/release.md#mains-version)), so on main build the image instead. |
 
 ### 2.7 Lifecycle modes
 
@@ -397,6 +397,7 @@ shell that also contains `CASSINI_HARNESS_PUBLIC_URL` or other remote exports.
 | `IMAGE_REF=... LOG_DIR=... ./harness/bin/ci-nextcloud-compatibility.sh nc35` | Locked `full` stack + installed ExApp | Real Nextcloud + AppAPI installation, Talk recording, direct Files shares, restart, and browser playback. Use a dedicated Docker host with no retained Cassini fixture; see [the compatibility guide](../docs/nextcloud-compatibility.md). |
 | `IMAGE_REF=... ./harness/bin/check-route-refresh.sh` | `local-http` + `core` + `cassini none` + `recording none` | Whether `app_api:app:update` applies a **changed** `<routes>` block to an app that is already installed. Registers with one real route withheld, proves the proxy refuses it, then reads AppAPI's own route rows in Postgres after each update form. |
 | `IMAGE_REF=... ./harness/bin/ci-e2e-talk-record-roundtrip.sh` | `local-http` + `full` + `cassini none` + `recording legacy`, then custom operator container | Full Talk record-button roundtrip: Talk recording-backend HMAC -> operator -> recorder -> transcribe -> publish -> transcript check. |
+| `IMAGE_REF=... ./harness/bin/ci-e2e-summary-template.sh` | same as the roundtrip, plus the opt-in `fake-llm` compose profile | The roundtrip's phases 1-7 (shared through `harness/bin/lib/talk-roundtrip.sh`) with a custom template saved through `PUT operator/settings/workflows/<id>` and the summary step pointed at it on a fake OpenAI-compatible endpoint (`harness/fake-llm/fake_llm.py`). Asserts the published manifest names that template (id, version, sha256), the endpoint received its prompt, and the published `summary.md` is the endpoint's reply. CI: `E2E summary step runs the configured template (CUDA / GPU)`. `harness/bin/test-fake-llm.sh` tests the fake offline. |
 | `./harness/bin/d263-nextcloud-lifecycle.sh` | run after a stack is up | Native Talk recording-backend lifecycle against local Nextcloud/Talk with a fake media worker. Not a full media acceptance test. |
 
 `check-route-refresh.sh` is a measurement rather than a regression test: it
@@ -559,7 +560,8 @@ playback. See [recording permissions](../docs/exapp-nextcloud-recordings-permiss
 
 If you already have a suitable local ExApp image, omit `--build` and use the
 default `reuse-local` mode. If you want AppAPI to pull the manifest image, use
-`--exapp-image-mode pull`.
+`--exapp-image-mode pull` from a release tag's checkout; main's manifest image
+is never published, so on main use `--build`.
 
 ### 5.2 Docker Desktop for Mac runbook
 
@@ -775,7 +777,7 @@ adding `--reset` automatically.
 
 ```bash
 docker pull debian:bookworm-slim
-docker pull golang:1.24-bookworm
+docker pull golang:1.25-bookworm
 docker pull node:22-bookworm
 docker pull node:22-bookworm-slim
 ```
@@ -918,7 +920,7 @@ In CI this control is a `workflow_dispatch`-only job in
 (CPU)"** — distinct from the required per-PR "Faithful installed ExApp Talk
 artifact (CPU)" gate. Trigger it from the Actions tab ("Run workflow"). The
 cheap always-on tiers are `test-negative-manifest.sh` (ci.yml contracts) and the
-required-fields marker lint in `validate-manifest` that fails per-PR if either
+required-fields marker lint in the image workflow's `prepare` job that fails per-PR if either
 Talk secret `<variable>` disappears from `appinfo/info.xml`.
 
 ---
@@ -1567,7 +1569,7 @@ The required local shape is `nc_app_gocassini_data/operator/jobs/` plus a nonemp
 `nc_app_gocassini_data/operator/jobs.sqlite3`. Keep all per-attempt directories
 under `jobs/`, including raw media, intermediate outputs, and logs. Also retain
 other volume contents: annotation databases, any SQLite `-wal`/`-shm` sidecars,
-settings, lifecycle state, models, and any legacy `site/` directory. Do not copy
+settings, models, and any legacy `site/` directory. Do not copy
 only the SQLite DB, only the job folders, or substitute a Nextcloud data-directory
 backup. For overridden storage paths, consult [persistent storage](../docs/exapp-install.md#persistent-storage)
 and assemble the expected layout from the actual durable paths.

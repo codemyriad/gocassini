@@ -165,25 +165,8 @@ The harness implementation is under [`harness/`](../harness/README.md).
 
 ## Viewer demo data
 
-For local viewer development, pull demo data directly into the viewer dev server
-root. Set `DEMO_DATA_URL` in a gitignored `.envrc` or export it in your shell,
-then run:
-
-```bash
-cd cassini-viewer
-npm install
-npm run build
-npm run demo-data:pull
-npm run dev
-```
-
-Use `npm run demo-data:clean` to remove the pulled bundle.
-
-The pull downloads `index.html`, referenced `assets/*`, `catalog.json` and each
-meeting directory into `cassini-viewer/exports/viewer-demo`, which is where the
-Vite dev server already serves `/catalog.json` and `/meetings/*` from. Meeting
-file names are read from each meeting's `manifest.json`, so `DEMO_DATA_URL`
-stays the only required setting.
+See [Development in the viewer README](../cassini-viewer/README.md#development) for the meetings the
+viewer dev server reads and how to fill it.
 
 ## The commands
 
@@ -199,7 +182,7 @@ cassini operator   Launch the separate cassini-operator binary
 cassini pack       Pack a built .meeting bundle into a portable .opus file
 cassini publish    Publish one or more meeting bundles as a static site
 cassini record     Record a meeting into one portable artifact
-cassini retag      Rewrite a packed .opus file's room and job fields without re-encoding it
+cassini retag      Rewrite a packed .opus file's room, job and recording-start fields without re-encoding it
 cassini serve      Serve a static Cassini site locally
 cassini speakers   Separate the voices of people who shared one device
 ```

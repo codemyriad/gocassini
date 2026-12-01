@@ -39,9 +39,21 @@ func (rt *Runtime) recordingIdleLocked() bool {
 // Wait before claiming the durable job. Intentional waiting is neither a
 // running build nor a resource failure and must not consume retry attempts.
 func (rt *Runtime) beginBackgroundBuild() (context.Context, func(), error) {
+	return rt.beginBackgroundBuildFor(rt.ctx)
+}
+
+// beginBackgroundBuildFor is beginBackgroundBuild for a caller whose wait can
+// be abandoned: an uploaded recording's import, which the person may cancel
+// while it waits for a recording to finish (#505). The build context it
+// returns still derives from the runtime, so a recording that starts later
+// preempts it like any other build.
+func (rt *Runtime) beginBackgroundBuildFor(waitCtx context.Context) (context.Context, func(), error) {
 	for {
 		if rt.ctx.Err() != nil {
 			return nil, nil, rt.ctx.Err()
+		}
+		if waitCtx.Err() != nil {
+			return nil, nil, waitCtx.Err()
 		}
 		rt.priorityMu.Lock()
 		if rt.processingPolicy() == policyConcurrent || rt.recordingIdleLocked() || (rt.processingPolicy() == policyAuto && rt.autoFreshLocked() && rt.autoCanStart) {
@@ -64,6 +76,8 @@ func (rt *Runtime) beginBackgroundBuild() (context.Context, func(), error) {
 		select {
 		case <-rt.ctx.Done():
 			return nil, nil, rt.ctx.Err()
+		case <-waitCtx.Done():
+			return nil, nil, waitCtx.Err()
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -75,6 +89,14 @@ func (rt *Runtime) cancelPriorityWorkLocked() {
 	for _, cancel := range rt.priorityCancels {
 		cancel(errRecordingPriority)
 	}
+}
+
+// buildCanStartNow is whether a background build would start at once rather
+// than wait for recordings (the same test beginBackgroundBuildFor makes).
+func (rt *Runtime) buildCanStartNow() bool {
+	rt.priorityMu.Lock()
+	defer rt.priorityMu.Unlock()
+	return rt.processingPolicy() == policyConcurrent || rt.recordingIdleLocked() || (rt.processingPolicy() == policyAuto && rt.autoFreshLocked() && rt.autoCanStart)
 }
 
 func (rt *Runtime) waitForRecordingIdle() error {

@@ -183,6 +183,17 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(record=self.records[0]), self.assertRaises(ValueError):
                 self.build()
 
+    def test_containerd_image_ids_identify_the_release_image(self):
+        # The containerd image store reports the pulled digest instead of the config digest.
+        for pulled in (self.images['cpu']['digest'], self.images['cpu']['platforms']['linux/amd64']['manifest_digest']):
+            for record in self.records:
+                record['observed']['cassini']['config_id'] = pulled
+            with self.subTest(pulled=pulled):
+                self.verify(self.build())
+        self.records[0]['observed']['cassini']['config_id'] = self.images['cpu']['platforms']['linux/arm64']['manifest_digest']
+        with self.assertRaisesRegex(ValueError, 'tested CPU image differs'):
+            self.build()
+
     def test_failed_or_skipped_specialized_job_blocks(self):
         for job in evidence.REQUIRED_JOBS:
             for result in ['failure', 'cancelled', 'skipped', 'timed_out']:
@@ -191,6 +202,16 @@ class ReleaseTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, 'required job'):
                         self.build()
                     self.jobs[job]['result'] = 'success'
+
+    def test_legacy_job_names_still_qualify_an_earlier_release(self):
+        # Evidence recorded before D-906 merged jobs names the old ones.
+        self.jobs = {j: {'result': 'success'} for j in evidence.LEGACY_REQUIRED_JOBS}
+        self.jobs['build-image']['outputs'] = {'digest': self.images['cpu']['digest']}
+        self.jobs['build-image-cuda']['outputs'] = {'digest': self.images['cuda']['digest']}
+        self.build()
+        self.jobs['e2e-entrypoint']['result'] = 'failure'
+        with self.assertRaisesRegex(ValueError, 'required job'):
+            self.build()
 
     def test_required_jobs_match_release_evidence_needs(self):
         # The qualify job runs only on a release tag, so a required job the

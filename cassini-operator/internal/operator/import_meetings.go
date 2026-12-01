@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -55,6 +56,10 @@ type meetingImportRequest struct {
 	CreatedBy string
 	LocalPath string
 	Audience  []sharePrincipal
+	// Uploaded marks a meeting Cassini built here from an uploaded recording
+	// (#505): it is filed under Uploaded meetings and stamped "uploaded"
+	// rather than "imported", since it came from no other archive.
+	Uploaded bool
 }
 
 // meetingImportResult is what the ingest settled.
@@ -66,9 +71,15 @@ type meetingImportResult struct {
 	SourceRoomID    string `json:"sourceRoomId,omitempty"`
 	CreatedAtUTC    string `json:"createdAtUtc"`
 	RecordedAtLocal string `json:"recordedAtLocal,omitempty"`
+	RecordedAtUTC   string `json:"recordedAtUtc,omitempty"`
 	ImportedAtUTC   string `json:"importedAtUtc"`
 	SharedWith      int    `json:"sharedWith"`
-	SearchIndexed   bool   `json:"searchIndexed"`
+	// NotSharedWith are individual recipients Nextcloud refused (D-885); a
+	// refused importer, group or Team fails the import instead. It also holds
+	// those Nextcloud's limit on new shares held back (ShareLimit deferred),
+	// whom the completion pass reaches later (#484).
+	NotSharedWith []skippedShare `json:"notSharedWith,omitempty"`
+	SearchIndexed bool           `json:"searchIndexed"`
 }
 
 // importPhase lets the long-running engine report coarse progress; the HTTP
@@ -83,14 +94,38 @@ type meetingImporter struct {
 
 func newMeetingImporter(cfg Config, exapp ExAppConfig, rt *Runtime, logger *log.Logger) *meetingImporter {
 	return &meetingImporter{sink: &nextcloudFilesPublishSink{
-		cfg: exapp, logger: logger, client: &http.Client{Timeout: ncFilesUploadTimeout},
+		// No whole-request timeout: one would cut off the upload of a large
+		// file, all the more with several imports sharing the link. A server
+		// that stops answering is caught by the header timeout, and every
+		// import runs under its own size-scaled time limit (importTimeLimit).
+		// It keeps the default transport's proxy, as the client it replaced did.
+		cfg: exapp, logger: logger, client: &http.Client{Transport: importTransport(ncFilesUploadTimeout, true)},
 		cassiniBin: cfg.CassiniBin, rt: rt,
 	}}
+}
+
+// importTransport is the default transport's connection handling — a 30 s
+// dial timeout, a 10 s TLS handshake timeout, idle-connection reuse — with a
+// bound on the wait for response headers. A bare http.Transport has none of
+// those, so a Nextcloud that accepts no connection, or stalls the handshake,
+// would hold an import until its overall time limit. withProxy keeps the
+// environment's proxy settings, for the clients that always had them.
+func importTransport(headerTimeout time.Duration, withProxy bool) *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.ResponseHeaderTimeout = headerTimeout
+	if !withProxy {
+		t.Proxy = nil
+	}
+	return t
 }
 
 // importCLITimeout bounds each cassini subprocess the engine runs. Validation
 // re-reads the whole file, so long meetings take real time, but never hours.
 const importCLITimeout = 10 * time.Minute
+
+// errNotPortableMeeting is a file that is neither kind; importFailureCode
+// reads it as an invalid file.
+var errNotPortableMeeting = errors.New("the file is neither an Ogg/Opus recording nor a transcription document")
 
 // run ingests one staged file. It is idempotent: a re-run after a crash puts
 // the same bytes under the same name, re-indexes the same rows and adds only
@@ -132,19 +167,32 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	// `cassini publish` re-checks the embedded integrity fail-closed (format
 	// tag, manifest digests, audio identity) and emits the one-entry catalog.
 	if err := imp.runCassini(ctx, []string{"publish", staged, "--out", siteDir}); err != nil {
-		return result, fmt.Errorf("not a valid portable meeting: %w", err)
+		if ctx.Err() == nil && cassiniRefusedTheFile(err) {
+			return result, fmt.Errorf("%s: %w", importInvalidPrefix, err)
+		}
+		return result, fmt.Errorf("validate: %w", err)
 	}
 	catalog, ok, err := loadSiteCatalog(siteDir)
 	if err != nil {
 		return result, err
 	}
-	if !ok || len(catalog.Meetings) != 1 {
+	if !ok || len(catalog.Meetings) == 0 {
+		// publish skips a file it cannot read as a meeting.
+		return result, fmt.Errorf("%s: validation found no meeting in the file", importInvalidPrefix)
+	}
+	if len(catalog.Meetings) != 1 {
 		return result, fmt.Errorf("validation did not describe exactly one meeting")
 	}
 	entry := catalog.Meetings[0]
 	assets, err := catalogEntryAssets(entry)
 	if err != nil || len(assets) != 1 || assets[0] != filepath.Join("meetings", req.ImportID+ext) {
 		return result, fmt.Errorf("validation did not describe the staged recording")
+	}
+	// The site holds a full copy of the recording that nothing reads past
+	// this point; dropping it now keeps the import at one copy on the work
+	// volume while it delivers (importDiskNeed counts on that).
+	if err := os.RemoveAll(siteDir); err != nil {
+		return result, fmt.Errorf("remove the validation copy: %w", err)
 	}
 
 	// Retention anchors on the meeting's own dates (the standard policy), so a
@@ -156,7 +204,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	if strings.TrimSpace(times.CreatedAtUTC) == "" {
 		return result, fmt.Errorf("the meeting carries no createdAtUtc timestamp, so retention could never establish its age; it cannot be imported")
 	}
-	result.CreatedAtUTC, result.RecordedAtLocal = times.CreatedAtUTC, times.RecordedAtLocal
+	result.CreatedAtUTC, result.RecordedAtLocal, result.RecordedAtUTC = times.CreatedAtUTC, times.RecordedAtLocal, times.RecordedAtUTC
 	if shown, err := runAnnotateShow(ctx, s.cassiniBin, staged); err == nil {
 		if digest := strings.TrimSpace(shown.AudioOpusSHA256); digest != "" {
 			result.ContentID = "mtg_" + digest
@@ -204,12 +252,16 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	// A pre-existing leaf under a minted stem can only be this import's own
 	// interrupted attempt, so equal bytes are already delivered and different
 	// bytes are a truncated upload to replace. Marks cannot have accrued on it
-	// before the import finished sharing it, so no carry is attempted.
+	// before the import finished sharing it, so no carry is attempted. An
+	// attempt can stop after its upload landed but before it was verified
+	// and its marks recorded, so a re-run still does those.
 	alreadyDelivered := before.Exists && strings.EqualFold(strings.TrimSpace(before.Checksum), localDigest)
-	if !alreadyDelivered {
-		if err := s.putAssetBytes(ctx, item, ""); err != nil {
+	if alreadyDelivered {
+		if err := s.confirmAssetDelivery(ctx, item); err != nil {
 			return result, err
 		}
+	} else if err := s.putAssetBytes(ctx, item, ""); err != nil {
+		return result, err
 	}
 	after, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)
 	if err != nil || !after.Exists || after.FileID <= 0 {
@@ -222,7 +274,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	result.ImportedAtUTC = nowUTCString()
 
 	if s.rt.meetingMetadata != nil {
-		stamped, err := stampImportedEntry(entry, req.CreatedBy, result.ImportedAtUTC)
+		stamped, err := stampImportedEntry(entry, req.CreatedBy, result.ImportedAtUTC, req.Uploaded)
 		if err != nil {
 			return result, err
 		}
@@ -236,6 +288,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	lifecycle := meetingLifecycle{
 		CreatedAtUTC:    times.CreatedAtUTC,
 		RecordedAtLocal: times.RecordedAtLocal,
+		RecordedAtUTC:   times.RecordedAtUTC,
 		Name:            name,
 		FileID:          after.FileID,
 		Path:            remote,
@@ -255,16 +308,91 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	// recording gets: recipients may pass the meeting along (D-828 decision D1),
 	// and reconcileRecordingShares already falls back to read-only where
 	// instance policy refuses the reshare bit.
-	if err := s.cfg.reconcileRecordingShares(ctx, s.client, remote, audience, true); err != nil {
+	// Imports share through the same path, so their shares carry a note too,
+	// worded for an import; its facts come from the entry indexed and the
+	// lifecycle adopted above.
+	note := s.rt.meetingFactsFor(ctx, req.ImportID).shareNote(true)
+	skipped, err := s.cfg.reconcileRecordingShares(ctx, s.client, remote, audience, true, shareImport, note)
+	var refused *starterShareRefusedError
+	if errors.As(err, &refused) {
+		return result, fmt.Errorf("the meeting could not be shared with you, the importer (%s): %w", refused.Starter, refused.Err)
+	}
+	if err != nil {
 		return result, err
 	}
-	result.SharedWith = len(audience)
+	// Nextcloud's limit on new shares holds nobody's import back: the meeting
+	// is added, and those it held back are recorded as waiting.
+	result.SharedWith = len(audience) - len(skipped)
+	if len(skipped) > 0 {
+		result.NotSharedWith = skipped
+	}
 
 	// --- index ------------------------------------------------------------
 	report(importStateIndexing, "indexing")
-	s.indexDeliveredMarks(ctx, []upload{item}, nil)
-	result.SearchIndexed = imp.ingestSearchRows(ctx, name, staged, localDigest)
+	result.SearchIndexed = imp.indexDelivered(ctx, item, name, staged, localDigest)
 	return result, nil
+}
+
+// completeShares shares a done import's meeting with those Nextcloud's limit
+// on new shares held back, and only them (#484): anyone shared with at import
+// time and removed by hand since is not added back. It returns who is still
+// waiting (the limit held again) and whom Nextcloud refused this time. A
+// meeting retired since has nobody left to share with.
+func (imp *meetingImporter) completeShares(ctx context.Context, job ImportJob) (waiting, refused []skippedShare, err error) {
+	s := imp.sink
+	name := job.DeliveredName
+	if name == "" || len(job.Sharing.Waiting) == 0 {
+		return nil, nil, nil
+	}
+	if s.cfg.retiredMeetingReason(ctx, name) != "" {
+		return nil, nil, nil
+	}
+	// The lock publication, re-share and retirement take, so the meeting
+	// cannot be retired between the check below and the shares being made.
+	release, err := annotationWriteLocks.acquire(ctx, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer release()
+	remote, err := s.cfg.currentOwnerMeetingPath(ctx, name)
+	if errors.Is(err, errMeetingRetired) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	// The reconciler takes the importer first; in shareComplete that entry
+	// is never shared with, and the importer is again among the rest only if
+	// waiting.
+	audience := []sharePrincipal{{Type: "user", ID: job.CreatedBy}}
+	for _, principal := range job.Sharing.Waiting {
+		audience = append(audience, sharePrincipal{Type: principal.Type, ID: principal.ID})
+	}
+	note := s.rt.meetingFactsFor(ctx, job.ID).shareNote(true)
+	// The meeting is added already, so a refusal now is reported, never fatal.
+	skipped, err := s.cfg.reconcileRecordingShares(ctx, s.client, remote, audience, true, shareComplete, note)
+	if err != nil {
+		return nil, nil, err
+	}
+	return deferredShares(skipped), refusedShares(skipped), nil
+}
+
+// importIndexTimeout bounds the indexing that finishes an import once its
+// meeting is delivered and shared.
+const importIndexTimeout = 2 * time.Minute
+
+// indexDelivered makes a delivered, shared meeting's marks and words
+// searchable. By now a cancel or a shutdown comes too late to undo the
+// import, which is recorded as done, so the indexing runs to the end through
+// either, bounded by importIndexTimeout: stopped halfway, it would leave a
+// done meeting that search cannot find until an administrator repairs the
+// index. A process killed meanwhile leaves the row unfinished, and the
+// startup requeue re-runs the whole import, which is idempotent.
+func (imp *meetingImporter) indexDelivered(ctx context.Context, item upload, name, staged, digest string) bool {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), importIndexTimeout)
+	defer cancel()
+	imp.sink.indexDeliveredMarks(ctx, []upload{item}, nil)
+	return imp.ingestSearchRows(ctx, name, staged, digest)
 }
 
 // ingestSearchRows makes the imported meeting searchable from its own words —
@@ -305,14 +433,9 @@ func (imp *meetingImporter) logf(format string, args ...any) {
 	}
 }
 
-// meetingTimesDocument is `cassini inspect --meeting-times`: the same reader
+// inspectMeetingTimes runs `cassini inspect --meeting-times`: the same reader
 // retention uses to establish a delivered meeting's age.
-type meetingTimesDocument struct {
-	CreatedAtUTC    string `json:"createdAtUtc"`
-	RecordedAtLocal string `json:"recordedAtLocal"`
-}
-
-func (imp *meetingImporter) inspectMeetingTimes(ctx context.Context, file string) (meetingTimesDocument, error) {
+func (imp *meetingImporter) inspectMeetingTimes(ctx context.Context, file string) (meetingTimes, error) {
 	ctx, cancel := context.WithTimeout(ctx, importCLITimeout)
 	defer cancel()
 	cmd := cassiniCommand(ctx, imp.sink.cassiniBin, "inspect", "--meeting-times", file)
@@ -320,11 +443,11 @@ func (imp *meetingImporter) inspectMeetingTimes(ctx context.Context, file string
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return meetingTimesDocument{}, fmt.Errorf("read meeting times: %w: %s", err, tailOfOutput(stderr.String()))
+		return meetingTimes{}, fmt.Errorf("read meeting times: %w: %s", err, tailOfOutput(stderr.String()))
 	}
-	var times meetingTimesDocument
+	var times meetingTimes
 	if err := json.Unmarshal(out, &times); err != nil {
-		return meetingTimesDocument{}, fmt.Errorf("decode meeting times: %w", err)
+		return meetingTimes{}, fmt.Errorf("decode meeting times: %w", err)
 	}
 	return times, nil
 }
@@ -340,6 +463,19 @@ func (imp *meetingImporter) runCassini(ctx context.Context, args []string) error
 		return fmt.Errorf("cassini %s: %w: %s", args[0], err, tailOfOutput(output.String()))
 	}
 	return nil
+}
+
+// cassiniRefusedTheFile tells a CLI run that refused the file from one that
+// could not do its work. The CLI exits 1 either way, so only an exit with a
+// code counts (not a process killed by a time limit, nor a binary that would
+// not start), and not one whose output says the disk is full. Read as an
+// invalid file, it is shown as one (#510); anything else is a plain failure.
+func cassiniRefusedTheFile(err error) bool {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() <= 0 {
+		return false
+	}
+	return !strings.Contains(strings.ToLower(err.Error()), "no space left on device")
 }
 
 // cassiniCommand prepares one run of the cassini CLI on a file a caller
@@ -384,7 +520,7 @@ func sniffPortableMeetingExtension(file string) (string, error) {
 	if trimmed := bytes.TrimLeft(bytes.TrimPrefix(head, []byte{0xEF, 0xBB, 0xBF}), " \t\r\n"); len(trimmed) > 0 && trimmed[0] == '{' {
 		return ".json", nil
 	}
-	return "", fmt.Errorf("the file is neither an Ogg/Opus recording nor a transcription document")
+	return "", errNotPortableMeeting
 }
 
 // The room every imported meeting is filed under. One bucket for all of them,
@@ -396,14 +532,20 @@ func sniffPortableMeetingExtension(file string) (string, error) {
 const (
 	importedRoomID   = "imported"
 	importedRoomName = "Imported meetings"
+	// Meetings built here from an uploaded recording have their own bucket:
+	// filing them with imported ones would say they came from another
+	// archive. Same id shape rules as above.
+	uploadedRoomID   = "uploaded"
+	uploadedRoomName = "Uploaded meetings"
 )
 
 // stampImportedEntry records the local-only provenance on the catalog entry:
 // who brought the meeting in and when, and files it under the Imported
-// meetings room in place of the source room. Everything else the entry
-// carries came out of the file. Visible to everyone the meeting is shared with
-// — it is attribution, the same way marks carry their authors.
-func stampImportedEntry(entry json.RawMessage, importedBy, importedAtUTC string) (json.RawMessage, error) {
+// meetings room in place of the source room — or, for a meeting built from an
+// uploaded recording, as "uploaded" under Uploaded meetings. Everything else
+// the entry carries came out of the file. Visible to everyone the meeting is
+// shared with — it is attribution, the same way marks carry their authors.
+func stampImportedEntry(entry json.RawMessage, importedBy, importedAtUTC string, uploaded bool) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(entry, &fields); err != nil {
 		return nil, err
@@ -412,12 +554,16 @@ func stampImportedEntry(entry json.RawMessage, importedBy, importedAtUTC string)
 	if err != nil {
 		return nil, err
 	}
-	fields["imported"] = stamp
-	roomID, err := json.Marshal(importedRoomID)
+	field, id, label := "imported", importedRoomID, importedRoomName
+	if uploaded {
+		field, id, label = "uploaded", uploadedRoomID, uploadedRoomName
+	}
+	fields[field] = stamp
+	roomID, err := json.Marshal(id)
 	if err != nil {
 		return nil, err
 	}
-	roomName, err := json.Marshal(importedRoomName)
+	roomName, err := json.Marshal(label)
 	if err != nil {
 		return nil, err
 	}

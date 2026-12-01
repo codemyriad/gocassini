@@ -50,7 +50,7 @@ After a successful build, `outputDir` contains:
   manifest.json                   (always)
 ```
 
-The viewer (`cassini-viewer`) treats `summary.md`, `captions.vtt`, and `chapters.vtt` as **optional** sidecars — see `cassini-viewer/scripts/demo-data-pull.mjs:144`. A 404 is tolerated; the UI falls back to a "no summary" state. This is what makes step 9's warn-and-skip semantics safe end-to-end.
+The viewer (`cassini-viewer`) treats `summary.md`, `captions.vtt`, and `chapters.vtt` as **optional** sidecars — see `probeOptionalText` in `cassini-viewer/src/viewer/loadArtifact.ts`. A 404 is tolerated; the UI falls back to a "no summary" state. This is what makes step 9's warn-and-skip semantics safe end-to-end.
 
 The portable `.opus` packer (`internal/cassini/portable_meeting.go`) embeds the audio, the transcripts, and — when the bundle carries one — `summary.md` as a manifest attachment plus summary metadata (`format`, `templateVersion`, `model`), so a published file carries its summary inside.
 
@@ -58,7 +58,7 @@ For files sealed **before** summaries existed, `cassini meetings summarize <meet
 
 The same command takes a meeting **bundle** (`cassini meetings summarize ./current/<job>.meeting`): it writes `summary.md` and the manifest entries a build with summaries on would have written, so sealing the bundle again carries the summary into the meeting file. The operator uses this, not the `.opus` path, because speaker edits and republishes seal again from the bundle. A bundle whose transcription did not complete is skipped. `--estimate` calls no model and writes nothing: it reports the words each summary would read and roughly how many input tokens that is, so the cost can be shown first; `--json` prints the reports as one JSON array.
 
-Step 9 records its outcome in the manifest as `processing.meetingSummary` beside `processing.transcription`: `completed` (with the model), `skipped` (`disabled`, `not_configured`, `no_transcript`) or `failed` (`llm_failed`; the error itself stays in the build log). A missing summary can therefore be told apart from one that was switched off or failed. Files sealed before this was recorded carry no `meetingSummary`, which asserts nothing.
+Step 9 records its outcome in the manifest as `processing.meetingSummary` beside `processing.transcription`: `completed` (with the model), `skipped` (`disabled`, `not_configured`, `no_transcript`) or `failed` (`llm_failed`; the error itself stays in the build log). A missing summary can therefore be told apart from one that was switched off or failed. When the model was called, `startedAt` and `finishedAt` (UTC, milliseconds) bracket the call, so the summary's time can be told apart from the transcription's inside one build. The bundle `meetings summarize` writes the same two fields, and `speakers apply` reports a rewrite's as `summaryStartedAt` and `summaryFinishedAt`. Files sealed before this was recorded carry no `meetingSummary`, which asserts nothing.
 
 ## LLM integration
 
@@ -134,7 +134,7 @@ The acceptance criteria from D-242 map to:
 | AC | Where it lives |
 |---|---|
 | Pipeline produces summary in V0 template format | `summary.go` → `summarySystemPrompt` splices the registry's `summarise` prompt (`internal/insight/workflows/prompts/summarise*.v0.md`); tests pin both ends |
-| Summary renders correctly in V3 viewer | `summary.md` written next to other artifacts; viewer's optional-sidecar logic at `cassini-viewer/scripts/demo-data-pull.mjs:144` already handles it |
+| Summary renders correctly in V3 viewer | `summary.md` written next to other artifacts; viewer's optional-sidecar logic (`probeOptionalText` in `cassini-viewer/src/viewer/loadArtifact.ts`) already handles it |
 | Disabling summary generation does not break pipeline | `SummaryLLM.IsConfigured()` gate in `writeSummaryArtifact`; warn-and-skip on errors |
 | Summary written alongside transcript artifacts | `os.WriteFile(filepath.Join(outputDir, "summary.md"), …)` in `writeSummaryArtifact` |
 

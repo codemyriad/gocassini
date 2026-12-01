@@ -82,7 +82,9 @@ func (rt *Runtime) runPublishJob(task publishTask) {
 		rt.logger.Printf("publish failed id=%s attempt=%d: %s", task.JobID, task.AttemptNumber, detail)
 		if updateErr := rt.store.MarkPublishFailed(context.Background(), task.JobID, "", attemptArtifactSitePath, detail, finishedAt); updateErr != nil {
 			rt.logger.Printf("publish fail update failed id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, updateErr)
+			return
 		}
+		rt.emitAttemptFailure(task.JobID, task.AttemptNumber, "publish", detail, false)
 		return
 	}
 	// The destination is the sink's business, not the publish worker's. A sink
@@ -100,24 +102,49 @@ func (rt *Runtime) runPublishJob(task publishTask) {
 	// instead of being frozen into an artifact that cannot be rewritten cheaply.
 	// Refreshing it from Talk is a separate thing nothing does yet.
 	_, roomName := rt.talkRoomForJob(task.JobID)
-	location, err := rt.sink().Deliver(rt.ctx, publishDelivery{
+	publishJob, publishJobErr := rt.store.GetJob(rt.ctx, task.JobID)
+	audience := shareAudienceAttendees
+	if publishJobErr == nil {
+		audience = normalizeSavedAudience(publishJob.AudienceMode)
+	} else {
+		rt.logger.Printf("publish audience read failed id=%s: %v", task.JobID, publishJobErr)
+	}
+	deliveryCtx := context.WithValue(rt.ctx, supportDeliveryKey{}, supportDeliveryContext{job: task.JobID, attempt: task.AttemptNumber})
+	rt.supportJournal.record(supportEvent{Event: "delivery_started", Job: task.JobID, Attempt: task.AttemptNumber})
+	location, err := rt.sink().Deliver(deliveryCtx, publishDelivery{
 		AttemptSitePath: attemptArtifactSitePath,
 		JobID:           task.JobID,
 		AttemptNumber:   task.AttemptNumber,
 		PublishedAtUTC:  finishedAt,
 		AssetDigests:    sealedAssetDigests(task),
 		RoomName:        roomName,
+		Audience:        audience,
 	})
 	if err != nil {
 		rt.logger.Printf("publish deliver failed id=%s attempt=%d sink=%s attempt_site=%s: %v", task.JobID, task.AttemptNumber, rt.sink().Name(), attemptArtifactSitePath, err)
+		reason, httpStatus, ocsStatus := supportError(err)
+		rt.supportJournal.record(supportEvent{Event: "delivery_failed", Job: task.JobID, Attempt: task.AttemptNumber, Reason: reason, HTTP: httpStatus, OCS: ocsStatus, Detail: supportOriginalError(err)})
 		if updateErr := rt.store.MarkPublishFailed(context.Background(), task.JobID, "", attemptArtifactSitePath, err.Error(), finishedAt); updateErr != nil {
 			rt.logger.Printf("publish deliver failure update failed id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, updateErr)
+			return
 		}
+		rt.emitAttemptFailure(task.JobID, task.AttemptNumber, "publish", err.Error(), false)
 		return
 	}
+	rt.supportJournal.record(supportEvent{Event: "delivery_succeeded", Job: task.JobID, Attempt: task.AttemptNumber})
 	var notification *talkNotification
 	var notificationClient *talkNotificationClient
-	if sink, ok := rt.sink().(interface {
+	// The attendee and moderator modes skip the room chat post: the whole room
+	// would see the recording's title and link, which is exactly the audience
+	// they are meant to exclude (#472 review). The stopped callback and the file shares still run.
+	job, jobErr := rt.store.GetJob(rt.ctx, task.JobID)
+	if jobErr != nil {
+		// Fail closed: without a readable mode we cannot know the audience is
+		// the room, so leave the room chat alone (#472 review).
+		rt.logger.Printf("Talk notification skipped: audience read failed id=%s: %v", task.JobID, jobErr)
+	} else if mode := normalizeSavedAudience(job.AudienceMode); mode != shareAudienceRoom {
+		rt.logger.Printf("Talk notification skipped in %s mode id=%s", mode, task.JobID)
+	} else if sink, ok := rt.sink().(interface {
 		talkNotificationClient() *talkNotificationClient
 	}); ok {
 		notificationClient = sink.talkNotificationClient()
@@ -133,6 +160,7 @@ func (rt *Runtime) runPublishJob(task publishTask) {
 		rt.logger.Printf("publish success update failed id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, err)
 		return
 	}
+	rt.emitRecordingPublished(task.JobID, task.AttemptNumber)
 	// Best effort: one bounded request, with no retry or restart recovery.
 	// Failure never changes the publication result or stops its cleanup.
 	if notification != nil {

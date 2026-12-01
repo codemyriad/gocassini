@@ -208,6 +208,7 @@ type insightRunStore interface {
 	GetRun(ctx context.Context, id string) (InsightRun, error)
 	ListRuns(ctx context.Context, createdBy string) ([]InsightRun, error)
 	RenameRun(ctx context.Context, id, name string) (InsightRun, error)
+	DeleteRun(ctx context.Context, id string) error
 	BeginAttempt(ctx context.Context, id string) (InsightRun, error)
 	ResumeAttempt(ctx context.Context, id string, attempt int) (InsightRun, error)
 	FinishAttempt(ctx context.Context, id string, outcome InsightOutcome) error
@@ -523,6 +524,13 @@ func (s *insightService) runWorkflow(ctx context.Context, staging string, run In
 	documentPath = filepath.Join(staging, "insight.md")
 	recordPath = filepath.Join(staging, "record.json")
 	args := []string{"insight", "run", "--context", bundlePath, "--workflow", run.WorkflowID, "--record", recordPath}
+	// The row recorded this hash at create time. A custom template can be
+	// edited or deleted while the run waits, so the child is held to these
+	// bytes and refuses (exit 6, template-changed) rather than run others
+	// under this provenance.
+	if sha := strings.TrimSpace(run.WorkflowSHA256); sha != "" {
+		args = append(args, "--workflow-sha256", sha)
+	}
 	if question := strings.TrimSpace(run.Question); question != "" {
 		args = append(args, "--question", question)
 	}

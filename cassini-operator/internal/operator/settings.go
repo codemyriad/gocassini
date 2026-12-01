@@ -12,9 +12,9 @@ import (
 	"unicode/utf8"
 )
 
-// STTSettings is the operator-owned, persisted speech-to-text policy. The
-// operator detects the host hardware on first start and writes an auto default;
-// the admin UI can later pin a quality tier (and optional device/model
+// STTSettings is the operator-owned, persisted speech-to-text policy. Until
+// the first save the operator runs on an auto default derived from the host
+// hardware; the admin UI can later pin a quality tier (and optional device/model
 // overrides) which the operator injects into every record/build/doctor
 // subprocess. This is the authoritative source for STT policy: it overrides the
 // image's baked CASSINI_STT_* env (the deployed image pins
@@ -24,13 +24,26 @@ type STTSettings struct {
 	RetainVideo     bool   `json:"retain_video"`
 	SourceRetention string `json:"source_retention"`
 	// MeetingFormat controls publication, independently of transcription and local capture retention.
-	MeetingFormat        string   `json:"meeting_format"`
-	TranscriptionEnabled bool     `json:"transcription_enabled"`
-	ActiveModel          string   `json:"active_model,omitempty"`
-	ActiveRevision       string   `json:"active_revision,omitempty"`
-	Quality              string   `json:"quality"`
-	DeviceOverride       string   `json:"device_override,omitempty"`
-	TranscriptionTerms   []string `json:"transcription_terms,omitempty"`
+	MeetingFormat        string `json:"meeting_format"`
+	TranscriptionEnabled bool   `json:"transcription_enabled"`
+	// ShareAudience selects the recording share audience as a named choice:
+	// "room" (the default) shares with everyone in the Talk room, "attendees"
+	// shares only with the people Talk reports in the call while it is being
+	// recorded. A string rather than a boolean so another audience can be added
+	// without a migration. The chosen mode is frozen on the job at recording
+	// start, so a later settings change cannot alter an in-progress recording.
+	ShareAudience string `json:"share_audience"`
+	// ShareWithStarter says whether the person who started a recording (the
+	// room owner, for automatic recordings) always receives it, even when the
+	// audience above leaves them out (#505). Nil is the historical default,
+	// true, so a settings file from before the option keeps that behaviour.
+	// Like the audience, it is frozen on a recording when it starts.
+	ShareWithStarter   *bool    `json:"share_with_starter,omitempty"`
+	ActiveModel        string   `json:"active_model,omitempty"`
+	ActiveRevision     string   `json:"active_revision,omitempty"`
+	Quality            string   `json:"quality"`
+	DeviceOverride     string   `json:"device_override,omitempty"`
+	TranscriptionTerms []string `json:"transcription_terms,omitempty"`
 	// SearchAliases are the spellings the speech recogniser produces for names
 	// an operator cares about, so a search for the name finds them (D-623).
 	//
@@ -53,6 +66,9 @@ type STTSettings struct {
 	DetectedGPU         bool          `json:"detected_gpu"`
 	Cores               int           `json:"cores"`
 
+	// A CUDA pin under automatic quality falls back to CPU for this boot.
+	deferCUDAPin bool
+
 	// StandInFor, StandInReason and StandInDetail are set by build admission
 	// alone, for one build: ActiveModel is then a retired model standing in
 	// for StandInFor, which is not ready (see admitStandIn). They are never
@@ -70,6 +86,12 @@ const (
 	sttSourceAuto = "auto"
 	sttSourceUser = "user"
 
+	shareAudienceRoom      = "room"
+	shareAudienceAttendees = "attendees"
+	// shareAudienceModerators shares with the room's owner and moderators,
+	// whether or not they were in the call (#480).
+	shareAudienceModerators = "moderators"
+
 	envSTTQuality           = "CASSINI_STT_QUALITY"
 	envSTTNumThreads        = "CASSINI_STT_NUM_THREADS"
 	envSTTStreamConcurrency = "CASSINI_STT_STREAM_CONCURRENCY"
@@ -86,6 +108,12 @@ const (
 	// operator policy instead of inheriting a possibly stale shell value.
 	envDisallowModelDownload = "CASSINI_DISALLOW_MODEL_DOWNLOAD"
 
+	// Review rule for every settings limit (these, the source-retention rules
+	// and the LLM limits): never tighten one with a plain change. The loader
+	// rejects the whole settings.json when one value breaks a limit, so a
+	// lower limit would turn off transcription on every install that saved
+	// more. A PR that tightens a limit must make the loader trim or drop the
+	// offending value, with a log line, instead. See CONTRIBUTING.md.
 	maxTranscriptionTerms     = 100
 	maxTranscriptionTermRunes = 100
 
@@ -95,25 +123,26 @@ const (
 	maxSearchAliasVariants = 25
 )
 
-// SettingsMigration describes a persisted STT policy that names a device or
-// model this operator cannot execute. The loader clears only the unsupported
-// overrides and rewrites settings.json; the remaining user policy stays intact.
+// SettingsMigration describes a persisted STT policy that names a device this
+// operator cannot execute. The loader clears only the unsupported override, in
+// memory and (best effort) in settings.json; the remaining policy stays intact.
 //
-// Callers receive this value only after the healed file has been persisted, so
-// logging Message cannot claim a migration that failed to reach disk.
+// SaveError is set when the cleared policy could not be written: the running
+// policy is still the cleared one, and the next start clears it again.
 type SettingsMigration struct {
 	Path                   string
 	ClearedDeviceOverride  string
 	Quality                string
 	Source                 string
 	TranscriptionTermCount int
+	SaveError              string
 }
 
 // Message is suitable for the operator log. It explains both what changed and
 // how an administrator can restore an explicit, supported override without
 // logging the vocabulary itself.
 func (m SettingsMigration) Message() string {
-	return fmt.Sprintf(
+	msg := fmt.Sprintf(
 		"stt_settings migrated %s: cleared unsupported device_override=%q; preserved quality=%q, source=%q, and %d transcription terms; the policy now auto-selects the device, and Settings can still pin cpu or cuda",
 		m.Path,
 		m.ClearedDeviceOverride,
@@ -121,12 +150,16 @@ func (m SettingsMigration) Message() string {
 		m.Source,
 		m.TranscriptionTermCount,
 	)
+	if m.SaveError != "" {
+		msg += fmt.Sprintf("; the change could not be saved (%s), so the next start clears it again", m.SaveError)
+	}
+	return msg
 }
 
-// SettingsMigrationReporter is invoked after a legacy settings file has been
-// healed and successfully replaced. Keeping reporting as an injected callback lets
-// startup use the Runtime logger without coupling this persistence helper to a
-// process-global logger.
+// SettingsMigrationReporter is invoked after the loader healed a legacy settings
+// file, whether or not the healed file reached disk. Keeping reporting as an
+// injected callback lets startup use the Runtime logger without coupling this
+// persistence helper to a process-global logger.
 type SettingsMigrationReporter func(SettingsMigration)
 
 // normalizeTranscriptionTerms turns user-entered glossary rows into bounded
@@ -262,12 +295,47 @@ func normalizeQuality(s string) string {
 	}
 }
 
+// SharesWithStarter is whether the starter always receives a recording: true
+// unless an administrator turned it off.
+func (s STTSettings) SharesWithStarter() bool {
+	return s.ShareWithStarter == nil || *s.ShareWithStarter
+}
+
+// normalizeShareAudience returns the persisted named audience mode, defaulting
+// an omitted value to the historical room audience. Any other value is refused
+// rather than silently coerced: the mode decides who can read a recording.
+func normalizeShareAudience(value string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", shareAudienceRoom:
+		return shareAudienceRoom, nil
+	case shareAudienceAttendees:
+		return shareAudienceAttendees, nil
+	case shareAudienceModerators:
+		return shareAudienceModerators, nil
+	default:
+		return "", fmt.Errorf("share_audience must be room, attendees or moderators (got %q)", value)
+	}
+}
+
+// normalizeSavedAudience is the fail-closed reader for a mode saved on a job
+// (or carried in a catalog). An omitted value is the historical room audience;
+// an unrecognised one is treated as attendees, so a future mode this build does
+// not know cannot widen a recording to the whole room (#480).
+func normalizeSavedAudience(value string) string {
+	mode, err := normalizeShareAudience(value)
+	if err != nil {
+		return shareAudienceAttendees
+	}
+	return mode
+}
+
 // detectSettings builds a fresh auto default from the live host hardware.
 func detectSettings() STTSettings {
 	gpu := detectGPU()
 	cores := runtime.NumCPU()
 	return STTSettings{
 		MeetingFormat:       "opus",
+		ShareAudience:       shareAudienceRoom,
 		Quality:             defaultQualityForHardware(cudaCapableHost()),
 		Source:              sttSourceAuto,
 		HardwareFingerprint: hardwareFingerprint(gpu, cores),
@@ -276,15 +344,15 @@ func detectSettings() STTSettings {
 	}
 }
 
-// LoadOrInitSettings loads settings.json, or — on first start (file missing) —
-// detects the hardware, writes an auto default, and returns it.
+// LoadOrInitSettings loads settings.json. A missing file gives the detected
+// defaults and is not created: settings.json is written only by a save (PUT
+// /settings, the retired-model migration), so its absence stays visible.
 //
-// On a non-first start the live hardware is re-fingerprinted. When the stored
-// source is "auto" and the hardware changed (e.g. a GPU was added or removed)
-// the auto default is re-derived and rewritten so it tracks the host. When the
-// source is "user" the user's Quality/overrides are never touched; only the
-// DetectedGPU/Cores/HardwareFingerprint display fields are refreshed (persisted
-// best-effort) so the UI shows the current host.
+// Loading refreshes the DetectedGPU/Cores/HardwareFingerprint display fields
+// in memory. When the stored source is "auto" the quality tier is derived from
+// the live host in memory too. The device override is preserved, with CPU
+// fallback for an automatic policy when CUDA is unavailable. A hardware
+// change never writes the file.
 func LoadOrInitSettings(path string) (STTSettings, error) {
 	return LoadOrInitSettingsWithMigrationReporter(path, nil)
 }
@@ -295,11 +363,7 @@ func LoadOrInitSettingsWithMigrationReporter(path string, report SettingsMigrati
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			s := detectSettings()
-			if err := Save(path, s); err != nil {
-				return STTSettings{}, err
-			}
-			return s, nil
+			return detectSettings(), nil
 		}
 		return STTSettings{}, fmt.Errorf("read settings: %w", err)
 	}
@@ -314,6 +378,11 @@ func LoadOrInitSettingsWithMigrationReporter(path string, report SettingsMigrati
 	if s.MeetingFormat != "opus" && s.MeetingFormat != "json" {
 		return STTSettings{}, fmt.Errorf("invalid meeting_format %q", s.MeetingFormat)
 	}
+	audience, err := normalizeShareAudience(s.ShareAudience)
+	if err != nil {
+		return STTSettings{}, fmt.Errorf("parse settings %s: %w", path, err)
+	}
+	s.ShareAudience = audience
 	if err := normalizeSourceRetention(&s); err != nil {
 		return STTSettings{}, err
 	}
@@ -328,7 +397,6 @@ func LoadOrInitSettingsWithMigrationReporter(path string, report SettingsMigrati
 	}
 
 	var migration SettingsMigration
-	needsRewrite := false
 	originalDeviceOverride := s.DeviceOverride
 	deviceOverride := strings.ToLower(strings.TrimSpace(originalDeviceOverride))
 	if deviceOverride == "auto" {
@@ -338,9 +406,6 @@ func LoadOrInitSettingsWithMigrationReporter(path string, report SettingsMigrati
 		migration.ClearedDeviceOverride = originalDeviceOverride
 		deviceOverride = ""
 	}
-	if deviceOverride != originalDeviceOverride {
-		needsRewrite = true
-	}
 	s.DeviceOverride = deviceOverride
 
 	s.Quality = normalizeQuality(s.Quality)
@@ -349,62 +414,22 @@ func LoadOrInitSettingsWithMigrationReporter(path string, report SettingsMigrati
 	}
 
 	gpu := detectGPU()
-	cores := runtime.NumCPU()
-	fingerprint := hardwareFingerprint(gpu, cores)
-
+	s.DetectedGPU = gpu
+	s.Cores = runtime.NumCPU()
+	s.HardwareFingerprint = hardwareFingerprint(gpu, s.Cores)
 	if s.Source == sttSourceAuto {
-		if fingerprint != s.HardwareFingerprint {
-			// Hardware changed under an auto default: re-derive and rewrite.
-			previous := s
-			terms := s.TranscriptionTerms
-			s = detectSettings()
-			s.TranscriptionEnabled, s.ActiveModel, s.ActiveRevision = previous.TranscriptionEnabled, previous.ActiveModel, previous.ActiveRevision
-			s.MeetingFormat = previous.MeetingFormat
-			s.SourceRetention = previous.SourceRetention
-			s.SearchAliases = previous.SearchAliases
-			s.RetainVideo = previous.RetainVideo
-			s.TopicSuggestions = previous.TopicSuggestions
-			// Vocabulary is independent of the hardware-derived quality tier.
-			// Preserve it when re-fingerprinting an auto policy.
-			s.TranscriptionTerms = terms
-			if err := Save(path, s); err != nil {
-				return STTSettings{}, err
-			}
-			if migration.ClearedDeviceOverride != "" {
-				reportSettingsMigration(report, path, migration, s)
-			}
-		} else if needsRewrite {
-			if err := Save(path, s); err != nil {
-				return STTSettings{}, err
-			}
-			if migration.ClearedDeviceOverride != "" {
-				reportSettingsMigration(report, path, migration, s)
-			}
-		}
-		return s, nil
+		cudaCapable := cudaCapableHost()
+		s.Quality = defaultQualityForHardware(cudaCapable)
+		s.deferCUDAPin = s.DeviceOverride == deviceCUDA && !cudaCapable
 	}
 
-	// Source == user: never change policy, only refresh display fields.
-	displayChanged := s.DetectedGPU != gpu || s.Cores != cores || s.HardwareFingerprint != fingerprint
-	if displayChanged {
-		s.DetectedGPU = gpu
-		s.Cores = cores
-		s.HardwareFingerprint = fingerprint
-	}
-	if needsRewrite {
-		// Clearing a no-longer-supported override is a required migration, not
-		// the best-effort display refresh below. Surface a write failure so the
-		// operator cannot claim a self-heal that will recur on every restart.
+	if migration.ClearedDeviceOverride != "" {
+		// An override no build can run on is cleared on disk too, best effort.
+		// A failed write keeps the parsed policy; the next start tries again.
 		if err := Save(path, s); err != nil {
-			return STTSettings{}, err
+			migration.SaveError = err.Error()
 		}
-		if migration.ClearedDeviceOverride != "" {
-			reportSettingsMigration(report, path, migration, s)
-		}
-	} else if displayChanged {
-		// Best-effort: a stale display field is harmless, so a write failure
-		// here must not block startup.
-		_ = Save(path, s)
+		reportSettingsMigration(report, path, migration, s)
 	}
 	return s, nil
 }
@@ -432,6 +457,11 @@ func Save(path string, s STTSettings) error {
 	if s.MeetingFormat != "opus" && s.MeetingFormat != "json" {
 		return fmt.Errorf("meeting_format must be opus or json")
 	}
+	audience, err := normalizeShareAudience(s.ShareAudience)
+	if err != nil {
+		return err
+	}
+	s.ShareAudience = audience
 	if strings.TrimSpace(path) == "" {
 		return fmt.Errorf("settings path must not be empty")
 	}
@@ -461,13 +491,9 @@ func Save(path string, s STTSettings) error {
 		return fmt.Errorf("marshal settings: %w", err)
 	}
 	data = append(data, '\n')
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return fmt.Errorf("write settings temp: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("rename settings: %w", err)
+	// Keep write-temp-then-rename: keepRejectedCopy's hard link relies on it.
+	if err := writeFileAtomic(path, data, 0o644); err != nil {
+		return fmt.Errorf("write settings: %w", err)
 	}
 	return nil
 }
@@ -535,8 +561,8 @@ func (s STTSettings) ChildEnv(base []string) []string {
 		out = append(out, envSTTStandInFor+"="+s.StandInFor, envSTTStandInReason+"="+s.StandInReason, envSTTStandInDetail+"="+s.StandInDetail)
 	}
 	out = append(out, envSTTQuality+"="+normalizeQuality(s.Quality))
-	if s.DeviceOverride != "" {
-		out = append(out, envSTTDevice+"="+s.DeviceOverride)
+	if override := s.executionDeviceOverride(); override != "" {
+		out = append(out, envSTTDevice+"="+override)
 	}
 	if terms, err := normalizeTranscriptionTerms(s.TranscriptionTerms); err == nil && len(terms) > 0 {
 		encoded, _ := json.Marshal(terms)
@@ -600,13 +626,26 @@ func (rt *Runtime) effectiveFor(s STTSettings) effectiveSTT {
 }
 
 func (s STTSettings) effective() effectiveSTT {
-	device, note := effectiveDevice(s.DeviceOverride)
+	override := s.executionDeviceOverride()
+	device, note := effectiveDevice(override)
+	if override != s.DeviceOverride {
+		note = "The GPU was unavailable at startup. Recordings are transcribed on the CPU for this run. The GPU setting takes effect after restarting with a usable GPU."
+	}
 	return effectiveSTT{
 		Quality: normalizeQuality(s.Quality),
 		Device:  device,
 		Model:   s.modelForDevice(device),
 		Note:    note,
 	}
+}
+
+// executionDeviceOverride gives auto policy a CPU fallback while retaining
+// the configured CUDA pin in settings.
+func (s STTSettings) executionDeviceOverride() string {
+	if s.deferCUDAPin && s.Source == sttSourceAuto && isCUDA(s.DeviceOverride) {
+		return deviceCPU
+	}
+	return s.DeviceOverride
 }
 
 // effectiveDevice mirrors Runtime.resolveBuildDevice for display: it answers
@@ -654,15 +693,20 @@ type settingsResponse struct {
 // settingsUpdate is the PUT body. Pointers distinguish "field omitted" from
 // "field set to empty". Omitted quality preserves the automatic/user policy source.
 type settingsUpdate struct {
-	SourceRetention      *string   `json:"source_retention"`
-	RetainVideo          *bool     `json:"retain_video"`
-	MeetingFormat        *string   `json:"meeting_format"`
-	TranscriptionEnabled *bool     `json:"transcription_enabled"`
-	ActiveModel          *string   `json:"active_model"`
-	ActiveRevision       *string   `json:"active_revision"`
-	Quality              *string   `json:"quality,omitempty"`
-	DeviceOverride       *string   `json:"device_override"`
-	TranscriptionTerms   *[]string `json:"transcription_terms"`
+	SourceRetention      *string `json:"source_retention"`
+	RetainVideo          *bool   `json:"retain_video"`
+	MeetingFormat        *string `json:"meeting_format"`
+	TranscriptionEnabled *bool   `json:"transcription_enabled"`
+	// ShareAudience is a pointer for the same reason as the fields above: nil
+	// means "leave the audience alone", so a client that does not know about
+	// the option cannot switch it off by omitting it.
+	ShareAudience      *string   `json:"share_audience"`
+	ShareWithStarter   *bool     `json:"share_with_starter"`
+	ActiveModel        *string   `json:"active_model"`
+	ActiveRevision     *string   `json:"active_revision"`
+	Quality            *string   `json:"quality,omitempty"`
+	DeviceOverride     *string   `json:"device_override"`
+	TranscriptionTerms *[]string `json:"transcription_terms"`
 	// SearchAliases is a pointer for the same reason as the fields above: nil
 	// means "leave it alone", so a client that does not know about aliases
 	// cannot erase them by omitting the field.
@@ -680,6 +724,9 @@ func (rt *Runtime) currentSettings() STTSettings {
 	}
 	if s.MeetingFormat == "" {
 		s.MeetingFormat = "opus"
+	}
+	if s.ShareAudience == "" {
+		s.ShareAudience = shareAudienceRoom
 	}
 	return s
 }
@@ -724,19 +771,9 @@ func (rt *Runtime) settingsHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *Runtime) handleGetSettings(w http.ResponseWriter) {
-	// Re-read from disk so an out-of-band edit (or a peer process) is reflected,
-	// and refresh the in-memory copy used at job spawn time. Under the write
-	// lock, so a load taken before a concurrent save cannot replace it.
-	rt.settingsWriteMu.Lock()
-	s, err := LoadOrInitSettingsWithMigrationReporter(rt.settingsPath, rt.reportSettingsMigration)
-	if err != nil {
-		// Disk unreadable: fall back to the in-memory copy rather than 500, so
-		// the admin can still see and re-set the policy.
-		s = rt.currentSettings()
-	} else {
-		rt.setSettings(s)
-	}
-	rt.settingsWriteMu.Unlock()
+	// A read never writes: the file is loaded once at start and replaced only
+	// by a save (PUT, the retired-model migration), which updates memory too.
+	s := rt.currentSettings()
 	writeJSON(w, http.StatusOK, settingsResponse{STTSettings: s, Effective: rt.effectiveFor(s)})
 }
 
@@ -747,7 +784,8 @@ func transcriptionSelectionChanged(prev, next STTSettings) bool {
 		prev.ActiveModel != next.ActiveModel ||
 		prev.ActiveRevision != next.ActiveRevision ||
 		normalizeQuality(prev.Quality) != normalizeQuality(next.Quality) ||
-		prev.DeviceOverride != next.DeviceOverride
+		prev.DeviceOverride != next.DeviceOverride ||
+		prev.executionDeviceOverride() != next.executionDeviceOverride()
 }
 
 func (rt *Runtime) handlePutSettings(w http.ResponseWriter, r *http.Request) {
@@ -797,6 +835,18 @@ func (rt *Runtime) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	if in.TranscriptionEnabled != nil {
 		updated.TranscriptionEnabled = *in.TranscriptionEnabled
 	}
+	if in.ShareAudience != nil {
+		audience, err := normalizeShareAudience(*in.ShareAudience)
+		if err != nil {
+			writeJSONError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		updated.ShareAudience = audience
+	}
+	if in.ShareWithStarter != nil {
+		value := *in.ShareWithStarter
+		updated.ShareWithStarter = &value
+	}
 	if in.ActiveModel != nil {
 		updated.ActiveModel = *in.ActiveModel
 	}
@@ -811,6 +861,9 @@ func (rt *Runtime) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		if device == "auto" {
 			device = ""
+		}
+		if device != current.DeviceOverride {
+			updated.deferCUDAPin = false
 		}
 		updated.DeviceOverride = device
 	}
@@ -837,8 +890,9 @@ func (rt *Runtime) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check the model only when this request would change what transcribes.
-	// Readiness is invalidated by every restart and upgrade, so re-checking an
-	// unchanged selection would refuse unrelated edits such as vocabulary.
+	// Readiness is invalidated by every upgrade or native-runtime change, so
+	// re-checking an unchanged selection would refuse unrelated edits such as
+	// vocabulary.
 	if updated.TranscriptionEnabled && (transcriptionSelectionChanged(current, updated) || (updated.SourceRetention == sourceDeleteAfterProcessing && current.SourceRetention != sourceDeleteAfterProcessing)) {
 		device, err := resolveDeviceForSettings(updated)
 		if err != nil {
@@ -875,3 +929,5 @@ func (rt *Runtime) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	rt.setSettings(updated)
 	writeJSON(w, http.StatusOK, settingsResponse{STTSettings: updated, Effective: rt.effectiveFor(updated)})
 }
+
+func boolPtr(value bool) *bool { return &value }
