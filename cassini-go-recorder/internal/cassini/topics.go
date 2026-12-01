@@ -132,7 +132,7 @@ func runTopicsVersions(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("cassini topics versions", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	modelDir := fs.String("model-dir", "", "directory with the decompressed model files (development)")
-	root := fs.String("cache-root", defaultCassiniCacheRoot(), "persistent operator model cache root")
+	root := fs.String("cache-root", transcribe.DefaultCacheDir(), "persistent operator model cache root")
 	if _, code := parseAnnotateArgs(fs, args, 0); code >= 0 {
 		return code
 	}
@@ -173,7 +173,7 @@ func runTopicsEmbedTexts(ctx context.Context, args []string, stdout, stderr io.W
 	out := fs.String("out", "", "output JSON lines file")
 	threads := fs.Int("threads", 0, "CPU threads (default $"+topics.ThreadsEnv+", else min(4, CPUs))")
 	modelDir := fs.String("model-dir", "", "directory with the decompressed model files (development)")
-	root := fs.String("cache-root", defaultCassiniCacheRoot(), "persistent operator model cache root")
+	root := fs.String("cache-root", transcribe.DefaultCacheDir(), "persistent operator model cache root")
 	skipTooLong := fs.Bool("skip-too-long", false, "leave out texts over the token cap, naming each on stdout, instead of refusing them all")
 	fs.Usage = func() {
 		printTopicsUsage(fs.Output())

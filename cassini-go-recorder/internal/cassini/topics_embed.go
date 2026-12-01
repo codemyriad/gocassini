@@ -16,6 +16,7 @@ import (
 
 	"gocassini/internal/inspect"
 	"gocassini/internal/topics"
+	"gocassini/internal/transcribe"
 )
 
 // topicsExitTranscript: the meeting has no transcript to embed, or none with
@@ -70,7 +71,7 @@ func runTopicsEmbed(ctx context.Context, args []string, stdout, stderr io.Writer
 	out := fs.String("out", "", "output JSON lines file")
 	threads := fs.Int("threads", 0, "CPU threads (default $"+topics.ThreadsEnv+", else min(4, CPUs))")
 	modelDir := fs.String("model-dir", "", "directory with the decompressed model files (development)")
-	root := fs.String("cache-root", defaultCassiniCacheRoot(), "persistent operator model cache root")
+	root := fs.String("cache-root", transcribe.DefaultCacheDir(), "persistent operator model cache root")
 	fs.Usage = func() {
 		printTopicsUsage(fs.Output())
 		fs.PrintDefaults()
