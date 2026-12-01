@@ -115,6 +115,10 @@ jobs:
           matrix="$(python3 scripts/nextcloud_compatibility.py matrix --tier "$tier" --paths-file "$paths")"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
+      - name: Cache apt downloads
+        uses: ./.github/actions/apt-cache
+        with:
+          key: libxml2-utils
       - name: Install xmllint
         if: steps.changes.outputs.manifest == 'true'
         run: sudo ./scripts/ci-apt-update.sh && sudo apt-get install -y --no-install-recommends libxml2-utils
@@ -639,6 +643,10 @@ jobs:
         with:
           go-version-file: cassini-go-recorder/go.mod
 
+      - name: Cache apt downloads
+        uses: ./.github/actions/apt-cache
+        with:
+          key: ffmpeg jq libxml2-utils
       - name: Install host validation tools
         run: |
           # A vendor apt source we never install from can fail `apt-get update`
