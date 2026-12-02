@@ -436,6 +436,9 @@ export interface TopicSettingsStatus {
   blocked: { meeting: string; reason: string; error?: string }[];
   vectorsBytes: number;
   estimateSecondsPerMeeting: number;
+  // paused: why the worker last did not run, such as a wait of the whole
+  // worker ("archive-unavailable", "definitions-failed"). lastError: what
+  // still fails now; two messages may be joined by "; ".
   worker: { lastError?: string; paused?: string };
   // The library's newest edits, at most 50: which tag, and the user id of
   // who made each. Administrators only.

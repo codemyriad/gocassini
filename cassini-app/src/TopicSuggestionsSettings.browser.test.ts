@@ -207,6 +207,44 @@ describe("topic suggestions in Settings", () => {
     expect(style.color).toBe(themeColor("--color-warning"));
   });
 
+  it("says why the whole worker waits", async () => {
+    current = status({ ready: true, enabled: true, worker: { paused: "archive-unavailable" } });
+    mountCard(true);
+    const paused = page.getByText("Paused: Nextcloud does not answer for the recordings folder. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.");
+    await expect.element(paused).toBeVisible();
+    expect(getComputedStyle(paused.element()).color).toBe(themeColor("--color-warning"));
+    await unmount(app!);
+
+    // The same wait in the status reason reads the same.
+    current = status({ ready: true, enabled: true, reason: "definitions-failed" });
+    mountCard(true);
+    await expect.element(page.getByText("Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.")).toBeVisible();
+  });
+
+  it("lists each problem the worker reports on its own line", async () => {
+    current = status({
+      ready: true, enabled: true,
+      worker: { lastError: "rescore: database is locked; a definition is too long for the model, so these topics are not suggested until it is shortened: Budget, Hiring" },
+    });
+    mountCard(true);
+    const problems = page.getByTestId("topic-problems");
+    await expect.element(problems).toHaveTextContent("2 problems while checking meetings:");
+    expect([...problems.element().querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "Rescore: database is locked.",
+      "A definition is too long for the model, so these topics are not suggested until it is shortened: Budget, Hiring.",
+    ]);
+    await unmount(app!);
+
+    // A wait's message keeps its own "; ".
+    current = status({
+      ready: true, enabled: true,
+      worker: { lastError: "archive-unavailable: 503 Service Unavailable; no meeting is read until this is over, and no attempt is used" },
+    });
+    mountCard(true);
+    await expect.element(page.getByTestId("topic-problems")).toHaveTextContent("A problem while checking meetings:");
+    expect(host.querySelectorAll("[data-testid=topic-problems] li")).toHaveLength(1);
+  });
+
   it("says that this server cannot run the model, instead of asking for a download", async () => {
     const inv = inventory(false);
     inv.models[0].runtime_supported = false;

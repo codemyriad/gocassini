@@ -143,7 +143,25 @@
     if (seconds < 5400) return `${Math.round(seconds / 60)} minutes`;
     return `${Math.round(seconds / 3600)} hours`;
   }
-  const meetings = (n: number) => `${n} ${n === 1 ? "meeting" : "meetings"}`;
+  // The waits of the whole worker: something every meeting needs did not
+  // answer. No meeting uses an attempt meanwhile, and the worker tries
+  // again on its own, waiting longer each time up to 15 minutes.
+  const WORKER_HOLDS: Record<string, string> = {
+    "archive-unavailable": "Paused: Nextcloud does not answer for the recordings folder. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
+    "definitions-failed": "Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
+  };
+  // worker.lastError joins what still fails with "; ": a failing gate fit
+  // or rescore, and the definitions too long for the model. Each starts with
+  // one of these words; a "; " inside one message (a wait's cause) does not.
+  const PROBLEM_START = /; (?=fit topic gates:|rescore:|a definition is too long)/;
+  function workerProblems(lastError?: string): string[] {
+    return (lastError ?? "").split(PROBLEM_START).map((p) => p.trim()).filter(Boolean)
+      .map((p) => {
+        const text = p[0].toUpperCase() + p.slice(1);
+        return /[.!?]$/.test(text) ? text : `${text}.`;
+      });
+  }
+  const meetings = (n: number) =>`${n} ${n === 1 ? "meeting" : "meetings"}`;
   // The operator's "2026-06-01" as a date in the reader's language.
   function day(value: string): string {
     const at = Date.parse(`${value}T00:00:00Z`);
@@ -164,10 +182,17 @@
     waiting && `${meetings(waiting)} waiting`,
     (notChecked || blockedTotal) && `${meetings(notChecked + blockedTotal)} could not be checked${reasons ? ` (${reasons})` : ""}`,
   ].filter(Boolean).join(" · ") + ".";
-  $: pausedText = !status?.reason ? ""
+  // Why nothing is checked now: the model (status.reason), or else a wait of
+  // the whole worker after the archive or the definitions failed. The
+  // operator reports such a wait as worker.paused; the reason field may
+  // carry it too.
+  $: hold = status?.reason || (status?.worker.paused && WORKER_HOLDS[status.worker.paused] ? status.worker.paused : "");
+  $: pausedText = !hold || !status ? ""
     : unsupported ? "Paused: this server's Cassini build cannot run the model."
-    : status.reason === "model-fault" ? "Paused: the model's check failed. Check it again above."
-    : status.reason === "model-unavailable" ? "Paused until the model is installed and checked." : "";
+    : hold === "model-fault" ? "Paused: the model's check failed. Check it again above."
+    : hold === "model-unavailable" ? "Paused until the model is installed and checked."
+    : WORKER_HOLDS[hold] ?? "";
+  $: problems = workerProblems(status?.worker.lastError);
   $: switchDisabled = busy || !status?.available || (!status.enabled && !status.ready);
 </script>
 
@@ -195,6 +220,12 @@
       {/if}
       {#if status.enabled}
         {#if pausedText}<p class="set-row-sub topics-warn" role="status">{pausedText}</p>{/if}
+        {#if problems.length}
+          <div class="topics-problems" data-testid="topic-problems">
+            <p class="set-row-sub topics-warn">{problems.length === 1 ? "A problem" : `${problems.length} problems`} while checking meetings:</p>
+            <ul>{#each problems as problem}<li>{problem}</li>{/each}</ul>
+          </div>
+        {/if}
         <p class="set-row-sub" data-testid="topic-counts">
           {countLine}
           {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings recorded since {day(status.backfillSince)} are included.{:else}Use Check past meetings to include earlier recordings.{/if}
@@ -238,7 +269,8 @@
   /* The size of the card's other lines (.set-row-sub). */
   .topics-backfill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
   .topics-backfill label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
-  .topics-blocked ul { margin: 4px 0 8px 1.2em; list-style: disc; font-size: 12.5px; }
+  .topics-blocked ul, .topics-problems ul { margin: 4px 0 8px 1.2em; list-style: disc; font-size: 12.5px; }
+  .topics-problems ul { margin-bottom: 0; overflow-wrap: anywhere; }
   /* As the panel marks a failed refresh of its models (.pipe-warn). */
   .topics-warn { color: var(--color-warning); }
 </style>
