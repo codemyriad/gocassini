@@ -2,7 +2,6 @@ package operator
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -212,7 +211,7 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 	switch {
 	case err == nil:
 		writeJSON(w, http.StatusOK, result)
-	case errors.Is(err, sql.ErrNoRows):
+	case errors.Is(err, errPreviewTopicNotFound):
 		http.NotFound(w, r)
 	case errors.As(err, &limited):
 		w.Header().Set("Retry-After", strconv.Itoa(int((limited.wait+time.Second-1)/time.Second)))
@@ -225,6 +224,10 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 
 var errPreviewTooLong = errors.New("definition exceeds model token limit")
 var errPreviewPreparing = errors.New("preview index is preparing")
+
+// errPreviewTopicNotFound: the preview names a saved topic that does not
+// exist. Only this answers 404; a missing row anywhere else is a failure.
+var errPreviewTopicNotFound = errors.New("no such topic")
 
 // errPreviewWaiting: a definition with no vector yet needs the model, which
 // recordings and transcriptions come before.
@@ -377,7 +380,7 @@ func (t *topicsService) draftScoringInputs(ctx context.Context, caller, definiti
 			return topicScoringInputs{}, err
 		}
 		if !exists {
-			return topicScoringInputs{}, sql.ErrNoRows
+			return topicScoringInputs{}, errPreviewTopicNotFound
 		}
 		topic.Starter = currentStarter(row.Origin, topic.DefinitionSHA)
 	}
