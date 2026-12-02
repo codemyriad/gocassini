@@ -154,3 +154,29 @@ it.each([
     host.remove();
   }
 });
+
+it("keeps the last passages in place while the next definition is compared", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const found: TopicMatchPreview = { page: 0, pageSize: 20, checked: 1, available: 1, matched: 1, matches: [{ meetingId: "m1", title: "Weekly sync", date: "2026-11-30 10:00", startMs: 10000, endMs: 15000, quote: "We ship on Friday." }], closest: [] };
+  const previewTopicMatches = vi.fn(async (): Promise<TopicMatchPreview> => found);
+  const app = mount(TopicEditor, { target: host, props: { provider: { previewTopicMatches } } });
+  try {
+    const input = page.getByRole("textbox", { name: "What is this topic about?" });
+    await input.fill("Shipping a release.");
+    await expect.element(page.getByText("“We ship on Friday.”")).toBeVisible();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await input.fill("Shipping a release on Friday.");
+    // Typing does not fold the preview away, so what is below it stays put.
+    await expect.element(page.getByText("“We ship on Friday.”")).toBeVisible();
+    await expect.element(page.getByRole("region", { name: "Passage preview" })).toHaveTextContent("Updating…");
+    vi.advanceTimersByTime(550);
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(previewTopicMatches).toHaveBeenCalledTimes(2));
+    await expect.element(page.getByRole("region", { name: "Passage preview" })).not.toHaveTextContent("Updating…");
+  } finally {
+    vi.useRealTimers();
+    await unmount(app);
+    host.remove();
+  }
+});

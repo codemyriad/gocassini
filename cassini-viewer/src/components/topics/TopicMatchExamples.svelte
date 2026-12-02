@@ -33,11 +33,13 @@
   // until the answer.
   function load(source: typeof provider, text: string, id: string | undefined, page: number, debounce = false, again = false) {
     cancel();
-    if (debounce) result = null;
     if (!again) failure = null;
     loading = false;
     requestedPage = page;
-    if (!source.previewTopicMatches || !text || [...text].length > DEFINITION_LIMIT || typeof window === "undefined") return;
+    if (!source.previewTopicMatches || !text || [...text].length > DEFINITION_LIMIT || typeof window === "undefined") {
+      result = null;
+      return;
+    }
     const controller = new AbortController();
     request = controller;
     loading = !again;
@@ -81,7 +83,7 @@
           {result.matched} matching {result.matched === 1 ? "passage" : "passages"}
         {/if}
         · {result.checked} of {result.available} indexed {result.available === 1 ? "meeting" : "meetings"} checked.
-        {#if loading}Loading passages…{/if}
+        {#if loading}Updating…{/if}
       {/if}
     </p>
     {#if result}

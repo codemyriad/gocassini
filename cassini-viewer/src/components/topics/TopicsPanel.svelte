@@ -27,7 +27,9 @@
   type Editing = { topic: Topic | null; fromTag: VocabularyTag | null; rooms: TopicTagRooms | null; error: { code: string; status?: number; tagId?: string } | null };
   let editing: Editing | null = null;
   let busy = false;
-  let history: { topic: Topic; revisions: TopicRevision[]; error: string } | null = null;
+  // loaded: the revisions have arrived; removing: the revision asked to be
+  // removed from the history, until the person confirms it.
+  let history: { topic: Topic; revisions: TopicRevision[]; error: string; loaded?: boolean; removing?: number } | null = null;
   let notice = "";
   // The badge whose meaning is shown under its row: "<tagId> <badge>".
   let explained = "";
@@ -131,21 +133,24 @@
   async function loadHistory(topic: Topic) {
     try {
       const revisions = (await provider.loadTopicHistory?.(topic.tagId)) ?? [];
-      if (history?.topic.tagId === topic.tagId) history = { ...history, revisions };
+      if (history?.topic.tagId === topic.tagId) history = { ...history, revisions, loaded: true };
     } catch {
-      if (history?.topic.tagId === topic.tagId) history = { ...history, error: "The history could not be loaded." };
+      if (history?.topic.tagId === topic.tagId) history = { ...history, error: "The history could not be loaded.", loaded: true };
     }
   }
 
   async function redact(revision: TopicRevision) {
-    if (!history || !provider.redactTopicRevision) return;
+    if (!history || !provider.redactTopicRevision || busy) return;
     const topic = history.topic;
+    busy = true;
     try {
       await provider.redactTopicRevision(topic.tagId, revision.revision);
       history = null;
       await openHistory(topic);
     } catch {
-      if (history) history = { ...history, error: "That revision could not be removed." };
+      if (history) history = { ...history, error: "That revision could not be removed.", removing: undefined };
+    } finally {
+      busy = false;
     }
   }
 
@@ -189,7 +194,8 @@
   {#if library.ready === false}
     <p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="status">Suggestions are paused on this server; definitions are kept.</p>
   {/if}
-  {#if notice}<p class="text-xs" role="status">{notice}</p>{/if}
+  <!-- Stays in view while the list scrolls: the row it is about may be far down, or gone. -->
+  {#if notice}<p class="sticky top-0 z-10 bg-base-100 py-1 text-xs" role="status">{notice}</p>{/if}
   {#if editing && !editing.topic}
     <div class="rounded-box border border-base-300 bg-base-200 p-3">
       <TopicEditor {provider} fromTag={editing.fromTag} rooms={editing.rooms} error={editing.error} {busy} {tags}
@@ -230,6 +236,7 @@
           {@const shown = history}
           <div class="rounded-box border border-base-300 p-2 text-xs" role="region" aria-label={`History of ${topic.label}`}>
             {#if shown.error}<p class="text-error" role="alert">{shown.error}</p>{/if}
+            {#if !shown.loaded}<p class="text-base-content/60" role="status">Loading the history…</p>{/if}
             <ol class="grid gap-1.5">
               {#each [...shown.revisions].reverse() as revision (revision.revision)}
                 <li class="grid gap-0.5">
@@ -242,10 +249,17 @@
                       {#if revision.revision !== topic.revision}
                         <button type="button" class="link" on:click={() => restoreRevision(topic, revision)}>Use this version</button>
                       {/if}
-                      {#if revision.canRedact}
-                        <button type="button" class="link text-error" on:click={() => redact(revision)}>Remove from history</button>
+                      {#if revision.canRedact && shown.removing !== revision.revision}
+                        <button type="button" class="link text-error" on:click={() => history && (history = { ...history, removing: revision.revision })}>Remove from history</button>
                       {/if}
                     </span>
+                    {#if shown.removing === revision.revision}
+                      <span class="flex flex-wrap items-center gap-2" role="group" aria-label={`Remove revision ${revision.revision}`}>
+                        <span>Remove this wording from the history for good? It cannot be brought back.</span>
+                        <button type="button" class="btn btn-error btn-xs" disabled={busy} on:click={() => redact(revision)}>Remove</button>
+                        <button type="button" class="btn btn-ghost btn-xs" on:click={() => history && (history = { ...history, removing: undefined })}>Keep it</button>
+                      </span>
+                    {/if}
                   {/if}
                 </li>
               {/each}

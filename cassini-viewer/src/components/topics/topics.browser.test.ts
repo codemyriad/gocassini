@@ -226,8 +226,35 @@ describe("the Topics tab", () => {
     await page.getByRole("tab", { name: "Topics" }).click();
     await page.getByRole("button", { name: "History of budget" }).click();
     await expect.element(page.getByText("Money words pasted from a meeting.", { exact: false })).toBeVisible();
+    // Removing is for good, so it is asked first, and Keep it changes nothing.
     await page.getByRole("button", { name: "Remove from history" }).click();
+    await expect.element(page.getByText("Remove this wording from the history for good?")).toBeVisible();
+    await page.getByRole("button", { name: "Keep it" }).click();
+    expect(p.redactTopicRevision).not.toHaveBeenCalled();
+    await page.getByRole("button", { name: "Remove from history" }).click();
+    let finish!: () => void;
+    p.redactTopicRevision.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    await page.getByRole("button", { name: "Remove", exact: true }).dblClick();
     await vi.waitFor(() => expect(p.redactTopicRevision).toHaveBeenCalledWith("tag_budget", 1));
+    finish();
+    expect(p.redactTopicRevision).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the notice about a retired topic in view while the list scrolls", async () => {
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "Retire budget" }).click();
+    const notice = page.getByRole("status").filter({ hasText: "is retired" });
+    await expect.element(notice).toBeVisible();
+    expect(getComputedStyle(notice.element()).position).toBe("sticky");
+  });
+
+  it("says while the history loads", async () => {
+    const p = open();
+    p.loadTopicHistory.mockImplementationOnce(() => new Promise(() => {}));
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "History of budget" }).click();
+    await expect.element(page.getByRole("region", { name: "History of budget" })).toHaveTextContent("Loading the history…");
   });
 
   it("writes a revision's date in the reader's locale", async () => {
