@@ -283,15 +283,18 @@ type topicEnqueue struct {
 // priority. A retired meeting is refused. It returns whether anything changed.
 func (s *topicsStore) enqueue(ctx context.Context, opusName, jobID string, priority int, opt topicEnqueue) (bool, error) {
 	var changed bool
-	digest := "SET_KEEP"
-	if opt.Digest != "" {
-		digest = opt.Digest
+	// digestSQL keeps, sets or clears delivered_digest; withDigest puts its
+	// argument, if it has one, between the arguments before and after it.
+	digestSQL, digestArgs := `delivered_digest=delivered_digest`, []any(nil)
+	switch {
+	case opt.ResetDigest:
+		digestSQL = `delivered_digest=NULL`
+	case opt.Digest != "":
+		digestSQL, digestArgs = `delivered_digest=?`, []any{opt.Digest}
 	}
-	if opt.ResetDigest {
-		digest = ""
+	withDigest := func(before []any, after ...any) []any {
+		return append(append(before, digestArgs...), after...)
 	}
-	// digestSQL keeps, sets or clears delivered_digest.
-	digestSQL := `delivered_digest=CASE WHEN ?='SET_KEEP' THEN delivered_digest ELSE NULLIF(?,'') END`
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.notRetired(ctx, opusName); err != nil {
 			return err
@@ -318,14 +321,14 @@ func (s *topicsStore) enqueue(ctx context.Context, opusName, jobID string, prior
 			// retry of an old block (requeueStale) unblocks a meeting.
 		case state == topicStateRunning:
 			changed = true
-			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET requeue=1,priority=MIN(priority,?),`+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt) WHERE opus_name=?`, priority, digest, digest, opt.Attempt, opusName)
+			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET requeue=1,priority=MIN(priority,?),`+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt) WHERE opus_name=?`, withDigest([]any{priority}, opt.Attempt, opusName)...)
 		case state == topicStateQueued && current <= priority:
-			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET `+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt) WHERE opus_name=?`, digest, digest, opt.Attempt, opusName)
+			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET `+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt) WHERE opus_name=?`, withDigest(nil, opt.Attempt, opusName)...)
 		default:
 			// done, unavailable or blocked, or queued at a lower priority.
 			changed = true
 			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,priority=?,reason='',`+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt),attempts=CASE WHEN state=? THEN attempts ELSE 0 END,retry_at=CASE WHEN state=? THEN retry_at ELSE 0 END,last_error=CASE WHEN state=? THEN last_error ELSE '' END,queued_at=? WHERE opus_name=?`,
-				topicStateQueued, priority, digest, digest, opt.Attempt, topicStateQueued, topicStateQueued, topicStateQueued, s.unix(), opusName)
+				withDigest([]any{topicStateQueued, priority}, opt.Attempt, topicStateQueued, topicStateQueued, topicStateQueued, s.unix(), opusName)...)
 		}
 		return err
 	})

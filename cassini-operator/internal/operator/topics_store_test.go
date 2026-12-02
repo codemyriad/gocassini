@@ -339,3 +339,48 @@ func TestTopicsBackfillIsClaimedNewestFirstAndPublishesInOrder(t *testing.T) {
 		t.Fatalf("claimed %v, want %v", got, want)
 	}
 }
+
+// A queueing keeps the delivered digest when it knows none, sets it when it
+// knows one, and clears it when the digest belongs to an older delivery:
+// whether the row is queued, running or done.
+func TestTopicEnqueueKeepsSetsOrClearsTheDeliveredDigest(t *testing.T) {
+	ctx := context.Background()
+	store := newTopicsStore(newTestAnnotationStore(t))
+	digest := func() sql.NullString {
+		t.Helper()
+		var d sql.NullString
+		if err := store.db.QueryRow(`SELECT delivered_digest FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&d); err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	setState := func(state string) {
+		t.Helper()
+		if _, err := store.db.Exec(`UPDATE topic_meeting SET state=? WHERE opus_name='a.opus'`, state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.enqueuePublished(ctx, "a.opus", "a", "d1", 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{topicStateQueued, topicStateRunning, topicStateDone} {
+		for _, step := range []struct {
+			opt  topicEnqueue
+			want sql.NullString
+		}{
+			{topicEnqueue{Digest: "d1"}, sql.NullString{String: "d1", Valid: true}},
+			{topicEnqueue{}, sql.NullString{String: "d1", Valid: true}},
+			{topicEnqueue{Digest: "d2"}, sql.NullString{String: "d2", Valid: true}},
+			{topicEnqueue{Digest: "d3", ResetDigest: true}, sql.NullString{}},
+			{topicEnqueue{}, sql.NullString{}},
+		} {
+			setState(state)
+			if _, err := store.enqueue(ctx, "a.opus", "a", topicPriorityBackfill, step.opt); err != nil {
+				t.Fatal(err)
+			}
+			if got := digest(); got != step.want {
+				t.Fatalf("%s row, enqueue %+v: digest %+v, want %+v", state, step.opt, got, step.want)
+			}
+		}
+	}
+}
