@@ -380,8 +380,8 @@ as past meetings when suggestions come back.
 - **One meeting at a time, after recordings.** Reading meetings, comparing
   definitions, rescoring, proposing topics and the passage preview all wait
   for recordings and give way to them, whatever `CASSINI_PROCESSING_POLICY`
-  says, the default `concurrent` included. A recording that starts stops the reading at once; the meeting goes
-  back to the queue with nothing lost. A past meeting does not start while a
+  says, the default `concurrent` included. A recording that starts stops the reading at once, and a scoring at
+  the next topic; the meeting goes back to the queue with nothing lost. A past meeting does not start while a
   build is queued; one already running finishes first.
 - **Memory.** A reading needs about 1.5 GB free on top of the build headroom.
   When it is not free, the meeting waits five minutes and tries again.
@@ -527,10 +527,12 @@ Deleting a meeting in Cassini, and retention, delete its vectors and every
 topic row and request answer derived from it, in both databases. A recording
 deleted in Nextcloud Files, outside Cassini, is removed the same way at the
 next hourly check, the last recording included. Each meeting is looked up
-on its own before its data goes. When the archive lists no recording at all,
-the data goes only if the meetings folder (`CassiniRecordings/meetings`) is
-still there: if the whole folder is missing or cannot be read (a wrong owner,
-unmounted storage, a renamed folder), all topic data is kept. That check also
+on its own before its data goes, and the meetings folder
+(`CassiniRecordings/meetings`) is read before and after those lookups. The data
+goes only if both reads find the same folder (the same file id). A folder that
+is missing, does not answer, or was renamed or replaced during the check (a
+wrong owner, unmounted storage, a renamed folder) keeps all topic data. The
+data of meetings Cassini itself deleted still goes. That check also
 runs while suggestions are switched off or locked, so the data of a deleted
 meeting does not wait for them to come back.
 
