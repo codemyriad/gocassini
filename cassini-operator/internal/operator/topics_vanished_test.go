@@ -178,3 +178,48 @@ func TestTopicsReconcileForgetsARowLeftAfterRetirement(t *testing.T) {
 		t.Fatalf("receipt: %s", single)
 	}
 }
+
+// Receipts can outlive every other topic row of a meeting, for example once
+// its verdict was undone and its work row went. They still name it, so the
+// vanished pass reaches them, and once scrubbed they no longer count.
+func TestTopicsReconcileScrubsReceiptsLeftAloneForADeletedMeeting(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	name := topicTestLeftovers(t, s, "job-r")
+	for _, q := range []string{`DELETE FROM topic_evidence`, `DELETE FROM topic_suggestion`, `DELETE FROM topic_verdict`, `DELETE FROM topic_proposal_member`, `DELETE FROM topic_meeting`} {
+		if _, err := s.store.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set`); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, name); held != "topic_receipt_target=1" {
+		t.Fatalf("setup: %s", held)
+	}
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+	}
+	var asked []string
+	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+		asked = append(asked, name)
+		return "", false, nil
+	}
+	for range 2 {
+		if err := s.reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var single, batch string
+	s.store.db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='single-job-r'`).Scan(&single)
+	s.store.db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='batch-job-r'`).Scan(&batch)
+	if single != `{"deleted":true}` || strings.Contains(batch, "confirmed") {
+		t.Fatalf("receipts still answer for the deleted recording: %s / %s", single, batch)
+	}
+	if held := topicTestHoldings(t, s, name); held != "" {
+		t.Fatalf("still held: %s", held)
+	}
+	if fmt.Sprint(asked) != "["+name+"]" {
+		t.Fatalf("looked up %v: a scrubbed receipt is not looked up again", asked)
+	}
+}

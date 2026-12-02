@@ -510,14 +510,18 @@ func (s *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 }
 
 // storedMeetingNames are the meetings either topic store holds anything for,
-// in name order.
+// in name order. A receipt counts until it has been scrubbed: a batch
+// receipt's target row goes when its meeting is forgotten, and a single
+// receipt keeps its meeting's name but then only says why it was removed.
 func (s *topicsService) storedMeetingNames(ctx context.Context) ([]string, error) {
 	seen := map[string]bool{}
 	for _, source := range []struct {
 		db    *sql.DB
 		query string
 	}{
-		{s.store.db, `SELECT opus_name FROM topic_meeting UNION SELECT opus_name FROM topic_suggestion UNION SELECT opus_name FROM topic_verdict UNION SELECT opus_name FROM topic_proposal_member`},
+		{s.store.db, `SELECT opus_name FROM topic_meeting UNION SELECT opus_name FROM topic_suggestion UNION SELECT opus_name FROM topic_verdict UNION SELECT opus_name FROM topic_proposal_member
+ UNION SELECT opus_name FROM topic_receipt_target
+ UNION SELECT opus_name FROM topic_receipt WHERE opus_name IS NOT NULL AND CAST(response AS TEXT) NOT IN ('{"` + meetingRetireReasonDeleted + `":true}','{"` + meetingRetireReasonExpired + `":true}')`},
 		{s.vectors.db, `SELECT opus_name FROM passage_set`},
 	} {
 		rows, err := source.db.QueryContext(ctx, source.query)
