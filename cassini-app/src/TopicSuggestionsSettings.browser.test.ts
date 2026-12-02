@@ -169,7 +169,7 @@ describe("topic suggestions in Settings", () => {
     });
     mountCard(true);
     await expect.element(page.getByTestId("topic-counts")).toHaveTextContent(
-      "Checked 1 meeting · 3 meetings waiting · 3 meetings could not be checked (no transcript, the transcript is empty) · 1 meeting blocked. Past meetings are included.");
+      "Checked 1 meeting · 3 meetings waiting · 4 meetings could not be checked (no transcript, the transcript is empty, checking failed). Past meetings are included.");
     await expect.element(page.getByText("Topic suggestions use 3.0 MiB of this server's storage.")).toBeVisible();
     await expect.element(page.getByText("Checking a meeting takes about 10 seconds of this server's CPU.")).toBeVisible();
   });
@@ -178,6 +178,8 @@ describe("topic suggestions in Settings", () => {
     current = status({ ready: true, enabled: true, counts: { done: 1, blocked: 1 }, blocked: [{ meeting: "abc.opus", reason: "failed", error: "onnx runtime crashed" }] });
     mountCard(true);
     await expect.element(page.getByText("1 meeting is blocked: checking it failed several times.")).toBeVisible();
+    // Counted as the viewer's coverage line counts it.
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent(/^Checked 1 meeting · 1 meeting could not be checked \(checking failed\)\./);
     await expect.element(page.getByText("onnx runtime crashed", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Retry" }).click();
     await expect.element(page.getByText(/is blocked/)).not.toBeInTheDocument();

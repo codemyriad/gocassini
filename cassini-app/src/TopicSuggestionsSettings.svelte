@@ -153,15 +153,16 @@
   $: counts = status?.counts ?? {};
   $: waiting = (counts.queued ?? 0) + (counts.running ?? 0);
   $: notChecked = counts.unavailable ?? 0;
-  $: reasons = [...new Set(Object.keys(status?.unavailable ?? {}).map(reasonText))].join(", ");
   // The operator lists the newest blocked meetings only; the count has them all.
   $: blockedTotal = Math.max(counts.blocked ?? 0, status?.blocked.length ?? 0);
   $: blockedMore = blockedTotal - Math.min(status?.blocked.length ?? 0, BLOCKED_SHOWN);
+  // Blocked meetings could not be checked either, as the viewer's coverage
+  // line counts them; "blocked" names only the state Retry below acts on.
+  $: reasons = [...new Set([...Object.keys(status?.unavailable ?? {}).map(reasonText), ...(blockedTotal ? ["checking failed"] : [])])].join(", ");
   $: countLine = [
     `Checked ${meetings(counts.done ?? 0)}`,
     waiting && `${meetings(waiting)} waiting`,
-    notChecked && `${meetings(notChecked)} could not be checked${reasons ? ` (${reasons})` : ""}`,
-    blockedTotal && `${meetings(blockedTotal)} blocked`,
+    (notChecked || blockedTotal) && `${meetings(notChecked + blockedTotal)} could not be checked${reasons ? ` (${reasons})` : ""}`,
   ].filter(Boolean).join(" · ") + ".";
   $: pausedText = !status?.reason ? ""
     : unsupported ? "Paused: this server's Cassini build cannot run the model."
