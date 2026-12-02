@@ -1,6 +1,6 @@
 # Automatic topic suggestions: implementation slices
 
-Date: 2026-10-14 · Status: Proposed · Parent: [README](README.md)
+Date: 2026-10-14 · Status: the plan the branch was built from; the [README](README.md) describes what was built · Parent: [README](README.md)
 
 Each slice can merge on its own. Each ships switched off: no user sees anything new until an admin installs the model and switches the feature on, and until the slice that adds a surface has landed. "Switched off" does not mean "can be reverted": S3's schema step runs whether or not the feature is on, and after it an older image cannot open the annotations database (see S3). Each slice carries its own `changelog.d/` fragment and the docs it changes. A slice that changes `appinfo/info.xml` needs a versioned app upgrade, because an image swap keeps the old route allowlist.
 
@@ -38,7 +38,7 @@ S6 and S7 are independent of each other.
 - `op/models.go:30-35,235`: list the kind as optional, refuse non-CPU.
 - `op/device.go:85-101` `modelBuildPeakMB`: a case for the embedding model (1536 MiB), so its probe does not wait for the 3584 MiB default.
 - `cassini-app/src/operator/types.ts:290`: add `"embedding"` to `kind`. `cassini-app/src/operator/pipelineStatus.ts:59-61`: `runningDownload` excludes the embedding kind as it excludes diarization.
-- `cassini-app/src/TopicSuggestionsModel.svelte` (new, modelled on `VoiceSeparationModel.svelte`): install and probe state only.
+- `cassini-app/src/TopicSuggestionsModel.svelte` (new): install and probe state only. As built, the topic card and the voice separation card share `OptionalModelCard.svelte`.
 - `NOTICE.txt` section; `docs/reference/configuration.md` for `CASSINI_TOPICS_THREADS`; `appinfo/info.xml` variable declaration.
 
 **Acceptance criteria**
@@ -53,7 +53,7 @@ S6 and S7 are independent of each other.
 **Tests**
 
 - Tokenizer ids against HF `tokenizers` output on public multilingual text plus synthetic edge cases.
-- Golden-vector test behind the model-cache environment variables `CASSINI_TOPICS_MODEL_DIR` and `CASSINI_LIB_DIR` (cosine ≥ 0.9995).
+- Golden-vector test behind the model-cache environment variables `CASSINI_TOPICS_MODEL_DIR` and `CASSINI_LIB_DIR` (cosine ≥ 0.9995). CI sets `CASSINI_TOPICS_MODEL_DIR` in the recorder unit job, and the image checks run `harness/bin/ci-topics-smoke-exapp.sh`.
 - Padded batch equals batch size 1 (cosine ≥ 0.99999).
 - Bundle-rebuilt payload sha equals the packed one.
 - `Validate` accepts the new kind and still rejects bad URLs and nested names.
@@ -70,7 +70,7 @@ S6 and S7 are independent of each other.
 
 **Files touched**
 
-- `rec/topics/chunk.go` (new): `natural-1` with the 512-token split rule, `ChunkerVersion`.
+- `rec/topics/chunk.go` (new): `natural-1` with the 512-token split rule, `ChunkerVersion` (`natural-3` as built, with starter cue bits).
 - `rec/topics/language.go` (new): text language identification (`github.com/abadojack/whatlanggo` v1.0.1, MIT, added to `cassini-go-recorder/go.mod`): a per-passage vote weighted by words, floor 0.6; `DetectorVersion`.
 - `rec/cassini/topics_embed.go` (new): `cassini topics embed --input <bundle|file.opus> [--known-key K] [--threads N] --out <file>`, and `--words <file>` instead of `--input` for evaluation. It chunks and embeds a whole meeting, detects its language, and prints `{"locked":true}` once it holds `.inference.lock`.
 - `op/topics_score.go` (new): support gate, spans, meeting rule, controls, `ScorerVersion = 1`, validated-language list.
@@ -90,7 +90,7 @@ S6 and S7 are independent of each other.
 
 **Tests**
 
-- Chunker cases ported from `test_refine_daily.py:6-18`; properties: every word once, deterministic, token cap respected, a single over-long run splits at word boundaries.
+- Chunker cases ported from the prototype's tests; properties: every word once, deterministic, token cap respected, a single over-long run splits at word boundaries.
 - Scorer golden cases on synthetic vectors: both qualifying rules, the margin, span breaks on gap and on similarity, the 12-word floor.
 - `--known-key` exits before the lock; `{"locked":true}` is printed only after the lock is held.
 - Language detection on public multilingual text; `unknown` below the floor.
@@ -104,7 +104,7 @@ S6 and S7 are independent of each other.
 **Files touched**
 
 - `op/annotations_documents.go`: `version < 8` step that creates every `topic_*` table (including `topic_receipt_target` and `topic_text_vector`); `annotationsSchemaVersion = 8`. **This is a one-way step.** It runs whether or not the feature is on, and after it an older image refuses the database (`annotations_documents.go:37-39`), which takes all tagging down. The release notes state the rollback limit, and the upgrade procedure backs up `annotations.sqlite3` first. If a release that can be held is wanted, the empty-table migration can land alone first, before any behaviour depends on it.
-- `op/topics_store.go`, `op/topics_vectors.go`, `op/topics_worker.go`, `op/topics_reconcile.go`, `op/topics_coverage.go`, `op/topics_settings.go` (new).
+- `op/topics_store.go`, `op/topics_vectors.go`, `op/topics_worker.go`, `op/topics_reconcile.go`, `op/topics_settings.go` (new). USER coverage went into `op/topics_review.go` and the ADMIN status into `op/topics_settings.go`.
 - `op/topics_backfill_cmd.go` (new) and the dispatch in `op/run.go`: `cassini-operator backfill-topics [--since] [--limit]`.
 - `op/run.go:969-977` `operatorAPIRoutes`: register `/settings/topics` and `/settings/topics/` before the `/settings/` prefix, which otherwise sends them to `llmSettingsHandler`.
 - `op/publish_runtime.go`: next to `indexPublishedMeeting` (`:154`), before the site is removed at `:170`, resolve `deliveredOpusName` and upsert a `queued` row with `opus_name`, delivered digest and attempt; wake the worker after `promotePublishedPair` succeeds. Non-fatal.
