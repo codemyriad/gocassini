@@ -394,7 +394,7 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "Edit budget" }).click();
     await page.getByLabelText("What is this topic about?").fill("My own wording.");
     // Someone else reworded it; restoring another topic reloads the library.
-    library = { ...library, library: [topic({ definition: "Their wording.", revision: 2 }), ...library.library.slice(1)] };
+    library = { ...library, library: [topic({ definition: "Their wording.", revision: 2 }), topic({ tagId: "tag_old", label: "travel", definition: "Trips and travel.", status: "retired" })] };
     const loads = p.loadTopicLibrary.mock.calls.length;
     await page.getByText("Retired (1)").click();
     await page.getByRole("button", { name: "Restore travel" }).click();
