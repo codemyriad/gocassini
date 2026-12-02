@@ -181,6 +181,49 @@ it("keeps the last passages in place while the next definition is compared", asy
   }
 });
 
+it("drops the last passages when the next definition cannot be compared", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const found: TopicMatchPreview = { page: 0, pageSize: 20, checked: 1, available: 1, matched: 1, matches: [{ meetingId: "m1", title: "Weekly sync", date: "2026-11-30 10:00", startMs: 10000, endMs: 15000, quote: "We ship on Friday." }], closest: [] };
+  const previewTopicMatches = vi.fn(async (): Promise<TopicMatchPreview> => found)
+    .mockResolvedValueOnce(found)
+    .mockRejectedValueOnce(new AnnotationError(503, "preview-waiting"));
+  const app = mount(TopicEditor, { target: host, props: { provider: { previewTopicMatches } } });
+  try {
+    const input = page.getByRole("textbox", { name: "What is this topic about?" });
+    await input.fill("Shipping a release.");
+    await expect.element(page.getByText("“We ship on Friday.”")).toBeVisible();
+    await input.fill("Planning the next sprint.");
+    const preview = page.getByRole("region", { name: "Passage preview" });
+    await expect.element(preview).toHaveTextContent("waits while a meeting is being recorded or transcribed");
+    // The passages were found for the earlier wording, not this one.
+    expect(preview.element().textContent).not.toContain("Matching passages");
+    expect(page.getByText("“We ship on Friday.”").query()).toBeNull();
+  } finally {
+    await unmount(app);
+    host.remove();
+  }
+});
+
+it("keeps the passages of the wording shown when only another page is refused", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const all = Array.from({ length: 25 }, (_, i) => ({ meetingId: "m1", title: "Design review", date: "Tuesday", startMs: 1000 * i, endMs: 1000 * (i + 1), quote: `Passage ${i + 1}.` }));
+  const previewTopicMatches = vi.fn(async (_text: string, _tag?: string, _signal?: AbortSignal, page = 0): Promise<TopicMatchPreview> => {
+    if (page === 1) throw new AnnotationError(503, "preview-unavailable");
+    return { page, pageSize: 20, checked: 1, available: 1, matched: all.length, matches: all.slice(0, 3), closest: [] };
+  });
+  const app = mount(TopicMatchExamples, { target: host, props: { provider: { previewTopicMatches }, definition: "User experience" } });
+  try {
+    await page.getByRole("button", { name: "Browse all 25 matches" }).click();
+    await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect.element(page.getByText("“Passage 1.”")).toBeVisible();
+  } finally {
+    await unmount(app);
+    host.remove();
+  }
+});
+
 it("puts Save above the passage preview, so a long list does not push it out of view", async () => {
   const host = document.createElement("div");
   document.body.append(host);

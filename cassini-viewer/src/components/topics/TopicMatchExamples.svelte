@@ -15,6 +15,11 @@
   export let retryMs = 20_000;
 
   let result: TopicMatchPreview | null = null;
+  // The definition and topic the shown result was found for. It stays on
+  // screen while the next wording is compared, so the list does not jump; a
+  // refusal for another wording drops it, so its passages never stand under
+  // the refusal as if they matched the new wording.
+  let resultFor = "";
   let failure: PreviewFailure | null = null;
   let loading = false;
   let timer: ReturnType<typeof setTimeout>;
@@ -40,6 +45,7 @@
       result = null;
       return;
     }
+    const key = `${id ?? ""}\n${text}`;
     const controller = new AbortController();
     request = controller;
     loading = !again;
@@ -48,9 +54,11 @@
         const response = await source.previewTopicMatches!(text, id, controller.signal, page || undefined);
         if (controller.signal.aborted) return;
         result = response;
+        resultFor = key;
         failure = null;
       } catch (e) {
         if (controller.signal.aborted) return;
+        if (resultFor !== key) result = null;
         failure = previewFailure(e instanceof AnnotationError ? e : null);
         if (failure.retry === "auto") timer = setTimeout(() => load(source, text, id, page, false, true), retryMs);
       } finally {
