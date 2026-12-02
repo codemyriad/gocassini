@@ -137,28 +137,45 @@ func publishedAttempt(ctx context.Context, jobs *Store, job string) int {
 	return n
 }
 
-// queueMissedPublishes queues meetings published since the feature was
-// switched on that have no row: the publish hook did not run (a crash between
-// the publish record and the hook).
+// topicsMissedHookWindow is how old a publish with no row can be and still be
+// taken for one whose hook was lost to a crash. The reconciler runs at
+// startup and every hour while suggestions are on, so it finds such a publish
+// soon after it happened.
+const topicsMissedHookWindow = 2 * topicsReconcileEvery
+
+// queueMissedPublishes queues meetings published since the feature was first
+// switched on that have no row. A recent one is a publish whose hook did not
+// run (a crash between the publish record and the hook), and is read like any
+// new recording. An older one was published while suggestions were switched
+// off or locked: it is queued as a past meeting, so that "checked since" stays
+// true without a long absence coming back as a burst of work ahead of builds.
 func (s *topicsService) queueMissedPublishes(ctx context.Context) (int, error) {
 	enabledAt, err := s.store.meta(ctx, topicMetaEnabledAt)
 	if err != nil || enabledAt == "" || s.targets == nil {
 		return 0, err
 	}
-	rows, err := s.rt.store.db.QueryContext(ctx, `SELECT id FROM jobs WHERE state='succeeded' AND publish_finished_at>=?`, enabledAt)
+	rows, err := s.rt.store.db.QueryContext(ctx, `SELECT id,COALESCE(publish_finished_at,'') FROM jobs WHERE state='succeeded' AND publish_finished_at>=?`, enabledAt)
 	if err != nil {
 		return 0, err
 	}
-	published := map[string]bool{}
+	recent := s.store.now().Add(-topicsMissedHookWindow)
+	published := map[string]int{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var id, finished string
+		if err := rows.Scan(&id, &finished); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		published[id] = true
+		published[id] = topicPriorityBackfill
+		if at := parseUTCTime(finished); !at.Before(recent) {
+			published[id] = topicPriorityPublish
+		}
 	}
 	if err := rows.Close(); err != nil || len(published) == 0 {
+		return 0, err
+	}
+	known, err := s.store.meetingNames(ctx)
+	if err != nil {
 		return 0, err
 	}
 	targets, err := s.targets(ctx)
@@ -167,10 +184,11 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context) (int, error) {
 	}
 	queued := 0
 	for _, t := range targets {
-		if !published[t.JobID] {
+		priority, ok := published[t.JobID]
+		if !ok || known[t.OpusName] {
 			continue
 		}
-		n, err := s.store.queueIfMissing(ctx, s.rt.store, t, topicPriorityPublish)
+		n, err := s.store.queueIfMissing(ctx, s.rt.store, t, priority)
 		if err != nil {
 			return queued, err
 		}

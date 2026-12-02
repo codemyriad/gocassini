@@ -114,6 +114,42 @@ func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 	}
 }
 
+// The reconciler queues what was published with no row since the first
+// switch-on. A fresh one lost its hook to a crash and is read at once; the
+// ones published while suggestions were off or locked wait as past meetings
+// do, behind new recordings and builds.
+func TestTopicsMeetingsPublishedWhileOffComeBackAsPastMeetings(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	now := time.Now()
+	if err := s.store.setMeta(ctx, topicMetaEnabledAt, formatUTCString(now.AddDate(0, -6, 0))); err != nil {
+		t.Fatal(err)
+	}
+	for id, finished := range map[string]time.Time{
+		"while-off": now.AddDate(0, -3, 0), "lost-hook": now.Add(-10 * time.Minute), "before-enable": now.AddDate(-1, 0, 0),
+	} {
+		at := formatUTCString(finished)
+		if _, err := s.rt.store.db.Exec(`INSERT INTO jobs(id,provider,request_json,stage,state,created_at,updated_at,publish_finished_at) VALUES(?,?,?,?,?,?,?,?)`, id, "talk", "{}", "done", "succeeded", at, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"before-enable", "before-enable.opus"}, {"lost-hook", "lost-hook.opus"}, {"while-off", "while-off.opus"}}, nil
+	}
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := fmt.Sprint(queuedTopicMeetings(t, s)); got != "[lost-hook.opus while-off.opus]" {
+		t.Fatalf("queued %s", got)
+	}
+	if row := topicRow(t, s, "lost-hook.opus"); row.Priority != topicPriorityPublish {
+		t.Fatalf("a publish whose hook was lost: %+v", row)
+	}
+	if row := topicRow(t, s, "while-off.opus"); row.Priority != topicPriorityBackfill {
+		t.Fatalf("a meeting published while suggestions were off: %+v", row)
+	}
+}
+
 // The backfill command runs beside a serving operator, and every commit of a
 // second process can fail a write the operator is in the middle of. So a
 // batch is one transaction: here the second insert fails, and the first is
