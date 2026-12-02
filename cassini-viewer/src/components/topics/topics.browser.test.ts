@@ -203,6 +203,75 @@ describe("the Topics tab", () => {
     await expect.element(page.getByRole("status").filter({ hasText: "Saved." })).toHaveTextContent("Saved. Changing its colour in your meetings…");
   });
 
+  it("shows a topic as it is after its tag was renamed in the Tags tab", async () => {
+    const p = open();
+    p.updateTag.mockImplementation(async () => {
+      library = { enabled: true, ready: true, library: [topic({ label: "finance", revision: 2 })] };
+      return { job: null };
+    });
+    await page.getByRole("button", { name: "Actions for budget" }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
+    await page.getByLabelText("Tag name").fill("finance");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await vi.waitFor(() => expect(p.updateTag).toHaveBeenCalledWith("tag_budget", { label: "finance" }));
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "Edit finance" }).click();
+    await page.getByLabelText("Definition").fill("Budgets, spending and forecasts.");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await vi.waitFor(() => expect(saves).toEqual([{ tagId: "tag_budget", expectRevision: 2, definition: "Budgets, spending and forecasts." }]));
+  });
+
+  it("keeps what was typed after a revision conflict and saves it on the current revision", async () => {
+    const p = open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByLabelText("Definition").fill("Budgets, spending and forecasts.");
+    // Someone else renamed and reworded it meanwhile.
+    library = { enabled: true, ready: true, library: [topic({ label: "finance", definition: "Money.", revision: 2 })] };
+    saveError = new AnnotationError(409, "revision-conflict");
+    const loads = p.loadTopicLibrary.mock.calls.length;
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const refusal = page.getByRole("alert");
+    await expect.element(refusal).toHaveTextContent("What you typed is kept");
+    await expect.element(refusal).toHaveTextContent("Current definition: Money.");
+    expect(refusal.element().textContent).not.toContain("Close it");
+    expect(p.loadTopicLibrary.mock.calls.length).toBeGreaterThan(loads);
+    // The typed definition stays; the name nobody typed follows the current one.
+    await expect.element(page.getByLabelText("Definition")).toHaveValue("Budgets, spending and forecasts.");
+    await expect.element(page.getByLabelText("Topic name")).toHaveValue("finance");
+    saveError = null;
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await vi.waitFor(() => expect(saves.at(-1)).toEqual({ tagId: "tag_budget", expectRevision: 2, definition: "Budgets, spending and forecasts." }));
+  });
+
+  it("brings the history up to date after a revision conflict on Use this version", async () => {
+    library = { enabled: true, ready: true, library: [topic({ revision: 2 })] };
+    const p = open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "History of budget" }).click();
+    library = { enabled: true, ready: true, library: [topic({ revision: 3 })] };
+    saveError = new AnnotationError(409, "revision-conflict");
+    await page.getByRole("button", { name: "Use this version" }).first().click();
+    const history = page.getByRole("region", { name: "History of budget" });
+    await expect.element(history.getByRole("alert")).toHaveTextContent("The history is up to date now");
+    await vi.waitFor(() => expect(p.loadTopicHistory).toHaveBeenCalledTimes(2));
+    saveError = null;
+    await page.getByRole("button", { name: "Use this version" }).first().click();
+    await vi.waitFor(() => expect(saves.at(-1)).toMatchObject({ tagId: "tag_budget", expectRevision: 3 }));
+  });
+
+  it("keeps the Topics tab when a reload of the library fails", async () => {
+    const p = open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByLabelText("Definition").fill("Budgets, spending and forecasts.");
+    p.loadTopicLibrary.mockRejectedValue(new Error("down"));
+    saveError = new AnnotationError(409, "revision-conflict");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("What you typed is kept");
+    await expect.element(page.getByLabelText("Definition")).toHaveValue("Budgets, spending and forecasts.");
+  });
+
   it("retires the topic of a deleted tag when asked", async () => {
     const p = open();
     await page.getByRole("button", { name: "Actions for budget" }).click();

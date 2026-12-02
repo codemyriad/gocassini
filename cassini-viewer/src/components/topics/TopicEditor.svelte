@@ -39,6 +39,17 @@
   // Set once the person chooses a colour: only then does an edit write one.
   let picked = false;
   let choosing = false;
+  // The revision the fields started from. When the topic is replaced underneath
+  // (it changed while it was being edited), a field the person did not touch
+  // follows the current revision, and what they typed stays.
+  let base = topic;
+  $: if (topic && base && topic.revision !== base.revision) rebase(topic, base);
+  function rebase(now: Topic, was: Topic) {
+    if (label.trim() === was.label) label = now.label;
+    if (definition.trim() === was.definition) definition = now.definition;
+    if (!picked) color = now.color || colorFor({ tagId: now.tagId, color: "" });
+    base = now;
+  }
   let swatch: HTMLButtonElement;
   let input: HTMLInputElement;
 
@@ -85,7 +96,7 @@
     switch (e.code) {
       case "label-taken": return `“${label.trim()}” is already a topic.`;
       case "topic-retired": return `“${label.trim()}” was a topic that has been retired.`;
-      case "revision-conflict": return "Someone else changed this topic meanwhile. Close it and open it again.";
+      case "revision-conflict": return "Someone else changed this topic while you were editing. What you typed is kept. Check it, then save again.";
       case "rate-limited": return "You have changed many definitions in the last hour. Try again later.";
       case "library-full": return "The library already has the most topics it can hold. Retire one first.";
       case "disabled": return "Topic suggestions were switched off.";
@@ -136,6 +147,10 @@
         <button type="button" class="link ml-1 font-medium" on:click={() => dispatch("restore", refusal.tagId ?? "")}>Restore it</button>
         <span class="text-base-content/60">or</span>
         <button type="button" class="link font-medium" on:click={() => save(true)}>create a separate topic</button>
+      {/if}
+      {#if refusal.code === "revision-conflict" && topic}
+        {#if topic.label !== label.trim()}<span class="block text-base-content/80">Current name: {topic.label}</span>{/if}
+        {#if topic.definition !== definition.trim()}<span class="block text-base-content/80">Current definition: {topic.definition}</span>{/if}
       {/if}
     </div>
   {/if}

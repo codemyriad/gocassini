@@ -46,9 +46,26 @@
     }
   }
 
+  // A save refused because the topic changed meanwhile asks for the library
+  // again. When it arrives, the editor moves onto the current revision and
+  // keeps what was typed.
+  $: if (editing?.topic && editing.error?.code === "revision-conflict") rebase(library, editing.topic);
+
+  function rebase(current: TopicLibrary, stale: Topic) {
+    const now = (current.library ?? []).find((t) => t.tagId === stale.tagId);
+    if (!editing || !now || now.revision === stale.revision) return;
+    if (now.status === "active") {
+      editing = { ...editing, topic: now };
+    } else {
+      editing = null;
+      notice = `“${now.label}” was retired while you were editing it. Restore it under Retired to edit it.`;
+    }
+  }
+
   async function save(change: TopicSave) {
     if (!editing || !provider.saveTopic) return;
     busy = true;
+    editing = { ...editing, error: null };
     try {
       const result = await provider.saveTopic(change);
       // A job rewrites the caller's meetings that carry the tag: say with what.
@@ -58,6 +75,7 @@
     } catch (e) {
       const err = e instanceof AnnotationError ? e : null;
       if (editing) editing = { ...editing, error: { code: err?.code ?? "", tagId: err?.tagId } };
+      if (err?.code === "revision-conflict") dispatch("changed");
     } finally {
       busy = false;
     }
@@ -72,9 +90,11 @@
       notice = status === "retired" ? `“${topic.label}” is retired: no new suggestions. Its tags stay on meetings.` : `“${topic.label}” is restored.`;
       dispatch("changed");
     } catch (e) {
-      notice = e instanceof AnnotationError && e.code === "label-taken"
-        ? `Another topic is already called “${topic.label}”.`
+      const code = e instanceof AnnotationError ? e.code : "";
+      notice = code === "label-taken" ? `Another topic is already called “${topic.label}”.`
+        : code === "revision-conflict" ? `“${topic.label}” was changed meanwhile. The list is up to date now: try again.`
         : "That did not work. Try again.";
+      if (code === "revision-conflict") dispatch("changed");
     } finally {
       busy = false;
     }
@@ -92,11 +112,15 @@
       return;
     }
     history = { topic, revisions: [], error: "" };
+    await loadHistory(topic);
+  }
+
+  async function loadHistory(topic: Topic) {
     try {
       const revisions = (await provider.loadTopicHistory?.(topic.tagId)) ?? [];
       if (history?.topic.tagId === topic.tagId) history = { ...history, revisions };
     } catch {
-      if (history) history = { ...history, error: "The history could not be loaded." };
+      if (history?.topic.tagId === topic.tagId) history = { ...history, error: "The history could not be loaded." };
     }
   }
 
@@ -122,7 +146,11 @@
       dispatch("changed");
     } catch (e) {
       const code = e instanceof AnnotationError ? e.code : "";
-      if (history) history = { ...history, error: code === "revision-conflict" ? "Someone changed this topic meanwhile. Close the history and open it again." : code === "label-taken" || code === "label-exists" ? "Another tag already has that name." : "That version could not be restored." };
+      if (history) history = { ...history, error: code === "revision-conflict" ? "Someone changed this topic meanwhile. The history is up to date now: choose the version again." : code === "label-taken" || code === "label-exists" ? "Another tag already has that name." : "That version could not be restored." };
+      if (code === "revision-conflict") {
+        dispatch("changed");
+        await loadHistory(topic);
+      }
     } finally {
       busy = false;
     }
@@ -179,7 +207,7 @@
         {#if history?.topic.tagId === topic.tagId}
           {@const shown = history}
           <div class="rounded-box border border-base-300 p-2 text-xs" role="region" aria-label={`History of ${topic.label}`}>
-            {#if shown.error}<p class="text-error">{shown.error}</p>{/if}
+            {#if shown.error}<p class="text-error" role="alert">{shown.error}</p>{/if}
             <ol class="grid gap-1.5">
               {#each [...shown.revisions].reverse() as revision (revision.revision)}
                 <li class="grid gap-0.5">

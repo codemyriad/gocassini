@@ -36,16 +36,23 @@
   $: topicsOn = !!library?.enabled;
   $: topicIds = new Set((library?.library ?? []).filter((t) => t.status === "active").map((t) => t.tagId));
 
+  let libraryLoads = 0;
   async function loadLibrary() {
     if (!provider.loadTopicLibrary) return;
+    const load = ++libraryLoads;
     try {
-      library = await provider.loadTopicLibrary();
+      const loaded = await provider.loadTopicLibrary();
+      if (load === libraryLoads) library = loaded;
     } catch {
-      library = null;
+      // The last library stays: dropping it would close a topic being edited.
     }
   }
   const dispatch = createEventDispatcher<{ close: void; changed: void; openMeeting: { meetingId: string; startMs: number } }>();
-  const jobs = createJobTracker(provider, () => dispatch("changed"));
+  // A rename, a new look or a merge of a tag changes its topic too.
+  const jobs = createJobTracker(provider, () => {
+    void loadLibrary();
+    dispatch("changed");
+  });
   onDestroy(jobs.stop);
 
   let sheet: HTMLElement;
