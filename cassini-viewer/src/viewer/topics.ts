@@ -394,6 +394,21 @@ export function queueWhy(item: Pick<TopicQueueItem, "rule" | "supportWords" | "p
   return t.words({ count: item.supportWords });
 }
 
+// requeuedItem is a review row as the meeting's suggestions read now say it
+// is, or null when the topic is not suggested for the meeting any more: an
+// undo takes the verdict back, but the operator scores the meeting again
+// first, and a definition or transcript changed meanwhile can leave the
+// suggestion withdrawn. The quote is kept only while a passage still holds it.
+export function requeuedItem(item: TopicQueueItem, view: MeetingSuggestions, tagId: string): TopicQueueItem | null {
+  const suggestion = view.suggestions?.find((s) => s.tagId === tagId);
+  if (!suggestion) return null;
+  const quoted = item.quoteStartMs !== undefined && suggestion.evidence.some((e) => e.startMs <= item.quoteStartMs! && item.quoteStartMs! < e.endMs);
+  return {
+    ...item, rule: suggestion.rule, supportWords: suggestion.supportWords, passages: suggestion.evidence.length,
+    quote: quoted ? item.quote : undefined, quoteStartMs: quoted ? item.quoteStartMs : undefined,
+  };
+}
+
 export interface TopicQueueGroup {
   tagId: string;
   label: string;

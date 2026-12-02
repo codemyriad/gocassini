@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { get } from "svelte/store";
 import { LL } from "../i18n";
 import en_topics from "../i18n/en/viewer/topics";
-import { passageDay, coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, roomWarning, sharedTerms, termsNotice, topicRefusal, usageLine, whyLine, type Topic, type TopicSuggestion } from "./topics";
+import { passageDay, coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, requeuedItem, roomWarning, sharedTerms, termsNotice, topicRefusal, usageLine, whyLine, type Topic, type TopicSuggestion } from "./topics";
 
 const UNVALIDATED_NOTE = get(LL).viewer.topics.meeting.unvalidated_note();
 
@@ -96,6 +96,21 @@ describe("topic helpers", () => {
       .toBe("Checked 0 of the 1 meeting you can see · 1 meeting waiting · 3 meetings could not be checked (no transcript, checking failed) · 1 meeting not checked yet.");
     expect(queueWhy({ rule: "supporting-words", supportWords: 90 })).toBe("90 words about this topic");
     expect(queueWhy({ rule: "supporting-words", supportWords: 1 })).toBe("1 word about this topic");
+  });
+
+  it("rebuilds a review row from the meeting's suggestions read after an undo", () => {
+    const item = { meetingId: "m1", title: "Weekly", date: "14 Oct", rule: "supporting-words" as const, supportWords: 90, passages: 2, quote: "we ship it", quoteStartMs: 61_000 };
+    const view = (evidence: { startMs: number; endMs: number }[]) => ({
+      enabled: true,
+      suggestions: [{ tagId: "t1", label: "T", definition: "", color: null, icon: null, rule: "short-strong" as const, supportWords: 40, evidence: evidence.map((e) => ({ ...e, wordCount: 40, counted: true })) }],
+    });
+    expect(requeuedItem(item, { enabled: true, suggestions: [] }, "t1")).toBeNull();
+    expect(requeuedItem(item, view([{ startMs: 0, endMs: 1 }]), "t2")).toBeNull();
+    expect(requeuedItem(item, view([{ startMs: 60_000, endMs: 90_000 }]), "t1"))
+      .toEqual({ ...item, rule: "short-strong", supportWords: 40, passages: 1 });
+    // The passage that held the quote is gone: no quote rather than an old one.
+    expect(requeuedItem(item, view([{ startMs: 0, endMs: 30_000 }, { startMs: 200_000, endMs: 230_000 }]), "t1"))
+      .toEqual({ ...item, rule: "short-strong", supportWords: 40, passages: 2, quote: undefined, quoteStartMs: undefined });
   });
 
   it("counts every passage the popover lists in the why line", () => {

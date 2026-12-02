@@ -283,6 +283,17 @@ const topics = {
     undone_one: "Undone: “{label}” is suggested again for “{title}”.",
     // Plural; see the translator guide. {count}: meetings.
     undone_many: "Undone: “{label}” is suggested again for {count:number|num} {{meeting|meetings}}.",
+    // The decision was taken back, but the topic's definition or the
+    // meeting's transcript changed since, and the topic is not suggested for
+    // the meeting any more.
+    undone_withdrawn_one: "Undone: “{label}” is no longer suggested for “{title}”.",
+    // Plural; see the translator guide. {count}: meetings.
+    undone_withdrawn_many: "Undone: “{label}” is no longer suggested for {count:number|num} {{meeting|meetings}}.",
+    // The decision was taken back, but the meeting could not be read again to
+    // see whether the topic is still suggested.
+    undone_unread_one: "Undone. Open “{title}” to see whether “{label}” is still suggested.",
+    // Plural; see the translator guide. {count}: meetings.
+    undone_unread_many: "Undone for {count:number|num} {{meeting|meetings}}. Open them to see whether “{label}” is still suggested.",
     changed_again_one: "“{title}” changed again meanwhile and could not be undone.",
     // Plural; see the translator guide. {count}: meetings.
     changed_again_many: "{count:number|num} {{meeting|meetings}} changed again meanwhile and could not be undone.",

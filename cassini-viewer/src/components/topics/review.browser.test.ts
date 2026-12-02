@@ -295,6 +295,36 @@ describe("a decision in Needs review", () => {
     expect(page.getByRole("button", { name: "Undo" }).elements()).toHaveLength(0);
   });
 
+  it("leaves out a meeting whose suggestion the operator withdrew on Undo, and says so", async () => {
+    const { state, events } = showQueue(["a1", "b1", "b2", "b3"]);
+    await shownRows(4);
+    const group = page.getByRole("group", { name: "Suggested: Beta" });
+    await group.getByRole("checkbox", { name: "Select all shown meetings" }).click();
+    await group.getByRole("button", { name: "Not these meetings" }).click();
+    await expect.poll(rowIds).toEqual(["a1"]);
+    // The definition changed after the rejection: b2 no longer qualifies.
+    state.withdrawOnUndo.add("b2");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(rowIds).toEqual(["a1", "b1", "b3"]);
+    await expect.element(page.getByRole("status")).toHaveTextContent("Undone: “Beta” is suggested again for 2 meetings. Undone: “Beta” is no longer suggested for “Meeting b2”.");
+    expect(page.getByRole("button", { name: "Undo" }).elements()).toHaveLength(0);
+    expect(events.changed).toBe(2);
+    expect(state.pendingCount()).toBe(3);
+  });
+
+  it("puts no row back when the meeting cannot be read again after Undo", async () => {
+    const { state, events } = showQueue(["a1", "b1"]);
+    await shownRows(2);
+    await page.getByRole("button", { name: "Confirm Beta on Meeting b1" }).click();
+    await expect.poll(rowIds).toEqual(["a1"]);
+    state.failSuggestions = true;
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.element(page.getByRole("status")).toHaveTextContent("Undone. Open “Meeting b1” to see whether “Beta” is still suggested.");
+    expect(rowIds()).toEqual(["a1"]);
+    expect(page.getByRole("button", { name: "Undo" }).elements()).toHaveLength(0);
+    expect(events.changed).toBe(2);
+  });
+
   it("offers no Undo where the provider cannot undo", async () => {
     show();
     await page.getByRole("button", { name: "Confirm Audio bugs on Weekly sync" }).click();

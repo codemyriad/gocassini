@@ -10261,6 +10261,30 @@ export type NamespaceViewerTranslation = {
 			 */
 			undone_many: RequiredParams<'count|num' | 'label'>
 			/**
+			 * U​n​d​o​n​e​:​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​“​{​t​i​t​l​e​}​”​.
+			 * @param {unknown} label
+			 * @param {unknown} title
+			 */
+			undone_withdrawn_one: RequiredParams<'label' | 'title'>
+			/**
+			 * U​n​d​o​n​e​:​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.
+			 * @param {number} count
+			 * @param {unknown} label
+			 */
+			undone_withdrawn_many: RequiredParams<'count|num' | 'label'>
+			/**
+			 * U​n​d​o​n​e​.​ ​O​p​e​n​ ​“​{​t​i​t​l​e​}​”​ ​t​o​ ​s​e​e​ ​w​h​e​t​h​e​r​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​s​t​i​l​l​ ​s​u​g​g​e​s​t​e​d​.
+			 * @param {unknown} label
+			 * @param {unknown} title
+			 */
+			undone_unread_one: RequiredParams<'label' | 'title'>
+			/**
+			 * U​n​d​o​n​e​ ​f​o​r​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.​ ​O​p​e​n​ ​t​h​e​m​ ​t​o​ ​s​e​e​ ​w​h​e​t​h​e​r​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​s​t​i​l​l​ ​s​u​g​g​e​s​t​e​d​.
+			 * @param {number} count
+			 * @param {unknown} label
+			 */
+			undone_unread_many: RequiredParams<'count|num' | 'label'>
+			/**
 			 * “​{​t​i​t​l​e​}​”​ ​c​h​a​n​g​e​d​ ​a​g​a​i​n​ ​m​e​a​n​w​h​i​l​e​ ​a​n​d​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​u​n​d​o​n​e​.
 			 * @param {unknown} title
 			 */
@@ -20682,6 +20706,22 @@ export type TranslationFunctions = {
 				 * Undone: “{label}” is suggested again for {count|num} {{meeting|meetings}}.
 				 */
 				undone_many: (arg: { count: number, label: unknown }) => LocalizedString
+				/**
+				 * Undone: “{label}” is no longer suggested for “{title}”.
+				 */
+				undone_withdrawn_one: (arg: { label: unknown, title: unknown }) => LocalizedString
+				/**
+				 * Undone: “{label}” is no longer suggested for {count|num} {{meeting|meetings}}.
+				 */
+				undone_withdrawn_many: (arg: { count: number, label: unknown }) => LocalizedString
+				/**
+				 * Undone. Open “{title}” to see whether “{label}” is still suggested.
+				 */
+				undone_unread_one: (arg: { label: unknown, title: unknown }) => LocalizedString
+				/**
+				 * Undone for {count|num} {{meeting|meetings}}. Open them to see whether “{label}” is still suggested.
+				 */
+				undone_unread_many: (arg: { count: number, label: unknown }) => LocalizedString
 				/**
 				 * “{title}” changed again meanwhile and could not be undone.
 				 */

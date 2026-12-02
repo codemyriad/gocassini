@@ -17,7 +17,7 @@
   import { formatMeetingStartShort } from "../../viewer/meetingTime";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
-  import { MAX_BATCH, coverageLine, newRequestId, queueWhy, type TopicQueue, type TopicQueueGroup, type TopicQueueItem } from "../../viewer/topics";
+  import { MAX_BATCH, coverageLine, newRequestId, queueWhy, requeuedItem, type TopicQueue, type TopicQueueGroup, type TopicQueueItem } from "../../viewer/topics";
   import { formatClockTime } from "../../core/transcript";
   import TagChip from "../tags/TagChip.svelte";
   import CloseButton from "../ui/CloseButton.svelte";
@@ -27,8 +27,9 @@
 
   export let open = false;
   // Without decideSuggestion a decision cannot be taken back here, and no
-  // Undo is offered.
-  export let provider: Pick<DataProvider, "loadReviewQueue" | "decideSuggestionBatch" | "decideSuggestion">;
+  // Undo is offered. loadMeetingSuggestions tells, after an Undo, whether the
+  // meeting is suggested the topic again.
+  export let provider: Pick<DataProvider, "loadReviewQueue" | "decideSuggestionBatch" | "decideSuggestion" | "loadMeetingSuggestions">;
   // Limit the queue to one room's meetings: a room key from the rail.
   export let room = "";
   export let roomLabel = "";
@@ -277,13 +278,19 @@
   }
 
   // undo takes back the last decision, meeting by meeting, and puts back the
-  // rows of those that are suggestions again.
+  // rows of those that are suggestions again. The operator scores a meeting
+  // again when its verdict is taken back, so whether the topic is still
+  // suggested is read from the meeting afterwards, never assumed.
   async function undo() {
     if (!report?.undo.length || !provider.decideSuggestion || !queue || busy) return;
     const { undo: rows, label } = report;
     const asked = generation;
     busy = true;
     const restored: Decided[] = [];
+    // Undone, and the topic is no longer suggested for the meeting.
+    const withdrawn: Decided[] = [];
+    // Undone, but the meeting could not be read again.
+    const unread: Decided[] = [];
     const changed: Decided[] = [];
     const failed: Decided[] = [];
     let next = 0;
@@ -292,11 +299,19 @@
         const row = rows[next++];
         try {
           await provider.decideSuggestion!(entryFor(row.item), row.tagId, "undo", row.requestId);
-          restored.push(row);
         } catch (e) {
           // The operator refuses what is no longer that decision; anything
           // else may work on a second try.
           (e instanceof AnnotationError && e.status === 409 ? changed : failed).push(row);
+          continue;
+        }
+        try {
+          if (!provider.loadMeetingSuggestions) throw new Error("cannot read the meeting's suggestions");
+          const item = requeuedItem(row.item, await provider.loadMeetingSuggestions(entryFor(row.item)), row.tagId);
+          if (item) restored.push({ ...row, item });
+          else withdrawn.push(row);
+        } catch {
+          unread.push(row);
         }
       }
     };
@@ -305,10 +320,11 @@
     } finally {
       if (asked === generation) busy = false;
     }
+    const undone = restored.length + withdrawn.length + unread.length;
     // Closed or started afresh meanwhile: the list loaded since already
     // holds what was put back; only the news is passed on.
     if (asked !== generation || !queue) {
-      if (restored.length) dispatch("changed");
+      if (undone) dispatch("changed");
       return;
     }
 
@@ -326,10 +342,12 @@
     const items = (list: Decided[]) => list.map((row) => row.item);
     const parts: string[] = [];
     if (restored.length) parts.push(about(items(restored), t.undone_one, t.undone_many, { label }));
+    if (withdrawn.length) parts.push(about(items(withdrawn), t.undone_withdrawn_one, t.undone_withdrawn_many, { label }));
+    if (unread.length) parts.push(about(items(unread), t.undone_unread_one, t.undone_unread_many, { label }));
     if (changed.length) parts.push(about(items(changed), t.changed_again_one, t.changed_again_many, {}));
     if (failed.length) parts.push(about(items(failed), t.undo_failed_one, t.undo_failed_many, {}));
     report = { text: parts.join(" "), label, undo: failed };
-    if (restored.length) dispatch("changed");
+    if (undone) dispatch("changed");
     await tick();
     const row = restored[0] && reviewRows(restored[0].tagId).find((r) => r.dataset.meeting === restored[0].item.meetingId);
     (row ?? statusLine).focus({ preventScroll: !row });

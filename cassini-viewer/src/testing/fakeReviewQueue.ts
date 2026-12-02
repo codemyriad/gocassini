@@ -8,7 +8,7 @@ import { AnnotationError } from "../viewer/annotations";
 import type { MeetingCatalogEntry } from "../viewer/catalog";
 import { roomKeyOf, roomLabelOf } from "../viewer/rooms";
 import type { TagColorId } from "../viewer/tagPalette";
-import type { TopicBatchResult, TopicDecision, TopicQueue, TopicQueueGroup, TopicQueueItem, TopicQueueQuery } from "../viewer/topics";
+import type { MeetingSuggestions, TopicBatchResult, TopicDecision, TopicQueue, TopicQueueGroup, TopicQueueItem, TopicQueueQuery } from "../viewer/topics";
 
 export interface FakeTopic {
   tagId: string;
@@ -44,6 +44,12 @@ export function fakeReviewQueue(options: { meetings: MeetingCatalogEntry[]; topi
     failNextBatch: false,
     // Set to make undo fail for these meetings.
     refuseUndo: new Set<string>(),
+    // Set to have an undo succeed for these meetings but leave the
+    // suggestion withdrawn, as the operator does when the topic's definition
+    // changed since the decision and the meeting no longer qualifies.
+    withdrawOnUndo: new Set<string>(),
+    // Set to make reading a meeting's suggestions fail.
+    failSuggestions: false,
     // While set, decisions and undos are taken but answered only once it
     // resolves: a test can act while they are on their way.
     hold: null as Promise<void> | null,
@@ -111,10 +117,26 @@ export function fakeReviewQueue(options: { meetings: MeetingCatalogEntry[]; topi
     const row = decided.get(key(tagId, entry.id));
     if (state.refuseUndo.has(entry.id) || !row) throw new AnnotationError(409, "not-decided");
     decided.delete(key(tagId, entry.id));
-    pending.set(key(tagId, entry.id), row);
+    if (!state.withdrawOnUndo.has(entry.id)) pending.set(key(tagId, entry.id), row);
     await state.hold;
     return {};
   }
 
-  return { state, provider: { loadReviewQueue, decideSuggestionBatch, decideSuggestion } };
+  // A meeting's pending suggestions, each with one passage that holds the
+  // row's quote.
+  async function loadMeetingSuggestions(entry: MeetingCatalogEntry): Promise<MeetingSuggestions> {
+    if (state.failSuggestions) throw new Error("offline");
+    const suggestions = [...pending.values()].filter((s) => s.meetingId === entry.id).map((s) => {
+      const topic = topics.get(s.tagId)!;
+      const start = s.quoteStartMs ?? 0;
+      return {
+        tagId: s.tagId, label: topic.label, definition: "", color: topic.color ?? null, icon: null,
+        rule: s.rule ?? "supporting-words" as const, supportWords: s.supportWords ?? 90,
+        evidence: [{ startMs: start, endMs: start + 30_000, wordCount: 90, counted: true }],
+      };
+    });
+    return { enabled: true, state: "done", suggestions, decided: [] };
+  }
+
+  return { state, provider: { loadReviewQueue, decideSuggestionBatch, decideSuggestion, loadMeetingSuggestions } };
 }
