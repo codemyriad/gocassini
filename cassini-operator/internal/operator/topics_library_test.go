@@ -149,7 +149,6 @@ func TestARetiredTopicsNameOffersRestoreThoughNoFileCarriesItsTag(t *testing.T) 
 
 func TestTopicEditsNeedTheRevisionAndAreLimited(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
-	ctx := context.Background()
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
 	if rec := topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"r2","expectRevision":7,"definition":"More money."}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "revision-conflict") {
 		t.Fatalf("a stale revision: %d %s", rec.Code, rec.Body)
@@ -173,7 +172,7 @@ func TestTopicEditsNeedTheRevisionAndAreLimited(t *testing.T) {
 		t.Fatalf("a restyle: %d %s", rec.Code, rec.Body)
 	}
 	for i := range maxActiveTopics {
-		topics.store.db.ExecContext(ctx, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,'d','s','active','manual',1,'bob',1,'bob',1)`,
+		mustExec(t, topics.store.db, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,'d','s','active','manual',1,'bob',1,'bob',1)`,
 			fmt.Sprintf("tag_cap%d", i), fmt.Sprintf("cap %d", i), fmt.Sprintf("cap %d", i))
 	}
 	if rec := topicCall(h, http.MethodPost, "/library", "bob", createTopicBody("r6", "one too many", "No room.")); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "library-full") {
@@ -587,7 +586,7 @@ func TestTopicMergeRespectsTheActiveCap(t *testing.T) {
 	ctx := context.Background()
 	source := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
 	for i := range maxActiveTopics {
-		topics.store.db.ExecContext(ctx, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,'d','s','active','manual',1,'bob',1,'bob',1)`,
+		mustExec(t, topics.store.db, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,'d','s','active','manual',1,'bob',1,'bob',1)`,
 			fmt.Sprintf("tag_cap%d", i), fmt.Sprintf("cap %d", i), fmt.Sprintf("cap %d", i))
 	}
 	if err := topics.libraryFollowMerge(ctx, source.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
