@@ -436,13 +436,29 @@ export interface TopicSettingsStatus {
   blocked: { meeting: string; reason: string; error?: string }[];
   vectorsBytes: number;
   estimateSecondsPerMeeting: number;
-  // paused: why the worker last did not run, such as a wait of the whole
-  // worker ("archive-unavailable", "definitions-failed"). lastError: what
-  // still fails now; two messages may be joined by "; ".
-  worker: { lastError?: string; paused?: string };
+  worker: TopicWorkerStatus;
   // The library's newest edits, at most 50: which tag, and the user id of
   // who made each. Administrators only.
   audit: { tagId: string; revision: number; kind: string; actor: string; at: string; redacted: boolean }[];
+}
+
+// A wait of the whole topics worker: something every meeting needs did not
+// answer, so no meeting is read and none uses an attempt until it does.
+export type TopicWorkerHoldReason = "archive-unavailable" | "definitions-failed" | "model-unavailable";
+
+export interface TopicWorkerStatus {
+  // Why the worker last did not run, such as a wait of the whole worker.
+  paused?: string;
+  // The wait in force now, with the error that started it; absent when the
+  // worker is not waiting. An older operator never sends it.
+  hold?: { reason: TopicWorkerHoldReason | string; cause: string };
+  // What still fails now outside any one meeting, one English sentence each
+  // (a failing gate fit or rescore, definitions too long for the model);
+  // absent when nothing does. An older operator never sends it.
+  problems?: string[];
+  // The worker's last error, for logs and older apps: a newer operator also
+  // sends it, beside hold and problems.
+  lastError?: string;
 }
 
 export interface TopicBackfillResult { queued: number; estimateSeconds: number }

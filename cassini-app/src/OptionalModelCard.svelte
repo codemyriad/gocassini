@@ -29,12 +29,10 @@
   $: running = jobRunning(job);
   $: unsupported = model?.runtime_supported === false;
   $: words = $LL.app.settings.model_download;
-  // What both cards say alike; the dictionary keeps it with voice separation.
-  $: t = $LL.app.settings.voice_separation;
   $: state = !model ? "" : running && job ? jobStepText(job)
     : model.ready ? words.ready()
-    : unsupported ? t.state_unsupported()
-    : model.installed ? t.state_installed()
+    : unsupported ? words.state_unsupported()
+    : model.installed ? words.state_installed()
     : job?.state === "cancelled" ? words.cancelled()
     : words.not_installed();
   async function act(kind: "install" | "cancel" | "retry") {
@@ -53,7 +51,7 @@
 {#if model}
   <section class="op-tint optional-card" aria-labelledby={headingId}>
     <div>
-      <h2 id={headingId} class="set-row-name op-card-title">{title} <span class="optional">{t.optional()}</span> {#if preview}<PreviewBadge />{/if}</h2>
+      <h2 id={headingId} class="set-row-name op-card-title">{title} <span class="optional">{words.optional()}</span> {#if preview}<PreviewBadge />{/if}</h2>
       <p class="set-row-sub"><slot /></p>
     </div>
     <ModelStatusRow name={model.name} size={mebibytes(model.download_bytes)} {state} quiet>

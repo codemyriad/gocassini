@@ -1,18 +1,17 @@
 <script lang="ts">
   // Topic suggestions in Settings (docs/proposals/automatic-tagging): the
   // optional model, the switch that runs it after each meeting, checking past
-  // meetings, and what is waiting or blocked. Counts are work counts only;
-  // what was suggested is never shown here. Until the preview is unlocked on
-  // the server (`cassini-operator topics-preview on`) the operator lists no
-  // model and answers 404 here, and there is no card at all.
+  // meetings, and what is waiting or could not be checked. Counts are work
+  // counts only; what was suggested is never shown here. Until the preview is
+  // unlocked on the server (`cassini-operator topics-preview on`) the operator
+  // lists no model and answers 404 here, and there is no card at all.
   import { onDestroy } from "svelte";
-  import { dateFormat, LL } from "cassini-viewer/i18n";
+  import { dateFormat, durationFormat, LL } from "cassini-viewer/i18n";
   import { OperatorHttpError } from "./operator/client";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
   import OptionalModelCard from "./OptionalModelCard.svelte";
   import { modelSize, topicSuggestionsModel } from "./speechModels";
-  import { reasonText } from "cassini-viewer/topics";
   export let client: OperatorClient | null = null;
   export let inventory: SpeechModelInventory | null = null;
   // How often the counts refresh while the card is open.
@@ -20,17 +19,20 @@
 
   // How many blocked meetings the card names; the rest are counted.
   const BLOCKED_SHOWN = 5;
+  // How many meetings one bounded check of past meetings queues.
+  const RECENT_LIMIT = 10;
 
   let status: TopicSettingsStatus | null = null;
   // The operator keeps topic suggestions locked: no card.
   let hidden = false;
   let busy = false;
-  // Why the last refresh failed. The next one that works clears it.
-  let loadError = "";
+  // Why the last refresh failed: the operator's sentence, or, when it sent
+  // none, the HTTP status it answered. The next refresh that works clears it.
+  let loadError: { text: string; http: boolean } | null = null;
   // Why the last change was refused. It stays until the next change.
   let actionError = "";
   let since = "";
-  let limit = 10;
+  let limit = RECENT_LIMIT;
   let queuedNote = "";
   let timer: ReturnType<typeof setInterval> | undefined;
   // What the status was last asked for: this client, with the model ready or not.
@@ -76,14 +78,14 @@
       if (turn !== loads) return false;
       status = next;
       hidden = false;
-      loadError = "";
+      loadError = null;
       return true;
     } catch (e) {
       if (turn !== loads) return false;
       if (e instanceof OperatorHttpError && e.status === 404) {
         hidden = true;
         status = null;
-        loadError = "";
+        loadError = null;
         return false;
       }
       loadError = readFailure(e);
@@ -92,13 +94,14 @@
   }
 
   // A failed read with no sentence from the operator carries only its HTTP
-  // status ("502 Bad Gateway"): say that this is what the server answered.
-  function readFailure(e: unknown): string {
+  // status ("502 Bad Gateway"): the card says that this is what the server
+  // answered.
+  function readFailure(e: unknown): { text: string; http: boolean } {
     const text = message(e);
     if (e instanceof OperatorHttpError && (text === "" || /^\d{3}\b/.test(text))) {
-      return `the server answered ${text || e.status}.`;
+      return { text: text || String(e.status), http: true };
     }
-    return text;
+    return { text, http: false };
   }
 
   // Runs one change, then reads the status again. Reports whether the change
@@ -113,7 +116,7 @@
       await action(client);
     } catch (e) {
       ok = false;
-      actionError = message(e) || "The request failed.";
+      actionError = message(e) || $LL.app.settings.topic_suggestions.request_failed();
     }
     // Also after a refusal: what changed on the server is often why it refused.
     const fresh = await load();
@@ -132,56 +135,42 @@
   }
   const backfill = () => run(async (c) => {
     const result = await c.startTopicBackfill(since || undefined, limit);
+    const words = $LL.app.settings.topic_suggestions;
     queuedNote = result.queued === 0
-      ? "No additional meetings in this range were queued."
-      : `Queued ${result.queued} past ${result.queued === 1 ? "meeting" : "meetings"}. About ${duration(result.estimateSeconds)} of work is waiting.`;
+      ? words.queued_none()
+      : words.queued({ count: result.queued, time: duration(result.estimateSeconds) });
   });
   const retry = () => run((c) => c.retryTopicMeetings());
 
+  // A length of time in the reader's units, as round as an estimate is.
   function duration(seconds: number): string {
-    if (seconds < 90) return "a minute";
-    if (seconds < 5400) return `${Math.round(seconds / 60)} minutes`;
-    return `${Math.round(seconds / 3600)} hours`;
+    if (seconds < 90) return durationFormat({ seconds: Math.round(seconds) });
+    if (seconds < 5400) return durationFormat({ minutes: Math.round(seconds / 60) });
+    return durationFormat({ hours: Math.round(seconds / 3600) });
   }
-  // The waits of the whole worker: something every meeting needs did not
-  // answer. No meeting uses an attempt meanwhile, and the worker tries
-  // again on its own, waiting longer each time up to 15 minutes.
-  const WORKER_HOLDS: Record<string, string> = {
-    "archive-unavailable": "Paused: Nextcloud does not answer for the recordings folder. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
-    "definitions-failed": "Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
-  };
-  // worker.lastError joins what still fails with "; ": a failing gate fit
-  // or rescore, and the definitions too long for the model. Each starts with
-  // one of these words; a "; " inside one message (a wait's cause) does not.
-  const PROBLEM_START = /; (?=fit topic gates:|rescore:|a definition is too long)/;
-  // A wait's message is "<reason>: <cause>; no meeting is read until this is
-  // over, and no attempt is used". It stays in lastError after the wait ends,
-  // so the card drops it while the Paused line shows that wait, and otherwise
-  // tells what did not answer in words, without the wait's present tense.
-  const HOLD_MESSAGE = /^(archive-unavailable|definitions-failed|model-unavailable): (.*); no meeting is read until this is over, and no attempt is used$/s;
-  const HOLD_WORDS: Record<string, string> = {
-    "archive-unavailable": "Nextcloud did not answer for the recordings folder",
-    "definitions-failed": "The model could not read the topic definitions",
-    "model-unavailable": "The model was not available",
-  };
-  function workerProblems(lastError: string | undefined, shownHold: string): string[] {
-    return (lastError ?? "").split(PROBLEM_START).map((p) => p.trim()).filter(Boolean)
-      .flatMap((p) => {
-        const wait = HOLD_MESSAGE.exec(p);
-        if (!wait) return [p];
-        return wait[1] === shownHold ? [] : [`${HOLD_WORDS[wait[1]]}: ${wait[2]}`];
-      })
-      .map((p) => {
-        const text = p[0].toUpperCase() + p.slice(1);
-        return /[.!?]$/.test(text) ? text : `${text}.`;
-      });
-  }
-  const meetings = (n: number) => `${n} ${n === 1 ? "meeting" : "meetings"}`;
   // The operator's "2026-06-01" as a date in the reader's language.
   function day(value: string): string {
     const at = Date.parse(`${value}T00:00:00Z`);
     return Number.isNaN(at) ? value : dateFormat({ day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(at);
   }
+
+  $: t = $LL.app.settings.topic_suggestions;
+  // Why a meeting could not be checked, by the operator's reason code.
+  $: reasonWords = {
+    "no-transcript": t.reason.no_transcript(),
+    "transcript-has-no-words": t.reason.transcript_has_no_words(),
+    "transcript-integrity": t.reason.transcript_integrity(),
+    "unsupported-format": t.reason.unsupported_format(),
+    "recording-missing": t.reason.recording_missing(),
+    "transcription-disabled": t.reason.transcription_disabled(),
+  } as Record<string, string>;
+  // The waits of the whole worker: something every meeting needs did not
+  // answer. No meeting uses an attempt meanwhile, and the worker tries
+  // again on its own, waiting longer each time up to 15 minutes.
+  $: workerHolds = {
+    "archive-unavailable": t.paused_archive_unavailable(),
+    "definitions-failed": t.paused_definitions_failed(),
+  } as Record<string, string>;
 
   $: counts = status?.counts ?? {};
   $: waiting = (counts.queued ?? 0) + (counts.running ?? 0);
@@ -190,88 +179,107 @@
   $: blockedTotal = Math.max(counts.blocked ?? 0, status?.blocked.length ?? 0);
   $: blockedMore = blockedTotal - Math.min(status?.blocked.length ?? 0, BLOCKED_SHOWN);
   // Blocked meetings could not be checked either, as the viewer's coverage
-  // line counts them; "blocked" names only the state Retry below acts on.
-  $: reasons = [...new Set([...Object.keys(status?.unavailable ?? {}).map(reasonText), ...(blockedTotal ? ["checking failed"] : [])])].join(", ");
-  $: countLine = [
-    `Checked ${meetings(counts.done ?? 0)}`,
-    waiting && `${meetings(waiting)} waiting`,
-    (notChecked || blockedTotal) && `${meetings(notChecked + blockedTotal)} could not be checked${reasons ? ` (${reasons})` : ""}`,
-  ].filter(Boolean).join(" · ") + ".";
-  // Why nothing is checked now: the model (status.reason), or else a wait of
-  // the whole worker after the archive or the definitions failed. The
-  // operator reports such a wait as worker.paused; the reason field may
-  // carry it too.
-  $: hold = status?.reason || (status?.worker.paused && WORKER_HOLDS[status.worker.paused] ? status.worker.paused : "");
+  // line counts them; the list below names the ones Retry acts on.
+  $: reasons = [...new Set([
+    ...Object.keys(status?.unavailable ?? {}).map((r) => reasonWords[r] ?? t.reason.other()),
+    ...(blockedTotal ? [t.reason.checking_failed()] : []),
+  ])].join(", ");
+  $: countLine = t.counts_line({ parts: [
+    t.count_checked({ count: counts.done ?? 0 }),
+    waiting && t.count_waiting({ count: waiting }),
+    (notChecked || blockedTotal) && (reasons
+      ? t.count_not_checked_why({ count: notChecked + blockedTotal, reasons })
+      : t.count_not_checked({ count: notChecked + blockedTotal })),
+  ].filter(Boolean).join(" · ") });
+  $: worker = status?.worker;
+  // Why nothing is checked now: the model (status.reason, which also
+  // carries a wait of the whole worker when the model itself can run), or
+  // else the worker's wait (worker.hold, or worker.paused from an older
+  // operator).
+  $: hold = status?.reason
+    || (worker?.hold && workerHolds[worker.hold.reason] ? worker.hold.reason : "")
+    || (worker?.paused && workerHolds[worker.paused] ? worker.paused : "");
   $: pausedText = !hold || !status ? ""
-    : unsupported ? "Paused: this server's Cassini build cannot run the model."
-    : hold === "model-fault" ? "Paused: the model's check failed. Check it again above."
-    : hold === "model-unavailable" ? "Paused until the model is installed and checked."
-    : WORKER_HOLDS[hold] ?? "";
-  $: problems = workerProblems(status?.worker.lastError, pausedText ? hold : "");
+    : unsupported ? t.paused_unsupported()
+    : hold === "model-fault" ? t.paused_model_fault()
+    : hold === "model-unavailable" ? t.paused_model_unavailable()
+    : workerHolds[hold] ?? "";
+  // The error that started the wait the Paused line shows.
+  $: holdCause = pausedText && !unsupported && worker?.hold?.reason === hold ? worker.hold.cause.trim() : "";
+  // What still fails now, one sentence each. An operator that sends neither
+  // hold nor problems is older: it has only its last error, shown as it came.
+  $: structured = worker?.hold !== undefined || worker?.problems !== undefined;
+  $: problems = (worker?.problems ?? []).map((p) => p.trim()).filter(Boolean);
+  $: lastError = structured ? "" : worker?.lastError?.trim() ?? "";
   $: switchDisabled = busy || !status?.available || (!status.enabled && !status.ready);
 </script>
 
 {#if !hidden}
-<OptionalModelCard {client} {inventory} {model} title="Topic suggestions" headingId="topic-suggestions-heading" progressLabel="Topic suggestions download progress" preview on:refresh>
-  {#if unsupported}
-    Cassini suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.
-  {:else}
-    For Cassini to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.
-  {/if}
+<OptionalModelCard {client} {inventory} {model} title={t.heading()} headingId="topic-suggestions-heading" progressLabel={t.progress_label()} preview on:refresh>
+  {#if unsupported}{t.description_unsupported()}{:else}{t.description()}{/if}
   <div slot="after" class="topics-after">
     {#if status && !status.available}
-      <p class="set-row-sub">Topic suggestions need Cassini running as a Nextcloud app.</p>
+      <p class="set-row-sub">{t.needs_nextcloud()}</p>
     {:else if status}
-      <p class="set-row-sub">{$LL.viewer.topics.shared.preview_note()}</p>
+      <p class="set-row-sub">{t.preview_note()}</p>
       <label class="topics-switch">
         <input type="checkbox" class="toggle toggle-sm" checked={status.enabled} disabled={switchDisabled}
           on:change={(e) => toggle(e.currentTarget)} />
-        <span>Suggest topics after each meeting</span>
+        <span>{t.switch_label()}</span>
       </label>
       {#if unsupported}
-        <p class="set-row-sub">This server's Cassini build cannot run this model, so topic suggestions cannot work here. Only Cassini's amd64 (x86-64) build can run it.</p>
+        <p class="set-row-sub">{t.unsupported()}</p>
       {:else if !status.enabled && !status.ready}
-        <p class="set-row-sub">Download the model and let its check pass first.</p>
+        <p class="set-row-sub">{t.not_ready()}</p>
       {/if}
       {#if status.enabled}
-        {#if pausedText}<p class="set-row-sub topics-warn" role="status">{pausedText}</p>{/if}
+        {#if pausedText}
+          <p class="set-row-sub topics-warn" role="status">{pausedText}</p>
+          {#if holdCause}<p class="set-row-sub topics-cause" data-testid="topic-hold-cause">{t.hold_cause({ cause: holdCause })}</p>{/if}
+        {/if}
         {#if problems.length}
           <div class="topics-problems" data-testid="topic-problems">
-            <p class="set-row-sub topics-warn">{problems.length === 1 ? "A problem" : `${problems.length} problems`} while checking meetings:</p>
+            <p class="set-row-sub topics-warn">{t.problems({ count: problems.length })}</p>
             <ul>{#each problems as problem}<li>{problem}</li>{/each}</ul>
           </div>
+        {:else if lastError}
+          <p class="set-row-sub topics-warn topics-cause" data-testid="topic-last-error">{t.last_error({ error: lastError })}</p>
         {/if}
         <p class="set-row-sub" data-testid="topic-counts">
           {countLine}
-          {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings recorded since {day(status.backfillSince)} are included.{:else}Use Check past meetings to include earlier recordings.{/if}
+          {#if status.backfillSince === "all"}{t.past_all()}{:else if status.backfillSince}{t.past_since({ date: day(status.backfillSince) })}{:else}{t.past_none()}{/if}
         </p>
         <div class="topics-backfill">
-          <label>Recorded on or after <input type="date" class="input input-xs" bind:value={since} /></label>
-          <label>How many <select class="select select-xs" bind:value={limit}>
-            <option value={10}>The 10 most recent meetings not checked yet</option>
-            <option value={0}>All matching meetings</option>
+          <label>{t.since_label()} <input type="date" class="input input-xs" bind:value={since} /></label>
+          <label>{t.limit_label()} <select class="select select-xs" bind:value={limit}>
+            <option value={RECENT_LIMIT}>{t.limit_recent({ count: RECENT_LIMIT })}</option>
+            <option value={0}>{t.limit_all()}</option>
           </select></label>
-          <button type="button" class="btn btn-xs" disabled={busy} on:click={backfill}>Check past meetings</button>
+          <button type="button" class="btn btn-xs" disabled={busy} on:click={backfill}>{t.check_past()}</button>
         </div>
-        <p class="set-row-sub">Checking a meeting takes about {status.estimateSecondsPerMeeting} {status.estimateSecondsPerMeeting === 1 ? "second" : "seconds"} of this server's CPU.</p>
-        <p class="set-row-sub">Open Needs review to find decisions, follow-ups, open questions and meeting phases. You can edit or retire the built-in topics in Manage tags → Topics.</p>
+        <p class="set-row-sub" data-testid="topic-cost">{t.cost({ time: duration(status.estimateSecondsPerMeeting) })}</p>
+        <p class="set-row-sub">{t.where_to_review()}</p>
         {#if queuedNote}<p class="set-row-sub" role="status">{queuedNote}</p>{/if}
-        {#if status.vectorsBytes > 0}<p class="set-row-sub">Topic suggestions use {modelSize(status.vectorsBytes)} of this server's storage.</p>{/if}
+        {#if status.vectorsBytes > 0}<p class="set-row-sub">{t.storage({ size: modelSize(status.vectorsBytes) })}</p>{/if}
         {#if blockedTotal}
           <div class="topics-blocked">
-            <p class="set-row-sub">{blockedTotal === 1 ? "1 meeting is blocked: checking it failed several times." : `${blockedTotal} meetings are blocked: checking them failed several times.`}</p>
+            <p class="set-row-sub">{t.blocked({ count: blockedTotal })}</p>
             <ul>
               {#each status.blocked.slice(0, BLOCKED_SHOWN) as row}<li><code>{row.meeting}</code>: {row.error || row.reason}</li>{/each}
-              {#if blockedMore}<li>and {blockedMore} more {blockedMore === 1 ? "meeting" : "meetings"}</li>{/if}
+              {#if blockedMore}<li>{t.blocked_more({ count: blockedMore })}</li>{/if}
             </ul>
-            <button type="button" class="btn btn-xs" disabled={busy} on:click={retry}>{blockedTotal === 1 ? "Retry" : `Retry all ${blockedTotal} meetings`}</button>
+            <button type="button" class="btn btn-xs" disabled={busy} on:click={retry}>{blockedTotal === 1 ? $LL.common.action.retry() : t.retry_all({ count: blockedTotal })}</button>
           </div>
         {/if}
       {/if}
     {:else if !loadError}
-      <p class="set-row-sub" role="status">Loading the topic suggestions status…</p>
+      <p class="set-row-sub" role="status">{t.loading()}</p>
     {/if}
-    {#if loadError}<p class="set-row-sub topics-warn" role="status">{status ? "Cannot refresh" : "Cannot read"} the topic suggestions status: {loadError}</p>{/if}
+    {#if loadError}
+      <p class="set-row-sub topics-warn" role="status">{status
+        ? (loadError.http ? t.cannot_refresh_http({ status: loadError.text }) : t.cannot_refresh({ error: loadError.text }))
+        : (loadError.http ? t.cannot_read_http({ status: loadError.text }) : t.cannot_read({ error: loadError.text }))}</p>
+    {/if}
     {#if actionError}<div class="err-box" role="alert">{actionError}</div>{/if}
   </div>
 </OptionalModelCard>
@@ -285,6 +293,8 @@
   .topics-backfill label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
   .topics-blocked ul, .topics-problems ul { margin: 4px 0 8px 1.2em; list-style: disc; font-size: 12.5px; }
   .topics-problems ul { margin-bottom: 0; overflow-wrap: anywhere; }
+  /* A server's error text can be one long word (a path, a URL). */
+  .topics-cause { overflow-wrap: anywhere; }
   /* As the panel marks a failed refresh of its models (.pipe-warn). */
   .topics-warn { color: var(--color-warning); }
 </style>

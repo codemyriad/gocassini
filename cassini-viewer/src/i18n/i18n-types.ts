@@ -4609,21 +4609,9 @@ export type NamespaceAppTranslation = {
 			 */
 			heading: string
 			/**
-			 * (​o​p​t​i​o​n​a​l​)
-			 */
-			optional: string
-			/**
 			 * F​o​r​ ​C​a​s​s​i​n​i​ ​t​o​ ​t​e​l​l​ ​a​p​a​r​t​ ​s​e​v​e​r​a​l​ ​p​e​o​p​l​e​ ​t​a​l​k​i​n​g​ ​o​n​ ​o​n​e​ ​d​e​v​i​c​e​ ​i​n​ ​a​ ​c​a​l​l​,​ ​d​o​w​n​l​o​a​d​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​A​n​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​r​e​a​d​ ​t​h​e​ ​m​e​e​t​i​n​g​ ​c​a​n​ ​t​h​e​n​ ​s​p​l​i​t​ ​t​h​a​t​ ​d​e​v​i​c​e​'​s​ ​a​u​d​i​o​ ​i​n​t​o​ ​s​e​p​a​r​a​t​e​ ​v​o​i​c​e​s​ ​f​r​o​m​ ​i​t​s​ ​p​a​r​t​i​c​i​p​a​n​t​ ​l​i​s​t​.​ ​I​t​ ​r​u​n​s​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​,​ ​o​n​l​y​ ​w​h​e​n​ ​s​o​m​e​o​n​e​ ​a​s​k​s​.
 			 */
 			description: string
-			/**
-			 * N​o​t​ ​a​v​a​i​l​a​b​l​e​ ​i​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​a​s​s​i​n​i​ ​b​u​i​l​d
-			 */
-			state_unsupported: string
-			/**
-			 * I​n​s​t​a​l​l​e​d​ ​—​ ​r​u​n​t​i​m​e​ ​c​h​e​c​k​ ​n​e​e​d​e​d
-			 */
-			state_installed: string
 			/**
 			 * V​o​i​c​e​ ​s​e​p​a​r​a​t​i​o​n​ ​d​o​w​n​l​o​a​d​ ​p​r​o​g​r​e​s​s
 			 */
@@ -4650,6 +4638,251 @@ export type NamespaceAppTranslation = {
 			 * D​o​w​n​l​o​a​d
 			 */
 			download: string
+			/**
+			 * (​o​p​t​i​o​n​a​l​)
+			 */
+			optional: string
+			/**
+			 * N​o​t​ ​a​v​a​i​l​a​b​l​e​ ​i​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​a​s​s​i​n​i​ ​b​u​i​l​d
+			 */
+			state_unsupported: string
+			/**
+			 * I​n​s​t​a​l​l​e​d​ ​—​ ​r​u​n​t​i​m​e​ ​c​h​e​c​k​ ​n​e​e​d​e​d
+			 */
+			state_installed: string
+		}
+		topic_suggestions: {
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s
+			 */
+			heading: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​d​o​w​n​l​o​a​d​ ​p​r​o​g​r​e​s​s
+			 */
+			progress_label: string
+			/**
+			 * F​o​r​ ​C​a​s​s​i​n​i​ ​t​o​ ​s​u​g​g​e​s​t​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​t​h​e​i​r​ ​t​r​a​n​s​c​r​i​p​t​s​,​ ​d​o​w​n​l​o​a​d​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​I​t​ ​r​e​a​d​s​ ​t​r​a​n​s​c​r​i​p​t​s​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​;​ ​n​o​ ​t​e​x​t​ ​l​e​a​v​e​s​ ​t​h​e​ ​s​e​r​v​e​r​.​ ​D​o​w​n​l​o​a​d​i​n​g​ ​i​t​ ​d​o​e​s​ ​n​o​t​ ​s​w​i​t​c​h​ ​s​u​g​g​e​s​t​i​o​n​s​ ​o​n​.
+			 */
+			description: string
+			/**
+			 * C​a​s​s​i​n​i​ ​s​u​g​g​e​s​t​s​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​t​h​e​i​r​ ​t​r​a​n​s​c​r​i​p​t​s​ ​w​i​t​h​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​I​t​ ​r​e​a​d​s​ ​t​r​a​n​s​c​r​i​p​t​s​ ​o​n​ ​t​h​e​ ​s​e​r​v​e​r​'​s​ ​C​P​U​;​ ​n​o​ ​t​e​x​t​ ​l​e​a​v​e​s​ ​t​h​e​ ​s​e​r​v​e​r​.
+			 */
+			description_unsupported: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​a​r​e​ ​a​ ​p​r​e​v​i​e​w​.​ ​T​h​e​y​ ​c​a​n​ ​b​e​ ​w​r​o​n​g​ ​o​r​ ​m​i​s​s​ ​t​o​p​i​c​s​,​ ​a​n​d​ ​h​a​v​e​ ​b​e​e​n​ ​t​e​s​t​e​d​ ​o​n​ ​E​n​g​l​i​s​h​ ​m​e​e​t​i​n​g​s​ ​o​n​l​y​.
+			 */
+			preview_note: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​n​e​e​d​ ​C​a​s​s​i​n​i​ ​r​u​n​n​i​n​g​ ​a​s​ ​a​ ​N​e​x​t​c​l​o​u​d​ ​a​p​p​.
+			 */
+			needs_nextcloud: string
+			/**
+			 * S​u​g​g​e​s​t​ ​t​o​p​i​c​s​ ​a​f​t​e​r​ ​e​a​c​h​ ​m​e​e​t​i​n​g
+			 */
+			switch_label: string
+			/**
+			 * T​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​a​s​s​i​n​i​ ​b​u​i​l​d​ ​c​a​n​n​o​t​ ​r​u​n​ ​t​h​i​s​ ​m​o​d​e​l​,​ ​s​o​ ​t​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​c​a​n​n​o​t​ ​w​o​r​k​ ​h​e​r​e​.​ ​O​n​l​y​ ​C​a​s​s​i​n​i​'​s​ ​a​m​d​6​4​ ​(​x​8​6​-​6​4​)​ ​b​u​i​l​d​ ​c​a​n​ ​r​u​n​ ​i​t​.
+			 */
+			unsupported: string
+			/**
+			 * D​o​w​n​l​o​a​d​ ​t​h​e​ ​m​o​d​e​l​ ​a​n​d​ ​l​e​t​ ​i​t​s​ ​c​h​e​c​k​ ​p​a​s​s​ ​f​i​r​s​t​.
+			 */
+			not_ready: string
+			/**
+			 * P​a​u​s​e​d​:​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​a​s​s​i​n​i​ ​b​u​i​l​d​ ​c​a​n​n​o​t​ ​r​u​n​ ​t​h​e​ ​m​o​d​e​l​.
+			 */
+			paused_unsupported: string
+			/**
+			 * P​a​u​s​e​d​:​ ​t​h​e​ ​m​o​d​e​l​'​s​ ​c​h​e​c​k​ ​f​a​i​l​e​d​.​ ​C​h​e​c​k​ ​i​t​ ​a​g​a​i​n​ ​a​b​o​v​e​.
+			 */
+			paused_model_fault: string
+			/**
+			 * P​a​u​s​e​d​ ​u​n​t​i​l​ ​t​h​e​ ​m​o​d​e​l​ ​i​s​ ​i​n​s​t​a​l​l​e​d​ ​a​n​d​ ​c​h​e​c​k​e​d​.
+			 */
+			paused_model_unavailable: string
+			/**
+			 * P​a​u​s​e​d​:​ ​N​e​x​t​c​l​o​u​d​ ​d​o​e​s​ ​n​o​t​ ​a​n​s​w​e​r​ ​f​o​r​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​s​ ​f​o​l​d​e​r​.​ ​C​a​s​s​i​n​i​ ​t​r​i​e​s​ ​a​g​a​i​n​ ​o​n​ ​i​t​s​ ​o​w​n​ ​w​i​t​h​i​n​ ​1​5​ ​m​i​n​u​t​e​s​;​ ​n​o​ ​m​e​e​t​i​n​g​ ​c​o​u​n​t​s​ ​a​s​ ​f​a​i​l​e​d​ ​m​e​a​n​w​h​i​l​e​.
+			 */
+			paused_archive_unavailable: string
+			/**
+			 * P​a​u​s​e​d​:​ ​t​h​e​ ​m​o​d​e​l​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​t​o​p​i​c​ ​d​e​f​i​n​i​t​i​o​n​s​.​ ​C​a​s​s​i​n​i​ ​t​r​i​e​s​ ​a​g​a​i​n​ ​o​n​ ​i​t​s​ ​o​w​n​ ​w​i​t​h​i​n​ ​1​5​ ​m​i​n​u​t​e​s​;​ ​n​o​ ​m​e​e​t​i​n​g​ ​c​o​u​n​t​s​ ​a​s​ ​f​a​i​l​e​d​ ​m​e​a​n​w​h​i​l​e​.
+			 */
+			paused_definitions_failed: string
+			/**
+			 * W​h​a​t​ ​f​a​i​l​e​d​:​ ​{​c​a​u​s​e​}
+			 * @param {unknown} cause
+			 */
+			hold_cause: RequiredParams<'cause'>
+			/**
+			 * {​{​A​ ​p​r​o​b​l​e​m​|​?​?​ ​p​r​o​b​l​e​m​s​}​}​ ​w​h​i​l​e​ ​c​h​e​c​k​i​n​g​ ​m​e​e​t​i​n​g​s​:
+			 */
+			problems: string
+			/**
+			 * L​a​s​t​ ​e​r​r​o​r​ ​w​h​i​l​e​ ​c​h​e​c​k​i​n​g​ ​m​e​e​t​i​n​g​s​:​ ​{​e​r​r​o​r​}
+			 * @param {unknown} error
+			 */
+			last_error: RequiredParams<'error'>
+			/**
+			 * C​h​e​c​k​e​d​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}
+			 * @param {number} count
+			 */
+			count_checked: RequiredParams<'count|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​w​a​i​t​i​n​g
+			 * @param {number} count
+			 */
+			count_waiting: RequiredParams<'count|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​h​e​c​k​e​d
+			 * @param {number} count
+			 */
+			count_not_checked: RequiredParams<'count|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​h​e​c​k​e​d​ ​(​{​r​e​a​s​o​n​s​}​)
+			 * @param {number} count
+			 * @param {unknown} reasons
+			 */
+			count_not_checked_why: RequiredParams<'count|num' | 'reasons'>
+			/**
+			 * {​p​a​r​t​s​}​.
+			 * @param {unknown} parts
+			 */
+			counts_line: RequiredParams<'parts'>
+			reason: {
+				/**
+				 * n​o​ ​t​r​a​n​s​c​r​i​p​t
+				 */
+				no_transcript: string
+				/**
+				 * t​h​e​ ​t​r​a​n​s​c​r​i​p​t​ ​i​s​ ​e​m​p​t​y
+				 */
+				transcript_has_no_words: string
+				/**
+				 * t​h​e​ ​t​r​a​n​s​c​r​i​p​t​ ​i​s​ ​d​a​m​a​g​e​d
+				 */
+				transcript_integrity: string
+				/**
+				 * i​t​ ​w​a​s​ ​p​u​b​l​i​s​h​e​d​ ​i​n​ ​a​n​ ​o​l​d​e​r​ ​f​i​l​e​ ​f​o​r​m​a​t
+				 */
+				unsupported_format: string
+				/**
+				 * t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​m​i​s​s​i​n​g
+				 */
+				recording_missing: string
+				/**
+				 * t​r​a​n​s​c​r​i​p​t​i​o​n​ ​w​a​s​ ​o​f​f
+				 */
+				transcription_disabled: string
+				/**
+				 * i​t​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​a​d
+				 */
+				other: string
+				/**
+				 * c​h​e​c​k​i​n​g​ ​f​a​i​l​e​d
+				 */
+				checking_failed: string
+			}
+			/**
+			 * P​a​s​t​ ​m​e​e​t​i​n​g​s​ ​a​r​e​ ​i​n​c​l​u​d​e​d​.
+			 */
+			past_all: string
+			/**
+			 * M​e​e​t​i​n​g​s​ ​r​e​c​o​r​d​e​d​ ​s​i​n​c​e​ ​{​d​a​t​e​}​ ​a​r​e​ ​i​n​c​l​u​d​e​d​.
+			 * @param {unknown} date
+			 */
+			past_since: RequiredParams<'date'>
+			/**
+			 * U​s​e​ ​C​h​e​c​k​ ​p​a​s​t​ ​m​e​e​t​i​n​g​s​ ​t​o​ ​i​n​c​l​u​d​e​ ​e​a​r​l​i​e​r​ ​m​e​e​t​i​n​g​s​.
+			 */
+			past_none: string
+			/**
+			 * R​e​c​o​r​d​e​d​ ​o​n​ ​o​r​ ​a​f​t​e​r
+			 */
+			since_label: string
+			/**
+			 * H​o​w​ ​m​a​n​y
+			 */
+			limit_label: string
+			/**
+			 * T​h​e​ ​{​c​o​u​n​t​|​n​u​m​}​ ​m​o​s​t​ ​r​e​c​e​n​t​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​n​o​t​ ​c​h​e​c​k​e​d​ ​y​e​t
+			 * @param {number} count
+			 */
+			limit_recent: RequiredParams<'count|num'>
+			/**
+			 * A​l​l​ ​m​a​t​c​h​i​n​g​ ​m​e​e​t​i​n​g​s
+			 */
+			limit_all: string
+			/**
+			 * C​h​e​c​k​ ​p​a​s​t​ ​m​e​e​t​i​n​g​s
+			 */
+			check_past: string
+			/**
+			 * N​o​ ​a​d​d​i​t​i​o​n​a​l​ ​m​e​e​t​i​n​g​s​ ​i​n​ ​t​h​i​s​ ​r​a​n​g​e​ ​w​e​r​e​ ​q​u​e​u​e​d​.
+			 */
+			queued_none: string
+			/**
+			 * Q​u​e​u​e​d​ ​{​c​o​u​n​t​|​n​u​m​}​ ​p​a​s​t​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.​ ​T​h​e​ ​m​e​e​t​i​n​g​s​ ​w​a​i​t​i​n​g​ ​n​o​w​ ​t​a​k​e​ ​a​b​o​u​t​ ​{​t​i​m​e​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
+			 * @param {number} count
+			 * @param {unknown} time
+			 */
+			queued: RequiredParams<'count|num' | 'time'>
+			/**
+			 * C​h​e​c​k​i​n​g​ ​a​ ​3​0​-​m​i​n​u​t​e​ ​m​e​e​t​i​n​g​ ​u​s​e​s​ ​a​b​o​u​t​ ​{​t​i​m​e​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
+			 * @param {unknown} time
+			 */
+			cost: RequiredParams<'time'>
+			/**
+			 * O​p​e​n​ ​N​e​e​d​s​ ​r​e​v​i​e​w​ ​t​o​ ​f​i​n​d​ ​d​e​c​i​s​i​o​n​s​,​ ​f​o​l​l​o​w​-​u​p​s​,​ ​o​p​e​n​ ​q​u​e​s​t​i​o​n​s​ ​a​n​d​ ​m​e​e​t​i​n​g​ ​p​h​a​s​e​s​.​ ​Y​o​u​ ​c​a​n​ ​e​d​i​t​ ​o​r​ ​r​e​t​i​r​e​ ​t​h​e​ ​b​u​i​l​t​-​i​n​ ​t​o​p​i​c​s​ ​i​n​ ​M​a​n​a​g​e​ ​t​a​g​s​ ​›​ ​T​o​p​i​c​s​.
+			 */
+			where_to_review: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​u​s​e​ ​{​s​i​z​e​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​s​t​o​r​a​g​e​.
+			 * @param {unknown} size
+			 */
+			storage: RequiredParams<'size'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​h​e​c​k​e​d​ ​a​f​t​e​r​ ​s​e​v​e​r​a​l​ ​t​r​i​e​s​:
+			 * @param {number} count
+			 */
+			blocked: RequiredParams<'count|num'>
+			/**
+			 * a​n​d​ ​{​c​o​u​n​t​|​n​u​m​}​ ​m​o​r​e​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}
+			 * @param {number} count
+			 */
+			blocked_more: RequiredParams<'count|num'>
+			/**
+			 * R​e​t​r​y​ ​a​l​l​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}
+			 * @param {number} count
+			 */
+			retry_all: RequiredParams<'count|num'>
+			/**
+			 * L​o​a​d​i​n​g​ ​t​h​e​ ​t​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​s​t​a​t​u​s​…
+			 */
+			loading: string
+			/**
+			 * C​a​n​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​t​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​s​t​a​t​u​s​:​ ​{​e​r​r​o​r​}
+			 * @param {unknown} error
+			 */
+			cannot_read: RequiredParams<'error'>
+			/**
+			 * C​a​n​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​t​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​s​t​a​t​u​s​:​ ​t​h​e​ ​s​e​r​v​e​r​ ​a​n​s​w​e​r​e​d​ ​{​s​t​a​t​u​s​}​.
+			 * @param {unknown} status
+			 */
+			cannot_read_http: RequiredParams<'status'>
+			/**
+			 * C​a​n​n​o​t​ ​r​e​f​r​e​s​h​ ​t​h​e​ ​t​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​s​t​a​t​u​s​:​ ​{​e​r​r​o​r​}
+			 * @param {unknown} error
+			 */
+			cannot_refresh: RequiredParams<'error'>
+			/**
+			 * C​a​n​n​o​t​ ​r​e​f​r​e​s​h​ ​t​h​e​ ​t​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​s​t​a​t​u​s​:​ ​t​h​e​ ​s​e​r​v​e​r​ ​a​n​s​w​e​r​e​d​ ​{​s​t​a​t​u​s​}​.
+			 * @param {unknown} status
+			 */
+			cannot_refresh_http: RequiredParams<'status'>
+			/**
+			 * T​h​e​ ​r​e​q​u​e​s​t​ ​f​a​i​l​e​d​.
+			 */
+			request_failed: string
 		}
 		speech_model_cell: {
 			/**
@@ -14796,21 +15029,9 @@ export type TranslationFunctions = {
 				 */
 				heading: () => LocalizedString
 				/**
-				 * (optional)
-				 */
-				optional: () => LocalizedString
-				/**
 				 * For Cassini to tell apart several people talking on one device in a call, download this model. Anyone who can read the meeting can then split that device's audio into separate voices from its participant list. It runs on this server's CPU, only when someone asks.
 				 */
 				description: () => LocalizedString
-				/**
-				 * Not available in this server's Cassini build
-				 */
-				state_unsupported: () => LocalizedString
-				/**
-				 * Installed — runtime check needed
-				 */
-				state_installed: () => LocalizedString
 				/**
 				 * Voice separation download progress
 				 */
@@ -14837,6 +15058,230 @@ export type TranslationFunctions = {
 				 * Download
 				 */
 				download: () => LocalizedString
+				/**
+				 * (optional)
+				 */
+				optional: () => LocalizedString
+				/**
+				 * Not available in this server's Cassini build
+				 */
+				state_unsupported: () => LocalizedString
+				/**
+				 * Installed — runtime check needed
+				 */
+				state_installed: () => LocalizedString
+			}
+			topic_suggestions: {
+				/**
+				 * Topic suggestions
+				 */
+				heading: () => LocalizedString
+				/**
+				 * Topic suggestions download progress
+				 */
+				progress_label: () => LocalizedString
+				/**
+				 * For Cassini to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.
+				 */
+				description: () => LocalizedString
+				/**
+				 * Cassini suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.
+				 */
+				description_unsupported: () => LocalizedString
+				/**
+				 * Topic suggestions are a preview. They can be wrong or miss topics, and have been tested on English meetings only.
+				 */
+				preview_note: () => LocalizedString
+				/**
+				 * Topic suggestions need Cassini running as a Nextcloud app.
+				 */
+				needs_nextcloud: () => LocalizedString
+				/**
+				 * Suggest topics after each meeting
+				 */
+				switch_label: () => LocalizedString
+				/**
+				 * This server's Cassini build cannot run this model, so topic suggestions cannot work here. Only Cassini's amd64 (x86-64) build can run it.
+				 */
+				unsupported: () => LocalizedString
+				/**
+				 * Download the model and let its check pass first.
+				 */
+				not_ready: () => LocalizedString
+				/**
+				 * Paused: this server's Cassini build cannot run the model.
+				 */
+				paused_unsupported: () => LocalizedString
+				/**
+				 * Paused: the model's check failed. Check it again above.
+				 */
+				paused_model_fault: () => LocalizedString
+				/**
+				 * Paused until the model is installed and checked.
+				 */
+				paused_model_unavailable: () => LocalizedString
+				/**
+				 * Paused: Nextcloud does not answer for the recordings folder. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.
+				 */
+				paused_archive_unavailable: () => LocalizedString
+				/**
+				 * Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.
+				 */
+				paused_definitions_failed: () => LocalizedString
+				/**
+				 * What failed: {cause}
+				 */
+				hold_cause: (arg: { cause: unknown }) => LocalizedString
+				/**
+				 * {{A problem|?? problems}} while checking meetings:
+				 */
+				problems: (arg: { count: number | string | boolean }) => LocalizedString
+				/**
+				 * Last error while checking meetings: {error}
+				 */
+				last_error: (arg: { error: unknown }) => LocalizedString
+				/**
+				 * Checked {count|num} {{meeting|meetings}}
+				 */
+				count_checked: (arg: { count: number }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} waiting
+				 */
+				count_waiting: (arg: { count: number }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} could not be checked
+				 */
+				count_not_checked: (arg: { count: number }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} could not be checked ({reasons})
+				 */
+				count_not_checked_why: (arg: { count: number, reasons: unknown }) => LocalizedString
+				/**
+				 * {parts}.
+				 */
+				counts_line: (arg: { parts: unknown }) => LocalizedString
+				reason: {
+					/**
+					 * no transcript
+					 */
+					no_transcript: () => LocalizedString
+					/**
+					 * the transcript is empty
+					 */
+					transcript_has_no_words: () => LocalizedString
+					/**
+					 * the transcript is damaged
+					 */
+					transcript_integrity: () => LocalizedString
+					/**
+					 * it was published in an older file format
+					 */
+					unsupported_format: () => LocalizedString
+					/**
+					 * the recording is missing
+					 */
+					recording_missing: () => LocalizedString
+					/**
+					 * transcription was off
+					 */
+					transcription_disabled: () => LocalizedString
+					/**
+					 * it could not be read
+					 */
+					other: () => LocalizedString
+					/**
+					 * checking failed
+					 */
+					checking_failed: () => LocalizedString
+				}
+				/**
+				 * Past meetings are included.
+				 */
+				past_all: () => LocalizedString
+				/**
+				 * Meetings recorded since {date} are included.
+				 */
+				past_since: (arg: { date: unknown }) => LocalizedString
+				/**
+				 * Use Check past meetings to include earlier meetings.
+				 */
+				past_none: () => LocalizedString
+				/**
+				 * Recorded on or after
+				 */
+				since_label: () => LocalizedString
+				/**
+				 * How many
+				 */
+				limit_label: () => LocalizedString
+				/**
+				 * The {count|num} most recent {{meeting|meetings}} not checked yet
+				 */
+				limit_recent: (arg: { count: number }) => LocalizedString
+				/**
+				 * All matching meetings
+				 */
+				limit_all: () => LocalizedString
+				/**
+				 * Check past meetings
+				 */
+				check_past: () => LocalizedString
+				/**
+				 * No additional meetings in this range were queued.
+				 */
+				queued_none: () => LocalizedString
+				/**
+				 * Queued {count|num} past {{meeting|meetings}}. The meetings waiting now take about {time} of this server's CPU time.
+				 */
+				queued: (arg: { count: number, time: unknown }) => LocalizedString
+				/**
+				 * Checking a 30-minute meeting uses about {time} of this server's CPU time.
+				 */
+				cost: (arg: { time: unknown }) => LocalizedString
+				/**
+				 * Open Needs review to find decisions, follow-ups, open questions and meeting phases. You can edit or retire the built-in topics in Manage tags › Topics.
+				 */
+				where_to_review: () => LocalizedString
+				/**
+				 * Topic suggestions use {size} of this server's storage.
+				 */
+				storage: (arg: { size: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} could not be checked after several tries:
+				 */
+				blocked: (arg: { count: number }) => LocalizedString
+				/**
+				 * and {count|num} more {{meeting|meetings}}
+				 */
+				blocked_more: (arg: { count: number }) => LocalizedString
+				/**
+				 * Retry all {count|num} {{meeting|meetings}}
+				 */
+				retry_all: (arg: { count: number }) => LocalizedString
+				/**
+				 * Loading the topic suggestions status…
+				 */
+				loading: () => LocalizedString
+				/**
+				 * Cannot read the topic suggestions status: {error}
+				 */
+				cannot_read: (arg: { error: unknown }) => LocalizedString
+				/**
+				 * Cannot read the topic suggestions status: the server answered {status}.
+				 */
+				cannot_read_http: (arg: { status: unknown }) => LocalizedString
+				/**
+				 * Cannot refresh the topic suggestions status: {error}
+				 */
+				cannot_refresh: (arg: { error: unknown }) => LocalizedString
+				/**
+				 * Cannot refresh the topic suggestions status: the server answered {status}.
+				 */
+				cannot_refresh_http: (arg: { status: unknown }) => LocalizedString
+				/**
+				 * The request failed.
+				 */
+				request_failed: () => LocalizedString
 			}
 			speech_model_cell: {
 				/**

@@ -7,7 +7,9 @@ import { OperatorClient } from "./operator/client";
 import type { SpeechModel, SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
 import { TOPIC_SUGGESTIONS_MODEL_ID } from "./speechModels";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { durationFormat, LL, useLocale } from "cassini-viewer/i18n";
+// The dictionaries every language is read from, to swap one for a marked copy.
+import { loadedLocales } from "../../cassini-viewer/src/i18n/i18n-util";
 import "./app.css";
 // For the styles every Settings card takes from the page around it.
 import "./Settings.svelte";
@@ -21,7 +23,7 @@ const inventory = (ready: boolean): SpeechModelInventory => ({ models: [embedder
 function status(over: Partial<TopicSettingsStatus> = {}): TopicSettingsStatus {
   return {
     enabled: false, threads: 0, available: true, ready: false, scorerVersion: 1,
-    counts: {}, unavailable: {}, oldestWaitingSeconds: 0, blocked: [], vectorsBytes: 0, estimateSecondsPerMeeting: 10, worker: {}, audit: [],
+    counts: {}, unavailable: {}, oldestWaitingSeconds: 0, blocked: [], vectorsBytes: 0, estimateSecondsPerMeeting: 25, worker: {}, audit: [],
     ...over,
   };
 }
@@ -101,12 +103,13 @@ function themeColor(variable: string): string {
   probe.remove();
   return color;
 }
+const preview_note = () => get(LL).app.settings.topic_suggestions.preview_note();
 
 describe("topic suggestions in Settings", () => {
   it("is marked as a preview, with the note before the switch", async () => {
     mountCard(false);
     await expect.element(page.getByRole("heading", { name: /Topic suggestions/ })).toHaveTextContent("Topic suggestions (optional) Preview");
-    await expect.element(page.getByText(get(LL).viewer.topics.shared.preview_note())).toBeVisible();
+    await expect.element(page.getByText(preview_note())).toBeVisible();
   });
 
   it("keeps the switch off until the model is ready", async () => {
@@ -124,7 +127,7 @@ describe("topic suggestions in Settings", () => {
     await toggle.click();
     await expect.element(toggle).toBeChecked();
     expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ enabled: true });
-    await expect.element(page.getByText(/Use Check past meetings to include earlier recordings/)).toBeVisible();
+    await expect.element(page.getByText(/Use Check past meetings to include earlier meetings/)).toBeVisible();
 
     // The date field is named by the label people see beside it.
     const from = page.getByLabelText("Recorded on or after", { exact: true });
@@ -132,7 +135,7 @@ describe("topic suggestions in Settings", () => {
     await expect.element(page.getByRole("option", { name: "The 10 most recent meetings not checked yet", exact: true })).toBeInTheDocument();
     await from.fill("2026-06-01");
     await page.getByRole("button", { name: "Check past meetings" }).click();
-    await expect.element(page.getByText("Queued 10 past meetings. About 2 minutes of work is waiting.")).toBeVisible();
+    await expect.element(page.getByText(`Queued 10 past meetings. The meetings waiting now take about ${durationFormat({ minutes: 2 })} of this server's CPU time.`)).toBeVisible();
     expect(requests.find((r) => r.path === "/settings/topics/backfill")?.body).toEqual({ since: "2026-06-01", limit: 10 });
     await page.getByLabelText("How many").selectOptions("0");
     await page.getByRole("button", { name: "Check past meetings" }).click();
@@ -160,7 +163,7 @@ describe("topic suggestions in Settings", () => {
   it("gives every count its noun, and the reason a meeting could not be checked", async () => {
     current = status({ ready: true, enabled: true });
     mountCard(true);
-    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 0 meetings. Use Check past meetings to include earlier recordings.");
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 0 meetings. Use Check past meetings to include earlier meetings.");
     await unmount(app!);
 
     current = status({
@@ -173,18 +176,18 @@ describe("topic suggestions in Settings", () => {
     await expect.element(page.getByTestId("topic-counts")).toHaveTextContent(
       "Checked 1 meeting · 3 meetings waiting · 4 meetings could not be checked (no transcript, the transcript is empty, checking failed). Past meetings are included.");
     await expect.element(page.getByText("Topic suggestions use 3.0 MiB of this server's storage.")).toBeVisible();
-    await expect.element(page.getByText("Checking a meeting takes about 10 seconds of this server's CPU.")).toBeVisible();
+    await expect.element(page.getByText(`Checking a 30-minute meeting uses about ${durationFormat({ seconds: 25 })} of this server's CPU time.`)).toBeVisible();
   });
 
   it("lists blocked meetings and retries them", async () => {
     current = status({ ready: true, enabled: true, counts: { done: 1, blocked: 1 }, blocked: [{ meeting: "abc.opus", reason: "failed", error: "onnx runtime crashed" }] });
     mountCard(true);
-    await expect.element(page.getByText("1 meeting is blocked: checking it failed several times.")).toBeVisible();
+    await expect.element(page.getByText("1 meeting could not be checked after several tries:")).toBeVisible();
     // Counted as the viewer's coverage line counts it.
     await expect.element(page.getByTestId("topic-counts")).toHaveTextContent(/^Checked 1 meeting · 1 meeting could not be checked \(checking failed\)\./);
     await expect.element(page.getByText("onnx runtime crashed", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Retry" }).click();
-    await expect.element(page.getByText(/is blocked/)).not.toBeInTheDocument();
+    await expect.element(page.getByText(/after several tries/)).not.toBeInTheDocument();
     expect(requests.some((r) => r.path === "/settings/topics/retry" && r.method === "POST")).toBe(true);
   });
 
@@ -192,7 +195,7 @@ describe("topic suggestions in Settings", () => {
     const blocked = Array.from({ length: 8 }, (_, i) => ({ meeting: `m${i}.opus`, reason: "failed", error: "timed out" }));
     current = status({ ready: true, enabled: true, counts: { blocked: 8 }, blocked });
     mountCard(true);
-    await expect.element(page.getByText("8 meetings are blocked: checking them failed several times.")).toBeVisible();
+    await expect.element(page.getByText("8 meetings could not be checked after several tries:")).toBeVisible();
     expect(host.querySelectorAll(".topics-blocked li code")).toHaveLength(5);
     await expect.element(page.getByText("and 3 more meetings")).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Retry all 8 meetings" })).toBeVisible();
@@ -223,67 +226,98 @@ describe("topic suggestions in Settings", () => {
     await expect.element(page.getByText("Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.")).toBeVisible();
   });
 
-  it("lists each problem the worker reports on its own line", async () => {
+  it("names what failed while the whole worker waits", async () => {
     current = status({
-      ready: true, enabled: true,
-      worker: { lastError: "rescore: database is locked; a definition is too long for the model, so these topics are not suggested until it is shortened: Budget, Hiring" },
-    });
-    mountCard(true);
-    const problems = page.getByTestId("topic-problems");
-    await expect.element(problems).toHaveTextContent("2 problems while checking meetings:");
-    expect([...problems.element().querySelectorAll("li")].map((li) => li.textContent)).toEqual([
-      "Rescore: database is locked.",
-      "A definition is too long for the model, so these topics are not suggested until it is shortened: Budget, Hiring.",
-    ]);
-    await unmount(app!);
-
-    // A wait that is over keeps its own "; " out of the split, and says
-    // what did not answer in words, not by the operator's name for it.
-    current = status({
-      ready: true, enabled: true,
-      worker: { lastError: "archive-unavailable: 503 Service Unavailable; no meeting is read until this is over, and no attempt is used" },
-    });
-    mountCard(true);
-    await expect.element(page.getByTestId("topic-problems")).toHaveTextContent("A problem while checking meetings:");
-    expect([...host.querySelectorAll("[data-testid=topic-problems] li")].map((li) => li.textContent)).toEqual([
-      "Nextcloud did not answer for the recordings folder: 503 Service Unavailable.",
-    ]);
-    expect(host.textContent).not.toContain("archive-unavailable");
-    expect(host.textContent).not.toContain("no meeting is read until this is over");
-  });
-
-  it("does not repeat as a problem the wait the Paused line shows", async () => {
-    current = status({
-      ready: true, enabled: true,
+      ready: true, enabled: true, reason: "archive-unavailable",
       worker: {
-        paused: "archive-unavailable",
-        lastError: "archive-unavailable: 503 Service Unavailable; no meeting is read until this is over, and no attempt is used",
+        hold: { reason: "archive-unavailable", cause: "PROPFIND recordings: 503 Service Unavailable" },
+        lastError: "archive-unavailable: PROPFIND recordings: 503 Service Unavailable; no meeting is read until this is over, and no attempt is used",
       },
     });
     mountCard(true);
     await expect.element(page.getByText(/^Paused: Nextcloud does not answer for the recordings folder/)).toBeVisible();
+    await expect.element(page.getByTestId("topic-hold-cause")).toHaveTextContent("What failed: PROPFIND recordings: 503 Service Unavailable");
+    // The operator's English last error is for logs: the wait is said once, in words.
     expect(page.getByTestId("topic-problems").query()).toBeNull();
+    expect(page.getByTestId("topic-last-error").query()).toBeNull();
     expect(host.textContent).not.toContain("archive-unavailable");
+    expect(host.textContent).not.toContain("no meeting is read until this is over");
     await unmount(app!);
 
-    // The model's wait shows as the model's Paused line alone too.
+    // The hold alone, without the status reason, reads the same.
+    current = status({ ready: true, enabled: true, worker: { hold: { reason: "definitions-failed", cause: "embed definitions: timeout" } } });
+    mountCard(true);
+    await expect.element(page.getByText(/^Paused: the model could not read the topic definitions/)).toBeVisible();
+    await expect.element(page.getByTestId("topic-hold-cause")).toHaveTextContent("What failed: embed definitions: timeout");
+  });
+
+  it("lists each problem the worker reports on its own line", async () => {
+    current = status({
+      ready: true, enabled: true,
+      worker: {
+        problems: [
+          "Rescore failed: database is locked.",
+          "A definition is too long for the model, so these topics are not suggested until it is shortened: Budget; Hiring.",
+        ],
+        lastError: "rescore: database is locked; a definition is too long for the model",
+      },
+    });
+    mountCard(true);
+    const problems = page.getByTestId("topic-problems");
+    await expect.element(problems).toHaveTextContent("2 problems while checking meetings:");
+    // Each sentence as the operator wrote it, even with a "; " inside.
+    expect([...problems.element().querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "Rescore failed: database is locked.",
+      "A definition is too long for the model, so these topics are not suggested until it is shortened: Budget; Hiring.",
+    ]);
+    expect(page.getByTestId("topic-last-error").query()).toBeNull();
+    await unmount(app!);
+
+    current = status({ ready: true, enabled: true, worker: { problems: ["Rescore failed: database is locked."] } });
+    mountCard(true);
+    await expect.element(page.getByTestId("topic-problems")).toHaveTextContent("A problem while checking meetings:");
+  });
+
+  it("shows an older operator's last error as it came", async () => {
+    current = status({
+      ready: true, enabled: true, worker: { paused: "archive-unavailable", lastError: "rescore: database is locked; fit topic gates: no vectors" },
+    });
+    mountCard(true);
+    // The wait an older operator names in worker.paused still shows.
+    await expect.element(page.getByText(/^Paused: Nextcloud does not answer for the recordings folder/)).toBeVisible();
+    await expect.element(page.getByTestId("topic-last-error")).toHaveTextContent("Last error while checking meetings: rescore: database is locked; fit topic gates: no vectors");
+    expect(page.getByTestId("topic-problems").query()).toBeNull();
+    expect(page.getByTestId("topic-hold-cause").query()).toBeNull();
+  });
+
+  it("does not repeat as a problem the wait the Paused line shows", async () => {
+    // The model's wait shows as the model's Paused line, with its cause.
     current = status({
       ready: false, enabled: true, reason: "model-unavailable",
-      worker: { lastError: "model-unavailable: model file missing; no meeting is read until this is over, and no attempt is used" },
+      worker: {
+        hold: { reason: "model-unavailable", cause: "model file missing" },
+        lastError: "model-unavailable: model file missing; no meeting is read until this is over, and no attempt is used",
+      },
     });
     mountCard(false);
     await expect.element(page.getByText("Paused until the model is installed and checked.")).toBeVisible();
+    await expect.element(page.getByTestId("topic-hold-cause")).toHaveTextContent("What failed: model file missing");
     expect(page.getByTestId("topic-problems").query()).toBeNull();
+    expect(page.getByTestId("topic-last-error").query()).toBeNull();
     await unmount(app!);
 
     // Another problem next to the wait still shows.
     current = status({
       ready: true, enabled: true, reason: "definitions-failed",
-      worker: { lastError: "definitions-failed: embed definitions: timeout; no meeting is read until this is over, and no attempt is used; rescore: database is locked" },
+      worker: {
+        hold: { reason: "definitions-failed", cause: "embed definitions: timeout" },
+        problems: ["Rescore failed: database is locked."],
+        lastError: "definitions-failed: embed definitions: timeout; no meeting is read until this is over, and no attempt is used; rescore: database is locked",
+      },
     });
     mountCard(true);
     await expect.element(page.getByText(/^Paused: the model could not read the topic definitions/)).toBeVisible();
-    expect([...host.querySelectorAll("[data-testid=topic-problems] li")].map((li) => li.textContent)).toEqual(["Rescore: database is locked."]);
+    expect([...host.querySelectorAll("[data-testid=topic-problems] li")].map((li) => li.textContent)).toEqual(["Rescore failed: database is locked."]);
   });
 
   it("says that this server cannot run the model, instead of asking for a download", async () => {
@@ -475,7 +509,7 @@ describe("topic suggestions while the preview is locked", () => {
     mountCard(true);
     await expect.poll(() => requests.some((r) => r.path === "/settings/topics")).toBe(true);
     await expect.element(page.getByRole("heading", { name: /Topic suggestions/ })).not.toBeInTheDocument();
-    expect(page.getByText(get(LL).viewer.topics.shared.preview_note()).query()).toBeNull();
+    expect(page.getByText(preview_note()).query()).toBeNull();
     await unmount(app!);
     app = undefined;
 
@@ -484,5 +518,89 @@ describe("topic suggestions while the preview is locked", () => {
     mountCard(true);
     await expect.element(page.getByRole("heading", { name: /Topic suggestions/ })).toBeVisible();
     await expect.element(toggleSwitch()).toBeEnabled();
+  });
+});
+
+describe("topic suggestions in another language", () => {
+  // Every string of a stand-in language wrapped in ⟦…⟧, so a word the card
+  // writes itself, outside the dictionary, shows unwrapped.
+  const wrap = (value: unknown): unknown => typeof value === "string" ? `⟦${value}⟧`
+    : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, wrap(v)]))
+    : value;
+  const original = loadedLocales.hr;
+  beforeEach(() => {
+    loadedLocales.hr = wrap(loadedLocales.en) as typeof original;
+    useLocale(["hr"]);
+  });
+  afterEach(() => {
+    loadedLocales.hr = original;
+    useLocale(["en"]);
+  });
+
+  // What the operator sends as it is: the model's name, meeting files and errors.
+  const data = ["EmbeddingGemma 2 (text) — int8", "abc.opus", "onnx runtime crashed", "embed definitions: timeout", "Rescore failed: database is locked.", "rescore: database is locked"];
+  function unwrapped(): string[] {
+    const left: string[] = [];
+    const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      // The Preview badge belongs to the viewer's words.
+      if (node.parentElement?.closest(".preview-badge")) continue;
+      let text = node.textContent ?? "";
+      // Wrapped strings nest where one fills another's placeholder.
+      for (let prev = ""; prev !== text;) { prev = text; text = text.replace(/⟦[^⟦⟧]*⟧/g, ""); }
+      for (const d of data) text = text.split(d).join("");
+      if (/[A-Za-z]/.test(text)) left.push(text.trim());
+    }
+    return left;
+  }
+
+  it("takes every word of the card from the dictionary", async () => {
+    // Not downloaded yet.
+    mountCard(false);
+    await expect.element(toggleSwitch()).toBeVisible();
+    expect(unwrapped()).toEqual([]);
+    await unmount(app!);
+
+    // Switched on, with counts, a wait, a problem and meetings that failed.
+    current = status({
+      ready: true, enabled: true, backfillSince: "2026-06-01", vectorsBytes: 3 * 1024 * 1024, reason: "definitions-failed",
+      counts: { done: 1, queued: 2, unavailable: 2, blocked: 6 }, unavailable: { "no-transcript": 1, "some-new-reason": 1 },
+      blocked: Array.from({ length: 6 }, () => ({ meeting: "abc.opus", reason: "failed", error: "onnx runtime crashed" })),
+      worker: { hold: { reason: "definitions-failed", cause: "embed definitions: timeout" }, problems: ["Rescore failed: database is locked."] },
+    });
+    mountCard(true);
+    await expect.element(page.getByTestId("topic-hold-cause")).toBeVisible();
+    await page.getByRole("button", { name: /Check past meetings/ }).click();
+    await expect.element(page.getByText(/Queued 10 past meetings/)).toBeVisible();
+    expect(unwrapped()).toEqual([]);
+    await unmount(app!);
+
+    // An older operator's last error, and a refresh that fails.
+    current = status({ ready: true, enabled: true, worker: { lastError: "rescore: database is locked" } });
+    mountCard(true, inventory(true), 30);
+    await expect.element(page.getByTestId("topic-last-error")).toBeVisible();
+    statusFails = 502;
+    await expect.element(page.getByText(/Cannot refresh/)).toBeVisible();
+    expect(unwrapped()).toEqual([]);
+    await unmount(app!);
+
+    // A server that cannot run the model.
+    statusFails = 0;
+    const inv = inventory(false);
+    inv.models[0].runtime_supported = false;
+    current = status({ enabled: true, reason: "model-unavailable" });
+    mountCard(false, inv);
+    await expect.element(page.getByText(/Paused: this server's Cassini build cannot run the model/)).toBeVisible();
+    expect(unwrapped()).toEqual([]);
+  });
+
+  it("keeps the translations of the words both model cards share", async () => {
+    loadedLocales.hr = original;
+    useLocale(["it"]);
+    const inv = inventory(false);
+    inv.models[0].installed = true;
+    mountCard(false, inv);
+    await expect.element(page.getByRole("heading", { name: /Topic suggestions/ })).toHaveTextContent("(facoltativo)");
+    await expect.element(page.getByText("Installato: serve un controllo di esecuzione")).toBeVisible();
   });
 });
