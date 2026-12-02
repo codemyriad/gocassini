@@ -1,4 +1,4 @@
-import { mount, unmount } from "svelte";
+import { flushSync, mount, unmount } from "svelte";
 import { createClassComponent } from "svelte/legacy";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -404,10 +404,21 @@ describe("topic suggestions while the panel polls its models", () => {
 describe("topic suggestions while the preview is locked", () => {
   it("shows no card and asks nothing when the operator lists no model", async () => {
     locked = true;
-    mountCard(false, { models: [], jobs: [], downloads_allowed: true, device: "cpu" });
-    await settle(50);
+    // The card asks for the status in the same update that mounts it, so
+    // once that update is flushed a read it was going to make has been made.
+    const client = new OperatorClient("/operator");
+    const read = vi.spyOn(client, "getTopicSettings");
+    app = mount(TopicSuggestionsSettings, { target: host, props: { client, inventory: { models: [], jobs: [], downloads_allowed: true, device: "cpu" }, refreshMs: 0 } });
+    flushSync();
     expect(host.textContent?.trim()).toBe("");
+    expect(read).not.toHaveBeenCalled();
     expect(requests).toEqual([]);
+    await unmount(app);
+
+    // The same flush is enough to see the read when the model is listed.
+    app = mount(TopicSuggestionsSettings, { target: host, props: { client, inventory: inventory(false), refreshMs: 0 } });
+    flushSync();
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("shows no card when the operator answers 404, and the card once unlocked", async () => {
