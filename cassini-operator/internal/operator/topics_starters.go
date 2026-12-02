@@ -169,6 +169,9 @@ func rewordStarters(ctx context.Context, tx *sql.Tx, now int64) error {
 					if err := addRescoreTx(ctx, tx, id); err != nil {
 						return err
 					}
+					if err := markProposalRoomsDirtyTx(ctx, tx, now); err != nil {
+						return err
+					}
 				}
 			}
 		}

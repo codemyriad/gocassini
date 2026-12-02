@@ -657,7 +657,7 @@ func TestAPassNeverOverwritesAProposalWaitingForItsRecompute(t *testing.T) {
 	s.store.db.Exec(`UPDATE topic_proposal SET prior_state=state,state='recompute',draft_name=NULL WHERE id=?`, id)
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
 	meetings, _ := s.roomMeetings(ctx, v)
-	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs, nil); err != nil {
+	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs, nil, s.store.unix()); err != nil {
 		t.Fatal(err)
 	}
 	var count int
@@ -1161,7 +1161,7 @@ func TestAPassKeepsADecisionMadeWhileItNamedTheGroups(t *testing.T) {
 	}
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
 	meetings, _ := s.roomMeetings(ctx, v)
-	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs, nil); err != nil {
+	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs, nil, s.store.unix()); err != nil {
 		t.Fatal(err)
 	}
 	if got := proposalState(s, id); got != proposalDismissed {

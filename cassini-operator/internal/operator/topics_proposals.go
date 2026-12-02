@@ -543,6 +543,9 @@ func withParts(members, parts []proposalCandidate) []proposalCandidate {
 // room is tried again six hours later, as a dirty room, so a room that keeps
 // failing does not make every pass a nightly one.
 func (t *topicsService) proposalPass(ctx context.Context) error {
+	// Marks set after this moment are about changes the pass may not have
+	// read: clusterRoom leaves them for the next pass.
+	start := t.store.unix()
 	versions, err := t.currentVersions(ctx)
 	if err != nil || versions.ModelRevision == "" {
 		return err
@@ -577,7 +580,7 @@ func (t *topicsService) proposalPass(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if err := t.clusterRoom(ctx, room, byRoom[room], inputs, speakers[room]); err != nil {
+		if err := t.clusterRoom(ctx, room, byRoom[room], inputs, speakers[room], start); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -630,15 +633,17 @@ func (t *topicsService) markRoomDirty(ctx context.Context, opusName string) {
 	_, _ = t.store.db.ExecContext(ctx, `INSERT INTO topic_room_dirty(room_id,dirty_at) VALUES(?,?) ON CONFLICT(room_id) DO UPDATE SET dirty_at=excluded.dirty_at`, info[opusName].RoomID, t.store.unix())
 }
 
-// markProposalRoomsDirtyTx marks every room that holds a proposal dirty,
-// inside tx. A topic created, given a new definition, restored or retired
-// changes which passages the library covers, so an open proposal a topic now
-// covers leaves the inbox at the room's next pass rather than the nightly one.
-// The worker embeds the definition before it reclusters, so that pass sees
-// the topic.
+// markProposalRoomsDirtyTx marks every room that holds an open proposal, or
+// one waiting for its recompute, dirty, inside tx. A topic created, given a
+// new definition, restored or retired changes which passages the library
+// covers, so an open proposal a topic now covers leaves the inbox at the
+// room's next pass rather than the nightly one. Rooms holding only decided
+// or stale proposals have nothing in the inbox to update and wait for the
+// nightly pass. The worker embeds the definition before it reclusters; a
+// pass that runs before the vector exists keeps the mark (clusterRoom).
 func markProposalRoomsDirtyTx(ctx context.Context, tx *sql.Tx, now int64) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO topic_room_dirty(room_id,dirty_at) SELECT DISTINCT room_id,? FROM topic_proposal WHERE room_id<>''
- ON CONFLICT(room_id) DO UPDATE SET dirty_at=excluded.dirty_at`, now)
+	_, err := tx.ExecContext(ctx, `INSERT INTO topic_room_dirty(room_id,dirty_at) SELECT DISTINCT room_id,? FROM topic_proposal WHERE room_id<>'' AND state IN (?,?)
+ ON CONFLICT(room_id) DO UPDATE SET dirty_at=excluded.dirty_at`, now, proposalOpen, proposalRecompute)
 	return err
 }
 
@@ -774,8 +779,11 @@ func (t *topicsService) roomMeetings(ctx context.Context, v topicVersions) (map[
 }
 
 // clusterRoom reclusters one room and stores the outcome. speakers are the
-// room's speaker terms (roomSpeakerTerms), which no draft name uses.
-func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings map[string]topicMeetingInfo, inputs topicScoringInputs, speakers map[string]bool) error {
+// room's speaker terms (roomSpeakerTerms), which no draft name uses. The
+// room's dirty mark is cleared only when this pass saw what the mark is
+// about: it was set no later than passStart, when the pass began reading,
+// and the library is still the one inputs were read from.
+func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings map[string]topicMeetingInfo, inputs topicScoringInputs, speakers map[string]bool, passStart int64) error {
 	candidates, err := t.proposalCandidates(ctx, meetings, inputs)
 	if err != nil {
 		return err
@@ -890,12 +898,53 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 				}
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM topic_room_dirty WHERE room_id=?`, room); err != nil {
+		current, err := libraryIsScoringInputs(ctx, tx, inputs)
+		if err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO topic_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, "proposals_room:"+room, fmt.Sprint(now))
+		if current {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM topic_room_dirty WHERE room_id=? AND dirty_at<=?`, room, passStart); err != nil {
+				return err
+			}
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO topic_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, "proposals_room:"+room, fmt.Sprint(now))
 		return err
 	})
+}
+
+// libraryIsScoringInputs says whether the active library is the one inputs
+// hold: the same topics with the same definitions, each with a vector for
+// the inputs' versions. A topic created, redefined, restored or retired
+// since inputs were read, or one whose definition is not embedded yet, is
+// not in them, so a room clustered with them has not seen it and stays
+// dirty. A definition that cannot be embedded keeps the proposal rooms
+// dirty, so they are reclustered every six hours rather than nightly.
+func libraryIsScoringInputs(ctx context.Context, tx *sql.Tx, inputs topicScoringInputs) (bool, error) {
+	want := make(map[string]string, len(inputs.Topics))
+	for _, topic := range inputs.Topics {
+		want[topic.TagID] = topic.DefinitionSHA
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT tag_id,definition_sha FROM topic_library WHERE status='active'`)
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	n := 0
+	same := true
+	for rows.Next() {
+		var id, sha string
+		if err := rows.Scan(&id, &sha); err != nil {
+			return false, err
+		}
+		n++
+		if got, ok := want[id]; !ok || got != sha {
+			same = false
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, err
+	}
+	return same && n == len(want), nil
 }
 
 // proposalBeforeWrite runs between naming a room's groups and writing them;
