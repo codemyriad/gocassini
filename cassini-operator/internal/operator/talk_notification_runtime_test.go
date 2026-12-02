@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -256,8 +257,10 @@ func TestTalkNotificationSkippedInAttendeeMode(t *testing.T) {
 // meeting's chip. Never on a refusal or a give-up, never twice, never for an
 // audience that gets no recording post, and nothing for status events alone.
 func TestTalkSummaryNoticeFollowsAnAcceptedSummary(t *testing.T) {
-	const reason = "Summaries are kept in the [wiki](http://evil.example) <b>now</b>."
-	const want = `A summary of this meeting was sent to 127.0.0.1. Summaries are kept in the \[wiki\](http://evil.example) \<b\>now\</b\>.`
+	// Posted as saved: Talk shows HTML tags as text, and a Markdown link is
+	// refused on save.
+	const reason = "Summaries are kept in the *project* wiki & <b>archive</b>."
+	const want = "A summary of this meeting was sent to 127.0.0.1. " + reason
 	for _, mode := range []string{"after-publish", "before-publish", "refused", "given-up", "twice", "attendees", "status-only", "notice-fails"} {
 		t.Run(mode, func(t *testing.T) {
 			var logs bytes.Buffer
@@ -285,6 +288,8 @@ func TestTalkSummaryNoticeFollowsAnAcceptedSummary(t *testing.T) {
 			}
 			hook := newEventWebhook(rt.store, log.New(io.Discard, "", 0), settings, "test")
 			hook.summaryAccepted = rt.postSummaryNotice
+			var notices sync.WaitGroup
+			hook.notices = &notices // As when started: off the worker's goroutine.
 			rt.eventWebhook.Store(hook)
 
 			var posts []string
@@ -326,6 +331,7 @@ func TestTalkSummaryNoticeFollowsAnAcceptedSummary(t *testing.T) {
 					}
 				}
 				hook.deliverDue(ctx)
+				notices.Wait()
 			}
 			publish := func() {
 				if err := rt.store.MarkPublishQueued(rt.ctx, "one", "meeting", "meeting", nowUTCString()); err != nil {

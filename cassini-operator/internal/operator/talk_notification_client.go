@@ -66,17 +66,15 @@ func (c *talkNotificationClient) sendSummaryNotice(ctx context.Context, binding 
 }
 
 // summaryNoticeMessage is the meeting chip's popover, word for word. English:
-// the operator has no locale. Talk renders Markdown, so the reason's Markdown
-// and HTML characters are escaped to show as typed.
+// the operator has no locale. The reason is posted as saved: it cannot hold a
+// Markdown link, and Talk shows HTML tags as text.
 func summaryNoticeMessage(notice summaryNotice) string {
 	message := "A summary of this meeting was sent to " + notice.Host + "."
 	if notice.Reason != "" {
-		message += " " + talkMarkdownEscaper.Replace(notice.Reason)
+		message += " " + notice.Reason
 	}
 	return message
 }
-
-var talkMarkdownEscaper = strings.NewReplacer(`\`, `\\`, "`", "\\`", `*`, `\*`, `_`, `\_`, `[`, `\[`, `]`, `\]`, `<`, `\<`, `>`, `\>`, `~`, `\~`, `&`, `\&`)
 
 func (c *talkNotificationClient) post(req *http.Request, owner string) (int64, error) {
 	c.cfg.setAppAPIProvisionHeadersAs(req, owner)

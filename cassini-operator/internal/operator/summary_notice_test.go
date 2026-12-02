@@ -235,17 +235,19 @@ func TestSummaryNoticeSetting(t *testing.T) {
 	rt.startEventWebhook()
 	base := `"url":"https://hooks.example/x","secret":"` + testSecret + `","events":["summary.completed"]`
 	for notice, want := range map[string]string{
-		`line one\nline two`:                               "webhook_summary_notice_invalid",
-		`rtl \u202eoverride`:                               "webhook_summary_notice_invalid",
-		`zero\u200bwidth`:                                  "webhook_summary_notice_invalid",
-		`\ufeffbom`:                                        "webhook_summary_notice_invalid",
-		`ask @alice`:                                       "webhook_summary_notice_mention",
-		strings.Repeat("a", 201):                           "webhook_summary_notice_too_long",
-		strings.Repeat("\u00e9", 201):                      "webhook_summary_notice_too_long",
-		`  We keep   summaries.  `:                         "",
-		`Write to team@example.org.`:                       "",
-		strings.Repeat("\u00e9", 200):                      "",
-		`\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645`: "", // ZWNJ in Persian
+		`line one\nline two`:                                      "webhook_summary_notice_invalid",
+		`rtl \u202eoverride`:                                      "webhook_summary_notice_invalid",
+		`zero\u200bwidth`:                                         "webhook_summary_notice_invalid",
+		`\ufeffbom`:                                               "webhook_summary_notice_invalid",
+		`see [the wiki](http://evil.example)`:                     "webhook_summary_notice_invalid",
+		`Kept *as is* & <b>shown</b> as text.`:                    "",
+		`ask @alice`:                                              "webhook_summary_notice_mention",
+		strings.Repeat("a", 201):                                  "webhook_summary_notice_too_long",
+		strings.Repeat("\u00e9", 201):                             "webhook_summary_notice_too_long",
+		`  We keep   summaries.  `:                                "",
+		`Write to team@example.org.`:                              "",
+		strings.Repeat("\u00e9", 200):                             "",
+		`\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645`:        "", // ZWNJ in Persian
 		`Family \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67`: "", // ZWJ emoji
 	} {
 		code, out := putEventWebhookSettings(t, rt, `{`+base+`,"summary_notice":"`+notice+`"}`)

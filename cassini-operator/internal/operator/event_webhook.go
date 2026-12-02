@@ -93,7 +93,8 @@ const eventWebhookMaxSummaryNoticeLength = 200
 
 // normalizeSummaryNotice trims the reason and collapses its spaces. It
 // refuses what would not show as written on one line (control characters,
-// line breaks, bidi embeddings, overrides and isolates, invisible spaces),
+// line breaks, bidi embeddings, overrides and isolates, invisible spaces,
+// a Markdown link, which Talk would render),
 // a word starting with @ (a mention in Talk), and more than 200 characters.
 // ZWJ, ZWNJ, LRM, RLM and emoji tag sequences are real text and allowed.
 func normalizeSummaryNotice(raw string) (string, error) {
@@ -101,8 +102,8 @@ func normalizeSummaryNotice(raw string) (string, error) {
 		return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' ||
 			(r >= '\u202a' && r <= '\u202e') || (r >= '\u2066' && r <= '\u2069') ||
 			r == '\u200b' || (r >= '\u2060' && r <= '\u2064') || r == '\ufeff'
-	}) {
-		return "", eventWebhookSettingsRefusal("webhook_summary_notice_invalid", "summary_notice must be one line of plain text, without line breaks, direction overrides or invisible spaces")
+	}) || strings.Contains(raw, "](") {
+		return "", eventWebhookSettingsRefusal("webhook_summary_notice_invalid", "summary_notice must be one line of plain text, without line breaks, direction overrides, invisible spaces or Markdown links")
 	}
 	words := strings.Fields(raw)
 	for _, word := range words {
@@ -297,8 +298,11 @@ type eventWebhook struct {
 	failStreak  int
 	pausedUntil time.Time
 	// summaryAccepted runs after a receiver accepted a job's
-	// summary.completed (#532), on the worker's goroutine.
+	// summary.completed (#532), on its own goroutine counted in notices (the
+	// runtime's workers, set by start), so a slow Talk post never holds up
+	// delivery or a save. Without notices it runs on the caller's.
 	summaryAccepted func(jobID string)
+	notices         *sync.WaitGroup
 }
 
 // outboundEventPayload is the envelope every receiver sees. Data carries the
@@ -473,6 +477,7 @@ func (e *eventWebhook) enabled(eventType string) bool {
 // start runs the worker, with a first pass at once.
 func (e *eventWebhook) start(ctx context.Context, wg *sync.WaitGroup) {
 	e.done = make(chan struct{})
+	e.notices = wg
 	select {
 	case e.kick <- struct{}{}:
 	default:
@@ -593,7 +598,17 @@ func (e *eventWebhook) deliver(ctx context.Context, event outboxEvent) bool {
 		}
 		e.failStreak = 0
 		if event.Type == eventSummaryCompleted && event.JobID != "" && e.summaryAccepted != nil {
-			e.summaryAccepted(event.JobID)
+			if e.notices == nil {
+				e.summaryAccepted(event.JobID)
+			} else {
+				// Added while this worker is counted, so never racing a Wait at zero.
+				wg, accepted, jobID := e.notices, e.summaryAccepted, event.JobID
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					accepted(jobID)
+				}()
+			}
 		}
 		return true
 	}
