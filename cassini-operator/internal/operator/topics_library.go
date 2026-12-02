@@ -906,15 +906,6 @@ func sameStringPtr(a, b *string) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
 
-func slicesContains(list []string, v string) bool {
-	for _, item := range list {
-		if item == v {
-			return true
-		}
-	}
-	return false
-}
-
 // restyleLibraryTag starts the Tag manager's relabel and restyle job over the
 // caller's recordings carrying the tag; nil when there are none. rewritten is
 // false when there are some and the job did not start.
@@ -1039,10 +1030,10 @@ func (s *annotationService) serveTopicHistory(w http.ResponseWriter, r *http.Req
 		if !e.redacted {
 			label, definition := e.change.Label, e.change.Definition
 			v.Label, v.Definition = &label, &definition
-			if slicesContains(e.change.Scrubbed, "label") {
+			if slices.Contains(e.change.Scrubbed, "label") {
 				v.Label = nil
 			}
-			if slicesContains(e.change.Scrubbed, "definition") {
+			if slices.Contains(e.change.Scrubbed, "definition") {
 				v.Definition = nil
 			}
 			if e.revision != row.Revision {
@@ -1124,7 +1115,7 @@ func (s *annotationService) redactTopicRevision(w http.ResponseWriter, r *http.R
 		http.NotFound(w, r)
 		return
 	}
-	if !slicesContains(authors, caller) && !s.isAdmin(ctx, caller) {
+	if !slices.Contains(authors, caller) && !s.isAdmin(ctx, caller) {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "not-allowed"})
 		return
 	}

@@ -4,15 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-
-	"cassini-operator/internal/operator/appapi"
 )
 
 // seedSuggestion makes a topic and a pending suggestion of it on a meeting.
@@ -35,16 +32,9 @@ func seedSuggestion(t *testing.T, topics *topicsService, tagID, label, opusName 
 	}
 }
 
+// reviewCall is topicCall with a path relative to annotations/topics/.
 func reviewCall(h http.Handler, method, path, caller, body string) *httptest.ResponseRecorder {
-	var reader io.Reader
-	if body != "" {
-		reader = strings.NewReader(body)
-	}
-	req := httptest.NewRequest(method, "/annotations/topics/"+path, reader)
-	req = req.WithContext(appapi.WithUserID(req.Context(), caller))
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	return rec
+	return topicCall(h, method, "/"+path, caller, body)
 }
 
 func meetingSuggestions(t *testing.T, h http.Handler, caller string) topicMeetingView {
