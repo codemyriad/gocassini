@@ -10062,9 +10062,10 @@ export type NamespaceViewerTranslation = {
 			 */
 			words_from: RequiredParams<'room' | 'words'>
 			/**
-			 * P​r​o​p​o​s​e​d​ ​a​s​:
+			 * P​r​o​p​o​s​e​d​ ​a​s​:​ ​{​n​a​m​e​}
+			 * @param {unknown} name
 			 */
-			proposed_as: string
+			proposed_as: RequiredParams<'name'>
 			/**
 			 * w​o​r​d​s​ ​f​r​o​m​ ​m​e​e​t​i​n​g​s​ ​i​n​ ​{​r​o​o​m​}​:​ ​{​w​o​r​d​s​}
 			 * @param {unknown} room
@@ -19845,9 +19846,9 @@ export type TranslationFunctions = {
 				 */
 				words_from: (arg: { room: unknown, words: unknown }) => LocalizedString
 				/**
-				 * Proposed as:
+				 * Proposed as: {name}
 				 */
-				proposed_as: () => LocalizedString
+				proposed_as: (arg: { name: unknown }) => LocalizedString
 				/**
 				 * words from meetings in {room}: {words}
 				 */

@@ -1136,7 +1136,7 @@
       "flag_edges": "mostly greetings and wrap-ups",
       "flag_routine": "in most of the room's meetings",
       "words_from": "Words from meetings in {room}: {words}",
-      "proposed_as": "Proposed as:",
+      "proposed_as": "Proposed as: {name}",
       "proposed_words": "words from meetings in {room}: {words}",
       "nearest": "Close to the topic “{label}”: link it there if it is the same thing.",
       "name_placeholder": "Name it in your words",

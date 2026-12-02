@@ -346,7 +346,10 @@ const topics = {
     definition_hint: "Describe one subject in the language people use in your meetings.",
     definition_placeholder: "For example: Preparing a software release, testing it on staging, and deciding when to publish it.",
     save_failed: "The topic could not be saved. Try again.",
-    // After "… was a topic that has been retired.": two buttons, "Restore" or "create a separate topic".
+    // After "… was a topic that has been retired.", one line made of three
+    // pieces always shown in this order: the button "Restore", the word "or",
+    // and the button "create a separate topic". Translate each so that the
+    // line reads as one sentence in that order.
     restore: "Restore",
     or: "or",
     create_separate: "create a separate topic",
@@ -417,8 +420,8 @@ const topics = {
     flag_routine: "in most of the room's meetings",
     // {room} is the room's name; {words} a list of words.
     words_from: "Words from meetings in {room}: {words}",
-    // Before the proposed name, in bold.
-    proposed_as: "Proposed as:",
+    // {name} is the proposed name, shown in bold.
+    proposed_as: "Proposed as: {name}",
     // After the proposed name. {room} is the room's name; {words} a list of words.
     proposed_words: "words from meetings in {room}: {words}",
     // {label} is a topic's name.

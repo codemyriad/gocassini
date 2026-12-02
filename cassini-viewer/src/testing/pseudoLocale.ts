@@ -41,7 +41,10 @@ function withoutMarked(text: string): string {
     before = text;
     text = text.replace(/⟪[^⟪⟫]*⟫/gu, CUT);
   }
-  return text;
+  // A string the component splits around markup it draws in between (a
+  // bold name) leaves its opening mark in one text node and its closing mark
+  // in another.
+  return text.replace(/⟪[^⟫]*$/u, CUT).replace(/^[^⟪]*⟫/u, CUT);
 }
 
 // untranslated lists the words in a rendered element that do not come from

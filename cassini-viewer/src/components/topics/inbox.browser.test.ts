@@ -4,7 +4,9 @@ import { page } from "vitest/browser";
 import TopicInbox from "./TopicInbox.svelte";
 import { AnnotationError } from "../../viewer/annotations";
 import { get } from "svelte/store";
-import { LL } from "../../i18n";
+import { LL, locale, useLocale } from "../../i18n";
+import { setLocale } from "../../i18n/i18n-svelte";
+import { loadedLocales } from "../../i18n/i18n-util";
 import { type Topic, type TopicProposal } from "../../viewer/topics";
 import "../../app.css";
 
@@ -179,6 +181,26 @@ describe("Proposed topics", () => {
     show();
     await page.getByRole("button", { name: "Create topic" }).first().click();
     await expect.element(page.getByText("Proposed as:", { exact: false }).first()).toHaveTextContent("parking / garage");
+  });
+
+  it("puts the proposed name, in bold, where the translation places it", async () => {
+    const before = get(locale);
+    const kept = loadedLocales.hr;
+    const dictionary = structuredClone(loadedLocales.en);
+    dictionary.viewer.topics.inbox.proposed_as = "{name} is what Cassini proposes";
+    loadedLocales.hr = dictionary;
+    setLocale("hr");
+    try {
+      show();
+      await page.getByRole("button", { name: "Create topic" }).first().click();
+      const line = page.getByText("is what Cassini proposes", { exact: false }).first();
+      await expect.element(line).toHaveTextContent(/^parking \/ garage is what Cassini proposes · /);
+      expect(line.element().querySelector("strong")?.textContent).toBe("parking / garage");
+    } finally {
+      loadedLocales.hr = kept;
+      setLocale("hr");
+      useLocale([before]);
+    }
   });
 
   it("says why Create topic is off when the definition is too long", async () => {

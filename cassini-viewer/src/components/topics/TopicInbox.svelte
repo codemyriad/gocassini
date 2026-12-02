@@ -21,6 +21,9 @@
   const dispatch = createEventDispatcher<{ changed: void }>();
   $: t = $LL.viewer.topics.inbox;
   $: shared = $LL.viewer.topics.shared;
+  // Stands for the proposed name in "Proposed as: {name}", so the name can be
+  // drawn in bold wherever the translation puts it.
+  const NAME_SLOT = "\u0000";
 
   let proposals: TopicProposal[] = [];
   let loaded = false;
@@ -263,8 +266,9 @@
         {#if cardErrors[proposal.id]}<p class="text-xs text-error" role="alert">{cardErrors[proposal.id]}</p>{/if}
         {#if creating?.id === proposal.id}
           {@const draft = creating}
+          {@const [asBefore, asAfter = ""] = t.proposed_as({ name: NAME_SLOT }).split(NAME_SLOT)}
           <div class="grid gap-1.5 rounded-box bg-base-200 p-2">
-            <p class="text-xs text-base-content/70">{t.proposed_as()} <strong>{proposal.draftName}</strong>{#if proposal.hints.length}{shared.separator()}{t.proposed_words({ room: proposal.room, words: proposal.hints.join(shared.list_separator()) })}{/if}</p>
+            <p class="text-xs text-base-content/70">{asBefore}<strong>{proposal.draftName}</strong>{asAfter}{#if proposal.hints.length}{shared.separator()}{t.proposed_words({ room: proposal.room, words: proposal.hints.join(shared.list_separator()) })}{/if}</p>
             <input class="input input-sm w-full" aria-label={$LL.viewer.topics.editor.name()} aria-describedby={draft.error ? `proposal-error-${proposal.id}` : undefined} maxlength="64" placeholder={t.name_placeholder()} disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "", retired: false })} />
             <textarea class="textarea textarea-sm w-full" rows="3" aria-label={t.definition()} aria-describedby={draft.error ? `proposal-error-${proposal.id}` : undefined} placeholder={t.definition_placeholder()} disabled={busy} value={draft.definition}
               on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
