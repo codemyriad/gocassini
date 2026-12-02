@@ -789,6 +789,12 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 	// two, say) is not proposed again under a new id. Its passages are kept
 	// on the decided proposal, beside those of the group that continues it:
 	// the proposal is all that says on a later pass that they were decided.
+	// The proposal then draws on the meetings of both halves, and the rule
+	// that a person sees a proposal only when they can read every meeting it
+	// draws on applies to all of them: someone who cannot read a meeting of
+	// the other half no longer sees it among the dismissed or linked ones,
+	// and cannot restore it. That is the same as for a proposal that grows
+	// by a meeting they cannot read; those who can read it all still can.
 	parts := map[int][]proposalCandidate{}
 	opened := 0
 	for g := range groups {
