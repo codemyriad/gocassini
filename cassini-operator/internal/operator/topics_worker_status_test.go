@@ -137,3 +137,23 @@ func TestTopicsStatusSendsTheStandingProblemsAsAList(t *testing.T) {
 		t.Fatalf("estimateSecondsPerMeeting = %d, want the measured 25 CPU-seconds", st.EstimateSecondsPerMeeting)
 	}
 }
+
+// worker.problems is always sent, as [] when nothing fails: the card takes a
+// present list as a newer operator, and then never falls back to lastError,
+// which still names an ended hold until a meeting completes.
+func TestTopicsStatusAlwaysSendsTheProblemsList(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	if _, body := getTopicsStatusWire(t, s); !strings.Contains(body, `"problems":[]`) {
+		t.Fatalf("no problems list when nothing fails: %s", body)
+	}
+	topics := s.rt.topics
+	s.rt.topics = nil
+	unavailable, err := json.Marshal(s.rt.topicsStatus(context.Background()))
+	s.rt.topics = topics
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(unavailable), `"problems":[]`) {
+		t.Fatalf("no problems list where topic suggestions cannot run: %s", unavailable)
+	}
+}

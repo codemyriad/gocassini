@@ -182,8 +182,9 @@ type topicsWorkerStats struct {
 	// Problems are the worker's standing problems, one sentence each: what
 	// failed in the last pass's own steps, and definitions too long for the
 	// model. LastError carries the same text joined, for logs and older
-	// apps.
-	Problems []string `json:"problems,omitempty"`
+	// apps. Always sent, empty when nothing fails: the Settings card reads a
+	// present list as a newer operator and stops showing LastError.
+	Problems []string `json:"problems"`
 }
 
 // topicsHoldStatus is a worker-wide hold as ADMIN status shows it.
@@ -642,9 +643,9 @@ func (t *topicsService) buildsWaiting(ctx context.Context) bool {
 
 // standingProblemsLocked are what still fail apart from any one meeting: the
 // pass's own steps and definitions that are too long. The caller holds
-// statsMu.
+// statsMu. Never nil, so that status sends an empty list.
 func (t *topicsService) standingProblemsLocked() []string {
-	problems := slices.Clone(t.passProblems)
+	problems := append([]string{}, t.passProblems...)
 	if t.tooLongNotice != "" {
 		problems = append(problems, t.tooLongNotice)
 	}

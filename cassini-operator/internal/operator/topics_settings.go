@@ -92,7 +92,8 @@ func (rt *Runtime) topicsSettingsHandler(w http.ResponseWriter, r *http.Request)
 func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 	settings := rt.currentSettings().TopicSuggestions
 	st := topicsStatus{Enabled: settings.Enabled, Threads: settings.Threads, ScorerVersion: topicsScorerVersion,
-		Counts: map[string]int{}, Unavailable: map[string]int{}, Blocked: []topicBlockedRow{}, Audit: []topicAuditRow{}, EstimateSecondsPerCheck: topicSecondsPerMeeting}
+		Counts: map[string]int{}, Unavailable: map[string]int{}, Blocked: []topicBlockedRow{}, Audit: []topicAuditRow{}, EstimateSecondsPerCheck: topicSecondsPerMeeting,
+		Worker: topicsWorkerStats{Problems: []string{}}}
 	s := rt.topics
 	if s == nil {
 		st.Reason = "unavailable"
