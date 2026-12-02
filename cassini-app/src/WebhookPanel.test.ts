@@ -12,6 +12,7 @@ const saved = (): WebhookSettings => ({
   timeout_seconds: 10,
   catalog: [],
   summary_notice: "",
+  summary_notice_unnamed: false,
   delivery: quiet(),
   error: "",
 });

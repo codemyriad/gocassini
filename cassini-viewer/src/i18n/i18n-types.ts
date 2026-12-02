@@ -5509,6 +5509,10 @@ export type NamespaceAppTranslation = {
 			 */
 			saved_notice: RequiredParams<'notice'>
 			/**
+			 * S​u​m​m​a​r​i​e​s​ ​a​r​e​ ​b​e​i​n​g​ ​s​e​n​t​,​ ​b​u​t​ ​m​e​e​t​i​n​g​s​ ​c​a​n​'​t​ ​s​h​o​w​ ​w​h​e​r​e​ ​t​o​,​ ​b​e​c​a​u​s​e​ ​o​f​ ​h​o​w​ ​t​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​w​r​i​t​t​e​n​.​ ​E​d​i​t​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​a​n​d​ ​s​a​v​e​ ​i​t​s​ ​p​l​a​i​n​ ​a​d​d​r​e​s​s​ ​(​a​n​ ​i​n​t​e​r​n​a​t​i​o​n​a​l​ ​n​a​m​e​ ​i​n​ ​i​t​s​ ​x​n​-​-​ ​f​o​r​m​)​.
+			 */
+			summary_notice_unnamed: string
+			/**
 			 * W​r​i​t​e​ ​t​h​e​ ​r​e​a​s​o​n​ ​a​s​ ​p​l​a​i​n​ ​t​e​x​t​ ​o​n​ ​o​n​e​ ​l​i​n​e​,​ ​w​i​t​h​o​u​t​ ​l​i​n​e​ ​b​r​e​a​k​s​,​ ​i​n​v​i​s​i​b​l​e​ ​c​h​a​r​a​c​t​e​r​s​ ​o​r​ ​M​a​r​k​d​o​w​n​ ​l​i​n​k​s​.
 			 */
 			error_summary_notice_invalid: string
@@ -14558,6 +14562,10 @@ export type TranslationFunctions = {
 				 * Notice: “{notice}”
 				 */
 				saved_notice: (arg: { notice: unknown }) => LocalizedString
+				/**
+				 * Summaries are being sent, but meetings can't show where to, because of how this address is written. Edit the receiver and save its plain address (an international name in its xn-- form).
+				 */
+				summary_notice_unnamed: () => LocalizedString
 				/**
 				 * Write the reason as plain text on one line, without line breaks, invisible characters or Markdown links.
 				 */

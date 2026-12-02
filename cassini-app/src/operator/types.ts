@@ -347,6 +347,9 @@ export interface WebhookSettings {
   // {host}." on meetings whose summary was sent. Kept while summary.completed
   // is unticked. "" when there is none, or the operator is older.
   summary_notice: string;
+  // Summaries are sent, but meetings cannot name the address (a 0.4.0 one), so
+  // they show no notice until it is saved again (#532).
+  summary_notice_unnamed: boolean;
   delivery: WebhookDelivery;
   // Why the saved settings were refused at startup; url, secret_set and
   // events are empty when it is set.

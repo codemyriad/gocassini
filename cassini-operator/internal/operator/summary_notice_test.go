@@ -3,6 +3,7 @@ package operator
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -46,14 +47,17 @@ func TestNoticeHostFixture(t *testing.T) {
 	}
 	rt := eventWebhookRuntimeForTest(t)
 	rt.startEventWebhook()
-	for _, c := range fixture.Cases {
+	for i, c := range fixture.Cases {
 		if got := eventNoticeHost(c.URL); got != c.Host {
 			t.Errorf("eventNoticeHost(%q) = %q, want %q", c.URL, got, c.Host)
 		}
-		body, _ := json.Marshal(map[string]any{"url": c.URL, "secret": testSecret, "events": []string{eventSummaryCompleted}})
+		// Each its own secret: a new address refuses the previous one.
+		secret := fmt.Sprintf("%s-%02d", testSecret, i)
+		body, _ := json.Marshal(map[string]any{"url": c.URL, "secret": secret, "events": []string{eventSummaryCompleted}})
 		code, out := putEventWebhookSettings(t, rt, string(body))
 		// A link-local address is refused as such before its host is read.
-		if refused := code == http.StatusBadRequest && (out["error_code"] == "webhook_url_invalid" || out["error_code"] == "webhook_address_not_allowed"); refused != (c.Host == "") {
+		refused := code == http.StatusBadRequest && (out["error_code"] == "webhook_url_invalid" || out["error_code"] == "webhook_address_not_allowed")
+		if c.Host == "" && !refused || c.Host != "" && code != http.StatusOK {
 			t.Errorf("PUT %q = %d %v, want refused=%v", c.URL, code, out, c.Host == "")
 		}
 	}
