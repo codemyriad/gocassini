@@ -114,7 +114,7 @@ type topicForScoring struct {
 // the global ones.
 func (t topicForScoring) params() topicScorerParams {
 	if t.Params == (topicScorerParams{}) {
-		return topicScorerV1
+		return topicScorerDefaults
 	}
 	return t.Params
 }
@@ -136,7 +136,7 @@ type topicScoringInputs struct {
 }
 
 // scoringInputs loads the controls and every active topic that has a vector
-// for the current versions. ready is false until both controls have one: no
+// for the current versions. ready is false until every control has one: no
 // meeting is scored before then.
 func (s *topicsStore) scoringInputs(ctx context.Context, v topicVersions) (topicScoringInputs, bool, error) {
 	in := topicScoringInputs{Versions: v, ScorerKey: topicsScorerKey()}
@@ -162,7 +162,7 @@ func (s *topicsStore) scoringInputs(ctx context.Context, v topicVersions) (topic
 			return t, err
 		}
 		t.Starter = currentStarter(origin, t.DefinitionSHA)
-		t.Params, t.ScorerKey = topicScorerV1, in.ScorerKey
+		t.Params, t.ScorerKey = topicScorerDefaults, in.ScorerKey
 		return t, nil
 	}, `SELECT l.tag_id,l.label_folded,l.definition_sha,l.origin,t.vector FROM topic_library l
  JOIN topic_text_vector t ON t.kind=? AND t.sha=l.definition_sha AND t.model_revision=? AND t.recipe_version=?

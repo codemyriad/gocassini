@@ -19,7 +19,7 @@ func gateVector(c float64) []float32 {
 
 func gateSample(meeting string, c float64, positive bool) topicGateSample {
 	passages := []topicPassage{{StartMS: 0, EndMS: 60000, WordCount: 120, Vector: gateVector(c)}}
-	return topicGateSample{Meeting: meeting, Positive: positive, Passages: topicPassageScores(passages, gateTopic, gateControls, topicScorerV1)}
+	return topicGateSample{Meeting: meeting, Positive: positive, Passages: topicPassageScores(passages, gateTopic, gateControls, topicScorerDefaults)}
 }
 
 var gateTopic, gateControls = []float32{1, 0, 0, 0}, [][]float32{{0, 0, 0, 1}}
@@ -27,7 +27,7 @@ var gateTopic, gateControls = []float32{1, 0, 0, 0}, [][]float32{{0, 0, 0, 1}}
 // fitGate fits a topic that scores under the global gate, or under held.
 func fitGate(t *testing.T, samples []topicGateSample, held ...float64) topicGate {
 	t.Helper()
-	p := topicScorerV1
+	p := topicScorerDefaults
 	if len(held) == 1 {
 		p.Threshold = held[0]
 	}
@@ -40,7 +40,7 @@ func fitGate(t *testing.T, samples []topicGateSample, held ...float64) topicGate
 
 func TestReviewFitsCannotRelaxEitherGlobalCutoff(t *testing.T) {
 	for _, gate := range topicGateGrid {
-		if gate[0] < topicScorerV1.Threshold || gate[1] < topicScorerV1.Margin {
+		if gate[0] < topicScorerDefaults.Threshold || gate[1] < topicScorerDefaults.Margin {
 			t.Fatalf("review-only fit admits unreviewed candidates: %v", gate)
 		}
 	}
@@ -162,7 +162,7 @@ func TestAnAcceptedGateStaysUntilTheVerdictsTurnAgainstIt(t *testing.T) {
 	if gate := fitGate(t, later); gate.fitted() {
 		t.Fatalf("a first fit on these verdicts is not accepted: %+v", gate)
 	}
-	if gate := fitGate(t, later, 0.71); gate.Threshold != 0.71 || gate.Margin != topicScorerV1.Margin {
+	if gate := fitGate(t, later, 0.71); gate.Threshold != 0.71 || gate.Margin != topicScorerDefaults.Margin {
 		t.Fatalf("the accepted gate still beats the global one and stays: %+v", gate)
 	}
 	// People confirm as many meetings under the gate as they rejected there:
@@ -236,7 +236,7 @@ func TestAGateFitStopsWhenItsWorkIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	samples := []topicGateSample{gateSample("m", 0.75, true)}
-	if _, err := fitTopicGate(ctx, samples, topicScorerV1); err != context.Canceled {
+	if _, err := fitTopicGate(ctx, samples, topicScorerDefaults); err != context.Canceled {
 		t.Fatalf("a cancelled fit: %v", err)
 	}
 	f := newGateFixture(t)
@@ -385,7 +385,7 @@ func TestFittedGatesRescoreTheirTopicAndLapseWithTheDefinition(t *testing.T) {
 	s.store.db.Exec(`UPDATE topic_library SET definition='Exes and wyes.',definition_sha=? WHERE tag_id='tag_x'`, newSHA)
 	s.store.putTextVector(ctx, topicTextDefinition, newSHA, v, gateTopic)
 	inputs, _, _ = s.store.scoringInputs(ctx, v)
-	if inputs.Topics[0].Params != topicScorerV1 || inputs.Topics[0].ScorerKey != topicsScorerKey() {
+	if inputs.Topics[0].Params != topicScorerDefaults || inputs.Topics[0].ScorerKey != topicsScorerKey() {
 		t.Fatalf("a fit on another definition is ignored: %+v", inputs.Topics[0].Params)
 	}
 	if err := s.fitGates(ctx, v); err != nil {
@@ -529,7 +529,7 @@ func TestSwappingAVerdictRefitsAndAScorerChangeVoidsTheGate(t *testing.T) {
 	raw, _ := json.Marshal(second)
 	f.s.store.db.Exec(`UPDATE topic_meta SET value=? WHERE key=?`, string(raw), topicGateMetaPrefix+"tag_x")
 	inputs, _, _ := f.s.store.scoringInputs(ctx, f.v)
-	if inputs.Topics[0].Params != topicScorerV1 {
+	if inputs.Topics[0].Params != topicScorerDefaults {
 		t.Fatalf("a gate from another scorer applies: %+v", inputs.Topics[0].Params)
 	}
 }
@@ -681,13 +681,13 @@ func TestARescoreUnderASupersededGateWritesNothing(t *testing.T) {
 }
 
 func TestProposalsTreatAPassageAsCoveredAtTheTopicsOwnGate(t *testing.T) {
-	strict := topicScorerV1
+	strict := topicScorerDefaults
 	strict.Threshold = 0.74
 	inputs := topicScoringInputs{Controls: gateControls, Topics: []topicForScoring{{TagID: "t", Vector: gateTopic, Params: strict}}}
 	if coveredByATopic(topicPassage{Vector: gateVector(0.705)}, 0, inputs) {
 		t.Fatal("below the topic's fitted gate, a passage is not covered")
 	}
-	inputs.Topics[0].Params = topicScorerV1
+	inputs.Topics[0].Params = topicScorerDefaults
 	if !coveredByATopic(topicPassage{Vector: gateVector(0.705)}, 0, inputs) {
 		t.Fatal("above the global gate it is")
 	}

@@ -158,7 +158,7 @@ func exportTopicVerdicts(ctx context.Context, store *topicsStore, w io.Writer) (
 	}
 	enc := json.NewEncoder(w)
 	if err := enc.Encode(topicsExportHeader{Format: topicsExportFormat, ScorerVersion: topicsScorerVersion, ScorerKey: topicsScorerKey(),
-		Threshold: topicScorerV1.Threshold, Margin: topicScorerV1.Margin, DetectorVersion: topicsExpectedDetectorVersion, Rows: len(kept)}); err != nil {
+		Threshold: topicScorerDefaults.Threshold, Margin: topicScorerDefaults.Margin, DetectorVersion: topicsExpectedDetectorVersion, Rows: len(kept)}); err != nil {
 		return 0, err
 	}
 	for _, r := range kept {

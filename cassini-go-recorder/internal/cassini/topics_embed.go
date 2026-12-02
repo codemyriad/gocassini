@@ -50,8 +50,9 @@ type topicsPassagesHeader struct {
 	RecordedLanguage string `json:"recordedLanguage,omitempty"`
 	// TruncatedNone says no passage was cut: over-long text is split.
 	TruncatedNone bool `json:"truncatedNone"`
-	// SpeakerTermHashes are the sha256 of the words of the speakers' names
-	// (topics.SpeakerTermHashes), so names can be kept out of draft topic
+	// SpeakerTermHashes are the HMAC-SHA256, under the install's speaker
+	// key, of the words of the speakers' names (topics.SpeakerTermHashes),
+	// so names can be kept out of draft topic
 	// names without the vectors file holding a name.
 	SpeakerTermHashes []string `json:"speakerTermHashes"`
 }

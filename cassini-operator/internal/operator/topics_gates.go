@@ -38,8 +38,8 @@ const (
 // Verdicts on surfaced suggestions cannot validate newly admitted meetings.
 var topicGateGrid = func() [][2]float64 {
 	var grid [][2]float64
-	for t := int(math.Round(topicScorerV1.Threshold * 100)); t <= 80; t++ {
-		for m := int(math.Round(topicScorerV1.Margin * 100)); m <= 12; m++ {
+	for t := int(math.Round(topicScorerDefaults.Threshold * 100)); t <= 80; t++ {
+		for m := int(math.Round(topicScorerDefaults.Margin * 100)); m <= 12; m++ {
 			grid = append(grid, [2]float64{float64(t) / 100, float64(m) / 100})
 		}
 	}
@@ -78,7 +78,7 @@ type topicGate struct {
 
 // fitted says whether the gate differs from the global one.
 func (g topicGate) fitted() bool {
-	return g.Threshold != topicScorerV1.Threshold || g.Margin != topicScorerV1.Margin
+	return g.Threshold != topicScorerDefaults.Threshold || g.Margin != topicScorerDefaults.Margin
 }
 
 // appliesTo says whether the gate was fitted on this definition and vector
@@ -90,7 +90,7 @@ func (g topicGate) appliesTo(t topicForScoring, v topicVersions) bool {
 // topicScorerKeyFor is a topic's scorer key: the global key, with its fitted
 // gate folded in when it has one.
 func topicScorerKeyFor(p topicScorerParams) string {
-	if p.Threshold == topicScorerV1.Threshold && p.Margin == topicScorerV1.Margin {
+	if p.Threshold == topicScorerDefaults.Threshold && p.Margin == topicScorerDefaults.Margin {
 		return topicsScorerKey()
 	}
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%s\n%g\n%g", topicsScorerKey(), p.Threshold, p.Margin)))
@@ -147,7 +147,7 @@ func topicGateMinGain(confirms, rejections int) int {
 // restores suggestions people are reviewing, so a gate must not follow every
 // small difference between two refits.
 func fitTopicGate(ctx context.Context, samples []topicGateSample, held topicScorerParams) (topicGate, error) {
-	global := topicScorerV1
+	global := topicScorerDefaults
 	gate := topicGate{Threshold: global.Threshold, Margin: global.Margin, Samples: len(samples), Rule: topicGateRule}
 	if len(samples) == 0 {
 		return gate, nil
@@ -260,7 +260,7 @@ func topicGateDistance(g int) float64 {
 	if g < 0 {
 		return math.Inf(1)
 	}
-	return math.Abs(topicGateGrid[g][0]-topicScorerV1.Threshold) + math.Abs(topicGateGrid[g][1]-topicScorerV1.Margin)
+	return math.Abs(topicGateGrid[g][0]-topicScorerDefaults.Threshold) + math.Abs(topicGateGrid[g][1]-topicScorerDefaults.Margin)
 }
 
 // topicGates reads every stored gate by tag id.
@@ -317,7 +317,7 @@ func (t *topicsService) fitGates(ctx context.Context, versions topicVersions) er
 		old, had := gates[topic.TagID]
 		// before is the gate the topic scores under now; held is the one a
 		// refit may keep.
-		before, held := topicScorerV1, topicScorerV1
+		before, held := topicScorerDefaults, topicScorerDefaults
 		if had && old.appliesTo(topic, versions) {
 			before.Threshold, before.Margin = old.Threshold, old.Margin
 			if old.Rule == topicGateRule {
@@ -334,7 +334,7 @@ func (t *topicsService) fitGates(ctx context.Context, versions topicVersions) er
 		}
 		if len(verdicts) < topicGateMinVerdicts || rejections < topicGateMinRejections {
 			if had {
-				if err := t.setGate(ctx, topic.TagID, nil, before != topicScorerV1); err != nil {
+				if err := t.setGate(ctx, topic.TagID, nil, before != topicScorerDefaults); err != nil {
 					return err
 				}
 			}
@@ -350,7 +350,7 @@ func (t *topicsService) fitGates(ctx context.Context, versions topicVersions) er
 				sampleRejections++
 			}
 		}
-		gate := topicGate{Threshold: topicScorerV1.Threshold, Margin: topicScorerV1.Margin, Samples: len(samples), Rule: topicGateRule}
+		gate := topicGate{Threshold: topicScorerDefaults.Threshold, Margin: topicScorerDefaults.Margin, Samples: len(samples), Rule: topicGateRule}
 		// The minimums hold for the verdicts that can be scored: right
 		// after a model change, few meetings have vectors in the new space.
 		if len(samples) >= topicGateMinVerdicts && sampleRejections >= topicGateMinRejections {
@@ -461,7 +461,7 @@ func (t *topicsService) gateSamples(ctx context.Context, topic topicForScoring, 
 			continue
 		}
 		// Every gate a fit tries is at least as strict as the global one.
-		out = append(out, topicGateSample{Meeting: v.Meeting, Positive: v.Positive, Passages: topicPassageScores(set.passages(), topic.Vector, controls, topicScorerV1)})
+		out = append(out, topicGateSample{Meeting: v.Meeting, Positive: v.Positive, Passages: topicPassageScores(set.passages(), topic.Vector, controls, topicScorerDefaults)})
 	}
 	return out, nil
 }
@@ -506,7 +506,7 @@ func effectiveScorerKeyTx(ctx context.Context, tx *sql.Tx, t topicForScoring, v 
 	if json.Unmarshal([]byte(raw), &g) != nil || !g.appliesTo(t, v) {
 		return topicsScorerKey(), nil
 	}
-	p := topicScorerV1
+	p := topicScorerDefaults
 	p.Threshold, p.Margin = g.Threshold, g.Margin
 	return topicScorerKeyFor(p), nil
 }

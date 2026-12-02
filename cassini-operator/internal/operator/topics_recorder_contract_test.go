@@ -82,7 +82,7 @@ func TestTopicsReadsThePassagesFileTheRecorderWrites(t *testing.T) {
 			first.StarterCues, second.StarterCues, last.StarterCues)
 	}
 	if first.Ordinal != 0 || first.StartMS != 0 || first.EndMS != 9550 || first.WordCount != 32 || first.TokenCount == 0 || first.Boundary != "pause" ||
-		last.Ordinal != 2 || last.Boundary != "end" || last.WordCount >= topicScorerV1.MinSupportWords {
+		last.Ordinal != 2 || last.Boundary != "end" || last.WordCount >= topicScorerDefaults.MinSupportWords {
 		t.Errorf("passages %+v ... %+v", first, last)
 	}
 	if len(first.Vector) != header.Dimensions || first.Vector[0] != 1 || second.Vector[1] != 1 {

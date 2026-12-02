@@ -84,17 +84,17 @@ func TestScoreTopicSpansBreakOnAPause(t *testing.T) {
 func TestScoreTopicControlsRejectGenericTalk(t *testing.T) {
 	passages := []topicPassage{{StartMS: 0, EndMS: 1000, WordCount: 80, Vector: unit(angleFor(0.9))}}
 	near := [][]float32{farControl[0], unit(angleFor(0.9) + 0.05)}
-	if d := scoreTopic(passages, topicX, near, topicScorerV1); len(d.Spans) != 0 {
+	if d := scoreTopic(passages, topicX, near, topicScorerDefaults); len(d.Spans) != 0 {
 		t.Fatalf("a passage as close to a control as to the topic supported it: %+v", d.Spans)
 	}
-	d := scoreTopic(passages, topicX, farControl, topicScorerV1)
+	d := scoreTopic(passages, topicX, farControl, topicScorerDefaults)
 	if len(d.Spans) != 1 || math.Abs(d.Spans[0].MinMargin-(0.9-topicCosine(passages[0].Vector, farControl[0]))) > 1e-6 {
 		t.Fatalf("spans %+v", d.Spans)
 	}
 }
 
 func TestScoreTopicThresholdMarginAndTheTwelveWordFloor(t *testing.T) {
-	p := topicScorerV1
+	p := topicScorerDefaults
 	at := func(score float64, words int, control []float32) int {
 		passages := []topicPassage{{StartMS: 0, EndMS: 1000, WordCount: words, Vector: unit(angleFor(score))}}
 		return len(scoreTopic(passages, topicX, [][]float32{control}, p).Spans)
@@ -188,13 +188,13 @@ func TestScoreTopicMeetingRule(t *testing.T) {
 
 func TestTopicsScorerKeyCoversTheControlsAndConstants(t *testing.T) {
 	key := topicsScorerKey()
-	saved := topicScorerV1
-	t.Cleanup(func() { topicScorerV1 = saved })
-	topicScorerV1.Threshold = 0.86
+	saved := topicScorerDefaults
+	t.Cleanup(func() { topicScorerDefaults = saved })
+	topicScorerDefaults.Threshold = 0.86
 	if topicsScorerKey() == key {
 		t.Fatal("the threshold is not in the scorer key")
 	}
-	topicScorerV1 = saved
+	topicScorerDefaults = saved
 	controls := topicControls
 	t.Cleanup(func() { topicControls = controls })
 	topicControls = append([]topicControl(nil), controls...)
@@ -246,7 +246,7 @@ func TestEveryControlLanguageHasBothControls(t *testing.T) {
 // of its span and however its passages point, and a short discussion
 // qualifies on its own only when it is unmistakable.
 func TestTheTunedRuleCountsEveryWord(t *testing.T) {
-	p := topicScorerV1
+	p := topicScorerDefaults
 	passages := scoredPassages(0.72, 0.5, 0.72, 0.5, 0.72, 0.5, 0.72, 0.5)
 	for i := range passages {
 		passages[i].WordCount = 20
@@ -366,14 +366,14 @@ func randomScorerMeeting(r *rand.Rand) (passages []topicPassage, topic []float32
 // to numbers scored against the global one.
 func TestScoringInTwoStepsDecidesWhatScoringEveryPassageInFullDoes(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
-	fitted := topicScorerV1
+	fitted := topicScorerDefaults
 	fitted.Threshold, fitted.Margin = 0.74, 0.09
 	joined := protoParams
 	joined.Threshold, joined.Margin = 0.7, 0.05
 	qualified := 0
 	for range 400 {
 		passages, topic, controls := randomScorerMeeting(r)
-		for _, p := range []topicScorerParams{topicScorerV1, protoParams, joined, fitted} {
+		for _, p := range []topicScorerParams{topicScorerDefaults, protoParams, joined, fitted} {
 			reason, spans := referenceScoreTopic(passages, topic, controls, p)
 			if reason != "" {
 				qualified++
@@ -384,7 +384,7 @@ func TestScoringInTwoStepsDecidesWhatScoringEveryPassageInFullDoes(t *testing.T)
 			}
 		}
 		reason, spans := referenceScoreTopic(passages, topic, controls, fitted)
-		d := decideTopic(topicPassageScores(passages, topic, controls, topicScorerV1), fitted)
+		d := decideTopic(topicPassageScores(passages, topic, controls, topicScorerDefaults), fitted)
 		if d.Reason != reason || !reflect.DeepEqual(d.Spans, spans) {
 			t.Fatalf("a stricter gate on stored numbers: got %q %+v, want %q %+v", d.Reason, d.Spans, reason, spans)
 		}
@@ -401,11 +401,11 @@ func TestAPassageTheFloorTurnsDownIsNotComparedWithTheControls(t *testing.T) {
 	passages := scoredPassages(0.9, 0.5, 0.9)
 	passages[2].WordCount = 5
 	// A control of the wrong size cannot be compared with anything.
-	scores := topicPassageScores(passages[1:], topicX, [][]float32{nil}, topicScorerV1)
+	scores := topicPassageScores(passages[1:], topicX, [][]float32{nil}, topicScorerDefaults)
 	if scores[0].Candidate || scores[1].Candidate || math.Abs(scores[0].Score-0.5) > 1e-6 {
 		t.Fatalf("scores %+v", scores)
 	}
-	scores = topicPassageScores(passages, topicX, farControl, topicScorerV1)
+	scores = topicPassageScores(passages, topicX, farControl, topicScorerDefaults)
 	if !scores[0].Candidate || math.Abs(scores[0].Margin-(0.9-topicCosine(passages[0].Vector, farControl[0]))) > 1e-6 {
 		t.Fatalf("a candidate keeps its margin: %+v", scores[0])
 	}

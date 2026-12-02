@@ -21,7 +21,7 @@ import (
 const topicsEvalCommand = "topics-eval"
 
 // topicsEvalGates are the gates --sweep reports around the default 0.68/0.06
-// of recipe r2. Gate 1 swept the prototype's 0.83/0.04 to 0.89/0.08 on r1.
+// of recipe r2.
 var topicsEvalGates = [][2]float64{{0.64, 0.04}, {0.66, 0.05}, {0.68, 0.06}, {0.70, 0.07}, {0.72, 0.08}}
 
 type topicsEvalMeeting struct {
@@ -76,7 +76,7 @@ func runTopicsEval(_ context.Context, args []string, stdout, stderr io.Writer) i
 	fs := flag.NewFlagSet(topicsEvalCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	vectorsDir := fs.String("vectors", "", "folder of `cassini topics embed` outputs, one <meeting>.jsonl each")
-	definitions := fs.String("definitions", "", "`cassini topics embed-texts` output: every topic and both controls")
+	definitions := fs.String("definitions", "", "`cassini topics embed-texts` output: every topic and the controls (at least the English gardening and astronomy pair)")
 	reference := fs.String("reference", "", "assignments to compare with: {\"meetings\": [...], \"assignments\": [{\"meeting\", \"topic\"}]}")
 	labels := fs.String("labels", "", "people's labels, JSON lines {\"meeting\", \"topic\", \"labeller\", \"inTopic\"}: agreement, precision and estimated recall per language")
 	sweep := fs.Bool("sweep", false, "also report the gates 0.64/0.04, 0.66/0.05, 0.70/0.07 and 0.72/0.08")
@@ -208,7 +208,7 @@ func topicsEval(vectorsDir, definitionsPath, referencePath, labelsPath string, s
 			}
 		}
 	}
-	gates := [][2]float64{{topicScorerV1.Threshold, topicScorerV1.Margin}}
+	gates := [][2]float64{{topicScorerDefaults.Threshold, topicScorerDefaults.Margin}}
 	if sweep {
 		for _, g := range topicsEvalGates {
 			if g != gates[0] {
@@ -217,7 +217,7 @@ func topicsEval(vectorsDir, definitionsPath, referencePath, labelsPath string, s
 		}
 	}
 	for _, gate := range gates {
-		p := topicScorerV1
+		p := topicScorerDefaults
 		p.Threshold, p.Margin = gate[0], gate[1]
 		result := topicsEvalGateResult{Threshold: gate[0], Margin: gate[1], PerTopic: map[string]int{}, assigned: map[string]bool{}}
 		for _, m := range meetings {

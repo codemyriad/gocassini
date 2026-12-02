@@ -42,13 +42,14 @@ type topicScorerParams struct {
 	StrongMinMargin      float64 `json:"strongMinMargin"`
 }
 
-// topicScorerV1 holds the constants chosen against labelled meetings on the
-// retrieval prompts of embed recipe r2 (Gate 2, evaluation.md), by
-// cross-validation over meetings. Every supporting word counts: joining spans
-// by their passages' cosine, and dropping spans under 25 words, both lost
-// topics the labellers saw. The short-strong rule rarely fires and is kept for
-// short, unmistakable discussions.
-var topicScorerV1 = topicScorerParams{
+// topicScorerDefaults are the global constants, which a topic's fitted gate
+// overrides only in Threshold and Margin. They were chosen against labelled
+// meetings on the retrieval prompts of embed recipe r2 (Gate 2,
+// evaluation.md), by cross-validation over meetings. Every supporting word
+// counts: joining spans by their passages' cosine, and dropping spans under
+// 25 words, both lost topics the labellers saw. The short-strong rule rarely
+// fires and is kept for short, unmistakable discussions.
+var topicScorerDefaults = topicScorerParams{
 	Threshold: 0.68, Margin: 0.06, MinSupportWords: 12,
 	SpanGapMS: 2500, SpanJoinCosine: 0,
 	SubstantialSpanWords: 0, QualifyWords: 80,
@@ -63,8 +64,8 @@ type topicControl struct {
 	Definition string `json:"definition"`
 }
 
-// topicControls are the prototype's two controls, written in several
-// languages. Text in a language scores higher against a definition in the
+// topicControls are two controls, gardening and astronomy, each written in
+// several languages. Text in a language scores higher against a definition in the
 // same language, so a margin over English controls alone was far too easy to
 // clear for an Italian definition on an Italian meeting and far too hard for
 // an English one (Gate 2, evaluation.md). The best control is the highest of
@@ -108,7 +109,7 @@ func topicsScorerKey() string {
 		Controls        []topicControl       `json:"controls"`
 		Languages       []string             `json:"languages"`
 		DetectorVersion string               `json:"detectorVersion"`
-	}{topicsScorerVersion, starterPolicy, starterRules(), topicScorerV1, topicControls, topicsValidatedLanguages, topicsExpectedDetectorVersion})
+	}{topicsScorerVersion, starterPolicy, starterRules(), topicScorerDefaults, topicControls, topicsValidatedLanguages, topicsExpectedDetectorVersion})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
@@ -164,7 +165,7 @@ func (d topicDecision) qualifies() bool { return d.Reason != "" }
 func (d topicDecision) counts(span topicSpan) bool {
 	p := d.params
 	if p == (topicScorerParams{}) {
-		p = topicScorerV1
+		p = topicScorerDefaults
 	}
 	if d.Reason == topicReasonStrong {
 		return span.WordCount >= p.StrongSpanWords && span.MinScore >= p.StrongMinScore && span.MinMargin >= p.StrongMinMargin
@@ -285,10 +286,9 @@ func topicQualifies(spans []topicSpan, p topicScorerParams) string {
 	return ""
 }
 
-// topicCosine is the dot product of two unit vectors, summed in float64. The
-// prototype compared float32 scores with the thresholds; the two differ only
-// in the last float32 digit, which decided none of Gate 1's 660 decisions on
-// fp32 vectors (evaluation.md).
+// topicCosine is the dot product of two unit vectors, summed in float64. A
+// float32 sum differs only in the last float32 digit, which decided none of
+// Gate 1's 660 decisions on fp32 vectors (evaluation.md).
 func topicCosine(a, b []float32) float64 {
 	var sum float64
 	for i := range a {
