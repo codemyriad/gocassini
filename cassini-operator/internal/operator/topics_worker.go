@@ -110,6 +110,7 @@ type topicsService struct {
 	start   sync.Once
 
 	previewSlot chan struct{}
+	drafts      topicDraftPreviews
 
 	versionsMu sync.Mutex
 	versionsAt time.Time

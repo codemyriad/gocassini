@@ -7,7 +7,9 @@ import (
 	"errors"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 )
@@ -15,6 +17,136 @@ import (
 const previewMeetingLimit = 60
 const previewExampleLimit = 3
 const previewMatchPageSize = 20
+
+// A draft nobody has saved is embedded for its preview: a model load, like a
+// saved definition's, but one that every pause in typing can ask for.
+const (
+	// previewDraftBurst is how many new draft texts one person may have
+	// embedded back to back, and previewDraftRefill how fast one comes back.
+	// The editor asks at each pause in typing, so the burst covers writing a
+	// definition; the refill is what a loop gets.
+	previewDraftBurst  = 30
+	previewDraftRefill = 5 * time.Second
+	// A draft's vector is kept this long, in memory only, so paging through
+	// its matches, Retry and typing back to an earlier wording do not run
+	// the model again.
+	previewDraftVectorTTL = 10 * time.Minute
+	previewDraftVectors   = 64
+)
+
+// topicWorkGate admits optional model work now or not at all. ok is false
+// while a recording leaves no room for it. Otherwise work derives from parent
+// and is cancelled with errRecordingPriority the moment a recording starts,
+// and done ends the admission.
+type topicWorkGate func(parent context.Context) (work context.Context, done func(), ok bool)
+
+// topicDraftPreviews is what the preview keeps between requests. Its zero
+// value is ready to use.
+type topicDraftPreviews struct {
+	// gate admits a draft embed; nil means yieldToRecordings.
+	gate topicWorkGate
+
+	mu      sync.Mutex
+	vectors map[draftVectorKey]draftVector
+	limiter *searchRateLimiter
+	// now is the clock of the vectors' lifetime; nil means time.Now.
+	now func() time.Time
+}
+
+// draftVectorKey names a draft text in one vector space.
+type draftVectorKey struct{ sha, modelRevision, recipeVersion string }
+
+// draftVector is what embedding a draft gave: its vector, or that it is over
+// the model's token limit.
+type draftVector struct {
+	vector  []float32
+	tooLong bool
+	at      time.Time
+}
+
+func (d *topicDraftPreviews) clock() time.Time {
+	if d.now != nil {
+		return d.now()
+	}
+	return time.Now()
+}
+
+func (d *topicDraftPreviews) vector(key draftVectorKey) (draftVector, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	v, ok := d.vectors[key]
+	if ok && d.clock().Sub(v.at) >= previewDraftVectorTTL {
+		delete(d.vectors, key)
+		return draftVector{}, false
+	}
+	return v, ok
+}
+
+// keep stores a draft's vector, dropping those past their lifetime and then
+// the oldest while there are more than previewDraftVectors.
+func (d *topicDraftPreviews) keep(key draftVectorKey, v draftVector) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := d.clock()
+	if d.vectors == nil {
+		d.vectors = map[draftVectorKey]draftVector{}
+	}
+	v.at = now
+	d.vectors[key] = v
+	for k, old := range d.vectors {
+		if now.Sub(old.at) >= previewDraftVectorTTL {
+			delete(d.vectors, k)
+		}
+	}
+	for len(d.vectors) > previewDraftVectors {
+		var oldest draftVectorKey
+		found := false
+		for k, old := range d.vectors {
+			if k != key && (!found || old.at.Before(d.vectors[oldest].at)) {
+				oldest, found = k, true
+			}
+		}
+		delete(d.vectors, oldest)
+	}
+}
+
+// allow says whether this person may have one more new draft embedded now,
+// and how long to wait if not.
+func (d *topicDraftPreviews) allow(caller string) (bool, time.Duration) {
+	d.mu.Lock()
+	if d.limiter == nil {
+		d.limiter = &searchRateLimiter{buckets: map[string]*searchBucket{}, now: time.Now, burst: previewDraftBurst, refill: previewDraftRefill}
+	}
+	limiter := d.limiter
+	d.mu.Unlock()
+	return limiter.allow(caller)
+}
+
+// yieldToRecordings is the gate of a draft embed: the embed starts only while
+// recordings leave room for background work, and it joins the builds a
+// recording that starts cancels. The check and the registration happen under
+// the lock reserveRecordSlot takes, so a capture cannot start between them.
+func (t *topicsService) yieldToRecordings(parent context.Context) (context.Context, func(), bool) {
+	rt := t.rt
+	rt.priorityMu.Lock()
+	defer rt.priorityMu.Unlock()
+	if rt.processingPolicy() != policyConcurrent && !rt.recordingIdleLocked() {
+		return nil, nil, false
+	}
+	work, cancel := context.WithCancelCause(parent)
+	if rt.priorityCancels == nil {
+		rt.priorityCancels = map[uint64]context.CancelCauseFunc{}
+	}
+	rt.priorityNext++
+	id := rt.priorityNext
+	rt.priorityCancels[id] = cancel
+	return work, func() {
+		rt.priorityMu.Lock()
+		delete(rt.priorityCancels, id)
+		rt.priorityMu.Unlock()
+		cancel(nil)
+	}, true
+}
 
 type topicMatchPreview struct {
 	Page      int              `json:"page"`
@@ -88,6 +220,7 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 		return
 	}
 	result, err := t.matchDraft(ctx, scope, draft.Definition, draft.TagID, draft.Page)
+	var limited *previewRateLimited
 	switch {
 	case err == nil:
 		writeJSON(w, http.StatusOK, result)
@@ -95,6 +228,11 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 		writeJSONError(w, http.StatusUnprocessableEntity, "definition-too-long")
 	case errors.Is(err, sql.ErrNoRows):
 		http.NotFound(w, r)
+	case errors.As(err, &limited):
+		w.Header().Set("Retry-After", strconv.Itoa(int((limited.wait+time.Second-1)/time.Second)))
+		writeJSONError(w, http.StatusTooManyRequests, "preview-rate-limited")
+	case errors.Is(err, errPreviewDeferred):
+		writeJSONError(w, http.StatusServiceUnavailable, "preview-deferred")
 	default:
 		writeJSONError(w, http.StatusServiceUnavailable, "preview-unavailable")
 	}
@@ -102,6 +240,15 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 
 var errPreviewTooLong = errors.New("definition exceeds model token limit")
 var errPreviewPreparing = errors.New("preview index is preparing")
+
+// errPreviewDeferred: a recording or a meeting build has the machine, and the
+// draft would need the model.
+var errPreviewDeferred = errors.New("preview waits for a recording or a build")
+
+// previewRateLimited: this person has had too many new drafts embedded.
+type previewRateLimited struct{ wait time.Duration }
+
+func (e *previewRateLimited) Error() string { return "too many draft previews" }
 
 func (t *topicsService) matchDraft(ctx context.Context, scope tagScope, definition, tagID string, page int) (topicMatchPreview, error) {
 	out := topicMatchPreview{PageSize: previewMatchPageSize, Matches: []previewPassage{}, Closest: []previewPassage{}}
@@ -117,7 +264,7 @@ func (t *topicsService) matchDraft(ctx context.Context, scope tagScope, definiti
 	if out.Available == 0 {
 		return out, nil
 	}
-	inputs, err := t.draftScoringInputs(ctx, definition, tagID, v)
+	inputs, err := t.draftScoringInputs(ctx, scope.caller, definition, tagID, v)
 	if err != nil {
 		return out, err
 	}
@@ -198,7 +345,10 @@ func (t *topicsService) checkedPreviewMeetings(ctx context.Context, visibleNames
 	return keys, rows.Err()
 }
 
-func (t *topicsService) draftScoringInputs(ctx context.Context, definition, tagID string, v topicVersions) (topicScoringInputs, error) {
+// draftScoringInputs is the library's scoring inputs with the draft as their
+// only topic. A draft worded like a saved definition uses that definition's
+// vector; any other is embedded for caller, once per text.
+func (t *topicsService) draftScoringInputs(ctx context.Context, caller, definition, tagID string, v topicVersions) (topicScoringInputs, error) {
 	inputs, ready, err := t.store.scoringInputs(ctx, v)
 	if err != nil {
 		return topicScoringInputs{}, err
@@ -228,24 +378,59 @@ func (t *topicsService) draftScoringInputs(ctx context.Context, definition, tagI
 		}
 	}
 	if topic.Vector == nil {
-		if !t.recordingIdle() || t.buildsWaiting(ctx) {
-			return topicScoringInputs{}, errPreviewPreparing
+		key := draftVectorKey{topic.DefinitionSHA, v.ModelRevision, v.RecipeVersion}
+		draft, known := t.drafts.vector(key)
+		if !known {
+			if draft, err = t.embedDraft(ctx, caller, definition, key, v); err != nil {
+				return topicScoringInputs{}, err
+			}
 		}
-		text := topicText{Kind: topicTextDefinition, SHA: topic.DefinitionSHA, Text: definition}
-		vectors, tooLong, err := t.embedTopicTexts(ctx, v, []topicText{text})
-		if err != nil {
-			return topicScoringInputs{}, err
-		}
-		if len(tooLong) > 0 {
+		if draft.tooLong {
 			return topicScoringInputs{}, errPreviewTooLong
 		}
-		topic.Vector = vectors[text]
-		if len(topic.Vector) == 0 {
-			return topicScoringInputs{}, errPreviewPreparing
-		}
+		topic.Vector = draft.vector
 	}
 	inputs.Topics = []topicForScoring{topic}
 	return inputs, nil
+}
+
+// embedDraft runs the model on a draft nobody has saved and keeps the result
+// for previewDraftVectorTTL, in memory only: the worker alone stores vectors,
+// and only of saved definitions. Like the worker's embeds it starts only
+// while no recording or build needs the machine and stops when a recording
+// starts; unlike them it is asked for by a person, so each person gets a
+// budget of new drafts.
+func (t *topicsService) embedDraft(ctx context.Context, caller, definition string, key draftVectorKey, v topicVersions) (draftVector, error) {
+	if t.buildsWaiting(ctx) {
+		return draftVector{}, errPreviewDeferred
+	}
+	gate := t.drafts.gate
+	if gate == nil {
+		gate = t.yieldToRecordings
+	}
+	work, done, ok := gate(ctx)
+	if !ok {
+		return draftVector{}, errPreviewDeferred
+	}
+	defer done()
+	// After the gate: a preview that a recording turns away costs nothing.
+	if allowed, wait := t.drafts.allow(caller); !allowed {
+		return draftVector{}, &previewRateLimited{wait: wait}
+	}
+	text := topicText{Kind: topicTextDefinition, SHA: key.sha, Text: definition}
+	vectors, tooLong, err := t.embedTopicTexts(work, v, []topicText{text})
+	if err != nil {
+		if errors.Is(context.Cause(work), errRecordingPriority) {
+			return draftVector{}, errPreviewDeferred
+		}
+		return draftVector{}, err
+	}
+	draft := draftVector{vector: vectors[text], tooLong: len(tooLong) > 0}
+	if !draft.tooLong && len(draft.vector) == 0 {
+		return draftVector{}, errPreviewPreparing
+	}
+	t.drafts.keep(key, draft)
+	return draft, nil
 }
 
 // Match examples use the production meeting qualification and counted spans.
