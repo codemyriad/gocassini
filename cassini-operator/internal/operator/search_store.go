@@ -247,14 +247,21 @@ func openSidecarDB(path, what, schema string, version int, logger *log.Logger) (
 // The pool stays at the driver default; WAL makes concurrent reads safe.
 func openSidecarAt(path, what string, durable ...bool) (sidecarDB, error) {
 	syncMode := "NORMAL"
+	// A durable store is written by commands run beside the operator too. A
+	// write transaction there takes the write lock when it begins, waiting
+	// for the other process under busy_timeout, so a commit from that process
+	// between its read and its write cannot fail it (SQLITE_BUSY_SNAPSHOT).
+	// Read-only transactions still begin deferred.
+	txLock := ""
 	if len(durable) > 0 && durable[0] {
 		syncMode = "FULL"
+		txLock = "&_txlock=immediate"
 	}
 	dsn := "file:" + path +
 		"?_pragma=journal_mode(WAL)" +
 		"&_pragma=busy_timeout(5000)" +
 		"&_pragma=foreign_keys(1)" +
-		"&_pragma=synchronous(" + syncMode + ")"
+		"&_pragma=synchronous(" + syncMode + ")" + txLock
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return sidecarDB{}, fmt.Errorf("open %s: %w", what, err)
