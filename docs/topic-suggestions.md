@@ -370,8 +370,10 @@ meetings from a shell, the most recent first. Without `--limit` it queues all
 of them; the Settings button defaults to 10. It only queues; the running
 operator does the work. It refuses, and queues nothing, while suggestions are
 locked, switched off in Settings, or when the settings cannot be read. It is
-safe to run while the operator serves: it writes in batches of 200 meetings,
-and each batch can at most make one operator write fail and be tried again.
+safe to run while the operator serves: it writes in batches of 200 meetings.
+Each batch can make one write the operator is in the middle of fail; if that
+write is a person's action, such as a confirm, they get an error and can try
+again.
 
 ## Topics that tune themselves
 
@@ -405,6 +407,8 @@ shows these numbers, for the reason in [What Settings shows](#what-settings-show
 | `topics.sqlite3`, beside the operator database | For each checked meeting: passage times, word counts, starter cue flags and vectors, the detected language, and a keyed hash (HMAC-SHA256) of each word of the speakers' names. No text, titles, rooms or user ids. About 280 KiB per meeting. | Yes. If it is deleted, Cassini reads every meeting again. |
 | `annotations.sqlite3` | The topic library: names, definitions, colours and every revision with who made it. | No. |
 | `annotations.sqlite3` | Review decisions: which topic was confirmed or rejected on which meeting, by whom and when, with the scores behind the suggestion. The answers to review requests, kept 7 days so that a repeated request gets the same answer. | No. |
+| `annotations.sqlite3` | Suggestions: which topic was suggested on which meeting, by which rule, with the number of supporting words, the scores and the time ranges of its passages. A suggestion stays, marked decided or withdrawn, after it is decided or no longer holds; its passage times are replaced when the meeting is scored again. | No. |
+| `annotations.sqlite3` | Tag links: when a confirm adds the topic to a recording that already has a tag of that name under another id, the pair of tag ids. No meeting names. | No. |
 | `annotations.sqlite3` | Proposed topics: the time ranges of their passages, their average vector, and a proposed name and a few words taken from their meetings' transcripts. | No, but rebuilt from the meetings. |
 | `annotations.sqlite3` | The work queue: which meetings were checked, when, why one could not be, and which model read it. The vectors of the definitions and of the built-in control texts. The key of the speaker-name hashes. | No: back it up with the rest of the annotations database. |
 
@@ -421,8 +425,9 @@ is logged with its topic's name.
 **Upgrading to this version is one-way.** It moves the annotations database to
 schema 9 on every install, locked or not. An older Cassini refuses to open it,
 and then tagging, deleting a meeting from Cassini and retention expiry all
-stop. Back up `annotations.sqlite3` before upgrading; the release notes give
-the commands. This version also cuts transcripts with a new rule (starter cue
+stop. Cassini 0.4.x does not start at all after this upgrade, because the job
+database moves forward too. Back up `annotations.sqlite3` before upgrading;
+the release notes give the commands. This version also cuts transcripts with a new rule (starter cue
 flags), so on a server that already tried the preview, every checked meeting
 is read again after the upgrade, after new recordings.
 
@@ -437,8 +442,11 @@ read.
   **blocked** meetings. The blocked list names five meetings with their
   errors and counts the rest.
 - Whether meetings from before the switch was turned on are included.
-- How much CPU checking a meeting takes, and how much storage topic
-  suggestions use ("Topic suggestions use N MiB of this server's storage").
+- An estimate of the CPU time checking a meeting takes, and how much storage
+  topic suggestions use ("Topic suggestions use N MiB of this server's
+  storage"). The card says about 10 seconds per meeting. That is low for long
+  meetings: a 30-minute meeting takes about 25 CPU-seconds (see
+  [Switching it on](#switching-it-on)).
 - **Paused** when the model is missing, when its check failed, or when this
   server's Cassini build cannot run the model. In the last case the card
   offers no download and says that only the amd64 build can run it. A check
