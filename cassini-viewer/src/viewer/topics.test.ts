@@ -67,6 +67,8 @@ describe("topic helpers", () => {
 
   it("keeps checked for the worker and validated for the language", () => {
     expect(meetingNote({ enabled: true, state: "not-checked" })).toBe("Topic suggestions: this meeting has not been checked yet.");
+    // One word for a meeting Cassini could not read, whatever the reason.
+    expect(meetingNote({ enabled: true, state: "blocked" })).toBe("Topic suggestions: this meeting could not be checked (checking it failed). An administrator can retry it.");
     expect(UNVALIDATED_NOTE).toBe("Suggestions have not been validated for this meeting's language.");
   });
 
@@ -80,9 +82,13 @@ describe("topic helpers", () => {
 
   it("gives every number in the coverage and review lines a noun", () => {
     const coverage = { visible: 9, checked: 5, waiting: 0, notChecked: 0, unavailable: {}, blocked: 0, unvalidatedLanguage: 0, unknownLanguage: 3 };
-    expect(coverageLine(coverage)).toBe("Checked 5 of the 9 meetings you can see · 3 in an unknown language.");
-    expect(coverageLine({ ...coverage, unknownLanguage: 0, unvalidatedLanguage: 1 })).toBe("Checked 5 of the 9 meetings you can see · 1 in a language not yet validated.");
-    expect(coverageLine({ ...coverage, unknownLanguage: 0, unvalidatedLanguage: 2 })).toContain("2 in languages not yet validated");
+    expect(coverageLine(coverage)).toBe("Checked 5 of the 9 meetings you can see · 3 meetings in an unknown language.");
+    expect(coverageLine({ ...coverage, unknownLanguage: 0, unvalidatedLanguage: 1 })).toBe("Checked 5 of the 9 meetings you can see · 1 meeting in a language not yet validated.");
+    expect(coverageLine({ ...coverage, unknownLanguage: 0, unvalidatedLanguage: 2 })).toContain("2 meetings in languages not yet validated");
+    // The Settings card's words: a meeting that failed and one with no
+    // transcript both could not be checked.
+    expect(coverageLine({ ...coverage, unknownLanguage: 0, visible: 1, checked: 0, waiting: 1, notChecked: 1, unavailable: { "no-transcript": 1 }, blocked: 2 }))
+      .toBe("Checked 0 of the 1 meeting you can see · 1 meeting waiting · 3 meetings could not be checked (no transcript, checking failed) · 1 meeting not checked yet.");
     expect(queueWhy({ rule: "supporting-words", supportWords: 90 })).toBe("90 words about this topic");
     expect(queueWhy({ rule: "supporting-words", supportWords: 1 })).toBe("1 word about this topic");
   });

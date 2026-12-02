@@ -83,7 +83,7 @@ describe("Needs review", () => {
     await expect.element(page.getByRole("heading", { name: "Needs review" })).toHaveTextContent(/Preview/);
     await expect.element(page.getByText(TOPICS_PREVIEW_NOTE)).toBeVisible();
     await expect.element(page.getByTestId("coverage-line")).toHaveTextContent(
-      "Checked 3 of the 5 meetings you can see · 1 waiting · 1 could not be checked (no transcript) · 3 in languages not yet validated.");
+      "Checked 3 of the 5 meetings you can see · 1 meeting waiting · 1 meeting could not be checked (no transcript) · 3 meetings in languages not yet validated.");
     await expect.element(page.getByRole("group", { name: "Suggested: Release planning" })).toBeVisible();
     await expect.element(page.getByText("the playback stutters every few seconds")).toBeVisible();
   });

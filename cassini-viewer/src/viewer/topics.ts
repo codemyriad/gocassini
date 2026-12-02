@@ -320,7 +320,7 @@ export function meetingNote(view: MeetingSuggestions): string {
     case "waiting": return "Topic suggestions: this meeting is waiting to be checked.";
     case "not-checked": return "Topic suggestions: this meeting has not been checked yet.";
     case "unavailable": return `Topic suggestions: this meeting could not be checked (${reasonText(view.reason)}).`;
-    case "blocked": return "Topic suggestions: checking this meeting failed; an administrator can retry it.";
+    case "blocked": return "Topic suggestions: this meeting could not be checked (checking it failed). An administrator can retry it.";
     default: return "";
   }
 }
@@ -335,19 +335,22 @@ const REASONS: Record<string, string> = {
 };
 export const reasonText = (reason?: string) => REASONS[reason ?? ""] ?? "it could not be read";
 
-// coverageLine is the one line of coverage over the meetings the caller can read.
+const meetings = (n: number) => `${n} ${n === 1 ? "meeting" : "meetings"}`;
+
+// coverageLine is the one line of coverage over the meetings the caller can
+// read, in the words of the Settings card: a meeting Cassini could not read,
+// for whatever reason, "could not be checked".
 export function coverageLine(c: TopicCoverage): string {
-  const parts = [`Checked ${c.checked} of the ${c.visible} meetings you can see`];
-  if (c.waiting) parts.push(`${c.waiting} waiting`);
+  const parts = [`Checked ${c.checked} of the ${meetings(c.visible)} you can see`];
+  if (c.waiting) parts.push(`${meetings(c.waiting)} waiting`);
   const unavailable = Object.values(c.unavailable).reduce((a, b) => a + b, 0);
-  if (unavailable) {
-    const reasons = Object.keys(c.unavailable).map(reasonText).join(", ");
-    parts.push(`${unavailable} could not be checked (${reasons})`);
+  if (unavailable || c.blocked) {
+    const reasons = [...Object.keys(c.unavailable).map(reasonText), ...(c.blocked ? ["checking failed"] : [])];
+    parts.push(`${meetings(unavailable + c.blocked)} could not be checked (${[...new Set(reasons)].join(", ")})`);
   }
-  if (c.blocked) parts.push(`${c.blocked} failed`);
-  if (c.notChecked) parts.push(`${c.notChecked} not checked yet`);
-  if (c.unvalidatedLanguage) parts.push(`${c.unvalidatedLanguage} in ${c.unvalidatedLanguage === 1 ? "a language" : "languages"} not yet validated`);
-  if (c.unknownLanguage) parts.push(`${c.unknownLanguage} in an unknown language`);
+  if (c.notChecked) parts.push(`${meetings(c.notChecked)} not checked yet`);
+  if (c.unvalidatedLanguage) parts.push(`${meetings(c.unvalidatedLanguage)} in ${c.unvalidatedLanguage === 1 ? "a language" : "languages"} not yet validated`);
+  if (c.unknownLanguage) parts.push(`${meetings(c.unknownLanguage)} in an unknown language`);
   return parts.join(" · ") + ".";
 }
 
