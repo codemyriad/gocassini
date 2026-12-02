@@ -386,23 +386,22 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	}
 	// The new topic's id, as a create resolves it: a tag the caller can see
 	// with this label is adopted, so one label keeps one id.
-	var topicID, origin string
+	var topicID string
 	if in.Action == "approve" {
 		if _, err := scope.store.Namespace(ctx); err != nil {
 			s.writeTopicFailure(w, caller, err)
 			return
 		}
 		label := strings.TrimSpace(*in.Label)
-		id, _, err := scope.store.ResolveLabel(ctx, label, scope.visible)
+		adopt, _, err := scope.store.ResolveLabel(ctx, label, scope.visible)
 		if err != nil {
 			s.tagIndexFailed(w, caller, err)
 			return
 		}
-		if topicID, _, err = newTopicID(ctx, t.store.db, id, in.Separate); err != nil {
+		if topicID, _, err = newTopicID(ctx, t.store.db, adopt, in.Separate); err != nil {
 			s.writeTopicFailure(w, caller, err)
 			return
 		}
-		origin = "proposal"
 	}
 	if in.Action == "link" {
 		row, exists, err := topicByID(ctx, t.store.db, in.TagID)
@@ -423,79 +422,8 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 		if err := replayTopicWrite(ctx, tx, caller, in.RequestID, hash, replayStoredAnswer); err != nil {
 			return err
 		}
-		// Again inside the transaction: a pass since the check may have
-		// added a member the caller cannot read.
-		still, err := visibleProposalsIn(ctx, tx, scope.visible, "", id)
-		if err != nil {
-			return err
-		}
-		if len(still) == 0 {
-			return refuseTopic(http.StatusNotFound, "not-found")
-		}
-		// Restore undoes a dismissal or a link; the other actions decide
-		// about an open proposal.
-		state := still[0].State
-		allowed := state == proposalOpen
-		if in.Action == "restore" {
-			allowed = state == proposalDismissed || state == proposalLinked
-		}
-		if !allowed {
-			return refuseTopic(http.StatusConflict, "proposal-"+state)
-		}
-		if in.Action == "approve" {
-			// The words are checked against the proposal as it is now: a
-			// pass may have renamed it since.
-			draft := append([]string{still[0].DraftName}, still[0].Hints...)
-			if terms := sharedTopicTerms(*in.Label+" "+*in.Definition, draft); len(terms) > 1 && !in.ConfirmTerms {
-				return refuseTopic(http.StatusConflict, "terms-from-meetings", "terms", terms)
-			}
-			// An adopted tag may have become a topic since it was resolved.
-			if err := refuseTopicID(ctx, tx, topicID); err != nil {
-				return err
-			}
-		}
-		now := t.store.unix()
-		var next string
-		var linked any
-		switch in.Action {
-		case "approve":
-			label, definition := strings.TrimSpace(*in.Label), strings.TrimSpace(*in.Definition)
-			if err := insertLibraryTopic(ctx, tx, caller, now, libraryInsert{TagID: topicID, Label: label, Definition: definition, Color: in.Color, Origin: origin, ProposalID: id, Separate: in.Separate}); err != nil {
-				return err
-			}
-			next, linked = proposalApproved, topicID
-		case "link":
-			// Nothing is scored again: the topic's definition is the one its
-			// suggestions were made with. A person who sharpens it next saves
-			// an edit, which queues the rescore.
-			if row, exists, err := topicByID(ctx, tx, in.TagID); err != nil {
-				return err
-			} else if !exists || row.Status != topicStatusActive {
-				return refuseTopic(http.StatusConflict, "topic-retired")
-			}
-			next, linked = proposalLinked, in.TagID
-		case "dismiss":
-			next = proposalDismissed
-		case "restore":
-			next = proposalOpen
-		}
-		// linked_tag_id is the topic of an approved or linked proposal, and
-		// empty again once a link is undone.
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_proposal SET state=?,linked_tag_id=?,decided_by=?,decided_at=?,updated_at=? WHERE id=?`,
-			next, linked, caller, now, now, id); err != nil {
-			return err
-		}
-		body = map[string]any{"proposal": map[string]string{"id": id, "state": next}}
-		if topicID != "" {
-			body["topic"] = map[string]string{"tagId": topicID}
-		}
-		raw, _ := json.Marshal(body)
-		if err := insertTopicReceipt(ctx, tx, caller, in.RequestID, hash, "", raw, now); err != nil {
-			return err
-		}
-		// The meetings of the proposal as decided, which a pass since the
-		// first read may have changed.
-		return addTopicReceiptTargets(ctx, tx, caller, in.RequestID, memberNames(still[0].Members)...)
+		body, err = t.decideProposalTx(ctx, tx, caller, id, in, hash, topicID, scope.visible)
+		return err
 	})
 	if err != nil {
 		s.writeTopicFailure(w, caller, err)
@@ -503,6 +431,89 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	}
 	t.wakeUp()
 	writeJSON(w, http.StatusOK, body)
+}
+
+// decideProposalTx applies a decision about proposal id inside tx, after the
+// route's checks, and stores its answer under the request's receipt. topicID
+// is the new topic's id when the decision approves; visible is the files the
+// caller can read, checked again against the proposal's members.
+func (t *topicsService) decideProposalTx(ctx context.Context, tx *sql.Tx, caller, id string, in proposalAction, hash, topicID string, visible []string) (map[string]any, error) {
+	// Again inside the transaction: a pass since the check may have
+	// added a member the caller cannot read.
+	still, err := visibleProposalsIn(ctx, tx, visible, "", id)
+	if err != nil {
+		return nil, err
+	}
+	if len(still) == 0 {
+		return nil, refuseTopic(http.StatusNotFound, "not-found")
+	}
+	// Restore undoes a dismissal or a link; the other actions decide
+	// about an open proposal.
+	state := still[0].State
+	allowed := state == proposalOpen
+	if in.Action == "restore" {
+		allowed = state == proposalDismissed || state == proposalLinked
+	}
+	if !allowed {
+		return nil, refuseTopic(http.StatusConflict, "proposal-"+state)
+	}
+	if in.Action == "approve" {
+		// The words are checked against the proposal as it is now: a
+		// pass may have renamed it since.
+		draft := append([]string{still[0].DraftName}, still[0].Hints...)
+		if terms := sharedTopicTerms(*in.Label+" "+*in.Definition, draft); len(terms) > 1 && !in.ConfirmTerms {
+			return nil, refuseTopic(http.StatusConflict, "terms-from-meetings", "terms", terms)
+		}
+		// An adopted tag may have become a topic since it was resolved.
+		if err := refuseTopicID(ctx, tx, topicID); err != nil {
+			return nil, err
+		}
+	}
+	now := t.store.unix()
+	var next string
+	var linked any
+	switch in.Action {
+	case "approve":
+		label, definition := strings.TrimSpace(*in.Label), strings.TrimSpace(*in.Definition)
+		if err := insertLibraryTopic(ctx, tx, caller, now, libraryInsert{TagID: topicID, Label: label, Definition: definition, Color: in.Color, Origin: "proposal", ProposalID: id, Separate: in.Separate}); err != nil {
+			return nil, err
+		}
+		next, linked = proposalApproved, topicID
+	case "link":
+		// Nothing is scored again: the topic's definition is the one its
+		// suggestions were made with. A person who sharpens it next saves
+		// an edit, which queues the rescore.
+		if row, exists, err := topicByID(ctx, tx, in.TagID); err != nil {
+			return nil, err
+		} else if !exists || row.Status != topicStatusActive {
+			return nil, refuseTopic(http.StatusConflict, "topic-retired")
+		}
+		next, linked = proposalLinked, in.TagID
+	case "dismiss":
+		next = proposalDismissed
+	case "restore":
+		next = proposalOpen
+	}
+	// linked_tag_id is the topic of an approved or linked proposal, and
+	// empty again once a link is undone.
+	if _, err := tx.ExecContext(ctx, `UPDATE topic_proposal SET state=?,linked_tag_id=?,decided_by=?,decided_at=?,updated_at=? WHERE id=?`,
+		next, linked, caller, now, now, id); err != nil {
+		return nil, err
+	}
+	body := map[string]any{"proposal": map[string]string{"id": id, "state": next}}
+	if topicID != "" {
+		body["topic"] = map[string]string{"tagId": topicID}
+	}
+	raw, _ := json.Marshal(body)
+	if err := insertTopicReceipt(ctx, tx, caller, in.RequestID, hash, "", raw, now); err != nil {
+		return nil, err
+	}
+	// The meetings of the proposal as decided, which a pass since the
+	// first read may have changed.
+	if err := addTopicReceiptTargets(ctx, tx, caller, in.RequestID, memberNames(still[0].Members)...); err != nil {
+		return nil, err
+	}
+	return body, nil
 }
 
 func loadProposalsVisible(ctx context.Context, t *topicsService, visible []string, id string) (*storedProposal, error) {
