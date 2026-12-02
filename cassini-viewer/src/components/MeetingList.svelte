@@ -726,10 +726,10 @@
                         <Users size={12} aria-hidden="true" />{meeting.speakerCount}
                       </span>
                     {/if}
+                    {#if suggestedCounts[meeting.id]}
+                      <span class="row-suggested">{suggestedBadge(suggestedCounts[meeting.id])}</span>
+                    {/if}
                   </span>
-                  {#if suggestedCounts[meeting.id]}
-                    <span class="row-suggested">{suggestedBadge(suggestedCounts[meeting.id])}</span>
-                  {/if}
                   {#if rowTags.length > 0}
                     <span class="row-tags">
                       {#each rowTags.slice(0, 3) as { tag } (tag.tagId)}
@@ -1113,12 +1113,16 @@
     border-radius: 5px;
   }
 
+  /* The last item of the row's meta line, at the width of its text: the tags
+     keep the column beside the meta. */
   .row-suggested {
+    flex: none;
     display: inline-flex;
     align-items: center;
     height: 18px;
     padding: 0 5px;
     font-size: 11px;
+    white-space: nowrap;
     border: 1px dashed color-mix(in oklch, var(--color-base-content) 35%, transparent);
     border-radius: 5px;
     color: color-mix(in oklch, var(--color-base-content) 70%, transparent);
