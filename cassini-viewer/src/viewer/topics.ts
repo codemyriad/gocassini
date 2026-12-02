@@ -395,14 +395,22 @@ export function queueWhy(item: Pick<TopicQueueItem, "rule" | "supportWords" | "p
 }
 
 // requeuedItem is a review row as the meeting's suggestions read now say it
-// is, or null when the topic is not suggested for the meeting any more: an
-// undo takes the verdict back, but the operator scores the meeting again
-// first, and a definition or transcript changed meanwhile can leave the
-// suggestion withdrawn. The quote is kept only while a passage still holds it.
+// is, or null when the topic is not suggested for the meeting now: an undo
+// takes the verdict back, but the operator scores the meeting again first,
+// and a definition or transcript changed meanwhile can leave the suggestion
+// withdrawn. A view with topic suggestions switched off says nothing about
+// the suggestion, so it is refused rather than read as "not suggested". The
+// row's quote is kept only while the suggestion reads as it did when the
+// quote was taken (same rule, words and passages) and a passage still holds
+// it: a passage at the same time in a changed transcript may say something
+// else.
 export function requeuedItem(item: TopicQueueItem, view: MeetingSuggestions, tagId: string): TopicQueueItem | null {
+  if (view.enabled === false) throw new Error("topic suggestions are switched off");
   const suggestion = view.suggestions?.find((s) => s.tagId === tagId);
   if (!suggestion) return null;
-  const quoted = item.quoteStartMs !== undefined && suggestion.evidence.some((e) => e.startMs <= item.quoteStartMs! && item.quoteStartMs! < e.endMs);
+  const same = suggestion.rule === item.rule && suggestion.supportWords === item.supportWords
+    && (item.passages === undefined || item.passages === suggestion.evidence.length);
+  const quoted = same && item.quoteStartMs !== undefined && suggestion.evidence.some((e) => e.startMs <= item.quoteStartMs! && item.quoteStartMs! < e.endMs);
   return {
     ...item, rule: suggestion.rule, supportWords: suggestion.supportWords, passages: suggestion.evidence.length,
     quote: quoted ? item.quote : undefined, quoteStartMs: quoted ? item.quoteStartMs : undefined,

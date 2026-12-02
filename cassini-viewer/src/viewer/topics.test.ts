@@ -102,15 +102,26 @@ describe("topic helpers", () => {
     const item = { meetingId: "m1", title: "Weekly", date: "14 Oct", rule: "supporting-words" as const, supportWords: 90, passages: 2, quote: "we ship it", quoteStartMs: 61_000 };
     const view = (evidence: { startMs: number; endMs: number }[]) => ({
       enabled: true,
-      suggestions: [{ tagId: "t1", label: "T", definition: "", color: null, icon: null, rule: "short-strong" as const, supportWords: 40, evidence: evidence.map((e) => ({ ...e, wordCount: 40, counted: true })) }],
+      suggestions: [{ tagId: "t1", label: "T", definition: "", color: null, icon: null, rule: "short-strong" as TopicSuggestion["rule"], supportWords: 40, evidence: evidence.map((e) => ({ ...e, wordCount: 40, counted: true })) }],
     });
     expect(requeuedItem(item, { enabled: true, suggestions: [] }, "t1")).toBeNull();
     expect(requeuedItem(item, view([{ startMs: 0, endMs: 1 }]), "t2")).toBeNull();
+    // Switched off meanwhile: the answer says nothing about the suggestion.
+    expect(() => requeuedItem(item, { enabled: false }, "t1")).toThrow();
+    // The suggestion reads as before and a passage still holds the quote.
+    const asBefore = (evidence: { startMs: number; endMs: number }[]) => {
+      const v = view(evidence);
+      v.suggestions[0] = { ...v.suggestions[0], rule: "supporting-words", supportWords: 90 };
+      return v;
+    };
+    expect(requeuedItem(item, asBefore([{ startMs: 60_000, endMs: 90_000 }, { startMs: 200_000, endMs: 230_000 }]), "t1")).toEqual(item);
+    // Scored differently (a changed transcript or definition): a passage at
+    // the quote's time may say something else now, so no quote.
     expect(requeuedItem(item, view([{ startMs: 60_000, endMs: 90_000 }]), "t1"))
-      .toEqual({ ...item, rule: "short-strong", supportWords: 40, passages: 1 });
+      .toEqual({ ...item, rule: "short-strong", supportWords: 40, passages: 1, quote: undefined, quoteStartMs: undefined });
     // The passage that held the quote is gone: no quote rather than an old one.
-    expect(requeuedItem(item, view([{ startMs: 0, endMs: 30_000 }, { startMs: 200_000, endMs: 230_000 }]), "t1"))
-      .toEqual({ ...item, rule: "short-strong", supportWords: 40, passages: 2, quote: undefined, quoteStartMs: undefined });
+    expect(requeuedItem(item, asBefore([{ startMs: 0, endMs: 30_000 }, { startMs: 200_000, endMs: 230_000 }]), "t1"))
+      .toEqual({ ...item, quote: undefined, quoteStartMs: undefined });
   });
 
   it("counts every passage the popover lists in the why line", () => {

@@ -126,6 +126,7 @@ export function fakeReviewQueue(options: { meetings: MeetingCatalogEntry[]; topi
   // row's quote.
   async function loadMeetingSuggestions(entry: MeetingCatalogEntry): Promise<MeetingSuggestions> {
     if (state.failSuggestions) throw new Error("offline");
+    if (!state.enabled) return { enabled: false };
     const suggestions = [...pending.values()].filter((s) => s.meetingId === entry.id).map((s) => {
       const topic = topics.get(s.tagId)!;
       const start = s.quoteStartMs ?? 0;

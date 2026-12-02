@@ -325,6 +325,17 @@ describe("a decision in Needs review", () => {
     expect(events.changed).toBe(2);
   });
 
+  it("does not call a suggestion withdrawn when topic suggestions were switched off before the meeting was read again", async () => {
+    const { state } = showQueue(["a1", "b1"]);
+    await shownRows(2);
+    await page.getByRole("button", { name: "Confirm Beta on Meeting b1" }).click();
+    await expect.poll(rowIds).toEqual(["a1"]);
+    state.enabled = false;
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.element(page.getByRole("status")).toHaveTextContent("Undone. Open “Meeting b1” to see whether “Beta” is still suggested.");
+    expect(rowIds()).toEqual(["a1"]);
+  });
+
   it("offers no Undo where the provider cannot undo", async () => {
     show();
     await page.getByRole("button", { name: "Confirm Audio bugs on Weekly sync" }).click();
