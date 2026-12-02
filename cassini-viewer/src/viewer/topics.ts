@@ -315,12 +315,14 @@ export interface TopicProposal {
   id: string;
   roomId: string;
   room: string;
-  state: "open" | "dismissed";
+  state: "open" | "dismissed" | "linked";
   // A draft from the meetings' own words: shown as such, never saved as is.
   draftName: string;
   hints: string[];
   flags: { routine?: boolean; edges?: boolean };
   nearest?: { tagId: string; label: string };
+  // The topic a linked proposal was linked to.
+  linked?: { tagId: string; label: string };
   meetings: number;
   days: number;
   evidence: { meetingId: string; title: string; date: string; startMs: number; endMs: number; quote?: string }[];

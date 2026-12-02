@@ -144,6 +144,14 @@ describe("New topics", () => {
     expect(options).toEqual(expect.arrayContaining(["Facilities", "Finance"]));
   });
 
+  it("offers no room whose proposals are all linked", async () => {
+    proposals = [proposal({}), proposal({ id: "tp4", roomId: "r2", room: "Finance", draftName: "budget" }), proposal({ id: "tp5", roomId: "r3", room: "Legal", draftName: "contracts", state: "linked", linked: { tagId: "tag_fac", label: "Facilities" } })];
+    show();
+    await expect.element(page.getByText("budget").first()).toBeVisible();
+    const options = [...host.querySelectorAll<HTMLOptionElement>('select[aria-label="Room"] option')].map((o) => o.textContent?.trim());
+    expect(options).toEqual(["All rooms", "Facilities", "Finance"]);
+  });
+
   it("says when the list could not be loaded", async () => {
     const provider = show();
     provider.loadTopicProposals.mockRejectedValue(new Error("down"));

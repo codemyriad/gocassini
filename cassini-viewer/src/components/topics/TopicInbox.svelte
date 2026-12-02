@@ -70,7 +70,9 @@
       if (seq !== loadSeq) return;
       proposals = answer.proposals ?? [];
       failed = false;
-      if (!selected) roomOptions = [...new Map(proposals.map((p) => [p.roomId, p.room || "Unnamed room"])).entries()];
+      // Rooms with a proposal this list shows: linked ones are listed by the
+      // server but not here.
+      if (!selected) roomOptions = [...new Map(proposals.filter((p) => p.state === "open" || p.state === "dismissed").map((p) => [p.roomId, p.room || "Unnamed room"])).entries()];
     } catch {
       if (seq !== loadSeq) return;
       failed = true;
