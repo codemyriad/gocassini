@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -59,7 +60,10 @@ const (
 	// topicsReconcileEvery is the reconciler's period.
 	topicsReconcileEvery = time.Hour
 	topicsVersionsTTL    = time.Minute
-	maxTopicsCLIStderr   = 2048
+	// topicsVersionsTimeout bounds `cassini topics versions`, as
+	// modelInventory bounds `models list`.
+	topicsVersionsTimeout = 15 * time.Second
+	maxTopicsCLIStderr    = 2048
 	// The worker's private directories under the work root: one meeting's
 	// recording for an embed, and the definitions for an embed of texts.
 	topicsWorkDirPrefix  = "topics-"
@@ -110,6 +114,8 @@ type topicsService struct {
 	versionsMu sync.Mutex
 	versionsAt time.Time
 	versions   topicVersions
+	// versionsTimeout bounds one `cassini topics versions`.
+	versionsTimeout time.Duration
 	// seenVersions are the versions the worker last ran with.
 	seenVersions topicVersions
 
@@ -120,6 +126,8 @@ type topicsService struct {
 	tooLong map[string]bool
 	// hold pauses the whole worker; guarded by statsMu.
 	hold topicsHold
+	// reconcileNow asks the loop for a reconcile before its next pass.
+	reconcileNow atomic.Bool
 
 	// Seams for tests.
 	archive   func(ctx context.Context, opusName, dir string) (path, digest string, err error)
@@ -178,7 +186,7 @@ func openTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) (*top
 		return nil, err
 	}
 	vectors.lifecycle = rt.store
-	s := &topicsService{rt: rt, exapp: exapp, store: newTopicsStore(store), vectors: vectors, logger: logger, previewSlot: make(chan struct{}, 1), wake: make(chan struct{}, 1)}
+	s := &topicsService{rt: rt, exapp: exapp, store: newTopicsStore(store), vectors: vectors, logger: logger, previewSlot: make(chan struct{}, 1), wake: make(chan struct{}, 1), versionsTimeout: topicsVersionsTimeout}
 	s.store.lifecycle = rt.store
 	if exapp.appAPIActive() {
 		client := exapp.archiveDeliveredState()
@@ -298,7 +306,7 @@ func (s *topicsService) loop() {
 	defer ticker.Stop()
 	var lastReconcile time.Time
 	for {
-		if s.on(s.rt.ctx) && time.Since(lastReconcile) >= topicsReconcileEvery {
+		if s.on(s.rt.ctx) && (s.reconcileNow.Swap(false) || time.Since(lastReconcile) >= topicsReconcileEvery) {
 			if err := s.reconcile(s.rt.ctx); err != nil && s.rt.ctx.Err() == nil {
 				s.logf("reconcile: %v", err)
 			} else {
@@ -405,6 +413,13 @@ func (s *topicsService) clearHold(reason string) {
 		s.hold = topicsHold{}
 	}
 	s.statsMu.Unlock()
+}
+
+// reconcileSoon has the worker reconcile before its next pass, as it does
+// when suggestions are switched on.
+func (s *topicsService) reconcileSoon() {
+	s.reconcileNow.Store(true)
+	s.wakeUp()
 }
 
 // tryNow ends any hold and wakes the worker: an administrator changed
@@ -1008,17 +1023,28 @@ func (s *topicsService) currentVersions(ctx context.Context) (topicVersions, err
 	if !s.versionsAt.IsZero() && time.Since(s.versionsAt) < topicsVersionsTTL {
 		return s.versions, nil
 	}
+	// Bounded: callers hold versionsMu, and a status request waits on it.
+	ctx, cancel := context.WithTimeout(ctx, s.versionsTimeout)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, s.rt.cfg.CassiniBin, "topics", "versions", "--cache-root", s.rt.cfg.ModelCacheRoot)
 	cmd.Env = s.rt.modelEnv()
+	cmd.WaitDelay = time.Second
 	raw, err := cmd.Output()
 	if err != nil {
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		return topicVersions{}, fmt.Errorf("cassini topics versions: %w", err)
 	}
 	var v topicVersions
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return topicVersions{}, fmt.Errorf("cassini topics versions: %w", err)
 	}
-	s.versions, s.versionsAt = v, time.Now()
+	// No revision means no model yet: ask again next time, so the worker
+	// starts as soon as an install finishes.
+	if v.ModelRevision != "" {
+		s.versions, s.versionsAt = v, time.Now()
+	}
 	return v, nil
 }
 

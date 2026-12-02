@@ -25,7 +25,7 @@ const fakeTopicsCLIScript = `#!/bin/sh
 D="$FAKE_TOPICS_DIR"
 case "$1 $2" in
 "models list") cat "$D/models.json"; exit 0;;
-"topics versions") printf '{"modelRevision":"%s","chunkerVersion":"natural-1","recipeVersion":"r1","detectorVersion":"d1"}\n' "$(cat "$D/revision")"; exit 0;;
+"topics versions") if [ -f "$D/hang-versions" ]; then touch "$D/versions-held"; exec sleep 30; fi; printf '{"modelRevision":"%s","chunkerVersion":"natural-1","recipeVersion":"r1","detectorVersion":"d1"}\n' "$(cat "$D/revision")"; exit 0;;
 esac
 cmd="$2"; shift 2
 input=""; out=""; known=""; in=""; skip=""
@@ -1206,4 +1206,111 @@ func TestTopicsAFinishedMeetingClearsTheLastError(t *testing.T) {
 	if last != "" {
 		t.Fatalf("lastError = %q after a meeting was read", last)
 	}
+}
+
+// A `cassini topics versions` that does not answer (a stalled model cache)
+// ends at the timeout instead of holding versionsMu for good.
+func TestTopicsVersionsCallIsBounded(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	s.versionsTimeout = 200 * time.Millisecond
+	cli.write("hang-versions", "")
+	started := time.Now()
+	if _, err := s.currentVersions(context.Background()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v", err)
+	}
+	if took := time.Since(started); took > 5*time.Second {
+		t.Fatalf("the call took %s", took)
+	}
+}
+
+// No model revision yet is not kept: the worker sees an install that has
+// just finished at its next pass, not a minute later.
+func TestTopicsVersionsWithNoModelAreNotCached(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	cli.write("revision", "")
+	if v, err := s.currentVersions(context.Background()); err != nil || v.ModelRevision != "" {
+		t.Fatalf("no model: %+v %v", v, err)
+	}
+	cli.write("revision", "embeddinggemma-2-text-int8@rev1")
+	if v, err := s.currentVersions(context.Background()); err != nil || v.ModelRevision != "embeddinggemma-2-text-int8@rev1" {
+		t.Fatalf("after the install: %+v %v", v, err)
+	}
+}
+
+// The answer to a topic settings change runs the CLI; every settings writer
+// must not wait for it.
+func TestTopicsSettingsChangeAnswersWithoutTheSettingsLock(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	s.rt.settingsPath = filepath.Join(t.TempDir(), "settings.json")
+	s.versionsTimeout = 2 * time.Second
+	s.invalidateVersions()
+	cli.write("hang-versions", "")
+	answered := make(chan int, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		s.rt.putTopicSettings(rec, httptest.NewRequest(http.MethodPut, "/settings/topics", strings.NewReader(`{"threads":2}`)))
+		answered <- rec.Code
+	}()
+	cli.waitFor("versions-held")
+	locked := s.rt.settingsWriteMu.TryLock()
+	if locked {
+		s.rt.settingsWriteMu.Unlock()
+	}
+	cli.remove("hang-versions")
+	if !locked {
+		t.Fatal("the settings lock is held while the answer is built")
+	}
+	if code := <-answered; code != http.StatusOK {
+		t.Fatalf("answer: %d", code)
+	}
+}
+
+// Switching suggestions on reconciles at once on the worker's own goroutine,
+// even when the hourly reconcile ran a moment ago.
+func TestTopicsSwitchingOnReconcilesInTheWorkerLoop(t *testing.T) {
+	originalMemory := probeAvailableMem
+	probeAvailableMem = func() int { return 1 << 20 }
+	t.Cleanup(func() { probeAvailableMem = originalMemory })
+	rt, _ := newTopicsTestRuntime(t)
+	rt.settingsPath = filepath.Join(t.TempDir(), "settings.json")
+	if err := os.MkdirAll(rt.cfg.WorkRoot, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rt.startTopics(ExAppConfig{}, log.New(ioDiscard{}, "", 0))
+	s := rt.startedTopics()
+	if s == nil {
+		t.Fatal("topic suggestions did not start")
+	}
+	unlockTopicsPreview(t, s)
+	lastReconcile := func() string {
+		s.statsMu.Lock()
+		defer s.statsMu.Unlock()
+		return s.stats.LastReconcileUTC
+	}
+	waitReconcile := func(what string) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for lastReconcile() == "" {
+			if time.Now().After(deadline) {
+				t.Fatalf("no reconcile %s", what)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	s.wakeUp()
+	waitReconcile("at start")
+	put := func(body string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		rt.putTopicSettings(rec, httptest.NewRequest(http.MethodPut, "/settings/topics", strings.NewReader(body)))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("PUT %s: %d %s", body, rec.Code, rec.Body)
+		}
+	}
+	put(`{"enabled":false}`)
+	s.statsMu.Lock()
+	s.stats.LastReconcileUTC = ""
+	s.statsMu.Unlock()
+	put(`{"enabled":true}`)
+	waitReconcile("after switching on")
 }

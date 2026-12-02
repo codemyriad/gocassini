@@ -184,38 +184,50 @@ func (rt *Runtime) putTopicSettings(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusConflict, rt.topicsUnavailableMessage())
 		return
 	}
-	// Serialise with every other settings writer.
+	if !rt.saveTopicSettings(w, r, s, in.Enabled, in.Threads) {
+		return
+	}
+	s.tryNow()
+	writeJSON(w, http.StatusOK, rt.topicsStatus(r.Context()))
+}
+
+// saveTopicSettings applies and saves a topic settings change; false when it
+// wrote an error answer.
+func (rt *Runtime) saveTopicSettings(w http.ResponseWriter, r *http.Request, s *topicsService, enabled *bool, threads *int) bool {
+	// Serialise with every other settings writer. The answer is built after
+	// the lock is released: it runs the CLI, and every settings writer waits
+	// on this lock.
 	rt.settingsWriteMu.Lock()
 	defer rt.settingsWriteMu.Unlock()
 	current := rt.currentSettings()
 	updated := current
-	if in.Threads != nil {
-		if *in.Threads < 0 || *in.Threads > maxTopicThreads {
+	if threads != nil {
+		if *threads < 0 || *threads > maxTopicThreads {
 			writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("threads must be 0 (default) to %d", maxTopicThreads))
-			return
+			return false
 		}
-		updated.TopicSuggestions.Threads = *in.Threads
+		updated.TopicSuggestions.Threads = *threads
 	}
-	if in.Enabled != nil {
-		updated.TopicSuggestions.Enabled = *in.Enabled
+	if enabled != nil {
+		updated.TopicSuggestions.Enabled = *enabled
 	}
 	turningOn := updated.TopicSuggestions.Enabled && !current.TopicSuggestions.Enabled
 	if turningOn {
 		rt.invalidateModelInventory()
 		if reason := s.pausedWithSettings(r.Context(), updated.TopicSuggestions); reason != "" {
 			writeJSONError(w, http.StatusConflict, "Install the topic suggestions model and let its check pass before switching suggestions on.")
-			return
+			return false
 		}
 	}
 	if updated.TopicSuggestions.Enabled {
 		if err := s.store.installStarters(r.Context()); err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "could not prepare the starter topics")
-			return
+			return false
 		}
 	}
 	if err := Save(rt.settingsPath, updated); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("save settings: %v", err))
-		return
+		return false
 	}
 	rt.setSettings(updated)
 	if turningOn {
@@ -224,14 +236,11 @@ func (rt *Runtime) putTopicSettings(w http.ResponseWriter, r *http.Request) {
 				rt.logger.Printf("topics: record enabled_at: %v", err)
 			}
 		}
-		go func() {
-			if err := s.reconcile(rt.ctx); err != nil {
-				s.logf("reconcile on enable: %v", err)
-			}
-		}()
+		// The worker reconciles at once, on its own goroutine, which
+		// shutdown waits for.
+		s.reconcileSoon()
 	}
-	s.tryNow()
-	writeJSON(w, http.StatusOK, rt.topicsStatus(r.Context()))
+	return true
 }
 
 // topicsUnavailableMessage says why topic suggestions cannot run here at all.
