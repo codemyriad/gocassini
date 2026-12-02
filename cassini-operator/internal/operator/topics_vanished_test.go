@@ -290,6 +290,33 @@ func TestTopicsReconcileStopsOnAnEmptyListingALookupContradicts(t *testing.T) {
 	}
 }
 
+// A contradiction found later in the pass also keeps the meetings looked up
+// before it: a recording that is there shows the empty listing went wrong,
+// so the "not there" of an earlier lookup is not trusted either.
+func TestTopicsReconcileKeepsEarlierMeetingsWhenALaterLookupContradictsAnEmptyListing(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	notFound := topicTestLeftovers(t, s, "job-a")
+	there := topicTestLeftovers(t, s, "job-b")
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
+	var asked []string
+	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+		asked = append(asked, name)
+		return "digest", name == there, nil
+	}
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(asked) != "["+notFound+" "+there+"]" {
+		t.Fatalf("looked up %v: the contradiction must come after a recording found not there", asked)
+	}
+	for _, name := range []string{notFound, there} {
+		if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
+			t.Fatalf("%s lost topic data on an empty listing a later lookup contradicted: %s", name, held)
+		}
+	}
+}
+
 // A lookup that fails on an empty listing stops the pass as well: the
 // listing may have gone wrong in the same way, so the meetings after it are
 // not removed on it.
