@@ -92,6 +92,12 @@ describe("Needs review", () => {
     await expect.element(page.getByText("the playback stutters every few seconds")).toBeVisible();
   });
 
+  it("writes the count in the header with the locale's grouping", async () => {
+    queue.total = 1234;
+    show();
+    await expect.element(page.getByTestId("review-total")).toHaveTextContent("1,234");
+  });
+
   it("says what each kind of suggestion rests on", async () => {
     queue.groups[1].items = [
       { ...item("m1", "Weekly sync"), rule: "starter-passage", supportWords: 14, passages: 3 },

@@ -11,6 +11,7 @@
   import { createEventDispatcher, tick } from "svelte";
 
   import { LL } from "../../i18n";
+  import { formatCount } from "../../i18n/format";
   import { AnnotationError } from "../../viewer/annotations";
   import type { MeetingCatalogEntry } from "../../viewer/catalog";
   import { formatMeetingStartShort } from "../../viewer/meetingTime";
@@ -372,7 +373,7 @@
     class="absolute inset-y-0 right-0 z-42 flex w-[min(640px,100%)] flex-col border-base-300 bg-base-100 shadow-2xl min-[721px]:border-l max-[720px]:top-auto max-[720px]:h-[92%] max-[720px]:w-full max-[720px]:rounded-t-box max-[720px]:border-t">
     <header class="flex items-center gap-2.5 border-b border-base-300 px-5 pb-3 pt-4">
       <h2 id="needs-review-title" class="flex flex-1 items-center gap-2.5 text-[17px] font-semibold">
-        {t.title()}{#if roomLabel && !allRooms}<span class="text-base-content/60">{$LL.viewer.topics.shared.separator()}{roomLabel}</span>{/if} {#if queue}<span class="badge badge-outline badge-sm font-medium">{queue.total}</span>{/if} <PreviewBadge />
+        {t.title()}{#if roomLabel && !allRooms}<span class="text-base-content/60">{$LL.viewer.topics.shared.separator()}{roomLabel}</span>{/if} {#if queue}<span class="badge badge-outline badge-sm font-medium" data-testid="review-total">{formatCount(queue.total)}</span>{/if} <PreviewBadge />
       </h2>
       <CloseButton label={$LL.common.action.close()} on:click={() => dispatch("close")} />
     </header>
