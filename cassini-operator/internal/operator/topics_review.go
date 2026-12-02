@@ -627,8 +627,22 @@ func (t *topicsService) rescoreRevived(ctx context.Context, opusName, tagID stri
 	}
 }
 
+// topicReceiptKeepSeconds is how long a topic receipt answers a retried
+// request: the seven days an annotation receipt is kept.
+const topicReceiptKeepSeconds = 7 * 24 * 60 * 60
+
+// pruneTopicReceipts deletes the topic receipts past that age, and the
+// lists of meetings the batch and proposal ones named.
+func pruneTopicReceipts(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM topic_receipt WHERE created_at<unixepoch()-?`, topicReceiptKeepSeconds); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM topic_receipt_target AS t WHERE NOT EXISTS(SELECT 1 FROM topic_receipt r WHERE r.caller=t.caller AND r.request_id=t.request_id)`)
+	return err
+}
+
 // recordVerdictChange rejects or reopens: no file changes, so idempotency is
-// a topic_receipt naming the meeting (retirement expires it).
+// a topic_receipt naming the meeting (retirement deletes it).
 func (s *annotationService) recordVerdictChange(ctx context.Context, caller, meetingID, opusName, relPath, tagID string, in topicDecisionRequest) (any, error) {
 	t := s.rt.topics
 	// Re-check the share as the caller, right now. No file changes, so the

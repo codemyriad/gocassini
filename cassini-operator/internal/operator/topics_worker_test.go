@@ -858,15 +858,17 @@ func TestTopicsRetirementScrubsBothStores(t *testing.T) {
 	if _, ok, _ := s.vectors.meeting(ctx, name); ok {
 		t.Fatal("vectors survive retirement")
 	}
-	var single, batch string
-	if err := db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='r1'`).Scan(&single); err != nil {
+	// The meeting's own receipt goes; the batch receipt keeps its other meeting.
+	var single int
+	var batch string
+	if err := db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE request_id='r1' OR opus_name=?`, name).Scan(&single); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='b1'`).Scan(&batch); err != nil {
 		t.Fatal(err)
 	}
-	if single != `{"expired":true}` || strings.Contains(batch, `"meetingId":"job-a","status"`) || !strings.Contains(batch, `"meetingId":"job-b","status"`) {
-		t.Fatalf("receipts: %s / %s", single, batch)
+	if single != 0 || strings.Contains(batch, `"meetingId":"job-a","status"`) || !strings.Contains(batch, `"meetingId":"job-b","status"`) {
+		t.Fatalf("receipts: %d of the meeting's own / %s", single, batch)
 	}
 	var targets int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE opus_name=?`, name).Scan(&targets); err != nil {

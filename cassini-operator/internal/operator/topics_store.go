@@ -505,8 +505,9 @@ func (s *topicsStore) retryBlocked(ctx context.Context, names []string) (int64, 
 }
 
 // forgetTopicMeeting deletes every topic row of a retired meeting inside the
-// annotations retire transaction, and ends or scrubs its receipts with the
-// reason the meeting went away ("expired" or "deleted").
+// annotations retire transaction, its own receipts included. A receipt that
+// names other meetings too (a batch, a proposal decision) is scrubbed of this
+// one, with the reason the meeting went away ("expired" or "deleted").
 func forgetTopicMeeting(ctx context.Context, tx *sql.Tx, name, reason string) error {
 	for _, query := range []string{
 		`DELETE FROM topic_evidence WHERE opus_name=?`,
@@ -532,7 +533,10 @@ func forgetTopicMeeting(ctx context.Context, tx *sql.Tx, name, reason string) er
 	if _, err := tx.ExecContext(ctx, `DELETE FROM topic_proposal_member WHERE opus_name=?`, name); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE topic_receipt SET response=? WHERE opus_name=?`, []byte(`{"`+reason+`":true}`), name); err != nil {
+	// A receipt for this meeting alone is never read again: the routes that
+	// replay it refuse a retired meeting first. It goes, with who decided
+	// what about the meeting and when.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM topic_receipt WHERE opus_name=?`, name); err != nil {
 		return err
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT r.caller,r.request_id,r.response FROM topic_receipt r JOIN topic_receipt_target t ON t.caller=r.caller AND t.request_id=r.request_id WHERE t.opus_name=?`, name)

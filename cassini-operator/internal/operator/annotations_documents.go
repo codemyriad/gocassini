@@ -249,6 +249,10 @@ func (s *annotationStore) collectSnapshots(ctx context.Context) error {
  WHERE t.caller=b.caller AND t.request_id=b.request_id AND (h.desired!=h.confirmed OR h.republish_json IS NOT NULL))`); err != nil {
 			return err
 		}
+		// Topic receipts wait for no upload, so their age alone decides.
+		if err := pruneTopicReceipts(ctx, tx); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM annotation_snapshot WHERE id NOT IN (
  SELECT desired FROM annotation_head UNION SELECT confirmed FROM annotation_head UNION SELECT in_flight FROM annotation_head WHERE in_flight IS NOT NULL UNION SELECT snapshot FROM annotation_receipt UNION SELECT snapshot FROM annotation_batch_target)`)
 		return err

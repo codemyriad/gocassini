@@ -388,6 +388,65 @@ func TestReopeningARejectionOnATaggedMeetingConfirmsIt(t *testing.T) {
 	}
 }
 
+// Topic receipts answer a retried request for seven days, as annotation
+// receipts do. After that they go, with the meetings a batch named.
+func TestTopicReceiptsAreCollectedAfterSevenDays(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	db := topics.store.db
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_other", "Other", "MEETING1.opus")
+	reject := func(tag, request string) *httptest.ResponseRecorder {
+		return reviewCall(h, http.MethodPost, "meetings/MEETING1/"+tag, "alice", `{"requestId":"`+request+`","decision":"reject"}`)
+	}
+	if rec := reject("tag_release", "r1"); rec.Code != http.StatusOK {
+		t.Fatalf("reject: %d %s", rec.Code, rec.Body)
+	}
+	batch := `{"requestId":"b1","tagId":"tag_other","meetingIds":["MEETING1"],"decision":"reject"}`
+	if rec := reviewCall(h, http.MethodPost, "review/batch", "alice", batch); rec.Code != http.StatusOK {
+		t.Fatalf("batch: %d %s", rec.Code, rec.Body)
+	}
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("c1", "Roadmap", "Plans.")))
+	count := func(table string) (n int) {
+		t.Helper()
+		if err := db.QueryRow(`SELECT COUNT(*) FROM ` + table).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// The reject, the batch and the reject it made, and the create; the
+	// batch named one meeting.
+	receipts, targets := count("topic_receipt"), count("topic_receipt_target")
+	if receipts != 4 || targets != 1 {
+		t.Fatalf("%d receipts and %d targets were written", receipts, targets)
+	}
+	// Six days on, a retry is still answered from the receipt.
+	age := func(days int) {
+		t.Helper()
+		if _, err := db.Exec(`UPDATE topic_receipt SET created_at=unixepoch()-?`, days*86400); err != nil {
+			t.Fatal(err)
+		}
+		if err := topics.store.collectSnapshots(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	age(6)
+	if count("topic_receipt") != receipts || count("topic_receipt_target") != targets {
+		t.Fatal("receipts younger than seven days were collected")
+	}
+	if rec := reject("tag_release", "r1"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"replayed":true`) {
+		t.Fatalf("a retry within the week: %d %s", rec.Code, rec.Body)
+	}
+	age(8)
+	if count("topic_receipt") != 0 || count("topic_receipt_target") != 0 {
+		t.Fatalf("after eight days %d receipts and %d targets are left", count("topic_receipt"), count("topic_receipt_target"))
+	}
+	// The decisions themselves stay.
+	if count("topic_verdict") != 2 {
+		t.Fatalf("%d verdicts", count("topic_verdict"))
+	}
+}
+
 func TestConfirmIsRefusedOnUnresolvedMarksButRejectWorks(t *testing.T) {
 	s, h, topics := topicLibraryService(t, "MEETING1.opus")
 	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
