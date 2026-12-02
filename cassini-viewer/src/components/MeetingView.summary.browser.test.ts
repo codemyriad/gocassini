@@ -68,6 +68,43 @@ describe("asking for a meeting's summary", () => {
     expect(passage.top).toBeGreaterThanOrEqual(pane.top);
     expect(passage.bottom).toBeLessThanOrEqual(pane.bottom);
     await expect.element(page.getByRole("dialog", { name: "Suggested topic: Shipping" })).not.toBeInTheDocument();
+    // The popover is gone and the passage it led to is still marked.
+    const marked = [...root.querySelectorAll<HTMLElement>("[data-word-id][data-topic-evidence]")];
+    expect(marked).toHaveLength(6);
+    expect(marked).toContain(root.querySelectorAll<HTMLElement>("[data-word-id]")[40]);
+    expect(getComputedStyle(marked[0]).textDecorationStyle).toBe("dotted");
+  });
+
+  it("offers to reopen a confirmed topic only when the meeting no longer has its tag", async () => {
+    const tag = { id: "tag_ship", label: "Shipping" };
+    const marks = (tagged: boolean) => ({
+      meetingId: meeting.id, revision: tagged ? 1 : 2, resolved: true,
+      annotations: {
+        format: "cassini.annotations.v1", revision: tagged ? 1 : 2, audioOpusSha256: "", tagNamespace: "local", tags: [tag],
+        items: tagged ? [{ id: "a1", tagId: tag.id, target: { kind: "meeting" as const }, createdAtUtc: "", actor: { kind: "person", id: "u" }, operationId: "op1" }] : [],
+      },
+    });
+    for (const tagged of [true, false]) {
+      fixture = speakersFixture();
+      fixture.provider.loadMeetingSuggestions = async () => ({
+        enabled: true, suggestions: [], decided: [{ tagId: tag.id, label: tag.label, verdict: "confirmed", source: "direct", at: "" }],
+      });
+      fixture.provider.decideSuggestion = async () => ({});
+      view = mount(MeetingView, {
+        target: root,
+        props: { dataProvider: fixture.provider, meeting, surface: "app", bundled: false, isDesktop: true, loadAnnotations: async () => marks(tagged) },
+      });
+      await page.getByText("Decided for this meeting (1)").click();
+      if (tagged) {
+        await expect.element(page.getByText("Remove the tag to reopen")).toBeVisible();
+        expect(page.getByRole("button", { name: "Reopen “Shipping”" }).query()).toBeNull();
+      } else {
+        await expect.element(page.getByRole("button", { name: "Reopen “Shipping”" })).toBeVisible();
+      }
+      await unmount(view!);
+      view = undefined;
+      fixture.dispose();
+    }
   });
 
   it("writes a missing one only after the cost is shown, then shows it", async () => {

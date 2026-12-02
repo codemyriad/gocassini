@@ -62,6 +62,7 @@
   import { wordsByTime } from "../core/marking";
   import {
     describeAnnotationError,
+    groupByTag,
     type AnnotationResult,
     type MeetingTag,
     type VocabularyTag,
@@ -1506,8 +1507,11 @@
   $: wordPartsByBlock = new Map(displaySegments.map((block) => [block.id, transcriptWordParts(block)]));
   $: transcriptWordPartsFlat = [...wordPartsByBlock.values()].flat();
   $: timedWords = wordsByTime(transcriptWordPartsFlat);
-  // The open topic suggestion's evidence, drawn in the transcript.
+  // The evidence of the topic suggestion opened last, drawn in the transcript.
   let topicEvidence: { startMs: number; endMs: number }[] = [];
+  // The tags with a mark on this meeting, once its marks are read: a confirmed
+  // topic can be reopened only when its tag is no longer among them.
+  $: carriedTags = $marks.status === "ready" ? groupByTag($marks.annotations?.annotations ?? null).map((marked) => marked.tag) : null;
   // A quote for a suggestion's evidence, from the transcript already loaded.
   $: quoteRange = (startMs: number, endMs: number): string => {
     let text = "";
@@ -1774,6 +1778,7 @@
         <MeetingTags session={marks} vocabulary={tagVocabulary} preview={previewTags} />
         {#if !bundled && dataProvider.loadMeetingSuggestions && dataProvider.decideSuggestion}
           <SuggestedTopics entry={meeting} provider={dataProvider} quote={quoteRange} seek={showTranscriptAt} marksRevision={$marks.annotations?.revision ?? null}
+            carried={carriedTags}
             on:evidence={(event) => (topicEvidence = event.detail)} on:annotations={(event) => marks.accept(event.detail)} />
         {/if}
       </div>

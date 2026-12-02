@@ -1,10 +1,10 @@
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import SuggestedTopics from "./SuggestedTopics.svelte";
 import { AnnotationError } from "../../viewer/annotations";
 import { StaticCatalogProvider } from "../../viewer/dataProvider";
-import { TOPICS_PREVIEW_NOTE, type MeetingSuggestions, type TopicDecision } from "../../viewer/topics";
+import { COVERAGE_LIMITS, TOPICS_PREVIEW_NOTE, UNVALIDATED_NOTE, type MeetingSuggestions, type TopicDecision, type TopicSuggestion } from "../../viewer/topics";
 import { reactiveProps } from "./reactiveProps.svelte";
 import "../../app.css";
 
@@ -12,6 +12,8 @@ const entry = { id: "m1", title: "Weekly sync", dateLabel: "", audioPath: "m1.op
 let view: MeetingSuggestions;
 let decisions: { tagId: string; decision: TopicDecision; requestId: string }[];
 let failWith: AnnotationError | null;
+// A decision waits for this before it answers.
+let gate: Promise<void> | null;
 let app: ReturnType<typeof mount> | undefined;
 let props: Record<string, unknown>;
 let host: HTMLDivElement;
@@ -32,6 +34,7 @@ beforeEach(() => {
   view = suggestionsView();
   decisions = [];
   failWith = null;
+  gate = null;
   host = document.createElement("div");
   document.body.append(host);
 });
@@ -41,24 +44,30 @@ afterEach(async () => {
   host.remove();
 });
 
-function show() {
+function show(over: Record<string, unknown> = {}) {
+  // Every suggestion the meeting has had: what a reopened one comes back from.
+  const known = [...(view.suggestions ?? []), ...suggestionsView().suggestions!].filter((s, i, all) => all.findIndex((o) => o.tagId === s.tagId) === i);
   const provider = {
     loadMeetingSuggestions: vi.fn(async () => view),
     decideSuggestion: vi.fn(async (_e: unknown, tagId: string, decision: TopicDecision, requestId: string) => {
       decisions.push({ tagId, decision, requestId });
+      if (gate) await gate;
       if (failWith) throw failWith;
+      const label = known.find((s) => s.tagId === tagId)?.label ?? tagId;
+      const others = (view.decided ?? []).filter((d) => d.tagId !== tagId);
+      const pending = (view.suggestions ?? []).filter((s) => s.tagId !== tagId);
       if (decision === "confirm" || decision === "confirm-passages") {
-        view = suggestionsView({ suggestions: [], decided: [{ tagId, label: "Release planning", verdict: "confirmed", source: "review", at: "" }] });
+        view = { ...view, suggestions: pending, decided: [{ tagId, label, verdict: "confirmed", source: "review", at: "" }, ...others] };
         return { annotations: { meetingId: "m1", revision: 2 } as never };
       }
-      if (decision === "reject") view = suggestionsView({ suggestions: [], decided: [{ tagId, label: "Release planning", verdict: "rejected", source: "review", at: "" }] });
-      else view = suggestionsView();
+      if (decision === "reject") view = { ...view, suggestions: pending, decided: [{ tagId, label, verdict: "rejected", source: "review", at: "" }, ...others] };
+      else view = { ...view, suggestions: known.filter((s) => !others.some((d) => d.tagId === s.tagId)), decided: others };
       return {};
     }),
   };
   const seek = vi.fn();
   const events = { evidence: [] as unknown[], annotations: [] as unknown[] };
-  props = reactiveProps<Record<string, unknown>>({ entry, provider, seek, marksRevision: null, quote: (start: number) => (start === 32000 ? "The changelog is not finished, the Android build needs signing." : "") });
+  props = reactiveProps<Record<string, unknown>>({ entry, provider, seek, marksRevision: null, quote: (start: number) => (start === 32000 ? "The changelog is not finished, the Android build needs signing." : ""), ...over });
   app = mount(SuggestedTopics, {
     target: host,
     props: props as never,
@@ -81,6 +90,7 @@ describe("suggested topics on the meeting page", () => {
     await expect.element(dialog.getByText("Not saved to the recording until someone confirms it.", { exact: false })).toBeVisible();
     await expect.element(dialog.getByText("Suggestions have not been validated for this meeting's language.")).toBeVisible();
     expect(events.evidence.at(-1)).toEqual([{ startMs: 32000, endMs: 48000 }, { startMs: 49000, endMs: 67000 }]);
+    expect(dialog.getByText(COVERAGE_LIMITS).query()).toBeNull();
     await dialog.getByRole("button", { name: "Show transcript at 0:32" }).click();
     expect(seek).toHaveBeenCalledWith(32000);
   });
@@ -130,7 +140,7 @@ describe("suggested topics on the meeting page", () => {
     const { events } = show();
     await page.getByRole("button", { name: "Suggested topic Release planning" }).click();
     await page.getByRole("button", { name: "Confirm" }).click();
-    await expect.element(page.getByText("Tagged “Release planning”.")).toBeVisible();
+    await expect.element(page.getByText("Confirmed “Release planning”.")).toBeVisible();
     expect(events.annotations).toHaveLength(1);
     expect(page.getByRole("button", { name: "Suggested topic Release planning" }).query()).toBeNull();
     await page.getByRole("button", { name: "Undo" }).click();
@@ -211,5 +221,359 @@ describe("suggested topics on the meeting page", () => {
     await expect.element(page.getByRole("button", { name: "Suggested topic Release planning" })).toBeVisible();
     await page.getByRole("button", { name: "Suggested topic Release planning" }).click();
     await expect.element(page.getByRole("button", { name: "Confirm" })).toBeEnabled();
+  });
+});
+
+const chip = (label = "Release planning") => page.getByRole("button", { name: `Suggested topic ${label}`, exact: true });
+const popover = (label = "Release planning") => page.getByRole("dialog", { name: `Suggested topic: ${label}` });
+const budget = (): TopicSuggestion => ({ ...suggestionsView().suggestions![0], tagId: "tag_budget", label: "Budget" });
+const ranges = [{ startMs: 32000, endMs: 48000 }, { startMs: 49000, endMs: 67000 }];
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Escapes that reach the window: there the shell closes the meeting on one.
+function escapesReachingWindow() {
+  const seen = vi.fn();
+  const listen = (event: KeyboardEvent) => event.key === "Escape" && seen();
+  window.addEventListener("keydown", listen);
+  return { seen, stop: () => window.removeEventListener("keydown", listen) };
+}
+
+describe("the suggestion popover and the keyboard", () => {
+  let escapes: ReturnType<typeof escapesReachingWindow>;
+  beforeEach(() => {
+    escapes = escapesReachingWindow();
+  });
+  afterEach(() => escapes.stop());
+
+  it("takes the focus when it opens; Escape closes it alone and hands the focus back to its chip", async () => {
+    show();
+    await chip().click();
+    await expect.element(popover()).toBeVisible();
+    expect(popover().element().contains(document.activeElement)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(popover()).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(chip().element());
+    expect(escapes.seen).not.toHaveBeenCalled();
+  });
+
+  it("closes alone on an Escape pressed on its chip", async () => {
+    show();
+    await chip().click();
+    await expect.element(popover()).toBeVisible();
+    (chip().element() as HTMLElement).focus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(popover()).not.toBeInTheDocument();
+    expect(escapes.seen).not.toHaveBeenCalled();
+  });
+
+  it("comes right after its chip in Tab order; Tab past its last control closes it and the next chip follows", async () => {
+    view.suggestions = [view.suggestions![0], budget()];
+    show();
+    await expect.element(chip()).toBeVisible();
+    (chip().element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(popover()).toBeVisible();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(chip().element());
+    await expect.element(popover()).toBeVisible();
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(page.getByRole("checkbox", { name: "Choose passages to tag" }).element());
+    // Two timestamps, Not this meeting, Confirm.
+    for (let i = 0; i < 4; i++) await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(popover().getByRole("button", { name: "Confirm" }).element());
+    // Out of the popover: it closes, and its focus goes back to its chip.
+    await userEvent.keyboard("{Tab}");
+    await expect.element(popover()).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(chip().element());
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(chip("Budget").element());
+  });
+
+  it("closes when focus leaves its chip for another control", async () => {
+    view.suggestions = [view.suggestions![0], budget()];
+    show();
+    await chip("Budget").click();
+    await expect.element(popover("Budget")).toBeVisible();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(chip("Budget").element());
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(chip().element());
+    await expect.element(popover("Budget")).not.toBeInTheDocument();
+  });
+
+  it("reports a failed decision beside its buttons and keeps the focus, so Escape still closes it alone", async () => {
+    failWith = new AnnotationError(503, "");
+    show();
+    await chip().click();
+    const confirm = popover().getByRole("button", { name: "Confirm" });
+    await confirm.click();
+    await expect.element(popover().getByRole("alert")).toHaveTextContent("That did not work. Try again.");
+    expect(page.getByRole("alert").elements()).toHaveLength(1);
+    await expect.poll(() => document.activeElement).toBe(confirm.element());
+    await userEvent.keyboard("{Escape}");
+    await expect.element(popover()).not.toBeInTheDocument();
+    expect(escapes.seen).not.toHaveBeenCalled();
+    expect(page.getByRole("alert").query()).toBeNull();
+  });
+
+  it("keeps the focus when Cancel goes away with the choice of passages", async () => {
+    show();
+    await chip().click();
+    await page.getByRole("checkbox", { name: "Choose passages to tag" }).click();
+    await popover().getByRole("button", { name: "Cancel" }).click();
+    await expect.poll(() => popover().element().contains(document.activeElement)).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(popover()).not.toBeInTheDocument();
+    expect(escapes.seen).not.toHaveBeenCalled();
+  });
+});
+
+// The contrast of an element's text on what is painted behind it, as a canvas
+// composes the two: the theme colours are oklch and some are translucent.
+function contrast(element: Element): number {
+  const context = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+  const paint = (color: string) => {
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+    const linear = (v: number) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  };
+  paint("#fff");
+  const behind: Element[] = [];
+  for (let node: Element | null = element; node; node = node.parentElement) behind.unshift(node);
+  let surface = 1;
+  for (const node of behind) surface = paint(getComputedStyle(node).backgroundColor);
+  const ink = paint(getComputedStyle(element).color);
+  return (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05);
+}
+
+describe.each(["saturn-light", "saturn-dark"])("the suggestion text in %s", (theme) => {
+  beforeEach(() => {
+    host.className = "cassini-root";
+    host.dataset.theme = theme;
+  });
+
+  it("can be read: the caveats, the error and the notes are at least 4.5:1", async () => {
+    view = suggestionsView({ confirmable: false, blockedReason: "marks-unresolved", decided: [{ tagId: "tag_old", label: "Hiring", verdict: "rejected", source: "review", at: "" }] });
+    failWith = new AnnotationError(503, "");
+    show();
+    await chip().click();
+    await popover().getByRole("button", { name: "Not this meeting" }).click();
+    await expect.element(popover().getByRole("alert")).toBeVisible();
+    expect(contrast(popover().getByText(UNVALIDATED_NOTE).element())).toBeGreaterThanOrEqual(4.5);
+    const inPopover = [...popover().element().querySelectorAll("p, q, label, button.link")];
+    expect(inPopover.length).toBeGreaterThan(8);
+    for (const text of inPopover) expect(contrast(text), text.textContent ?? "").toBeGreaterThanOrEqual(4.5);
+    await userEvent.keyboard("{Escape}");
+    await page.getByText("Decided for this meeting (1)").click();
+    const inRow = [...host.querySelectorAll("[role=group] span:not(.tag-chip, .tag-chip *, .preview-badge), [role=group] summary, [role=group] button.link")];
+    expect(inRow.length).toBeGreaterThan(3);
+    for (const text of inRow) expect(contrast(text), text.textContent ?? "").toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("a decision on a suggested topic", () => {
+  it("keeps the surface and Undo when the read after it fails, and offers to retry", async () => {
+    const { provider } = show();
+    await chip().click();
+    provider.loadMeetingSuggestions.mockRejectedValueOnce(new Error("offline"));
+    await popover().getByRole("button", { name: "Confirm" }).click();
+    await expect.element(page.getByText("Suggestions could not be refreshed.")).toBeVisible();
+    await expect.element(page.getByText("Confirmed “Release planning”.")).toBeVisible();
+    await expect.element(page.getByText("Decided for this meeting (1)")).toBeVisible();
+    expect(chip().query()).toBeNull();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect.element(page.getByText("Suggestions could not be refreshed.")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.element(chip()).toBeVisible();
+    expect(decisions.map((d) => d.decision)).toEqual(["confirm", "undo"]);
+  });
+
+  it("shows nothing when the first read fails", async () => {
+    const provider = { loadMeetingSuggestions: vi.fn(async () => { throw new Error("offline"); }), decideSuggestion: vi.fn() };
+    app = mount(SuggestedTopics, { target: host, props: { entry, provider } as never });
+    await vi.waitFor(() => expect(provider.loadMeetingSuggestions).toHaveBeenCalled());
+    await pause(50);
+    expect(host.textContent?.trim()).toBe("");
+  });
+});
+
+describe("the passages a suggestion rests on", () => {
+  it("stay marked in the transcript after a jump to one, and after a click outside", async () => {
+    const { events } = show();
+    await chip().click();
+    await popover().getByRole("button", { name: "Show transcript at 0:32" }).click();
+    await expect.element(popover()).not.toBeInTheDocument();
+    expect(events.evidence.at(-1)).toEqual(ranges);
+    await chip().click();
+    await expect.element(popover()).toBeVisible();
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    await expect.element(popover()).not.toBeInTheDocument();
+    expect(events.evidence.at(-1)).toEqual(ranges);
+  });
+
+  it("are cleared when the popover is closed with Escape or from its chip, and when the topic is decided", async () => {
+    const { events } = show();
+    await chip().click();
+    await expect.element(popover()).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(popover()).not.toBeInTheDocument();
+    expect(events.evidence.at(-1)).toEqual([]);
+    await chip().click();
+    expect(events.evidence.at(-1)).toEqual(ranges);
+    await chip().click();
+    expect(events.evidence.at(-1)).toEqual([]);
+    await chip().click();
+    await popover().getByRole("button", { name: "Show transcript at 0:32" }).click();
+    expect(events.evidence.at(-1)).toEqual(ranges);
+    await chip().click();
+    await popover().getByRole("button", { name: "Not this meeting" }).click();
+    await expect.element(page.getByText("won't be suggested", { exact: false })).toBeVisible();
+    expect(events.evidence.at(-1)).toEqual([]);
+  });
+});
+
+describe("the message that offers Undo", () => {
+  it("takes the focus after a decision and waits while focus is in it", async () => {
+    show({ toastMs: 150 });
+    await chip().click();
+    await popover().getByRole("button", { name: "Confirm" }).click();
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await expect.element(undo).toBeVisible();
+    await expect.poll(() => (document.activeElement as HTMLElement | null)?.textContent).toContain("Confirmed “Release planning”.");
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(undo.element());
+    await pause(500);
+    await expect.element(undo).toBeVisible();
+    (document.activeElement as HTMLElement).blur();
+    await expect.element(undo).not.toBeInTheDocument();
+  });
+
+  it("waits while the pointer is over it", async () => {
+    show({ toastMs: 150 });
+    await chip().click();
+    await popover().getByRole("button", { name: "Confirm" }).click();
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await userEvent.hover(undo);
+    (document.activeElement as HTMLElement).blur();
+    await pause(500);
+    await expect.element(undo).toBeVisible();
+    await userEvent.unhover(undo);
+    await expect.element(undo).not.toBeInTheDocument();
+  });
+
+  it("goes after a while when nobody is at it", async () => {
+    show({ toastMs: 150 });
+    await chip().click();
+    await popover().getByRole("button", { name: "Confirm" }).click();
+    await expect.element(page.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
+    (document.activeElement as HTMLElement).blur();
+    await expect.element(page.getByRole("button", { name: "Undo", exact: true })).not.toBeInTheDocument();
+  });
+
+  it("puts the focus on the topic that an Undo brings back", async () => {
+    show();
+    await chip().click();
+    await popover().getByRole("button", { name: "Confirm" }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.element(chip()).toBeVisible();
+    await expect.poll(() => document.activeElement).toBe(chip().element());
+  });
+
+  it("keeps an Undo pressed while another decision is being sent", async () => {
+    view.suggestions = [view.suggestions![0], budget()];
+    show();
+    await chip().click();
+    await popover().getByRole("button", { name: "Confirm" }).click();
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await expect.element(undo).toBeVisible();
+    let release = () => {};
+    gate = new Promise((resolve) => (release = resolve));
+    await chip("Budget").click();
+    await popover("Budget").getByRole("button", { name: "Not this meeting" }).click();
+    // Marked aria-disabled meanwhile, so the press is made on the element.
+    (undo.element() as HTMLElement).click();
+    await pause(50);
+    await expect.element(page.getByText("Confirmed “Release planning”.")).toBeVisible();
+    expect(decisions.map((d) => d.decision)).toEqual(["confirm", "reject"]);
+    gate = null;
+    release();
+    await expect.element(page.getByText("“Budget” won't be suggested for this meeting.")).toBeVisible();
+  });
+});
+
+describe("decided for this meeting", () => {
+  const confirmed = (source: "review" | "direct") =>
+    suggestionsView({ suggestions: [], decided: [{ tagId: "tag_release", label: "Release planning", verdict: "confirmed", source, at: "" }] });
+  const onMeeting = [{ id: "tag_release", label: "Release planning" }];
+
+  it("offers Undo, not Reopen, for a topic confirmed in review, and it takes the tag back", async () => {
+    view = confirmed("review");
+    show({ carried: onMeeting });
+    await page.getByText("Decided for this meeting (1)").click();
+    expect(page.getByRole("button", { name: /Reopen/ }).query()).toBeNull();
+    await page.getByRole("button", { name: "Undo confirming “Release planning”" }).click();
+    await expect.element(chip()).toBeVisible();
+    expect(decisions.map((d) => d.decision)).toEqual(["undo"]);
+  });
+
+  it("offers nothing that would be refused for a tag put on by hand, and Reopen once the tag is off", async () => {
+    view = confirmed("direct");
+    show({ carried: onMeeting });
+    await page.getByText("Decided for this meeting (1)").click();
+    await expect.element(page.getByText("Remove the tag to reopen")).toBeVisible();
+    expect(host.querySelectorAll("details button")).toHaveLength(0);
+    props.carried = [];
+    await page.getByRole("button", { name: "Reopen “Release planning”" }).click();
+    expect(decisions.map((d) => d.decision)).toEqual(["reopen"]);
+  });
+
+  it("matches the meeting's tag by name as well as by id", async () => {
+    view = confirmed("direct");
+    show({ carried: [{ id: "tag_local", label: " release planning" }] });
+    await page.getByText("Decided for this meeting (1)").click();
+    await expect.element(page.getByText("Remove the tag to reopen")).toBeVisible();
+  });
+
+  it("opens on a row of its own under the chips", async () => {
+    view = suggestionsView({ decided: [{ tagId: "tag_old", label: "Hiring", verdict: "rejected", source: "review", at: "" }] });
+    host.style.width = "900px";
+    show();
+    await page.getByText("Decided for this meeting (1)").click();
+    const list = host.querySelector("details")!.getBoundingClientRect();
+    expect(list.top).toBeGreaterThanOrEqual(chip().element().getBoundingClientRect().bottom);
+  });
+});
+
+describe("a meeting with a lot to show", () => {
+  it("keeps suggestions past the tenth behind Show more", async () => {
+    view.suggestions = Array.from({ length: 13 }, (_, i) => ({ ...budget(), tagId: `tag_${i}`, label: `Topic ${i + 1}` }));
+    show();
+    await expect.element(chip("Topic 1")).toBeVisible();
+    expect(host.querySelectorAll("[data-topic]")).toHaveLength(10);
+    await page.getByRole("button", { name: "Show 3 more" }).click();
+    expect(host.querySelectorAll("[data-topic]")).toHaveLength(13);
+    await page.getByRole("button", { name: "Show fewer" }).click();
+    expect(host.querySelectorAll("[data-topic]")).toHaveLength(10);
+  });
+
+  it("cuts a long definition to a few lines until asked for all of it", async () => {
+    view.suggestions![0].definition = "Shipping a new version, with its checklists and rollouts. ".repeat(17);
+    show();
+    await chip().click();
+    const definition = popover().getByText(/^Shipping a new version/).element();
+    const cut = definition.getBoundingClientRect().height;
+    expect(cut).toBeLessThan(80);
+    await popover().getByRole("button", { name: "Show the whole definition" }).click();
+    expect(definition.getBoundingClientRect().height).toBeGreaterThan(cut * 2);
+    await expect.element(popover().getByRole("button", { name: "Show less" })).toBeVisible();
+  });
+
+  it("offers no Show more for a definition that fits", async () => {
+    show();
+    await chip().click();
+    await expect.element(popover()).toBeVisible();
+    expect(popover().getByRole("button", { name: "Show the whole definition" }).query()).toBeNull();
   });
 });

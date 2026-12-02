@@ -55,7 +55,8 @@
   export let viewHeight = 0;
   export let barTarget: HTMLElement | null = null;
   export let revealBar: () => void = () => {};
-  // An open topic suggestion's evidence: drawn dotted and read-only.
+  // The evidence of the topic suggestion opened last: drawn dotted and
+  // read-only.
   export let evidence: readonly { startMs: number; endMs: number }[] = [];
 
   function mountIn(node: HTMLElement, target: HTMLElement | null) {

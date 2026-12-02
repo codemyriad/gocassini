@@ -1,11 +1,13 @@
 <script lang="ts">
   // One suggestion's evidence and decision (docs/topic-suggestions.md): what
   // the topic means, why it was suggested, the passages it rests on (from the
-  // transcript already loaded), and Confirm or Not this meeting.
-  import { createEventDispatcher } from "svelte";
+  // transcript already loaded), and Confirm or Not this meeting. Focus moves
+  // into it when it opens, so Esc and Tab act on it and not on the page
+  // behind; a decision that fails is reported here, beside its buttons.
+  import { createEventDispatcher, onMount, tick } from "svelte";
 
   import { formatClockTime } from "../../core/transcript";
-  import { COVERAGE_LIMITS, SUGGESTION_NOTE, TOPICS_PREVIEW_NOTE, UNRESOLVED_NOTE, UNVALIDATED_NOTE, whyLine, type TopicSuggestion } from "../../viewer/topics";
+  import { SUGGESTION_NOTE, TOPICS_PREVIEW_NOTE, UNRESOLVED_NOTE, UNVALIDATED_NOTE, whyLine, type TopicSuggestion } from "../../viewer/topics";
   import { popover } from "../tags/popover";
 
   export let suggestion: TopicSuggestion;
@@ -13,6 +15,8 @@
   export let validatedLanguage = false;
   export let confirmable = true;
   export let busy = false;
+  // Why the last decision on this suggestion did not go through, or "".
+  export let error = "";
   // The words of the loaded transcript in a time range.
   export let quote: (startMs: number, endMs: number) => string = () => "";
 
@@ -29,14 +33,62 @@
   function toggle(id: string) {
     if (omitted) dispatch("select", omitted.includes(id) ? omitted.filter(k => k !== id) : [...omitted, id]);
   }
+
+  let dialog: HTMLDivElement;
+  let definition: HTMLParagraphElement;
+  // A long definition is cut to a few lines, so the passages stay in view.
+  let long = false;
+  let whole = false;
+  // The control last focused in here: where focus returns after a decision
+  // that did not go through.
+  let last: HTMLElement | null = null;
+  const focused = () => (dialog.getRootNode() as Document | ShadowRoot).activeElement;
+
+  onMount(() => {
+    long = definition.scrollHeight > definition.clientHeight + 1;
+    dialog.focus({ preventScroll: true });
+    const note = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target !== dialog) last = event.target;
+    };
+    dialog.addEventListener("focusin", note);
+    return () => dialog.removeEventListener("focusin", note);
+  });
+
+  // The buttons are disabled while a decision is sent, and a disabled button
+  // gives up the focus. The dialog holds it meanwhile, so an Esc still closes
+  // this and not the meeting, and hands it back when the buttons return.
+  let sending = busy;
+  $: if (busy !== sending) {
+    sending = busy;
+    void holdFocus(busy);
+  }
+  async function holdFocus(held: boolean) {
+    await tick();
+    if (!dialog?.isConnected) return;
+    const active = focused();
+    const lost = !active || active === document.body;
+    if (held || !last?.isConnected || last.matches(":disabled")) {
+      if (lost) dialog.focus({ preventScroll: true });
+    } else if (lost || active === dialog) {
+      last.focus({ preventScroll: true });
+    }
+  }
+  // Cancel goes away with the choice it cancels: the dialog takes its focus.
+  function cancelChoice() {
+    dispatch("select", null);
+    void holdFocus(true);
+  }
 </script>
 
-<div use:popover={{ anchor, close: () => dispatch("close"), fitTo: anchor.closest<HTMLElement>(".meeting-viewer") }}
-  role="dialog" aria-label={`Suggested topic: ${suggestion.label}`}
-  class="tag-popover flex w-[min(360px,90vw)] flex-col overflow-hidden text-xs">
+<div bind:this={dialog} use:popover={{ anchor, close: () => dispatch("close"), fitTo: anchor.closest<HTMLElement>(".meeting-viewer") }}
+  role="dialog" tabindex="-1" aria-label={`Suggested topic: ${suggestion.label}`}
+  class="tag-popover suggestion-popover flex w-[min(360px,90vw)] flex-col overflow-hidden text-xs">
   <div class="grid min-h-0 gap-2 overflow-y-auto overscroll-contain p-3">
     <p class="text-sm font-semibold">{suggestion.label}</p>
-    <p class="text-base-content/80">{suggestion.definition}</p>
+    <p bind:this={definition} class="text-base-content/80" class:line-clamp-4={!whole}>{suggestion.definition}</p>
+    {#if long}
+      <button type="button" class="link justify-self-start" aria-expanded={whole} on:click={() => (whole = !whole)}>{whole ? "Show less" : "Show the whole definition"}</button>
+    {/if}
     <p class="font-medium">{whyLine(suggestion)}</p>
     {#if passages.some(p => p.endMs > p.startMs)}
       <label class="flex items-center gap-2">
@@ -62,18 +114,18 @@
       {/each}
     </ul>
     <p class="text-base-content/60">{SUGGESTION_NOTE}</p>
-    <p class="text-base-content/50">{COVERAGE_LIMITS}</p>
     <p class="text-base-content/60">{TOPICS_PREVIEW_NOTE}</p>
-    {#if !validatedLanguage}<p class="text-warning-content/80" role="note">{UNVALIDATED_NOTE}</p>{/if}
-    {#if !confirmable}<p class="text-error" role="note">{UNRESOLVED_NOTE}</p>{/if}
+    {#if !validatedLanguage}<p class="caution" role="note">{UNVALIDATED_NOTE}</p>{/if}
+    {#if !confirmable}<p class="caution stop" role="note">{UNRESOLVED_NOTE}</p>{/if}
   </div>
-  <div class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-base-300 p-2">
+  <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-base-300 p-2">
+    {#if error}<p class="caution stop basis-full" role="alert">{error}</p>{/if}
     {#if omitted === null}
       <button type="button" class="btn btn-ghost btn-sm" disabled={busy} on:click={() => dispatch("reject")}>Not this meeting</button>
-      <button type="button" class="btn btn-neutral btn-sm" disabled={busy || !confirmable} on:click={() => dispatch("confirm")}>Confirm meeting</button>
+      <button type="button" class="btn btn-neutral btn-sm" disabled={busy || !confirmable} on:click={() => dispatch("confirm")}>Confirm</button>
     {:else}
       {#if selected.length > 200}<span role="status">Choose up to 200 passages.</span>{/if}
-      <button type="button" class="btn btn-ghost btn-sm" disabled={busy} on:click={() => dispatch("select", null)}>Cancel</button>
+      <button type="button" class="btn btn-ghost btn-sm" disabled={busy} on:click={cancelChoice}>Cancel</button>
       <button type="button" class="btn btn-neutral btn-sm" disabled={busy || !confirmable || selected.length === 0 || selected.length > 200}
         on:click={() => dispatch("tag", selected.map(({ startMs, endMs }) => ({ startMs, endMs })))}>
         Tag {selected.length} {selected.length === 1 ? "passage" : "passages"}
@@ -81,3 +133,20 @@
     {/if}
   </div>
 </div>
+
+<style>
+  .suggestion-popover:focus {
+    outline: none;
+  }
+  /* A caveat in the text colour with a coloured rule beside it. The themes'
+     warning and error colours are fills: as ink for small text they are too
+     pale on a light surface, and their "content" colours are black. */
+  .caution {
+    padding-left: 8px;
+    color: var(--color-base-content);
+    border-left: 3px solid var(--color-warning);
+  }
+  .caution.stop {
+    border-left-color: var(--color-error);
+  }
+</style>
