@@ -481,7 +481,41 @@ describe("the message that offers Undo", () => {
     await expect.poll(() => document.activeElement).toBe(chip().element());
   });
 
-  it("keeps an Undo pressed while another decision is being sent", async () => {
+  it("leaves an older message where it is when a later decision fails: the error and the focus stay in the popover", async () => {
+    view.suggestions = [view.suggestions![0], budget()];
+    show();
+    await chip().click();
+    await popover().getByRole("button", { name: "Confirm" }).click();
+    await expect.element(page.getByText("Confirmed “Release planning”.")).toBeVisible();
+    failWith = new AnnotationError(503, "");
+    await chip("Budget").click();
+    const confirm = popover("Budget").getByRole("button", { name: "Confirm" });
+    await confirm.click();
+    await expect.element(popover("Budget").getByRole("alert")).toHaveTextContent("That did not work. Try again.");
+    await expect.poll(() => document.activeElement).toBe(confirm.element());
+    await pause(50);
+    await expect.element(popover("Budget")).toBeVisible();
+    expect(popover("Budget").element().contains(document.activeElement)).toBe(true);
+  });
+
+  it("keeps the focus off another topic's message after a Reopen, and keeps that message", async () => {
+    view.suggestions = [view.suggestions![0], budget()];
+    show();
+    await chip("Budget").click();
+    await popover("Budget").getByRole("button", { name: "Not this meeting" }).click();
+    await expect.element(chip("Budget")).not.toBeInTheDocument();
+    await chip().click();
+    await popover().getByRole("button", { name: "Confirm" }).click();
+    await expect.element(page.getByText("Confirmed “Release planning”.")).toBeVisible();
+    await page.getByText("Decided for this meeting (2)").click();
+    await page.getByRole("button", { name: "Reopen “Budget”" }).click();
+    await expect.element(chip("Budget")).toBeVisible();
+    await expect.poll(() => document.activeElement).toBe(chip("Budget").element());
+    await expect.element(page.getByText("Confirmed “Release planning”.")).toBeVisible();
+    expect(decisions.map((d) => d.decision)).toEqual(["reject", "confirm", "reopen"]);
+  });
+
+  it("does not send an Undo pressed while another decision is being sent", async () => {
     view.suggestions = [view.suggestions![0], budget()];
     show();
     await chip().click();

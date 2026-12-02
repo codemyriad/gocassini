@@ -131,6 +131,8 @@
     const requestId = requestIds.get(key) ?? newRequestId();
     requestIds.set(key, requestId);
     let ok = false;
+    // The message this decision put up, if any: only that one takes the focus.
+    let said: typeof toast = null;
     try {
       const result = await provider.decideSuggestion(meeting, tagId, decision, requestId, passages);
       requestIds.delete(key);
@@ -142,10 +144,11 @@
       draft = null;
       if (shown?.tagId === tagId) shown = null;
       settle(tagId, label, decision);
-      if (decision === "confirm") showToast(`Confirmed “${label}”.`, tagId, label);
-      else if (passages) showToast(`Tagged ${passages.length} ${passages.length === 1 ? "passage" : "passages"} with “${label}”.`, tagId, label);
-      else if (decision === "reject") showToast(`“${label}” won't be suggested for this meeting.`, tagId, label);
-      else toast = null;
+      if (decision === "confirm") said = showToast(`Confirmed “${label}”.`, tagId, label);
+      else if (passages) said = showToast(`Tagged ${passages.length} ${passages.length === 1 ? "passage" : "passages"} with “${label}”.`, tagId, label);
+      else if (decision === "reject") said = showToast(`“${label}” won't be suggested for this meeting.`, tagId, label);
+      // Taken back: its own Undo has nothing left to undo; another topic's stays.
+      else if (toast?.tagId === tagId) toast = null;
     } catch (e) {
       if (meeting.id !== entry.id) return;
       const code = e instanceof AnnotationError ? e.code : "";
@@ -157,7 +160,7 @@
             ? `“${label}” is still a tag on this meeting. Remove the tag first.`
             : "That did not work. Try again.";
       error = { tagId, text };
-      if (decision === "undo") showToast(`The change to “${label}” could not be undone.`, tagId, label);
+      if (decision === "undo") said = showToast(`The change to “${label}” could not be undone.`, tagId, label);
       if (code === "evidence-changed" || code === "already-decided" || code === "not-pending" || code === "confirmed") {
         draft = null;
         requestIds.delete(key);
@@ -167,7 +170,9 @@
       busy = false;
     }
     if (meeting.id !== entry.id) return;
-    if (fromHere && toast) {
+    // An older message still on screen is left alone: a failed decision keeps
+    // the focus in its popover, beside the error that explains it.
+    if (fromHere && said && toast === said) {
       await tick();
       toastEl?.focus({ preventScroll: true });
     }
@@ -182,6 +187,7 @@
   function showToast(text: string, tagId: string, label: string) {
     toast = { text, tagId, label, entry };
     startToastTimer();
+    return toast;
   }
 
   function startToastTimer() {
