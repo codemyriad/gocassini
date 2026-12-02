@@ -198,9 +198,9 @@ func (s *topicsStore) storedKeyNow(ctx context.Context, storedKey func(context.C
 // its row names or come from other versions, and when the control
 // definitions have no vectors yet. Each meeting is topic work: it starts
 // only while no recording runs, and a recording that starts stops it at the
-// next topic it would score, before it writes. That meeting, and every one after it while the recording runs,
-// is queued too, because the worker waits for recordings. handed counts
-// those.
+// next topic it would score, before it writes. That meeting, and every one
+// after it while the recording runs, is queued too, because the worker
+// waits for recordings. handed counts those.
 func (t *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicStaleScorer, versions topicVersions) (rescored, handed int, err error) {
 	for _, m := range stale {
 		if ctx.Err() != nil {
