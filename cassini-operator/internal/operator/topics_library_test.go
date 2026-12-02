@@ -520,6 +520,9 @@ func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"filesUnchanged":true`) || !strings.Contains(rec.Body.String(), `"job":null`) {
 		t.Fatalf("a topic rename whose job cannot start: %d %s", rec.Code, rec.Body)
 	}
+	if job := s.jobs.snapshot("alice"); job != nil {
+		t.Errorf("a job the topic editor could not save is alice's last one: %+v", job)
+	}
 	if _, err := db.Exec(`ALTER TABLE annotation_tag_job_away RENAME TO annotation_tag_job`); err != nil {
 		t.Fatal(err)
 	}

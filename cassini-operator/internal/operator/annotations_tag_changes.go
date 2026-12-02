@@ -425,31 +425,28 @@ func (s *annotationService) startTagJobWith(ctx context.Context, scope tagScope,
 	for _, entry := range scope.entries {
 		titles[entry.opusName] = entry.title
 	}
+	var followErr error
 	if follow == nil {
-		if err := s.persistTagJob(&job, targets, raw, titles); err != nil {
-			s.jobs.finish(&job, tagJobInterrupted)
-			return nil, 503, "could not save tag job", nil
-		}
+		err = s.persistTagJob(&job, targets, raw, titles)
 	} else {
 		// The topics and the jobs share the annotations database, so one
 		// transaction holds both writes.
-		var followErr error
-		err := s.rt.annotationReads().inTx(s.rt.ctx, func(tx *sql.Tx) error {
+		err = s.rt.annotationReads().inTx(s.rt.ctx, func(tx *sql.Tx) error {
 			if followErr = follow(s.rt.ctx, tx); followErr != nil {
 				return followErr
 			}
 			return persistTagJobIn(s.rt.ctx, tx, &job, targets, raw, titles)
 		})
-		if err != nil {
-			// Never saved and never run: the caller's last job is the one
-			// before it.
-			s.jobs.withdraw(&job, previous)
-			if followErr != nil {
-				return nil, 0, "", followErr
-			}
-			s.logf("annotations: save a %s job: %v", job.Kind, err)
-			return nil, 503, "could not save tag job", nil
+	}
+	if err != nil {
+		// Never saved and never run: the caller's last job is the one before
+		// it, not one that looks interrupted but has nothing to resume.
+		s.jobs.withdraw(&job, previous)
+		if followErr != nil {
+			return nil, 0, "", followErr
 		}
+		s.logf("annotations: save a %s job: %v", job.Kind, err)
+		return nil, 503, "could not save tag job", nil
 	}
 	s.background(func() { s.runTagJob(&job, targets, raw, titles) })
 	return s.jobs.snapshot(scope.caller), 0, "", nil
