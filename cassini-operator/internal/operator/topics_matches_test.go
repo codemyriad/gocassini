@@ -363,34 +363,49 @@ func TestTheDraftVectorCacheStaysSmall(t *testing.T) {
 	}
 }
 
-// A draft embed yields to recordings like the worker's: a recording that
-// starts while it runs cancels it, and the preview says it was deferred.
+// A draft embed yields to recordings like the worker's, under every
+// processing policy: a recording that starts while it runs cancels it, and the
+// preview says it was deferred.
 func TestARecordingThatStartsStopsADraftEmbed(t *testing.T) {
-	f := newMatchesFixture(t)
-	rt := f.s.rt
-	rt.cfg.RecordingPriority = true
-	work, done, ok := f.s.yieldToRecordings(context.Background())
-	if !ok {
-		t.Fatal("idle, the embed is admitted")
+	for _, policy := range []string{policyConcurrent, policyRecordingFirst, policyAuto} {
+		t.Run(policy, func(t *testing.T) {
+			f := newMatchesFixture(t)
+			rt := f.s.rt
+			rt.cfg.ProcessingPolicy = policy
+			rt.cfg.RecordingIdleGrace = 0
+			work, done, ok := f.s.beginUnlessRecording(context.Background())
+			if !ok {
+				t.Fatal("idle, the embed is admitted")
+			}
+			if !rt.reserveRecordSlot() {
+				t.Fatal("no record slot")
+			}
+			if work.Err() == nil || !errors.Is(context.Cause(work), errRecordingPriority) {
+				t.Fatalf("the recording did not stop the draft embed: %v", context.Cause(work))
+			}
+			done()
+			rt.priorityMu.Lock()
+			left := len(rt.priorityCancels) + len(rt.topicCancels)
+			rt.priorityMu.Unlock()
+			if left != 0 {
+				t.Fatalf("%d cancels left registered", left)
+			}
+			if _, _, ok := f.s.beginUnlessRecording(context.Background()); ok {
+				t.Fatal("admitted during a recording")
+			}
+			// The route itself turns a new draft away while the recording runs.
+			rec := f.preview("alice", "A draft to preview", 0)
+			if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "preview-waiting") || f.embeds() != 0 {
+				t.Fatalf("during a recording: %d %s, %d embeds", rec.Code, rec.Body, f.embeds())
+			}
+			rt.releaseRecordSlot()
+		})
 	}
-	if !rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
-	if work.Err() == nil || !errors.Is(context.Cause(work), errRecordingPriority) {
-		t.Fatalf("the recording did not stop the draft embed: %v", context.Cause(work))
-	}
-	done()
-	rt.priorityMu.Lock()
-	left := len(rt.priorityCancels)
-	rt.priorityMu.Unlock()
-	if left != 0 {
-		t.Fatalf("%d cancels left registered", left)
-	}
-	if _, _, ok := f.s.yieldToRecordings(context.Background()); ok {
-		t.Fatal("admitted during a recording")
-	}
-	rt.releaseRecordSlot()
+}
 
+// A draft embed a recording stops gives back the person's budget.
+func TestADraftEmbedARecordingStopsCostsNothing(t *testing.T) {
+	f := newMatchesFixture(t)
 	// The embed itself, cancelled by a recording under way.
 	f.s.drafts.gate = func(parent context.Context) (context.Context, func(), bool) {
 		work, cancel := context.WithCancelCause(parent)

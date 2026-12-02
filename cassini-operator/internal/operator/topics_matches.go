@@ -43,7 +43,8 @@ type topicWorkGate func(parent context.Context) (work context.Context, done func
 // topicDraftPreviews is what the preview keeps between requests. Its zero
 // value is ready to use.
 type topicDraftPreviews struct {
-	// gate admits a draft embed; nil means yieldToRecordings.
+	// gate admits a draft embed; nil means the worker's own gate,
+	// topicsService.beginUnlessRecording.
 	gate topicWorkGate
 
 	mu      sync.Mutex
@@ -137,32 +138,6 @@ func (d *topicDraftPreviews) refund(caller string) {
 	if bucket, ok := limiter.buckets[strings.TrimSpace(caller)]; ok && bucket.tokens < limiter.burst {
 		bucket.tokens++
 	}
-}
-
-// yieldToRecordings is the gate of a draft embed: the embed starts only while
-// recordings leave room for background work, and it joins the builds a
-// recording that starts cancels. The check and the registration happen under
-// the lock reserveRecordSlot takes, so a capture cannot start between them.
-func (t *topicsService) yieldToRecordings(parent context.Context) (context.Context, func(), bool) {
-	rt := t.rt
-	rt.priorityMu.Lock()
-	defer rt.priorityMu.Unlock()
-	if rt.processingPolicy() != policyConcurrent && !rt.recordingIdleLocked() {
-		return nil, nil, false
-	}
-	work, cancel := context.WithCancelCause(parent)
-	if rt.priorityCancels == nil {
-		rt.priorityCancels = map[uint64]context.CancelCauseFunc{}
-	}
-	rt.priorityNext++
-	id := rt.priorityNext
-	rt.priorityCancels[id] = cancel
-	return work, func() {
-		rt.priorityMu.Lock()
-		delete(rt.priorityCancels, id)
-		rt.priorityMu.Unlock()
-		cancel(nil)
-	}, true
 }
 
 type topicMatchPreview struct {
@@ -425,17 +400,18 @@ func (t *topicsService) draftScoringInputs(ctx context.Context, caller, definiti
 
 // embedDraft runs the model on a draft nobody has saved and keeps the result
 // for previewDraftVectorTTL, in memory only: the worker alone stores vectors,
-// and only of saved definitions. Like the worker's embeds it starts only
-// while no recording or build needs the machine and stops when a recording
-// starts; unlike them it is asked for by a person, so each person gets a
-// budget of new drafts.
+// and only of saved definitions. It passes the worker's recording gate: under
+// every processing policy it starts only while no recording runs and the
+// idle grace has passed, and stops when a recording starts. It also waits for
+// queued builds. Unlike the worker's embeds it is asked for by a person, so
+// each person gets a budget of new drafts.
 func (t *topicsService) embedDraft(ctx context.Context, caller, definition string, key draftVectorKey, v topicVersions) (draftVector, error) {
 	if t.buildsWaiting(ctx) {
 		return draftVector{}, errPreviewWaiting
 	}
 	gate := t.drafts.gate
 	if gate == nil {
-		gate = t.yieldToRecordings
+		gate = t.beginUnlessRecording
 	}
 	work, done, ok := gate(ctx)
 	if !ok {
