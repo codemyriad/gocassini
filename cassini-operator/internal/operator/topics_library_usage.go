@@ -51,10 +51,13 @@ UNION ALL SELECT 'checked','',COUNT(*) FROM topic_meeting WHERE state=?3 AND opu
 	return counts, checked, rows.Err()
 }
 
-// readyDefinitions are the definition digests with a vector for versions: the
-// topics so defined are being suggested.
+// readyDefinitions are the digests of active topics' definitions with a
+// vector for versions: the topics so defined are being suggested. Only those
+// vectors are read, so a vector of a retired topic or of a replaced
+// definition that does not decode leaves the library readable.
 func (s *topicsStore) readyDefinitions(ctx context.Context, v topicVersions) (map[string]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT sha,vector FROM topic_text_vector WHERE kind=? AND model_revision=? AND recipe_version=?`, topicTextDefinition, v.ModelRevision, v.RecipeVersion)
+	rows, err := s.db.QueryContext(ctx, `SELECT sha,vector FROM topic_text_vector WHERE kind=? AND model_revision=? AND recipe_version=?
+ AND sha IN (SELECT definition_sha FROM topic_library WHERE status='active')`, topicTextDefinition, v.ModelRevision, v.RecipeVersion)
 	if err != nil {
 		return nil, err
 	}
