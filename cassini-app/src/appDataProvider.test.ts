@@ -236,7 +236,7 @@ describe("AppDataProvider annotations", () => {
     expect(got[1].body).toMatchObject({ label: "hiring", definition: "Recruiting.", requestId: expect.stringMatching(/^req_/) });
     expect(got[2].body).toEqual({ requestId: expect.stringMatching(/^req_/), expectRevision: 2, status: "retired" });
     expect(got[2].body.requestId).not.toBe(got[1].body.requestId);
-    expect(got[4].body).toEqual({ requestId: expect.stringMatching(/^req_/), action: "redact" });
+    expect(got[5].body).toEqual({ requestId: expect.stringMatching(/^req_/), action: "redact" });
   });
 
   it("reads the review queue with its filters and sends a batch decision", async () => {
