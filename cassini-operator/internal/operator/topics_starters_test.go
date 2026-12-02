@@ -64,9 +64,9 @@ func TestStarterLibraryInstalledOnceAndPreservesExistingTopics(t *testing.T) {
 	}
 	// The renamed starter's own name is free again; a second install still
 	// adds nothing.
-	var again, origins int
-	if err := s.store.db.QueryRow(`SELECT count(*),count(DISTINCT origin) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&again, &origins); err != nil || again != count || origins != count {
-		t.Fatalf("after a second install: %d starters, %d origins, want %d: %v", again, origins, count, err)
+	var again, distinct int
+	if err := s.store.db.QueryRow(`SELECT count(*),count(DISTINCT origin) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&again, &distinct); err != nil || again != count || distinct != count {
+		t.Fatalf("after a second install: %d starters, %d origins, want %d: %v", again, distinct, count, err)
 	}
 }
 

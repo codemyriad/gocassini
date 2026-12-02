@@ -40,9 +40,11 @@ func TestTopicPassagesCarryTheMeetingStart(t *testing.T) {
 		}
 	}
 
-	view, err := s.proposalViewFor(ctx, storedProposal{ID: "tp1", State: "open", Members: []proposalCandidate{{Opus: "shown.opus", StartMS: 1000, EndMS: 2000}}}, entries)
-	if err != nil {
-		t.Fatal(err)
+	var quoteErr error
+	byName := map[string]catalogHydration{"shown.opus": entries[0]}
+	view, err := s.proposalViewFor(ctx, storedProposal{ID: "tp1", State: "open", Members: []proposalCandidate{{Opus: "shown.opus", StartMS: 1000, EndMS: 2000}}}, byName, entries, &quoteErr)
+	if err != nil || quoteErr != nil {
+		t.Fatal(err, quoteErr)
 	}
 	if len(view.Evidence) != 1 || view.Evidence[0].RecordedAtUTC != start || view.Evidence[0].Date != "2026-11-30 23:30" {
 		t.Fatalf("proposal evidence %+v", view.Evidence)
