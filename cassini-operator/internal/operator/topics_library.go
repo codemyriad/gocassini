@@ -178,9 +178,12 @@ func (s *annotationService) routeTopics(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	// The starter library writes its revisions under starterAuthor, which
-	// is also a valid Nextcloud user id. A person of that id may read and
-	// review, but a library revision of theirs would be shown as Cassini's
-	// and would make the starter revisions theirs to redact.
+	// is also a valid Nextcloud user id. A library revision of that person's
+	// would be shown as Cassini's and would make the starter revisions theirs
+	// to redact, so every write here is refused to them, proposal decisions
+	// included; they may still read the library and review suggestions. The
+	// Tag manager's renames and merges, which the library follows, are
+	// refused in libraryFollowTagEdit and libraryMergeRefusal.
 	if caller == starterAuthor && r.Method != http.MethodGet && len(parts) > 0 && (parts[0] == "library" || parts[0] == "proposals") {
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "not-allowed"})
 		return
@@ -1269,6 +1272,9 @@ func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller 
 		if err != nil || !exists {
 			return err
 		}
+		if caller == starterAuthor {
+			return refuseTopic(http.StatusForbidden, "not-allowed")
+		}
 		after := row
 		if label != nil {
 			after.Label = strings.TrimSpace(*label)
@@ -1335,6 +1341,20 @@ func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller 
 	return undo, nil
 }
 
+// libraryMergeRefusal refuses, before the Tag manager starts a merge of from,
+// a merge the library would have to follow under starterAuthor's name: from
+// is an active topic and the caller's id is starterAuthor (see routeTopics).
+func (t *topicsService) libraryMergeRefusal(ctx context.Context, from, caller string) error {
+	if caller != starterAuthor {
+		return nil
+	}
+	source, exists, err := topicByID(ctx, t.store.db, from)
+	if err != nil || !exists || source.Status != topicStatusActive {
+		return err
+	}
+	return refuseTopic(http.StatusForbidden, "not-allowed")
+}
+
 // libraryFollowMerge applies a Tag manager merge of from into into, when from
 // is an active topic: from is retired into into, its pending suggestions
 // withdrawn, its definition given to into when into has none, and its
@@ -1350,6 +1370,9 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 		source, exists, err := topicByID(ctx, tx, from)
 		if err != nil || !exists || source.Status != topicStatusActive {
 			return err
+		}
+		if caller == starterAuthor {
+			return refuseTopic(http.StatusForbidden, "not-allowed")
 		}
 		now := t.store.unix()
 		if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET status='retired',merged_into=?,revision=revision+1,updated_by=?,updated_at=? WHERE tag_id=?`, into, caller, now, from); err != nil {

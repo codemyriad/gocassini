@@ -232,6 +232,17 @@ func (s *annotationService) changeTag(w http.ResponseWriter, r *http.Request, ca
 			writeJSONError(w, http.StatusBadRequest, "a tag cannot be merged into itself")
 			return
 		}
+		if s.rt.topics != nil {
+			if err := s.rt.topics.libraryMergeRefusal(r.Context(), tag.TagID, scope.caller); err != nil {
+				var refusal *topicError
+				if errors.As(err, &refusal) {
+					writeJSON(w, refusal.status, refusal.body)
+				} else {
+					s.tagIndexFailed(w, scope.caller, err)
+				}
+				return
+			}
+		}
 		job = s.startTagJob(w, r, scope, tagJob{Kind: tagJobMerge, TagID: tag.TagID, Into: into.TagID},
 			map[string]any{"op": "merge-tag", "tagId": tag.TagID, "into": map[string]string{"id": into.TagID, "label": into.Label}})
 		if job != nil && s.rt.topics != nil {

@@ -856,6 +856,41 @@ func TestTheStarterAuthorsUserIDCannotWriteTheLibrary(t *testing.T) {
 	if rec := topicCall(h, http.MethodGet, "", starterAuthor, ""); rec.Code != http.StatusOK {
 		t.Fatalf("reading the library: %d %s", rec.Code, rec.Body)
 	}
+	// The Tag manager's renames, restyles and merges write library revisions
+	// too when the tag is a topic.
+	if err := topics.store.inTx(context.Background(), func(tx *sql.Tx) error {
+		return insertLibraryTopic(context.Background(), tx, "alice", 1, libraryInsert{TagID: "tag_budget", Label: "budget", Definition: "Money we spend.", Origin: "tag"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	events := func() int {
+		t.Helper()
+		var n int
+		if err := topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE actor=?`, starterAuthor).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := events()
+	for _, call := range []struct{ path, body string }{
+		{"/tag_budget", `{"label":"Spending"}`},
+		{"/tag_budget", `{"color":"red","icon":"flag"}`},
+		{"/tag_budget/merge", `{"into":"tag_hiring"}`},
+	} {
+		if rec := tagCall(h, http.MethodPost, call.path, starterAuthor, call.body); rec.Code != http.StatusForbidden {
+			t.Fatalf("Tag manager %s %s as the starter author: %d %s", call.path, call.body, rec.Code, rec.Body)
+		}
+	}
+	if err := topics.libraryFollowMerge(context.Background(), "tag_budget", "tag_hiring", "hiring", starterAuthor, []string{"MEETING1.opus"}); err == nil {
+		t.Fatal("a merge followed under the starter author's name")
+	}
+	var status string
+	if err := topics.store.db.QueryRow(`SELECT status FROM topic_library WHERE tag_id='tag_budget'`).Scan(&status); err != nil || status != topicStatusActive {
+		t.Fatalf("topic after the refused merge: %q %v", status, err)
+	}
+	if after := events(); after != before {
+		t.Fatalf("%d library revisions written as the starter author", after-before)
+	}
 }
 
 // A library change moves which passages the topics cover, so every room that
