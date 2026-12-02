@@ -320,23 +320,30 @@ func seedScoring(t *testing.T, topics *topicsService, opusName string) topicVers
 // A reopened suggestion is scored again at once: what comes back is what the
 // definition of now finds, or nothing.
 func TestReopenScoresTheSuggestionAgain(t *testing.T) {
-	for _, tc := range []struct {
+	type scoreCase struct {
 		name       string
+		decision   string
+		back       string
 		definition []float32
 		suggested  bool
-	}{
-		{"the new definition still matches", []float32{1, 0, 0, 0}, true},
-		{"the new definition matches nothing", []float32{0, 1, 0, 0}, false},
-	} {
+	}
+	var cases []scoreCase
+	// A reopen takes back a rejection, an undo takes back a confirm.
+	for _, d := range [][2]string{{"reject", "reopen"}, {"confirm", "undo"}} {
+		cases = append(cases,
+			scoreCase{d[1] + ": the new definition still matches", d[0], d[1], []float32{1, 0, 0, 0}, true},
+			scoreCase{d[1] + ": the new definition matches nothing", d[0], d[1], []float32{0, 1, 0, 0}, false})
+	}
+	for _, tc := range cases {
 		_, h, topics := topicLibraryService(t, "MEETING1.opus")
 		ctx := context.Background()
 		seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
 		v := seedScoring(t, topics, "MEETING1.opus")
-		if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"r1","decision":"reject"}`); rec.Code != http.StatusOK {
-			t.Fatalf("reject: %d %s", rec.Code, rec.Body)
+		if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"r1","decision":"`+tc.decision+`"}`); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", tc.decision, rec.Code, rec.Body)
 		}
-		// The definition is edited while the rejection stands. Its rescore
-		// passes over the rejected meeting.
+		// The definition is edited while the verdict stands. Its rescore
+		// passes over the decided meeting.
 		sha := topicDefinitionSHA("Shipping a release.")
 		if _, err := topics.store.db.Exec(`UPDATE topic_library SET definition='Shipping a release.',definition_sha=? WHERE tag_id='tag_release'`, sha); err != nil {
 			t.Fatal(err)
@@ -344,8 +351,8 @@ func TestReopenScoresTheSuggestionAgain(t *testing.T) {
 		if err := topics.store.putTextVector(ctx, topicTextDefinition, sha, v, tc.definition); err != nil {
 			t.Fatal(err)
 		}
-		if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"o1","decision":"reopen"}`); rec.Code != http.StatusOK {
-			t.Fatalf("reopen: %d %s", rec.Code, rec.Body)
+		if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"o1","decision":"`+tc.back+`"}`); rec.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", tc.back, rec.Code, rec.Body)
 		}
 		view := meetingSuggestions(t, h, "alice")
 		if !tc.suggested {
