@@ -251,6 +251,16 @@ describe("topic suggestions in Settings", () => {
     await expect.element(page.getByTestId("topic-hold-cause")).toHaveTextContent("What failed: embed definitions: timeout");
   });
 
+  it("does not show a wait that ran out as paused", async () => {
+    // The hold ran out: the operator leaves hold and the status reason out,
+    // and worker.paused still names the wait until the worker's next pass.
+    current = status({ ready: true, enabled: true, worker: { paused: "archive-unavailable", problems: [] } });
+    mountCard(true);
+    await expect.element(page.getByText("Suggest topics after each meeting")).toBeVisible();
+    expect(host.textContent).not.toContain("Paused");
+    expect(page.getByTestId("topic-hold-cause").query()).toBeNull();
+  });
+
   it("lists each problem the worker reports on its own line", async () => {
     current = status({
       ready: true, enabled: true,

@@ -200,10 +200,12 @@
   // Why nothing is checked now: the model (status.reason, which also
   // carries a wait of the whole worker when the model itself can run), or
   // else the worker's wait (worker.hold, or worker.paused from an older
-  // operator).
+  // operator). An operator that sends hold or problems leaves hold out once
+  // the wait ran out, while its worker.paused still names that wait until
+  // the next pass: there, worker.paused is not read.
   $: hold = status?.reason
     || (worker?.hold && workerHolds[worker.hold.reason] ? worker.hold.reason : "")
-    || (worker?.paused && workerHolds[worker.paused] ? worker.paused : "");
+    || (!structured && worker?.paused && workerHolds[worker.paused] ? worker.paused : "");
   $: pausedText = !hold || !status ? ""
     : unsupported ? t.paused_unsupported()
     : hold === "model-fault" ? t.paused_model_fault()
