@@ -192,7 +192,7 @@ func (s *annotationService) changeTag(w http.ResponseWriter, r *http.Request, ca
 		http.NotFound(w, r)
 		return
 	}
-	if !readTagChangeBody(w, r, body) {
+	if !readStrictJSONBody(w, r, maxTagChangeBodyBytes, body) {
 		return
 	}
 	if action == "merge" && merge.Into == "" {
@@ -498,10 +498,11 @@ func findTag(tags []tagVocabularyEntry, tagID string) (tagVocabularyEntry, bool)
 	return tagVocabularyEntry{}, false
 }
 
-// readTagChangeBody decodes one JSON object strictly: a field a route does not
-// know, or anything after the object, is refused. No body is an empty object.
-func readTagChangeBody(w http.ResponseWriter, r *http.Request, into any) bool {
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxTagChangeBodyBytes))
+// readStrictJSONBody decodes one JSON object of at most limit bytes
+// strictly: a field a route does not know, or anything after the object, is
+// refused. No body is an empty object.
+func readStrictJSONBody(w http.ResponseWriter, r *http.Request, limit int64, into any) bool {
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):

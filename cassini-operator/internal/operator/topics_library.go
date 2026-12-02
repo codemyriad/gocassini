@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"sort"
@@ -236,7 +235,7 @@ func (s *annotationService) serveTopicLibrary(w http.ResponseWriter, r *http.Req
 	reason := t.modelPaused(r.Context())
 	library, err := t.libraryViews(r.Context(), scope.visible)
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	out := map[string]any{"enabled": true, "ready": reason == "", "library": library}
@@ -305,19 +304,14 @@ type topicRequest struct {
 	Separate bool `json:"separate"`
 }
 
+// maxTopicBodyBytes bounds the body of a topic write: a definition is at most
+// maxTopicDefinitionRunes, and the largest body, a passage selection, names
+// at most maxAnnotateOps ranges.
+const maxTopicBodyBytes = 64 << 10
+
+// readTopicRequest decodes a topic write's body, strictly.
 func readTopicRequest(w http.ResponseWriter, r *http.Request, into any) bool {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
-	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, "could not read the request")
-		return false
-	}
-	dec := json.NewDecoder(strings.NewReader(string(raw)))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(into); err != nil {
-		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid request: %v", err))
-		return false
-	}
-	return true
+	return readStrictJSONBody(w, r, maxTopicBodyBytes, into)
 }
 
 // checkTopicRequest validates the fields a write sets.
@@ -424,6 +418,16 @@ func refuseTopic(status int, code string, extra ...any) *topicError {
 	return &topicError{status: status, code: code, body: body}
 }
 
+// topicsUnavailableMessage answers a topic route whose own store failed.
+const topicsUnavailableMessage = "topic suggestions could not be read or saved; try again shortly"
+
+// topicFailed answers a failure of the topic store, or of anything else a
+// topic route needs but the tag index: logged with its cause, answered 502.
+func (s *annotationService) topicFailed(w http.ResponseWriter, caller string, err error) {
+	s.logf("annotations topics: caller=%s: %v", caller, err)
+	writeJSONError(w, http.StatusBadGateway, topicsUnavailableMessage)
+}
+
 func (s *annotationService) writeTopicFailure(w http.ResponseWriter, caller string, err error) {
 	var refusal *topicError
 	switch {
@@ -436,7 +440,7 @@ func (s *annotationService) writeTopicFailure(w http.ResponseWriter, caller stri
 	case errors.Is(err, errAnnotationIndexBuilding):
 		writeJSONError(w, http.StatusServiceUnavailable, "the tag index is preparing; try again shortly")
 	default:
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 	}
 }
 
@@ -517,7 +521,7 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 	if tagID == "" {
 		var err error
 		if tagID, err = ann.NewAnnotationTagID(); err != nil {
-			s.tagIndexFailed(w, caller, err)
+			s.topicFailed(w, caller, err)
 			return
 		}
 		origin, minted = "manual", true
@@ -664,7 +668,7 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 	// is saved.
 	current, exists, err := topicByID(ctx, t.store.db, tagID)
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	if !exists {
@@ -951,7 +955,7 @@ func (s *annotationService) serveTopicHistory(w http.ResponseWriter, r *http.Req
 	row, exists, err := topicByID(r.Context(), t.store.db, tagID)
 	if err != nil || !exists {
 		if err != nil {
-			s.tagIndexFailed(w, caller, err)
+			s.topicFailed(w, caller, err)
 		} else {
 			http.NotFound(w, r)
 		}
@@ -962,7 +966,7 @@ func (s *annotationService) serveTopicHistory(w http.ResponseWriter, r *http.Req
 	before, _ := strconv.Atoi(r.URL.Query().Get("before"))
 	events, err := t.store.topicEvents(r.Context(), tagID, before, topicHistoryPage+1)
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	earlier := 0
@@ -1037,13 +1041,13 @@ func (s *annotationService) redactTopicRevision(w http.ResponseWriter, r *http.R
 	t := s.rt.topics
 	events, err := t.store.topicEvents(ctx, tagID, 0, 0)
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	row, exists, err := topicByID(ctx, t.store.db, tagID)
 	if err != nil || !exists {
 		if err != nil {
-			s.tagIndexFailed(w, caller, err)
+			s.topicFailed(w, caller, err)
 		} else {
 			http.NotFound(w, r)
 		}
@@ -1108,7 +1112,7 @@ func (s *annotationService) redactTopicRevision(w http.ResponseWriter, r *http.R
 		return nil
 	})
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"revision": topicRevisionView{Revision: revision, Kind: "redacted", Redacted: true}})

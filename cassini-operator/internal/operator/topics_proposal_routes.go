@@ -106,7 +106,7 @@ func (s *annotationService) serveProposals(w http.ResponseWriter, r *http.Reques
 	t := s.rt.topics
 	stored, err := t.visibleProposals(r.Context(), scope.visible, room, "")
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	// The themes on most meetings first: stored proposals come in the order
@@ -128,7 +128,7 @@ func (s *annotationService) serveProposals(w http.ResponseWriter, r *http.Reques
 	for _, p := range stored {
 		view, err := t.proposalViewFor(r.Context(), p, byName, scope.entries, &quoteErr)
 		if err != nil {
-			s.tagIndexFailed(w, caller, err)
+			s.topicFailed(w, caller, err)
 			return
 		}
 		views = append(views, view)
@@ -370,7 +370,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	// fully read is answered as absent.
 	visible, err := loadProposalsVisible(ctx, t, scope.visible, id)
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	if visible == nil {
@@ -401,7 +401,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 		}
 		if found {
 			if existing, exists, err := topicByID(ctx, t.store.db, id); err != nil {
-				s.tagIndexFailed(w, caller, err)
+				s.topicFailed(w, caller, err)
 				return
 			} else if exists && !(in.Separate && existing.Status == topicStatusRetired) {
 				code := "label-taken"
@@ -418,7 +418,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 			// A label no visible tag has, or a retired topic's label the
 			// person keeps apart from it: a new id.
 			if topicID, err = ann.NewAnnotationTagID(); err != nil {
-				s.tagIndexFailed(w, caller, err)
+				s.topicFailed(w, caller, err)
 				return
 			}
 		}
@@ -427,7 +427,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	if in.Action == "link" {
 		row, exists, err := topicByID(ctx, t.store.db, in.TagID)
 		if err != nil {
-			s.tagIndexFailed(w, caller, err)
+			s.topicFailed(w, caller, err)
 			return
 		}
 		if !exists || row.Status != topicStatusActive {

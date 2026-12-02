@@ -805,7 +805,7 @@ func (s *annotationService) serveTopicCoverage(w http.ResponseWriter, r *http.Re
 	}
 	coverage, err := s.rt.topics.coverage(r.Context(), names)
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, coverage)
@@ -990,7 +990,7 @@ func (s *annotationService) serveReviewQueue(w http.ResponseWriter, r *http.Requ
 	}
 	queue, err := s.rt.topics.reviewQueue(r.Context(), scope.entries, q.Get("room"), q.Get("tag"), after, limit, s.rt.searchStore)
 	if err != nil {
-		s.tagIndexFailed(w, caller, err)
+		s.topicFailed(w, caller, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, queue)

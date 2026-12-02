@@ -74,6 +74,42 @@ func TestTopicReceiptRepliesAreStableAcrossRoutes(t *testing.T) {
 	}
 }
 
+// The topic routes read their bodies as the tag routes do: one JSON object
+// with only the documented fields, nothing after it, and no more than the
+// limit, which is refused as too large rather than cut short.
+func TestTopicRoutesReadTheirBodiesStrictly(t *testing.T) {
+	_, h, _ := topicLibraryService(t, "MEETING1.opus")
+	for _, c := range []struct {
+		name, body string
+		status     int
+	}{
+		{"trailing data", createTopicBody("r1", "Hiring", "Recruiting.") + `{"requestId":"r2"}`, http.StatusBadRequest},
+		{"unknown field", `{"requestId":"r1","label":"Hiring","definition":"Recruiting.","owner":"bob"}`, http.StatusBadRequest},
+		{"too large", `{"requestId":"r1","label":"Hiring","definition":"` + strings.Repeat("a", maxTopicBodyBytes) + `"}`, http.StatusRequestEntityTooLarge},
+	} {
+		rec := topicCall(h, http.MethodPost, "/library", "alice", c.body)
+		if rec.Code != c.status {
+			t.Errorf("%s: %d %s", c.name, rec.Code, rec.Body)
+		}
+		if strings.Contains(rec.Body.String(), "invalid character") || strings.Contains(rec.Body.String(), "owner") {
+			t.Errorf("%s: the decoder's own text is served: %s", c.name, rec.Body)
+		}
+	}
+	if rec := topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r3", "Hiring", "Recruiting.")); rec.Code != http.StatusOK {
+		t.Fatalf("a well-formed create: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A failure of the topic store is answered as one, not as a tag index read.
+func TestATopicStoreFailureIsAnsweredAsOne(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	mustExec(t, topics.store.db, `DROP TABLE topic_library_event`)
+	rec := topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Hiring", "Recruiting."))
+	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), topicsUnavailableMessage) {
+		t.Fatalf("a failed write: %d %s", rec.Code, rec.Body)
+	}
+}
+
 // mustExec runs a statement a test needs, failing the test if it fails.
 func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
 	t.Helper()
