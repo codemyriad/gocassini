@@ -58,8 +58,8 @@ func topicTerms(text string) []string {
 }
 
 // draftTopicName names a group from its passages, against every passage of
-// the member meetings. exclude holds terms never to use (the members' own
-// speaker labels). It returns the draft name ("a / b") and up to five hints;
+// the member meetings. exclude holds terms never to use (words of the labels
+// of the room's speakers). It returns the draft name ("a / b") and up to five hints;
 // "" when nothing stands out.
 func draftTopicName(texts []topicNameText, exclude func(term string) bool) (string, []string) {
 	n := len(texts)

@@ -381,6 +381,55 @@ func TestANamingReadThatFailsIsLoggedAndKeepsTheNames(t *testing.T) {
 	}
 }
 
+// A person who speaks in the room, but in none of the meetings a proposal
+// draws on, is talked about in them: their name is not a draft word either.
+// Speakers of another room are no reason to drop a word here.
+func TestARoomsOtherSpeakersNeverNameAProposal(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	embedTopicTestControls(t, s)
+	ctx := context.Background()
+	v := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
+	for i := range 3 {
+		seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), "zelda owes us the garage permits, ask zelda, zelda again", "anna")
+	}
+	// Zelda spoke in the room once, in a meeting embedded under an older
+	// model, which clustering leaves out.
+	old := v
+	old.ModelRevision = "embeddinggemma-2-text-int8@rev0"
+	seedRoomMeeting(t, s, "z.opus", "room-a", 7, 9, old, uvec(0, 0, 0, 1), "something else entirely", "zelda")
+	seedRoomMeeting(t, s, "other.opus", "room-b", 7, 10, v, uvec(0, 0, 0, 1), "something else entirely", "garage")
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var hints string
+	s.store.db.QueryRow(`SELECT COALESCE(hints_json,'') FROM topic_proposal WHERE room_id='room-a' AND flags_json NOT LIKE '%"edges":true%'`).Scan(&hints)
+	if strings.Contains(hints, "zelda") || !strings.Contains(hints, "garage") {
+		t.Fatalf("hints %s: want garage, and no zelda", hints)
+	}
+	// The same after a retirement, when the proposal is named again from its
+	// live members.
+	for i := 3; i < 5; i++ {
+		seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), "zelda owes us the garage permits, ask zelda, zelda again", "anna")
+	}
+	s.store.setMeta(ctx, topicMetaNightly, "0")
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	retireTopicTestMeeting(t, s, "m4.opus")
+	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m4.opus", meetingRetireReasonExpired) }); err != nil {
+		t.Fatal(err)
+	}
+	inputs, _, _ := s.store.scoringInputs(ctx, v)
+	if err := s.recomputeProposals(ctx, inputs); err != nil {
+		t.Fatal(err)
+	}
+	hints = ""
+	s.store.db.QueryRow(`SELECT COALESCE(hints_json,'') FROM topic_proposal WHERE room_id='room-a' AND meeting_count=4`).Scan(&hints)
+	if strings.Contains(hints, "zelda") || !strings.Contains(hints, "garage") {
+		t.Fatalf("hints after the recompute %s: want garage, and no zelda", hints)
+	}
+}
+
 func TestAPassNeverOverwritesAProposalWaitingForItsRecompute(t *testing.T) {
 	s, v, id := proposalFixture(t, 3, "garage parking permits")
 	ctx := context.Background()
@@ -389,7 +438,7 @@ func TestAPassNeverOverwritesAProposalWaitingForItsRecompute(t *testing.T) {
 	s.store.db.Exec(`UPDATE topic_proposal SET prior_state=state,state='recompute',draft_name=NULL WHERE id=?`, id)
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
 	meetings, _ := s.roomMeetings(ctx, v)
-	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs); err != nil {
+	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs, nil); err != nil {
 		t.Fatal(err)
 	}
 	var count int
@@ -697,7 +746,7 @@ func TestAPassKeepsADecisionMadeWhileItNamedTheGroups(t *testing.T) {
 	}
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
 	meetings, _ := s.roomMeetings(ctx, v)
-	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs); err != nil {
+	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := proposalState(s, id); got != proposalDismissed {

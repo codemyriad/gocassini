@@ -339,7 +339,7 @@ func coveredByATopic(passage topicPassage, duration int64, inputs topicScoringIn
 
 // storedProposal is a topic_proposal row with its members.
 type storedProposal struct {
-	ID, State, Prior                   string
+	ID, RoomID, State, Prior           string
 	Centroid                           []float32
 	ModelRevision, Recipe, Chunker     string
 	Members                            []proposalCandidate
@@ -353,7 +353,7 @@ type storedProposal struct {
 }
 
 func loadProposals(ctx context.Context, q topicQuerier, where string, args ...any) ([]storedProposal, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id,state,COALESCE(prior_state,''),centroid,model_revision,recipe_version,chunker_version,
+	rows, err := q.QueryContext(ctx, `SELECT id,room_id,state,COALESCE(prior_state,''),centroid,model_revision,recipe_version,chunker_version,
  COALESCE(draft_name,''),COALESCE(hints_json,'[]'),flags_json,COALESCE(nearest_tag_id,''),COALESCE(linked_tag_id,''),meeting_count,day_count,passage_count,created_at
  FROM topic_proposal WHERE `+where+` ORDER BY id`, args...)
 	if err != nil {
@@ -364,7 +364,7 @@ func loadProposals(ctx context.Context, q topicQuerier, where string, args ...an
 		var p storedProposal
 		var centroid []byte
 		var hints, flags string
-		if err := rows.Scan(&p.ID, &p.State, &p.Prior, &centroid, &p.ModelRevision, &p.Recipe, &p.Chunker, &p.DraftName, &hints, &flags, &p.NearestTag, &p.Linked,
+		if err := rows.Scan(&p.ID, &p.RoomID, &p.State, &p.Prior, &centroid, &p.ModelRevision, &p.Recipe, &p.Chunker, &p.DraftName, &hints, &flags, &p.NearestTag, &p.Linked,
 			&p.MeetingCount, &p.DayCount, &p.PassageCnt, &p.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
@@ -566,11 +566,15 @@ func (t *topicsService) proposalPass(ctx context.Context) error {
 		}
 		sort.Strings(rooms)
 	}
+	speakers, err := t.roomSpeakerTerms(ctx)
+	if err != nil {
+		return err
+	}
 	for _, room := range rooms {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if err := t.clusterRoom(ctx, room, byRoom[room], inputs); err != nil {
+		if err := t.clusterRoom(ctx, room, byRoom[room], inputs, speakers[room]); err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -642,6 +646,61 @@ func (t *topicsService) roomsDue(ctx context.Context) ([]string, bool, error) {
 	return out, due, rows.Err()
 }
 
+// speakerTerms reads the keyed hashes of the words of the speakers' names,
+// for every meeting that has some.
+func (s *topicsVectorStore) speakerTerms(ctx context.Context) (map[string][]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,speaker_terms FROM passage_set WHERE speaker_terms<>'[]'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var name, raw string
+		if err := rows.Scan(&name, &raw); err != nil {
+			return nil, err
+		}
+		var hashes []string
+		if json.Unmarshal([]byte(raw), &hashes) == nil && len(hashes) > 0 {
+			out[name] = hashes
+		}
+	}
+	return out, rows.Err()
+}
+
+// roomSpeakerTerms gathers, per room, the speaker terms of every embedded
+// meeting of the room, whatever its age or model. A person who speaks in a
+// room is talked about in meetings of that room they are not in, so the
+// speakers of a proposal's own meetings are not enough to keep names out of
+// its draft name.
+func (t *topicsService) roomSpeakerTerms(ctx context.Context) (map[string]map[string]bool, error) {
+	byMeeting, err := t.vectors.speakerTerms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(byMeeting))
+	for name := range byMeeting {
+		names = append(names, name)
+	}
+	info, err := t.rt.meetingMetadata.meetingInfo(ctx, names)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]map[string]bool{}
+	for name, m := range info {
+		if m.RoomID == "" {
+			continue
+		}
+		if out[m.RoomID] == nil {
+			out[m.RoomID] = map[string]bool{}
+		}
+		for _, h := range byMeeting[name] {
+			out[m.RoomID][h] = true
+		}
+	}
+	return out, nil
+}
+
 // roomMeetings maps each room to its checked meetings of the last 90 days,
 // embedded under the current versions.
 func (t *topicsService) roomMeetings(ctx context.Context, v topicVersions) (map[string]map[string]topicMeetingInfo, error) {
@@ -680,8 +739,9 @@ func (t *topicsService) roomMeetings(ctx context.Context, v topicVersions) (map[
 	return out, nil
 }
 
-// clusterRoom reclusters one room and stores the outcome.
-func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings map[string]topicMeetingInfo, inputs topicScoringInputs) error {
+// clusterRoom reclusters one room and stores the outcome. speakers are the
+// room's speaker terms (roomSpeakerTerms), which no draft name uses.
+func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings map[string]topicMeetingInfo, inputs topicScoringInputs, speakers map[string]bool) error {
 	candidates, err := t.proposalCandidates(ctx, meetings, inputs)
 	if err != nil {
 		return err
@@ -732,7 +792,7 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 		g := namedGroup{group: groups[p.group], nearest: nearestTopic(groups[p.group].Centroid, inputs)}
 		// A failed read ends the room's pass with nothing written: proposals
 		// keep the names they have, and the room is tried again later.
-		if g.name, g.hints, g.ok, err = t.nameGroup(ctx, groups[p.group].Members); err != nil {
+		if g.name, g.hints, g.ok, err = t.nameGroup(ctx, groups[p.group].Members, speakers); err != nil {
 			return fmt.Errorf("naming: %w", err)
 		}
 		named[p.group] = g
@@ -878,13 +938,16 @@ func nearestTopic(centroid []float32, inputs topicScoringInputs) string {
 }
 
 // nameGroup drafts a name from the text of the member meetings only, leaving
-// out the words of their speakers' names. A naming document is one stored
+// out the words of the names of their speakers and of the room's other
+// speakers (roomSpeakers). Only names as their labels spell them are known:
+// a person who never speaks in the room, or a name the recognizer spelled
+// another way, is a word like any other. A naming document is one stored
 // passage of a member meeting (its search text in that time range), so the
 // common-word cut works over passages as the design says, not over short
 // utterances. ok is false while search or the vectors file does not hold a
 // member: naming waits rather than name from part of the evidence. An error
 // is a read that failed; the caller logs it.
-func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandidate) (name string, hints []string, ok bool, err error) {
+func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandidate, roomSpeakers map[string]bool) (name string, hints []string, ok bool, err error) {
 	search := t.rt.searchStore
 	if search == nil {
 		return "", nil, false, nil
@@ -902,6 +965,9 @@ func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandida
 	}
 	var texts []topicNameText
 	names := map[string]bool{}
+	for h := range roomSpeakers {
+		names[h] = true
+	}
 	ids := map[string]bool{}
 	meetingsSorted := make([]string, 0, len(byMeeting))
 	for opus := range byMeeting {
@@ -962,6 +1028,7 @@ func (t *topicsService) recomputeProposals(ctx context.Context, inputs topicScor
 		return err
 	}
 	v := inputs.Versions
+	var speakers map[string]map[string]bool
 	for _, p := range stored {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -1018,7 +1085,12 @@ func (t *topicsService) recomputeProposals(ctx context.Context, inputs topicScor
 			continue
 		}
 		group := proposalGroup{Members: full, Centroid: normalizedSum(vectors)}
-		name, hints, ok, err := t.nameGroup(ctx, full)
+		if speakers == nil {
+			if speakers, err = t.roomSpeakerTerms(ctx); err != nil {
+				return err
+			}
+		}
+		name, hints, ok, err := t.nameGroup(ctx, full, speakers[p.RoomID])
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
