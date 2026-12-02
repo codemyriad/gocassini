@@ -174,12 +174,12 @@ promotion done (:177) ───────────────────�
   - a `done` or `unavailable` row whose recorded `published_attempt` differs from `artifact_availability.published_attempt`, or whose `delivered_digest` differs from the archive's delivered digest, is queued again (a rerun whose hook never ran, for example after a crash between `MarkPublishSucceeded` at `:132` and the hook);
   - a `running` row whose claim is older than the process start is queued again (crash recovery);
   - a meeting with no row is queued only if it was published after the feature was switched on, or falls inside an admin backfill.
-- **Text vectors** are reconciler work too. At startup, every hour, after a sidecar generation change and after a model change, the reconciler embeds (`cassini topics embed-texts`) every active definition and both controls whose `(sha, model_revision, recipe)` vector is missing. Until both control vectors exist for the current model, no meeting is scored, and meetings count as `waiting`, not checked. A definition over the 512-token cap (possible within its 1,000 characters in a script that tokenizes densely) is left out with `--skip-too-long`, not the whole batch: the worker names its topics in the status's last error and does not send it again until it is edited or the model changes, and those topics are not suggested meanwhile.
+- **Text vectors** are reconciler work too. At startup, every hour, after a sidecar generation change and after a model change, the reconciler embeds (`cassini topics embed-texts`) every active definition and both controls whose `(sha, model_revision, recipe)` vector is missing. Until both control vectors exist for the current model, no meeting is scored, and meetings count as `waiting`, not checked. A definition over the 512-token cap (possible within its 1,000 characters in a script that tokenizes densely) is left out with `--skip-too-long`, not the whole batch: the worker names its topics among the status's worker problems and does not send it again until it is edited or the model changes, and those topics are not suggested meanwhile. The library marks such a topic with `definitionTooLong` and `preparing` both true, and the viewer shows a **Too long** badge in place of **Preparing**.
 - **Admin backfill:** "Check past meetings" in Settings, or `cassini-operator backfill-topics [--since DATE] [--limit N]`. Priority 2. The most recently recorded meetings go first, both for a bounded batch (Settings offers 10 by default; `--limit N`) and for a full one. Both refuse while suggestions are switched off or locked (`backfill-topics` exits 3 and queues nothing). The command queues in transactions of 200 meetings, because each commit from a second process can fail one write the serving operator is making. Enabling the feature does not start a backfill by itself, because each meeting keeps up to 4 CPU threads busy for several seconds on a shared host (about 25 CPU-seconds for a meeting of about 90 passages). The coverage line shows what is not checked yet.
 - **Meetings published while suggestions were off or locked** are queued as past meetings (backfill priority, after builds) when suggestions come back.
 - **Rescore without embedding:** a topic is created, edited or restored, or `ScorerVersion` changes. See "Rescoring".
 
-A meeting missing from the search index is **not** treated as deleted. Only retirement, or its absence from the archive, removes topic rows. A recording counts as absent when a complete archive listing lacks it and a lookup of that one recording finds the file gone. The reconciler runs this check (`forgetVanishedMeetings` in `topics_reconcile.go`) at startup, every hour and on enable, only while suggestions are on. It removes the topic rows, receipts and vectors, as retirement does.
+A meeting missing from the search index is **not** treated as deleted. Only retirement, or its absence from the archive, removes topic rows. A recording counts as absent when a complete archive listing lacks it and a lookup of that one recording finds the file gone. The reconciler runs this check (`forgetVanishedMeetings` in `topics_reconcile.go`) at startup, every hour and on enable. While suggestions are switched off or locked, the worker still runs it, and the removal of retired meetings' vectors, every hour (`upkeep` in `topics_worker.go`): removing data does not wait for the feature to come back. It needs no model, and lists the archive only when the stores hold a meeting. It removes the topic rows, receipts and vectors, as retirement does.
 
 ### 2. Claim and admission
 
@@ -239,7 +239,7 @@ Ported exactly from the prototype's chunker:
 ### 6. Embedding
 
 - Passages are sorted by token count. Batching (at most 16 rows or 1024 padded tokens) ships only if a test shows that padded vectors equal single vectors (cosine ≥ 0.99999). Otherwise batch size is 1, which is what was measured (about 7 to 8 s per 30-minute meeting at 8 threads).
-- **Guards.** A vector that is not finite, has the wrong dimension, or has a norm outside 1 ± 1e-3 makes the CLI exit with a distinct "model fault" code. The meeting becomes `blocked` with reason `model-fault`.
+- **Guards.** A vector that is not finite, has the wrong dimension, or has a norm outside 1 ± 1e-3 makes the CLI exit with a distinct "model fault" code. The meeting becomes `blocked` with reason `model-fault`, until the model is replaced or an admin retries it.
 - **Output.** JSON lines `{ordinal, startMs, endMs, wordCount, tokenCount, boundary, vector}` plus a header `{format, embedKey, payloadSha256, modelRevision, chunkerVersion, recipeVersion, dimensions, count, language, languageConfidence, detectorVersion, recordedLanguage?, truncatedNone: true}`. No passage text leaves the CLI. The audio digest is not in the header: the operator already holds the delivered digest. Exit codes: 0, 1 runtime, 2 usage, 3 no usable model or runtime, 4 model fault, 5 no usable transcript (stderr names `no-transcript`, `transcript-has-no-words` or `transcript-integrity`). `--words <file>` reads a plain word list instead of a meeting, for evaluation.
 - **Language.** Production builds record no transcript language: `WriteManifest` never sets one (`transcribe/format.go:346-362`), and the single-transcript pack path copies none (`portable_meeting_tags.go:36-51`). So the CLI detects the language itself from the passage text (`internal/topics/language.go`) and reports it in the header. A language recorded in the bundle, when one exists, is reported next to it but does not replace it. A meeting below the confidence floor is `unknown`. `unknown` counts as not validated, and coverage shows it as "language unknown", never as a named language.
 - The operator writes the meeting's `passage` rows in one sidecar transaction, under the rules in "Concurrent writers" and "Retirement".
@@ -266,7 +266,7 @@ The two built-in control definitions (gardening, astronomy) are written in seven
 
 ### 8. Rescoring
 
-- **Per topic** (create, definition edit, restore): embed the definition with `cassini topics embed-texts`, then rescore only that topic. Until its vector exists, the topic shows "preparing" and its old suggestions stay as they are. If the embed fails, the reconciler's text-vector rule retries it.
+- **Per topic** (create, definition edit, restore): embed the definition with `cassini topics embed-texts`, then rescore only that topic. Until its vector exists, the topic shows "preparing" (or "too long", when the definition is over the token cap) and its old suggestions stay as they are. If the embed fails, the reconciler's text-vector rule retries it.
 - **Global** (a scorer-key change, for example a new `ScorerVersion` or starter rule): the reconciler rescores every `done` meeting in place from its stored vectors (`rescoreStaleScorer` in `topics_reconcile.go`). A meeting whose stored vectors no longer match its embed key, and any meeting left when a recording starts, goes to the worker at rescore priority. A model or recipe change is different: the reconciler's `embed_key` rule queues every meeting for a new embed at backfill priority, and it embeds every definition and both controls again. Until a meeting is embedded again, the scorer skips it (its `passage_set.model_revision` is old) and coverage counts it as `waiting`. Old-space passages are never compared with new-space definitions.
 - The rescorer reads one meeting's vectors at a time from the sidecar (about 280 KiB), outside any annotations transaction. It then writes one meeting per short annotations transaction, under the "Rescorer check". It never loads the archive's vectors into memory at once. 1,000 meetings take a few seconds of CPU.
 
@@ -281,7 +281,7 @@ The two built-in control definitions (gardening, astronomy) are written in seven
 
 ### 10. Failures
 
-They follow the annotation outbox (`annotations_workers.go`): attempts, `retry_at` backoff from 1 min to 6 h, then `blocked` after 5 attempts with a message. Waiting for `.inference.lock` is not a failure: a build holds the lock for the whole transcription, including additional transcripts and the summary call (`transcribe.go:182-185`, `:326`). The CLI prints `{"locked":true}` once it holds the lock, and the operator arms the 10-minute deadline only then. A cancel or timeout before that line is a deferral that uses no attempt. Status reports lock wait separately. An admin can retry blocked rows. These go straight to `unavailable` with a reason: `no-transcript`, `transcription-disabled`, `transcript-has-no-words`, `transcript-integrity`. Reasons reuse the search ingest names where they exist (`search_ingest.go:54-64`). Coverage counts these meetings as "not checked", never as "no topics".
+They follow the annotation outbox (`annotations_workers.go`): attempts, `retry_at` backoff from 1 min to 6 h, then `blocked` after 5 attempts with a message. Waiting for `.inference.lock` is not a failure: a build holds the lock for the whole transcription, including additional transcripts and the summary call (`transcribe.go:182-185`, `:326`). The CLI prints `{"locked":true}` once it holds the lock, and the operator arms the 10-minute deadline only then. A cancel or timeout before that line is a deferral that uses no attempt. Status reports lock wait separately. An admin can retry blocked rows. The reconciler also queues a row blocked by its failures again 24 hours after it was blocked (`topicBlockedRetryAfter`), and a row blocked with `model-fault` once the model revision differs from the one it failed under. These go straight to `unavailable` with a reason: `no-transcript`, `transcription-disabled`, `transcript-has-no-words`, `transcript-integrity`. Reasons reuse the search ingest names where they exist (`search_ingest.go:54-64`). Coverage counts these meetings as "not checked", never as "no topics".
 
 ### 11. Retention
 
@@ -537,6 +537,7 @@ This leaks nothing: library labels are already visible to every caller who can t
 - The routes answer 404 to a caller whose visible set is empty, and 502 when the visible set cannot be worked out. "Anyone who can tag" therefore means "anyone who can read at least one meeting".
 - Labels, definitions, colours, icons, status and the time of the last edit are visible to all of these callers.
 - **User ids are not served** on library routes. The audit log, with actor ids, is visible to admins only (open question 8).
+- **The starter author's id.** Cassini records its starter revisions under "Cassini starter library", which is also a valid Nextcloud user id. That id is refused every write under `annotations/topics/library/*` and `annotations/topics/proposals/*`, proposal decisions included, and Tag manager renames, restyles and merges of a tag that is a library topic. It can still read the library and review suggestions.
 - Usage and pending counts are computed over the caller's visible set only. No global counts, first-seen or last-used dates are ever served.
 - The editor says: "People who can tag meetings can see this topic’s name and definition."
 - Adopting a tag that so far appears only in a private room publishes its name deployment-wide. The editor warns about this whenever `fromTagId` is used, and whenever the caller's visible meetings that carry the tag come from fewer than 2 rooms (catalog entries carry `roomId`, `search_endpoint.go:389-394`). The warning names those rooms.
@@ -586,7 +587,7 @@ One new USER entry in `info.xml`: `^annotations\/topics(\/.*)?$`, verbs `GET,POS
 
 | Route | Request | Response |
 |---|---|---|
-| `GET annotations/topics` | | `{enabled, ready, reason?, library:[{tagId,label,definition,color,icon,status,mergedInto,revision,updatedAt,preparing,broad,usage:{meetings,pending}}]}` |
+| `GET annotations/topics` | | `{enabled, ready, reason?, library:[{tagId,label,definition,color,icon,status,mergedInto,revision,updatedAt,preparing,definitionTooLong?,broad,starter?,usage:{meetings,pending}}]}` |
 | `GET annotations/topics/coverage` | `?room=` | `{visible, checked, waiting, notChecked, unavailable:{reason:n}, blocked, checkedSince, unvalidatedLanguage, unknownLanguage}` |
 | `POST annotations/topics/library` | `{requestId,label,definition,color?,icon?,fromTagId?}` | `{topic}` |
 | `POST annotations/topics/library/<tagId>` | `{requestId,expectRevision,label?,definition?,color?,icon?,status?}` | `{topic, job?}` (a rename starts the existing tag job) |
@@ -594,7 +595,7 @@ One new USER entry in `info.xml`: `^annotations\/topics(\/.*)?$`, verbs `GET,POS
 | `POST annotations/topics/library/<tagId>/history/<revision>` | `{requestId, action:"redact"}` | `{revision}`; 403 unless the caller is an admin or wrote that revision |
 | `GET annotations/topics/meetings/<meetingId>` | | `{state, reason?, language:"<code>"\|"unknown", validatedLanguage, confirmable, blockedReason?, suggestions:[{tagId,label,definition,color,icon,rule,supportWords,evidence:[{startMs,endMs,wordCount,counted}]}], decided:[{tagId,label,verdict,source,by,at}]}` |
 | `POST annotations/topics/meetings/<meetingId>/<tagId>` | `{requestId, decision:"confirm"\|"confirm-passages"\|"reject"\|"undo"\|"reopen", passages?:[{startMs,endMs}]}` | `{verdict?, annotations?: annotateResult}`. `confirm-passages` writes one time-range mark per chosen evidence passage (1 to 200) and the verdict in one transaction; Undo takes back the whole group |
-| `GET annotations/topics/review` | `?tag=&room=&cursor=&limit≤50` | `{groups:[{tagId,label,items:[{meetingId,title,date,rule,supportWords,quote?}]}], next, coverage}` |
+| `GET annotations/topics/review` | `?tag=&room=&cursor=&limit≤50` | `{groups:[{tagId,label,items:[{meetingId,title,date,recordedAtUtc?,rule,supportWords,quote?}]}], next, coverage}`; `recordedAtUtc` is the meeting start in RFC 3339 |
 | `POST annotations/topics/review/batch` | `{requestId, tagId, meetingIds[≤100], decision:"confirm"\|"reject"}` | `{results:[{meetingId,status,error?}]}` |
 | `GET annotations/topics/proposals` | `?room=` | `{proposals:[{id,roomId,state,draftName,hints,flags,nearest?,linked?,meetings,days,evidence:[{meetingId,startMs,endMs,quote}]}]}`: open, dismissed and linked proposals, largest first, flagged ones last; the evidence is the nearest passage of each of the five nearest meetings |
 | `POST annotations/topics/matches` | `{definition, tagId?, page?}` | `{checked, available, matched, matches, closest, page, pageSize, starter?}`: the definition preview (see "Starter topics" and "Definition preview") |
@@ -616,7 +617,7 @@ Rules for every route:
 |---|---|
 | `GET operator/settings/topics`: settings plus content-free operational status: `topic_meeting` counts by state and reason, oldest waiting age, blocked list (meeting names, reasons), tokens/s, lock wait, preemptions, memory deferrals, model revision, probe state, `ScorerVersion`, sidecar size, library audit with actor ids. **No** suggestion or verdict counts, per topic or in total. | existing `^operator\/settings(\/.*)?$` GET,PUT |
 | `PUT operator/settings/topics` `{enabled, threads?}`: enabling answers 409 unless the embedding model is Ready | existing |
-| `POST operator/settings/topics/backfill` `{since?}` → `{queued, estimateSeconds}` | **new** `^operator\/settings\/topics\/(backfill\|retry)$` POST ADMIN, following `operator/settings/models/install` |
+| `POST operator/settings/topics/backfill` `{since?, limit?}` → `{queued, estimateSeconds}`: the most recent meetings not checked yet first, at most `limit` (0 for all) | **new** `^operator\/settings\/topics\/(backfill\|retry)$` POST ADMIN, following `operator/settings/models/install` |
 | `POST operator/settings/topics/retry` `{meetings?}` (none means every blocked row) | same new entry |
 
 The existing settings wildcard allows only GET and PUT (`info.xml:271-273`), so the two actions need the new POST entry. In the operator, `/settings/topics` and `/settings/topics/` must be registered in `operatorAPIRoutes` (`run.go:969-977`); otherwise the `/settings/` prefix sends them to the LLM settings handler. The ADMIN `operator/status` JSON also gains a short `topics` block with the same content-free fields.
@@ -625,7 +626,7 @@ The existing settings wildcard allows only GET and PUT (`info.xml:271-273`), so 
 
 ## Recurring-topic proposals
 
-**When.** A scored meeting marks its room dirty. A room is reclustered at most every 6 hours, only while recording is idle, and every room once a night. It is pure Go over the sidecar.
+**When.** A scored meeting marks its room dirty. So does a library change: creating, redefining, restoring, retiring or merging a topic, or Cassini rewording a starter, marks every room that holds an open proposal or one in `recompute` (`markProposalRoomsDirtyTx`). A pass clears a room's mark only when the mark is no newer than the pass and the active library, definition vectors included, still matches what the pass read; a definition that cannot be embedded therefore keeps those rooms on the 6-hour cycle. A room is reclustered at most every 6 hours, only while recording is idle, and every room once a night. It is pure Go over the sidecar.
 
 **Room.** From the catalog entry's `roomId` in `meetings.sqlite3` (`meeting_metadata_store.go:19-25`). A meeting with no room is not clustered. The window is the room's last 90 days (open question 6).
 
@@ -654,6 +655,7 @@ The existing settings wildcard allows only GET and PUT (`info.xml:271-273`), so 
 - **Create topic:** opens the editor with **empty** label and definition fields. The draft name and hints are shown next to the fields, labelled "Words from meetings in <room>". The library is visible to everyone who can tag, while the draft name comes from transcripts that only this proposal's audience can read; it can hold names of people or projects, and the room may be a private 1:1 call (room type is not stored, open question 5). One shared keyword saves directly. When the label and definition together reuse at least two distinct draft terms, the form asks the author to confirm the wording for the shared library. A human-written label and definition are required. The topic gets origin `proposal`. Its suggestions then go through review; nothing is confirmed automatically.
 - **Link to topic:** records `linked_tag_id` and offers to edit the topic's definition. Nothing is rescored until the definition changes. The same term-overlap confirmation applies to that edit.
 - **Dismiss:** durable; suppresses future matches. **Restore** undoes a Dismiss or a Link. Create is undone by retiring the topic.
+- Linked proposals are listed folded under **Linked**, with the topic's name and **Restore**. When a retired topic has the typed name, the create form offers **Create a separate topic** (`separate: true`).
 
 A room whose pass fails is tried again six hours later. A proposal that stays `stale` for more than 90 days is deleted.
 
@@ -709,7 +711,7 @@ New optional methods: `loadTopicStatus`, `loadTopicLibrary`, `saveTopic`, `loadT
 - `MeetingTags.svelte`: a **Suggested** group after the confirmed chips. A new `TagChip` variant `suggested` (dashed outline).
 - `components/topics/SuggestionPopover.svelte`:
   - the topic's definition;
-  - why, in words: "Discussed for about 2 minutes across 3 passages" or "One short, focused discussion";
+  - why, in words: "Discussed for about 2 minutes across 3 passages" or "One short, focused discussion", ending ", and mentioned briefly in N more passages" when some evidence passages did not count; those are marked "Brief mention" in the list;
   - 1 to 4 evidence quotes from the loaded transcript; a timestamp click calls the existing `seek()` and highlights the stretch;
   - **Confirm** and **Not this meeting** buttons;
   - the line "Suggested from the transcript. Not saved to the recording until someone confirms it.";
@@ -718,7 +720,7 @@ New optional methods: `loadTopicStatus`, `loadTopicLibrary`, `saveTopic`, `loadT
 - Confirm turns the chip into an ordinary tag credited to the person and shows an **Undo** toast (sends `undo`).
 - A collapsed "Decided for this meeting (n)" list shows rejections and confirmations with **Reopen**.
 - `TranscriptFrame` and `MarkingRail` draw the open suggestion's evidence in a dotted, read-only style; `SectionsNav` steps through it.
-- A coverage note when the meeting is waiting, not checked, or unavailable, with the reason.
+- A coverage note when the meeting is waiting, not checked, or unavailable, with the reason. A blocked meeting reads "could not be checked (checking it failed). An administrator can retry it."
 
 ### Browse
 
@@ -728,7 +730,7 @@ New optional methods: `loadTopicStatus`, `loadTopicLibrary`, `saveTopic`, `loadT
 
 ### Tag manager (`components/tags/TagManager.svelte`)
 
-- A **Topics** tab: the library list with usage and pending counts (visible set), "Describe this tag" on existing tags, `TopicEditor` (name, definition, colour, icon, the visibility warning), retire and restore, history and restore, "preparing" state, and a **Very common** warning when a topic is pending or confirmed on more than 60% of the caller's checked meetings.
+- A **Topics** tab: the library list with usage and pending counts (visible set), "Describe this tag" on existing tags, `TopicEditor` (name, definition, colour, icon, the visibility warning), retire and restore, history and restore (the newest 100 revisions, then **Show earlier revisions**), the **Preparing** and **Too long** badges, and a **Very common** warning when a topic is pending or confirmed on more than 60% of the caller's checked meetings.
 - A **Proposed topics** tab: `TopicInbox.svelte` with a room selector. Each card shows the proposed name, hints, quotes from 3 or more meetings with links, flags, the nearest-topic hint and the three actions.
 - The delete and merge dialogs gain the retire option.
 
@@ -736,7 +738,9 @@ New optional methods: `loadTopicStatus`, `loadTopicLibrary`, `saveTopic`, `loadT
 
 The review queue and an "About suggestions" popover show one line, always over the caller's visible set, for example:
 
-> Checked 112 of the 130 meetings you can see · 12 waiting · 6 could not be checked (no transcript) · meetings before 3 Oct not checked yet · 9 in languages not yet validated · 3 language unknown.
+> Checked 112 of the 130 meetings you can see · 12 meetings waiting · 6 meetings could not be checked (no transcript) · 20 meetings not checked yet · 9 meetings in languages not yet validated · 3 meetings in an unknown language.
+
+A blocked meeting is counted under "could not be checked", with the reason "checking failed".
 
 And the limits, in plain words: a missing suggestion does not mean the topic was absent; short mentions are missed; speech-recognition errors carry through.
 
@@ -747,7 +751,7 @@ Under Settings → *After each meeting* (`SettingsPanel.svelte:623+`), a **Topic
 - the model card (download size, licence, install, probe state);
 - the enable switch, disabled until the probe passes;
 - **Check past meetings**, with an optional start date, a time estimate and progress;
-- queue and coverage counts, the blocked list with **Retry**, the last error.
+- one count line (blocked meetings counted under "could not be checked"), the blocked list with **Retry**, a **Paused** line while the whole worker waits (`worker.hold`), and the problems the worker reports (`worker.problems`).
 
 `OperatorClient` gains `getTopicSettings`, `putTopicSettings`, `startTopicBackfill`, `retryTopicMeetings`.
 
@@ -764,7 +768,7 @@ Under Settings → *After each meeting* (`SettingsPanel.svelte:623+`), a **Topic
 *Decided by the maintainer: a soft release.* The code ships, but the feature stays locked and unannounced until it has been used for a while on the maintainer's own install.
 
 - **The lock.** `topic_meta.preview_unlocked` (`"1"` unlocked), unset on every install. `cassini-operator topics-preview on|off|status` sets and reads it from a shell in the container, beside the serving operator. One gate, `Runtime.topicSuggestionsOn` (`topics_preview.go`), is unlocked AND the Settings switch; every route, the worker loop, the publish hook, the startup model check and backfill ask it. It reads the row on each call, so a flip needs no restart.
-- **Locked** behaves as switched off, and Settings hides the feature: USER topic routes answer as when off; `GET operator/settings/topics` is 404 (the app shows no card), other calls 409; `operator/status` has no `topics` block; `GET operator/settings/models` lists no embedding model or job; `backfill-topics` refuses. Locking keeps every row and the Settings switch. A locked install still creates an empty `topics.sqlite3` and runs an idle worker that reads the lock every 30 seconds.
+- **Locked** behaves as switched off, and Settings hides the feature: USER topic routes answer as when off; `GET operator/settings/topics` is 404 (the app shows no card), other calls 409; `operator/status` has no `topics` block; `GET operator/settings/models` lists no embedding model or job; `backfill-topics` refuses. Locking keeps every row and the Settings switch. A locked install still creates an empty `topics.sqlite3` and runs an idle worker that reads the lock every 30 seconds. On a server that stored topic data before it was locked, the worker also removes, every hour, the topic data of meetings deleted meanwhile.
 - **Schema 9 migrates on every install, locked or not**, and the topic tables stay empty while locked. This is a one-way step taken for a feature a locked install cannot use: an older image refuses the database. Creating the tables only on unlock would keep a locked install at schema 8, but it buys little: the release this ships in cannot be rolled back to 0.4.x anyway, because main's job database moves to migration 0029, which 0.4.x refuses. The changelog note `changelog.d/d-847.annotations-schema-9.md` tells administrators to back up `annotations.sqlite3` and how to restore it.
 - **Not an AppAPI variable.** An undeclared deploy variable is dropped, a declared one shows in every admin's deploy options, and both are fixed at creation (`docs/exapp-install.md`, "Updating deploy options after install"; `docs/exapp-update-constraints.md`).
 - **Not announced.** The changelog fragments wait in `release-notes-draft.md`; only a neutral schema 9 note ships. `docs/topic-suggestions.md` is not linked from the docs index and the API reference, `CASSINI_TOPICS_THREADS` is not declared in `info.xml`, `docs/privacy.md` has no topic rows (accurate while locked: nothing is read, and nothing is stored beyond empty tables and an empty vectors file), and `cassini-operator --help` and its unknown-command error do not list the topic commands, which still run. The removed privacy rows and help lines are kept in `release-notes-draft.md`.
