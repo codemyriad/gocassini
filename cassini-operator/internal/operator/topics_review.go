@@ -521,8 +521,9 @@ func topicAnnotationsResponse(meetingID string, result annotateResult) annotatio
 }
 
 // undoSuggestion takes back a confirm: the mark it wrote is undone in the
-// file and the suggestion is pending again at once, in one transaction. A
-// rejection is undone like a reopen.
+// file and the suggestion is pending again at once, in one transaction,
+// unless it is out of date (reviveSuggestion). A rejection is undone like a
+// reopen.
 func (s *annotationService) undoSuggestion(ctx context.Context, caller, meetingID, opusName, relPath string, visible []string, tagID, clientRequest string) (any, error) {
 	t := s.rt.topics
 	requestID := topicDerivedID(false, "topic-undo", opusName, tagID, caller, clientRequest)
@@ -567,14 +568,15 @@ func (s *annotationService) undoSuggestion(ctx context.Context, caller, meetingI
 					return refuseTopic(http.StatusConflict, "confirmed")
 				}
 			}
-			res, err := tx.ExecContext(ctx, `DELETE FROM topic_verdict WHERE opus_name=? AND tag_id=? AND operation_id=?`, opusName, tagID, operation.String)
+			var decidedOn sql.NullString
+			err := tx.QueryRowContext(ctx, `DELETE FROM topic_verdict WHERE opus_name=? AND tag_id=? AND operation_id=? RETURNING payload_sha256`, opusName, tagID, operation.String).Scan(&decidedOn)
+			if errors.Is(err, sql.ErrNoRows) {
+				return refuseTopic(http.StatusConflict, "not-decided")
+			}
 			if err != nil {
 				return err
 			}
-			if n, _ := res.RowsAffected(); n == 0 {
-				return refuseTopic(http.StatusConflict, "not-decided")
-			}
-			if _, err = tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='pending',updated_at=? WHERE opus_name=? AND tag_id=? AND state='decided'`, t.store.unix(), opusName, tagID); err != nil {
+			if _, err := reviveSuggestion(ctx, tx, opusName, tagID, decidedOn, t.store.unix()); err != nil {
 				return err
 			}
 			// Another mark or an alias may still carry the topic: then it
@@ -586,7 +588,43 @@ func (s *annotationService) undoSuggestion(ctx context.Context, caller, meetingI
 	if err != nil {
 		return nil, err
 	}
+	if !result.Replayed {
+		t.rescoreRevived(ctx, opusName, tagID)
+	}
 	return map[string]any{"annotations": topicAnnotationsResponse(meetingID, result)}, nil
+}
+
+// reviveSuggestion brings a decided suggestion back once its verdict is
+// gone (an undo or a reopen). The scorer leaves a decided suggestion alone,
+// so the row is as old as the verdict: it is pending again at once only when
+// the topic's definition and the meeting's transcript are still the ones it
+// was scored on (decidedOn is the transcript the verdict was given on).
+// Otherwise it is withdrawn, so that passages found under another definition
+// or transcript are never served as current, and the rescore the caller runs
+// next decides. It reports whether there was a row.
+func reviveSuggestion(ctx context.Context, tx *sql.Tx, opusName, tagID string, decidedOn sql.NullString, now int64) (bool, error) {
+	res, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET updated_at=?3,state=CASE WHEN
+ definition_sha IS (SELECT definition_sha FROM topic_library WHERE tag_id=?2 AND status='active')
+ AND ?4 IS (SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?1)
+ THEN 'pending' ELSE 'withdrawn' END WHERE opus_name=?1 AND tag_id=?2 AND state='decided'`, opusName, tagID, now, decidedOn)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// rescoreRevived scores a pair whose verdict was just taken back: the scorer
+// skipped it for as long as the verdict stood, so a new definition, gate,
+// model or transcript has not reached it yet. If that cannot be done now, the
+// topic's own rescore is queued instead.
+func (t *topicsService) rescoreRevived(ctx context.Context, opusName, tagID string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), annotateRequestTimeout)
+	defer cancel()
+	if err := t.rescoreMeetingTopic(ctx, opusName, tagID); err != nil {
+		t.logf("rescore of reopened %s %s: %v", opusName, tagID, err)
+		t.queueRescore(ctx, tagID)
+	}
 }
 
 // recordVerdictChange rejects or reopens: no file changes, so idempotency is
@@ -625,8 +663,8 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, caller, mee
 			return annotateNotFound(err)
 		}
 		now := t.store.unix()
-		var verdict sql.NullString
-		if err := tx.QueryRowContext(ctx, `SELECT verdict FROM topic_verdict WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&verdict); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		var verdict, decidedOn sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT verdict,payload_sha256 FROM topic_verdict WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&verdict, &decidedOn); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		var body map[string]any
@@ -668,14 +706,17 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, caller, mee
 			if _, err := tx.ExecContext(ctx, `DELETE FROM topic_verdict WHERE opus_name=? AND tag_id=?`, opusName, tagID); err != nil {
 				return err
 			}
-			res, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='pending',updated_at=? WHERE opus_name=? AND tag_id=? AND state='decided'`, now, opusName, tagID)
-			if err != nil {
+			if _, err := reviveSuggestion(ctx, tx, opusName, tagID, decidedOn, now); err != nil {
 				return err
 			}
-			if n, _ := res.RowsAffected(); n == 0 {
-				// Never a suggestion (a direct verdict): score it now.
-				rescore = true
+			// Someone may have tagged the meeting by hand while the rejection
+			// stood: then the topic is confirmed, directly, not pending.
+			if err := settleCarriedSuggestions(ctx, tx, opusName, now); err != nil {
+				return err
 			}
+			// Scored afterwards in every case: a direct verdict never had a
+			// suggestion, and a revived one may be out of date.
+			rescore = true
 			body = map[string]any{"reopened": tagID}
 		}
 		raw, _ := json.Marshal(body)
@@ -689,9 +730,7 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, caller, mee
 		return nil, err
 	}
 	if rescore {
-		if err := t.rescoreMeetingTopic(ctx, opusName, tagID); err != nil {
-			t.logf("reopen rescore %s %s: %v", opusName, tagID, err)
-		}
+		t.rescoreRevived(ctx, opusName, tagID)
 	}
 	return out, nil
 }

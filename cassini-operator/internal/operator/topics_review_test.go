@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"cassini-operator/internal/operator/appapi"
 )
@@ -249,6 +250,141 @@ func TestRejectionIsDurableAndReopenBringsItBack(t *testing.T) {
 	}
 	if view := meetingSuggestions(t, h, "alice"); len(view.Suggestions) != 1 || len(view.Decided) != 0 {
 		t.Fatalf("reopened: %+v", view)
+	}
+}
+
+// The scorer leaves a decided suggestion alone, so it is as old as its
+// verdict. Taking the verdict back must not serve it as current once the
+// definition or the transcript has changed since.
+func TestReopenAndUndoDoNotBringBackAnOutdatedSuggestion(t *testing.T) {
+	changes := map[string]string{
+		"the definition": `UPDATE topic_library SET definition='Something else entirely.',definition_sha='sha2' WHERE tag_id='tag_release'`,
+		"the transcript": `UPDATE topic_meeting SET payload_sha256='payload2' WHERE opus_name='MEETING1.opus'`,
+	}
+	for what, change := range changes {
+		for _, decision := range []string{"reject", "confirm"} {
+			_, h, topics := topicLibraryService(t, "MEETING1.opus")
+			seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+			if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"d1","decision":"`+decision+`"}`); rec.Code != http.StatusOK {
+				t.Fatalf("%s: %d %s", decision, rec.Code, rec.Body)
+			}
+			if _, err := topics.store.db.Exec(change); err != nil {
+				t.Fatal(err)
+			}
+			// A reopen for the rejection, an undo for the confirm.
+			back := map[string]string{"reject": "reopen", "confirm": "undo"}[decision]
+			if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"b1","decision":"`+back+`"}`); rec.Code != http.StatusOK {
+				t.Fatalf("%s after %s changed: %d %s", back, what, rec.Code, rec.Body)
+			}
+			var state string
+			topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`).Scan(&state)
+			if view := meetingSuggestions(t, h, "alice"); len(view.Suggestions) != 0 || len(view.Decided) != 0 || state != "withdrawn" {
+				t.Fatalf("%s after %s changed: served %+v, row %s", back, what, view.Suggestions, state)
+			}
+			// The passages of the old suggestion can no longer be tagged.
+			rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"p1","decision":"confirm-passages","passages":[{"startMs":1000,"endMs":40000}]}`)
+			if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "not-pending") {
+				t.Fatalf("tagging the old passages after %s changed: %d %s", what, rec.Code, rec.Body)
+			}
+		}
+	}
+}
+
+// seedScoring gives a meeting stored passages along the first axis and the
+// library what scoring needs, so one (meeting, topic) can be scored at once.
+func seedScoring(t *testing.T, topics *topicsService, opusName string) topicVersions {
+	t.Helper()
+	ctx := context.Background()
+	v := topicVersions{ModelRevision: "model@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
+	topics.versionsMu.Lock()
+	topics.versions, topics.versionsAt = v, time.Now()
+	topics.versionsMu.Unlock()
+	for _, c := range topicControls {
+		if err := topics.store.putTextVector(ctx, topicTextControl, topicTextSHA(c.Definition), v, []float32{0, 0, 0, 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set := topicPassageSet{EmbedKey: "key", ModelRevision: v.ModelRevision, ChunkerVersion: v.ChunkerVersion, RecipeVersion: v.RecipeVersion, PayloadSHA256: "payload"}
+	for i := range 4 {
+		set.Passages = append(set.Passages, topicStoredPassage{topicPassage: topicPassage{StartMS: int64(i * 10000), EndMS: int64(i*10000 + 9000), WordCount: 30, Vector: []float32{1, 0, 0, 0}}, Ordinal: i, TokenCount: 40, Boundary: "sentence"})
+	}
+	if err := topics.vectors.replaceMeeting(ctx, opusName, set); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := topics.store.db.Exec(`UPDATE topic_meeting SET embed_key='key',model_revision=?,recipe_version=?,chunker_version=? WHERE opus_name=?`, v.ModelRevision, v.RecipeVersion, v.ChunkerVersion, opusName); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// A reopened suggestion is scored again at once: what comes back is what the
+// definition of now finds, or nothing.
+func TestReopenScoresTheSuggestionAgain(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		definition []float32
+		suggested  bool
+	}{
+		{"the new definition still matches", []float32{1, 0, 0, 0}, true},
+		{"the new definition matches nothing", []float32{0, 1, 0, 0}, false},
+	} {
+		_, h, topics := topicLibraryService(t, "MEETING1.opus")
+		ctx := context.Background()
+		seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+		v := seedScoring(t, topics, "MEETING1.opus")
+		if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"r1","decision":"reject"}`); rec.Code != http.StatusOK {
+			t.Fatalf("reject: %d %s", rec.Code, rec.Body)
+		}
+		// The definition is edited while the rejection stands. Its rescore
+		// passes over the rejected meeting.
+		sha := topicDefinitionSHA("Shipping a release.")
+		if _, err := topics.store.db.Exec(`UPDATE topic_library SET definition='Shipping a release.',definition_sha=? WHERE tag_id='tag_release'`, sha); err != nil {
+			t.Fatal(err)
+		}
+		if err := topics.store.putTextVector(ctx, topicTextDefinition, sha, v, tc.definition); err != nil {
+			t.Fatal(err)
+		}
+		if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"o1","decision":"reopen"}`); rec.Code != http.StatusOK {
+			t.Fatalf("reopen: %d %s", rec.Code, rec.Body)
+		}
+		view := meetingSuggestions(t, h, "alice")
+		if !tc.suggested {
+			if len(view.Suggestions) != 0 {
+				t.Fatalf("%s: served %+v", tc.name, view.Suggestions)
+			}
+			continue
+		}
+		var scoredOn string
+		topics.store.db.QueryRow(`SELECT definition_sha FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`).Scan(&scoredOn)
+		if len(view.Suggestions) != 1 || scoredOn != sha || view.Suggestions[0].Definition != "Shipping a release." {
+			t.Fatalf("%s: served %+v, scored on %s", tc.name, view.Suggestions, scoredOn)
+		}
+		// The passages are the stored ones of now, not the seeded 1000-40000.
+		if ev := view.Suggestions[0].Evidence; len(ev) == 0 || ev[0].StartMS != 0 || ev[len(ev)-1].EndMS != 39000 {
+			t.Fatalf("%s: evidence %+v", tc.name, ev)
+		}
+	}
+}
+
+// A rejection stood while someone tagged the meeting by hand. Reopening it
+// must not suggest a topic whose chip is already on the meeting.
+func TestReopeningARejectionOnATaggedMeetingConfirmsIt(t *testing.T) {
+	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"r1","decision":"reject"}`); rec.Code != http.StatusOK {
+		t.Fatalf("reject: %d %s", rec.Code, rec.Body)
+	}
+	tag, _ := json.Marshal(map[string]any{"ops": []any{map[string]any{"op": "mark", "tag": map[string]any{"label": "release planning"}, "target": map[string]any{"kind": "meeting"}}}})
+	if _, err := s.commitDocument(ctx, "MEETING1", "MEETING1.opus", annTestRecording, []string{"MEETING1.opus"}, "bob", mustWriteRequest(t, tag)); err != nil {
+		t.Fatal(err)
+	}
+	if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"o1","decision":"reopen"}`); rec.Code != http.StatusOK {
+		t.Fatalf("reopen: %d %s", rec.Code, rec.Body)
+	}
+	view := meetingSuggestions(t, h, "alice")
+	if len(view.Suggestions) != 0 || len(view.Decided) != 1 || view.Decided[0].Verdict != "confirmed" || view.Decided[0].Source != "direct" {
+		t.Fatalf("after the reopen: suggestions %+v, decided %+v", view.Suggestions, view.Decided)
 	}
 }
 
