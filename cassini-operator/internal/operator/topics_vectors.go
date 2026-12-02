@@ -34,8 +34,9 @@ CREATE TABLE IF NOT EXISTS passage_set (
   -- the same: the transcript digest and the detected language.
   payload_sha256 TEXT NOT NULL DEFAULT '', language TEXT NOT NULL DEFAULT '',
   language_confidence REAL NOT NULL DEFAULT 0, detector_version TEXT NOT NULL DEFAULT '',
-  -- sha256 of each word of the speakers' names, to keep names out of draft
-  -- topic names; never the names themselves.
+  -- HMAC-SHA256, under the install's speaker key in the annotations
+  -- database, of each word of the speakers' names, to keep names out of
+  -- draft topic names; never the names themselves.
   speaker_terms TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS passage (
   opus_name TEXT NOT NULL REFERENCES passage_set ON DELETE CASCADE,
