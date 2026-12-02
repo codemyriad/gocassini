@@ -673,23 +673,59 @@ func TestTopicsASkippedEmbedKeepsTheDigestAndLanguage(t *testing.T) {
 	}
 }
 
-func TestTopicsSwitchingOffStopsAClaimThatWaitedForARecording(t *testing.T) {
-	s, _ := newTopicsTestService(t)
-	s.rt.cfg.RecordingPriority = true
-	s.rt.cfg.RecordingIdleGrace = 0
-	embedTopicTestControls(t, s)
-	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
-	if !s.rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
-	done := make(chan bool)
-	go func() { done <- s.runOnce(context.Background()) }()
+func switchTopicsOff(s *topicsService) {
 	settings := s.rt.currentSettings()
 	settings.TopicSuggestions.Enabled = false
 	s.rt.setSettings(settings)
+}
+
+func TestTopicsSwitchingOffStopsAClaimThatWaitedForARecording(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	s.rt.cfg.RecordingIdleGrace = 0
+	embedTopicTestControls(t, s)
+	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	before := len(cli.calls())
+	if !s.rt.reserveRecordSlot() {
+		t.Fatal("no record slot")
+	}
+	done := make(chan bool, 1)
+	go func() { done <- s.runOnce(context.Background()) }()
+	// The pass passes its first switch check at once and then waits for the
+	// recording: switch off only once it is waiting.
+	select {
+	case <-done:
+		t.Fatal("the pass did not wait for the recording")
+	case <-time.After(300 * time.Millisecond):
+	}
+	switchTopicsOff(s)
 	s.rt.releaseRecordSlot()
 	if <-done {
 		t.Fatal("the worker claimed a meeting after suggestions were switched off")
+	}
+	if calls := cli.calls(); len(calls) != before {
+		t.Fatalf("the CLI ran after suggestions were switched off: %v", calls[before:])
+	}
+	if row := topicRow(t, s, name); row.State != topicStateQueued {
+		t.Fatalf("row: %+v", row)
+	}
+}
+
+// Embedding the definitions can take a while; a switch-off in that time
+// stops the claim that would follow.
+func TestTopicsSwitchingOffWhileDefinitionsEmbedStopsTheClaim(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	cli.write("hold-texts", "")
+	done := make(chan bool, 1)
+	go func() { done <- s.runOnce(context.Background()) }()
+	cli.waitFor("texts-held")
+	switchTopicsOff(s)
+	cli.remove("hold-texts")
+	if <-done {
+		t.Fatal("the worker claimed a meeting after suggestions were switched off")
+	}
+	if calls := cli.calls(); strings.Join(calls, " ") != "embed-texts" {
+		t.Fatalf("calls = %v", calls)
 	}
 	if row := topicRow(t, s, name); row.State != topicStateQueued {
 		t.Fatalf("row: %+v", row)
