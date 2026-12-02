@@ -466,6 +466,17 @@ describe("the Needs review sheet", () => {
     expect(meta).not.toContain("2026-11-29");
   });
 
+  it("dates every row by the instant the operator sends, also when the catalog has only a label", async () => {
+    const sent = { date: "2026-11-29 23:30", recordedAtUtc: "2026-11-30T12:00:00Z" };
+    const meetings: MeetingCatalogEntry[] = [{ id: "m9", title: "Late sync", dateLabel: sent.date, roomId: "r-team", roomName: "Team" }];
+    queue = { ...queue, groups: [{ ...queue.groups[0], items: [{ ...item("m9", "Late sync"), ...sent }] }] };
+    show();
+    props.meetings = meetings;
+    await shownRows(1);
+    const meta = page.getByText(/· Team ·/).element().textContent!;
+    expect(meta.startsWith(formatMeetingStartShort({ dateLabel: sent.date, recordedAtUtc: sent.recordedAtUtc }))).toBe(true);
+    expect(meta.startsWith(formatMeetingStartShort(meetings[0]))).toBe(false);
+  });
 
   it("says it is loading until the first page arrives, and drops the answer of a room left meanwhile", async () => {
     const answers: ((queue: TopicQueue) => void)[] = [];

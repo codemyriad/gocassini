@@ -158,10 +158,13 @@
   // are counted. `one` and `many` are the sentence's two dictionary keys.
   const about = <P extends object>(rows: TopicQueueItem[], one: (p: P & { title: string }) => string, many: (p: P & { count: number }) => string, params: P) =>
     rows.length === 1 ? one({ ...params, title: rows[0].title }) : many({ ...params, count: rows.length });
-  // The meeting's start as the meeting list shows it, in the reader's zone;
-  // what the operator sends (its start as an instant when it has one) only
-  // for a meeting the catalog does not know.
-  const shownDate = (item: TopicQueueItem) => formatMeetingStartShort(meetingById.get(item.meetingId) ?? { dateLabel: item.date, recordedAtUtc: item.recordedAtUtc });
+  // The meeting's start in the reader's zone, from the instant the operator
+  // sends with every item; the catalog's entry for an item without one (an
+  // older operator), and the zone-less label when the catalog does not know
+  // the meeting either.
+  const shownDate = (item: TopicQueueItem) => formatMeetingStartShort(item.recordedAtUtc
+    ? { dateLabel: item.date, recordedAtUtc: item.recordedAtUtc }
+    : meetingById.get(item.meetingId) ?? { dateLabel: item.date });
   const entryFor = (item: TopicQueueItem): MeetingCatalogEntry => meetingById.get(item.meetingId) ?? { id: item.meetingId, title: item.title, dateLabel: item.date };
 
   const reviewRows = (tagId?: string) =>
