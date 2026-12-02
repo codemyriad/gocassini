@@ -262,6 +262,10 @@ jobs:
       - name: Install Go dependencies
         working-directory: ${{ matrix.module }}
         run: go mod download
+      - name: Cache apt downloads
+        uses: ./.github/actions/apt-cache
+        with:
+          key: ffmpeg
       - name: Install media tools
         # The operator needs them too: its CLI byte-parity test
         # (TestMeetingsContextBytesMatchTheCLIOverTheSameIDs) packs a real
@@ -283,7 +287,14 @@ jobs:
         # under -race on a hosted runner; a run past it fails as a panic
         # naming whichever test happened to be running. The job's own
         # timeout still bounds a real hang.
-        run: go test -race -timeout 20m ./...
+        #
+        # -d=checkptr=0 for modernc.org only (D-1228): -race also turns on
+        # checkptr, which checks every unsafe.Pointer conversion. The SQLite
+        # driver is C translated to Go and converts pointers constantly, so
+        # those checks were ~45% of the operator tests' CPU (372s -> 180s
+        # locally without them). The race detector still instruments every
+        # package, and checkptr still covers all of our own code.
+        run: go test -race -gcflags=modernc.org/...=-d=checkptr=0 -timeout 20m ./...
       # Real recognition belongs in ordinary PR CI. FP32 runs on the hosted
       # CPU runner; neither full-ci nor a self-hosted GPU is needed. The tag
       # keeps model loading out of fast local unit runs, not out of CI.
@@ -386,6 +397,10 @@ jobs:
           cache-dependency-path: |
             cassini-go-recorder/go.sum
             harness/go-talk-rotator/go.sum
+      - name: Cache apt downloads
+        uses: ./.github/actions/apt-cache
+        with:
+          key: ffmpeg jq ripgrep build-essential cmake curl git patch unzip
       - name: Install runtime tools
         run: |
           # A vendor apt source we never install from can fail `apt-get update`
@@ -440,6 +455,10 @@ jobs:
           cache-dependency-path: |
             cassini-go-recorder/go.sum
             harness/go-talk-rotator/go.sum
+      - name: Cache apt downloads
+        uses: ./.github/actions/apt-cache
+        with:
+          key: ffmpeg jq ripgrep build-essential cmake curl git patch unzip
       - name: Install runtime tools
         run: |
           # A vendor apt source we never install from can fail `apt-get update`

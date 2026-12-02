@@ -366,7 +366,7 @@ func TestDoctorCountsShareLimitedMeetingsApartFromUnshared(t *testing.T) {
 func TestTheCompletionPassFinishesWaitingImports(t *testing.T) {
 	f := &shareServer{allow: 1, shares: map[string]bool{"user/alice": true}}
 	server, cfg := f.serve(t)
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -487,7 +487,7 @@ func TestAnImportHeldBackByTheLimitIsDoneAndSaysWhoIsWaiting(t *testing.T) {
 func TestACompletionThatKeepsFailingBacksOffAndGivesUp(t *testing.T) {
 	f := &shareServer{broken: true, shares: map[string]bool{}}
 	server, cfg := f.serve(t)
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}

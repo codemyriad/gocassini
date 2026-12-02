@@ -36,7 +36,7 @@ func jobRoomColumns(t *testing.T, db *sql.DB, id string) (roomToken, roomName sq
 func TestJobRoomColumnsMigrationBackfillsFromTalkBinding(t *testing.T) {
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
 
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestJobRoomColumnsMigrationBackfillsFromTalkBinding(t *testing.T) {
 func TestSetJobTalkBindingPromotesRoomColumnsWithoutBlanking(t *testing.T) {
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
 
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -89,7 +89,7 @@ func newFileWorkerFixture(t *testing.T, exitCode int) *fileWorkerFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = metadata.Close() })
-	jobs, err := OpenStore(filepath.Join(dir, "jobs.sqlite3"))
+	jobs, err := openTestStore(t, filepath.Join(dir, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}
