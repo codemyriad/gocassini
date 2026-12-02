@@ -231,10 +231,9 @@
           {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings recorded since {day(status.backfillSince)} are included.{:else}Use Check past meetings to include earlier recordings.{/if}
         </p>
         <div class="topics-backfill">
-          <!-- Named by its visible words, so voice control finds it by them. -->
-          <label>Recorded from <input type="date" class="input input-xs" bind:value={since} /></label>
+          <label>Recorded on or after <input type="date" class="input input-xs" bind:value={since} /></label>
           <label>How many <select class="select select-xs" bind:value={limit}>
-            <option value={10}>Up to 10 meetings</option>
+            <option value={10}>The 10 most recent meetings</option>
             <option value={0}>All matching meetings</option>
           </select></label>
           <button type="button" class="btn btn-xs" disabled={busy} on:click={backfill}>Check past meetings</button>
