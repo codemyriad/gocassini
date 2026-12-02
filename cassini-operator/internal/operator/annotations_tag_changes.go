@@ -65,9 +65,15 @@ type tagJob struct {
 // tagJobs is each caller's current or last job, one running per caller.
 // Different callers' jobs run side by side; the meeting lock serialises their
 // writes to one recording.
+//
+// A job being saved is held in pending and becomes its caller's last job only
+// once the save commits. Until then the last job stays where everything else
+// finds it: the job endpoint, and retention scrubbing a retired meeting's
+// title out of it. A save that fails therefore has nothing to put back.
 type tagJobs struct {
-	mu   sync.Mutex
-	last map[string]*tagJob
+	mu      sync.Mutex
+	last    map[string]*tagJob
+	pending map[string]*tagJob
 }
 
 func (j *tagJobs) snapshot(caller string) *tagJob {
@@ -82,46 +88,60 @@ func (j *tagJobs) snapshot(caller string) *tagJob {
 	return &copied
 }
 
+// running says whether the caller has a job running or one being saved.
 func (j *tagJobs) running(caller string) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	job := j.last[caller]
-	return job != nil && job.State == tagJobRunning
+	return j.pending[caller] != nil || (job != nil && job.State == tagJobRunning)
 }
 
 // start makes job its actor's current one, unless theirs is still running.
 func (j *tagJobs) start(job *tagJob) bool {
-	_, ok := j.claim(job)
-	return ok
+	if !j.reserve(job) {
+		return false
+	}
+	j.install(job)
+	return true
 }
 
-// claim is start that also returns the job it replaced, for withdraw.
-func (j *tagJobs) claim(job *tagJob) (previous *tagJob, ok bool) {
+// reserve holds the actor's one job slot for job while it is saved, unless
+// the actor already has a job running or being saved. The actor's last job
+// stays in place; install or release ends the reservation.
+func (j *tagJobs) reserve(job *tagJob) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if current := j.last[job.Actor]; current != nil && current.State == tagJobRunning {
-		return nil, false
+	if current := j.last[job.Actor]; j.pending[job.Actor] != nil || (current != nil && current.State == tagJobRunning) {
+		return false
 	}
+	if j.pending == nil {
+		j.pending = map[string]*tagJob{}
+	}
+	j.pending[job.Actor] = job
+	return true
+}
+
+// install makes a reserved job, now saved, its actor's last job.
+func (j *tagJobs) install(job *tagJob) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.pending[job.Actor] != job {
+		return
+	}
+	delete(j.pending, job.Actor)
 	if j.last == nil {
 		j.last = map[string]*tagJob{}
 	}
-	previous = j.last[job.Actor]
 	j.last[job.Actor] = job
-	return previous, true
 }
 
-// withdraw takes back a claimed job that was never saved or run: its actor's
-// last job is again the one it replaced.
-func (j *tagJobs) withdraw(job, previous *tagJob) {
+// release gives up a reserved job that was never saved or run: the actor's
+// last job is still the one before it.
+func (j *tagJobs) release(job *tagJob) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	if j.last[job.Actor] != job {
-		return
-	}
-	if previous == nil {
-		delete(j.last, job.Actor)
-	} else {
-		j.last[job.Actor] = previous
+	if j.pending[job.Actor] == job {
+		delete(j.pending, job.Actor)
 	}
 }
 
@@ -417,8 +437,7 @@ func (s *annotationService) startTagJobWith(ctx context.Context, scope tagScope,
 	}
 	job.Actor, job.State, job.Total, job.Failed = scope.caller, tagJobRunning, len(targets), []tagJobFailure{}
 	job.StartedAtUTC = time.Now().UTC().Format(time.RFC3339)
-	previous, ok := s.jobs.claim(&job)
-	if !ok {
+	if !s.jobs.reserve(&job) {
 		return nil, http.StatusConflict, "busy", nil
 	}
 	titles := make(map[string]string, len(scope.entries))
@@ -439,15 +458,16 @@ func (s *annotationService) startTagJobWith(ctx context.Context, scope tagScope,
 		})
 	}
 	if err != nil {
-		// Never saved and never run: the caller's last job is the one before
-		// it, not one that looks interrupted but has nothing to resume.
-		s.jobs.withdraw(&job, previous)
+		// Never saved and never run: the caller's last job is still the one
+		// before it, not one that looks interrupted but has nothing to resume.
+		s.jobs.release(&job)
 		if followErr != nil {
 			return nil, 0, "", followErr
 		}
 		s.logf("annotations: save a %s job: %v", job.Kind, err)
 		return nil, 503, "could not save tag job", nil
 	}
+	s.jobs.install(&job)
 	s.background(func() { s.runTagJob(&job, targets, raw, titles) })
 	return s.jobs.snapshot(scope.caller), 0, "", nil
 }

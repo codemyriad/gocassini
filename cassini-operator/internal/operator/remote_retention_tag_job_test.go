@@ -1,0 +1,79 @@
+package operator
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"testing"
+	"time"
+)
+
+// A new tag job waits to be saved while another process holds the database's
+// write lock, and in that moment retention retires a meeting named in the
+// caller's last job. The new job's save then fails. The last job the caller
+// sees must be the scrubbed one: it names the file and why it went away, never
+// the retired meeting's title.
+func TestATagJobThatCannotBeSavedLeavesTheRetiredTitleScrubbed(t *testing.T) {
+	store := newTestAnnotationStore(t)
+	s, _ := tagChangeService(t, untouchedUpstream(t).URL, fakeCassini(t, "exit 9"), store)
+	ctx := context.Background()
+
+	previous := &tagJob{ID: "job_before", Kind: tagJobRename, TagID: "tag_hiring", Actor: "alice", State: tagJobFinished, Total: 1, Done: 1,
+		Failed: []tagJobFailure{{Meeting: "Quarterly planning", Error: "could not be changed"}}}
+	if err := s.persistTagJob(previous, []string{"m.opus"}, json.RawMessage(`{"ops":[]}`), map[string]string{"m.opus": "Quarterly planning"}); err != nil {
+		t.Fatal(err)
+	}
+	s.jobs.start(previous)
+	if _, err := store.db.Exec(`CREATE TRIGGER save_fails BEFORE INSERT ON annotation_tag_job BEGIN SELECT RAISE(FAIL, 'the job cannot be saved'); END`); err != nil {
+		t.Fatal(err)
+	}
+
+	other, err := openSidecarAt(store.path, "annotations", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	tx, err := other.db.BeginTx(ctx, nil) // immediate: holds the write lock
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+
+	type outcome struct {
+		job    *tagJob
+		status int
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		scope := tagScope{store: store, caller: "alice"}
+		job, status, _ := s.startTagJobFor(ctx, scope, tagJob{Kind: tagJobDelete, TagID: "tag_budget"}, map[string]any{"ops": []any{}})
+		done <- outcome{job, status}
+	}()
+	for deadline := time.Now().Add(3 * time.Second); !s.jobs.running("alice"); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the new job was never reserved")
+		}
+	}
+
+	if err := s.scrubRetiredTagJobs(ctx, tx, "m.opus", meetingRetireReasonDeleted); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	got := <-done
+	if got.job != nil || got.status != http.StatusServiceUnavailable {
+		t.Fatalf("a job that cannot be saved does not start: %+v %d", got.job, got.status)
+	}
+
+	last := s.jobs.snapshot("alice")
+	if last == nil || last.ID != previous.ID {
+		t.Fatalf("alice's last job is still the one before: %+v", last)
+	}
+	if len(last.Failed) != 1 || last.Failed[0].Meeting != "m.opus" || last.Failed[0].Error != meetingRetireReasonDeleted {
+		t.Fatalf("the retired meeting's title is back in alice's last job: %+v", last.Failed)
+	}
+	if s.jobs.running("alice") {
+		t.Fatal("the job that was never saved still holds alice's slot")
+	}
+}

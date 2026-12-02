@@ -141,61 +141,8 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 				return err
 			}
 		}
-		tagRows, err := tx.QueryContext(ctx, `SELECT caller,titles,job_json FROM annotation_tag_job`)
-		if err != nil {
+		if err := s.scrubRetiredTagJobs(ctx, tx, op.Name, reason); err != nil {
 			return err
-		}
-		type tagRecord struct {
-			caller      string
-			titles, job []byte
-		}
-		tagRecords := []tagRecord{}
-		for tagRows.Next() {
-			var r tagRecord
-			if err := tagRows.Scan(&r.caller, &r.titles, &r.job); err != nil {
-				tagRows.Close()
-				return err
-			}
-			tagRecords = append(tagRecords, r)
-		}
-		if err := errors.Join(tagRows.Err(), tagRows.Close()); err != nil {
-			return err
-		}
-		for _, r := range tagRecords {
-			var titles map[string]string
-			if err := json.Unmarshal(r.titles, &titles); err != nil {
-				return err
-			}
-			title, exists := titles[op.Name]
-			if !exists {
-				continue
-			}
-			delete(titles, op.Name)
-			var job tagJob
-			if err := json.Unmarshal(r.job, &job); err != nil {
-				return err
-			}
-			for i := range job.Failed {
-				if job.Failed[i].Meeting == title || job.Failed[i].Meeting == op.Name {
-					job.Failed[i] = tagJobFailure{Meeting: op.Name, Error: reason}
-				}
-			}
-			{
-				s.jobs.mu.Lock()
-				if live := s.jobs.last[r.caller]; live != nil && live.ID == job.ID {
-					for i := range live.Failed {
-						if live.Failed[i].Meeting == title || live.Failed[i].Meeting == op.Name {
-							live.Failed[i] = tagJobFailure{Meeting: op.Name, Error: reason}
-						}
-					}
-				}
-				s.jobs.mu.Unlock()
-			}
-			labels, _ := json.Marshal(titles)
-			data, _ := json.Marshal(job)
-			if _, err := tx.ExecContext(ctx, `UPDATE annotation_tag_job SET titles=?,job_json=?,op=CASE WHEN ? THEN ? ELSE op END WHERE caller=?`, labels, data, len(titles) == 0, []byte(`{"ops":[]}`), r.caller); err != nil {
-				return err
-			}
 		}
 		for _, query := range []string{`DELETE FROM annotation_batch_target WHERE opus_name=?`, `DELETE FROM annotation_head WHERE opus_name=?`, `DELETE FROM annotation_snapshot WHERE opus_name=?`} {
 			if _, err := tx.ExecContext(ctx, query, op.Name); err != nil {
@@ -215,6 +162,69 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 	// Expiry leaves the working copy to container retention.
 	if op.Action == remoteRetentionActionDelete {
 		s.rt.cleanupMediaAfterStage(meetingStem(op.Name))
+	}
+	return nil
+}
+
+// scrubRetiredTagJobs takes a retired meeting's title out of every saved tag
+// job, in tx, and out of the matching job in memory: its failures name the
+// file and the reason it went away instead. A saved job is the caller's last
+// job in memory too, because a new job replaces it there only after its own
+// save commits.
+func (s *annotationService) scrubRetiredTagJobs(ctx context.Context, tx *sql.Tx, name, reason string) error {
+	tagRows, err := tx.QueryContext(ctx, `SELECT caller,titles,job_json FROM annotation_tag_job`)
+	if err != nil {
+		return err
+	}
+	type tagRecord struct {
+		caller      string
+		titles, job []byte
+	}
+	tagRecords := []tagRecord{}
+	for tagRows.Next() {
+		var r tagRecord
+		if err := tagRows.Scan(&r.caller, &r.titles, &r.job); err != nil {
+			tagRows.Close()
+			return err
+		}
+		tagRecords = append(tagRecords, r)
+	}
+	if err := errors.Join(tagRows.Err(), tagRows.Close()); err != nil {
+		return err
+	}
+	for _, r := range tagRecords {
+		var titles map[string]string
+		if err := json.Unmarshal(r.titles, &titles); err != nil {
+			return err
+		}
+		title, exists := titles[name]
+		if !exists {
+			continue
+		}
+		delete(titles, name)
+		var job tagJob
+		if err := json.Unmarshal(r.job, &job); err != nil {
+			return err
+		}
+		for i := range job.Failed {
+			if job.Failed[i].Meeting == title || job.Failed[i].Meeting == name {
+				job.Failed[i] = tagJobFailure{Meeting: name, Error: reason}
+			}
+		}
+		s.jobs.mu.Lock()
+		if live := s.jobs.last[r.caller]; live != nil && live.ID == job.ID {
+			for i := range live.Failed {
+				if live.Failed[i].Meeting == title || live.Failed[i].Meeting == name {
+					live.Failed[i] = tagJobFailure{Meeting: name, Error: reason}
+				}
+			}
+		}
+		s.jobs.mu.Unlock()
+		labels, _ := json.Marshal(titles)
+		data, _ := json.Marshal(job)
+		if _, err := tx.ExecContext(ctx, `UPDATE annotation_tag_job SET titles=?,job_json=?,op=CASE WHEN ? THEN ? ELSE op END WHERE caller=?`, labels, data, len(titles) == 0, []byte(`{"ops":[]}`), r.caller); err != nil {
+			return err
+		}
 	}
 	return nil
 }
