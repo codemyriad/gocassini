@@ -14,11 +14,13 @@ import (
 func TestAnnotationsSchema7And8UpgradeToTopicsKeepingMarksAndReceipts(t *testing.T) {
 	// 7 is the last release; 8 adds the meeting title (D-862) before topics.
 	for _, from := range []int{7, 8} {
-		t.Run(fmt.Sprintf("from %d", from), func(t *testing.T) { testAnnotationsUpgradeToTopics(t, from) })
+		t.Run(fmt.Sprintf("from %d", from), func(t *testing.T) { testAnnotationsUpgradeToTopics(t, from, false) })
 	}
+	// A pre-release build of the topics work left its tables at version 8.
+	t.Run("from 8 with topic tables", func(t *testing.T) { testAnnotationsUpgradeToTopics(t, 8, true) })
 }
 
-func testAnnotationsUpgradeToTopics(t *testing.T, from int) {
+func testAnnotationsUpgradeToTopics(t *testing.T, from int, keepTopics bool) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), annotationsStoreFilename)
 	store, err := openAnnotationStore(path, nil)
@@ -38,8 +40,35 @@ func testAnnotationsUpgradeToTopics(t *testing.T, from int) {
 	// Back to what schema 7 or 8 looked like: no topic tables.
 	for _, table := range []string{"topic_library", "topic_library_event", "topic_tag_alias", "topic_verdict", "topic_receipt", "topic_receipt_target",
 		"topic_text_vector", "topic_meeting", "topic_evidence", "topic_suggestion", "topic_proposal_member", "topic_proposal", "topic_room_dirty", "topic_meta"} {
+		if keepTopics {
+			break
+		}
 		if _, err := store.db.Exec(`DROP TABLE ` + table); err != nil {
 			t.Fatal(err)
+		}
+	}
+	if from < 8 {
+		// Schema 7 has no meeting title. SQLite cannot drop that column from
+		// this table, so the table is rebuilt without it.
+		if _, err := store.db.Exec(`PRAGMA foreign_keys=OFF;
+CREATE TABLE meeting_annotations_v7 (
+  opus_name        TEXT PRIMARY KEY,
+  state            TEXT NOT NULL,
+  revision         INTEGER NOT NULL DEFAULT 0,
+  resolved         INTEGER NOT NULL DEFAULT 1,
+  namespace        TEXT NOT NULL DEFAULT '',
+  container_sha256 TEXT NOT NULL DEFAULT ''
+);
+INSERT INTO meeting_annotations_v7 SELECT opus_name,state,revision,resolved,namespace,container_sha256 FROM meeting_annotations;
+DROP TABLE meeting_annotations;
+ALTER TABLE meeting_annotations_v7 RENAME TO meeting_annotations;
+PRAGMA foreign_keys=ON;`); err != nil {
+			t.Fatal(err)
+		}
+		var title int
+		store.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('meeting_annotations') WHERE name='title'`).Scan(&title)
+		if title != 0 {
+			t.Fatal("the schema 7 fixture still has the title column")
 		}
 	}
 	if _, err := store.db.Exec(fmt.Sprintf(`PRAGMA user_version=%d`, from)); err != nil {
@@ -61,6 +90,10 @@ func testAnnotationsUpgradeToTopics(t *testing.T, from int) {
 	store.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'topic_%'`).Scan(&topics)
 	if marks == 0 || receipts != 1 || topics != 14 {
 		t.Fatalf("marks %d receipts %d topic tables %d", marks, receipts, topics)
+	}
+	var title string
+	if err := store.db.QueryRow(`SELECT title FROM meeting_annotations WHERE opus_name='kept.opus'`).Scan(&title); err != nil || title != "" {
+		t.Fatalf("meeting title after the upgrade: %q %v", title, err)
 	}
 	got, err := store.document(ctx, "kept.opus")
 	if err != nil || string(got.Annotations) != string(result.Annotations) {
