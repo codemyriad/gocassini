@@ -96,6 +96,19 @@ describe("the Topics tab", () => {
     expect(p.loadTopicLibrary.mock.calls.length).toBeGreaterThan(1);
   });
 
+  it("counts the characters left in the singular and says how far over the limit a definition is", async () => {
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "New topic" }).click();
+    await page.getByLabelText("Topic name").fill("Hiring");
+    const counter = page.getByTestId("definition-count");
+    await page.getByLabelText("Definition").fill("x".repeat(999));
+    await expect.element(counter).toHaveTextContent(/^1 character left$/);
+    await page.getByLabelText("Definition").fill("x".repeat(1003));
+    await expect.element(counter).toHaveTextContent(/^3 characters over the limit$/);
+    await expect.element(page.getByRole("button", { name: "Create topic" })).toBeDisabled();
+  });
+
   it("lets a reviewer edit a starter before adding it", async () => {
     open();
     await page.getByRole("tab", { name: "Topics" }).click();

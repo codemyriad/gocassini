@@ -5,7 +5,7 @@
   import { createEventDispatcher, onMount } from "svelte";
 
   import { colorFor, styleName, type TagColorId } from "../../viewer/tagPalette";
-  import { DEFINITION_LIMIT, roomWarning, STARTER_EDIT_WARNING, starterNote, TOPIC_NOTICE, topicRefusal, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { definitionRoom, roomWarning, STARTER_EDIT_WARNING, starterNote, TOPIC_NOTICE, topicRefusal, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import type { DataProvider } from "../../viewer/dataProvider";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import ColorSwatchPicker from "../tags/ColorSwatchPicker.svelte";
@@ -55,8 +55,8 @@
 
   onMount(() => input?.focus());
 
-  $: remaining = DEFINITION_LIMIT - [...definition.trim()].length;
-  $: valid = label.trim() !== "" && definition.trim() !== "" && remaining >= 0;
+  $: room = definitionRoom(definition);
+  $: valid = label.trim() !== "" && definition.trim() !== "" && room.left >= 0;
   // A new topic whose name is an existing tag's adopts that tag.
   $: matched = !topic && !fromTag ? tags.find((t) => t.label.trim().toLowerCase() === label.trim().toLowerCase()) ?? null : null;
   let matchedRooms: TopicTagRooms | null = null;
@@ -126,7 +126,7 @@
     <textarea bind:value={definition} rows="4" class="textarea textarea-sm w-full text-[13.5px]" aria-label="Definition"
       placeholder="For example: Preparing a software release, testing it on staging, and deciding when to publish it."
       on:input={() => (error = null)}></textarea>
-    <span class="justify-self-end tabular-nums" class:text-error={remaining < 0} aria-live="polite">{remaining} characters left</span>
+    <span class="justify-self-end tabular-nums" class:text-error={room.left < 0} aria-live="polite" data-testid="definition-count">{room.text}</span>
   </label>
   {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{STARTER_EDIT_WARNING}</p>{/if}
   <TopicMatchExamples {provider} {definition} tagId={topic?.tagId} />

@@ -69,7 +69,7 @@ describe("Needs review", () => {
       { ...item("m2", "Planning"), rule: "starter-passage", supportWords: 6, passages: 1 },
     ];
     show();
-    await expect.element(page.getByText("14 Oct · Team · 90 words on it")).toBeVisible();
+    await expect.element(page.getByText("14 Oct · Team · 90 words about this topic")).toBeVisible();
     await expect.element(page.getByText("14 Oct · Team · 3 matching passages")).toBeVisible();
     await expect.element(page.getByText("14 Oct · Team · one matching passage")).toBeVisible();
   });

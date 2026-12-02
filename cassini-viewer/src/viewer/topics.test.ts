@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { meetingNote, newRequestId, previewFailure, roomWarning, sharedTerms, termsNotice, topicRefusal, UNVALIDATED_NOTE, usageLine, type Topic } from "./topics";
+import { coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, roomWarning, sharedTerms, termsNotice, topicRefusal, UNVALIDATED_NOTE, usageLine, type Topic } from "./topics";
 
 const topic = (meetings: number, pending: number) => ({ usage: { meetings, pending } }) as Topic;
 
@@ -59,6 +59,23 @@ describe("topic helpers", () => {
   it("keeps checked for the worker and validated for the language", () => {
     expect(meetingNote({ enabled: true, state: "not-checked" })).toBe("Topic suggestions: this meeting has not been checked yet.");
     expect(UNVALIDATED_NOTE).toBe("Suggestions have not been validated for this meeting's language.");
+  });
+
+  it("counts the definition's characters with the right plural, and says how far over it is", () => {
+    expect(definitionRoom("x".repeat(990))).toEqual({ left: 10, text: "10 characters left" });
+    expect(definitionRoom("x".repeat(999))).toEqual({ left: 1, text: "1 character left" });
+    expect(definitionRoom("x".repeat(1003))).toEqual({ left: -3, text: "3 characters over the limit" });
+    expect(definitionRoom("x".repeat(1001)).text).toBe("1 character over the limit");
+    expect(definitionRoom(`  ${"x".repeat(1000)}  `).left).toBe(0);
+  });
+
+  it("gives every number in the coverage and review lines a noun", () => {
+    const coverage = { visible: 9, checked: 5, waiting: 0, notChecked: 0, unavailable: {}, blocked: 0, unvalidatedLanguage: 0, unknownLanguage: 3 };
+    expect(coverageLine(coverage)).toBe("Checked 5 of the 9 meetings you can see · 3 in an unknown language.");
+    expect(coverageLine({ ...coverage, unknownLanguage: 0, unvalidatedLanguage: 1 })).toBe("Checked 5 of the 9 meetings you can see · 1 in a language not yet validated.");
+    expect(coverageLine({ ...coverage, unknownLanguage: 0, unvalidatedLanguage: 2 })).toContain("2 in languages not yet validated");
+    expect(queueWhy({ rule: "supporting-words", supportWords: 90 })).toBe("90 words about this topic");
+    expect(queueWhy({ rule: "supporting-words", supportWords: 1 })).toBe("1 word about this topic");
   });
 
   it("makes request ids the operator accepts", () => {

@@ -93,6 +93,14 @@ export interface TopicMatchPreview {
 
 export const DEFINITION_LIMIT = 1000;
 
+// definitionRoom is how many characters a definition has left, negative when
+// it is too long, and the counter's words for it.
+export function definitionRoom(definition: string): { left: number; text: string } {
+  const left = DEFINITION_LIMIT - [...definition.trim()].length;
+  const n = Math.abs(left);
+  return { left, text: `${n} ${n === 1 ? "character" : "characters"} ${left < 0 ? "over the limit" : "left"}` };
+}
+
 // The one line that says the feature is a preview, wherever it is marked.
 export const TOPICS_PREVIEW_NOTE = "Topic suggestions are a preview. They can be wrong or miss topics, and have been tested on English meetings only.";
 
@@ -300,8 +308,8 @@ export function coverageLine(c: TopicCoverage): string {
   }
   if (c.blocked) parts.push(`${c.blocked} failed`);
   if (c.notChecked) parts.push(`${c.notChecked} not checked yet`);
-  if (c.unvalidatedLanguage) parts.push(`${c.unvalidatedLanguage} in languages not yet validated`);
-  if (c.unknownLanguage) parts.push(`${c.unknownLanguage} language unknown`);
+  if (c.unvalidatedLanguage) parts.push(`${c.unvalidatedLanguage} in ${c.unvalidatedLanguage === 1 ? "a language" : "languages"} not yet validated`);
+  if (c.unknownLanguage) parts.push(`${c.unknownLanguage} in an unknown language`);
   return parts.join(" · ") + ".";
 }
 
@@ -326,7 +334,7 @@ export interface TopicQueueItem {
 export function queueWhy(item: Pick<TopicQueueItem, "rule" | "supportWords" | "passages">): string {
   if (item.rule === "short-strong") return "one short, focused discussion";
   if (item.rule === "starter-passage") return (item.passages ?? 1) > 1 ? `${item.passages} matching passages` : "one matching passage";
-  return `${item.supportWords} words on it`;
+  return `${item.supportWords} ${item.supportWords === 1 ? "word" : "words"} about this topic`;
 }
 
 export interface TopicQueueGroup {

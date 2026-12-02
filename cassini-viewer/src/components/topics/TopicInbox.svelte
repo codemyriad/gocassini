@@ -9,7 +9,7 @@
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { buildViewerHash } from "../../viewer/hashRouting";
-  import { DEFINITION_LIMIT, STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, starterNote, termsNotice, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
+  import { definitionRoom, STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, starterNote, termsNotice, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
 
@@ -192,6 +192,9 @@
       {#if edit.topic.starter && edit.definition.trim() !== edit.topic.definition}
         <p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{STARTER_EDIT_WARNING}</p>
       {/if}
+      {#if definitionRoom(edit.definition).left < 0}
+        <p class="justify-self-end text-xs tabular-nums text-error" role="status">{definitionRoom(edit.definition).text}</p>
+      {/if}
       <TopicMatchExamples {provider} definition={edit.definition} tagId={edit.topic.tagId} />
       {#if edit.confirm}
         <p class="text-xs" role="status">{termsNotice(addedTerms(edit), edit.proposal.room)}</p>
@@ -204,7 +207,7 @@
       {/if}
       <div class="flex justify-end gap-2">
         <button type="button" class="btn btn-ghost btn-xs" on:click={() => (sharpening = null)}>Not now</button>
-        <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !edit.definition.trim() || edit.definition.trim() === edit.topic.definition} on:click={sharpen}>{edit.confirm ? "Save definition anyway" : "Save definition"}</button>
+        <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !edit.definition.trim() || edit.definition.trim() === edit.topic.definition || definitionRoom(edit.definition).left < 0} on:click={sharpen}>{edit.confirm ? "Save definition anyway" : "Save definition"}</button>
       </div>
     </div>
   {/if}
@@ -251,6 +254,9 @@
             <input class="input input-sm" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "" })} />
             <textarea class="textarea textarea-sm" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
               on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
+            {#if definitionRoom(draft.definition).left < 0}
+              <p class="justify-self-end text-xs tabular-nums text-error" role="status">{definitionRoom(draft.definition).text}</p>
+            {/if}
             <TopicMatchExamples {provider} definition={draft.definition} />
             <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
             {#if draft.confirm}
@@ -259,7 +265,7 @@
             {#if draft.error}<p class="text-xs text-error" role="alert">{draft.error}</p>{/if}
             <div class="flex justify-end gap-2">
               <button type="button" class="btn btn-ghost btn-xs" on:click={() => (creating = null)}>Cancel</button>
-              <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !draft.label.trim() || !draft.definition.trim() || [...draft.definition].length > DEFINITION_LIMIT}
+              <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !draft.label.trim() || !draft.definition.trim() || definitionRoom(draft.definition).left < 0}
                 on:click={() => create(proposal)}>{draft.confirm ? "Create topic anyway" : "Create topic"}</button>
             </div>
           </div>

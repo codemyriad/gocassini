@@ -137,6 +137,15 @@ describe("Proposed topics", () => {
     await expect.element(page.getByText("Proposed as:", { exact: false }).first()).toHaveTextContent("parking / garage");
   });
 
+  it("says why Create topic is off when the definition is too long", async () => {
+    show();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Parking");
+    await page.getByRole("textbox", { name: "Definition" }).fill("x".repeat(1002));
+    await expect.element(page.getByText("2 characters over the limit")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Create topic" }).first()).toBeDisabled();
+  });
+
   it("says when rooms are looked at while nothing is proposed", async () => {
     proposals = [];
     show();
