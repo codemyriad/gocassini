@@ -63,6 +63,11 @@
   let allRooms = false;
   let error = "";
   let busy = false;
+  // Counts the openings and restarts of the list. A decision or an Undo
+  // answered after the list was closed or started afresh landed on the
+  // server all the same, but leaves alone the list, `busy` and the status
+  // line, which belong to the newer list.
+  let generation = 0;
   // Selected meeting ids per topic.
   let selected: Record<string, Set<string>> = {};
   // What the last decision or undo did, and what Undo would take back.
@@ -81,15 +86,21 @@
 
   // Opening, or another room, starts afresh: nothing selected out of sight.
   $: if (open) reset(room);
-  else {
-    queue = null;
-    allRooms = false;
-  }
+  else forget();
   function reset(_room: string) {
     allRooms = false;
     restart();
   }
+  // A closed sheet keeps no list and nothing is busy in it.
+  function forget() {
+    generation++;
+    busy = false;
+    queue = null;
+    allRooms = false;
+  }
   function restart() {
+    generation++;
+    busy = false;
     selected = {};
     report = null;
     queue = null;
@@ -162,12 +173,18 @@
     const key = JSON.stringify([group.tagId, decision, ids]);
     const requestId = requestIds.get(key) ?? newRequestId();
     requestIds.set(key, requestId);
+    const asked = generation;
     busy = true;
     try {
       const { results } = await provider.decideSuggestionBatch({ requestId, tagId: group.tagId, meetingIds: ids, decision });
       requestIds.delete(key);
       const current = queue?.groups.find((g) => g.tagId === group.tagId);
-      if (!queue || !current) return;
+      if (asked !== generation || !queue || !current) {
+        // The list this was asked from is gone, but what was decided is
+        // still news for the rail and the meeting list.
+        if (results.some((result) => result.status === "confirmed" || result.status === "rejected")) dispatch("changed");
+        return;
+      }
       const answers = new Map(results.map((result) => [result.meetingId, result]));
       // Decided now; decided by someone else meanwhile; no longer the
       // caller's to read; blocked by old tags; failed for now.
@@ -234,10 +251,11 @@
       // Rows of later pages take the place of a list decided to its end.
       if (!queue.groups.some((g) => g.items.length > 0) && queue.next) void load(queue.next);
     } catch {
+      if (asked !== generation) return;
       report = { text: "That did not work. Try again.", label: group.label, undo: [] };
       await restoreFocus(held);
     } finally {
-      busy = false;
+      if (asked === generation) busy = false;
     }
   }
 
@@ -254,6 +272,7 @@
   async function undo() {
     if (!report?.undo.length || !provider.decideSuggestion || !queue || busy) return;
     const { undo: rows, label } = report;
+    const asked = generation;
     busy = true;
     const restored: Decided[] = [];
     const changed: Decided[] = [];
@@ -272,7 +291,17 @@
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(UNDO_PARALLEL, rows.length) }, worker));
+    try {
+      await Promise.all(Array.from({ length: Math.min(UNDO_PARALLEL, rows.length) }, worker));
+    } finally {
+      if (asked === generation) busy = false;
+    }
+    // Closed or started afresh meanwhile: the list loaded since already
+    // holds what was put back; only the news is passed on.
+    if (asked !== generation || !queue) {
+      if (restored.length) dispatch("changed");
+      return;
+    }
 
     const groups = [...queue.groups];
     let back = 0;
@@ -291,7 +320,6 @@
     if (changed.length) parts.push(`${named(items(changed))} changed again meanwhile and could not be undone.`);
     if (failed.length) parts.push(`${named(items(failed))} could not be undone. Try again.`);
     report = { text: parts.join(" "), label, undo: failed };
-    busy = false;
     if (restored.length) dispatch("changed");
     await tick();
     const row = restored[0] && reviewRows(restored[0].tagId).find((r) => r.dataset.meeting === restored[0].item.meetingId);

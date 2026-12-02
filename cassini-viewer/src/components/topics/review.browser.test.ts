@@ -324,6 +324,49 @@ describe("a decision in Needs review", () => {
     expect(ids[2]).not.toBe(ids[0]);
   });
 
+  it("passes on a decision answered after the sheet was closed, and leaves the reopened sheet usable", async () => {
+    const { state, events } = showQueue(["a1", "b1", "b2"]);
+    await shownRows(3);
+    let answer!: () => void;
+    state.hold = new Promise((resolve) => (answer = resolve));
+    await page.getByRole("button", { name: "Confirm Beta on Meeting b1" }).click();
+    await expect.poll(() => state.batches.length).toBe(1);
+    props.open = false;
+    answer();
+    state.hold = null;
+    // The decision landed: the rail and the meeting list hear of it.
+    await expect.poll(() => events.changed).toBe(1);
+    props.open = true;
+    await expect.poll(rowIds).toEqual(["a1", "b2"]);
+    await expect.element(page.getByRole("button", { name: "Confirm Beta on Meeting b2" })).toBeEnabled();
+    expect(host.querySelector('[data-testid="review-status"]')?.textContent?.trim() ?? "").toBe("");
+  });
+
+  it("passes on an Undo answered after the sheet was closed, and leaves the reopened sheet usable", async () => {
+    const { state, events } = showQueue(["a1", "b1", "b2", "b3"]);
+    await shownRows(4);
+    const group = page.getByRole("group", { name: "Suggested: Beta" });
+    await group.getByRole("checkbox", { name: "Select all shown meetings" }).click();
+    await group.getByRole("button", { name: "Confirm selected (3)" }).click();
+    await expect.poll(rowIds).toEqual(["a1"]);
+    expect(events.changed).toBe(1);
+    let answer!: () => void;
+    state.hold = new Promise((resolve) => (answer = resolve));
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => state.undos.length).toBe(3);
+    props.open = false;
+    answer();
+    state.hold = null;
+    await expect.poll(() => state.pendingCount()).toBe(4);
+    props.open = true;
+    await expect.poll(rowIds).toEqual(["a1", "b1", "b2", "b3"]);
+    await page.getByRole("button", { name: "Confirm Alpha on Meeting a1" }).click();
+    await expect.poll(rowIds).toEqual(["b1", "b2", "b3"]);
+    await expect.element(page.getByRole("status")).toHaveTextContent("Confirmed “Alpha” on “Meeting a1”.");
+    // The confirmation, the undo answered while closed, and the one after.
+    expect(events.changed).toBe(3);
+  });
+
   it("brings the next page when every row shown is decided", async () => {
     showQueue(["a1", "b1", "b2"], { pageSize: 1 });
     await shownRows(1);

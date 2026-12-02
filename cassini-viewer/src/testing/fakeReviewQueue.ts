@@ -44,6 +44,9 @@ export function fakeReviewQueue(options: { meetings: MeetingCatalogEntry[]; topi
     failNextBatch: false,
     // Set to make undo fail for these meetings.
     refuseUndo: new Set<string>(),
+    // While set, decisions and undos are taken but answered only once it
+    // resolves: a test can act while they are on their way.
+    hold: null as Promise<void> | null,
     queries: [] as TopicQueueQuery[],
     batches: [] as FakeBatch[],
     undos: [] as { meetingId: string; tagId: string }[],
@@ -98,6 +101,7 @@ export function fakeReviewQueue(options: { meetings: MeetingCatalogEntry[]; topi
       decided.set(key(request.tagId, meetingId), row);
       return { meetingId, status: request.decision === "confirm" ? "confirmed" : "rejected" };
     });
+    await state.hold;
     return { results };
   }
 
@@ -108,6 +112,7 @@ export function fakeReviewQueue(options: { meetings: MeetingCatalogEntry[]; topi
     if (state.refuseUndo.has(entry.id) || !row) throw new AnnotationError(409, "not-decided");
     decided.delete(key(tagId, entry.id));
     pending.set(key(tagId, entry.id), row);
+    await state.hold;
     return {};
   }
 
