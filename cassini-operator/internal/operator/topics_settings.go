@@ -2,9 +2,7 @@ package operator
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -158,28 +156,12 @@ func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 	return st
 }
 
-func readTopicJSON(w http.ResponseWriter, r *http.Request, into any) bool {
-	raw, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
-	if err != nil {
-		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("read request body: %v", err))
-		return false
-	}
-	if len(strings.TrimSpace(string(raw))) == 0 {
-		raw = []byte("{}")
-	}
-	if err := json.Unmarshal(raw, into); err != nil {
-		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("invalid request JSON: %v", err))
-		return false
-	}
-	return true
-}
-
 func (rt *Runtime) putTopicSettings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Enabled *bool `json:"enabled"`
 		Threads *int  `json:"threads"`
 	}
-	if !readTopicJSON(w, r, &in) {
+	if !readTopicRequest(w, r, &in) {
 		return
 	}
 	s := rt.topics
@@ -267,7 +249,7 @@ func (rt *Runtime) postTopicBackfill(w http.ResponseWriter, r *http.Request) {
 		Since string `json:"since"`
 		Limit int    `json:"limit"`
 	}
-	if !readTopicJSON(w, r, &in) {
+	if !readTopicRequest(w, r, &in) {
 		return
 	}
 	if in.Limit < 0 {
@@ -306,7 +288,7 @@ func (rt *Runtime) postTopicRetry(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Meetings []string `json:"meetings"`
 	}
-	if !readTopicJSON(w, r, &in) {
+	if !readTopicRequest(w, r, &in) {
 		return
 	}
 	s := rt.topics
