@@ -245,6 +245,27 @@ describe("suggested topics on the meeting page", () => {
     expect(provider.loadMeetingSuggestions).toHaveBeenCalledTimes(2);
   });
 
+  it("reads the suggestions again when the marks change while a read is on its way", async () => {
+    view = suggestionsView({ confirmable: false, blockedReason: "marks-unresolved" });
+    const { provider } = show({ marksRevision: 1 });
+    await expect.element(chip()).toBeVisible();
+    // A read asked before the old marks were sorted out answers what it saw then.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const before = view;
+    provider.loadMeetingSuggestions.mockImplementationOnce(async () => { await held; return before; });
+    props.marksRevision = 2;
+    await vi.waitFor(() => expect(provider.loadMeetingSuggestions).toHaveBeenCalledTimes(2));
+    view = suggestionsView();
+    props.marksRevision = 3;
+    release();
+    await vi.waitFor(() => expect(provider.loadMeetingSuggestions).toHaveBeenCalledTimes(3));
+    await chip().click();
+    await expect.element(page.getByRole("button", { name: "Confirm" })).toBeEnabled();
+    await pause(50);
+    expect(provider.loadMeetingSuggestions).toHaveBeenCalledTimes(3);
+  });
+
   it("reads the suggestions once after a confirm that changes the meeting's marks", async () => {
     const { provider } = show();
     props.marksRevision = 1;

@@ -57,21 +57,27 @@
 
   $: if (entry.id !== loadedFor) switchTo(entry);
   // Reload when the meeting's marks change under us. A revision that comes
-  // with another meeting is no change: the load for that meeting covers it,
-  // as a read of this meeting still on its way does (the revision that the
-  // meeting's marks first arrive with, while its suggestions load). Nor is
-  // one a decision of ours made, while that decision's own reload is to come.
+  // with another meeting is no change: the load for that meeting covers it.
+  // Nor is one a decision of ours made, while that decision's own reload is
+  // to come. The revision the meeting's marks first arrive with, while its
+  // suggestions load, is covered by that read. A later change during a read
+  // is not: the read was asked before it, so one more read follows it.
   let seenRevision = marksRevision;
   let revisionOf = entry.id;
   let reloadDue = false;
   // The meeting a read is on its way for, or "".
   let loadingFor = "";
+  // The marks changed while that read was on its way.
+  let changedDuringLoad = false;
   $: noteRevision(entry.id, marksRevision);
   function noteRevision(id: string, revision: number | null) {
+    const first = seenRevision === null;
     const changed = id === revisionOf && revision !== null && revision !== seenRevision;
     seenRevision = revision;
     revisionOf = id;
-    if (changed && !busy && !reloadDue && loadingFor !== id) void load(entry);
+    if (!changed || busy || reloadDue) return;
+    if (loadingFor !== id) void load(entry);
+    else if (!first) changedDuringLoad = true;
   }
 
   // Another meeting: nothing of the last one may act on this one.
@@ -93,6 +99,7 @@
     loadedFor = meeting.id;
     const turn = ++loads;
     loadingFor = meeting.id;
+    changedDuringLoad = false;
     open = null;
     try {
       const next = (await provider.loadMeetingSuggestions?.(meeting)) ?? null;
@@ -107,7 +114,10 @@
       // read that fails shows nothing, as a server without topics does.
       if (turn === loads) stale = view !== null;
     } finally {
-      if (turn === loads) loadingFor = "";
+      if (turn === loads) {
+        loadingFor = "";
+        if (changedDuringLoad && meeting.id === entry.id) void load(meeting);
+      }
     }
   }
 
