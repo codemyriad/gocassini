@@ -159,3 +159,37 @@ func TestQueueRoomKeysMatchTheViewers(t *testing.T) {
 		}
 	}
 }
+
+// The catalog's date label has no time zone, so a queue item also carries
+// the meeting's start as an instant, as the passage preview and proposal
+// evidence do.
+func TestReviewQueueItemsCarryTheMeetingStart(t *testing.T) {
+	_, _, topics := topicLibraryService(t, "MEETING1.opus", "MEETING2.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING2.opus")
+	const start = "2026-11-30T23:30:00Z"
+	entries := []catalogHydration{
+		{id: "MEETING1", opusName: "MEETING1.opus", title: "Weekly sync", dateLabel: "2026-11-30 23:30", recordedAtUTC: start},
+		{id: "MEETING2", opusName: "MEETING2.opus", title: "Undated", dateLabel: "2026-11-29"},
+	}
+	q, err := topics.reviewQueue(context.Background(), entries, "", "", nil, topicQueuePageMax, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(q.Groups) != 1 || len(q.Groups[0].Items) != 2 {
+		t.Fatalf("queue %+v", q)
+	}
+	for _, item := range q.Groups[0].Items {
+		want := ""
+		if item.MeetingID == "MEETING1" {
+			want = start
+		}
+		if item.RecordedAtUTC != want {
+			t.Fatalf("item %+v, want recordedAtUtc %q", item, want)
+		}
+	}
+	raw, _ := json.Marshal(q)
+	if strings.Count(string(raw), `"recordedAtUtc"`) != 1 {
+		t.Fatalf("an undated meeting should omit recordedAtUtc: %s", raw)
+	}
+}

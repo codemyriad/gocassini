@@ -955,12 +955,16 @@ const (
 )
 
 type topicQueueItem struct {
-	MeetingID    string `json:"meetingId"`
-	Title        string `json:"title"`
-	Date         string `json:"date"`
-	Room         string `json:"room,omitempty"`
-	Rule         string `json:"rule"`
-	SupportWords int    `json:"supportWords"`
+	MeetingID string `json:"meetingId"`
+	Title     string `json:"title"`
+	Date      string `json:"date"`
+	// RecordedAtUTC is the meeting's start as an RFC 3339 instant, so the
+	// viewer can name its day in the reader's own zone; omitted when the
+	// catalog has none.
+	RecordedAtUTC string `json:"recordedAtUtc,omitempty"`
+	Room          string `json:"room,omitempty"`
+	Rule          string `json:"rule"`
+	SupportWords  int    `json:"supportWords"`
 	// Passages is how many passages the suggestion rests on.
 	Passages     int    `json:"passages"`
 	Quote        string `json:"quote,omitempty"`
@@ -1102,6 +1106,7 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 		entry := byName[r.name]
 		item := r.item
 		item.MeetingID, item.Title, item.Date, item.Room = entry.id, entry.title, entry.dateLabel, entry.roomName
+		item.RecordedAtUTC = entry.recordedAtUTC
 		item.Quote, item.QuoteStartMS = t.queueQuote(ctx, search, r.name, r.group.TagID)
 		if last := len(out.Groups) - 1; last >= 0 && out.Groups[last].TagID == r.group.TagID {
 			out.Groups[last].Items = append(out.Groups[last].Items, item)
