@@ -1105,23 +1105,23 @@ func (s *topicsService) ensureTextVectors(ctx context.Context, v topicVersions) 
 	if err != nil {
 		return err
 	}
+	var kept, out []topicText
 	s.statsMu.Lock()
-	kept := missing[:0]
 	for _, t := range missing {
-		if !s.tooLong[tooLongKey(t, v)] {
+		if s.tooLong[tooLongKey(t, v)] {
+			out = append(out, t)
+		} else {
 			kept = append(kept, t)
 		}
 	}
-	if len(kept) == len(missing) {
-		// No active definition is still too long: edited or retired.
-		s.tooLongNotice = ""
-	}
-	missing = kept
 	s.statsMu.Unlock()
-	if len(missing) == 0 {
+	// The notice names only what is still kept out: a definition edited or
+	// retired since leaves it.
+	s.setTooLongNotice(ctx, out)
+	if len(kept) == 0 {
 		return nil
 	}
-	vectors, tooLong, err := s.embedTopicTexts(ctx, v, missing)
+	vectors, tooLong, err := s.embedTopicTexts(ctx, v, kept)
 	if err != nil {
 		return err
 	}
@@ -1132,7 +1132,8 @@ func (s *topicsService) ensureTextVectors(ctx context.Context, v topicVersions) 
 	}
 	s.logf("embedded %d definitions and controls", len(vectors))
 	if len(tooLong) > 0 {
-		s.skipTooLong(ctx, tooLong, v)
+		s.skipTooLong(tooLong, v)
+		s.recordError(errors.New(s.setTooLongNotice(ctx, append(out, tooLong...))))
 	}
 	return nil
 }
@@ -1206,19 +1207,25 @@ func tooLongKey(t topicText, v topicVersions) string {
 	return t.Kind + "\x00" + t.SHA + "\x00" + v.ModelRevision + "\x00" + v.RecipeVersion
 }
 
-// skipTooLong remembers definitions over the token cap and says which topics
-// they belong to: those topics are not suggested until their definition is
-// shortened.
-func (s *topicsService) skipTooLong(ctx context.Context, texts []topicText, v topicVersions) {
-	var labels []string
+// skipTooLong remembers definitions over the token cap: they are not sent
+// again until edited or the model changes.
+func (s *topicsService) skipTooLong(texts []topicText, v topicVersions) {
 	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
 	if s.tooLong == nil {
 		s.tooLong = map[string]bool{}
 	}
 	for _, t := range texts {
 		s.tooLong[tooLongKey(t, v)] = true
 	}
-	s.statsMu.Unlock()
+}
+
+// setTooLongNotice makes the too-long notice name the topics of texts, the
+// definitions kept out now, and returns it; "" when none is. Those topics
+// are not suggested until their definition is shortened. A last error that
+// showed the old notice shows the new one.
+func (s *topicsService) setTooLongNotice(ctx context.Context, texts []topicText) string {
+	var labels []string
 	for _, t := range texts {
 		rows, err := s.store.db.QueryContext(ctx, `SELECT label FROM topic_library WHERE definition_sha=? AND status='active' ORDER BY label`, t.SHA)
 		if err != nil {
@@ -1232,11 +1239,22 @@ func (s *topicsService) skipTooLong(ctx context.Context, texts []topicText, v to
 		}
 		rows.Close()
 	}
-	notice := fmt.Errorf("a definition is too long for the model, so these topics are not suggested until it is shortened: %s", strings.Join(labels, ", "))
+	notice := ""
+	if len(texts) > 0 {
+		slices.Sort(labels)
+		notice = "a definition is too long for the model, so these topics are not suggested until it is shortened: " + strings.Join(labels, ", ")
+	}
 	s.statsMu.Lock()
-	s.tooLongNotice = notice.Error()
-	s.statsMu.Unlock()
-	s.recordError(notice)
+	defer s.statsMu.Unlock()
+	if notice == s.tooLongNotice {
+		return notice
+	}
+	before := s.standingErrorLocked()
+	s.tooLongNotice = notice
+	if s.stats.LastError == before {
+		s.stats.LastError = s.standingErrorLocked()
+	}
+	return notice
 }
 
 // topicPassagesHeader is the first line of a `cassini topics embed` output.

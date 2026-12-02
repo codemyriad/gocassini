@@ -1278,6 +1278,46 @@ func TestTopicsAFinishedMeetingKeepsAFailingRescoreAsTheLastError(t *testing.T) 
 	}
 }
 
+// The too-long notice names the definitions that are too long now: one
+// shortened leaves the list while another stays.
+func TestTopicsATooLongNoticeNamesOnlyTheDefinitionsStillTooLong(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	ctx := context.Background()
+	for _, topic := range []struct{ id, label, definition string }{
+		{"tag_agendas", "Agendas", "TOOLONG agendas."},
+		{"tag_essays", "Essays", "TOOLONG essays."},
+	} {
+		if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,'active','manual',1,'a',1,'a',1)`,
+			topic.id, topic.label, strings.ToLower(topic.label), topic.definition, topicDefinitionSHA(topic.definition)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cli.write("too-long", "TOOLONG")
+	lastError := func() string {
+		s.statsMu.Lock()
+		defer s.statsMu.Unlock()
+		return s.stats.LastError
+	}
+	publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	if !s.runOnce(ctx) {
+		t.Fatal("nothing ran")
+	}
+	if got := lastError(); !strings.Contains(got, "Agendas, Essays") {
+		t.Fatalf("before the edit: %q", got)
+	}
+	short := "Short agendas."
+	if _, err := s.store.db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE tag_id='tag_agendas'`, short, topicDefinitionSHA(short)); err != nil {
+		t.Fatal(err)
+	}
+	publishTopicTestMeeting(t, s, "job-b", "transcript B", 1)
+	if !s.runOnce(ctx) {
+		t.Fatal("nothing ran")
+	}
+	if got := lastError(); !strings.Contains(got, "Essays") || strings.Contains(got, "Agendas") {
+		t.Fatalf("after shortening one definition: %q", got)
+	}
+}
+
 // A `cassini topics versions` that does not answer (a stalled model cache)
 // ends at the timeout instead of holding versionsMu for good.
 func TestTopicsVersionsCallIsBounded(t *testing.T) {
