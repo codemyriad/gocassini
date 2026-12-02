@@ -10261,13 +10261,13 @@ export type NamespaceViewerTranslation = {
 			 */
 			undone_many: RequiredParams<'count|num' | 'label'>
 			/**
-			 * U​n​d​o​n​e​:​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​“​{​t​i​t​l​e​}​”​.
+			 * U​n​d​o​n​e​:​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​n​o​t​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​“​{​t​i​t​l​e​}​”​ ​n​o​w​.
 			 * @param {unknown} label
 			 * @param {unknown} title
 			 */
 			undone_withdrawn_one: RequiredParams<'label' | 'title'>
 			/**
-			 * U​n​d​o​n​e​:​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.
+			 * U​n​d​o​n​e​:​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​n​o​t​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​n​o​w​.
 			 * @param {number} count
 			 * @param {unknown} label
 			 */
@@ -20707,11 +20707,11 @@ export type TranslationFunctions = {
 				 */
 				undone_many: (arg: { count: number, label: unknown }) => LocalizedString
 				/**
-				 * Undone: “{label}” is no longer suggested for “{title}”.
+				 * Undone: “{label}” is not suggested for “{title}” now.
 				 */
 				undone_withdrawn_one: (arg: { label: unknown, title: unknown }) => LocalizedString
 				/**
-				 * Undone: “{label}” is no longer suggested for {count|num} {{meeting|meetings}}.
+				 * Undone: “{label}” is not suggested for {count|num} {{meeting|meetings}} now.
 				 */
 				undone_withdrawn_many: (arg: { count: number, label: unknown }) => LocalizedString
 				/**

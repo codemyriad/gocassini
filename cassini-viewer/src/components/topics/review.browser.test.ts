@@ -306,7 +306,7 @@ describe("a decision in Needs review", () => {
     state.withdrawOnUndo.add("b2");
     await page.getByRole("button", { name: "Undo" }).click();
     await expect.poll(rowIds).toEqual(["a1", "b1", "b3"]);
-    await expect.element(page.getByRole("status")).toHaveTextContent("Undone: “Beta” is suggested again for 2 meetings. Undone: “Beta” is no longer suggested for “Meeting b2”.");
+    await expect.element(page.getByRole("status")).toHaveTextContent("Undone: “Beta” is suggested again for 2 meetings. Undone: “Beta” is not suggested for “Meeting b2” now.");
     expect(page.getByRole("button", { name: "Undo" }).elements()).toHaveLength(0);
     expect(events.changed).toBe(2);
     expect(state.pendingCount()).toBe(3);

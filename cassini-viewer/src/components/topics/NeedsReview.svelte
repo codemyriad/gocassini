@@ -287,7 +287,8 @@
     const asked = generation;
     busy = true;
     const restored: Decided[] = [];
-    // Undone, and the topic is no longer suggested for the meeting.
+    // Undone, and the topic is not suggested for the meeting now; a check the
+    // operator queued may still suggest it again later.
     const withdrawn: Decided[] = [];
     // Undone, but the meeting could not be read again.
     const unread: Decided[] = [];
