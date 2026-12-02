@@ -142,7 +142,7 @@ type topicSpan struct {
 }
 
 const (
-	topicReasonWords  = "at least 80 supporting words"
+	topicReasonWords  = "enough supporting words"
 	topicReasonStrong = "short strong discussion"
 )
 
