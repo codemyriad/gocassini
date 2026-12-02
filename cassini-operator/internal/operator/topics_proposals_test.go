@@ -451,6 +451,27 @@ func TestProposalDecisionsRoundTrip(t *testing.T) {
 	}
 }
 
+// A proposal decision without separate hashes as it did before approvals
+// could ask for a separate topic, so a retry of a request stored then replays
+// its answer and is not taken for another request.
+func TestAProposalDecisionKeepsItsRequestHash(t *testing.T) {
+	const stored = "4dff3116a1df82bc7e20ebf0732d03eca0b9173858a047245ab395892767cf23"
+	if got := topicRequestHash("proposal", "tp_a", proposalAction{RequestID: "d1", Action: "dismiss"}); got != stored {
+		t.Fatalf("the hash of a dismissal is %s, not the stored %s", got, stored)
+	}
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	db := topics.store.db
+	seedOpenProposal(t, db, "tp_a", "MEETING1.opus")
+	body := `{"requestId":"d1","action":"dismiss"}`
+	if rec := reviewCall(h, http.MethodPost, "proposals/tp_a", "alice", body); rec.Code != http.StatusOK {
+		t.Fatalf("dismiss: %d %s", rec.Code, rec.Body)
+	}
+	mustExec(t, db, `UPDATE topic_receipt SET request_hash=? WHERE caller='alice' AND request_id='d1'`, stored)
+	if rec := reviewCall(h, http.MethodPost, "proposals/tp_a", "alice", body); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"replayed":true`) {
+		t.Fatalf("a retry of a stored dismissal: %d %s", rec.Code, rec.Body)
+	}
+}
+
 // A card named after a retired topic can make a separate topic beside it, as
 // the topic editor can.
 func TestApprovingWithARetiredTopicsNameCanMakeASeparateTopic(t *testing.T) {

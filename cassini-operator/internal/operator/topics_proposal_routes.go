@@ -327,8 +327,10 @@ type proposalAction struct {
 	// multiple distinct terms with the draft name or hints.
 	ConfirmTerms bool `json:"confirmTerms"`
 	// Separate: a retired topic owns the label, and the person chose a new
-	// topic beside it (as a create's separate).
-	Separate bool `json:"separate"`
+	// topic beside it (as a create's separate). The request hash is of this
+	// struct's JSON: omitempty keeps the hash of a request without separate
+	// what it was before the field existed, so its receipt still replays.
+	Separate bool `json:"separate,omitempty"`
 }
 
 func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Request, caller, id string) {
