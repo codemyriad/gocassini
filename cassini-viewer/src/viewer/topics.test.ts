@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { passageDay, coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, roomWarning, sharedTerms, termsNotice, topicRefusal, UNVALIDATED_NOTE, usageLine, type Topic } from "./topics";
+import { passageDay, coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, roomWarning, sharedTerms, termsNotice, topicRefusal, UNVALIDATED_NOTE, usageLine, whyLine, type Topic, type TopicSuggestion } from "./topics";
 
 const topic = (meetings: number, pending: number) => ({ usage: { meetings, pending } }) as Topic;
 
@@ -85,6 +85,16 @@ describe("topic helpers", () => {
     expect(coverageLine({ ...coverage, unknownLanguage: 0, unvalidatedLanguage: 2 })).toContain("2 in languages not yet validated");
     expect(queueWhy({ rule: "supporting-words", supportWords: 90 })).toBe("90 words about this topic");
     expect(queueWhy({ rule: "supporting-words", supportWords: 1 })).toBe("1 word about this topic");
+  });
+
+  it("counts every passage the popover lists in the why line", () => {
+    const suggestion = (evidence: { startMs: number; endMs: number; counted: boolean }[]) =>
+      ({ rule: "supporting-words", supportWords: 200, evidence: evidence.map((e) => ({ ...e, wordCount: 40 })) }) as TopicSuggestion;
+    const long = { startMs: 0, endMs: 90_000, counted: true };
+    const brief = { startMs: 100_000, endMs: 105_000, counted: false };
+    expect(whyLine(suggestion([long, { ...long, startMs: 200_000, endMs: 290_000 }]))).toBe("Discussed for about 3 minutes across 2 passages");
+    expect(whyLine(suggestion([long, { ...long, startMs: 200_000, endMs: 290_000 }, brief]))).toBe("Discussed for about 3 minutes across 2 passages, and mentioned briefly in 1 more passage");
+    expect(whyLine(suggestion([long, brief, { ...brief, startMs: 300_000 }]))).toBe("Discussed for about 2 minutes, and mentioned briefly in 2 more passages");
   });
 
   it("writes a quoted meeting's day as the meeting list does", () => {

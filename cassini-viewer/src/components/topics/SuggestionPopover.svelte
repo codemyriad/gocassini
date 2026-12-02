@@ -108,6 +108,8 @@
           <div class="grid gap-0.5">
             <button type="button" class="link justify-self-start tabular-nums" aria-label={`Show transcript at ${formatClockTime(passage.startMs)}`}
               on:click={() => dispatch("seek", passage.startMs)}>{formatClockTime(passage.startMs)}</button>
+            <!-- The why line's "mentioned briefly": a passage the rule did not count. -->
+            {#if suggestion.rule === "supporting-words" && !passage.counted}<span class="text-base-content/60">Brief mention</span>{/if}
             {#if text}<q class="text-base-content/75">{text}</q>{/if}
           </div>
         </li>

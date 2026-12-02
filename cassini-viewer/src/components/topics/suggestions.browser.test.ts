@@ -91,8 +91,24 @@ describe("suggested topics on the meeting page", () => {
     await expect.element(dialog.getByText("Suggestions have not been validated for this meeting's language.")).toBeVisible();
     expect(events.evidence.at(-1)).toEqual([{ startMs: 32000, endMs: 48000 }, { startMs: 49000, endMs: 67000 }]);
     expect(dialog.getByText(COVERAGE_LIMITS).query()).toBeNull();
+    // Both passages counted: none is marked as a brief mention.
+    expect(dialog.getByText("Brief mention").query()).toBeNull();
     await dialog.getByRole("button", { name: "Show transcript at 0:32" }).click();
     expect(seek).toHaveBeenCalledWith(32000);
+  });
+
+  it("marks the passages the why line calls brief mentions", async () => {
+    view.suggestions![0].evidence = [
+      { startMs: 32000, endMs: 148000, wordCount: 300, counted: true },
+      { startMs: 200000, endMs: 204000, wordCount: 9, counted: false },
+    ];
+    show();
+    await page.getByRole("button", { name: "Suggested topic Release planning" }).click();
+    const dialog = page.getByRole("dialog", { name: "Suggested topic: Release planning" });
+    await expect.element(dialog.getByText("Discussed for about 2 minutes, and mentioned briefly in 1 more passage")).toBeVisible();
+    const marks = dialog.getByText("Brief mention").all();
+    expect(marks).toHaveLength(1);
+    expect(marks[0].element().closest("li")?.textContent).toContain("3:20");
   });
 
   it("keeps actions inside a short meeting pane and tags eight chosen passages after a transcript jump", async () => {

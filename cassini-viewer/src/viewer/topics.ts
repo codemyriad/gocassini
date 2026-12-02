@@ -307,7 +307,11 @@ export function whyLine(s: TopicSuggestion): string {
   const ms = counted.reduce((sum, e) => sum + Math.max(0, e.endMs - e.startMs), 0);
   const minutes = Math.max(1, Math.round(ms / 60000));
   const passages = counted.length;
-  return `Discussed for about ${minutes === 1 ? "a minute" : `${minutes} minutes`}${passages > 1 ? ` across ${passages} passages` : ""}`;
+  // The popover lists every passage; the brief ones the rule did not count
+  // are named here, so the count matches the list.
+  const brief = s.evidence.length - passages;
+  const more = brief > 0 ? `, and mentioned briefly in ${brief} more ${brief === 1 ? "passage" : "passages"}` : "";
+  return `Discussed for about ${minutes === 1 ? "a minute" : `${minutes} minutes`}${passages > 1 ? ` across ${passages} passages` : ""}${more}`;
 }
 
 // meetingNote explains a meeting with no suggestions to review yet, or "".
