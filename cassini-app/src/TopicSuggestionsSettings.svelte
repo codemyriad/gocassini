@@ -94,7 +94,7 @@
 </script>
 
 {#if !hidden}
-<OptionalModelCard {client} {inventory} {model} title="Topic suggestions" headingId="topic-suggestions-heading" preview>
+<OptionalModelCard {client} {inventory} {model} title="Topic suggestions" headingId="topic-suggestions-heading" progressLabel="Topic suggestions download progress" preview>
   For Cassini to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.
   <div slot="after" class="topics-after">
     {#if status && !status.available}

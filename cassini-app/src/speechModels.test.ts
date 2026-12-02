@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { render } from "svelte/server";
+import { useLocale } from "cassini-viewer/i18n";
 
 import SpeechModelCellSource from "./SpeechModelCell.svelte?raw";
 import VoiceSeparationModel from "./VoiceSeparationModel.svelte";
@@ -144,5 +145,42 @@ describe("the topic suggestions model card", () => {
     expect(unsupported).toContain("Not available in this server's Cassini build");
     expect(unsupported).not.toContain("<button");
     expect(topicCard(embedder, [], false)).not.toContain("<button");
+  });
+});
+
+describe("the two optional model cards", () => {
+  afterEach(() => void useLocale(["en"]));
+
+  // The model row of each card, without the words around it.
+  const row = (html: string) => html.slice(html.indexOf('class="model-row'), html.indexOf("</div>", html.indexOf("model-action")));
+
+  it("say a model's state and buttons in the reader's language, both alike", () => {
+    useLocale(["it"]);
+    const own = { ...job("downloading"), model: embedder.id, revision: embedder.revision };
+    const cases: [SpeechModel, SpeechModelJob[], string[]][] = [
+      [{ ...embedder }, [], ["Non installato", ">Scarica<"]],
+      [{ ...embedder, installed: true }, [], ["Installato: serve un controllo di esecuzione", ">Controlla<"]],
+      [{ ...embedder, installed: true, ready: true }, [], ["Pronto"]],
+      [{ ...embedder, runtime_supported: false }, [], ["Non disponibile nella build di Cassini di questo server"]],
+      [{ ...embedder }, [{ ...own, state: "cancelled" }], ["Download annullato. Riprova per riprenderlo.", ">Riprova<"]],
+      [{ ...embedder }, [own], [">Annulla<"]],
+    ];
+    for (const [model, jobs, words] of cases) {
+      const topics = row(topicCard(model, jobs));
+      const voices = row(card({ model: { ...diarizer, installed: model.installed, ready: model.ready, runtime_supported: model.runtime_supported }, job: jobs[0] && { ...jobs[0], model: diarizer.id, revision: diarizer.revision }, downloadsAllowed: true }));
+      for (const word of words) {
+        expect(topics).toContain(word);
+        expect(voices).toContain(word);
+      }
+    }
+    expect(topicCard(embedder)).toContain("(facoltativo)");
+    expect(card({ model: diarizer })).toContain("Separazione delle voci");
+  });
+
+  it("show a failed download the same way", () => {
+    const failed = { ...job("failed"), error: "disk full" };
+    for (const html of [card({ model: diarizer, job: failed, downloadsAllowed: true }), topicCard(embedder, [{ ...failed, model: embedder.id, revision: embedder.revision }])]) {
+      expect(html).toMatch(/<p class="model-error[^"]*" role="status">disk full<\/p>/);
+    }
   });
 });
