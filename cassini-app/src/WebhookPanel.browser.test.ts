@@ -317,6 +317,9 @@ describe("webhook panel in the browser", () => {
     await expect.element(page.getByText("Receiver is not accepting messages")).toBeVisible();
     expect(document.body.textContent).not.toContain("retrying");
     expect(host.querySelector(".wh-fact.wh-bad")?.textContent).toContain("Gave up after 24 hours");
+    // A test the receiver accepts ends it for this page.
+    await page.getByRole("button", { name: "Send test event" }).click();
+    await expect.element(page.getByText("Delivering")).toBeVisible();
   });
 
   it("offers a fresh setup when the saved settings could not be loaded", async () => {

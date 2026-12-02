@@ -155,13 +155,13 @@ export function testRefusal(status: number, code: unknown): "not_configured" | "
 export type DeliveryStatus = "idle" | "delivering" | "failing";
 
 // failing: events wait on an error newer than the last delivery (or nothing
-// was ever delivered), or an event was given up on since the last delivery.
+// was ever delivered), or an event was given up on since the last delivery,
+// unless the receiver just accepted a test event (testAccepted).
 // idle: nothing in the last 7 days. delivering: everything else.
-export function deliveryStatus(delivery: WebhookDelivery): DeliveryStatus {
-  if (delivery.waiting > 0 && delivery.last_error !== "" && errorAfterDelivery(delivery)) {
-    return "failing";
-  }
-  if (delivery.last_failed_at !== "" && delivery.last_failed_at > delivery.last_delivered_at) {
+export function deliveryStatus(delivery: WebhookDelivery, testAccepted = false): DeliveryStatus {
+  const waitingOnError = delivery.waiting > 0 && delivery.last_error !== "" && errorAfterDelivery(delivery);
+  const gaveUpSince = delivery.last_failed_at !== "" && delivery.last_failed_at > delivery.last_delivered_at;
+  if ((waitingOnError || gaveUpSince) && !testAccepted) {
     return "failing";
   }
   if (delivery.delivered === 0 && delivery.waiting === 0 && delivery.failed === 0 && delivery.last_error === "") {

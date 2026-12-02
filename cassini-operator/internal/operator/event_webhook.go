@@ -754,7 +754,7 @@ UPDATE event_outbox SET attempts = ?, next_attempt_at = ?, last_error = ?, last_
 // the store's layout; empty or zero when there is nothing to report.
 type eventDeliverySummary struct {
 	LastDeliveredAt string `json:"last_delivered_at"`
-	// When an event was last given up on.
+	// When an event of a type ticked now was last given up on.
 	LastFailedAt string `json:"last_failed_at"`
 	Delivered    int    `json:"delivered"`
 	Waiting      int    `json:"waiting"`
@@ -772,9 +772,10 @@ func (s *Store) eventDeliverySummary(ctx context.Context, settings EventWebhookS
 	}
 	wanted, args := eventWanted(key, settings.Events)
 	if err := s.db.QueryRowContext(ctx, `
-SELECT COUNT(delivered_at), COUNT(failed_at), COALESCE(MAX(delivered_at), ''), COALESCE(MAX(failed_at), ''),
+SELECT COUNT(delivered_at), COUNT(failed_at), COALESCE(MAX(delivered_at), ''),
+  COALESCE(MAX(failed_at) FILTER (WHERE `+wanted+`), ''),
   COUNT(*) FILTER (WHERE `+eventWaiting+` AND `+wanted+`)
-FROM event_outbox WHERE receiver_id = ?`, append(slices.Clone(args), key)...).Scan(&out.Delivered, &out.Failed, &out.LastDeliveredAt, &out.LastFailedAt, &out.Waiting); err != nil {
+FROM event_outbox WHERE receiver_id = ?`, append(append(slices.Clone(args), args...), key)...).Scan(&out.Delivered, &out.Failed, &out.LastDeliveredAt, &out.LastFailedAt, &out.Waiting); err != nil {
 		return eventDeliverySummary{}, fmt.Errorf("read event outbox counts: %w", err)
 	}
 	err := s.db.QueryRowContext(ctx, `
