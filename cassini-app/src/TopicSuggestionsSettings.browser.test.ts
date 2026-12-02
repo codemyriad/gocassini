@@ -236,14 +236,53 @@ describe("topic suggestions in Settings", () => {
     ]);
     await unmount(app!);
 
-    // A wait's message keeps its own "; ".
+    // A wait that is over keeps its own "; " out of the split, and says
+    // what did not answer in words, not by the operator's name for it.
     current = status({
       ready: true, enabled: true,
       worker: { lastError: "archive-unavailable: 503 Service Unavailable; no meeting is read until this is over, and no attempt is used" },
     });
     mountCard(true);
     await expect.element(page.getByTestId("topic-problems")).toHaveTextContent("A problem while checking meetings:");
-    expect(host.querySelectorAll("[data-testid=topic-problems] li")).toHaveLength(1);
+    expect([...host.querySelectorAll("[data-testid=topic-problems] li")].map((li) => li.textContent)).toEqual([
+      "Nextcloud did not answer for the recordings folder: 503 Service Unavailable.",
+    ]);
+    expect(host.textContent).not.toContain("archive-unavailable");
+    expect(host.textContent).not.toContain("no meeting is read until this is over");
+  });
+
+  it("does not repeat as a problem the wait the Paused line shows", async () => {
+    current = status({
+      ready: true, enabled: true,
+      worker: {
+        paused: "archive-unavailable",
+        lastError: "archive-unavailable: 503 Service Unavailable; no meeting is read until this is over, and no attempt is used",
+      },
+    });
+    mountCard(true);
+    await expect.element(page.getByText(/^Paused: Nextcloud does not answer for the recordings folder/)).toBeVisible();
+    expect(page.getByTestId("topic-problems").query()).toBeNull();
+    expect(host.textContent).not.toContain("archive-unavailable");
+    await unmount(app!);
+
+    // The model's wait shows as the model's Paused line alone too.
+    current = status({
+      ready: false, enabled: true, reason: "model-unavailable",
+      worker: { lastError: "model-unavailable: model file missing; no meeting is read until this is over, and no attempt is used" },
+    });
+    mountCard(false);
+    await expect.element(page.getByText("Paused until the model is installed and checked.")).toBeVisible();
+    expect(page.getByTestId("topic-problems").query()).toBeNull();
+    await unmount(app!);
+
+    // Another problem next to the wait still shows.
+    current = status({
+      ready: true, enabled: true, reason: "definitions-failed",
+      worker: { lastError: "definitions-failed: embed definitions: timeout; no meeting is read until this is over, and no attempt is used; rescore: database is locked" },
+    });
+    mountCard(true);
+    await expect.element(page.getByText(/^Paused: the model could not read the topic definitions/)).toBeVisible();
+    expect([...host.querySelectorAll("[data-testid=topic-problems] li")].map((li) => li.textContent)).toEqual(["Rescore: database is locked."]);
   });
 
   it("says that this server cannot run the model, instead of asking for a download", async () => {

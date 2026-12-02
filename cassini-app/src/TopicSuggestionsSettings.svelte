@@ -154,8 +154,23 @@
   // or rescore, and the definitions too long for the model. Each starts with
   // one of these words; a "; " inside one message (a wait's cause) does not.
   const PROBLEM_START = /; (?=fit topic gates:|rescore:|a definition is too long)/;
-  function workerProblems(lastError?: string): string[] {
+  // A wait's message is "<reason>: <cause>; no meeting is read until this is
+  // over, and no attempt is used". It stays in lastError after the wait ends,
+  // so the card drops it while the Paused line shows that wait, and otherwise
+  // tells what did not answer in words, without the wait's present tense.
+  const HOLD_MESSAGE = /^(archive-unavailable|definitions-failed|model-unavailable): (.*); no meeting is read until this is over, and no attempt is used$/s;
+  const HOLD_WORDS: Record<string, string> = {
+    "archive-unavailable": "Nextcloud did not answer for the recordings folder",
+    "definitions-failed": "The model could not read the topic definitions",
+    "model-unavailable": "The model was not available",
+  };
+  function workerProblems(lastError: string | undefined, shownHold: string): string[] {
     return (lastError ?? "").split(PROBLEM_START).map((p) => p.trim()).filter(Boolean)
+      .flatMap((p) => {
+        const wait = HOLD_MESSAGE.exec(p);
+        if (!wait) return [p];
+        return wait[1] === shownHold ? [] : [`${HOLD_WORDS[wait[1]]}: ${wait[2]}`];
+      })
       .map((p) => {
         const text = p[0].toUpperCase() + p.slice(1);
         return /[.!?]$/.test(text) ? text : `${text}.`;
@@ -192,7 +207,7 @@
     : hold === "model-fault" ? "Paused: the model's check failed. Check it again above."
     : hold === "model-unavailable" ? "Paused until the model is installed and checked."
     : WORKER_HOLDS[hold] ?? "";
-  $: problems = workerProblems(status?.worker.lastError);
+  $: problems = workerProblems(status?.worker.lastError, pausedText ? hold : "");
   $: switchDisabled = busy || !status?.available || (!status.enabled && !status.ready);
 </script>
 
