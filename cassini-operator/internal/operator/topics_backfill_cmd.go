@@ -18,14 +18,14 @@ func runBackfillTopics(ctx context.Context, args []string, stdout, stderr io.Wri
 	fs := flag.NewFlagSet("cassini-operator "+backfillTopicsCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	since := fs.String("since", "", "only meetings recorded on or after this date (YYYY-MM-DD)")
-	limit := fs.Int("limit", 0, "queue at most this many meetings (0: all)")
+	limit := fs.Int("limit", 0, "queue at most this many meetings, the most recent first (0: all)")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Queue past meetings for topic suggestions.
 
 Reads the owner's Nextcloud recording directory and queues every meeting that
 topic suggestions have not seen yet. The running operator checks them one at a
-time, after new recordings and builds. Safe to re-run: a queued or checked
-meeting is not queued twice.
+time, the most recent first, after new recordings and builds. Safe to re-run:
+a queued or checked meeting is not queued twice.
 
 Usage:
   cassini-operator `+backfillTopicsCommand+` [--since YYYY-MM-DD] [--limit N]

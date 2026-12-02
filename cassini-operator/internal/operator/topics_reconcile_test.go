@@ -2,9 +2,86 @@ package operator
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/oklog/ulid/v2"
 )
+
+// queuedTopicMeetings are the names with a row, in name order.
+func queuedTopicMeetings(t *testing.T, s *topicsService) []string {
+	t.Helper()
+	rows, err := s.store.db.Query(`SELECT opus_name FROM topic_meeting ORDER BY opus_name`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, name)
+	}
+	return names
+}
+
+// A first trial of ten must read the ten latest meetings, not the oldest
+// recordings of the install. Names here sort against the recording dates, as
+// an imported old recording's does.
+func TestBoundedTopicBackfillTakesTheMostRecentMeetings(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	for _, job := range []struct{ id, created string }{
+		{"z-last-week", "2026-09-05T10:00:00Z"}, {"b-first-day", "2025-01-05T10:00:00Z"},
+		{"c-last-month", "2026-08-05T10:00:00Z"}, {"d-last-year", "2025-09-05T10:00:00Z"},
+	} {
+		if _, err := s.rt.store.db.Exec(`INSERT INTO jobs(id,provider,request_json,stage,state,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`, job.id, "talk", "{}", "done", "succeeded", job.created, job.created); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// As the archive lists them: by name. Two have no job and no retention
+	// record; one of them is dated by its job id, between last month's and
+	// last week's.
+	dated := ulid.MustNew(ulid.Timestamp(time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)), ulid.DefaultEntropy()).String()
+	targets := []searchBackfillTarget{
+		{dated, dated + ".opus"}, {"b-first-day", "b-first-day.opus"},
+		{"c-last-month", "c-last-month.opus"}, {"d-last-year", "d-last-year.opus"},
+		{"undated", "undated.opus"}, {"z-last-week", "z-last-week.opus"},
+	}
+	batch := func(since string, limit int, want ...string) {
+		t.Helper()
+		from, err := parseTopicSince(since)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := queuedTopicMeetings(t, s)
+		result, err := queueTopicBackfill(ctx, s.store, s.rt.store, targets, from, limit)
+		if err != nil || result.Queued != len(want) {
+			t.Fatalf("queued %d, want %d: %v", result.Queued, len(want), err)
+		}
+		var added []string
+		for _, name := range queuedTopicMeetings(t, s) {
+			if !slices.Contains(before, name) {
+				added = append(added, strings.TrimSuffix(name, ".opus"))
+			}
+		}
+		if fmt.Sprint(added) != fmt.Sprint(want) {
+			t.Fatalf("since %q limit %d read %v, want %v", since, limit, added, want)
+		}
+	}
+	batch("", 2, dated, "z-last-week")
+	// The next batch goes on back in time from there.
+	batch("", 2, "c-last-month", "d-last-year")
+	// With a start date too: never a meeting from before it, and a meeting
+	// nobody can date is not held back.
+	batch("2025-06-01", 0, "undated")
+	batch("", 0, "b-first-day")
+}
 
 // The annotations store has one connection. Here the job lookups go to that
 // same connection, so they answer only once the scan of topic_meeting has

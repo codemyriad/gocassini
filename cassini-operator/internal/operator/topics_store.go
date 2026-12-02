@@ -312,8 +312,10 @@ func (s *topicsStore) enqueue(ctx context.Context, opusName, jobID string, prior
 	return changed, err
 }
 
-// claimNext takes the next queued meeting, publish work first. Backfill work
-// is skipped when allowBackfill is false (a build is queued).
+// claimNext takes the next queued meeting, publish work first, in the order
+// it was queued. Backfill work is skipped when allowBackfill is false (a
+// build is queued), and is taken newest meeting first whenever it was queued:
+// a name starts with the job id, which sorts by when the job was made.
 func (s *topicsStore) claimNext(ctx context.Context, allowBackfill bool) (topicMeetingRow, bool, error) {
 	limit := topicPriorityBackfill
 	if !allowBackfill {
@@ -328,9 +330,10 @@ func (s *topicsStore) claimNext(ctx context.Context, allowBackfill bool) (topicM
 	s.claimMu.Lock()
 	defer s.claimMu.Unlock()
 	err := s.db.QueryRowContext(ctx, `UPDATE topic_meeting SET state=?,claim=?,claimed_at=?,requeue=0
- WHERE opus_name=(SELECT opus_name FROM topic_meeting WHERE state=? AND retry_at<=? AND priority<=? ORDER BY priority,queued_at,opus_name LIMIT 1) AND state=?
+ WHERE opus_name=(SELECT opus_name FROM topic_meeting WHERE state=? AND retry_at<=? AND priority<=?
+ ORDER BY priority,CASE WHEN priority>=? THEN 0 ELSE queued_at END,CASE WHEN priority>=? THEN opus_name END DESC,opus_name LIMIT 1) AND state=?
  RETURNING opus_name,job_id,priority,delivered_digest,published_attempt,payload_sha256,embed_key,attempts`,
-		topicStateRunning, row.Claim, s.unix(), topicStateQueued, s.unix(), limit, topicStateQueued).
+		topicStateRunning, row.Claim, s.unix(), topicStateQueued, s.unix(), limit, topicPriorityBackfill, topicPriorityBackfill, topicStateQueued).
 		Scan(&row.OpusName, &row.JobID, &row.Priority, &digest, &attempt, &payload, &key, &row.Attempts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return topicMeetingRow{}, false, nil

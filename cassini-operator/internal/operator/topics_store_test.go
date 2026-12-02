@@ -248,3 +248,39 @@ func TestTopicsWorkAskedForDuringABackfillRunKeepsItsPriority(t *testing.T) {
 		})
 	}
 }
+
+func TestTopicsBackfillIsClaimedNewestFirstAndPublishesInOrder(t *testing.T) {
+	ctx := context.Background()
+	store := newTopicsStore(newTestAnnotationStore(t))
+	at := time.Unix(1_700_000_000, 0)
+	store.now = func() time.Time { return at }
+	queue := func(name string, priority int) {
+		t.Helper()
+		if _, err := store.enqueue(ctx, name, name, priority, topicEnqueue{}); err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(time.Second)
+	}
+	// Job ids sort by time: 01A is the oldest meeting, 01C the newest. The
+	// oldest is queued first, as an earlier batch would have.
+	queue("01A.opus", topicPriorityBackfill)
+	queue("01C.opus", topicPriorityBackfill)
+	queue("01B.opus", topicPriorityBackfill)
+	queue("01E.opus", topicPriorityPublish)
+	queue("01D.opus", topicPriorityPublish)
+	var got []string
+	for {
+		row, ok, err := store.claimNext(ctx, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			break
+		}
+		got = append(got, row.OpusName)
+	}
+	want := []string{"01E.opus", "01D.opus", "01C.opus", "01B.opus", "01A.opus"}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("claimed %v, want %v", got, want)
+	}
+}

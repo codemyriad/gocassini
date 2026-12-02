@@ -5,8 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
+
+	"github.com/oklog/ulid/v2"
 )
 
 // The topics reconciler (docs/proposals/automatic-tagging, "Triggers") finds
@@ -241,19 +244,19 @@ type topicBackfillResult struct {
 }
 
 // queueTopicBackfill queues every archived meeting with no row, recorded on
-// or after since (zero: all), at most limit (0: no limit).
+// or after since (zero: all), at most limit (0: no limit). It takes the most
+// recently recorded first, so a bounded batch is the latest meetings and the
+// next one continues back in time from there.
 func queueTopicBackfill(ctx context.Context, store *topicsStore, jobs *Store, targets []searchBackfillTarget, since time.Time, limit int) (topicBackfillResult, error) {
 	var out topicBackfillResult
-	for _, t := range targets {
+	for _, t := range newestMeetingsFirst(ctx, jobs, targets) {
 		if limit > 0 && out.Queued >= limit {
 			break
 		}
-		if !since.IsZero() {
-			if recorded, ok := meetingRecordedAt(ctx, jobs, t); ok && recorded.Before(since) {
-				continue
-			}
+		if !since.IsZero() && t.dated && t.recorded.Before(since) {
+			continue
 		}
-		n, err := store.queueIfMissing(ctx, jobs, t, topicPriorityBackfill)
+		n, err := store.queueIfMissing(ctx, jobs, t.searchBackfillTarget, topicPriorityBackfill)
 		if err != nil {
 			return out, err
 		}
@@ -279,6 +282,48 @@ func queueTopicBackfill(ctx context.Context, store *topicsStore, jobs *Store, ta
 		}
 	}
 	return out, nil
+}
+
+// topicBackfillTarget is an archived meeting with when it was recorded; dated
+// is false when neither its job nor its retention record says.
+type topicBackfillTarget struct {
+	searchBackfillTarget
+	recorded time.Time
+	dated    bool
+}
+
+// newestMeetingsFirst orders the archive's meetings by when they were
+// recorded, the most recent first. An undated meeting is placed by the time
+// in its job id (a ULID), and last when it has none.
+func newestMeetingsFirst(ctx context.Context, jobs *Store, targets []searchBackfillTarget) []topicBackfillTarget {
+	out := make([]topicBackfillTarget, len(targets))
+	order := make([]time.Time, len(targets))
+	for i, t := range targets {
+		out[i].searchBackfillTarget = t
+		out[i].recorded, out[i].dated = meetingRecordedAt(ctx, jobs, t)
+		order[i] = out[i].recorded
+		if !out[i].dated {
+			if id, err := ulid.ParseStrict(t.JobID); err == nil {
+				order[i] = ulid.Time(id.Time())
+			}
+		}
+	}
+	index := make([]int, len(targets))
+	for i := range index {
+		index[i] = i
+	}
+	sort.SliceStable(index, func(a, b int) bool {
+		a, b = index[a], index[b]
+		if !order[a].Equal(order[b]) {
+			return order[a].After(order[b])
+		}
+		return out[a].OpusName > out[b].OpusName
+	})
+	sorted := make([]topicBackfillTarget, len(targets))
+	for i, from := range index {
+		sorted[i] = out[from]
+	}
+	return sorted
 }
 
 // meetingRecordedAt is when a meeting was recorded, from its job, else from
