@@ -2,6 +2,7 @@
 // describe so Cassini can suggest topics for meetings. Every count the
 // operator serves is over the meetings the caller can read.
 
+import { formatMeetingStartDay } from "./meetingTime";
 import type { TagColorId, TagIconId } from "./tagPalette";
 
 export interface TopicUsage {
@@ -73,10 +74,20 @@ export interface TopicTagRooms {
 export interface TopicPreviewPassage {
   meetingId: string;
   title: string;
+  // The catalog's zone-less date label, and the start as an instant when the
+  // catalog has one: passageDay shows them.
   date: string;
+  recordedAtUtc?: string;
   startMs: number;
   endMs: number;
   quote?: string;
+}
+
+// passageDay is the day of a quoted meeting as the meeting list writes it: in
+// the reader's locale and, for a start the catalog has as an instant, in the
+// reader's zone. A label with no date in it is shown as it is.
+export function passageDay(p: { date: string; recordedAtUtc?: string }): string {
+  return formatMeetingStartDay({ dateLabel: p.date, recordedAtUtc: p.recordedAtUtc }) || p.date;
 }
 
 export interface TopicMatchPreview {
@@ -321,6 +332,7 @@ export interface TopicQueueItem {
   meetingId: string;
   title: string;
   date: string;
+  recordedAtUtc?: string;
   room?: string;
   rule: "supporting-words" | "short-strong" | "starter-passage";
   supportWords: number;
@@ -389,7 +401,7 @@ export interface TopicProposal {
   linked?: { tagId: string; label: string };
   meetings: number;
   days: number;
-  evidence: { meetingId: string; title: string; date: string; startMs: number; endMs: number; quote?: string }[];
+  evidence: { meetingId: string; title: string; date: string; recordedAtUtc?: string; startMs: number; endMs: number; quote?: string }[];
 }
 
 export type ProposalAction =

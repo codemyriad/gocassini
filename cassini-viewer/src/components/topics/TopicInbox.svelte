@@ -9,7 +9,7 @@
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { buildViewerHash } from "../../viewer/hashRouting";
-  import { definitionRoom, STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, starterNote, termsNotice, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
+  import { definitionRoom, STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, passageDay, sharedTerms, starterNote, termsNotice, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
 
@@ -241,7 +241,7 @@
                    and with it a name and a definition being typed. -->
               <a class="link font-medium" href={buildViewerHash({ meeting: e.meetingId, timeMs: e.startMs })} target="_blank" rel="noopener">{e.title}<ExternalLink
                   size={11} class="ml-0.5 inline align-baseline" aria-hidden="true" /><span class="sr-only"> (opens in a new tab)</span></a>
-              <span class="text-base-content/60">{e.date}</span>
+              <span class="text-base-content/60">{passageDay(e)}</span>
               {#if e.quote}<q class="text-base-content/75">{e.quote}</q>{/if}
             </li>
           {/each}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, roomWarning, sharedTerms, termsNotice, topicRefusal, UNVALIDATED_NOTE, usageLine, type Topic } from "./topics";
+import { passageDay, coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, roomWarning, sharedTerms, termsNotice, topicRefusal, UNVALIDATED_NOTE, usageLine, type Topic } from "./topics";
 
 const topic = (meetings: number, pending: number) => ({ usage: { meetings, pending } }) as Topic;
 
@@ -76,6 +76,13 @@ describe("topic helpers", () => {
     expect(coverageLine({ ...coverage, unknownLanguage: 0, unvalidatedLanguage: 2 })).toContain("2 in languages not yet validated");
     expect(queueWhy({ rule: "supporting-words", supportWords: 90 })).toBe("90 words about this topic");
     expect(queueWhy({ rule: "supporting-words", supportWords: 1 })).toBe("1 word about this topic");
+  });
+
+  it("writes a quoted meeting's day as the meeting list does", () => {
+    expect(passageDay({ date: "2026-11-30 10:00" })).toBe("30 Nov 2026");
+    // The instant wins over the zone-less label.
+    expect(passageDay({ date: "2026-11-29 23:30", recordedAtUtc: "2026-11-30T12:00:00Z" })).toBe("30 Nov 2026");
+    expect(passageDay({ date: "Tuesday" })).toBe("Tuesday");
   });
 
   it("makes request ids the operator accepts", () => {

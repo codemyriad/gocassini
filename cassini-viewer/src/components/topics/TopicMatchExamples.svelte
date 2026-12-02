@@ -5,7 +5,7 @@
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { buildViewerHash } from "../../viewer/hashRouting";
-  import { DEFINITION_LIMIT, previewFailure, STARTER_MISSED_NOTE, type PreviewFailure, type TopicMatchPreview } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, passageDay, previewFailure, STARTER_MISSED_NOTE, type PreviewFailure, type TopicMatchPreview } from "../../viewer/topics";
 
   export let provider: Pick<DataProvider, "previewTopicMatches">;
   export let definition: string;
@@ -112,7 +112,7 @@
               {#each group.rows as p}
                 <li>
                   <a class="link" href={buildViewerHash({ meeting: p.meetingId, timeMs: p.startMs })} target="_blank" rel="noopener">
-                    {p.title} · {p.date} · {formatClockTime(p.startMs)}<ExternalLink
+                    {p.title} · {passageDay(p)} · at {formatClockTime(p.startMs)}<ExternalLink
                       size={11} class="ml-0.5 inline align-baseline" aria-hidden="true" /><span class="sr-only"> (opens in a new tab)</span>
                   </a>
                   {#if p.quote}<p class="mt-0.5 text-base-content/80">“{p.quote}”</p>{:else}<span class="text-base-content/60">Excerpt unavailable</span>{/if}

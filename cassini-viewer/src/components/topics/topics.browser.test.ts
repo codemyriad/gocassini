@@ -5,6 +5,7 @@ import TagManager from "../tags/TagManager.svelte";
 import { AnnotationError, type TagJob, type VocabularyTag } from "../../viewer/annotations";
 import { colorFor, TAG_COLORS } from "../../viewer/tagPalette";
 import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicSave } from "../../viewer/topics";
+import { useFormatLocale } from "../../i18n/format";
 import "../../app.css";
 
 const tag = (tagId: string, label: string): VocabularyTag => ({ tagId, namespace: "ns", label, meetings: 3, marks: 3, color: "", icon: "" });
@@ -192,6 +193,19 @@ describe("the Topics tab", () => {
     await expect.element(page.getByText("Money words pasted from a meeting.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Remove from history" }).click();
     await vi.waitFor(() => expect(p.redactTopicRevision).toHaveBeenCalledWith("tag_budget", 1));
+  });
+
+  it("writes a revision's date in the reader's locale", async () => {
+    useFormatLocale(["de-DE"]);
+    try {
+      open();
+      await page.getByRole("tab", { name: "Topics" }).click();
+      await page.getByRole("button", { name: "History of budget" }).click();
+      const history = page.getByRole("region", { name: "History of budget" });
+      await expect.element(history.getByText(/^Revision 1 · 01\.10\.2026, \d\d:\d\d$/)).toBeVisible();
+    } finally {
+      useFormatLocale([]);
+    }
   });
 
   it("marks a built-in topic, says how it is found and warns before its definition changes", async () => {

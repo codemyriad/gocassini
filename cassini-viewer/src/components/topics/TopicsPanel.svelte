@@ -6,6 +6,7 @@
 
   import { AnnotationError, type VocabularyTag } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
+  import { dateFormat } from "../../i18n/format";
   import { colorFor } from "../../viewer/tagPalette";
   import { starterNote, TOPICS_PREVIEW_NOTE, topicRefusal, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
@@ -162,7 +163,8 @@
     }
   }
 
-  const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  // In the reader's locale, as every date in the app (i18n/format.ts).
+  const when = (iso: string) => dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 </script>
 
 <div class="grid gap-2 px-2.5 py-2">

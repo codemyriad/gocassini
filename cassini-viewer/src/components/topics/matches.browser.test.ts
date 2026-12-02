@@ -113,6 +113,9 @@ it("says why a new definition cannot be compared yet and asks again by itself", 
     expect(preview.getByRole("button").query()).toBeNull();
     await expect.element(page.getByText("“We ship on Friday.”")).toBeVisible();
     expect(previewTopicMatches).toHaveBeenCalledTimes(3);
+    // The meeting's day as the meeting list writes it, and the passage's place
+    // in the recording named as such.
+    await expect.element(page.getByRole("link", { name: /Weekly sync/ })).toHaveTextContent("Weekly sync · 30 Nov 2026 · at 0:10");
   } finally {
     await unmount(app);
     host.remove();

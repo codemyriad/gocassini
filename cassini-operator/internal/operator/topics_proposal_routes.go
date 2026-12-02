@@ -20,10 +20,14 @@ import (
 type proposalEvidence struct {
 	MeetingID string `json:"meetingId"`
 	Title     string `json:"title"`
-	Date      string `json:"date"`
-	StartMS   int64  `json:"startMs"`
-	EndMS     int64  `json:"endMs"`
-	Quote     string `json:"quote,omitempty"`
+	// Date is the catalog's zone-less date label; RecordedAtUTC, when the
+	// catalog has it, is the start as an instant, which the viewer shows in
+	// the reader's own zone.
+	Date          string `json:"date"`
+	RecordedAtUTC string `json:"recordedAtUtc,omitempty"`
+	StartMS       int64  `json:"startMs"`
+	EndMS         int64  `json:"endMs"`
+	Quote         string `json:"quote,omitempty"`
 }
 
 type proposalView struct {
@@ -180,7 +184,7 @@ func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, b
 	}
 	for _, m := range proposalEvidenceMembers(p.Members) {
 		e := byName[m.Opus]
-		ev := proposalEvidence{MeetingID: e.id, Title: e.title, Date: e.dateLabel, StartMS: m.StartMS, EndMS: m.EndMS}
+		ev := proposalEvidence{MeetingID: e.id, Title: e.title, Date: e.dateLabel, RecordedAtUTC: e.recordedAtUTC, StartMS: m.StartMS, EndMS: m.EndMS}
 		quote, err := t.quoteRange(ctx, m.Opus, m.StartMS, m.EndMS)
 		if err != nil && *quoteErr == nil {
 			*quoteErr = err

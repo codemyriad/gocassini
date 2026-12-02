@@ -471,7 +471,7 @@ func (out *topicMatchPreview) scorePreviewMeeting(e catalogHydration, passages [
 	topic := inputs.Topics[0]
 	d := scoreMeetingTopics(passages, inputs)[0].Decision
 	example := func(start, end int64, score float64) previewPassage {
-		return previewPassage{proposalEvidence: proposalEvidence{MeetingID: e.id, Title: e.title, Date: e.dateLabel, StartMS: start, EndMS: end}, opus: e.opusName, score: score}
+		return previewPassage{proposalEvidence: proposalEvidence{MeetingID: e.id, Title: e.title, Date: e.dateLabel, RecordedAtUTC: e.recordedAtUTC, StartMS: start, EndMS: end}, opus: e.opusName, score: score}
 	}
 	matched := make([]bool, len(passages))
 	if d.qualifies() {

@@ -67,6 +67,13 @@ describe("Proposed topics", () => {
     expect(host.textContent).not.toMatch(/\bdraft\b|\btheme/i);
   });
 
+  it("writes a quoted meeting's day as the meeting list does", async () => {
+    proposals = [proposal({ evidence: [{ meetingId: "m1", title: "Office sync", date: "2026-10-01 09:00", startMs: 0, endMs: 1000, quote: "the garage" }] })];
+    show();
+    await expect.element(page.getByText("1 Oct 2026", { exact: true })).toBeVisible();
+    expect(host.textContent).not.toContain("2026-10-01");
+  });
+
   it("creates a topic with one suggested keyword on the first save", async () => {
     proposals = [proposal({ draftName: "trademark", hints: ["trademark"] })];
     show();
