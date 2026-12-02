@@ -316,15 +316,9 @@ func (s *topicsService) loop() {
 	}
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
-	var lastReconcile time.Time
+	var upkeep topicsUpkeep
 	for {
-		if s.on(s.rt.ctx) && (s.reconcileNow.Swap(false) || s.reconcileDue(lastReconcile)) {
-			if err := s.reconcile(s.rt.ctx); err != nil && s.rt.ctx.Err() == nil {
-				s.logf("reconcile: %v", err)
-			} else {
-				lastReconcile = time.Now()
-			}
-		}
+		s.upkeep(s.rt.ctx, &upkeep)
 		for s.rt.ctx.Err() == nil && s.runOnce(s.rt.ctx) {
 		}
 		// Nothing to embed: recluster rooms, while no one is recording. A
@@ -344,6 +338,34 @@ func (s *topicsService) loop() {
 		case <-ticker.C:
 		}
 	}
+}
+
+// topicsUpkeep is when the loop last reconciled, and when it last removed
+// what deleted meetings left (a reconcile does that too).
+type topicsUpkeep struct{ reconciled, forgotten time.Time }
+
+// upkeep reconciles while suggestions are on. While they are off or locked it
+// still removes, as often, what meetings deleted or retired in the meantime
+// left in the topic stores: removing data does not wait for the feature to
+// come back. That needs no model and reads no transcript.
+func (s *topicsService) upkeep(ctx context.Context, u *topicsUpkeep) {
+	if s.on(ctx) {
+		if !s.reconcileNow.Swap(false) && !s.reconcileDue(u.reconciled) {
+			return
+		}
+		if err := s.reconcile(ctx); err != nil && ctx.Err() == nil {
+			s.logf("reconcile: %v", err)
+			return
+		}
+		u.reconciled = time.Now()
+		u.forgotten = u.reconciled
+		return
+	}
+	if ctx.Err() != nil || time.Since(u.forgotten) < topicsReconcileEvery {
+		return
+	}
+	s.forgetGoneMeetings(ctx, s.archiveListing(ctx))
+	u.forgotten = time.Now()
 }
 
 // reconcileDue says whether the loop reconciles now: once an hour, and as

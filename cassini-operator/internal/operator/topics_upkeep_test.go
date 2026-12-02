@@ -7,6 +7,65 @@ import (
 	"testing"
 )
 
+// While suggestions are switched off or locked, the worker does not
+// reconcile, but it still removes what a meeting deleted in Files or retired
+// meanwhile left behind, and as often.
+func TestTopicsUpkeepForgetsGoneMeetingsWhileOffOrLocked(t *testing.T) {
+	for name, stop := range map[string]func(t *testing.T, s *topicsService){
+		"switched off": func(t *testing.T, s *topicsService) {
+			settings := s.rt.currentSettings()
+			settings.TopicSuggestions.Enabled = false
+			s.rt.setSettings(settings)
+		},
+		"locked": func(t *testing.T, s *topicsService) { lockTopicsPreview(t, s) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newTopicsTestService(t)
+			ctx := context.Background()
+			gone := topicTestLeftovers(t, s, "job-gone")
+			kept := topicTestLeftovers(t, s, "job-kept")
+			retired := topicTestLeftovers(t, s, "job-retired")
+			// Retired with only its vectors left: what an operator that
+			// stopped half-way through retirement leaves.
+			if _, err := s.store.db.Exec(`DELETE FROM topic_meeting WHERE opus_name=?`, retired); err != nil {
+				t.Fatal(err)
+			}
+			retireTopicTestMeeting(t, s, retired)
+			s.targets = func(context.Context) ([]searchBackfillTarget, error) {
+				return []searchBackfillTarget{{"job-kept", kept}, {"job-retired", retired}}, nil
+			}
+			s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
+			stop(t, s)
+			if s.on(ctx) {
+				t.Fatal("suggestions are still on")
+			}
+			var u topicsUpkeep
+			s.upkeep(ctx, &u)
+			if held := topicTestHoldings(t, s, gone); held != "" {
+				t.Fatalf("the deleted recording's topic data waits for suggestions to come back: %s", held)
+			}
+			var passages int
+			if err := s.vectors.db.QueryRow(`SELECT COUNT(*) FROM passage WHERE opus_name=?`, retired).Scan(&passages); err != nil || passages != 0 {
+				t.Fatalf("the retired meeting keeps %d passages: %v", passages, err)
+			}
+			if held := topicTestHoldings(t, s, kept); held != topicTestAllHoldings {
+				t.Fatalf("a recording the archive still holds lost topic data: %s", held)
+			}
+			if u.forgotten.IsZero() || !u.reconciled.IsZero() {
+				t.Fatalf("upkeep while off: %+v", u)
+			}
+			// Not again within the hour.
+			s.targets = func(context.Context) ([]searchBackfillTarget, error) {
+				return []searchBackfillTarget{{"job-retired", retired}}, nil
+			}
+			s.upkeep(ctx, &u)
+			if held := topicTestHoldings(t, s, kept); held != topicTestAllHoldings {
+				t.Fatalf("removed again within the hour: %s", held)
+			}
+		})
+	}
+}
+
 // Starter topics that cannot be installed do not stop the rest of the pass:
 // a meeting the vectors file lost is still queued again.
 func TestTopicsReconcileGoesOnWhenStartersCannotBeInstalled(t *testing.T) {
