@@ -408,6 +408,46 @@ describe("the Needs review sheet", () => {
     await expect.element(page.getByRole("button", { name: "Open passage at 0:10" })).toHaveTextContent("Passage at 0:10");
   });
 
+  it("says it is loading until the first page arrives, and drops the answer of a room left meanwhile", async () => {
+    const answers: ((queue: TopicQueue) => void)[] = [];
+    const provider = { loadReviewQueue: vi.fn(() => new Promise<TopicQueue>((resolve) => answers.push(resolve))), decideSuggestionBatch: vi.fn() };
+    props = reactiveProps<Record<string, unknown>>({ open: true, provider, room: "id:one" });
+    app = mount(NeedsReview, { target: host, props: props as never });
+    await expect.element(page.getByTestId("review-loading")).toHaveTextContent("Loading suggestions…");
+    props.room = "id:two";
+    await expect.poll(() => answers.length).toBe(2);
+    answers[1]({ ...queue, groups: [queue.groups[1]] });
+    await expect.element(page.getByRole("group", { name: "Suggested: Release planning" })).toBeVisible();
+    // The first room's page arrives last and is not shown.
+    answers[0]({ ...queue, groups: [queue.groups[0]] });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(page.getByRole("group", { name: "Suggested: Audio bugs" }).elements()).toHaveLength(0);
+    expect(host.querySelector('[data-testid="review-loading"]')).toBeNull();
+  });
+
+  it("says when other rooms still have suggestions, and shows them", async () => {
+    const meetings: MeetingCatalogEntry[] = [
+      { id: "a1", title: "Design crit", dateLabel: "2026-10-14", roomId: "r-design", roomName: "Design" },
+      { id: "a2", title: "Weekly", dateLabel: "2026-10-15", roomId: "r-team", roomName: "Team" },
+      { id: "b1", title: "Planning", dateLabel: "2026-10-16", roomId: "r-team", roomName: "Team" },
+    ];
+    const fake = fakeReviewQueue({ meetings, topics: TOPICS, pending: [{ tagId: "tag_alpha", meetingId: "a2" }, { tagId: "tag_beta", meetingId: "b1" }] });
+    props = reactiveProps<Record<string, unknown>>({ open: true, provider: fake.provider, room: "id:r-design", roomLabel: "Design", otherRooms: 2, meetings });
+    app = mount(NeedsReview, { target: host, props: props as never });
+    await expect.element(page.getByTestId("review-empty")).toHaveTextContent("Nothing to review in Design. 2 suggestions wait in other rooms.");
+    await expect.element(page.getByRole("heading", { name: /Needs review/ })).toHaveTextContent(/Design/);
+    await page.getByRole("button", { name: "Show all rooms" }).click();
+    await shownRows(2);
+    expect(fake.state.queries.at(-1)?.room).toBeUndefined();
+    await expect.element(page.getByRole("heading", { name: /Needs review/ })).not.toHaveTextContent(/Design/);
+    // Opening again starts on the selected room.
+    props.open = false;
+    await expect.poll(() => host.querySelector('[role="dialog"]')).toBeNull();
+    props.open = true;
+    await expect.element(page.getByTestId("review-empty")).toBeVisible();
+    expect(fake.state.queries.at(-1)?.room).toBe("id:r-design");
+  });
+
   it("closes on Escape when the host page cancels every Escape, and claims it", async () => {
     const cancel = (event: KeyboardEvent) => event.preventDefault();
     document.addEventListener("keydown", cancel, true);

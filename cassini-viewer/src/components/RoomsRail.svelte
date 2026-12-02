@@ -53,9 +53,11 @@
   export let insightsLoading = false;
   export let selectedTagIds: readonly string[] = [];
   export let tagMatch: TagMatch = "any";
-  // Topic suggestions waiting for review over the caller's meetings; null
-  // where there are none to offer.
+  // Topic suggestions waiting for review over the caller's meetings, or over
+  // the selected room's when reviewRoom names one (the sheet then opens on that
+  // room); null where there are none to offer.
   export let reviewCount: number | null = null;
+  export let reviewRoom = "";
 
   // Whether this build serves an MCP endpoint (D-813), and whether its panel is
   // open. The footer is the way in: setting up an agent is done once, so it
@@ -87,6 +89,11 @@
   const ROOMS_KEY = "cassini:rail:rooms";
   const TAGS_KEY = "cassini:rail:tags";
   const SKELETON_WIDTHS = [62, 48, 70, 54, 40, 66, 58, 44];
+
+  function reviewTitle(count: number | null, room: string): string {
+    const what = count === 1 ? "1 suggestion" : `${count ?? 0} suggestions`;
+    return room ? `${what} in ${room}` : `${what} in all rooms`;
+  }
 
   function swapOut(node: HTMLElement) {
     const { offsetTop, offsetLeft } = node;
@@ -257,10 +264,14 @@
   </div>
 
   {#if reviewCount !== null}
-    <button type="button" class="room-button needs-review" on:click={() => dispatch("needsReview")}>
+    <!-- The count is of suggestions, not of meetings as beside the rooms:
+         its unit is said to whoever cannot see the context. -->
+    <button type="button" class="room-button needs-review" on:click={() => dispatch("needsReview")}
+      title={reviewTitle(reviewCount, reviewRoom)}>
       <span class="room-name">Needs review</span>
       <PreviewBadge size="xs" />
-      <span class="room-count">{reviewCount}</span>
+      <span aria-hidden="true" class="room-count">{reviewCount}</span>
+      <span class="sr-only">{reviewTitle(reviewCount, reviewRoom)}</span>
     </button>
   {/if}
   {#if tagsOffered}

@@ -30,6 +30,9 @@
   // Limit the queue to one room's meetings: a room key from the rail.
   export let room = "";
   export let roomLabel = "";
+  // How many suggestions wait in the rooms other than `room`: what the empty
+  // state offers to show.
+  export let otherRooms = 0;
   // The caller's catalog, for the meeting an Undo is sent for.
   export let meetings: readonly MeetingCatalogEntry[] = [];
 
@@ -52,6 +55,12 @@
   // page or an Undo fills it where it was. Only topics with rows are drawn.
   let queue: TopicQueue | null = null;
   let loading = false;
+  // Counts the loads, so that the answer of one asked before the last is
+  // dropped (another room, or Show all rooms, while a page was on its way).
+  let loads = 0;
+  // Whether the reviewer asked to see every room's suggestions rather than
+  // the selected room's.
+  let allRooms = false;
   let error = "";
   let busy = false;
   // Selected meeting ids per topic.
@@ -72,19 +81,33 @@
 
   // Opening, or another room, starts afresh: nothing selected out of sight.
   $: if (open) reset(room);
-  else queue = null;
+  else {
+    queue = null;
+    allRooms = false;
+  }
   function reset(_room: string) {
+    allRooms = false;
+    restart();
+  }
+  function restart() {
     selected = {};
     report = null;
+    queue = null;
     void load();
+  }
+  function showAllRooms() {
+    allRooms = true;
+    restart();
   }
 
   async function load(cursor = "") {
     if (!provider.loadReviewQueue) return;
+    const asked = ++loads;
     loading = true;
     error = "";
     try {
-      const page = await provider.loadReviewQueue({ room: room || undefined, cursor: cursor || undefined });
+      const page = await provider.loadReviewQueue({ room: (allRooms ? "" : room) || undefined, cursor: cursor || undefined });
+      if (asked !== loads) return;
       if (page.enabled === false) {
         queue = null;
         error = "Topic suggestions are switched off.";
@@ -92,9 +115,9 @@
       }
       queue = cursor && queue ? merge(queue, page) : page;
     } catch {
-      error = "The suggestions could not be loaded.";
+      if (asked === loads) error = "The suggestions could not be loaded.";
     } finally {
-      loading = false;
+      if (asked === loads) loading = false;
     }
   }
 
@@ -313,7 +336,7 @@
     class="absolute inset-y-0 right-0 z-42 flex w-[min(640px,100%)] flex-col border-base-300 bg-base-100 shadow-2xl min-[721px]:border-l max-[720px]:top-auto max-[720px]:h-[92%] max-[720px]:w-full max-[720px]:rounded-t-box max-[720px]:border-t">
     <header class="flex items-center gap-2.5 border-b border-base-300 px-5 pb-3 pt-4">
       <h2 id="needs-review-title" class="flex flex-1 items-center gap-2.5 text-[17px] font-semibold">
-        Needs review{#if roomLabel}<span class="text-base-content/60"> · {roomLabel}</span>{/if} {#if queue}<span class="badge badge-outline badge-sm font-medium">{queue.total}</span>{/if} <PreviewBadge />
+        Needs review{#if roomLabel && !allRooms}<span class="text-base-content/60"> · {roomLabel}</span>{/if} {#if queue}<span class="badge badge-outline badge-sm font-medium">{queue.total}</span>{/if} <PreviewBadge />
       </h2>
       <CloseButton label="Close" on:click={() => dispatch("close")} />
     </header>
@@ -336,9 +359,15 @@
         <p class="mt-1 text-xs text-base-content/50 max-[720px]:hidden" data-testid="review-keys">Arrows move, Space selects, C confirms, R says “not this meeting”.</p>
       {/if}
       {#if error}<p class="mt-2 text-sm text-error" role="alert">{error}</p>{/if}
+      {#if !queue && loading}
+        <p class="py-6 text-sm text-base-content/60" data-testid="review-loading">Loading suggestions…</p>
+      {/if}
       {#if queue && shown.length === 0 && !queue.next}
         <p class="py-6 text-sm text-base-content/60" data-testid="review-empty">
-          {#if queue.coverage.waiting}
+          {#if room && !allRooms && otherRooms > 0}
+            Nothing to review in {roomLabel || "this room"}. {otherRooms === 1 ? "1 suggestion waits" : `${otherRooms} suggestions wait`} in other rooms.
+            <button type="button" class="btn btn-xs ml-1" on:click={showAllRooms}>Show all rooms</button>
+          {:else if queue.coverage.waiting}
             Meetings are waiting to be checked. Reopen Needs review after processing finishes.
           {:else if queue.coverage.visible === 0}
             No meetings to review here.

@@ -151,8 +151,13 @@ describe("RoomsRail needs review", () => {
     const rail = render(RoomsRail as never, { props: { reviewCount: 4 } } as never).body;
     expect(rail).toContain("Needs review");
     // Marked as a preview, between the name and the count; no room is.
-    expect(rail).toMatch(/Needs review<\/span>\s*<span class="preview-badge[^"]*">Preview<\/span>(<!---->)?\s*<span class="room-count[^"]*">4</);
+    expect(rail).toMatch(/Needs review<\/span>\s*<span class="preview-badge[^"]*">Preview<\/span>(<!---->)?\s*<span aria-hidden="true" class="room-count[^"]*">4</);
     expect(rail.match(/>Preview</g)).toHaveLength(1);
+  });
+
+  it("says what the count counts, and over which rooms", () => {
+    expect(render(RoomsRail as never, { props: { reviewCount: 4 } } as never).body).toContain("4 suggestions in all rooms");
+    expect(render(RoomsRail as never, { props: { reviewCount: 1, reviewRoom: "Design" } } as never).body).toContain("1 suggestion in Design");
   });
 });
 

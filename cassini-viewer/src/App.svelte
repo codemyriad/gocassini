@@ -293,6 +293,13 @@
       // A failed refresh keeps the last counts rather than hiding the queue.
     }
   }
+  // The rail counts what the sheet shows: with a room selected, that room's
+  // suggestions; the rest are offered from the sheet's empty state.
+  $: reviewRoomCount = reviewCounts === null
+    ? null
+    : selectedRoomKey === null
+      ? reviewCounts.total
+      : filterMeetingsByRoom(catalogMeetings, selectedRoomKey).reduce((sum, meeting) => sum + (reviewCounts?.byMeeting[meeting.id] ?? 0), 0);
   function openTopicMeeting({ meetingId, startMs }: { meetingId: string; startMs?: number }) {
     const found = catalogMeetings.find((meeting) => meeting.id === meetingId);
     if (!found) return;
@@ -1805,7 +1812,8 @@
       on:toggleTag={(event) => toggleTagFilter(event.detail)}
       on:tagMatch={(event) => (tagMatch = event.detail)}
       on:manageTags={() => (tagManagerOpen = true)}
-      reviewCount={reviewCounts ? reviewCounts.total : null}
+      reviewCount={reviewRoomCount}
+      reviewRoom={selectedRoomName ?? ""}
       on:needsReview={() => (needsReviewOpen = true)}
       agentOffered={agentConnection !== null}
       {agentOpen}
@@ -2091,7 +2099,8 @@
 
     {#if dataProvider.loadReviewQueue && dataProvider.decideSuggestionBatch}
       <NeedsReview open={needsReviewOpen} provider={dataProvider} meetings={catalogMeetings}
-        room={selectedRoomKey ?? ""} roomLabel={roomBuckets.find((bucket) => bucket.key === selectedRoomKey)?.name ?? ""}
+        room={selectedRoomKey ?? ""} roomLabel={selectedRoomName ?? ""}
+        otherRooms={reviewCounts && reviewRoomCount !== null && selectedRoomKey !== null ? Math.max(0, reviewCounts.total - reviewRoomCount) : 0}
         on:close={() => { needsReviewOpen = false; void refreshReviewCounts(); }}
         on:changed={() => { void refreshReviewCounts(); void refreshTags(true); }}
         on:openMeeting={(event) => openTopicMeeting(event.detail)} />
