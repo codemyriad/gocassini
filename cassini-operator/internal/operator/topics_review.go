@@ -1096,9 +1096,9 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 	}
 	rows, err := t.store.db.QueryContext(ctx, `SELECT s.tag_id,l.label,l.color,l.icon,s.opus_name,s.rule,s.support_words,
  (SELECT COUNT(*) FROM topic_evidence e WHERE e.opus_name=s.opus_name AND e.tag_id=s.tag_id),l.label_folded
- `+pending+` AND (?2='' OR s.tag_id=?2) AND (?5=0 OR (l.label_folded,s.tag_id,s.opus_name)>(?6,?7,?8))
+ `+pending+` AND (?2='' OR s.tag_id=?2) AND (?4=0 OR (l.label_folded,s.tag_id,s.opus_name)>(?5,?6,?7))
  ORDER BY l.label_folded,s.tag_id,s.opus_name LIMIT ?3`,
-		string(set), tag, limit+1, 0, after != nil, c.Label, c.TagID, c.Opus)
+		string(set), tag, limit+1, after != nil, c.Label, c.TagID, c.Opus)
 	if err != nil {
 		return out, err
 	}

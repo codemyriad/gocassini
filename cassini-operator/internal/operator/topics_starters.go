@@ -136,7 +136,7 @@ func rewordStarters(ctx context.Context, tx *sql.Tx, now int64) error {
 	for _, starter := range startertopics.Catalog {
 		for _, earlier := range starter.Earlier {
 			// The database has one connection: read the ids before writing.
-			rows, err := tx.QueryContext(ctx, `SELECT tag_id FROM topic_library WHERE origin=? AND definition_sha=?`, starterOrigin+starter.Key, topicDefinitionSHA(earlier))
+			rows, err := tx.QueryContext(ctx, `SELECT tag_id FROM topic_library WHERE origin=? AND definition_sha=?`, starterOrigin+starter.Key, topicTextSHA(earlier))
 			if err != nil {
 				return err
 			}
@@ -159,7 +159,7 @@ func rewordStarters(ctx context.Context, tx *sql.Tx, now int64) error {
 				}
 				row.Revision++
 				if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET definition=?,definition_sha=?,revision=?,updated_by=?,updated_at=? WHERE tag_id=?`,
-					starter.Definition, topicDefinitionSHA(starter.Definition), row.Revision, starterAuthor, now, id); err != nil {
+					starter.Definition, topicTextSHA(starter.Definition), row.Revision, starterAuthor, now, id); err != nil {
 					return err
 				}
 				if err := appendTopicEvent(ctx, tx, id, row.Revision, starterAuthor, now, topicChange{Kind: "definition", Label: row.Label, Definition: starter.Definition, Color: row.Color, Icon: row.Icon, Status: row.Status}); err != nil {

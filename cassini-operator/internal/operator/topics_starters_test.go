@@ -159,7 +159,7 @@ func TestStarterLibraryUpgradeAddsNewStartersAndRewordsUneditedOnes(t *testing.T
 			}
 		} else if len(starter.Earlier) > 0 {
 			reworded++
-			if _, err := db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE origin=?`, starter.Earlier[0], topicDefinitionSHA(starter.Earlier[0]), starterOrigin+starter.Key); err != nil {
+			if _, err := db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE origin=?`, starter.Earlier[0], topicTextSHA(starter.Earlier[0]), starterOrigin+starter.Key); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -167,7 +167,7 @@ func TestStarterLibraryUpgradeAddsNewStartersAndRewordsUneditedOnes(t *testing.T
 	if reworded < 3 {
 		t.Fatalf("the catalogue rewords %d first-library starters; this test needs three", reworded)
 	}
-	if _, err := db.Exec(`UPDATE topic_library SET definition='Ours',definition_sha=? WHERE origin='starter:agenda'`, topicDefinitionSHA("Ours")); err != nil {
+	if _, err := db.Exec(`UPDATE topic_library SET definition='Ours',definition_sha=? WHERE origin='starter:agenda'`, topicTextSHA("Ours")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`UPDATE topic_library SET status='retired' WHERE origin='starter:wrap-up'`); err != nil {
@@ -206,7 +206,7 @@ func TestStarterLibraryUpgradeAddsNewStartersAndRewordsUneditedOnes(t *testing.T
 			t.Fatalf("%s: definition %q, revision %d, %d events, queued %d", starter.Key, definition, revision, events, queue[id])
 		}
 	}
-	if agenda := currentStarter("starter:agenda", topicDefinitionSHA("Ours")); agenda != nil {
+	if agenda := currentStarter("starter:agenda", topicTextSHA("Ours")); agenda != nil {
 		t.Fatal("an edited starter kept the cue rules")
 	}
 }
@@ -218,7 +218,7 @@ func TestEarlierStarterWordingKeepsCueRules(t *testing.T) {
 	for _, starter := range startertopics.Catalog {
 		for _, earlier := range starter.Earlier {
 			seen = true
-			if got := currentStarter(starterOrigin+starter.Key, topicDefinitionSHA(earlier)); got == nil || got.Key != starter.Key {
+			if got := currentStarter(starterOrigin+starter.Key, topicTextSHA(earlier)); got == nil || got.Key != starter.Key {
 				t.Fatalf("%s lost its rules on the earlier wording", starter.Key)
 			}
 		}

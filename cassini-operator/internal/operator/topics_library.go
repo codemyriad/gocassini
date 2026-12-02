@@ -114,8 +114,6 @@ type topicChange struct {
 	Scrubbed []string `json:"scrubbed,omitempty"`
 }
 
-func topicDefinitionSHA(definition string) string { return topicTextSHA(definition) }
-
 const topicLibraryColumns = `tag_id,label,definition,definition_sha,color,icon,status,merged_into,origin,revision,updated_at`
 
 func scanTopicRow(scan func(...any) error) (topicLibraryRow, error) {
@@ -612,7 +610,7 @@ func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int6
 		proposal = in.ProposalID
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,color,icon,status,origin,proposal_id,revision,created_by,created_at,updated_by,updated_at)
- VALUES(?,?,?,?,?,?,?,'active',?,?,1,?,?,?,?)`, in.TagID, in.Label, foldTagLabel(in.Label), in.Definition, topicDefinitionSHA(in.Definition), in.Color, in.Icon, in.Origin, proposal, caller, now, caller, now); err != nil {
+ VALUES(?,?,?,?,?,?,?,'active',?,?,1,?,?,?,?)`, in.TagID, in.Label, foldTagLabel(in.Label), in.Definition, topicTextSHA(in.Definition), in.Color, in.Icon, in.Origin, proposal, caller, now, caller, now); err != nil {
 		return err
 	}
 	if err := appendTopicEvent(ctx, tx, in.TagID, 1, caller, now, topicChange{Kind: "create", Label: in.Label, Definition: in.Definition, Color: in.Color, Icon: in.Icon, Status: topicStatusActive}); err != nil {
@@ -885,7 +883,7 @@ func planTopicEdit(row topicLibraryRow, in topicRequest) (after topicLibraryRow,
 	}
 	if in.Definition != nil && strings.TrimSpace(*in.Definition) != row.Definition {
 		after.Definition = strings.TrimSpace(*in.Definition)
-		after.DefinitionSHA = topicDefinitionSHA(after.Definition)
+		after.DefinitionSHA = topicTextSHA(after.Definition)
 		kind = "definition"
 		rescore = true
 	}

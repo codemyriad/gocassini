@@ -334,7 +334,7 @@ func TestReopenScoresTheSuggestionAgain(t *testing.T) {
 		}
 		// The definition is edited while the verdict stands. Its rescore
 		// passes over the decided meeting.
-		sha := topicDefinitionSHA("Shipping a release.")
+		sha := topicTextSHA("Shipping a release.")
 		if _, err := topics.store.db.Exec(`UPDATE topic_library SET definition='Shipping a release.',definition_sha=? WHERE tag_id='tag_release'`, sha); err != nil {
 			t.Fatal(err)
 		}

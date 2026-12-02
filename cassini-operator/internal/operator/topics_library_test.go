@@ -324,11 +324,11 @@ func TestTopicRescoreWritesOneTopicAndDropsStaleVectors(t *testing.T) {
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	s.runOnce(ctx)
 	// A topic whose definition points the same way as every passage.
-	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, topicDefinitionSHA("Exes.")); err != nil {
+	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, topicTextSHA("Exes.")); err != nil {
 		t.Fatal(err)
 	}
 	versions := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
-	if err := s.store.putTextVector(ctx, topicTextDefinition, topicDefinitionSHA("Exes."), versions, []float32{1, 0, 0, 0}); err != nil {
+	if err := s.store.putTextVector(ctx, topicTextDefinition, topicTextSHA("Exes."), versions, []float32{1, 0, 0, 0}); err != nil {
 		t.Fatal(err)
 	}
 	s.queueRescore(ctx, "tag_x")
@@ -746,7 +746,7 @@ func TestMergingAStarterIntoAPlainTagKeepsItsRules(t *testing.T) {
 	}
 	// A starter people reworded is a described topic, and stays one.
 	edited := starterID("agenda")
-	if _, err := db.Exec(`UPDATE topic_library SET definition='Ours',definition_sha=? WHERE tag_id=?`, topicDefinitionSHA("Ours"), edited); err != nil {
+	if _, err := db.Exec(`UPDATE topic_library SET definition='Ours',definition_sha=? WHERE tag_id=?`, topicTextSHA("Ours"), edited); err != nil {
 		t.Fatal(err)
 	}
 	if err := topics.libraryFollowMerge(ctx, edited, "tag_other", "plan", "alice", []string{"MEETING1.opus"}); err != nil {
@@ -762,9 +762,9 @@ func TestTopicRescoreStopsWhenItsTopicChangesAndKeepsANewRequest(t *testing.T) {
 	ctx := context.Background()
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	s.runOnce(ctx)
-	mustExec(t, s.store.db, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, topicDefinitionSHA("Exes."))
+	mustExec(t, s.store.db, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, topicTextSHA("Exes."))
 	versions := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
-	s.store.putTextVector(ctx, topicTextDefinition, topicDefinitionSHA("Exes."), versions, []float32{1, 0, 0, 0})
+	s.store.putTextVector(ctx, topicTextDefinition, topicTextSHA("Exes."), versions, []float32{1, 0, 0, 0})
 	inputs, _, _ := s.store.scoringInputs(ctx, versions)
 	// Retired after the pass read its inputs: nothing is written.
 	mustExec(t, s.store.db, `UPDATE topic_library SET status='retired' WHERE tag_id='tag_x'`)

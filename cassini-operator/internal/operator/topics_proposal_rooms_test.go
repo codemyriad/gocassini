@@ -95,7 +95,7 @@ func TestARewordedStarterMarksTheProposalRoomsDirty(t *testing.T) {
 	if key == "" {
 		t.Skip("the catalogue rewords no starter")
 	}
-	if _, err := db.Exec(`UPDATE topic_library SET definition=?,definition_sha=?,status='active' WHERE origin=?`, earlier, topicDefinitionSHA(earlier), starterOrigin+key); err != nil {
+	if _, err := db.Exec(`UPDATE topic_library SET definition=?,definition_sha=?,status='active' WHERE origin=?`, earlier, topicTextSHA(earlier), starterOrigin+key); err != nil {
 		t.Fatal(err)
 	}
 	seedProposalInRoom(t, db, "tp_r1", "r1", proposalOpen)

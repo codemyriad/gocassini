@@ -5,7 +5,7 @@ import "testing"
 func TestATopicEditIsPlannedFieldByField(t *testing.T) {
 	str := func(s string) *string { return &s }
 	merged := "tag_into"
-	row := topicLibraryRow{TagID: "tag_x", Label: "Hiring", Definition: "Recruiting.", DefinitionSHA: topicDefinitionSHA("Recruiting."), Color: str("teal"), Status: topicStatusActive, Revision: 3}
+	row := topicLibraryRow{TagID: "tag_x", Label: "Hiring", Definition: "Recruiting.", DefinitionSHA: topicTextSHA("Recruiting."), Color: str("teal"), Status: topicStatusActive, Revision: 3}
 	retired := row
 	retired.Status, retired.MergedInto = topicStatusRetired, &merged
 	for _, c := range []struct {
@@ -20,7 +20,7 @@ func TestATopicEditIsPlannedFieldByField(t *testing.T) {
 		{"a new name", row, topicRequest{Label: str(" Hiring now ")}, "edit", false, func(a topicLibraryRow) bool { return a.Label == "Hiring now" }},
 		{"a new icon", row, topicRequest{Icon: str("star")}, "edit", false, func(a topicLibraryRow) bool { return a.Icon != nil && *a.Icon == "star" }},
 		{"a new definition", row, topicRequest{Label: str("Jobs"), Definition: str(" Open roles. ")}, "definition", true, func(a topicLibraryRow) bool {
-			return a.Definition == "Open roles." && a.DefinitionSHA == topicDefinitionSHA("Open roles.") && a.Label == "Jobs"
+			return a.Definition == "Open roles." && a.DefinitionSHA == topicTextSHA("Open roles.") && a.Label == "Jobs"
 		}},
 		{"a retirement", row, topicRequest{Status: str(topicStatusRetired)}, "retire", false, func(a topicLibraryRow) bool { return a.Status == topicStatusRetired }},
 		{"a restore", retired, topicRequest{Status: str(topicStatusActive)}, "restore", true, func(a topicLibraryRow) bool { return a.Status == topicStatusActive && a.MergedInto == nil }},
