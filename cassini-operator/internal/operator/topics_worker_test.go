@@ -1223,7 +1223,8 @@ func readFakeFile(t *testing.T, cli fakeTopicsCLI, name string) string {
 }
 
 // worker.lastError describes the worker now: a meeting read to the end
-// clears an error left from before.
+// clears an error left from before, but not a definition that is still too
+// long; that one ends once the definition is edited.
 func TestTopicsAFinishedMeetingClearsTheLastError(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	s.recordError(errors.New("waiting for memory"))
@@ -1347,4 +1348,40 @@ func TestTopicsSwitchingOnReconcilesInTheWorkerLoop(t *testing.T) {
 	s.statsMu.Unlock()
 	put(`{"enabled":true}`)
 	waitReconcile("after switching on")
+}
+
+func TestTopicsATooLongNoticeLastsUntilTheDefinitionIsEdited(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	ctx := context.Background()
+	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_long','Essays','essays','TOOLONG definition.',?,'active','manual',1,'a',1,'a',1)`,
+		topicDefinitionSHA("TOOLONG definition.")); err != nil {
+		t.Fatal(err)
+	}
+	cli.write("too-long", "TOOLONG")
+	lastError := func() string {
+		s.statsMu.Lock()
+		defer s.statsMu.Unlock()
+		return s.stats.LastError
+	}
+	publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	if !s.runOnce(ctx) {
+		t.Fatal("nothing ran")
+	}
+	if !strings.Contains(lastError(), "Essays") {
+		t.Fatalf("after the first meeting: %q", lastError())
+	}
+	publishTopicTestMeeting(t, s, "job-b", "transcript B", 1)
+	s.runOnce(ctx)
+	if !strings.Contains(lastError(), "Essays") {
+		t.Fatalf("a later meeting cleared a definition that is still too long: %q", lastError())
+	}
+	short := "Short essays."
+	if _, err := s.store.db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE tag_id='tag_long'`, short, topicDefinitionSHA(short)); err != nil {
+		t.Fatal(err)
+	}
+	publishTopicTestMeeting(t, s, "job-c", "transcript C", 1)
+	s.runOnce(ctx)
+	if got := lastError(); got != "" {
+		t.Fatalf("after the edit: %q", got)
+	}
 }

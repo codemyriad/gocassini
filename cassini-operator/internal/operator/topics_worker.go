@@ -124,6 +124,9 @@ type topicsService struct {
 	// tooLong are the definitions the CLI found over the token cap, by
 	// tooLongKey: not sent again until edited or the model changes.
 	tooLong map[string]bool
+	// tooLongNotice names the topics tooLong keeps out. It stays the last
+	// error while it holds, since a finished meeting does not end it.
+	tooLongNotice string
 	// hold pauses the whole worker; guarded by statsMu.
 	hold topicsHold
 	// reconcileNow asks the loop for a reconcile before its next pass.
@@ -734,9 +737,9 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 	}
 	s.markRoomDirty(base, row.OpusName)
 	// A meeting read to the end: an earlier error no longer describes the
-	// worker.
+	// worker, apart from definitions that are too long.
 	s.statsMu.Lock()
-	s.stats.LastError = ""
+	s.stats.LastError = s.tooLongNotice
 	if run.unchanged {
 		s.stats.Rescored++
 	}
@@ -1081,6 +1084,10 @@ func (s *topicsService) ensureTextVectors(ctx context.Context, v topicVersions) 
 			kept = append(kept, t)
 		}
 	}
+	if len(kept) == len(missing) {
+		// No active definition is still too long: edited or retired.
+		s.tooLongNotice = ""
+	}
 	missing = kept
 	s.statsMu.Unlock()
 	if len(missing) == 0 {
@@ -1197,7 +1204,11 @@ func (s *topicsService) skipTooLong(ctx context.Context, texts []topicText, v to
 		}
 		rows.Close()
 	}
-	s.recordError(fmt.Errorf("a definition is too long for the model, so these topics are not suggested until it is shortened: %s", strings.Join(labels, ", ")))
+	notice := fmt.Errorf("a definition is too long for the model, so these topics are not suggested until it is shortened: %s", strings.Join(labels, ", "))
+	s.statsMu.Lock()
+	s.tooLongNotice = notice.Error()
+	s.statsMu.Unlock()
+	s.recordError(notice)
 }
 
 // topicPassagesHeader is the first line of a `cassini topics embed` output.
