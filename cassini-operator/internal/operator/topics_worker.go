@@ -137,6 +137,10 @@ type topicsService struct {
 	// reconcileNow asks the loop for a reconcile before its next pass.
 	reconcileNow atomic.Bool
 
+	// recomputeWaited says when each proposal that waits in recompute was
+	// last tried (recomputeProposals; the worker's goroutine only).
+	recomputeWaited map[string]int64
+
 	// Seams for tests.
 	archive   func(ctx context.Context, opusName, dir string) (path, digest string, err error)
 	delivered func(ctx context.Context, opusName string) (digest string, exists bool, err error)

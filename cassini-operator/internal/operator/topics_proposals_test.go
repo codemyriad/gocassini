@@ -493,11 +493,104 @@ func TestRecomputeWaitsForMembersOfAnotherModelAndKeepsADismissal(t *testing.T) 
 		t.Fatalf("it must wait, hidden, for the member's new vectors: %s", state)
 	}
 	seedRoomMeeting(t, s, "m1.opus", "room-a", 2, 2, v, uvec(0, 1, 0, 0), "garage parking permits")
+	// As the worker does after an embed: the proposal is tried again at once.
+	s.markRoomDirty(ctx, "m1.opus")
 	if err := s.recomputeProposals(ctx, inputs); err != nil {
 		t.Fatal(err)
 	}
 	if state := proposalState(s, id); state != proposalDismissed {
 		t.Fatalf("the dismissal is kept: %s", state)
+	}
+}
+
+// A proposal that has to wait in recompute (search lost a member's text) is
+// not rebuilt on every pass of the worker: it is tried again ten minutes
+// later, or as soon as a meeting of its room is embedded.
+func TestAProposalWaitingInRecomputeIsTriedAgainLaterOrWhenItsRoomChanges(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		then func(t *testing.T, s *topicsService, now *time.Time)
+	}{
+		{"ten minutes later", func(t *testing.T, s *topicsService, now *time.Time) { *now = now.Add(proposalRecomputeEvery) }},
+		{"a meeting of the room is embedded", func(t *testing.T, s *topicsService, now *time.Time) { s.markRoomDirty(context.Background(), "m0.opus") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, v, id := proposalFixture(t, 4, "garage parking permits")
+			ctx := context.Background()
+			// Ahead of the dirty mark the retirement leaves.
+			now := time.Now().Add(time.Hour)
+			s.store.now = func() time.Time { return now }
+			retireTopicTestMeeting(t, s, "m3.opus")
+			if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3.opus", meetingRetireReasonExpired) }); err != nil {
+				t.Fatal(err)
+			}
+			if err := s.rt.searchStore.ForgetMeeting(ctx, "m0.opus"); err != nil {
+				t.Fatal(err)
+			}
+			inputs, _, _ := s.store.scoringInputs(ctx, v)
+			recompute := func() string {
+				t.Helper()
+				if err := s.recomputeProposals(ctx, inputs); err != nil {
+					t.Fatal(err)
+				}
+				return proposalState(s, id)
+			}
+			if state := recompute(); state != proposalRecompute {
+				t.Fatalf("with no text for a member it must wait: %s", state)
+			}
+			// Search holds the text again, but nothing tells the worker.
+			seedRoomMeeting(t, s, "m0.opus", "room-a", 1, 1, v, uvec(0, 1, 0, 0), "garage parking permits")
+			now = now.Add(30 * time.Second)
+			if state := recompute(); state != proposalRecompute {
+				t.Fatalf("it was rebuilt again on the next pass, 30 s later: %s", state)
+			}
+			tc.then(t, s, &now)
+			if state := recompute(); state != proposalOpen {
+				t.Fatalf("it must be tried again now: %s", state)
+			}
+		})
+	}
+}
+
+// Retirements can leave a proposal whose text gives no name (a word needs
+// two meetings). It does not wait in recompute for a name that cannot come.
+func TestRecomputeFinishesAProposalThatCannotBeNamed(t *testing.T) {
+	s, _, id := proposalFixture(t, 3, "garage parking permits")
+	ctx := context.Background()
+	for _, name := range []string{"m2.opus", "m1.opus"} {
+		retireTopicTestMeeting(t, s, name)
+		if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, name, meetingRetireReasonExpired) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var name *string
+	var meetings int
+	s.store.db.QueryRow(`SELECT draft_name,meeting_count FROM topic_proposal WHERE id=?`, id).Scan(&name, &meetings)
+	if state := proposalState(s, id); state != proposalStale || name != nil || meetings != 1 {
+		t.Fatalf("state %s, name %v, %d meetings: want stale, unnamed, on the one meeting left", state, name, meetings)
+	}
+}
+
+func TestMeetingSetsReadAMeetingOnce(t *testing.T) {
+	s, _, _ := proposalFixture(t, 3, "garage parking permits")
+	ctx := context.Background()
+	sets := &meetingSets{vectors: s.vectors}
+	first, ok, err := sets.get(ctx, "m0.opus")
+	if err != nil || !ok || len(first.Passages) == 0 {
+		t.Fatalf("first read: %d passages, %v, %v", len(first.Passages), ok, err)
+	}
+	if err := s.vectors.replaceMeeting(ctx, "m0.opus", topicPassageSet{EmbedKey: "k2", ModelRevision: "other"}); err != nil {
+		t.Fatal(err)
+	}
+	again, ok, err := sets.get(ctx, "m0.opus")
+	if err != nil || !ok || again.ModelRevision != first.ModelRevision || len(again.Passages) != len(first.Passages) {
+		t.Fatalf("the meeting was read again: %+v, %v, %v", again.ModelRevision, ok, err)
+	}
+	if _, ok, err := sets.get(ctx, "none.opus"); ok || err != nil {
+		t.Fatalf("a meeting with no passages: %v, %v", ok, err)
 	}
 }
 

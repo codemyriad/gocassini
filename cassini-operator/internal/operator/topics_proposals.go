@@ -31,6 +31,7 @@ const (
 	proposalWindow         = 90 * 24 * time.Hour
 	proposalRoomEvery      = 6 * time.Hour
 	proposalNightly        = 24 * time.Hour
+	proposalRecomputeEvery = 10 * time.Minute
 	proposalEdgeShare      = 0.05
 	proposalNearestCosine  = 0.78
 	proposalMatchOverlap   = 0.5
@@ -792,9 +793,11 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 		g := namedGroup{group: groups[p.group], nearest: nearestTopic(groups[p.group].Centroid, inputs)}
 		// A failed read ends the room's pass with nothing written: proposals
 		// keep the names they have, and the room is tried again later.
-		if g.name, g.hints, g.ok, err = t.nameGroup(ctx, groups[p.group].Members, speakers); err != nil {
+		var ready bool
+		if g.name, g.hints, ready, err = t.nameGroup(ctx, groups[p.group].Members, speakers, t.vectors.meeting); err != nil {
 			return fmt.Errorf("naming: %w", err)
 		}
+		g.ok = ready && g.name != ""
 		named[p.group] = g
 	}
 	if proposalBeforeWrite != nil {
@@ -861,9 +864,10 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 var proposalBeforeWrite func()
 
 type namedGroup struct {
-	group   proposalGroup
-	name    string
-	hints   []string
+	group proposalGroup
+	name  string
+	hints []string
+	// ok: the group has a draft name.
 	ok      bool
 	nearest string
 }
@@ -944,10 +948,11 @@ func nearestTopic(centroid []float32, inputs topicScoringInputs) string {
 // another way, is a word like any other. A naming document is one stored
 // passage of a member meeting (its search text in that time range), so the
 // common-word cut works over passages as the design says, not over short
-// utterances. ok is false while search or the vectors file does not hold a
-// member: naming waits rather than name from part of the evidence. An error
-// is a read that failed; the caller logs it.
-func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandidate, roomSpeakers map[string]bool) (name string, hints []string, ok bool, err error) {
+// utterances. ready is false while search or the vectors file does not hold
+// a member: naming waits rather than name from part of the evidence. With
+// ready true, a name of "" says that no word stands out. An error is a read
+// that failed; the caller logs it. load reads a meeting's stored passages.
+func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandidate, roomSpeakers map[string]bool, load func(context.Context, string) (topicPassageSet, bool, error)) (name string, hints []string, ready bool, err error) {
 	search := t.rt.searchStore
 	if search == nil {
 		return "", nil, false, nil
@@ -975,7 +980,7 @@ func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandida
 	}
 	sort.Strings(meetingsSorted)
 	for _, opus := range meetingsSorted {
-		set, ok, err := t.vectors.meeting(ctx, opus)
+		set, ok, err := load(ctx, opus)
 		if err != nil {
 			return "", nil, false, err
 		}
@@ -1010,7 +1015,35 @@ func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandida
 	}
 	isName := speakerTermExcluder(key, names)
 	name, hints = draftTopicName(texts, func(term string) bool { return ids[term] || isName(term) })
-	return name, hints, name != "", nil
+	return name, hints, true, nil
+}
+
+// meetingSets reads each meeting's stored passages once, for the work on one
+// proposal: a meeting's vectors are large, and a proposal has many passages
+// of the same meeting.
+type meetingSets struct {
+	vectors *topicsVectorStore
+	loaded  map[string]loadedMeetingSet
+}
+
+type loadedMeetingSet struct {
+	set topicPassageSet
+	ok  bool
+}
+
+func (m *meetingSets) get(ctx context.Context, opus string) (topicPassageSet, bool, error) {
+	if l, done := m.loaded[opus]; done {
+		return l.set, l.ok, nil
+	}
+	set, ok, err := m.vectors.meeting(ctx, opus)
+	if err != nil {
+		return set, false, err
+	}
+	if m.loaded == nil {
+		m.loaded = map[string]loadedMeetingSet{}
+	}
+	m.loaded[opus] = loadedMeetingSet{set, ok}
+	return set, ok, nil
 }
 
 // recomputeProposals rebuilds proposals a retirement left in recompute, from
@@ -1018,119 +1051,149 @@ func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandida
 // chunker. A member whose passages moved (a rerun, a new chunker) is mapped
 // to the passage of its meeting it overlaps by half or more, and dropped when
 // none does; a member whose meeting has no vectors any more is dropped. While
-// a member still waits to be embedded under the current versions the
-// proposal stays in recompute, and so stays hidden. A decided proposal
-// (approved, linked, dismissed) and a stale one keep their state; an open one
-// that no longer recurs turns stale; one with no member left is deleted.
+// a member still waits to be embedded under the current versions, or search
+// does not hold its text yet, the proposal stays in recompute, and so stays
+// hidden: it is tried again every ten minutes, and as soon as a meeting of
+// its room is embedded. A decided proposal (approved, linked, dismissed) and
+// a stale one keep their state; an open one that no longer recurs turns
+// stale; one with no member left is deleted. A proposal whose text gives no
+// name is written without one, as a pass writes it.
 func (t *topicsService) recomputeProposals(ctx context.Context, inputs topicScoringInputs) error {
 	stored, err := loadProposals(ctx, t.store.db, `state=?`, proposalRecompute)
 	if err != nil {
 		return err
 	}
-	v := inputs.Versions
+	waited := map[string]int64{}
+	for _, p := range stored {
+		if at, ok := t.recomputeWaited[p.ID]; ok {
+			waited[p.ID] = at
+		}
+	}
+	t.recomputeWaited = waited
 	var speakers map[string]map[string]bool
 	for _, p := range stored {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		members := t.liveMembers(ctx, p.Members)
-		info, err := t.rt.meetingMetadata.meetingInfo(ctx, memberNames(members))
+		now := t.store.unix()
+		if at, ok := waited[p.ID]; ok && now-at < int64(proposalRecomputeEvery/time.Second) {
+			// Nothing a recompute reads changed, unless a meeting of the room
+			// was embedded since: that marks the room dirty.
+			var dirty int64
+			if err := t.store.db.QueryRowContext(ctx, `SELECT dirty_at FROM topic_room_dirty WHERE room_id=?`, p.RoomID).Scan(&dirty); err != nil || dirty < at {
+				continue
+			}
+		}
+		done, err := t.recomputeProposal(ctx, p, inputs, &speakers)
 		if err != nil {
 			return err
 		}
-		var full []proposalCandidate
-		var vectors [][]float32
-		ready := true
-		seen := map[string]bool{}
-		for _, m := range members {
-			set, ok, err := t.vectors.meeting(ctx, m.Opus)
-			if err != nil {
-				return err
-			}
-			if !ok {
-				continue
-			}
-			if set.ModelRevision != v.ModelRevision || set.RecipeVersion != v.RecipeVersion || set.ChunkerVersion != v.ChunkerVersion {
-				ready = false
-				break
-			}
-			for _, passage := range set.Passages {
-				shorter := min(m.EndMS-m.StartMS, passage.EndMS-passage.StartMS)
-				overlap := min(m.EndMS, passage.EndMS) - max(m.StartMS, passage.StartMS)
-				if passage.StartMS != m.StartMS && (shorter <= 0 || float64(overlap) < 0.5*float64(shorter)) {
-					continue
-				}
-				key := fmt.Sprintf("%s\x00%d", m.Opus, passage.StartMS)
-				if seen[key] {
-					break
-				}
-				seen[key] = true
-				var duration int64
-				for _, q := range set.Passages {
-					duration = max(duration, q.EndMS)
-				}
-				full = append(full, proposalCandidate{Opus: m.Opus, At: info[m.Opus].At, StartMS: passage.StartMS, EndMS: passage.EndMS, Duration: duration, Vector: passage.Vector})
-				vectors = append(vectors, passage.Vector)
-				break
-			}
+		if done {
+			delete(waited, p.ID)
+		} else {
+			waited[p.ID] = now
 		}
-		if !ready {
-			continue
-		}
-		now := t.store.unix()
-		if len(full) == 0 {
-			if _, err := t.store.db.ExecContext(ctx, `DELETE FROM topic_proposal WHERE id=? AND state=?`, p.ID, proposalRecompute); err != nil {
-				return err
-			}
-			continue
-		}
-		group := proposalGroup{Members: full, Centroid: normalizedSum(vectors)}
-		if speakers == nil {
-			if speakers, err = t.roomSpeakerTerms(ctx); err != nil {
-				return err
-			}
-		}
-		name, hints, ok, err := t.nameGroup(ctx, full, speakers[p.RoomID])
+	}
+	return nil
+}
+
+// recomputeProposal rebuilds one proposal. done is false when it has to wait
+// in recompute. speakers holds the rooms' speaker terms, read when the first
+// proposal needs them.
+func (t *topicsService) recomputeProposal(ctx context.Context, p storedProposal, inputs topicScoringInputs, speakers *map[string]map[string]bool) (done bool, err error) {
+	v := inputs.Versions
+	members := t.liveMembers(ctx, p.Members)
+	info, err := t.rt.meetingMetadata.meetingInfo(ctx, memberNames(members))
+	if err != nil {
+		return false, err
+	}
+	sets := &meetingSets{vectors: t.vectors}
+	durations := map[string]int64{}
+	var full []proposalCandidate
+	var vectors [][]float32
+	seen := map[string]bool{}
+	for _, m := range members {
+		set, ok, err := sets.get(ctx, m.Opus)
 		if err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			// The proposal stays hidden, in recompute, and the others go on.
-			t.logf("proposals: recompute %s: naming: %v", p.ID, err)
-			continue
+			return false, err
 		}
 		if !ok {
 			continue
 		}
-		state := p.Prior
-		switch state {
-		case proposalApproved, proposalLinked, proposalDismissed, proposalStale:
-		default:
-			state = proposalOpen
-			if !group.recurs() {
-				state = proposalStale
-			}
+		if set.ModelRevision != v.ModelRevision || set.RecipeVersion != v.RecipeVersion || set.ChunkerVersion != v.ChunkerVersion {
+			return false, nil
 		}
-		g := namedGroup{group: group, name: name, hints: hints, ok: true, nearest: nearestTopic(group.Centroid, inputs)}
-		err = t.store.inTx(ctx, func(tx *sql.Tx) error {
-			var current string
-			if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_proposal WHERE id=?`, p.ID).Scan(&current); err != nil || current != proposalRecompute {
-				if errors.Is(err, sql.ErrNoRows) {
-					return nil
-				}
-				return err
+		duration, ok := durations[m.Opus]
+		if !ok {
+			for _, q := range set.Passages {
+				duration = max(duration, q.EndMS)
 			}
-			if live := t.liveMembers(ctx, full); len(live) != len(full) {
-				// Another retirement meanwhile: the next pass recomputes again.
-				return nil
+			durations[m.Opus] = duration
+		}
+		for _, passage := range set.Passages {
+			shorter := min(m.EndMS-m.StartMS, passage.EndMS-passage.StartMS)
+			overlap := min(m.EndMS, passage.EndMS) - max(m.StartMS, passage.StartMS)
+			if passage.StartMS != m.StartMS && (shorter <= 0 || float64(overlap) < 0.5*float64(shorter)) {
+				continue
 			}
-			return writeProposal(ctx, tx, p.ID, "", state, g, full, v, now, false)
-		})
-		if err != nil {
-			return err
+			key := fmt.Sprintf("%s\x00%d", m.Opus, passage.StartMS)
+			if seen[key] {
+				break
+			}
+			seen[key] = true
+			full = append(full, proposalCandidate{Opus: m.Opus, At: info[m.Opus].At, StartMS: passage.StartMS, EndMS: passage.EndMS, Duration: duration, Vector: passage.Vector})
+			vectors = append(vectors, passage.Vector)
+			break
 		}
 	}
-	return nil
+	now := t.store.unix()
+	if len(full) == 0 {
+		_, err := t.store.db.ExecContext(ctx, `DELETE FROM topic_proposal WHERE id=? AND state=?`, p.ID, proposalRecompute)
+		return true, err
+	}
+	group := proposalGroup{Members: full, Centroid: normalizedSum(vectors)}
+	if *speakers == nil {
+		if *speakers, err = t.roomSpeakerTerms(ctx); err != nil {
+			return false, err
+		}
+	}
+	name, hints, ready, err := t.nameGroup(ctx, full, (*speakers)[p.RoomID], sets.get)
+	if err != nil {
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		// The proposal stays hidden, in recompute, and the others go on.
+		t.logf("proposals: recompute %s: naming: %v", p.ID, err)
+		return false, nil
+	}
+	if !ready {
+		return false, nil
+	}
+	state := p.Prior
+	switch state {
+	case proposalApproved, proposalLinked, proposalDismissed, proposalStale:
+	default:
+		state = proposalOpen
+		if !group.recurs() {
+			state = proposalStale
+		}
+	}
+	g := namedGroup{group: group, name: name, hints: hints, ok: name != "", nearest: nearestTopic(group.Centroid, inputs)}
+	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
+		var current string
+		if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_proposal WHERE id=?`, p.ID).Scan(&current); err != nil || current != proposalRecompute {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		if live := t.liveMembers(ctx, full); len(live) != len(full) {
+			// Another retirement meanwhile: the next pass recomputes again.
+			return nil
+		}
+		return writeProposal(ctx, tx, p.ID, "", state, g, full, v, now, false)
+	})
+	return err == nil, err
 }
 
 func memberNames(members []proposalCandidate) []string {
