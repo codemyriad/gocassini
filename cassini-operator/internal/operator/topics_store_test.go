@@ -66,7 +66,9 @@ PRAGMA foreign_keys=ON;`); err != nil {
 			t.Fatal(err)
 		}
 		var title int
-		store.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('meeting_annotations') WHERE name='title'`).Scan(&title)
+		if err := store.db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('meeting_annotations') WHERE name='title'`).Scan(&title); err != nil {
+			t.Fatal(err)
+		}
 		if title != 0 {
 			t.Fatal("the schema 7 fixture still has the title column")
 		}
@@ -85,9 +87,15 @@ PRAGMA foreign_keys=ON;`); err != nil {
 		t.Fatalf("version %d %v", v, err)
 	}
 	var marks, receipts, topics int
-	store.db.QueryRow(`SELECT COUNT(*) FROM annotation_tag WHERE opus_name='kept.opus'`).Scan(&marks)
-	store.db.QueryRow(`SELECT COUNT(*) FROM annotation_receipt`).Scan(&receipts)
-	store.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'topic_%'`).Scan(&topics)
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM annotation_tag WHERE opus_name='kept.opus'`).Scan(&marks); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM annotation_receipt`).Scan(&receipts); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE 'topic_%'`).Scan(&topics); err != nil {
+		t.Fatal(err)
+	}
 	if marks == 0 || receipts != 1 || topics != 14 {
 		t.Fatalf("marks %d receipts %d topic tables %d", marks, receipts, topics)
 	}
@@ -136,7 +144,9 @@ INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('m
 		t.Fatalf("release: %s %s %d %v", state, rule, words, err)
 	}
 	var evidence int
-	store.db.QueryRow(`SELECT COUNT(*) FROM topic_evidence WHERE opus_name='m.opus' AND tag_id='tag_release' AND counted=1`).Scan(&evidence)
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM topic_evidence WHERE opus_name='m.opus' AND tag_id='tag_release' AND counted=1`).Scan(&evidence); err != nil {
+		t.Fatal(err)
+	}
 	if evidence != 1 {
 		t.Fatalf("one joined span of evidence, got %d", evidence)
 	}
@@ -145,18 +155,24 @@ INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('m
 		t.Fatalf("a carried topic is confirmed directly: %s %s %v", verdict, source, err)
 	}
 	var n int
-	store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE tag_id IN ('tag_hire','tag_rejected')`).Scan(&n)
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE tag_id IN ('tag_hire','tag_rejected')`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
 	if n != 0 {
 		t.Fatal("no suggestion for a carried or rejected topic")
 	}
-	store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id='tag_decided'`).Scan(&state)
+	if err := store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id='tag_decided'`).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
 	if state != "decided" {
 		t.Fatalf("a decided row is never touched: %s", state)
 	}
 
 	// The transcript changes and the topic no longer qualifies: withdrawn.
 	apply(scoreMeetingTopics([]topicPassage{{WordCount: 50, Vector: []float32{0, 0, 0, 1}}}, in))
-	store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id='tag_release'`).Scan(&state)
+	if err := store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id='tag_release'`).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
 	if state != "withdrawn" {
 		t.Fatalf("release after the change: %s", state)
 	}
@@ -172,11 +188,15 @@ func TestTopicEnqueueKeepsBlockedRowsAndRaisesPriority(t *testing.T) {
 		t.Fatalf("a publish raises a backfill row: %v %v", changed, err)
 	}
 	var priority, attempt int
-	store.db.QueryRow(`SELECT priority,published_attempt FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&priority, &attempt)
+	if err := store.db.QueryRow(`SELECT priority,published_attempt FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&priority, &attempt); err != nil {
+		t.Fatal(err)
+	}
 	if priority != topicPriorityPublish || attempt != 2 {
 		t.Fatalf("priority %d attempt %d", priority, attempt)
 	}
-	store.db.Exec(`UPDATE topic_meeting SET state='blocked' WHERE opus_name='a.opus'`)
+	if _, err := store.db.Exec(`UPDATE topic_meeting SET state='blocked' WHERE opus_name='a.opus'`); err != nil {
+		t.Fatal(err)
+	}
 	if changed, _ := store.enqueue(ctx, "a.opus", "a", topicPriorityBackfill, topicEnqueue{}); changed {
 		t.Fatal("the reconciler and backfill never unblock a meeting")
 	}
@@ -184,7 +204,9 @@ func TestTopicEnqueueKeepsBlockedRowsAndRaisesPriority(t *testing.T) {
 		t.Fatal(err)
 	}
 	var state string
-	store.db.QueryRow(`SELECT state FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&state)
+	if err := store.db.QueryRow(`SELECT state FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&state); err != nil {
+		t.Fatal(err)
+	}
 	if state != topicStateQueued {
 		t.Fatalf("a new delivery unblocks it: %s", state)
 	}

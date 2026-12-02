@@ -346,7 +346,9 @@ func TestTopicsAChangedScorerRescoresCheckedMeetingsFromTheirStoredVectors(t *te
 		t.Fatal(err)
 	}
 	var n int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion`).Scan(&n)
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
 	if n != 0 {
 		t.Fatal("a meeting with the current scorer was scored again")
 	}

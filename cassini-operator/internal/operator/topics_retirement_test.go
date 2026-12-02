@@ -48,7 +48,9 @@ func TestTopicsRetirementRemovesTheMeetingFromBothTopicStores(t *testing.T) {
 				t.Fatalf("the meeting's own receipt is kept: %d %v", single, err)
 			}
 			var state string
-			s.store.db.QueryRow(`SELECT state FROM topic_proposal WHERE id='proposal-job-gone'`).Scan(&state)
+			if err := s.store.db.QueryRow(`SELECT state FROM topic_proposal WHERE id='proposal-job-gone'`).Scan(&state); err != nil {
+				t.Fatal(err)
+			}
 			if state != "recompute" {
 				t.Fatalf("a proposal drawn on the retired meeting: %s", state)
 			}

@@ -299,7 +299,9 @@ func (f gateFixture) seed(t *testing.T, name string, c float64, verdict, source 
 		f.addVectors(t, name, c)
 	}
 	if verdict != "" {
-		f.s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES(?,'tag_x',?,?,1,?,?)`, name, verdict, source, f.sha, topicsScorerKey())
+		if _, err := f.s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES(?,'tag_x',?,?,1,?,?)`, name, verdict, source, f.sha, topicsScorerKey()); err != nil {
+			t.Fatal(err)
+		}
 	}
 	_ = ctx
 }
@@ -329,7 +331,9 @@ func (f gateFixture) expire(t *testing.T) {
 	g, _ := f.gate(t)
 	g.FittedAt = 0
 	raw, _ := json.Marshal(g)
-	f.s.store.db.Exec(`UPDATE topic_meta SET value=? WHERE key=?`, string(raw), topicGateMetaPrefix+"tag_x")
+	if _, err := f.s.store.db.Exec(`UPDATE topic_meta SET value=? WHERE key=?`, string(raw), topicGateMetaPrefix+"tag_x"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestFittedGatesRescoreTheirTopicAndLapseWithTheDefinition(t *testing.T) {
@@ -350,7 +354,9 @@ func TestFittedGatesRescoreTheirTopicAndLapseWithTheDefinition(t *testing.T) {
 	}
 	suggestion := func() (string, string) {
 		var state, key string
-		s.store.db.QueryRow(`SELECT state,scorer_key FROM topic_suggestion WHERE opus_name='open.opus' AND tag_id='tag_x'`).Scan(&state, &key)
+		if err := s.store.db.QueryRow(`SELECT state,scorer_key FROM topic_suggestion WHERE opus_name='open.opus' AND tag_id='tag_x'`).Scan(&state, &key); err != nil {
+			t.Fatal(err)
+		}
 		return state, key
 	}
 	if state, key := suggestion(); state != "pending" || key != topicsScorerKey() {
@@ -382,7 +388,9 @@ func TestFittedGatesRescoreTheirTopicAndLapseWithTheDefinition(t *testing.T) {
 	}
 	// A new definition voids the fit: its verdicts were about the old one.
 	newSHA := topicDefinitionSHA("Exes and wyes.")
-	s.store.db.Exec(`UPDATE topic_library SET definition='Exes and wyes.',definition_sha=? WHERE tag_id='tag_x'`, newSHA)
+	if _, err := s.store.db.Exec(`UPDATE topic_library SET definition='Exes and wyes.',definition_sha=? WHERE tag_id='tag_x'`, newSHA); err != nil {
+		t.Fatal(err)
+	}
 	s.store.putTextVector(ctx, topicTextDefinition, newSHA, v, gateTopic)
 	inputs, _, _ = s.store.scoringInputs(ctx, v)
 	if inputs.Topics[0].Params != topicScorerDefaults || inputs.Topics[0].ScorerKey != topicsScorerKey() {
@@ -399,10 +407,16 @@ func TestFittedGatesRescoreTheirTopicAndLapseWithTheDefinition(t *testing.T) {
 func TestTheExportHasScoresNoTextAndNothingFromRetiredMeetings(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
-	s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','Secret label','secret label','A private definition.','dsha','active','manual',1,'a',1,'a',1)`)
+	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','Secret label','secret label','A private definition.','dsha','active','manual',1,'a',1,'a',1)`); err != nil {
+		t.Fatal(err)
+	}
 	for _, name := range []string{"kept.opus", "gone.opus"} {
-		s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,language,language_confidence,detector_version,queued_at) VALUES(?,?,'done',0,'it',0.9,'d1',1)`, name, meetingStem(name))
-		s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,definition_sha,scorer_key,rule,support_words,peak,min_margin) VALUES(?,'tag_x','rejected','review','alice',5,'dsha','skey','short-strong',44,0.9,0.07)`, name)
+		if _, err := s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,language,language_confidence,detector_version,queued_at) VALUES(?,?,'done',0,'it',0.9,'d1',1)`, name, meetingStem(name)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,definition_sha,scorer_key,rule,support_words,peak,min_margin) VALUES(?,'tag_x','rejected','review','alice',5,'dsha','skey','short-strong',44,0.9,0.07)`, name); err != nil {
+			t.Fatal(err)
+		}
 	}
 	retireTopicTestMeeting(t, s, "gone.opus")
 	var out strings.Builder
@@ -504,7 +518,9 @@ func TestSwappingAVerdictRefitsAndAScorerChangeVoidsTheGate(t *testing.T) {
 	f.s.fitGates(ctx, f.v)
 	first, _ := f.gate(t)
 	// One rejection moves to another meeting: the counts stay the same.
-	f.s.store.db.Exec(`DELETE FROM topic_verdict WHERE opus_name='n0.opus'`)
+	if _, err := f.s.store.db.Exec(`DELETE FROM topic_verdict WHERE opus_name='n0.opus'`); err != nil {
+		t.Fatal(err)
+	}
 	f.seed(t, "n9.opus", 0.725, "rejected", "review", true)
 	f.expire(t)
 	f.s.fitGates(ctx, f.v)
@@ -527,7 +543,9 @@ func TestSwappingAVerdictRefitsAndAScorerChangeVoidsTheGate(t *testing.T) {
 	// A gate fitted against another global scorer does not apply.
 	second.GlobalKey = "an older scorer"
 	raw, _ := json.Marshal(second)
-	f.s.store.db.Exec(`UPDATE topic_meta SET value=? WHERE key=?`, string(raw), topicGateMetaPrefix+"tag_x")
+	if _, err := f.s.store.db.Exec(`UPDATE topic_meta SET value=? WHERE key=?`, string(raw), topicGateMetaPrefix+"tag_x"); err != nil {
+		t.Fatal(err)
+	}
 	inputs, _, _ := f.s.store.scoringInputs(ctx, f.v)
 	if inputs.Topics[0].Params != topicScorerDefaults {
 		t.Fatalf("a gate from another scorer applies: %+v", inputs.Topics[0].Params)
@@ -595,7 +613,9 @@ func TestAMeetingWithoutVectorsDoesNotKeepItsTopicRefitting(t *testing.T) {
 	if _, err := f.s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,model_revision,recipe_version,chunker_version,queued_at) VALUES('old.opus','old','blocked',0,'another-model',?,?,1)`, f.v.RecipeVersion, f.v.ChunkerVersion); err != nil {
 		t.Fatal(err)
 	}
-	f.s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES('old.opus','tag_x','rejected','review',1,?,?)`, f.sha, topicsScorerKey())
+	if _, err := f.s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES('old.opus','tag_x','rejected','review',1,?,?)`, f.sha, topicsScorerKey()); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.s.fitGates(ctx, f.v); err != nil {
 		t.Fatal(err)
 	}
@@ -610,7 +630,9 @@ func TestAMeetingWithoutVectorsDoesNotKeepItsTopicRefitting(t *testing.T) {
 		t.Fatalf("nothing changed, and the topic was fitted again: %+v", g)
 	}
 	// The meeting is embedded at last: that is a change.
-	f.s.store.db.Exec(`UPDATE topic_meeting SET state='done',model_revision=? WHERE opus_name='old.opus'`, f.v.ModelRevision)
+	if _, err := f.s.store.db.Exec(`UPDATE topic_meeting SET state='done',model_revision=? WHERE opus_name='old.opus'`, f.v.ModelRevision); err != nil {
+		t.Fatal(err)
+	}
 	f.addVectors(t, "old.opus", 0.705)
 	if err := f.s.fitGates(ctx, f.v); err != nil {
 		t.Fatal(err)
@@ -674,7 +696,9 @@ func TestARescoreUnderASupersededGateWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var n int
-	f.s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion`).Scan(&n)
+	if err := f.s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
 	if n != 0 {
 		t.Fatal("a rescore under the old gate must not write")
 	}

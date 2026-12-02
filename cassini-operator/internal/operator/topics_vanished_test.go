@@ -108,8 +108,8 @@ func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
 	if state != "recompute" || draft != nil || hints != nil {
 		t.Fatalf("a proposal drawn on the deleted recording keeps its words: %s %v %v", state, draft, hints)
 	}
-	if db.QueryRow(`SELECT state FROM topic_proposal WHERE id='proposal-job-kept'`).Scan(&state); state != "open" {
-		t.Fatalf("the other proposal: %s", state)
+	if err := db.QueryRow(`SELECT state FROM topic_proposal WHERE id='proposal-job-kept'`).Scan(&state); err != nil || state != "open" {
+		t.Fatalf("the other proposal: %s %v", state, err)
 	}
 }
 
