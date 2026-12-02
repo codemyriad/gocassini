@@ -38,9 +38,13 @@ announcements, and they stay after announcing:
   database, and an idle worker that reads the lock every 30 seconds;
 - the empty schema 9 tables in `annotations.sqlite3`.
 
-The public embed (`cassini-microsite/public/embed/v1/viewer.js`) leaves out the
-topic components at build time (`cassini-viewer/vite.public.config.ts`). It
-has no topic methods, so nothing there needs restoring.
+One more trace goes away at the next rebuild of the public embed: the
+committed `cassini-microsite/public/embed/v1/viewer.js` and its `.map`, which
+the microsite publishes. They were built before
+`cassini-viewer/vite.public.config.ts` left out the topic components, so they
+still contain the components' strings, such as "Topic suggestions", "Choose
+passages" and "Not this meeting". After the rebuild the embed has no topic
+components, and nothing there needs restoring.
 
 ## Not in the release
 
@@ -109,6 +113,12 @@ Under **What Cassini stores**, after "Room audience":
   meeting file name, with no transcript text, topic names or user ids, for
   someone with shell access on the server. The answers to review requests are
   kept for 7 days, so that a repeated request gets the same answer.
+- **Topic suggestions** — for each suggestion: which topic on which meeting,
+  the rule that made it, the number of supporting words, its scores and the
+  start and end times of its passages. A suggestion stays, marked decided or
+  withdrawn, until the meeting is deleted. When a confirm adds a topic to a
+  recording that already has a tag of that name under another id, the two
+  tag ids are kept as a pair.
 - **Topic proposals** — for recurring themes no topic covers: the time ranges
   of the passages they draw on, their average vector, a proposed name and a
   few words from those meetings' transcripts. Shown only to people who can
