@@ -22,15 +22,44 @@ func TestStarterLibraryInstalledOnceAndPreservesExistingTopics(t *testing.T) {
 	if err := s.store.db.QueryRow(`SELECT count(*) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&count); err != nil || count != len(startertopics.Catalog)-1 {
 		t.Fatalf("installed %d starters: %v", count, err)
 	}
-	if _, err := s.store.db.Exec(`UPDATE topic_library SET status='retired',label='Old name' WHERE origin='starter:tech-check'`); err != nil {
+	// One starter is renamed and retired, so its first name is free again.
+	// A second installation, also one that has lost the version markers,
+	// must not add it back, nor any other a second time.
+	if _, err := s.store.db.Exec(`UPDATE topic_library SET status='retired',label='Old name',label_folded='old name' WHERE origin='starter:tech-check'`); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.store.installStarters(ctx); err != nil {
 		t.Fatal(err)
 	}
-	var state string
-	if err := s.store.db.QueryRow(`SELECT status FROM topic_library WHERE origin='starter:tech-check'`).Scan(&state); err != nil || state != "retired" {
-		t.Fatalf("retired starter: %q, %v", state, err)
+	if _, err := s.store.db.Exec(`DELETE FROM topic_meta WHERE key LIKE 'starter_library_v%'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.installStarters(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.store.db.Query(`SELECT origin,count(*),max(status) FROM topic_library WHERE origin LIKE 'starter:%' GROUP BY origin`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	origins := 0
+	for rows.Next() {
+		var origin, status string
+		var n int
+		if err := rows.Scan(&origin, &n, &status); err != nil {
+			t.Fatal(err)
+		}
+		origins++
+		if n != 1 || (status == topicStatusRetired) != (origin == "starter:tech-check") {
+			t.Fatalf("%s: %d rows, %s", origin, n, status)
+		}
+	}
+	if err := rows.Err(); err != nil || origins != count {
+		t.Fatalf("%d starters after the second installation, %d after the first: %v", origins, count, err)
+	}
+	var agendas int
+	if err := s.store.db.QueryRow(`SELECT count(*) FROM topic_library WHERE label_folded='agenda'`).Scan(&agendas); err != nil || agendas != 1 {
+		t.Fatalf("%d topics named agenda: %v", agendas, err)
 	}
 	// The renamed starter's own name is free again; a second install still
 	// adds nothing.
