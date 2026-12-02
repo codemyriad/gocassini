@@ -1303,8 +1303,11 @@ func (s *annotationService) libraryTagAppearance(ctx context.Context, batch *ann
 // for a job that then does not start, so the files and the library keep one
 // name. The undo moves the revision on rather than back, because a reader may
 // have seen the changed topic under the new revision, and an edit made
-// against that revision must not match a later, different topic. undo is nil
-// when nothing changed.
+// against that revision must not match a later, different topic. The restored
+// text is recorded again under that new revision, credited as the topic row
+// is, so the history's current revision is always the topic's own: the
+// history and redaction routes keep it from being redacted. undo is nil when
+// nothing changed.
 func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller string, label, color, icon *string) (undo func(context.Context) error, err error) {
 	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
 		row, exists, err := topicByID(ctx, tx, tagID)
@@ -1365,8 +1368,10 @@ func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller 
 				if n, _ := res.RowsAffected(); n == 0 {
 					return nil
 				}
-				_, err = tx.ExecContext(ctx, `DELETE FROM topic_library_event WHERE tag_id=? AND revision=?`, tagID, row.Revision+1)
-				return err
+				if _, err := tx.ExecContext(ctx, `DELETE FROM topic_library_event WHERE tag_id=? AND revision=?`, tagID, row.Revision+1); err != nil {
+					return err
+				}
+				return appendTopicEvent(ctx, tx, tagID, row.Revision+2, updatedBy, row.UpdatedAt, topicChange{Kind: "edit", Label: row.Label, Definition: row.Definition, Color: row.Color, Icon: row.Icon, Status: row.Status})
 			})
 		}
 		return nil

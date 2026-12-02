@@ -488,7 +488,7 @@ func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
 	// The revision moves on past the one the rename used; the rest is as it was.
 	moved := before
 	moved.Revision = before.Revision + 2
-	if after != moved || events != 1 {
+	if after != moved || events != 2 {
 		t.Fatalf("the library kept the failed rename: %+v, %d events", after, events)
 	}
 
@@ -535,6 +535,43 @@ func TestAnUndoneTagRenameNeverReissuesItsRevision(t *testing.T) {
 	rec := topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "carol", fmt.Sprintf(`{"requestId":"r3","expectRevision":%d,"definition":"Stale."}`, seen.Revision))
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "revision-conflict") {
 		t.Fatalf("an edit against the undone rename's revision %d (the topic is at %d): %d %s", seen.Revision, edited.Revision, rec.Code, rec.Body)
+	}
+}
+
+// After a Tag manager rename is taken back, the topic's text is its own
+// again: its history entry is the current one, which is edited, not redacted.
+func TestAnUndoneTagRenameKeepsTheCurrentTextFromRedaction(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
+	label := "Recruiting"
+	undo, err := topics.libraryFollowTagEdit(ctx, hiring.TagID, "alice", &label, nil, nil)
+	if err != nil || undo == nil {
+		t.Fatalf("follow a rename: %v", err)
+	}
+	if err := undo(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now, _, _ := topicByID(ctx, topics.store.db, hiring.TagID)
+	rec := topicCall(h, http.MethodGet, "/library/"+hiring.TagID+"/history", "alice", "")
+	var history struct {
+		Revisions []topicRevisionView `json:"revisions"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &history) != nil || len(history.Revisions) == 0 {
+		t.Fatalf("history: %d %s", rec.Code, rec.Body)
+	}
+	newest := history.Revisions[len(history.Revisions)-1]
+	if newest.Revision != now.Revision || newest.CanRedact || newest.Label == nil || *newest.Label != "hiring" || newest.Definition == nil || *newest.Definition != "Recruiting." {
+		t.Fatalf("the topic is %q at revision %d; its newest history entry is %s", now.Label, now.Revision, rec.Body)
+	}
+	for _, v := range history.Revisions {
+		if v.Label != nil && *v.Label == "Recruiting" {
+			t.Fatalf("the undone rename is still in the history: %s", rec.Body)
+		}
+	}
+	rec = topicCall(h, http.MethodPost, fmt.Sprintf("/library/%s/history/%d", hiring.TagID, now.Revision), "alice", `{"requestId":"x1","action":"redact"}`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "current-revision") {
+		t.Fatalf("redact the current text after an undone rename: %d %s", rec.Code, rec.Body)
 	}
 }
 
