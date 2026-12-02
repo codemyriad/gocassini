@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import TagManager from "../tags/TagManager.svelte";
 import { AnnotationError, type TagJob, type VocabularyTag } from "../../viewer/annotations";
 import { colorFor, TAG_COLORS } from "../../viewer/tagPalette";
-import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicRevision, type TopicSave } from "../../viewer/topics";
+import { STARTER_EDIT_WARNING, TOO_LONG_NOTE, TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicRevision, type TopicSave } from "../../viewer/topics";
 import { useFormatLocale } from "../../i18n/format";
 import "../../app.css";
 
@@ -338,6 +338,24 @@ describe("the Topics tab", () => {
     expect([...history.element().querySelectorAll("li > span:first-child")].map((s) => s.textContent?.split(" · ")[0])).toEqual(["Revision 3", "Revision 2", "Revision 1"]);
     expect(history.getByText("Wording 1.", { exact: false }).query()).toBeNull();
     expect(history.getByRole("button", { name: "Show earlier revisions" }).query()).toBeNull();
+  });
+
+  it("marks a topic whose definition is too long for Cassini, in the list and in its editor", async () => {
+    library = { enabled: true, ready: true, library: [topic({ definitionTooLong: true, preparing: true }), topic({ tagId: "tag_ok", label: "hiring", definition: "Recruiting." })] };
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    const badge = page.getByRole("button", { name: "Too long", exact: true });
+    expect(page.getByRole("button", { name: "Too long", exact: true }).elements()).toHaveLength(1);
+    // The operator sends such a topic as preparing too; it reads as too long only.
+    expect(page.getByRole("button", { name: "Preparing", exact: true }).query()).toBeNull();
+    await badge.click();
+    await expect.element(page.getByRole("note").filter({ hasText: TOO_LONG_NOTE })).toBeVisible();
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    const definition = page.getByRole("textbox", { name: "What is this topic about?" });
+    await expect.element(definition).toHaveAccessibleDescription(new RegExp(TOO_LONG_NOTE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    // A shorter wording takes the warning away.
+    await definition.fill("Budgets.");
+    expect(page.getByText(TOO_LONG_NOTE).query()).toBeNull();
   });
 
   it("says while the history loads", async () => {

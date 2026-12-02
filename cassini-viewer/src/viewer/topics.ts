@@ -30,7 +30,12 @@ export interface Topic {
   // Set while the topic is one Cassini installed and still on Cassini's
   // wording: it is found by typical phrases in a part of the meeting.
   starter?: { position: "opening" | "closing" | "anywhere" };
+  // The worker last found the current definition longer than the topic model
+  // reads: Cassini cannot suggest the topic until it is shortened.
+  definitionTooLong?: boolean;
 }
+
+export const TOO_LONG_NOTE = "Too long for Cassini: this definition is longer than the topic model can read, so the topic is not suggested. Shorten it.";
 
 export interface TopicLibrary {
   enabled: boolean;

@@ -8,7 +8,7 @@
   import type { DataProvider } from "../../viewer/dataProvider";
   import { dateFormat } from "../../i18n/format";
   import { colorFor } from "../../viewer/tagPalette";
-  import { starterNote, TOPICS_PREVIEW_NOTE, topicRefusal, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { starterNote, TOO_LONG_NOTE, TOPICS_PREVIEW_NOTE, topicRefusal, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
   import TopicEditor from "./TopicEditor.svelte";
@@ -40,11 +40,12 @@
   // recordings did not start: they still show the old one.
   const FILES_UNCHANGED_AFTER = "Your meetings still show the old name or colour: updating them did not start. Change the tag again in the Tags tab to update them.";
   const FILES_UNCHANGED = `Saved. ${FILES_UNCHANGED_AFTER}`;
-  const PREPARING_NOTE = "Preparing: Cassini has not read this definition yet. The topic is suggested once it has.";
+  const PREPARING_NOTE ="Preparing: Cassini has not read this definition yet. The topic is suggested once it has.";
   function explanation(topic: Topic, shown: string): string {
     if (shown === `${topic.tagId} built-in`) return starterNote(topic);
     if (shown === `${topic.tagId} preparing`) return PREPARING_NOTE;
     if (shown === `${topic.tagId} broad`) return BROAD_NOTE;
+    if (shown === `${topic.tagId} too-long`) return TOO_LONG_NOTE;
     return "";
   }
 
@@ -259,9 +260,11 @@
             <TagChip label={topic.label} color={colorFor({ tagId: topic.tagId, color: topic.color ?? "" })} icon={topic.icon ?? ""} />
             <span class="text-xs tabular-nums text-base-content/65">{usageLine(topic)}</span>
             <!-- Each badge is a button that shows what it means under the row,
-                 for keyboard and touch as well as the mouse. -->
+                 for keyboard and touch as well as the mouse. A definition too
+                 long for the model is sent as preparing too: it shows as too long. -->
             {#if topic.starter}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} built-in`} on:click={() => explain(topic, "built-in")}>Built-in</button>{/if}
-            {#if topic.preparing}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} preparing`} on:click={() => explain(topic, "preparing")}>Preparing</button>{/if}
+            {#if topic.preparing && !topic.definitionTooLong}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} preparing`} on:click={() => explain(topic, "preparing")}>Preparing</button>{/if}
+            {#if topic.definitionTooLong}<button type="button" class="badge badge-error badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} too-long`} on:click={() => explain(topic, "too-long")}>Too long</button>{/if}
             {#if topic.broad}<button type="button" class="badge badge-warning badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} broad`} on:click={() => explain(topic, "broad")}>Very common</button>{/if}
             <!-- One group: on a narrow panel the three buttons move to the next line together. -->
             <span class="ml-auto flex gap-2">
