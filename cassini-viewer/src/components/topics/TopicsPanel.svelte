@@ -136,10 +136,26 @@
     await loadHistory(topic);
   }
 
-  async function loadHistory(topic: Topic) {
+  // One page of a topic's history. A server with suggestions switched off
+  // answers without revisions.
+  async function historyPage(topic: Topic, before?: number): Promise<{ revisions: TopicRevision[]; earlier?: number }> {
+    const page = await provider.loadTopicHistory?.(topic.tagId, before);
+    return { revisions: page?.revisions ?? [], earlier: page?.earlier };
+  }
+
+  // The newest page, then the pages below it down to revision downTo, so a
+  // reload keeps the earlier revisions the person already opened.
+  async function loadHistory(topic: Topic, downTo?: number) {
     try {
-      const page = (await provider.loadTopicHistory?.(topic.tagId)) ?? { revisions: [] };
-      if (history?.topic.tagId === topic.tagId) history = { ...history, revisions: page.revisions, earlier: page.earlier, loaded: true };
+      let page = await historyPage(topic);
+      const revisions = [...page.revisions];
+      while (downTo !== undefined && page.earlier && page.earlier > downTo) {
+        const before = page.earlier;
+        page = await historyPage(topic, before);
+        if (!page.revisions.length) break;
+        revisions.unshift(...page.revisions.filter((r) => r.revision < before));
+      }
+      if (history?.topic.tagId === topic.tagId) history = { ...history, revisions, earlier: page.earlier, loaded: true };
     } catch {
       if (history?.topic.tagId === topic.tagId) history = { ...history, error: "The history could not be loaded.", loaded: true };
     }
@@ -151,7 +167,7 @@
     if (!before || !history || history.loadingEarlier) return;
     history = { ...history, loadingEarlier: true, error: "" };
     try {
-      const page = (await provider.loadTopicHistory?.(topic.tagId, before)) ?? { revisions: [] };
+      const page = await historyPage(topic, before);
       if (history?.topic.tagId !== topic.tagId || history.earlier !== before) return;
       const known = new Set(history.revisions.map((r) => r.revision));
       history = { ...history, revisions: [...page.revisions.filter((r) => !known.has(r.revision)), ...history.revisions], earlier: page.earlier, loadingEarlier: false };
@@ -160,14 +176,17 @@
     }
   }
 
+  // A redaction also clears copies of the removed words in other revisions,
+  // so every revision shown is read again, down to the oldest one shown.
   async function redact(revision: TopicRevision) {
     if (!history || !provider.redactTopicRevision || busy) return;
     const topic = history.topic;
+    const oldest = Math.min(...history.revisions.map((r) => r.revision));
     busy = true;
     try {
       await provider.redactTopicRevision(topic.tagId, revision.revision);
-      history = null;
-      await openHistory(topic);
+      if (history?.topic.tagId === topic.tagId) history = { ...history, removing: undefined, error: "" };
+      await loadHistory(topic, oldest);
     } catch (e) {
       const refusal = e instanceof AnnotationError ? e : null;
       if (history) history = { ...history, error: topicRefusal(refusal, "", "That revision could not be removed. Try again."), removing: undefined };

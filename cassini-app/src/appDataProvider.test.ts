@@ -239,6 +239,11 @@ describe("AppDataProvider annotations", () => {
     expect(got[5].body).toEqual({ requestId: expect.stringMatching(/^req_/), action: "redact" });
   });
 
+  it("reads a topic history from a server with topic suggestions off as no revisions", async () => {
+    respondWith(JSON.stringify({ enabled: false }));
+    await expect(new AppDataProvider().loadTopicHistory("tag_h")).resolves.toEqual({ revisions: [] });
+  });
+
   it("reads the review queue with its filters and sends a batch decision", async () => {
     const fetchMock = respondWith(JSON.stringify({ groups: [], results: [] }));
     const provider = new AppDataProvider();

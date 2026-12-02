@@ -221,7 +221,8 @@ export class AppDataProvider extends StaticCatalogProvider {
   async loadTopicHistory(tagId: string, before?: number): Promise<{ revisions: TopicRevision[]; earlier?: number }> {
     const { revisions, earlier } = await requestAnnotations<{ revisions: TopicRevision[]; earlier?: number }>(
       `topics/library/${encodeURIComponent(tagId)}/history${before ? `?before=${before}` : ""}`);
-    return earlier ? { revisions, earlier } : { revisions };
+    // A server with topic suggestions off answers {enabled: false}: no revisions.
+    return earlier ? { revisions: revisions ?? [], earlier } : { revisions: revisions ?? [] };
   }
 
   async redactTopicRevision(tagId: string, revision: number): Promise<void> {

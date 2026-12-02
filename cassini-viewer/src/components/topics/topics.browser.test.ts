@@ -292,6 +292,54 @@ describe("the Topics tab", () => {
       "Saved. Your meetings still show the old name or colour: updating them did not start. Change the tag again in the Tags tab to update them.");
   });
 
+  it("says when an older version brought back did not reach the meetings", async () => {
+    const p = open();
+    p.saveTopic.mockImplementation(async (save: TopicSave) => {
+      saves.push(save);
+      return { topic: topic({ revision: 3 }), job: null, filesUnchanged: true };
+    });
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "History of budget" }).click();
+    await page.getByRole("button", { name: "Use this version" }).click();
+    await expect.element(page.getByRole("status").filter({ hasText: "is back to revision 2" })).toHaveTextContent(
+      "“budget” is back to revision 2. Your meetings still show the old name or colour: updating them did not start. Change the tag again in the Tags tab to update them.");
+  });
+
+  it("shows an empty history when the server answers with suggestions switched off", async () => {
+    const p = open();
+    // What the app's provider reads from {"enabled": false} if it does not default the list.
+    p.loadTopicHistory.mockImplementation(async () => ({}) as { revisions: TopicRevision[] });
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "History of budget" }).click();
+    const history = page.getByRole("region", { name: "History of budget" });
+    await expect.element(history).toBeVisible();
+    await vi.waitFor(() => expect(history.getByRole("status").query()).toBeNull());
+    expect(history.getByRole("alert").query()).toBeNull();
+    expect(history.element().querySelectorAll("li")).toHaveLength(0);
+  });
+
+  it("keeps the earlier revisions shown after one of them is removed", async () => {
+    library = { enabled: true, ready: true, library: [topic({ revision: 3 })] };
+    const p = provider();
+    let removed = false;
+    const rev = (revision: number): TopicRevision => (removed && revision === 1
+      ? { revision, kind: "redacted", at: "2026-10-01T10:00:00Z", redacted: true, canRedact: false }
+      : { revision, kind: "definition", label: "budget", definition: `Wording ${revision}.`, at: "2026-10-01T10:00:00Z", redacted: false, canRedact: revision === 1 });
+    p.loadTopicHistory.mockImplementation(async (_tagId: string, before?: number) => (before === 2 ? { revisions: [rev(1)] } : { revisions: [rev(2), rev(3)], earlier: 2 }));
+    p.redactTopicRevision.mockImplementation(async () => { removed = true; });
+    open(p);
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "History of budget" }).click();
+    const history = page.getByRole("region", { name: "History of budget" });
+    await history.getByRole("button", { name: "Show earlier revisions" }).click();
+    await history.getByRole("button", { name: "Remove from history" }).click();
+    await history.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect.element(history.getByText("Removed from the history.")).toBeVisible();
+    expect([...history.element().querySelectorAll("li > span:first-child")].map((s) => s.textContent?.split(" · ")[0])).toEqual(["Revision 3", "Revision 2", "Revision 1"]);
+    expect(history.getByText("Wording 1.", { exact: false }).query()).toBeNull();
+    expect(history.getByRole("button", { name: "Show earlier revisions" }).query()).toBeNull();
+  });
+
   it("says while the history loads", async () => {
     const p = open();
     p.loadTopicHistory.mockImplementationOnce(() => new Promise(() => {}));
