@@ -308,9 +308,8 @@ Summaries and questions use whichever language model you connect, so their ratin
         <verb>POST</verb>
         <access_level>ADMIN</access_level>
       </route>
-      <!-- ADMIN: topic suggestions' two actions, queueing past meetings and
-           retrying blocked ones (docs/topic-suggestions.md). The settings
-           wildcard below allows only GET and PUT. -->
+      <!-- ADMIN: queue past meetings and retry blocked ones (D-847). The
+           settings wildcard below allows only GET and PUT. -->
       <route>
         <url>^operator\/settings\/topics\/(backfill|retry)$</url>
         <verb>POST</verb>
@@ -605,9 +604,8 @@ Summaries and questions use whichever language model you connect, so their ratin
         <verb>GET,POST</verb>
         <access_level>USER</access_level>
       </route>
-      <!-- USER: topic suggestions (docs/topic-suggestions.md): the topic
-           library anyone who can tag may edit, and review. Every answer is
-           limited to the meetings the caller can read. -->
+      <!-- USER: D-847, beside the tag routes. Every answer is limited to the
+           meetings the caller can read. -->
       <route>
         <url>^annotations\/topics(\/.*)?$</url>
         <verb>GET,POST</verb>
