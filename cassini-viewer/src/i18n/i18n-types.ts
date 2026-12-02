@@ -5278,7 +5278,7 @@ export type NamespaceAppTranslation = {
 			 */
 			status_failing: string
 			/**
-			 * N​o​t​h​i​n​g​ ​s​e​n​t​ ​y​e​t
+			 * N​o​ ​m​e​e​t​i​n​g​ ​e​v​e​n​t​s​ ​y​e​t
 			 */
 			status_idle: string
 			/**
@@ -5462,6 +5462,10 @@ export type NamespaceAppTranslation = {
 			 * E​n​t​e​r​ ​t​h​e​ ​r​e​c​e​i​v​e​r​'​s​ ​p​l​a​i​n​ ​a​d​d​r​e​s​s​,​ ​s​t​a​r​t​i​n​g​ ​w​i​t​h​ ​h​t​t​p​s​:​/​/​ ​o​r​ ​h​t​t​p​:​/​/​ ​(​a​n​ ​i​n​t​e​r​n​a​t​i​o​n​a​l​ ​n​a​m​e​ ​i​n​ ​i​t​s​ ​x​n​-​-​ ​f​o​r​m​)​.
 			 */
 			error_url: string
+			/**
+			 * T​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​l​i​n​k​-​l​o​c​a​l​ ​o​r​ ​a​ ​c​l​o​u​d​ ​m​e​t​a​d​a​t​a​ ​s​e​r​v​i​c​e​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​n​e​v​e​r​ ​c​o​n​n​e​c​t​s​ ​t​o​ ​t​h​o​s​e​.​ ​U​s​e​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​'​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​y​o​u​r​ ​n​e​t​w​o​r​k​ ​o​r​ ​t​h​e​ ​i​n​t​e​r​n​e​t​.
+			 */
+			error_address_not_allowed: string
 			/**
 			 * E​n​t​e​r​ ​a​ ​w​h​o​l​e​ ​n​u​m​b​e​r​ ​o​f​ ​s​e​c​o​n​d​s​,​ ​f​r​o​m​ ​1​ ​t​o​ ​6​0​.
 			 */
@@ -14330,7 +14334,7 @@ export type TranslationFunctions = {
 				 */
 				status_failing: () => LocalizedString
 				/**
-				 * Nothing sent yet
+				 * No meeting events yet
 				 */
 				status_idle: () => LocalizedString
 				/**
@@ -14505,6 +14509,10 @@ export type TranslationFunctions = {
 				 * Enter the receiver's plain address, starting with https:// or http:// (an international name in its xn-- form).
 				 */
 				error_url: () => LocalizedString
+				/**
+				 * This address is link-local or a cloud metadata service, and Cassini never connects to those. Use your receiver's address on your network or the internet.
+				 */
+				error_address_not_allowed: () => LocalizedString
 				/**
 				 * Enter a whole number of seconds, from 1 to 60.
 				 */

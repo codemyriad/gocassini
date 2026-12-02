@@ -552,7 +552,7 @@ func mustPutEventWebhookSettings(t *testing.T, rt *Runtime, body string) map[str
 	return out
 }
 
-const zeroDelivery = `{"delivered":0,"failed":0,"last_delivered_at":"","last_error":"","last_error_at":"","waiting":0}`
+const zeroDelivery = `{"delivered":0,"failed":0,"last_delivered_at":"","last_error":"","last_error_at":"","last_failed_at":"","waiting":0}`
 
 // The receiver has its own endpoint and owner-only file. The secret goes in
 // and never comes back out; a field left out keeps its stored value.
@@ -617,6 +617,9 @@ func TestEventWebhookSettingsRefusalsAreCoded(t *testing.T) {
 		{`{"secret":"  ` + strings.Repeat("x", 31) + `  "}`, "webhook_secret_too_short"},
 		{`{"secret":"` + strings.Repeat("é", 31) + `"}`, "webhook_secret_too_short"},
 		{`{"url":"https://hooks.example/other"}`, "webhook_secret_required_for_new_url"},
+		{`{"url":"http://169.254.169.254/latest","secret":"` + testSecret + `"}`, "webhook_address_not_allowed"},
+		{`{"url":"http://[::ffff:169.254.169.254]/","secret":"` + testSecret + `"}`, "webhook_address_not_allowed"},
+		{`{"url":"https://[fd00:ec2::254]/","secret":"` + testSecret + `"}`, "webhook_address_not_allowed"},
 		{`{"url":`, ""},
 		{`{"retries":3}`, ""},
 		{with(`,"timeout_seconds":"10s"`), ""},
@@ -969,7 +972,7 @@ VALUES (?, ?, ?, '{}', '2026-11-17T09:00:00Z', 1, '2026-11-17T09:00:00Z', NULLIF
 		}
 	}
 	out := mustPutEventWebhookSettings(t, rt, "")
-	if got, _ := json.Marshal(out["delivery"]); string(got) != `{"delivered":2,"failed":1,"last_delivered_at":"2026-11-17T09:08:11Z","last_error":"receiver returned HTTP 401","last_error_at":"2026-11-17T10:00:00Z","waiting":2}` {
+	if got, _ := json.Marshal(out["delivery"]); string(got) != `{"delivered":2,"failed":1,"last_delivered_at":"2026-11-17T09:08:11Z","last_error":"receiver returned HTTP 401","last_error_at":"2026-11-17T10:00:00Z","last_failed_at":"2026-11-17T08:00:00Z","waiting":2}` {
 		t.Fatalf("delivery = %s", got)
 	}
 	// With evt_e delivered no waiting event has an error: the given-up row's
@@ -1039,7 +1042,13 @@ func TestEventWebhookTestSend(t *testing.T) {
 				server.Close()
 			}
 			body, _ := json.Marshal(map[string]any{"url": url, "secret": testSecret, "events": []string{eventSummaryCompleted}, "timeout_seconds": 1})
-			mustPutEventWebhookSettings(t, rt, string(body))
+			if tc.wantCode != "" {
+				// Refused on save: one stored before that rule, or a name
+				// resolving there, still reaches the test.
+				rt.eventWebhookSettings = EventWebhookSettings{URL: url, Secret: testSecret, Events: []string{eventSummaryCompleted}, TimeoutSeconds: 1}
+			} else {
+				mustPutEventWebhookSettings(t, rt, string(body))
+			}
 			rec := httptest.NewRecorder()
 			rt.eventWebhookTestHandler(rec, httptest.NewRequest(http.MethodPost, "/settings/webhook/test", nil))
 			var out map[string]any

@@ -403,6 +403,12 @@ func eventWebhookDialControl(_, address string, _ syscall.RawConn) error {
 	if err != nil {
 		return err
 	}
+	return eventWebhookAddressAllowed(addr)
+}
+
+// eventWebhookAddressAllowed refuses an address in eventWebhookBlockedPrefixes,
+// IPv4-mapped and NAT64 forms included.
+func eventWebhookAddressAllowed(addr netip.Addr) error {
 	addr = addr.Unmap().WithZone("")
 	if eventWebhookNAT64.Contains(addr) {
 		b := addr.As16()
@@ -741,9 +747,11 @@ UPDATE event_outbox SET attempts = ?, next_attempt_at = ?, last_error = ?, last_
 // the store's layout; empty or zero when there is nothing to report.
 type eventDeliverySummary struct {
 	LastDeliveredAt string `json:"last_delivered_at"`
-	Delivered       int    `json:"delivered"`
-	Waiting         int    `json:"waiting"`
-	Failed          int    `json:"failed"`
+	// When an event was last given up on.
+	LastFailedAt string `json:"last_failed_at"`
+	Delivered    int    `json:"delivered"`
+	Waiting      int    `json:"waiting"`
+	Failed       int    `json:"failed"`
 	// The newest error on a waiting event.
 	LastError   string `json:"last_error"`
 	LastErrorAt string `json:"last_error_at"`
@@ -757,9 +765,9 @@ func (s *Store) eventDeliverySummary(ctx context.Context, settings EventWebhookS
 	}
 	wanted, args := eventWanted(key, settings.Events)
 	if err := s.db.QueryRowContext(ctx, `
-SELECT COUNT(delivered_at), COUNT(failed_at), COALESCE(MAX(delivered_at), ''),
+SELECT COUNT(delivered_at), COUNT(failed_at), COALESCE(MAX(delivered_at), ''), COALESCE(MAX(failed_at), ''),
   COUNT(*) FILTER (WHERE `+eventWaiting+` AND `+wanted+`)
-FROM event_outbox WHERE receiver_id = ?`, append(slices.Clone(args), key)...).Scan(&out.Delivered, &out.Failed, &out.LastDeliveredAt, &out.Waiting); err != nil {
+FROM event_outbox WHERE receiver_id = ?`, append(slices.Clone(args), key)...).Scan(&out.Delivered, &out.Failed, &out.LastDeliveredAt, &out.LastFailedAt, &out.Waiting); err != nil {
 		return eventDeliverySummary{}, fmt.Errorf("read event outbox counts: %w", err)
 	}
 	err := s.db.QueryRowContext(ctx, `
@@ -1145,6 +1153,14 @@ func (rt *Runtime) updateEventWebhookSettings(w http.ResponseWriter, r *http.Req
 		if err != nil {
 			refuseEventWebhookSettings(w, err)
 			return out, s, false
+		}
+		// A literal blocked address is refused on save too; a name is checked
+		// only when connecting.
+		if parsed, err := url.Parse(updated.URL); err == nil {
+			if addr, err := netip.ParseAddr(parsed.Hostname()); err == nil && eventWebhookAddressAllowed(addr) != nil {
+				refuseEventWebhookSettings(w, eventWebhookSettingsRefusal("webhook_address_not_allowed", "url is a link-local or cloud metadata address, which Cassini never connects to"))
+				return out, s, false
+			}
 		}
 		// On save only, so a stored 0.4.0 address keeps delivering.
 		if updated.URL != "" && eventNoticeHost(updated.URL) == "" {

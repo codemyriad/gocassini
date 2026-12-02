@@ -486,7 +486,8 @@ const settings = {
     // Delivery status pills.
     status_delivering: "Delivering",
     status_failing: "Receiver is not accepting messages",
-    status_idle: "Nothing sent yet",
+    // No event from a meeting was sent in the last 7 days. Test events do not count.
+    status_idle: "No meeting events yet",
     // {when} is a relative time, such as "4 minutes ago".
     last_delivered: "Last message delivered {when}",
     // Test events are not counted: this is about events from meetings.
@@ -547,6 +548,8 @@ const settings = {
     address_change_drops_waiting: "{count:number|num} {{event|events}} waiting for the old address will be deleted when you save.",
     // Inline errors under the fields.
     error_url: "Enter the receiver's plain address, starting with https:// or http:// (an international name in its xn-- form).",
+    // The address is link-local or a cloud provider's metadata service (as in test_address_not_allowed).
+    error_address_not_allowed: "This address is link-local or a cloud metadata service, and Cassini never connects to those. Use your receiver's address on your network or the internet.",
     error_timeout: "Enter a whole number of seconds, from 1 to 60.",
     error_secret: "A receiver needs a signing secret. Generate one, or paste the one your receiver expects.",
     // The address was changed and the secret field was left empty.
