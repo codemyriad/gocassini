@@ -174,6 +174,31 @@ func TestAnAcceptedGateStaysUntilTheVerdictsTurnAgainstIt(t *testing.T) {
 	if gate := fitGate(t, against, 0.71); gate.fitted() {
 		t.Fatalf("a gate the verdicts turned against is dropped: %+v", gate)
 	}
+	// Either reason alone drops the gate. Here 0.71 still decides four
+	// verdicts more than the global gate, but it hides four of the fourteen
+	// confirmed meetings.
+	mixed := func(high, lowConfirms, lowRejections int) []topicGateSample {
+		var out []topicGateSample
+		for i := range high {
+			out = append(out, gateSample(fmt.Sprintf("p%d", i), 0.75, true))
+		}
+		for i := range lowConfirms {
+			out = append(out, gateSample(fmt.Sprintf("c%d", i), 0.705, true))
+		}
+		for i := range lowRejections {
+			out = append(out, gateSample(fmt.Sprintf("n%d", i), 0.705, false))
+		}
+		return out
+	}
+	if gate := fitGate(t, mixed(10, 4, 8), 0.71); gate.fitted() || gate.GlobalAccuracy != 14.0/22 {
+		t.Fatalf("a gate that hides too many confirmed meetings is dropped: %+v", gate)
+	}
+	// Here 0.71 keeps twenty of twenty-four confirmed meetings, but it hides
+	// as many confirms as it turns down rejections: no better than the global
+	// gate.
+	if gate := fitGate(t, mixed(20, 4, 4), 0.71); gate.fitted() || gate.GlobalAccuracy != 24.0/28 {
+		t.Fatalf("a gate no better than the global one is dropped: %+v", gate)
+	}
 }
 
 func TestARefitMovesAnAcceptedGateOnlyForAClearGain(t *testing.T) {
