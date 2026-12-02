@@ -94,7 +94,12 @@ func (e *topicsArchiveError) Unwrap() error { return e.err }
 // needs did not answer. It uses no meeting's attempt.
 type topicsHold struct {
 	reason string
-	until  time.Time
+	// cause is the error text of the latest failure behind the hold.
+	cause string
+	// message is what the hold wrote as the worker's last error; ending
+	// the hold takes it away again.
+	message string
+	until   time.Time
 	// failures counts the holds in a row for the same reason; the wait
 	// doubles with each.
 	failures int
@@ -131,10 +136,10 @@ type topicsService struct {
 	// tooLongNow are the definition hashes the last pass kept out for being
 	// too long: what the library shows as definitionTooLong.
 	tooLongNow map[string]bool
-	// passNotice is what failed in the last pass's own steps (gate fitting,
-	// rescoring), "" when they all succeeded. A finished meeting does not
-	// end it either: those steps fail apart from any one meeting.
-	passNotice string
+	// passProblems are what failed in the last pass's own steps (gate
+	// fitting, rescoring), none when they all succeeded. A finished meeting
+	// does not end them either: those steps fail apart from any one meeting.
+	passProblems []string
 	// hold pauses the whole worker; guarded by statsMu.
 	hold topicsHold
 	// reconcileNow asks the loop for a reconcile before its next pass.
@@ -166,6 +171,32 @@ type topicsWorkerStats struct {
 	LastError        string  `json:"lastError,omitempty"`
 	LastReconcileUTC string  `json:"lastReconcileUtc,omitempty"`
 	Paused           string  `json:"paused,omitempty"`
+	// Hold is the worker-wide hold in force now, nil when there is none.
+	Hold *topicsHoldStatus `json:"hold,omitempty"`
+	// Problems are the worker's standing problems, one sentence each: what
+	// failed in the last pass's own steps, and definitions too long for the
+	// model. LastError carries the same text joined, for logs and older
+	// apps.
+	Problems []string `json:"problems,omitempty"`
+}
+
+// topicsHoldStatus is a worker-wide hold as ADMIN status shows it.
+type topicsHoldStatus struct {
+	Reason string `json:"reason"`
+	Cause  string `json:"cause"`
+}
+
+// workerStatus is a copy of the worker's counters with the hold in force and
+// the standing problems filled in.
+func (s *topicsService) workerStatus() topicsWorkerStats {
+	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
+	st := s.stats
+	if s.holdingLocked() {
+		st.Hold = &topicsHoldStatus{Reason: s.hold.reason, Cause: s.hold.cause}
+	}
+	st.Problems = s.standingProblemsLocked()
+	return st
 }
 
 // newTopicsService is openTopicsService for a caller that only needs to know
@@ -436,17 +467,21 @@ func (s *topicsService) setPaused(reason string) {
 // the same reason repeats, at most topicsHoldMax. The first hold of a run is
 // recorded as the worker's last error.
 func (s *topicsService) holdWorker(reason string, cause error) {
+	err := fmt.Errorf("%s: %w; no meeting is read until this is over, and no attempt is used", reason, cause)
 	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
 	if s.hold.reason != reason {
+		s.endHoldLocked()
 		s.hold = topicsHold{reason: reason}
 	}
+	s.hold.cause = cause.Error()
 	s.hold.failures++
 	wait := min(topicRetryDelay(s.hold.failures), topicsHoldMax)
 	s.hold.until = s.store.now().Add(wait)
-	first := s.hold.failures == 1
-	s.statsMu.Unlock()
-	if first {
-		s.recordError(fmt.Errorf("%s: %w; no meeting is read until this is over, and no attempt is used", reason, cause))
+	if s.hold.failures == 1 {
+		s.logf("%v", err)
+		s.hold.message = err.Error()
+		s.stats.LastError = s.hold.message
 	}
 }
 
@@ -454,10 +489,19 @@ func (s *topicsService) holdWorker(reason string, cause error) {
 // answered.
 func (s *topicsService) clearHold(reason string) {
 	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
 	if s.hold.reason == reason {
-		s.hold = topicsHold{}
+		s.endHoldLocked()
 	}
-	s.statsMu.Unlock()
+}
+
+// endHoldLocked ends the current hold. A last error that still shows the
+// hold falls back to what fails apart from it. The caller holds statsMu.
+func (s *topicsService) endHoldLocked() {
+	if s.hold.message != "" && s.stats.LastError == s.hold.message {
+		s.stats.LastError = s.standingErrorLocked()
+	}
+	s.hold = topicsHold{}
 }
 
 // reconcileSoon has the worker reconcile before its next pass, as it does
@@ -471,7 +515,7 @@ func (s *topicsService) reconcileSoon() {
 // something, so what did not answer may answer now.
 func (s *topicsService) tryNow() {
 	s.statsMu.Lock()
-	s.hold = topicsHold{}
+	s.endHoldLocked()
 	s.statsMu.Unlock()
 	s.wakeUp()
 }
@@ -480,10 +524,16 @@ func (s *topicsService) tryNow() {
 func (s *topicsService) held() string {
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
-	if s.hold.reason != "" && s.store.now().Before(s.hold.until) {
+	if s.holdingLocked() {
 		return s.hold.reason
 	}
 	return ""
+}
+
+// holdingLocked says whether a hold is in force now. The caller holds
+// statsMu.
+func (s *topicsService) holdingLocked() bool {
+	return s.hold.reason != "" && s.store.now().Before(s.hold.until)
 }
 
 // archiveDown says whether a failed archive read is the archive's failure
@@ -542,21 +592,21 @@ func (s *topicsService) runOnce(ctx context.Context) bool {
 	if !s.on(ctx) {
 		return false
 	}
-	var passErrs []string
+	var problems []string
 	if err := s.fitGates(workCtx, versions); err != nil && workCtx.Err() == nil {
 		err = fmt.Errorf("fit topic gates: %w", err)
 		s.recordError(err)
-		passErrs = append(passErrs, err.Error())
+		problems = append(problems, err.Error())
 	}
 	if err := s.rescorePending(workCtx, versions); err != nil && workCtx.Err() == nil {
 		err = fmt.Errorf("rescore: %w", err)
 		s.recordError(err)
-		passErrs = append(passErrs, err.Error())
+		problems = append(problems, err.Error())
 	}
 	// A pass a recording cut short says nothing about these steps.
 	if workCtx.Err() == nil {
 		s.statsMu.Lock()
-		s.passNotice = strings.Join(passErrs, "; ")
+		s.passProblems = problems
 		s.statsMu.Unlock()
 	}
 	row, ok, err := s.store.claimNext(ctx, !s.buildsWaiting(ctx))
@@ -579,17 +629,21 @@ func (s *topicsService) buildsWaiting(ctx context.Context) bool {
 	return err != nil || n > 0
 }
 
-// standingErrorLocked is what still fails apart from any one meeting: the
+// standingProblemsLocked are what still fail apart from any one meeting: the
 // pass's own steps and definitions that are too long. The caller holds
 // statsMu.
-func (s *topicsService) standingErrorLocked() string {
-	var parts []string
-	for _, p := range []string{s.passNotice, s.tooLongNotice} {
-		if p != "" {
-			parts = append(parts, p)
-		}
+func (s *topicsService) standingProblemsLocked() []string {
+	problems := slices.Clone(s.passProblems)
+	if s.tooLongNotice != "" {
+		problems = append(problems, s.tooLongNotice)
 	}
-	return strings.Join(parts, "; ")
+	return problems
+}
+
+// standingErrorLocked is standingProblemsLocked as one line, for the last
+// error. The caller holds statsMu.
+func (s *topicsService) standingErrorLocked() string {
+	return strings.Join(s.standingProblemsLocked(), "; ")
 }
 
 func (s *topicsService) recordError(err error) {

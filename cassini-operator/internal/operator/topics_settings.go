@@ -104,7 +104,11 @@ func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 	modelReason := s.modelPaused(ctx)
 	st.Ready = modelReason == ""
 	if settings.Enabled {
+		// A worker-wide hold stops the worker as surely as the model does.
 		st.Reason = modelReason
+		if st.Reason == "" {
+			st.Reason = s.held()
+		}
 	}
 	if v, err := s.currentVersions(ctx); err == nil {
 		st.ModelRevision = v.ModelRevision
@@ -149,9 +153,7 @@ func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 		rows.Close()
 	}
 	st.VectorsBytes = s.vectors.size()
-	s.statsMu.Lock()
-	st.Worker = s.stats
-	s.statsMu.Unlock()
+	st.Worker = s.workerStatus()
 	return st
 }
 
