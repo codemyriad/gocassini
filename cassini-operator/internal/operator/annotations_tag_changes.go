@@ -235,7 +235,7 @@ func (s *annotationService) changeTag(w http.ResponseWriter, r *http.Request, ca
 		job = s.startTagJob(w, r, scope, tagJob{Kind: tagJobMerge, TagID: tag.TagID, Into: into.TagID},
 			map[string]any{"op": "merge-tag", "tagId": tag.TagID, "into": map[string]string{"id": into.TagID, "label": into.Label}})
 		if job != nil && s.rt.topics != nil {
-			if err := s.rt.topics.libraryFollowMerge(r.Context(), tag.TagID, into.TagID, into.Label, scope.caller); err != nil {
+			if err := s.rt.topics.libraryFollowMerge(r.Context(), tag.TagID, into.TagID, into.Label, scope.caller, scope.visible); err != nil {
 				s.logf("topics: library merge of %s into %s: %v", tag.TagID, into.TagID, err)
 			}
 		}

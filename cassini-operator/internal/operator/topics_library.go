@@ -1170,28 +1170,31 @@ func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller 
 	})
 }
 
-// libraryFollowMerge applies a Tag manager merge of from into into: from is
-// retired into into, its pending suggestions withdrawn, its definition given
-// to into when into has none, and its rejections copied to into where into
-// has no verdict (a merge says the two mean the same). into is rescored.
-func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, intoLabel, caller string) error {
+// libraryFollowMerge applies a Tag manager merge of from into into, when from
+// is an active topic: from is retired into into, its pending suggestions
+// withdrawn, its definition given to into when into has none, and its
+// rejections copied to into where into has no verdict (a merge says the two
+// mean the same). into is rescored. The merge rewrote only the caller's
+// recordings (visible), so rejections are copied on those alone, as the
+// caller's: on a meeting the caller cannot read, nothing is decided for the
+// people who can. A retired topic's leftover tag merges as any plain tag
+// does, and the library is not touched.
+func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, intoLabel, caller string, visible []string) error {
 	rescore := false
 	err := t.store.inTx(ctx, func(tx *sql.Tx) error {
 		source, exists, err := topicByID(ctx, tx, from)
-		if err != nil || !exists {
+		if err != nil || !exists || source.Status != topicStatusActive {
 			return err
 		}
 		now := t.store.unix()
-		if source.Status == topicStatusActive {
-			if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET status='retired',merged_into=?,revision=revision+1,updated_by=?,updated_at=? WHERE tag_id=?`, into, caller, now, from); err != nil {
-				return err
-			}
-			if err := appendTopicEvent(ctx, tx, from, source.Revision+1, caller, now, topicChange{Kind: "merge", Label: source.Label, Definition: source.Definition, Color: source.Color, Icon: source.Icon, Status: topicStatusRetired}); err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE tag_id=? AND state='pending'`, now, from); err != nil {
-				return err
-			}
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET status='retired',merged_into=?,revision=revision+1,updated_by=?,updated_at=? WHERE tag_id=?`, into, caller, now, from); err != nil {
+			return err
+		}
+		if err := appendTopicEvent(ctx, tx, from, source.Revision+1, caller, now, topicChange{Kind: "merge", Label: source.Label, Definition: source.Definition, Color: source.Color, Icon: source.Icon, Status: topicStatusRetired}); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE tag_id=? AND state='pending'`, now, from); err != nil {
+			return err
 		}
 		target, targetExists, err := topicByID(ctx, tx, into)
 		if err != nil {
@@ -1206,6 +1209,13 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 				// The library is full: into stays undescribed.
 				return nil
 			}
+			// A new topic rescores the archive, so it counts in the caller's
+			// hour as a create does. Past the limit into stays undescribed.
+			if edits, err := topicEditsThisHour(ctx, tx, caller, now); err != nil {
+				return err
+			} else if edits >= maxTopicEditsPerHour {
+				return nil
+			}
 			label := strings.TrimSpace(intoLabel)
 			var owner string
 			if err := tx.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND status='active'`, foldTagLabel(label)).Scan(&owner); err == nil {
@@ -1214,8 +1224,14 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 			} else if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
+			// A starter still on Cassini's wording stays one under its new
+			// tag: the cue rules follow the origin.
+			origin := "tag"
+			if currentStarter(source.Origin, source.DefinitionSHA) != nil {
+				origin = source.Origin
+			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,color,icon,status,origin,revision,created_by,created_at,updated_by,updated_at)
- VALUES(?,?,?,?,?,NULL,NULL,'active','tag',1,?,?,?,?)`, into, label, foldTagLabel(label), source.Definition, source.DefinitionSHA, caller, now, caller, now); err != nil {
+ VALUES(?,?,?,?,?,NULL,NULL,'active',?,1,?,?,?,?)`, into, label, foldTagLabel(label), source.Definition, source.DefinitionSHA, origin, caller, now, caller, now); err != nil {
 				return err
 			}
 			if err := appendTopicEvent(ctx, tx, into, 1, caller, now, topicChange{Kind: "create", Label: label, Definition: source.Definition, Status: topicStatusActive}); err != nil {
@@ -1225,8 +1241,9 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 			return nil
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- SELECT opus_name,?,verdict,'merge',actor_id,at,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin FROM topic_verdict
- WHERE tag_id=? AND verdict='rejected' ON CONFLICT(opus_name,tag_id) DO NOTHING`, into, from); err != nil {
+ SELECT opus_name,?1,verdict,'merge',?2,?3,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin FROM topic_verdict
+ WHERE tag_id=?4 AND verdict='rejected' AND opus_name IN (SELECT value FROM json_each(?5)) ON CONFLICT(opus_name,tag_id) DO NOTHING`,
+			into, caller, now, from, namesJSON(visible)); err != nil {
 			return err
 		}
 		// A copied rejection decides into's suggestion on that meeting.

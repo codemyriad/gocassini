@@ -262,7 +262,7 @@ func TestTagManagerChangesFollowTheLibrary(t *testing.T) {
 	budget := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "budget", "Money.")))
 	topics.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('MEETING1.opus',?,'rejected','review','alice',1)`, budget.TagID)
 	topics.store.db.Exec(`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('OTHER.opus',?,'pending','short-strong',40,'d','s',1,1)`, budget.TagID)
-	if err := topics.libraryFollowMerge(ctx, budget.TagID, hiring.TagID, "Recruiting", "alice"); err != nil {
+	if err := topics.libraryFollowMerge(ctx, budget.TagID, hiring.TagID, "Recruiting", "alice", []string{"MEETING1.opus"}); err != nil {
 		t.Fatal(err)
 	}
 	from, _, _ := topicByID(ctx, topics.store.db, budget.TagID)
@@ -277,7 +277,7 @@ func TestTagManagerChangesFollowTheLibrary(t *testing.T) {
 	}
 	// Merging into an undescribed tag gives it the definition.
 	other := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r3", "travel", "Trips.")))
-	if err := topics.libraryFollowMerge(ctx, other.TagID, "tag_plain", "plain", "alice"); err != nil {
+	if err := topics.libraryFollowMerge(ctx, other.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
 		t.Fatal(err)
 	}
 	plain, exists, _ := topicByID(ctx, topics.store.db, "tag_plain")
@@ -428,11 +428,143 @@ func TestTopicMergeRespectsTheActiveCap(t *testing.T) {
 		topics.store.db.ExecContext(ctx, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,'d','s','active','manual',1,'bob',1,'bob',1)`,
 			fmt.Sprintf("tag_cap%d", i), fmt.Sprintf("cap %d", i), fmt.Sprintf("cap %d", i))
 	}
-	if err := topics.libraryFollowMerge(ctx, source.TagID, "tag_plain", "plain", "alice"); err != nil {
+	if err := topics.libraryFollowMerge(ctx, source.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, exists, _ := topicByID(ctx, topics.store.db, "tag_plain"); exists {
 		t.Fatal("a merge must not describe a tag past the cap")
+	}
+}
+
+// A merge rewrites the caller's recordings only, so it decides nothing on a
+// meeting the caller cannot read, and what it decides is the caller's.
+func TestTopicMergeCopiesRejectionsOnTheCallersMeetingsAsTheCallers(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	db := topics.store.db
+	budget := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
+	finance := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "finance", "Accounts.")))
+	for name, actor := range map[string]string{"MEETING1.opus": "bob", "SECRET.opus": "carol"} {
+		if _, err := db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES(?,?,'rejected','review',?,1)`, name, budget.TagID, actor); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES(?,?,'pending','short-strong',40,'d','s',1,1)`, name, finance.TagID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := topics.libraryFollowMerge(ctx, budget.TagID, finance.TagID, "finance", "alice", []string{"MEETING1.opus"}); err != nil {
+		t.Fatal(err)
+	}
+	var source, actor string
+	var at int64
+	if err := db.QueryRow(`SELECT source,actor_id,at FROM topic_verdict WHERE tag_id=? AND opus_name='MEETING1.opus'`, finance.TagID).Scan(&source, &actor, &at); err != nil || source != "merge" || actor != "alice" || at != topics.store.unix() {
+		t.Fatalf("the copied rejection is %s by %s at %d: %v", source, actor, at, err)
+	}
+	var hidden int
+	var state string
+	db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE tag_id=? AND opus_name='SECRET.opus'`, finance.TagID).Scan(&hidden)
+	db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id=? AND opus_name='SECRET.opus'`, finance.TagID).Scan(&state)
+	if hidden != 0 || state != "pending" {
+		t.Fatalf("a meeting the caller cannot read got %d verdicts, its suggestion is %s", hidden, state)
+	}
+}
+
+// A retired topic's tag is a plain tag: merging it away must not bring its
+// definition back under another tag.
+func TestMergingARetiredTopicsTagLeavesTheLibraryAlone(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	travel := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+travel.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
+	topics.store.db.Exec(`DELETE FROM topic_meta WHERE key=?`, topicMetaRescore)
+	if err := topics.libraryFollowMerge(ctx, travel.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
+		t.Fatal(err)
+	}
+	if row, exists, _ := topicByID(ctx, topics.store.db, "tag_plain"); exists {
+		t.Fatalf("the target became a topic: %+v", row)
+	}
+	if queue, _ := topics.store.rescoreQueue(ctx); len(queue) != 0 {
+		t.Fatalf("a rescore was queued: %v", queue)
+	}
+	if row, _, _ := topicByID(ctx, topics.store.db, travel.TagID); row.Status != topicStatusRetired || row.Revision != 2 {
+		t.Fatalf("the retired topic changed: %+v", row)
+	}
+}
+
+// A merge that describes the target makes a topic, which rescores the
+// archive: it counts in the caller's hour like any other new topic.
+func TestTopicMergeThatDescribesATagCountsInTheCallersHour(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	first := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
+	second := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "visits", "Site visits.")))
+	if err := topics.libraryFollowMerge(ctx, first.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
+		t.Fatal(err)
+	}
+	if edits := topicEditsInTx(t, topics, "alice"); edits != 3 {
+		t.Fatalf("two creates and a merge that made a topic count %d", edits)
+	}
+	for i := range maxTopicEditsPerHour {
+		topics.store.db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,'alice',?,'{"kind":"definition"}')`, i, topics.store.unix())
+	}
+	if err := topics.libraryFollowMerge(ctx, second.TagID, "tag_other", "other", "alice", []string{"MEETING1.opus"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists, _ := topicByID(ctx, topics.store.db, "tag_other"); exists {
+		t.Fatal("a merge past the hourly limit described its target")
+	}
+	if row, _, _ := topicByID(ctx, topics.store.db, second.TagID); row.Status != topicStatusRetired || row.MergedInto == nil {
+		t.Fatalf("the merged topic: %+v", row)
+	}
+}
+
+// topicEditsInTx is what a person's hour holds now.
+func topicEditsInTx(t *testing.T, topics *topicsService, actor string) int {
+	t.Helper()
+	var n int
+	err := topics.store.inTx(context.Background(), func(tx *sql.Tx) (err error) {
+		n, err = topicEditsThisHour(context.Background(), tx, actor, topics.store.unix())
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// Merging a starter into a plain tag of the same name keeps it a starter:
+// the built-in rules must not be lost by tidying up two tags.
+func TestMergingAStarterIntoAPlainTagKeepsItsRules(t *testing.T) {
+	_, _, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	db := topics.store.db
+	if err := topics.store.installStarters(ctx); err != nil {
+		t.Fatal(err)
+	}
+	starterID := func(key string) string {
+		var id string
+		if err := db.QueryRow(`SELECT tag_id FROM topic_library WHERE origin=? AND status='active'`, starterOrigin+key).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	if err := topics.libraryFollowMerge(ctx, starterID("decisions"), "tag_plain", "decided", "alice", []string{"MEETING1.opus"}); err != nil {
+		t.Fatal(err)
+	}
+	target, exists, _ := topicByID(ctx, db, "tag_plain")
+	if !exists || target.Status != topicStatusActive || starterViewOf(target) == nil {
+		t.Fatalf("the target lost the starter's rules: %+v", target)
+	}
+	// A starter people reworded is a described topic, and stays one.
+	edited := starterID("agenda")
+	if _, err := db.Exec(`UPDATE topic_library SET definition='Ours',definition_sha=? WHERE tag_id=?`, topicDefinitionSHA("Ours"), edited); err != nil {
+		t.Fatal(err)
+	}
+	if err := topics.libraryFollowMerge(ctx, edited, "tag_other", "plan", "alice", []string{"MEETING1.opus"}); err != nil {
+		t.Fatal(err)
+	}
+	if other, _, _ := topicByID(ctx, db, "tag_other"); other.Origin != "tag" || starterViewOf(other) != nil {
+		t.Fatalf("an edited starter's target: %+v", other)
 	}
 }
 
