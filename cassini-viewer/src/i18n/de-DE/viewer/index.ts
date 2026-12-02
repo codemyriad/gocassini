@@ -4,4 +4,4 @@ import de from "../../de/viewer/index.js";
 import json from "./index.json";
 
 // Formal German: falls back to the informal German, then English.
-export default mergeTranslations<NamespaceViewerTranslation>(de, json);
+export default mergeTranslations<NamespaceViewerTranslation>(de, json, "de");
