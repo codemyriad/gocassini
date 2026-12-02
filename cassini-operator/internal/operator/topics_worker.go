@@ -170,10 +170,10 @@ type topicsService struct {
 	// archiveAnswers asks the archive for its recordings folder: nil when
 	// Nextcloud answers at all, whatever a single recording does.
 	archiveAnswers func(ctx context.Context) error
-	// meetingsFolderThere asks the archive whether its meetings folder is
-	// there: an empty listing of a missing folder says nothing about the
-	// recordings that were in it.
-	meetingsFolderThere func(ctx context.Context) (bool, error)
+	// meetingsFolderID asks the archive for its meetings folder's file id, 0
+	// when it is not there: a lookup in a missing or replaced folder says
+	// nothing about the recordings that were in it.
+	meetingsFolderID func(ctx context.Context) (int64, error)
 	proposalSeams
 }
 
@@ -272,9 +272,9 @@ func openTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) (*top
 			_, err := exapp.davPropfindLeafState(ctx, probe, ncRecordingsOwner, ncRecordingsRoot)
 			return err
 		}
-		s.meetingsFolderThere = func(ctx context.Context) (bool, error) {
+		s.meetingsFolderID = func(ctx context.Context) (int64, error) {
 			state, err := exapp.davPropfindLeafState(ctx, probe, ncRecordingsOwner, ncRecordingsRoot+"/meetings")
-			return state.Exists, err
+			return state.FileID, err
 		}
 	}
 	s.memory = func(ctx context.Context) error {

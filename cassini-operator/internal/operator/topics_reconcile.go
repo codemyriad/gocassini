@@ -492,18 +492,20 @@ func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 // A lookup's "not there" says nothing when the meetings folder itself has
 // gone: every recording in a folder that is missing (a wrong owner, an
 // unmounted storage, a renamed folder) looks gone too, and the folder can go
-// between the listing and the lookups. So nothing is removed on the lookups
-// until they are all done; the meetings folder is then asked for, and only
-// if it answers as there does the data of the recordings they did not find
-// go. A folder that went before or during the lookups keeps everything.
+// between the listing and the lookups. That it is there is not enough
+// either: a folder renamed during the pass is replaced by a new, empty one
+// at the next publish. So the meetings folder's file id is read before the
+// lookups and again once they are all done, and the data of the recordings
+// they did not find goes only if both readings name the same folder. A
+// folder that is not there, does not answer, or is another folder by the end
+// keeps everything.
 //
 // An empty listing is what deleting the last recording leaves, and it is
 // also what a listing of a missing folder looks like. So an empty listing
-// proposes nothing unless the meetings folder answers as there before the
-// lookups too. It then proposes every meeting, and the lookups decide as
-// before; but the first recording a lookup finds, or a lookup that fails,
-// shows the listing cannot be trusted: no meeting is removed on it, and no
-// other is looked up.
+// proposes nothing unless the meetings folder can be read. It then proposes
+// every meeting, and the lookups decide as before; but the first recording a
+// lookup finds, or a lookup that fails, shows the listing cannot be trusted:
+// no meeting is removed on it, and no other is looked up.
 func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
 	if t.targets == nil || t.delivered == nil {
 		return 0, nil
@@ -517,18 +519,23 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		return 0, err
 	}
 	empty := len(targets) == 0
+	// folder is the meetings folder's file id before the first lookup; it is
+	// read once, and only when there is something to look up.
+	var folder int64
+	folderRead := false
 	if empty {
-		if t.meetingsFolderThere == nil {
+		if t.meetingsFolderID == nil {
 			return 0, nil
 		}
-		there, err := t.meetingsFolderThere(ctx)
+		folder, err = t.meetingsFolderID(ctx)
 		if err != nil {
 			return 0, err
 		}
-		if !there {
+		if folder == 0 {
 			t.logf("the archive listing is empty and its meetings folder is not there; no topic data is removed on that listing")
 			return 0, nil
 		}
+		folderRead = true
 	}
 	present := make(map[string]bool, len(targets))
 	for _, target := range targets {
@@ -552,6 +559,15 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		if !trusted {
 			continue
 		}
+		if !folderRead && t.meetingsFolderID != nil {
+			folderRead = true
+			folder, err = t.meetingsFolderID(ctx)
+			if err != nil || folder == 0 {
+				t.logf("the meetings folder is not there or does not answer (%v); no recording is looked up and no topic data is removed on the archive listing", err)
+				trusted = false
+				continue
+			}
+		}
 		_, exists, err := t.delivered(ctx, name)
 		if err != nil {
 			t.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
@@ -572,14 +588,14 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 	if !trusted {
 		notFound = nil
 	}
-	if len(notFound) > 0 && t.meetingsFolderThere != nil {
-		there, err := t.meetingsFolderThere(ctx)
+	if len(notFound) > 0 && t.meetingsFolderID != nil {
+		after, err := t.meetingsFolderID(ctx)
 		switch {
 		case err != nil:
 			t.logf("looking up the meetings folder after the recordings failed (%v); no topic data is removed on those lookups", err)
 			notFound = nil
-		case !there:
-			t.logf("the meetings folder is not there after the recordings were looked up; no topic data is removed on those lookups")
+		case after != folder:
+			t.logf("the meetings folder is gone or is another folder after the recordings were looked up; no topic data is removed on those lookups")
 			notFound = nil
 		}
 	}

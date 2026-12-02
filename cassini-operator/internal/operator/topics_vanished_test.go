@@ -77,8 +77,16 @@ func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
 		asked = append(asked, name)
 		return "", false, nil
 	}
+	probes := 0
+	s.meetingsFolderID = func(context.Context) (int64, error) {
+		probes++
+		return 7, nil
+	}
 	if err := s.reconcile(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if probes != 2 {
+		t.Fatalf("the meetings folder was asked for %d times, want once before and once after the lookups", probes)
 	}
 	if held := topicTestHoldings(t, s, gone); held != "" {
 		t.Fatalf("the deleted recording's topic data is still there: %s", held)
@@ -122,11 +130,11 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
 	}
 	empty := func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
-	folderThere := func(context.Context) (bool, error) { return true, nil }
+	folderThere := func(context.Context) (int64, error) { return 7, nil }
 	for name, tc := range map[string]struct {
 		targets   func(context.Context) ([]searchBackfillTarget, error)
 		delivered func(context.Context, string) (string, bool, error)
-		folder    func(context.Context) (bool, error)
+		folder    func(context.Context) (int64, error)
 	}{
 		"the archive cannot be listed": {func(context.Context) ([]searchBackfillTarget, error) {
 			return nil, errors.New("owner recording inventory returned 503")
@@ -136,12 +144,18 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 		"the listing is empty and the recording cannot be looked up": {empty,
 			func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }, folderThere},
 		"the listing is empty and its meetings folder is not there": {empty, notThere,
-			func(context.Context) (bool, error) { return false, nil }},
+			func(context.Context) (int64, error) { return 0, nil }},
 		"the listing is empty and its meetings folder cannot be looked up": {empty, notThere,
-			func(context.Context) (bool, error) {
-				return false, errors.New("PROPFIND CassiniRecordings/meetings -> 503")
+			func(context.Context) (int64, error) {
+				return 0, errors.New("PROPFIND CassiniRecordings/meetings -> 503")
 			}},
 		"the listing is empty and its meetings folder cannot be looked up from here": {empty, notThere, nil},
+		"the listing is minutes old and its meetings folder is not there": {other, notThere,
+			func(context.Context) (int64, error) { return 0, nil }},
+		"the listing is minutes old and its meetings folder cannot be looked up": {other, notThere,
+			func(context.Context) (int64, error) {
+				return 0, errors.New("PROPFIND CassiniRecordings/meetings -> 503")
+			}},
 		"the listing names it": {func(context.Context) ([]searchBackfillTarget, error) {
 			return []searchBackfillTarget{{"job-a", "job-a.opus"}}, nil
 		}, notThere, folderThere},
@@ -153,7 +167,7 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s, _ := newTopicsTestService(t)
 			meeting := topicTestLeftovers(t, s, "job-a")
-			s.targets, s.delivered, s.meetingsFolderThere = tc.targets, tc.delivered, tc.folder
+			s.targets, s.delivered, s.meetingsFolderID = tc.targets, tc.delivered, tc.folder
 			if err := s.reconcile(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -253,7 +267,7 @@ func TestTopicsReconcileForgetsTheLastRecordingDeletedOutsideCassini(t *testing.
 	s, _ := newTopicsTestService(t)
 	gone := topicTestLeftovers(t, s, "job-gone")
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
-	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
+	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
 	if err := s.reconcile(context.Background()); err != nil {
 		t.Fatal(err)
@@ -271,7 +285,7 @@ func TestTopicsReconcileStopsOnAnEmptyListingALookupContradicts(t *testing.T) {
 	there := topicTestLeftovers(t, s, "job-a")
 	notLookedUp := topicTestLeftovers(t, s, "job-b")
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
-	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
+	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
 	s.delivered = func(_ context.Context, name string) (string, bool, error) {
 		asked = append(asked, name)
@@ -298,7 +312,7 @@ func TestTopicsReconcileKeepsEarlierMeetingsWhenALaterLookupContradictsAnEmptyLi
 	notFound := topicTestLeftovers(t, s, "job-a")
 	there := topicTestLeftovers(t, s, "job-b")
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
-	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
+	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
 	s.delivered = func(_ context.Context, name string) (string, bool, error) {
 		asked = append(asked, name)
@@ -325,7 +339,7 @@ func TestTopicsReconcileStopsOnAnEmptyListingWhenALookupFails(t *testing.T) {
 	failed := topicTestLeftovers(t, s, "job-a")
 	notLookedUp := topicTestLeftovers(t, s, "job-b")
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
-	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
+	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
 	s.delivered = func(_ context.Context, name string) (string, bool, error) {
 		asked = append(asked, name)
@@ -348,24 +362,31 @@ func TestTopicsReconcileStopsOnAnEmptyListingWhenALookupFails(t *testing.T) {
 }
 
 // The meetings folder can move between the listing and the lookups: every
-// recording in it then looks gone. The folder is asked for again once the
-// lookups are done, and a folder that is no longer there, or does not
-// answer, keeps every meeting the lookups did not find.
+// recording in it then looks gone, and a publish during the pass can create
+// a new, empty folder in its place. The folder's file id is read before the
+// lookups and again once they are done, and a folder that is no longer
+// there, does not answer, or is another folder keeps every meeting the
+// lookups did not find.
 func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(t *testing.T) {
 	empty := func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
 	stale := func(context.Context) ([]searchBackfillTarget, error) {
 		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
 	}
 	noAnswer := errors.New("PROPFIND CassiniRecordings/meetings -> 503")
+	type after struct {
+		id  int64
+		err error
+	}
 	for name, tc := range map[string]struct {
 		targets func(context.Context) ([]searchBackfillTarget, error)
-		after   error
-		probes  int
+		after   after
 	}{
-		"the listing is empty and the folder is renamed":            {empty, nil, 2},
-		"the listing is minutes old and the folder is renamed":      {stale, nil, 1},
-		"the listing is empty and the folder then does not answer":  {empty, noAnswer, 2},
-		"the listing is minutes old and the folder does not answer": {stale, noAnswer, 1},
+		"the listing is empty and the folder is renamed":                       {empty, after{0, nil}},
+		"the listing is minutes old and the folder is renamed":                 {stale, after{0, nil}},
+		"the listing is empty and the folder then does not answer":             {empty, after{0, noAnswer}},
+		"the listing is minutes old and the folder does not answer":            {stale, after{0, noAnswer}},
+		"the listing is empty and a new folder replaces the renamed one":       {empty, after{8, nil}},
+		"the listing is minutes old and a new folder replaces the renamed one": {stale, after{8, nil}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _ := newTopicsTestService(t)
@@ -378,12 +399,12 @@ func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(
 				moved = true
 				return "", false, nil
 			}
-			s.meetingsFolderThere = func(context.Context) (bool, error) {
+			s.meetingsFolderID = func(context.Context) (int64, error) {
 				probes++
 				if !moved {
-					return true, nil
+					return 7, nil
 				}
-				return false, tc.after
+				return tc.after.id, tc.after.err
 			}
 			if err := s.reconcile(context.Background()); err != nil {
 				t.Fatal(err)
@@ -393,7 +414,7 @@ func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(
 					t.Fatalf("%s lost topic data while its folder was moved: %s", name, held)
 				}
 			}
-			if probes != tc.probes {
+			if probes != 2 {
 				t.Fatalf("the meetings folder was asked for %d times", probes)
 			}
 		})
@@ -411,7 +432,7 @@ func TestTopicsReconcileForgetsARetiredMeetingWhenTheLookupsAreNotTrusted(t *tes
 		t.Fatal(err)
 	}
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
-	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
+	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	s.delivered = func(_ context.Context, name string) (string, bool, error) { return "digest", name == there, nil }
 	if err := s.reconcile(context.Background()); err != nil {
 		t.Fatal(err)
