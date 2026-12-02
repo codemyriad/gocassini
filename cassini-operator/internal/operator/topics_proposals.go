@@ -596,7 +596,26 @@ func (t *topicsService) proposalPass(ctx context.Context) error {
 		proposalStale, t.store.unix(), proposalOpen, string(set)); err != nil {
 		return err
 	}
+	if err := t.pruneStaleProposals(ctx); err != nil {
+		return err
+	}
 	return t.store.setMeta(ctx, topicMetaNightly, fmt.Sprint(t.store.unix()))
+}
+
+// pruneStaleProposals deletes the proposals that have been stale for longer
+// than the 90-day window: no group of the meetings in the window continued
+// them, so they are only rows every pass reads again. A stale proposal kept
+// within the window can still be continued by a theme that comes back.
+func (t *topicsService) pruneStaleProposals(ctx context.Context) error {
+	cutoff := t.store.now().Add(-proposalWindow).Unix()
+	return t.store.inTx(ctx, func(tx *sql.Tx) error {
+		// Members first: the delete does not rely on the foreign-key pragma.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM topic_proposal_member WHERE proposal_id IN (SELECT id FROM topic_proposal WHERE state=? AND updated_at<?)`, proposalStale, cutoff); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM topic_proposal WHERE state=? AND updated_at<?`, proposalStale, cutoff)
+		return err
+	})
 }
 
 // markRoomDirty records that a room's meetings changed.

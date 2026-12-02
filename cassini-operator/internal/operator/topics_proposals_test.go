@@ -914,6 +914,34 @@ func TestADecidedThemeThatSplitsStaysDecidedOnLaterPasses(t *testing.T) {
 	}
 }
 
+// The nightly pass deletes proposals stale for longer than the window, with
+// their members, and keeps those that turned stale recently.
+func TestTheNightlyPassDeletesLongStaleProposals(t *testing.T) {
+	s, v, id := proposalFixture(t, 3, "garage parking permits")
+	ctx := context.Background()
+	now := s.store.now()
+	for _, row := range []struct {
+		id string
+		at time.Time
+	}{{"tp_old", now.Add(-proposalWindow - time.Hour)}, {"tp_recent", now.Add(-time.Hour)}} {
+		if _, err := s.store.db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+ VALUES(?,'room-a','stale',?,?,?,?,'canteen','[]','{}',3,3,3,1,?)`, row.id, encodeTopicVector(uvec(0, 0, 1, 0)), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion, row.at.Unix()); err != nil {
+			t.Fatal(err)
+		}
+		s.store.db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'gone.opus',0,500,1)`, row.id)
+	}
+	s.store.setMeta(ctx, topicMetaNightly, "0")
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var old, oldMembers int
+	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE id='tp_old'`).Scan(&old)
+	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal_member WHERE proposal_id='tp_old'`).Scan(&oldMembers)
+	if old != 0 || oldMembers != 0 || proposalState(s, "tp_recent") != proposalStale || proposalState(s, id) != proposalOpen {
+		t.Fatalf("after the nightly pass: tp_old %d rows, %d members; tp_recent %q; the room's proposal %q", old, oldMembers, proposalState(s, "tp_recent"), proposalState(s, id))
+	}
+}
+
 // A room whose vectors cannot be read does not hold back the nightly marker:
 // the other rooms are not clustered again on every pass, and the failing
 // room waits six hours for its next try.
