@@ -52,7 +52,8 @@ func TestNoticeHostFixture(t *testing.T) {
 		}
 		body, _ := json.Marshal(map[string]any{"url": c.URL, "secret": testSecret, "events": []string{eventSummaryCompleted}})
 		code, out := putEventWebhookSettings(t, rt, string(body))
-		if refused := code == http.StatusBadRequest && out["error_code"] == "webhook_url_invalid"; refused != (c.Host == "") {
+		// A link-local address is refused as such before its host is read.
+		if refused := code == http.StatusBadRequest && (out["error_code"] == "webhook_url_invalid" || out["error_code"] == "webhook_address_not_allowed"); refused != (c.Host == "") {
 			t.Errorf("PUT %q = %d %v, want refused=%v", c.URL, code, out, c.Host == "")
 		}
 	}
