@@ -44,6 +44,22 @@ const topic = (over: Partial<Topic>): Topic => ({
 });
 const tag = (tagId: string, label: string): VocabularyTag => ({ tagId, namespace: "ns", label, meetings: 3, marks: 3, color: "", icon: "" });
 
+describe("untranslated", () => {
+  const node = (html: string) => {
+    host.innerHTML = html;
+    return host;
+  };
+
+  it("reports English that shares a text node with a dictionary string", () => {
+    expect(untranslated(node("<p>⟪3 meetings⟫ in total</p>"))).toEqual(["⟪3 meetings⟫ in total"]);
+    expect(untranslated(node('<span title="Open ⟪Needs review⟫">⟪x⟫</span>'))).toEqual(['title="Open ⟪Needs review⟫"']);
+  });
+
+  it("accepts marked strings, nested ones, fixture values, numbers and dates", () => {
+    expect(untranslated(node("<p>⟪Topic ⟪budget⟫ added⟫ · Weekly sync · 14 Oct 2026, 10:00 · 42</p>"), ["Weekly sync"])).toEqual([]);
+  });
+});
+
 describe("with every dictionary string marked", () => {
   it("leaves nothing unmarked in Needs review, before and after a decision", async () => {
     const item = (meetingId: string, title: string, quote?: string) => ({ meetingId, title, date: "2026-10-14 10:00", recordedAtUtc: "2026-10-14T08:00:00Z", room: "Team", rule: "supporting-words" as const, supportWords: 90, quote, quoteStartMs: quote ? 0 : undefined });

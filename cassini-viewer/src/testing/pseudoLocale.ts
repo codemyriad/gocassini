@@ -31,15 +31,31 @@ export function usePseudoLocale(stand: Locales = "hr"): () => void {
   };
 }
 
+// Stands where a ⟪…⟫ span or a fixture value was taken out of a text.
+const CUT = "\u0000";
+
+// withoutMarked cuts every ⟪…⟫ span out of a text, innermost first, so a
+// dictionary string passed into another one goes with it.
+function withoutMarked(text: string): string {
+  for (let before = ""; before !== text; ) {
+    before = text;
+    text = text.replace(/⟪[^⟪⟫]*⟫/gu, CUT);
+  }
+  return text;
+}
+
 // untranslated lists the words in a rendered element that do not come from
-// the dictionary: text with letters and no ⟪, and the same in the labels a
-// screen reader or a tooltip shows. `data` is what the test's fixtures put on
-// screen (names, titles, quotes), and dates the reader's locale writes are
-// allowed as they are.
+// the dictionary, and the same in the labels a screen reader or a tooltip
+// shows. Svelte joins neighbouring text and expressions into one text node,
+// so a node passes only when no letters are left once the ⟪…⟫ spans and the
+// fixture values are cut out: "⟪3 meetings⟫ in total" is reported. `data` is
+// what the test's fixtures put on screen (names, titles, quotes); dates the
+// reader's locale writes are cut out too.
 export function untranslated(root: Element, data: readonly string[] = []): string[] {
+  const values = [...data].sort((a, b) => b.length - a.length);
   const allowed = (text: string) => {
-    const rest = [...data].sort((a, b) => b.length - a.length).reduce((left, value) => left.split(value).join(""), text);
-    return !/\p{L}/u.test(rest) || rest.includes(PSEUDO_OPEN) || DATE.test(rest.trim());
+    const rest = values.reduce((left, value) => left.split(value).join(CUT), withoutMarked(text));
+    return !/\p{L}/u.test(rest.replace(DATE, CUT));
   };
   const found: string[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -57,5 +73,6 @@ export function untranslated(root: Element, data: readonly string[] = []): strin
   return found;
 }
 
-// A date and time as format.ts writes them in en-GB: "14 Oct 2026, 10:00".
-const DATE = /^(\d{1,2} [A-Z][a-z]{2,3}( \d{4})?)?(,? ?\d{1,2}:\d{2})?$/;
+// The day and month of a date as format.ts writes it in en-GB: the "14 Oct"
+// of "14 Oct 2026, 10:00" (the rest has no letters).
+const DATE = /\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\b/gu;
