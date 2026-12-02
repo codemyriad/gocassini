@@ -562,10 +562,10 @@ const settings = {
     // An impersonal example: the reason is posted in Talk from the account of whoever started the recording.
     summary_notice_placeholder: "e.g. Summaries are kept in the project wiki.",
     // Under the reason. {notice} is the sentence a meeting shows once its summary was sent (viewer.meeting.summary_sent.notice), followed by the reason as typed.
-    summary_notice_preview: "Shown on every meeting and in each room's chat: “{notice}”",
+    summary_notice_preview: "Shown on each meeting, and in the room's chat when the whole room gets the recording: “{notice}”",
     // Under the saved receiver's events while summary.completed is ticked. {notice} is the same sentence as in summary_notice_preview.
     saved_notice: "Notice: “{notice}”",
-    error_summary_notice_invalid: "Write the reason as plain text on one line, without line breaks or invisible characters.",
+    error_summary_notice_invalid: "Write the reason as plain text on one line, without line breaks, invisible characters or Markdown links.",
     // The reason is posted in Talk, where a word starting with @ mentions someone.
     error_summary_notice_mention: "Don't start a word with @: in Talk it would mention someone.",
     // {max} is the longest reason allowed, in characters.

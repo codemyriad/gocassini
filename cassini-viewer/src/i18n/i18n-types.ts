@@ -5499,7 +5499,7 @@ export type NamespaceAppTranslation = {
 			 */
 			summary_notice_placeholder: string
 			/**
-			 * S​h​o​w​n​ ​o​n​ ​e​v​e​r​y​ ​m​e​e​t​i​n​g​ ​a​n​d​ ​i​n​ ​e​a​c​h​ ​r​o​o​m​'​s​ ​c​h​a​t​:​ ​“​{​n​o​t​i​c​e​}​”
+			 * S​h​o​w​n​ ​o​n​ ​e​a​c​h​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​i​n​ ​t​h​e​ ​r​o​o​m​'​s​ ​c​h​a​t​ ​w​h​e​n​ ​t​h​e​ ​w​h​o​l​e​ ​r​o​o​m​ ​g​e​t​s​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​:​ ​“​{​n​o​t​i​c​e​}​”
 			 * @param {unknown} notice
 			 */
 			summary_notice_preview: RequiredParams<'notice'>
@@ -5509,7 +5509,7 @@ export type NamespaceAppTranslation = {
 			 */
 			saved_notice: RequiredParams<'notice'>
 			/**
-			 * W​r​i​t​e​ ​t​h​e​ ​r​e​a​s​o​n​ ​a​s​ ​p​l​a​i​n​ ​t​e​x​t​ ​o​n​ ​o​n​e​ ​l​i​n​e​,​ ​w​i​t​h​o​u​t​ ​l​i​n​e​ ​b​r​e​a​k​s​ ​o​r​ ​i​n​v​i​s​i​b​l​e​ ​c​h​a​r​a​c​t​e​r​s​.
+			 * W​r​i​t​e​ ​t​h​e​ ​r​e​a​s​o​n​ ​a​s​ ​p​l​a​i​n​ ​t​e​x​t​ ​o​n​ ​o​n​e​ ​l​i​n​e​,​ ​w​i​t​h​o​u​t​ ​l​i​n​e​ ​b​r​e​a​k​s​,​ ​i​n​v​i​s​i​b​l​e​ ​c​h​a​r​a​c​t​e​r​s​ ​o​r​ ​M​a​r​k​d​o​w​n​ ​l​i​n​k​s​.
 			 */
 			error_summary_notice_invalid: string
 			/**
@@ -14551,7 +14551,7 @@ export type TranslationFunctions = {
 				 */
 				summary_notice_placeholder: () => LocalizedString
 				/**
-				 * Shown on every meeting and in each room's chat: “{notice}”
+				 * Shown on each meeting, and in the room's chat when the whole room gets the recording: “{notice}”
 				 */
 				summary_notice_preview: (arg: { notice: unknown }) => LocalizedString
 				/**
@@ -14559,7 +14559,7 @@ export type TranslationFunctions = {
 				 */
 				saved_notice: (arg: { notice: unknown }) => LocalizedString
 				/**
-				 * Write the reason as plain text on one line, without line breaks or invisible characters.
+				 * Write the reason as plain text on one line, without line breaks, invisible characters or Markdown links.
 				 */
 				error_summary_notice_invalid: () => LocalizedString
 				/**

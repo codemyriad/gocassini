@@ -62,7 +62,7 @@ Any invalid value is a `400` with `error` (an English sentence) and
 | `webhook_events_required` | `url` is set and `events` is empty. |
 | `webhook_event_unknown` | An entry in `events` is blank or not in the catalog. |
 | `webhook_timeout_invalid` | `timeout_seconds` is not a whole number from 1 to 60. |
-| `webhook_summary_notice_invalid` | `summary_notice` has a line break, a control character, a direction override or isolate (U+202A–202E, U+2066–2069), or an invisible space (U+200B, U+2060–2064, U+FEFF). |
+| `webhook_summary_notice_invalid` | `summary_notice` has a line break, a control character, a direction override or isolate (U+202A–202E, U+2066–2069), an invisible space (U+200B, U+2060–2064, U+FEFF), or a Markdown link (`](`), which Talk would show as a link. |
 | `webhook_summary_notice_mention` | A word in `summary_notice` starts with `@`, which Talk would turn into a mention. |
 | `webhook_summary_notice_too_long` | `summary_notice` is longer than 200 characters. |
 
@@ -345,7 +345,7 @@ people who can open a meeting are told where they went:
 - **Talk** gets a second, silent message from the account that started the
   recording, once the receiver has accepted the meeting's first
   `summary.completed`: the popover's sentence and the reason, in English,
-  the reason shown as plain text. It always follows the "Meeting recording
+  the reason as saved. It never goes out before the "Meeting recording
   available" post, and goes out once per meeting: a rewritten summary
   accepted again is not announced. Meetings shared only with attendees or
   moderators get no chat posts.

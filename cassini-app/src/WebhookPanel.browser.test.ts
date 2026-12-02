@@ -409,7 +409,7 @@ describe("webhook panel in the browser", () => {
 
     await page.getByLabelText("Receiver address").fill("https://user:pw@Flows.Example.org:8443/webhook/abc?token=secret");
     await expect.element(preview()).toHaveTextContent(
-      "Shown on every meeting and in each room's chat: “A summary of this meeting was sent to flows.example.org.”",
+      "Shown on each meeting, and in the room's chat when the whole room gets the recording: “A summary of this meeting was sent to flows.example.org.”",
     );
     expect(reason().element().getAttribute("maxlength")).toBe("200");
     // A direction override is left out of the preview; the save refuses it.
@@ -417,7 +417,7 @@ describe("webhook panel in the browser", () => {
     await expect.element(preview()).toHaveTextContent("“A summary of this meeting was sent to flows.example.org. Kept in the ikiw.”");
     await reason().fill("  We keep summaries   in our team wiki. ");
     await expect.element(preview()).toHaveTextContent(
-      "Shown on every meeting and in each room's chat: “A summary of this meeting was sent to flows.example.org. We keep summaries in our team wiki.”",
+      "Shown on each meeting, and in the room's chat when the whole room gets the recording: “A summary of this meeting was sent to flows.example.org. We keep summaries in our team wiki.”",
     );
     expect(document.body.textContent).not.toContain("token=secret");
 
