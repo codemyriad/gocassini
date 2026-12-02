@@ -1,4 +1,4 @@
-import { mount, unmount } from "svelte";
+import { createClassComponent } from "svelte/legacy";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import TopicInbox from "./TopicInbox.svelte";
@@ -6,7 +6,8 @@ import { AnnotationError } from "../../viewer/annotations";
 import { TOPICS_PREVIEW_NOTE, type Topic, type TopicProposal } from "../../viewer/topics";
 import "../../app.css";
 
-let app: ReturnType<typeof mount> | undefined;
+// Mounted through the class API, whose $set stands for the owner passing new props.
+let app: ReturnType<typeof createClassComponent> | undefined;
 let host: HTMLDivElement;
 let proposals: TopicProposal[];
 let actions: { id: string; action: Record<string, unknown> }[];
@@ -28,7 +29,7 @@ beforeEach(() => {
   document.body.append(host);
 });
 afterEach(async () => {
-  if (app) await unmount(app);
+  app?.$destroy();
   app = undefined;
   host.remove();
 });
@@ -45,7 +46,8 @@ function show(events: Record<string, (e: CustomEvent) => void> = {}) {
       return { topic: topics[0] };
     }),
   };
-  app = mount(TopicInbox, { target: host, props: { provider, topics }, events });
+  app = createClassComponent({ component: TopicInbox, target: host, props: { provider, topics } });
+  for (const [name, heard] of Object.entries(events)) app.$on(name, heard);
   return provider;
 }
 
@@ -130,8 +132,57 @@ describe("New topics", () => {
     provider.decideTopicProposal.mockRejectedValueOnce(new AnnotationError(409, "proposal-dismissed"));
     await page.getByRole("button", { name: "Dismiss" }).first().click();
     const card = page.getByRole("group", { name: "New topic: parking / garage" });
-    await expect.element(card.getByRole("alert")).toHaveTextContent("Someone else decided");
+    await expect.element(card.getByRole("alert")).toHaveTextContent("Someone else already decided about this proposed topic");
     await expect.element(page.getByRole("textbox", { name: "Topic name" })).toBeVisible();
+  });
+
+  it.each([
+    { error: new AnnotationError(409, "label-taken", "tag_x"), says: "“Parking” is already a topic. Choose another name." },
+    { error: new AnnotationError(409, "topic-retired", "tag_x"), says: "Restore it in the Topics tab, or choose another name." },
+    { error: new AnnotationError(429, "rate-limited"), says: "Try again later." },
+    { error: new AnnotationError(409, "library-full"), says: "Retire one first." },
+    { error: new AnnotationError(409, "disabled"), says: "switched off on this server" },
+    { error: new AnnotationError(409, "proposal-dismissed"), says: "To keep what you typed, copy it" },
+  ])("says what to do when creating is refused with $error.code, and keeps the form", async ({ error, says }) => {
+    const provider = show();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Parking");
+    await page.getByRole("textbox", { name: "Definition" }).fill("Where staff leave their cars.");
+    provider.decideTopicProposal.mockRejectedValueOnce(error);
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent(says);
+    await expect.element(page.getByRole("textbox", { name: "Definition" })).toHaveValue("Where staff leave their cars.");
+  });
+
+  it("says that a linked topic was retired and asks for the topics again", async () => {
+    let changed = 0;
+    const provider = show({ changed: () => changed++ });
+    await page.getByRole("button", { name: "Link to topic" }).first().click();
+    await page.getByRole("combobox", { name: "Topic to link to" }).selectOptions("tag_fac");
+    provider.decideTopicProposal.mockRejectedValueOnce(new AnnotationError(409, "topic-retired"));
+    await page.getByRole("button", { name: "Link", exact: true }).click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("That topic has been retired meanwhile. Choose another topic.");
+    expect(changed).toBe(1);
+  });
+
+  it("keeps a sharpened definition through a revision conflict", async () => {
+    let changed = 0;
+    const provider = show({ changed: () => changed++ });
+    await page.getByRole("button", { name: "Link to topic" }).first().click();
+    await page.getByRole("combobox", { name: "Topic to link to" }).selectOptions("tag_fac");
+    await page.getByRole("button", { name: "Link", exact: true }).click();
+    await page.getByRole("textbox", { name: "New definition" }).fill("Office buildings and car parks.");
+    changed = 0;
+    provider.saveTopic.mockRejectedValueOnce(new AnnotationError(409, "revision-conflict"));
+    await page.getByRole("button", { name: "Save definition" }).click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("What you typed is kept");
+    expect(changed).toBe(1);
+    // The owner answers with the library as it is now.
+    app!.$set({ topics: [{ ...topics[0], definition: "Buildings.", revision: 4 }] });
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Current definition: Buildings.");
+    await expect.element(page.getByRole("textbox", { name: "New definition" })).toHaveValue("Office buildings and car parks.");
+    await page.getByRole("button", { name: "Save definition" }).click();
+    await vi.waitFor(() => expect(saved.at(-1)).toEqual({ tagId: "tag_fac", expectRevision: 4, definition: "Office buildings and car parks." }));
   });
 
   it("keeps every room in the selector while one is chosen", async () => {

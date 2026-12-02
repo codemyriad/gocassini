@@ -7,7 +7,7 @@
   import { AnnotationError, type VocabularyTag } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
-  import { starterNote, TOPICS_PREVIEW_NOTE, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { starterNote, TOPICS_PREVIEW_NOTE, topicRefusal, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
   import TopicEditor from "./TopicEditor.svelte";
@@ -23,7 +23,7 @@
 
   const dispatch = createEventDispatcher<{ changed: void; describeDone: void }>();
 
-  type Editing = { topic: Topic | null; fromTag: VocabularyTag | null; rooms: TopicTagRooms | null; error: { code: string; tagId?: string } | null };
+  type Editing = { topic: Topic | null; fromTag: VocabularyTag | null; rooms: TopicTagRooms | null; error: { code: string; status?: number; tagId?: string } | null };
   let editing: Editing | null = null;
   let busy = false;
   let history: { topic: Topic; revisions: TopicRevision[]; error: string } | null = null;
@@ -74,7 +74,7 @@
       dispatch("changed");
     } catch (e) {
       const err = e instanceof AnnotationError ? e : null;
-      if (editing) editing = { ...editing, error: { code: err?.code ?? "", tagId: err?.tagId } };
+      if (editing) editing = { ...editing, error: { code: err?.code ?? "", status: err?.status, tagId: err?.tagId } };
       if (err?.code === "revision-conflict") dispatch("changed");
     } finally {
       busy = false;
@@ -90,11 +90,12 @@
       notice = status === "retired" ? `“${topic.label}” is retired: no new suggestions. Its tags stay on meetings.` : `“${topic.label}” is restored.`;
       dispatch("changed");
     } catch (e) {
-      const code = e instanceof AnnotationError ? e.code : "";
-      notice = code === "label-taken" ? `Another topic is already called “${topic.label}”.`
-        : code === "revision-conflict" ? `“${topic.label}” was changed meanwhile. The list is up to date now: try again.`
-        : "That did not work. Try again.";
-      if (code === "revision-conflict") dispatch("changed");
+      const refusal = e instanceof AnnotationError ? e : null;
+      notice = refusal?.code === "label-taken" ? `Another topic is already called “${topic.label}”. Rename or retire that one first.`
+        : refusal?.code === "revision-conflict" ? `“${topic.label}” was changed meanwhile. The list is up to date now: try again.`
+        : topicRefusal(refusal, topic.label, "That did not work. Try again.");
+      // The list is no longer what the server has.
+      if (refusal?.code === "revision-conflict" || refusal?.status === 404) dispatch("changed");
     } finally {
       busy = false;
     }
@@ -145,8 +146,13 @@
       history = null;
       dispatch("changed");
     } catch (e) {
-      const code = e instanceof AnnotationError ? e.code : "";
-      if (history) history = { ...history, error: code === "revision-conflict" ? "Someone changed this topic meanwhile. The history is up to date now: choose the version again." : code === "label-taken" || code === "label-exists" ? "Another tag already has that name." : "That version could not be restored." };
+      const refusal = e instanceof AnnotationError ? e : null;
+      const code = refusal?.code ?? "";
+      if (history) {
+        history = { ...history, error: code === "revision-conflict" ? "Someone changed this topic meanwhile. The history is up to date now: choose the version again."
+          : code === "label-taken" || code === "label-exists" ? `The name “${revision.label ?? ""}” now belongs to another tag or topic. Edit this topic instead of using that version.`
+          : topicRefusal(refusal, revision.label ?? topic.label, "That version could not be restored. Try again.") };
+      }
       if (code === "revision-conflict") {
         dispatch("changed");
         await loadHistory(topic);

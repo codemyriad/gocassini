@@ -164,8 +164,10 @@ export interface DataProvider {
   // switched on serves it; loadTopicLibrary answers {enabled:false}
   // otherwise, and the Topics tab stays hidden. Writes reject with an
   // AnnotationError whose code the editor acts on: label-taken,
-  // topic-retired (with the retired topic's tagId), revision-conflict,
-  // rate-limited, library-full, disabled.
+  // topic-retired (with the retired topic's tagId), label-exists (with the
+  // tagId of the caller's tag that has the name), busy, revision-conflict,
+  // rate-limited, library-full, disabled, not-found. topicRefusal
+  // (topics.ts) words them.
   previewTopicMatches?(definition: string, tagId?: string, signal?: AbortSignal, page?: number): Promise<TopicMatchPreview>;
   loadTopicLibrary?(): Promise<TopicLibrary>;
   saveTopic?(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null }>;

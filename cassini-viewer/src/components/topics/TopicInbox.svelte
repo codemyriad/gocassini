@@ -7,7 +7,7 @@
 
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
-  import { DEFINITION_LIMIT, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, type Topic, type TopicProposal } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
 
@@ -32,7 +32,19 @@
   let creating: { id: string; label: string; definition: string; confirm: boolean; error: string } | null = null;
   let linking: { id: string; tagId: string } | null = null;
   // After a link: the linked topic's definition, open for sharpening.
-  let sharpening: { proposal: TopicProposal; topic: Topic; definition: string; confirm: boolean; error: string } | null = null;
+  // conflict: the save was refused because the topic changed meanwhile.
+  let sharpening: { proposal: TopicProposal; topic: Topic; definition: string; confirm: boolean; error: string; conflict?: boolean } | null = null;
+
+  // After such a refusal the library is read again; the box then moves onto
+  // the topic's current revision and keeps what was typed.
+  $: if (sharpening?.conflict) rebase(topics, sharpening.topic);
+
+  function rebase(current: readonly Topic[], stale: Topic) {
+    const now = current.find((t) => t.tagId === stale.tagId);
+    if (!sharpening || !now || now.revision === stale.revision) return;
+    const untouched = sharpening.definition.trim() === stale.definition;
+    sharpening = { ...sharpening, topic: now, definition: untouched ? now.definition : sharpening.definition, conflict: false };
+  }
 
   async function sharpen() {
     if (!sharpening || !provider.saveTopic || busy) return;
@@ -48,8 +60,15 @@
       notice = `“${topic.label}” has its new definition.`;
       sharpening = null;
       dispatch("changed");
-    } catch {
-      if (sharpening) sharpening = { ...sharpening, error: "The definition could not be saved." };
+    } catch (e) {
+      const refusal = e instanceof AnnotationError ? e : null;
+      const conflict = refusal?.code === "revision-conflict";
+      if (sharpening) {
+        sharpening = { ...sharpening, conflict, error: conflict
+          ? "Someone else changed this topic while you were editing. What you typed is kept. Check it, then save again."
+          : topicRefusal(refusal, topic.label, "The definition could not be saved. Try again.") };
+      }
+      if (conflict) dispatch("changed");
     } finally {
       busy = false;
     }
@@ -94,16 +113,31 @@
       await load(room);
       return true;
     } catch (e) {
-      const code = e instanceof AnnotationError ? e.code : "";
+      const refusal = e instanceof AnnotationError ? e : null;
+      const code = refusal?.code ?? "";
       const editing = action.action === "approve" && creating?.id === proposal.id ? creating : null;
+      // Decided by someone else, or gone with a deleted meeting.
+      const decided = code.startsWith("proposal-") || refusal?.status === 404;
       if (editing && code === "terms-from-meetings") {
         creating = { ...editing, confirm: true };
       } else if (editing) {
-        creating = { ...editing, error: code === "label-taken" ? "Another topic already has that name." : "The topic could not be created." };
+        const name = editing.label.trim();
+        // The form stays, so that what was typed is not lost.
+        creating = { ...editing, error: decided ? "Someone else already decided about this proposed topic. To keep what you typed, copy it and use New topic in the Topics tab."
+          : code === "topic-retired" ? `“${name}” was a topic that has been retired. Restore it in the Topics tab, or choose another name.`
+          : topicRefusal(refusal, name, "The topic could not be created. Try again.") };
       } else {
         // On the card that was acted on, whatever else is open.
-        cardErrors = { ...cardErrors, [proposal.id]: code.startsWith("proposal-") ? "Someone else decided about this meanwhile." : "That did not work. Try again." };
-        if (code.startsWith("proposal-")) await load(room);
+        const said = decided ? "Someone else already decided about this proposed topic. The list is up to date now."
+          : code === "topic-retired" ? "That topic has been retired meanwhile. Choose another topic."
+          : topicRefusal(refusal, "", "That did not work. Try again.");
+        cardErrors = { ...cardErrors, [proposal.id]: said };
+        if (code === "topic-retired") dispatch("changed");
+        if (decided) {
+          await load(room);
+          // Its card may have gone with the reload.
+          if (!proposals.some((p) => p.id === proposal.id && p.state === "open")) notice = said;
+        }
       }
       return false;
     } finally {
@@ -149,7 +183,12 @@
       {#if edit.confirm}
         <p class="text-xs text-base-content/70" role="status">Save this wording to the shared topic library?</p>
       {/if}
-      {#if edit.error}<p class="text-xs text-error" role="alert">{edit.error}</p>{/if}
+      {#if edit.error}
+        <p class="text-xs text-error" role="alert">
+          {edit.error}
+          {#if edit.topic.definition !== edit.definition.trim()}<span class="block text-base-content/80">Current definition: {edit.topic.definition}</span>{/if}
+        </p>
+      {/if}
       <div class="flex justify-end gap-2">
         <button type="button" class="btn btn-ghost btn-xs" on:click={() => (sharpening = null)}>Not now</button>
         <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !edit.definition.trim() || edit.definition.trim() === edit.topic.definition} on:click={sharpen}>{edit.confirm ? "Confirm changes" : "Save definition"}</button>

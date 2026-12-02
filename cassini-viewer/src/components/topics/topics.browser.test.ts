@@ -122,6 +122,34 @@ describe("the Topics tab", () => {
     await vi.waitFor(() => expect(saves.at(-1)).toEqual({ tagId: "tag_old", expectRevision: 1, status: "active" }));
   });
 
+  it.each([
+    { code: "label-exists", says: "Another tag on your meetings is already called “hiring”. Choose another name, or merge the two in the Tags tab." },
+    { code: "busy", says: "Another tag change of yours is still running. Wait for it to finish, then try again." },
+    { code: "disabled", says: "Topic suggestions were switched off on this server" },
+  ])("says what to do when a rename is refused with $code", async ({ code, says }) => {
+    saveError = new AnnotationError(409, code, "tag_hiring");
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByLabelText("Topic name").fill("hiring");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent(says);
+    expect(page.getByRole("alert").element().textContent).not.toContain("could not be saved");
+  });
+
+  it("says why Retire or Use this version was refused", async () => {
+    library = { enabled: true, ready: true, library: [topic({ revision: 2 })] };
+    saveError = new AnnotationError(409, "busy");
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "History of budget" }).click();
+    await page.getByRole("button", { name: "Use this version" }).first().click();
+    await expect.element(page.getByRole("region", { name: "History of budget" }).getByRole("alert")).toHaveTextContent("Another tag change of yours is still running");
+    saveError = new AnnotationError(409, "disabled");
+    await page.getByRole("button", { name: "Retire budget" }).click();
+    await expect.element(page.getByRole("status").filter({ hasText: "switched off" })).toBeVisible();
+  });
+
   it("describes an existing tag with the one-room warning", async () => {
     const p = open();
     await page.getByRole("button", { name: "Actions for hiring" }).click();

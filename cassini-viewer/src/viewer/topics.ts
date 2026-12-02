@@ -115,6 +115,39 @@ export function newRequestId(): string {
   return "req_" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// A refused write to the topic library or to a proposed topic, as the operator
+// answered it: its HTTP status and its `error` text (an AnnotationError has
+// both).
+export interface TopicRefusal {
+  code: string;
+  status?: number;
+}
+
+// topicRefusal says why a write was refused and what to do next. name is the
+// topic's name as typed; fallback is the caller's line for an answer that
+// names no reason.
+export function topicRefusal(refusal: TopicRefusal | null | undefined, name: string, fallback: string): string {
+  const code = refusal?.code ?? "";
+  const status = refusal?.status ?? 0;
+  const called = name ? `“${name}”` : "that name";
+  switch (code) {
+    case "label-taken": return `${name ? `${called} is already a topic` : "Another topic already has that name"}. Choose another name.`;
+    case "topic-retired": return `${name ? `${called} was a topic that has been retired` : "That topic has been retired"}.`;
+    case "label-exists": return `Another tag on your meetings is already called ${called}. Choose another name, or merge the two in the Tags tab.`;
+    case "busy": return "Another tag change of yours is still running. Wait for it to finish, then try again.";
+    case "revision-conflict": return "Someone else changed this topic meanwhile. Try again.";
+    case "rate-limited": return "You have changed many definitions in the last hour. Try again later.";
+    case "library-full": return "The library already has the most topics it can hold. Retire one first.";
+    case "disabled": return "Topic suggestions were switched off on this server, so nothing was saved. An administrator can switch them on again.";
+    case "not-found": return "This topic is no longer in the library. Close this and check the list.";
+  }
+  if (code.startsWith("label must")) return "The name must be 1 to 64 characters, on one line.";
+  if (code.startsWith("definition must")) return `The definition must be 1 to ${DEFINITION_LIMIT} characters.`;
+  if (status === 404) return "This topic is no longer in the library. Close this and check the list.";
+  if (status === 503) return "Cassini is still preparing its tag index. Try again in a moment.";
+  return fallback;
+}
+
 // usageLine says how much of the caller's archive a topic touches.
 export function usageLine(topic: Topic): string {
   const parts: string[] = [];

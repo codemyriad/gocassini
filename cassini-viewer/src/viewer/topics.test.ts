@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newRequestId, roomWarning, sharedTerms, usageLine, type Topic } from "./topics";
+import { newRequestId, roomWarning, sharedTerms, topicRefusal, usageLine, type Topic } from "./topics";
 
 const topic = (meetings: number, pending: number) => ({ usage: { meetings, pending } }) as Topic;
 
@@ -16,6 +16,29 @@ describe("topic helpers", () => {
     expect(roomWarning({ rooms: ["Team", "Board"], roomCount: 2 }, false, true)).toBe("");
     expect(roomWarning({ rooms: ["Leadership 1:1"], roomCount: 1 }, false, true)).toContain("only on meetings from “Leadership 1:1”");
     expect(roomWarning({ rooms: ["Team", "Board"], roomCount: 2 }, true)).toContain("from “Team”, “Board”");
+  });
+
+  it("gives every refusal the operator names a next step", () => {
+    const fallback = "The topic could not be saved. Try again.";
+    const said = (code: string, status = 409) => topicRefusal({ code, status }, "Hiring", fallback);
+    expect(said("label-taken")).toBe("“Hiring” is already a topic. Choose another name.");
+    expect(said("label-exists")).toBe("Another tag on your meetings is already called “Hiring”. Choose another name, or merge the two in the Tags tab.");
+    expect(said("busy")).toContain("Wait for it to finish");
+    expect(said("disabled")).toContain("switched off");
+    expect(said("library-full")).toContain("Retire one first");
+    expect(said("rate-limited", 429)).toContain("Try again later");
+    expect(said("not-found", 404)).toContain("no longer in the library");
+    expect(said("", 404)).toContain("no longer in the library");
+    expect(said("the tag index is preparing; try again shortly", 503)).toContain("Try again in a moment");
+    expect(said("label must be 1-64 characters", 400)).toContain("1 to 64 characters");
+    expect(said("definition must be 1-1000 characters", 400)).toContain("1 to 1000 characters");
+    // None of the named refusals falls back to the line that only says "try again".
+    for (const code of ["label-taken", "topic-retired", "label-exists", "busy", "revision-conflict", "rate-limited", "library-full", "disabled", "not-found"]) {
+      expect(said(code)).not.toBe(fallback);
+    }
+    expect(said("")).toBe(fallback);
+    expect(topicRefusal(null, "", fallback)).toBe(fallback);
+    expect(topicRefusal({ code: "label-taken" }, "", fallback)).toBe("Another topic already has that name. Choose another name.");
   });
 
   it("makes request ids the operator accepts", () => {

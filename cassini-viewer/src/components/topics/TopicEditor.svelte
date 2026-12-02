@@ -5,7 +5,7 @@
   import { createEventDispatcher, onMount } from "svelte";
 
   import { colorFor, styleName, type TagColorId } from "../../viewer/tagPalette";
-  import { DEFINITION_LIMIT, roomWarning, STARTER_EDIT_WARNING, starterNote, TOPIC_NOTICE, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, roomWarning, STARTER_EDIT_WARNING, starterNote, TOPIC_NOTICE, topicRefusal, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import type { DataProvider } from "../../viewer/dataProvider";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import ColorSwatchPicker from "../tags/ColorSwatchPicker.svelte";
@@ -17,8 +17,8 @@
   export let fromTag: { tagId: string; label: string; color?: TagColorId | "" } | null = null;
   // Where the tag's visible meetings come from, for the warning.
   export let rooms: TopicTagRooms | null = null;
-  // The last refusal, as the server's code and the tag it named.
-  export let error: { code: string; tagId?: string; label?: string } | null = null;
+  // The last refusal: the server's status and code, and the tag it named.
+  export let error: { code: string; status?: number; tagId?: string } | null = null;
   export let busy = false;
   // The caller's tags, to tell when a typed name is an existing tag's, and how
   // to ask where that tag's meetings come from.
@@ -92,17 +92,10 @@
     }
   }
 
-  const message = (e: NonNullable<typeof error>): string => {
-    switch (e.code) {
-      case "label-taken": return `“${label.trim()}” is already a topic.`;
-      case "topic-retired": return `“${label.trim()}” was a topic that has been retired.`;
-      case "revision-conflict": return "Someone else changed this topic while you were editing. What you typed is kept. Check it, then save again.";
-      case "rate-limited": return "You have changed many definitions in the last hour. Try again later.";
-      case "library-full": return "The library already has the most topics it can hold. Retire one first.";
-      case "disabled": return "Topic suggestions were switched off.";
-      default: return "The topic could not be saved. Try again.";
-    }
-  };
+  const message = (e: NonNullable<typeof error>): string =>
+    e.code === "revision-conflict"
+      ? "Someone else changed this topic while you were editing. What you typed is kept. Check it, then save again."
+      : topicRefusal(e, label.trim(), "The topic could not be saved. Try again.");
 </script>
 
 <form class="grid gap-2" aria-label={topic ? `Edit topic ${topic.label}` : "New topic"} on:submit|preventDefault={() => save()}>
