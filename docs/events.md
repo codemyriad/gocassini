@@ -102,7 +102,7 @@ zeros when no receiver is set:
 | `waiting` | Events not yet accepted and still being retried, of the types `events` lists now. |
 | `failed` | Events given up on after 24 hours. |
 | `last_delivered_at` | When the newest delivery was accepted; empty if none. |
-| `last_failed_at` | When an event was last given up on; empty if none. |
+| `last_failed_at` | When an event of a type `events` lists now was last given up on; empty if none. |
 | `last_error` | The newest error on an event that is still `waiting`; empty if none. An event given up on counts in `failed`, but its error is not reported here. |
 | `last_error_at` | When the attempt that failed with that error was made. Empty for an error recorded by an earlier release. |
 

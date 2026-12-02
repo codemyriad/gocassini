@@ -58,4 +58,8 @@ describe("deliveryStatus", () => {
   ])("%s", (_, delivery, want) => {
     expect(deliveryStatus(delivery)).toBe(want);
   });
+
+  it("is not failing once the receiver accepted a test event", () => {
+    expect(deliveryStatus({ ...failing, last_failed_at: "2026-11-17T10:00:00Z" }, true)).toBe("delivering");
+  });
 });

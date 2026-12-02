@@ -964,6 +964,8 @@ func TestEventWebhookSettingsReportDelivery(t *testing.T) {
 		{"evt_f", "rcv_old", eventSummaryCompleted, "2026-11-17T11:00:01Z", "", "", ""},
 		{"evt_g", "rcv_old", eventSummaryCompleted, "", "", "receiver returned HTTP 500", "2026-11-17T11:00:00Z"},
 		{"evt_h", key, eventRecordingStarted, "", "", "receiver returned HTTP 503", "2026-11-17T11:00:00Z"},
+		// Given up on, but of an unticked type: counted, not its time.
+		{"evt_i", key, eventRecordingStarted, "", "2026-11-17T12:00:00Z", "gave up", "2026-11-17T12:00:00Z"},
 	} {
 		if _, err := rt.store.db.Exec(`INSERT INTO event_outbox (id, receiver_id, type, payload, created_at, attempts, next_attempt_at, delivered_at, failed_at, last_error, last_error_at)
 VALUES (?, ?, ?, '{}', '2026-11-17T09:00:00Z', 1, '2026-11-17T09:00:00Z', NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''), NULLIF(?, ''))`,
@@ -972,7 +974,7 @@ VALUES (?, ?, ?, '{}', '2026-11-17T09:00:00Z', 1, '2026-11-17T09:00:00Z', NULLIF
 		}
 	}
 	out := mustPutEventWebhookSettings(t, rt, "")
-	if got, _ := json.Marshal(out["delivery"]); string(got) != `{"delivered":2,"failed":1,"last_delivered_at":"2026-11-17T09:08:11Z","last_error":"receiver returned HTTP 401","last_error_at":"2026-11-17T10:00:00Z","last_failed_at":"2026-11-17T08:00:00Z","waiting":2}` {
+	if got, _ := json.Marshal(out["delivery"]); string(got) != `{"delivered":2,"failed":2,"last_delivered_at":"2026-11-17T09:08:11Z","last_error":"receiver returned HTTP 401","last_error_at":"2026-11-17T10:00:00Z","last_failed_at":"2026-11-17T08:00:00Z","waiting":2}` {
 		t.Fatalf("delivery = %s", got)
 	}
 	// With evt_e delivered no waiting event has an error: the given-up row's
@@ -981,7 +983,7 @@ VALUES (?, ?, ?, '{}', '2026-11-17T09:00:00Z', 1, '2026-11-17T09:00:00Z', NULLIF
 		t.Fatal(err)
 	}
 	out = mustPutEventWebhookSettings(t, rt, "")
-	if delivery := out["delivery"].(map[string]any); delivery["last_error"] != "" || delivery["failed"] != float64(1) {
+	if delivery := out["delivery"].(map[string]any); delivery["last_error"] != "" || delivery["failed"] != float64(2) {
 		t.Fatalf("delivery = %v, want no error from the given-up row, still counted", delivery)
 	}
 	// A summary that cannot be read is zeros, not a failed request.

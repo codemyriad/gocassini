@@ -385,7 +385,7 @@
   </div>
 {:else}
   {@const delivery = settings.delivery}
-  {@const status = deliveryStatus(delivery)}
+  {@const status = deliveryStatus(delivery, testResult?.kind === "answered" && testResult.status >= 200 && testResult.status <= 299)}
   {@const latestError = delivery.last_error !== "" ? latestErrorText(t, delivery.last_error_at) : null}
   <div class="flex flex-col gap-[18px]">
     <section>
