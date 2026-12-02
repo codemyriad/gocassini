@@ -170,8 +170,12 @@ export interface DataProvider {
   // (topics.ts) words them.
   previewTopicMatches?(definition: string, tagId?: string, signal?: AbortSignal, page?: number): Promise<TopicMatchPreview>;
   loadTopicLibrary?(): Promise<TopicLibrary>;
-  saveTopic?(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null }>;
-  loadTopicHistory?(tagId: string): Promise<TopicRevision[]>;
+  // filesUnchanged: saved, but the job that rewrites the caller's recordings
+  // with the new name or look did not start.
+  saveTopic?(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null; filesUnchanged?: boolean }>;
+  // One page of a topic's history, oldest first. earlier: there are older
+  // revisions, read by asking again with it as `before`.
+  loadTopicHistory?(tagId: string, before?: number): Promise<{ revisions: TopicRevision[]; earlier?: number }>;
   redactTopicRevision?(tagId: string, revision: number): Promise<void>;
   loadTopicTagRooms?(tagId: string): Promise<TopicTagRooms>;
 

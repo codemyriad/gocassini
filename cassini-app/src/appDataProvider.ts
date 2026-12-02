@@ -212,14 +212,16 @@ export class AppDataProvider extends StaticCatalogProvider {
     return requestAnnotations("topics/matches", { definition, tagId, page }, readAnnotationError, signal);
   }
 
-  saveTopic(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null }> {
+  saveTopic(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null; filesUnchanged?: boolean }> {
     const { tagId, ...body } = save;
     const path = tagId ? `topics/library/${encodeURIComponent(tagId)}` : "topics/library";
     return requestAnnotations(path, { requestId: newRequestId(), ...body });
   }
 
-  async loadTopicHistory(tagId: string): Promise<TopicRevision[]> {
-    return (await requestAnnotations<{ revisions: TopicRevision[] }>(`topics/library/${encodeURIComponent(tagId)}/history`)).revisions;
+  async loadTopicHistory(tagId: string, before?: number): Promise<{ revisions: TopicRevision[]; earlier?: number }> {
+    const { revisions, earlier } = await requestAnnotations<{ revisions: TopicRevision[]; earlier?: number }>(
+      `topics/library/${encodeURIComponent(tagId)}/history${before ? `?before=${before}` : ""}`);
+    return earlier ? { revisions, earlier } : { revisions };
   }
 
   async redactTopicRevision(tagId: string, revision: number): Promise<void> {

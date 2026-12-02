@@ -218,7 +218,8 @@ describe("AppDataProvider annotations", () => {
     await provider.loadTopicLibrary();
     await provider.saveTopic({ label: "hiring", definition: "Recruiting." });
     await provider.saveTopic({ tagId: "tag_h", expectRevision: 2, status: "retired" });
-    await provider.loadTopicHistory("tag_h");
+    await expect(provider.loadTopicHistory("tag_h")).resolves.toEqual({ revisions: [] });
+    await provider.loadTopicHistory("tag_h", 21);
     await provider.redactTopicRevision("tag_h", 1);
     await provider.loadTopicTagRooms("tag_h");
     const got = calls(fetchMock).map(({ path, method, body, cache }) => ({ path, method, body: body ? JSON.parse(String(body)) : undefined, cache }));
@@ -227,6 +228,7 @@ describe("AppDataProvider annotations", () => {
       ["annotations/topics/library", "POST"],
       ["annotations/topics/library/tag_h", "POST"],
       ["annotations/topics/library/tag_h/history", "GET"],
+      ["annotations/topics/library/tag_h/history?before=21", "GET"],
       ["annotations/topics/library/tag_h/history/1", "POST"],
       ["annotations/topics/library/tag_h/rooms", "GET"],
     ]);

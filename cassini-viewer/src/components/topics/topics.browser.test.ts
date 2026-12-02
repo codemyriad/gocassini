@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import TagManager from "../tags/TagManager.svelte";
 import { AnnotationError, type TagJob, type VocabularyTag } from "../../viewer/annotations";
 import { colorFor, TAG_COLORS } from "../../viewer/tagPalette";
-import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicSave } from "../../viewer/topics";
+import { STARTER_EDIT_WARNING, TOO_LONG_NOTE, TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicRevision, type TopicSave } from "../../viewer/topics";
 import { useFormatLocale } from "../../i18n/format";
 import "../../app.css";
 
@@ -30,10 +30,10 @@ function provider() {
       if (saveError) throw saveError;
       return { topic: topic({ tagId: save.tagId ?? "tag_new", label: save.label ?? "x" }) };
     }),
-    loadTopicHistory: vi.fn(async () => [
+    loadTopicHistory: vi.fn(async (_tagId: string, _before?: number): Promise<{ revisions: TopicRevision[]; earlier?: number }> => ({ revisions: [
       { revision: 1, kind: "create", label: "budget", definition: "Money words pasted from a meeting.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: true },
       { revision: 2, kind: "definition", label: "budget", definition: "Budgets and spending.", at: "2026-10-02T10:00:00Z", redacted: false, canRedact: false },
-    ]),
+    ] })),
     redactTopicRevision: vi.fn(async () => {}),
     loadTopicTagRooms: vi.fn(async () => ({ rooms: ["Leadership 1:1"], roomCount: 1 })),
   };
@@ -259,6 +259,55 @@ describe("the Topics tab", () => {
     await expect.element(page.getByRole("region", { name: "History of budget" }).getByRole("alert")).toHaveTextContent("Only the person who wrote this wording, or an administrator, can remove it");
   });
 
+  it("reads the earlier revisions of a long history page by page", async () => {
+    library = { enabled: true, ready: true, library: [topic({ revision: 3 })] };
+    const p = provider();
+    const rev = (revision: number): TopicRevision => ({ revision, kind: "definition", label: "budget", definition: `Wording ${revision}.`, at: "2026-10-01T10:00:00Z", redacted: false, canRedact: false });
+    p.loadTopicHistory.mockImplementation(async (_tagId: string, before?: number) => (before === 2 ? { revisions: [rev(1)] } : { revisions: [rev(2), rev(3)], earlier: 2 }));
+    open(p);
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "History of budget" }).click();
+    const history = page.getByRole("region", { name: "History of budget" });
+    await expect.element(history.getByText("Wording 2.", { exact: false })).toBeVisible();
+    expect(history.getByText("Wording 1.", { exact: false }).query()).toBeNull();
+    await history.getByRole("button", { name: "Show earlier revisions" }).click();
+    await expect.element(history.getByText("Wording 1.", { exact: false })).toBeVisible();
+    expect(p.loadTopicHistory).toHaveBeenLastCalledWith("tag_budget", 2);
+    // Newest first, and nothing older left to ask for.
+    expect([...history.element().querySelectorAll("li > span:first-child")].map((s) => s.textContent?.split(" · ")[0])).toEqual(["Revision 3", "Revision 2", "Revision 1"]);
+    expect(history.getByRole("button", { name: "Show earlier revisions" }).query()).toBeNull();
+  });
+
+  it("says when a saved rename did not reach the meetings", async () => {
+    const p = open();
+    p.saveTopic.mockImplementation(async (save: TopicSave) => {
+      saves.push(save);
+      return { topic: topic({ label: "finance" }), job: null, filesUnchanged: true };
+    });
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByLabelText("Topic name").fill("finance");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.element(page.getByRole("status").filter({ hasText: "Saved." })).toHaveTextContent(
+      "Saved. Your meetings still show the old name or colour: updating them did not start. Change the tag again in the Tags tab to update them.");
+  });
+
+  it("marks a topic whose definition is too long for Cassini, in the list and in its editor", async () => {
+    library = { enabled: true, ready: true, library: [topic({ definitionTooLong: true }), topic({ tagId: "tag_ok", label: "hiring", definition: "Recruiting." })] };
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    const badge = page.getByRole("button", { name: "Too long", exact: true });
+    expect(page.getByRole("button", { name: "Too long", exact: true }).elements()).toHaveLength(1);
+    await badge.click();
+    await expect.element(page.getByRole("note").filter({ hasText: TOO_LONG_NOTE })).toBeVisible();
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    const definition = page.getByRole("textbox", { name: "What is this topic about?" });
+    await expect.element(definition).toHaveAccessibleDescription(new RegExp(TOO_LONG_NOTE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    // A shorter wording takes the warning away.
+    await definition.fill("Budgets.");
+    expect(page.getByText(TOO_LONG_NOTE).query()).toBeNull();
+  });
+
   it("says while the history loads", async () => {
     const p = open();
     p.loadTopicHistory.mockImplementationOnce(() => new Promise(() => {}));
@@ -284,10 +333,10 @@ describe("the Topics tab", () => {
     const wording = "Closing the meeting: asking for anything else, thanking everyone, saying goodbye and when people will talk next.";
     library = { enabled: true, ready: true, library: [topic({}), topic({ tagId: "tag_wrap", label: "Wrapping up", definition: wording, revision: 2, starter: { position: "closing" } })] };
     const p = provider();
-    p.loadTopicHistory = vi.fn(async () => [
+    p.loadTopicHistory = vi.fn(async () => ({ revisions: [
       { revision: 1, kind: "create", label: "Wrapping up", definition: "An earlier wording.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: false, byCassini: true },
       { revision: 2, kind: "definition", label: "Wrapping up", definition: wording, at: "2026-12-02T10:00:00Z", redacted: false, canRedact: false, byCassini: true },
-    ]);
+    ] }));
     open(p);
     await page.getByRole("tab", { name: "Topics" }).click();
     await expect.element(page.getByText("Built-in", { exact: true })).toBeVisible();

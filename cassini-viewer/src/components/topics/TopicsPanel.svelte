@@ -8,7 +8,7 @@
   import type { DataProvider } from "../../viewer/dataProvider";
   import { dateFormat } from "../../i18n/format";
   import { colorFor } from "../../viewer/tagPalette";
-  import { starterNote, TOPICS_PREVIEW_NOTE, topicRefusal, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { starterNote, TOO_LONG_NOTE, TOPICS_PREVIEW_NOTE, topicRefusal, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
   import TopicEditor from "./TopicEditor.svelte";
@@ -29,17 +29,23 @@
   let busy = false;
   // loaded: the revisions have arrived; removing: the revision asked to be
   // removed from the history, until the person confirms it.
-  let history: { topic: Topic; revisions: TopicRevision[]; error: string; loaded?: boolean; removing?: number } | null = null;
+  // earlier: older revisions are on the server, read from that revision down.
+  let history: { topic: Topic; revisions: TopicRevision[]; error: string; loaded?: boolean; removing?: number; earlier?: number; loadingEarlier?: boolean } | null = null;
   let notice = "";
   // The badge whose meaning is shown under its row: "<tagId> <badge>".
   let explained = "";
   const explain = (topic: Topic, badge: string) => (explained = explained === `${topic.tagId} ${badge}` ? "" : `${topic.tagId} ${badge}`);
   const BROAD_NOTE = "Very common: suggested or confirmed on most of the meetings you can read. The definition may be too general.";
-  const PREPARING_NOTE = "Preparing: Cassini has not read this definition yet. The topic is suggested once it has.";
+  // A rename or new look saved in the library whose rewrite of the caller's
+  // recordings did not start: they still show the old one.
+  const FILES_UNCHANGED_AFTER = "Your meetings still show the old name or colour: updating them did not start. Change the tag again in the Tags tab to update them.";
+  const FILES_UNCHANGED = `Saved. ${FILES_UNCHANGED_AFTER}`;
+  const PREPARING_NOTE ="Preparing: Cassini has not read this definition yet. The topic is suggested once it has.";
   function explanation(topic: Topic, shown: string): string {
     if (shown === `${topic.tagId} built-in`) return starterNote(topic);
     if (shown === `${topic.tagId} preparing`) return PREPARING_NOTE;
     if (shown === `${topic.tagId} broad`) return BROAD_NOTE;
+    if (shown === `${topic.tagId} too-long`) return TOO_LONG_NOTE;
     return "";
   }
 
@@ -83,7 +89,8 @@
     try {
       const result = await provider.saveTopic(change);
       // A job rewrites the caller's meetings that carry the tag: say with what.
-      notice = !result.job ? "Saved." : change.label !== undefined ? "Saved. Renaming it in your meetings…" : "Saved. Changing its colour in your meetings…";
+      notice = result.filesUnchanged ? FILES_UNCHANGED
+        : !result.job ? "Saved." : change.label !== undefined ? "Saved. Renaming it in your meetings…" : "Saved. Changing its colour in your meetings…";
       editing = null;
       dispatch("changed");
     } catch (e) {
@@ -132,10 +139,25 @@
 
   async function loadHistory(topic: Topic) {
     try {
-      const revisions = (await provider.loadTopicHistory?.(topic.tagId)) ?? [];
-      if (history?.topic.tagId === topic.tagId) history = { ...history, revisions, loaded: true };
+      const page = (await provider.loadTopicHistory?.(topic.tagId)) ?? { revisions: [] };
+      if (history?.topic.tagId === topic.tagId) history = { ...history, revisions: page.revisions, earlier: page.earlier, loaded: true };
     } catch {
       if (history?.topic.tagId === topic.tagId) history = { ...history, error: "The history could not be loaded.", loaded: true };
+    }
+  }
+
+  // The page of revisions before the oldest one shown.
+  async function loadEarlier(topic: Topic) {
+    const before = history?.earlier;
+    if (!before || !history || history.loadingEarlier) return;
+    history = { ...history, loadingEarlier: true, error: "" };
+    try {
+      const page = (await provider.loadTopicHistory?.(topic.tagId, before)) ?? { revisions: [] };
+      if (history?.topic.tagId !== topic.tagId || history.earlier !== before) return;
+      const known = new Set(history.revisions.map((r) => r.revision));
+      history = { ...history, revisions: [...page.revisions.filter((r) => !known.has(r.revision)), ...history.revisions], earlier: page.earlier, loadingEarlier: false };
+    } catch {
+      if (history?.topic.tagId === topic.tagId) history = { ...history, error: "The earlier revisions could not be loaded.", loadingEarlier: false };
     }
   }
 
@@ -159,8 +181,8 @@
     if (!provider.saveTopic || busy) return;
     busy = true;
     try {
-      await provider.saveTopic({ tagId: topic.tagId, expectRevision: topic.revision, label: revision.label, definition: revision.definition });
-      notice = `“${topic.label}” is back to revision ${revision.revision}.`;
+      const result = await provider.saveTopic({ tagId: topic.tagId, expectRevision: topic.revision, label: revision.label, definition: revision.definition });
+      notice = `“${topic.label}” is back to revision ${revision.revision}.${result.filesUnchanged ? ` ${FILES_UNCHANGED_AFTER}` : ""}`;
       history = null;
       dispatch("changed");
     } catch (e) {
@@ -222,6 +244,7 @@
                  for keyboard and touch as well as the mouse. -->
             {#if topic.starter}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} built-in`} on:click={() => explain(topic, "built-in")}>Built-in</button>{/if}
             {#if topic.preparing}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} preparing`} on:click={() => explain(topic, "preparing")}>Preparing</button>{/if}
+            {#if topic.definitionTooLong}<button type="button" class="badge badge-error badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} too-long`} on:click={() => explain(topic, "too-long")}>Too long</button>{/if}
             {#if topic.broad}<button type="button" class="badge badge-warning badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} broad`} on:click={() => explain(topic, "broad")}>Very common</button>{/if}
             <!-- One group: on a narrow panel the three buttons move to the next line together. -->
             <span class="ml-auto flex gap-2">
@@ -265,6 +288,9 @@
                 </li>
               {/each}
             </ol>
+            {#if shown.earlier}
+              <button type="button" class="link mt-1.5" disabled={shown.loadingEarlier} on:click={() => loadEarlier(topic)}>Show earlier revisions</button>
+            {/if}
           </div>
         {/if}
       </li>
