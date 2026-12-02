@@ -422,6 +422,15 @@ func TestTopicRetirementsAndRenamesAreLimited(t *testing.T) {
 	if row, _, _ := topicByID(context.Background(), db, third.TagID); row.Label != "Audit" || row.Revision != renamed.Revision {
 		t.Fatalf("a refused rename changed the topic: %+v", row)
 	}
+	// The Tag manager renames a library topic under the same limit.
+	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "carol", createTopicBody("c2", "hiring", "Recruiting.")))
+	rec = tagCall(h, http.MethodPost, "/tag_hiring", "alice", `{"label":"Recruiting"}`)
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "rate-limited") {
+		t.Fatalf("the 121st library write in an hour, from the Tag manager: %d %s", rec.Code, rec.Body)
+	}
+	if row, _, _ := topicByID(context.Background(), db, hiring.TagID); row.Label != "hiring" || row.Revision != 1 {
+		t.Fatalf("a refused Tag manager rename changed the topic: %+v", row)
+	}
 }
 
 // A topic's history is served a page at a time, newest first.

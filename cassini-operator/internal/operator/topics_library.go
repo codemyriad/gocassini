@@ -1235,11 +1235,18 @@ func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller 
 				return err
 			}
 		}
+		now := t.store.unix()
+		// A rename here is a library write like one from the topic editor,
+		// with the same hourly limit.
+		if changes, err := topicChangesThisHour(ctx, tx, caller, now); err != nil {
+			return err
+		} else if changes >= maxTopicChangesPerHour {
+			return refuseTopic(http.StatusTooManyRequests, "rate-limited")
+		}
 		var updatedBy string
 		if err := tx.QueryRowContext(ctx, `SELECT updated_by FROM topic_library WHERE tag_id=?`, tagID).Scan(&updatedBy); err != nil {
 			return err
 		}
-		now := t.store.unix()
 		if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET label=?,label_folded=?,color=?,icon=?,revision=revision+1,updated_by=?,updated_at=? WHERE tag_id=?`,
 			after.Label, foldTagLabel(after.Label), after.Color, after.Icon, caller, now, tagID); err != nil {
 			return err
