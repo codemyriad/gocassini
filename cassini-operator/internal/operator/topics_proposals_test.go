@@ -9,9 +9,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"math/rand/v2"
 	"net/http"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -296,6 +298,41 @@ func TestProposalsAreListedLargestFirst(t *testing.T) {
 	}
 	if strings.Join(ids, ",") != "tp_c,tp_b,tp_a,tp_0" {
 		t.Fatalf("order %v", ids)
+	}
+}
+
+// A search index that cannot be read leaves the cards without quotes and
+// writes one line to the log for the request, not one per quote.
+func TestUnreadableQuotesAreLoggedOncePerListing(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	search, err := openSearchStore(filepath.Join(t.TempDir(), "search.db"), log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { search.Close() })
+	topics.rt.searchStore = search
+	if _, err := search.db.Exec(`ALTER TABLE segment_ref RENAME COLUMN text TO words`); err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	topics.logger = log.New(&logged, "", 0)
+	for _, id := range []string{"tp_a", "tp_b", "tp_c"} {
+		seedOpenProposal(t, topics.store.db, id, "MEETING1.opus")
+	}
+	rec := reviewCall(h, http.MethodGet, "proposals", "alice", "")
+	var out struct {
+		Proposals []proposalView `json:"proposals"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.Proposals) != 3 {
+		t.Fatalf("listing %d: %s", rec.Code, rec.Body.String())
+	}
+	for _, p := range out.Proposals {
+		if len(p.Evidence) != 1 || p.Evidence[0].Quote != "" {
+			t.Fatalf("%s evidence %+v", p.ID, p.Evidence)
+		}
+	}
+	if n := strings.Count(logged.String(), "\n"); n != 1 || !strings.Contains(logged.String(), "proposals: quotes:") {
+		t.Fatalf("%d log lines for one listing: %s", n, logged.String())
 	}
 }
 

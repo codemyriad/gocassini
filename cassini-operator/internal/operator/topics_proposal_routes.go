@@ -119,13 +119,19 @@ func (s *annotationService) serveProposals(w http.ResponseWriter, r *http.Reques
 		byName[e.opusName] = e
 	}
 	views := make([]proposalView, 0, len(stored))
+	// A quote search cannot read is left out of its card. The first such
+	// error is logged once for the request, not once per quote.
+	var quoteErr error
 	for _, p := range stored {
-		view, err := t.proposalViewFor(r.Context(), p, byName, scope.entries)
+		view, err := t.proposalViewFor(r.Context(), p, byName, scope.entries, &quoteErr)
 		if err != nil {
 			s.tagIndexFailed(w, caller, err)
 			return
 		}
 		views = append(views, view)
+	}
+	if quoteErr != nil && r.Context().Err() == nil {
+		t.logf("proposals: quotes: %v", quoteErr)
 	}
 	// Flagged ones last: routine business and greetings start collapsed.
 	sort.SliceStable(views, func(i, j int) bool {
@@ -137,8 +143,10 @@ func (s *annotationService) serveProposals(w http.ResponseWriter, r *http.Reques
 }
 
 // proposalViewFor renders a proposal for a caller who can read all of it.
-// byName holds the caller's catalog entries (entries) by file name.
-func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, byName map[string]catalogHydration, entries []catalogHydration) (proposalView, error) {
+// byName holds the caller's catalog entries (entries) by file name. A quote
+// that cannot be read is left empty, and the first such error is kept in
+// quoteErr while it is nil.
+func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, byName map[string]catalogHydration, entries []catalogHydration, quoteErr *error) (proposalView, error) {
 	view := proposalView{ID: p.ID, RoomID: p.RoomID, State: p.State, DraftName: p.DraftName, Hints: p.Hints, Flags: map[string]bool{"edges": p.Flags["edges"]},
 		Meetings: p.MeetingCount, Days: p.DayCount, Evidence: []proposalEvidence{}}
 	if view.Hints == nil {
@@ -173,7 +181,11 @@ func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, b
 	for _, m := range proposalEvidenceMembers(p.Members) {
 		e := byName[m.Opus]
 		ev := proposalEvidence{MeetingID: e.id, Title: e.title, Date: e.dateLabel, StartMS: m.StartMS, EndMS: m.EndMS}
-		ev.Quote = t.rangeQuote(ctx, m.Opus, m.StartMS, m.EndMS)
+		quote, err := t.quoteRange(ctx, m.Opus, m.StartMS, m.EndMS)
+		if err != nil && *quoteErr == nil {
+			*quoteErr = err
+		}
+		ev.Quote = quote
 		view.Evidence = append(view.Evidence, ev)
 	}
 	return view, nil
@@ -259,18 +271,24 @@ func (t *topicsService) routineFor(ctx context.Context, p storedProposal, roomID
 }
 
 // rangeQuote is a short quote of a time range from the search index; "" when
-// search does not hold it.
+// search does not hold it. A failed read is logged.
 func (t *topicsService) rangeQuote(ctx context.Context, opusName string, start, end int64) string {
+	quote, err := t.quoteRange(ctx, opusName, start, end)
+	if err != nil && ctx.Err() == nil {
+		t.logf("quote: %v", err)
+	}
+	return quote
+}
+
+// quoteRange is rangeQuote returning a failed read to the caller.
+func (t *topicsService) quoteRange(ctx context.Context, opusName string, start, end int64) (string, error) {
 	search := t.rt.searchStore
 	if search == nil {
-		return ""
+		return "", nil
 	}
 	segments, err := search.SegmentsInRange(ctx, opusName, start, end, 4)
 	if err != nil {
-		if ctx.Err() == nil {
-			t.logf("quote: %v", err)
-		}
-		return ""
+		return "", err
 	}
 	var b strings.Builder
 	for _, sg := range segments {
@@ -281,9 +299,9 @@ func (t *topicsService) rangeQuote(ctx context.Context, opusName string, start, 
 	}
 	quote := []rune(b.String())
 	if len(quote) > topicQuoteRunes {
-		return strings.TrimSpace(string(quote[:topicQuoteRunes])) + "…"
+		return strings.TrimSpace(string(quote[:topicQuoteRunes])) + "…", nil
 	}
-	return string(quote)
+	return string(quote), nil
 }
 
 // proposalAction is the body of POST annotations/topics/proposals/<id>.
