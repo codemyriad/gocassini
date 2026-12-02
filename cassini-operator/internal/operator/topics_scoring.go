@@ -200,15 +200,18 @@ func scoreMeetingTopics(passages []topicPassage, in topicScoringInputs) []topicM
 // scoreMeetingTopicsUntil scores every topic for one meeting's passages, and
 // stops between two topics once ctx is done: a recording that starts while
 // a long meeting is scored against a large library takes the CPU back at
-// once, not after the last topic. before, when set, runs before each topic.
+// once, not after the last topic. A recording that starts during the last
+// topic is not seen here: the caller writes the scores under ctx, so it
+// stops the write. before, when set, runs as each topic starts to be
+// scored, after the check.
 func scoreMeetingTopicsUntil(ctx context.Context, passages []topicPassage, in topicScoringInputs, before func(i int)) ([]topicMeetingScore, error) {
 	out := make([]topicMeetingScore, 0, len(in.Topics))
 	for i, t := range in.Topics {
-		if before != nil {
-			before(i)
-		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		if before != nil {
+			before(i)
 		}
 		var decision topicDecision
 		if t.Starter != nil {

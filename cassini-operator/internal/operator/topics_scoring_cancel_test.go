@@ -27,7 +27,7 @@ func topicTestMoreTopics(t *testing.T, s *topicsService, ids ...string) {
 	}
 }
 
-// topicTestStartRecordingAt reserves a record slot before the topic at index
+// topicTestStartRecordingAt reserves a record slot while the topic at index
 // at is scored, and records which topics scoring reached.
 func topicTestStartRecordingAt(t *testing.T, s *topicsService, at int) *[]int {
 	t.Helper()
@@ -95,5 +95,78 @@ func TestTopicsARecordingThatStartsDuringTheWorkersScoringStopsIt(t *testing.T) 
 	s.statsMu.Unlock()
 	if preemptions != 1 {
 		t.Fatalf("preemptions = %d", preemptions)
+	}
+}
+
+// topicTestLastTopic is the index of the last topic a meeting is scored
+// against.
+func topicTestLastTopic(t *testing.T, s *topicsService) int {
+	t.Helper()
+	ctx := context.Background()
+	versions, err := s.currentVersions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, ready, err := s.store.scoringInputs(ctx, versions)
+	if err != nil || !ready || len(inputs.Topics) == 0 {
+		t.Fatalf("scoring inputs: ready=%t topics=%d %v", ready, len(inputs.Topics), err)
+	}
+	return len(inputs.Topics) - 1
+}
+
+// A recording that starts during the last topic finds no next topic to stop
+// at: the worker's write stops instead, and the meeting waits for the
+// recording as it does when stopped between two topics.
+func TestTopicsARecordingThatStartsDuringTheWorkersLastTopicStopsTheWrite(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	topicTestMoreTopics(t, s, "tag_x", "tag_y")
+	// A first meeting gives the control definitions their vectors.
+	publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	s.runOnce(context.Background())
+	name := publishTopicTestMeeting(t, s, "job-b", "transcript B", 1)
+	last := topicTestLastTopic(t, s)
+	reached := topicTestStartRecordingAt(t, s, last)
+	s.runOnce(context.Background())
+	if len(*reached) != last+1 {
+		t.Fatalf("scored topics %v, want all %d", *reached, last+1)
+	}
+	row := topicRow(t, s, name)
+	if row.State != topicStateQueued || row.Attempts != 0 {
+		t.Fatalf("marked done while a recording ran: %+v", row)
+	}
+	var n int
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=?`, name).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("%d suggestions written while a recording ran", n)
+	}
+	s.statsMu.Lock()
+	preemptions := s.stats.Preemptions
+	s.statsMu.Unlock()
+	if preemptions != 1 {
+		t.Fatalf("preemptions = %d", preemptions)
+	}
+}
+
+// The in-place rescore writes under the same context, so a recording that
+// starts during its last topic hands the meeting to the worker unwritten.
+func TestTopicsARecordingThatStartsDuringTheInPlaceLastTopicStopsTheWrite(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	meeting := topicTestStaleScorer(t, s)
+	topicTestMoreTopics(t, s, "tag_y", "tag_z")
+	last := topicTestLastTopic(t, s)
+	reached := topicTestStartRecordingAt(t, s, last)
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(*reached) != last+1 {
+		t.Fatalf("scored topics %v, want all %d", *reached, last+1)
+	}
+	if row := topicRow(t, s, meeting); row.State != topicStateQueued || row.Priority != topicPriorityRescore {
+		t.Fatalf("not handed to the worker: %+v", row)
+	}
+	if key := topicTestScorerKey(t, s, meeting); key == topicsScorerKey() {
+		t.Fatal("written while a recording ran")
 	}
 }

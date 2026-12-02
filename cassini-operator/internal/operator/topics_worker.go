@@ -166,9 +166,9 @@ type topicsService struct {
 	// rescoreBeforeWrite runs in an in-place rescore between scoring a
 	// meeting and writing its scores: tests change things in that gap.
 	rescoreBeforeWrite func()
-	// beforeScoringTopic runs before each topic a meeting is scored against,
-	// in the worker and in the in-place rescore: tests start a recording
-	// there.
+	// beforeScoringTopic runs as each topic a meeting is scored against
+	// starts to be scored, in the worker and in the in-place rescore: tests
+	// start a recording there.
 	beforeScoringTopic func(i int)
 	// archiveAnswers asks the archive for its recordings folder: nil when
 	// Nextcloud answers at all, whatever a single recording does.
@@ -875,13 +875,15 @@ func (t *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 	}
 	// A recording that starts now stops the scoring between two topics. The
 	// meeting runs again after it, from the vectors just stored, with no
-	// attempt charged.
+	// attempt charged. The scores are written under ctx too, as the in-place
+	// rescore writes them, so a recording that starts during the last topic
+	// or before the write keeps the meeting from being marked done.
 	scores, err := scoreMeetingTopicsUntil(ctx, set.passages(), inputs, t.beforeScoringTopic)
 	if err != nil {
 		fail(err)
 		return
 	}
-	if err := t.store.finishMeeting(base, row, t.vectors.generation, result, scores); err != nil {
+	if err := t.store.finishMeeting(ctx, row, t.vectors.generation, result, scores); err != nil {
 		if errors.Is(err, errMeetingRetired) {
 			t.dropRetired(base, row)
 			return
