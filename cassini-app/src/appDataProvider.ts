@@ -30,7 +30,7 @@ import {
   type SpeakerSummaryChoice,
   type SummaryRequestState,
 } from "cassini-viewer/meetingSummary";
-import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicCoverage, type TopicDecision, type TopicPassageRange, type TopicQueue, type TopicQueueQuery, type TopicMatchPreview, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "cassini-viewer/topics";
+import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicDecision, type TopicPassageRange, type TopicQueue, type TopicQueueQuery, type TopicMatchPreview, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "cassini-viewer/topics";
 
 import {
   listInsights as fetchInsightRuns,
@@ -255,10 +255,6 @@ export class AppDataProvider extends StaticCatalogProvider {
 
   decideTopicProposal(id: string, action: ProposalAction & { requestId: string }): Promise<{ proposal: { id: string; state: string }; topic?: { tagId: string } }> {
     return requestAnnotations(`topics/proposals/${encodeURIComponent(id)}`, action);
-  }
-
-  loadTopicCoverage(room?: string): Promise<TopicCoverage> {
-    return requestAnnotations(room ? `topics/coverage?room=${encodeURIComponent(room)}` : "topics/coverage");
   }
 
   // The speakers route: people's edits to one meeting's speakers, beside its

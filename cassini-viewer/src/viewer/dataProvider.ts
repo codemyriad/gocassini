@@ -44,7 +44,7 @@ import type {
   VocabularyTag,
 } from "./annotations";
 import type { SpeakerEditsDoc, SpeakerEditsState } from "./speakerEdits";
-import type { MeetingSuggestions, ProposalAction, Topic, TopicBatchResult, TopicProposal, TopicCoverage, TopicDecision, TopicPassageRange, TopicMatchPreview, TopicLibrary, TopicQueue, TopicQueueQuery, TopicRevision, TopicSave, TopicTagRooms } from "./topics";
+import type { MeetingSuggestions, ProposalAction, Topic, TopicBatchResult, TopicProposal, TopicDecision, TopicPassageRange, TopicMatchPreview, TopicLibrary, TopicQueue, TopicQueueQuery, TopicRevision, TopicSave, TopicTagRooms } from "./topics";
 import {
   searchMeetingTranscripts,
   type MeetingSearchOptions,
@@ -181,7 +181,6 @@ export interface DataProvider {
   // meeting's new annotations, as applyAnnotationOps does.
   loadMeetingSuggestions?(entry: MeetingCatalogEntry): Promise<MeetingSuggestions>;
   decideSuggestion?(entry: MeetingCatalogEntry, tagId: string, decision: TopicDecision, requestId: string, passages?: TopicPassageRange[]): Promise<{ annotations?: AnnotationResult; replayed?: boolean }>;
-  loadTopicCoverage?(room?: string): Promise<TopicCoverage>;
 
   // OPTIONAL: the review queue across the caller's meetings and a decision
   // of one topic on many of them (at most 100), each as a single decision
