@@ -102,7 +102,7 @@ func TestNewRuntimeReconcilesPromotionLeftoversAtStartup(t *testing.T) {
 	siteBackup := filepath.Join(siteStagingRoot(siteRoot), filepath.Base(siteRoot)+promotionBackupSuffix)
 	writePromotionFixtureDir(t, siteBackup, "index.html", "previous-site")
 
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}

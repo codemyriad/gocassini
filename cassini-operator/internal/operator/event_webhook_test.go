@@ -55,7 +55,7 @@ func checkSignature(t *testing.T, event capturedEvent, secret string) {
 
 func newTestEventStore(t *testing.T) *Store {
 	t.Helper()
-	store, err := OpenStore(filepath.Join(t.TempDir(), "event-webhook.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "event-webhook.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
