@@ -3,6 +3,7 @@ package inspect
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -17,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"gocassini/internal/portable"
@@ -474,15 +476,29 @@ func printProcessingStep(out io.Writer, label string, step *portable.ProcessingS
 	)
 }
 
+// probeTimeout bounds one ffprobe of a portable file. It reads the container
+// headers and tags only, which takes well under a second; a probe that runs
+// this long is stuck (a stalled mount, a damaged file ffprobe loops on), and
+// some callers, such as `cassini topics embed` before it takes the inference
+// lock, have no other bound on it.
+var probeTimeout = 2 * time.Minute
+
 func probePortableAudio(path string) (probedPortableAudio, error) {
-	raw, err := exec.Command(
+	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx,
 		"ffprobe",
 		"-v", "error",
 		"-show_entries", "format=format_name,duration:format_tags:stream=index,codec_type,codec_name,sample_rate,channels,duration:stream_tags",
 		"-of", "json",
 		path,
-	).Output()
+	)
+	cmd.WaitDelay = time.Second
+	raw, err := cmd.Output()
 	if err != nil {
+		if ctx.Err() != nil {
+			return probedPortableAudio{}, fmt.Errorf("ffprobe portable audio: no answer in %s: %w", probeTimeout, ctx.Err())
+		}
 		return probedPortableAudio{}, fmt.Errorf("ffprobe portable audio: %w", err)
 	}
 
