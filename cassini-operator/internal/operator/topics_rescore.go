@@ -156,59 +156,12 @@ func (t *topicsService) rescoreTopic(ctx context.Context, topic topicForScoring,
 	if err := rows.Close(); err != nil {
 		return 0, err
 	}
-	single := topicScoringInputs{Versions: inputs.Versions, Controls: inputs.Controls, Topics: []topicForScoring{topic}, ScorerKey: inputs.ScorerKey}
 	done := 0
 	for _, name := range names {
 		if ctx.Err() != nil {
 			return done, ctx.Err()
 		}
-		set, ok, err := t.vectors.meeting(ctx, name)
-		if err != nil {
-			return done, err
-		}
-		if !ok || set.ModelRevision != inputs.Versions.ModelRevision || set.RecipeVersion != inputs.Versions.RecipeVersion {
-			continue
-		}
-		scores := scoreMeetingTopics(set.passages(), single)
-		err = t.store.inTx(ctx, func(tx *sql.Tx) error {
-			// The worker may hold newer passages for this meeting: then
-			// this result is stale, and the worker's own scoring wins.
-			var key, state string
-			if err := tx.QueryRowContext(ctx, `SELECT COALESCE(embed_key,''),state FROM topic_meeting WHERE opus_name=?`, name).Scan(&key, &state); err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return nil
-				}
-				return err
-			}
-			if key != set.EmbedKey || state != topicStateDone {
-				return nil
-			}
-			// The topic must still be the one scored: retired, merged or
-			// redefined meanwhile, and this result is stale.
-			var status, sha string
-			if err := tx.QueryRowContext(ctx, `SELECT status,definition_sha FROM topic_library WHERE tag_id=?`, topic.TagID).Scan(&status, &sha); err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return errTopicChanged
-				}
-				return err
-			}
-			if status != topicStatusActive || sha != topic.DefinitionSHA {
-				return errTopicChanged
-			}
-			// A gate fitted since queued the topic again.
-			if key, err := effectiveScorerKeyTx(ctx, tx, topic, inputs.Versions); err != nil {
-				return err
-			} else if key != topic.scorerKey() {
-				return errTopicChanged
-			}
-			if err := t.store.notRetired(ctx, name); err != nil {
-				if errors.Is(err, errMeetingRetired) {
-					return nil
-				}
-				return err
-			}
-			return t.store.applyScores(ctx, tx, name, set.PayloadSHA256, scores)
-		})
+		scored, err := t.rescoreTopicOnMeeting(ctx, topic, inputs, name)
 		if errors.Is(err, errTopicChanged) {
 			// Its new state queued its own pass.
 			return done, nil
@@ -216,7 +169,9 @@ func (t *topicsService) rescoreTopic(ctx context.Context, topic topicForScoring,
 		if err != nil {
 			return done, err
 		}
-		done++
+		if scored {
+			done++
+		}
 	}
 	return done, nil
 }

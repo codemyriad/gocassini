@@ -746,7 +746,8 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, caller, mee
 	return out, nil
 }
 
-// rescoreMeetingTopic scores one (meeting, topic) from stored vectors.
+// rescoreMeetingTopic scores one (meeting, topic) from stored vectors, under
+// the checks the topic's own rescore applies.
 func (t *topicsService) rescoreMeetingTopic(ctx context.Context, opusName, tagID string) error {
 	versions, err := t.currentVersions(ctx)
 	if err != nil {
@@ -760,38 +761,11 @@ func (t *topicsService) rescoreMeetingTopic(ctx context.Context, opusName, tagID
 		if topic.TagID != tagID {
 			continue
 		}
-		set, ok, err := t.vectors.meeting(ctx, opusName)
-		if err != nil || !ok || set.ModelRevision != versions.ModelRevision {
+		// A topic changed meanwhile queued its own rescore.
+		if _, err := t.rescoreTopicOnMeeting(ctx, topic, inputs, opusName); err != nil && !errors.Is(err, errTopicChanged) {
 			return err
 		}
-		single := topicScoringInputs{Versions: versions, Controls: inputs.Controls, Topics: []topicForScoring{topic}, ScorerKey: inputs.ScorerKey}
-		scores := scoreMeetingTopics(set.passages(), single)
-		return t.store.inTx(ctx, func(tx *sql.Tx) error {
-			// As the rescorer does: the meeting, its vectors and the topic
-			// must still be the ones scored.
-			var key, state string
-			if err := tx.QueryRowContext(ctx, `SELECT COALESCE(embed_key,''),state FROM topic_meeting WHERE opus_name=?`, opusName).Scan(&key, &state); err != nil {
-				if errors.Is(err, sql.ErrNoRows) {
-					return nil
-				}
-				return err
-			}
-			if key != set.EmbedKey || state != topicStateDone {
-				return nil
-			}
-			var status, sha string
-			if err := tx.QueryRowContext(ctx, `SELECT status,definition_sha FROM topic_library WHERE tag_id=?`, tagID).Scan(&status, &sha); err != nil || status != topicStatusActive || sha != topic.DefinitionSHA {
-				return nil
-			}
-			// A gate fitted meanwhile queued the topic's own rescore.
-			if key, err := effectiveScorerKeyTx(ctx, tx, topic, versions); err != nil || key != topic.scorerKey() {
-				return err
-			}
-			if err := t.store.notRetired(ctx, opusName); err != nil {
-				return nil
-			}
-			return t.store.applyScores(ctx, tx, opusName, set.PayloadSHA256, scores)
-		})
+		return nil
 	}
 	return nil
 }

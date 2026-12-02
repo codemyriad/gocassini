@@ -244,11 +244,7 @@ func scoreStarter(passages []topicPassage, topic topicForScoring, controls [][]f
 			continue
 		}
 		score := topicCosine(p.Vector, topic.Vector)
-		control := topicCosine(p.Vector, controls[0])
-		for _, c := range controls[1:] {
-			control = max(control, topicCosine(p.Vector, c))
-		}
-		margin := score - control
+		margin := score - bestControlCosine(p.Vector, controls)
 		if starterMatch(topic.Starter, p, end, score, margin) {
 			d.Reason = topicReasonStarter
 			d.Spans = append(d.Spans, topicSpan{StartMS: p.StartMS, EndMS: p.EndMS, FirstPassage: i, LastPassage: i, WordCount: p.WordCount, PeakScore: score, MinScore: score, MinMargin: margin})

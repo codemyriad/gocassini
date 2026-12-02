@@ -298,7 +298,7 @@ func (t *topicsService) proposalCandidates(ctx context.Context, meetings map[str
 		if err != nil {
 			return nil, err
 		}
-		if !ok || set.ModelRevision != inputs.Versions.ModelRevision || set.RecipeVersion != inputs.Versions.RecipeVersion || set.ChunkerVersion != inputs.Versions.ChunkerVersion {
+		if !ok || !set.versions().samePassages(inputs.Versions) {
 			continue
 		}
 		var duration int64
@@ -322,10 +322,7 @@ func coveredByATopic(passage topicPassage, duration int64, inputs topicScoringIn
 	if len(inputs.Controls) == 0 {
 		return false
 	}
-	control := topicCosine(vector, inputs.Controls[0])
-	for _, c := range inputs.Controls[1:] {
-		control = max(control, topicCosine(vector, c))
-	}
+	control := bestControlCosine(vector, inputs.Controls)
 	for _, topic := range inputs.Topics {
 		score := topicCosine(vector, topic.Vector)
 		if topic.Starter != nil {
@@ -462,7 +459,7 @@ func proposalDecided(state string) bool {
 func matchProposals(groups []proposalGroup, stored []storedProposal, v topicVersions) (match, partOf []int) {
 	match, partOf = make([]int, len(groups)), make([]int, len(groups))
 	sameSpace := func(s int) bool {
-		return stored[s].ModelRevision == v.ModelRevision && stored[s].Recipe == v.RecipeVersion && stored[s].Chunker == v.ChunkerVersion
+		return stored[s].versions().samePassages(v)
 	}
 	used := map[int]bool{}
 	for g := range groups {
@@ -1217,7 +1214,7 @@ func (t *topicsService) recomputeProposal(ctx context.Context, p storedProposal,
 		if !ok {
 			continue
 		}
-		if set.ModelRevision != v.ModelRevision || set.RecipeVersion != v.RecipeVersion || set.ChunkerVersion != v.ChunkerVersion {
+		if !set.versions().samePassages(v) {
 			return false, nil
 		}
 		duration, ok := durations[m.Opus]
