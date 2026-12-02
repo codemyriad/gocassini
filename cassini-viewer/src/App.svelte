@@ -300,9 +300,12 @@
     : selectedRoomKey === null
       ? reviewCounts.total
       : filterMeetingsByRoom(catalogMeetings, selectedRoomKey).reduce((sum, meeting) => sum + (reviewCounts?.byMeeting[meeting.id] ?? 0), 0);
+  // A meeting opened from Needs review returns to it when it closes.
+  let returnToReview = false;
   function openTopicMeeting({ meetingId, startMs }: { meetingId: string; startMs?: number }) {
     const found = catalogMeetings.find((meeting) => meeting.id === meetingId);
     if (!found) return;
+    returnToReview = needsReviewOpen;
     needsReviewOpen = false;
     tagManagerOpen = false;
     if (startMs == null) loadCatalogMeeting(found);
@@ -1628,9 +1631,13 @@
 
   onMount(() => void refreshReviewCounts());
   // A meeting's decisions change the counts: refresh when its sheet closes.
+  // A meeting opened from Needs review goes back to it on close; opening
+  // another meeting instead ends that.
   let reviewedMeeting: string | null = null;
   $: if (selectedMeetingId !== reviewedMeeting) {
     if (reviewedMeeting) void refreshReviewCounts();
+    if (reviewedMeeting && !selectedMeetingId && returnToReview) needsReviewOpen = true;
+    if (reviewedMeeting) returnToReview = false;
     reviewedMeeting = selectedMeetingId;
   }
   onMount(async () => {

@@ -64,4 +64,14 @@ describe("Needs review and the selected room", () => {
     await page.getByRole("button", { name: "Show all rooms" }).click();
     await expect.element(title).toHaveTextContent(/Needs review\s*5/);
   });
+
+  it("goes back to Needs review when a meeting opened from it closes", async () => {
+    await start();
+    await rail().click();
+    await page.getByRole("dialog", { name: /Needs review/ }).getByRole("button", { name: "Product weekly", exact: true }).first().click();
+    await expect.poll(() => host.querySelector('[aria-label="Meeting view"]')).not.toBeNull();
+    expect(host.querySelector('[role="dialog"][aria-labelledby="needs-review-title"]')).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => host.querySelector('[role="dialog"][aria-labelledby="needs-review-title"]')).not.toBeNull();
+  });
 });
