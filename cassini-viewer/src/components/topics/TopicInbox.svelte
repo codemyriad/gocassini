@@ -187,7 +187,7 @@
       <p class="text-xs">Sharpen the definition of “{edit.topic.label}” so it covers the proposed topic too?</p>
       <!-- A built-in topic keeps its phrase rules only on Cassini's own wording. -->
       {#if edit.topic.starter}<p class="text-xs text-base-content/70" role="note">{starterNote(edit.topic)}</p>{/if}
-      <textarea use:focusOnMount class="textarea textarea-sm" rows="3" aria-label="New definition" value={edit.definition}
+      <textarea use:focusOnMount class="textarea textarea-sm w-full" rows="3" aria-label="New definition" value={edit.definition}
         on:input={(e) => sharpening && (sharpening = { ...sharpening, definition: e.currentTarget.value, confirm: false })}></textarea>
       {#if edit.topic.starter && edit.definition.trim() !== edit.topic.definition}
         <p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{STARTER_EDIT_WARNING}</p>
@@ -215,7 +215,9 @@
 
   {#if failed}
     <p class="py-4 text-error" role="alert">Proposed topics could not be loaded. <button type="button" class="link" on:click={() => load(room)}>Try again</button></p>
-  {:else if loaded && open.length === 0}
+  {:else if !loaded}
+    <p class="py-4 text-base-content/60" role="status">Loading proposed topics…</p>
+  {:else if open.length === 0}
     <p class="py-4 text-base-content/60">No proposed topics right now. Cassini looks at each room again after new meetings, and once a night.</p>
   {/if}
 
@@ -251,8 +253,8 @@
           {@const draft = creating}
           <div class="grid gap-1.5 rounded-box bg-base-200 p-2">
             <p class="text-xs text-base-content/70">Proposed as: <strong>{proposal.draftName}</strong>{#if proposal.hints.length} · words from meetings in {proposal.room}: {proposal.hints.join(", ")}{/if}</p>
-            <input class="input input-sm" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "" })} />
-            <textarea class="textarea textarea-sm" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
+            <input class="input input-sm w-full" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "" })} />
+            <textarea class="textarea textarea-sm w-full" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
               on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
             {#if definitionRoom(draft.definition).left < 0}
               <p class="justify-self-end text-xs tabular-nums text-error" role="status">{definitionRoom(draft.definition).text}</p>

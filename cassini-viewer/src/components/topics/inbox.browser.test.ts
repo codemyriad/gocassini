@@ -67,6 +67,23 @@ describe("Proposed topics", () => {
     expect(host.textContent).not.toMatch(/\bdraft\b|\btheme/i);
   });
 
+  it("says while the proposed topics load", async () => {
+    const provider = { loadTopicProposals: vi.fn(() => new Promise<never>(() => {})), decideTopicProposal: vi.fn(), saveTopic: vi.fn() };
+    app = createClassComponent({ component: TopicInbox, target: host, props: { provider, topics } });
+    await expect.element(page.getByRole("status")).toHaveTextContent("Loading proposed topics…");
+  });
+
+  it("gives the name and definition the card's full width", async () => {
+    show();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    const name = page.getByRole("textbox", { name: "Topic name" }).element() as HTMLElement;
+    const definition = page.getByRole("textbox", { name: "Definition" }).element() as HTMLElement;
+    const box = name.parentElement!;
+    const inner = box.clientWidth - parseFloat(getComputedStyle(box).paddingLeft) - parseFloat(getComputedStyle(box).paddingRight);
+    expect(name.getBoundingClientRect().width).toBeCloseTo(inner, 0);
+    expect(definition.getBoundingClientRect().width).toBeCloseTo(inner, 0);
+  });
+
   it("writes a quoted meeting's day as the meeting list does", async () => {
     proposals = [proposal({ evidence: [{ meetingId: "m1", title: "Office sync", date: "2026-10-01 09:00", startMs: 0, endMs: 1000, quote: "the garage" }] })];
     show();

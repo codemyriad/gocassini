@@ -180,3 +180,20 @@ it("keeps the last passages in place while the next definition is compared", asy
     host.remove();
   }
 });
+
+it("puts Save above the passage preview, so a long list does not push it out of view", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const found: TopicMatchPreview = { page: 0, pageSize: 20, checked: 1, available: 1, matched: 1, matches: [{ meetingId: "m1", title: "Weekly sync", date: "2026-11-30 10:00", startMs: 10000, endMs: 15000, quote: "We ship on Friday." }], closest: [] };
+  const app = mount(TopicEditor, { target: host, props: { provider: { previewTopicMatches: vi.fn(async () => found) } } });
+  try {
+    await page.getByRole("textbox", { name: "What is this topic about?" }).fill("Shipping a release.");
+    const preview = page.getByRole("region", { name: "Passage preview" });
+    await expect.element(preview).toBeVisible();
+    const create = page.getByRole("button", { name: "Create topic" }).element();
+    expect(create.compareDocumentPosition(preview.element()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  } finally {
+    await unmount(app);
+    host.remove();
+  }
+});

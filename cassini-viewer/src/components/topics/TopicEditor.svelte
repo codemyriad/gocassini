@@ -142,7 +142,6 @@
     <span class="sr-only" aria-live="polite">{nearLimit ? room.text : ""}</span>
   </div>
   {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{STARTER_EDIT_WARNING}</p>{/if}
-  <TopicMatchExamples {provider} {definition} tagId={topic?.tagId} />
   <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
   {#if warning}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{warning}</p>{/if}
   {#if error}
@@ -164,6 +163,8 @@
     <button type="button" class="btn btn-ghost btn-sm" on:click={() => dispatch("cancel")}>Cancel</button>
     <button type="submit" class="btn btn-neutral btn-sm px-4" disabled={!valid || busy}>{topic ? "Save" : "Create topic"}</button>
   </div>
+  <!-- Below the buttons: a long list of passages does not push Save out of view. -->
+  <TopicMatchExamples {provider} {definition} tagId={topic?.tagId} />
   {#if choosing}
     <ColorSwatchPicker value={color} anchor={swatch} label="Topic colour" on:close={() => (choosing = false)}
       on:select={(event) => ((color = event.detail), (picked = true), (choosing = false), swatch.focus())} />
