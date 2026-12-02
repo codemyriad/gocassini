@@ -130,14 +130,7 @@ func (d *topicDraftPreviews) refund(caller string) {
 	d.mu.Lock()
 	limiter := d.limiter
 	d.mu.Unlock()
-	if limiter == nil {
-		return
-	}
-	limiter.mu.Lock()
-	defer limiter.mu.Unlock()
-	if bucket, ok := limiter.buckets[strings.TrimSpace(caller)]; ok && bucket.tokens < limiter.burst {
-		bucket.tokens++
-	}
+	limiter.refund(caller)
 }
 
 type topicMatchPreview struct {

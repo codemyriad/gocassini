@@ -121,6 +121,20 @@ func (l *searchRateLimiter) allow(caller string) (bool, time.Duration) {
 	return true, 0
 }
 
+// refund gives back one token allow took, for work that was admitted and then
+// did nothing the caller should pay for. It never fills a bucket past burst.
+func (l *searchRateLimiter) refund(caller string) {
+	key := strings.TrimSpace(caller)
+	if l == nil || key == "" {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if bucket, ok := l.buckets[key]; ok && bucket.tokens < l.burst {
+		bucket.tokens++
+	}
+}
+
 // evictIdleLocked drops buckets nobody has used for a while, so the map is
 // bounded by active callers rather than by every account that ever searched.
 func (l *searchRateLimiter) evictIdleLocked(now time.Time) {
