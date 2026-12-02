@@ -90,7 +90,7 @@ it("explains missed passages of a built-in topic by its phrases, not its definit
   const host = document.createElement("div");
   document.body.append(host);
   const closest = [{ meetingId: "m1", title: "Weekly sync", date: "Monday", startMs: 5000, endMs: 9000, quote: "So that is where we are." }];
-  const previewTopicMatches = vi.fn(async (text: string): Promise<TopicMatchPreview> => ({
+  const previewTopicMatches = vi.fn(async (text: string, _tagId?: string): Promise<TopicMatchPreview> => ({
     page: 0, pageSize: 20, checked: 1, available: 1, matched: 0, matches: [], closest, starter: text === "Saying goodbye.",
   }));
   const topic = {
