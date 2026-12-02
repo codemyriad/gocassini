@@ -51,7 +51,8 @@
     busy = true;
     try {
       const result = await provider.saveTopic(change);
-      notice = result.job ? `Saved. Renaming it in your meetings…` : "Saved.";
+      // A job rewrites the caller's meetings that carry the tag: say with what.
+      notice = !result.job ? "Saved." : change.label !== undefined ? "Saved. Renaming it in your meetings…" : "Saved. Changing its colour in your meetings…";
       editing = null;
       dispatch("changed");
     } catch (e) {

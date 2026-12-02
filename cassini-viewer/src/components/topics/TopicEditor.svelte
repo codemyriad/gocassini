@@ -33,7 +33,11 @@
   const dispatch = createEventDispatcher<{ save: TopicSave; cancel: void; restore: string }>();
   let label = topic?.label ?? fromTag?.label ?? "";
   let definition = topic?.definition ?? "";
-  let color: TagColorId = (topic?.color ?? fromTag?.color ?? colorFor({ tagId: topic?.tagId ?? fromTag?.tagId ?? label, color: "" })) as TagColorId;
+  // The colour the tag is shown in: its stored one or, without one (a starter,
+  // a tag made by an agent), the one its id gives it.
+  let color: TagColorId = topic?.color || fromTag?.color || colorFor({ tagId: topic?.tagId ?? fromTag?.tagId ?? label, color: "" });
+  // Set once the person chooses a colour: only then does an edit write one.
+  let picked = false;
   let choosing = false;
   let swatch: HTMLButtonElement;
   let input: HTMLInputElement;
@@ -69,7 +73,7 @@
       const update: TopicSave = { tagId: topic.tagId, expectRevision: topic.revision };
       if (label.trim() !== topic.label) update.label = label.trim();
       if (definition.trim() !== topic.definition) update.definition = definition.trim();
-      if (color !== (topic.color ?? "")) update.color = color;
+      if (picked && color !== topic.color) update.color = color;
       if (Object.keys(update).length === 2) return dispatch("cancel");
       dispatch("save", update);
     } else {
@@ -141,6 +145,6 @@
   </div>
   {#if choosing}
     <ColorSwatchPicker value={color} anchor={swatch} label="Topic colour" on:close={() => (choosing = false)}
-      on:select={(event) => ((color = event.detail), (choosing = false), swatch.focus())} />
+      on:select={(event) => ((color = event.detail), (picked = true), (choosing = false), swatch.focus())} />
   {/if}
 </form>

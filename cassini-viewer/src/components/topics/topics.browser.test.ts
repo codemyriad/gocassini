@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import TagManager from "../tags/TagManager.svelte";
 import { AnnotationError, type TagJob, type VocabularyTag } from "../../viewer/annotations";
+import { colorFor, TAG_COLORS } from "../../viewer/tagPalette";
 import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicSave } from "../../viewer/topics";
 import "../../app.css";
 
@@ -130,6 +131,9 @@ describe("the Topics tab", () => {
     await page.getByLabelText("Definition").fill("Recruiting.");
     await page.getByRole("button", { name: "Add topic" }).click();
     await vi.waitFor(() => expect(saves[0]).toMatchObject({ fromTagId: "tag_hiring", label: "hiring" }));
+    // The tag has no stored colour: the topic takes the one the tag is shown in.
+    expect(saves[0].color).toBe(colorFor({ tagId: "tag_hiring", color: "" }));
+    expect(TAG_COLORS).toContain(saves[0].color);
     expect(p.loadTopicTagRooms).toHaveBeenCalledWith("tag_hiring");
     // A tag that already is a topic is not offered again.
     await page.getByRole("tab", { name: "Tags" }).click();
@@ -169,6 +173,34 @@ describe("the Topics tab", () => {
     await expect.element(page.getByText(STARTER_EDIT_WARNING)).toBeVisible();
     await page.getByLabelText("Definition").fill(wording);
     await vi.waitFor(() => expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull());
+  });
+
+  it("writes a colour only when the person picks one", async () => {
+    const p = open();
+    p.saveTopic.mockImplementation(async (save: TopicSave) => {
+      saves.push(save);
+      return { topic: topic({}), job: save.color ? ({ id: "j", kind: "update", tagId: "tag_budget", state: "running", total: 1, done: 0, failed: [], actor: "", startedAtUtc: "" } as TagJob) : null };
+    });
+    await page.getByRole("tab", { name: "Topics" }).click();
+    // Nothing changed: no request, although the topic has no stored colour.
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.element(page.getByRole("button", { name: "Edit budget" })).toBeVisible();
+    expect(saves).toEqual([]);
+    // A new definition is sent alone.
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByLabelText("Definition").fill("Budgets, spending and forecasts.");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await vi.waitFor(() => expect(saves).toEqual([{ tagId: "tag_budget", expectRevision: 1, definition: "Budgets, spending and forecasts." }]));
+    await expect.element(page.getByRole("status").filter({ hasText: "Saved." })).toHaveTextContent(/^Saved\.$/);
+    // A picked colour is sent, and the notice says what happens to the meetings.
+    const other = TAG_COLORS.find((c) => c !== colorFor({ tagId: "tag_budget", color: "" }))!;
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByRole("button", { name: /^Colour: / }).click();
+    await page.getByRole("radiogroup", { name: "Topic colour" }).element().querySelector<HTMLElement>(`[data-tag-color="${other}"]`)!.click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await vi.waitFor(() => expect(saves.at(-1)).toEqual({ tagId: "tag_budget", expectRevision: 1, color: other }));
+    await expect.element(page.getByRole("status").filter({ hasText: "Saved." })).toHaveTextContent("Saved. Changing its colour in your meetings…");
   });
 
   it("retires the topic of a deleted tag when asked", async () => {
