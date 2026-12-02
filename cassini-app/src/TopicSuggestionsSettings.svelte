@@ -197,7 +197,7 @@
 </script>
 
 {#if !hidden}
-<OptionalModelCard {client} {inventory} {model} title="Topic suggestions" headingId="topic-suggestions-heading" progressLabel="Topic suggestions download progress" preview>
+<OptionalModelCard {client} {inventory} {model} title="Topic suggestions" headingId="topic-suggestions-heading" progressLabel="Topic suggestions download progress" preview on:refresh>
   {#if unsupported}
     Cassini suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.
   {:else}

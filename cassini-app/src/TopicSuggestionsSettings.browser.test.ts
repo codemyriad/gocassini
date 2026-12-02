@@ -390,6 +390,15 @@ describe("topic suggestions while the panel polls its models", () => {
     expect(statusReads()).toBe(2);
   });
 
+  it("asks the panel to read the models again after a download starts", async () => {
+    mountPolled(false);
+    const refreshes = vi.fn();
+    legacy!.$on("refresh", refreshes);
+    await page.getByRole("button", { name: "Download" }).click();
+    await expect.poll(() => refreshes.mock.calls.length).toBe(1);
+    expect(requests.some((r) => r.method === "POST" && r.path === "/settings/models/install")).toBe(true);
+  });
+
   it("stops asking once the operator no longer lists the model", async () => {
     legacy = createClassComponent({ component: TopicSuggestionsSettings, target: host, props: { client: new OperatorClient("/operator"), inventory: inventory(false), refreshMs: 20 } });
     await expect.poll(statusReads).toBeGreaterThan(1);

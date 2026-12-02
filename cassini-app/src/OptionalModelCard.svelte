@@ -3,7 +3,10 @@
   // suggestions. Neither is a step of transcription, and both always install
   // and run on the CPU, whatever transcribes. Download, check, cancel and
   // retry work like a speech model; the inventory is the one the transcript
-  // step polls. The default slot says what the model is for.
+  // step polls: this never fetches it, it acts and asks the panel to refresh
+  // ("refresh"), so the row moves before the next poll. The default slot says
+  // what the model is for.
+  import { createEventDispatcher } from "svelte";
   import { LL } from "cassini-viewer/i18n";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModel, SpeechModelInventory } from "./operator/types";
@@ -19,6 +22,7 @@
   export let progressLabel: string;
   // Marks the card's feature as a preview beside its title.
   export let preview = false;
+  const dispatch = createEventDispatcher<{ refresh: void }>();
   let busy = false;
   let error = "";
   $: job = modelJob(inventory, model, "cpu");
@@ -40,6 +44,7 @@
     try {
       if (kind === "install") await client.installSpeechModel(model.id, model.revision, "cpu");
       else if (job) await client.speechModelJobAction(job.id, kind);
+      dispatch("refresh");
     } catch (e) { error = e instanceof Error ? e.message : String(e); }
     finally { busy = false; }
   }

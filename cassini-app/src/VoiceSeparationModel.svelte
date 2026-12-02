@@ -13,4 +13,4 @@
   $: t = $LL.app.settings.voice_separation;
 </script>
 
-<OptionalModelCard {client} {inventory} model={voiceSeparationModel(inventory)} title={t.heading()} headingId="voice-separation-heading" progressLabel={t.progress_label()}>{t.description()}</OptionalModelCard>
+<OptionalModelCard {client} {inventory} model={voiceSeparationModel(inventory)} title={t.heading()} headingId="voice-separation-heading" progressLabel={t.progress_label()} on:refresh>{t.description()}</OptionalModelCard>

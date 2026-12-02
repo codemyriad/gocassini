@@ -1112,8 +1112,8 @@
       </section>
 
 
-      <VoiceSeparationModel client={operatorClient} inventory={modelInventory} />
-      <TopicSuggestionsSettings client={operatorClient} inventory={modelInventory} />
+      <VoiceSeparationModel client={operatorClient} inventory={modelInventory} on:refresh={() => void refreshInventory()} />
+      <TopicSuggestionsSettings client={operatorClient} inventory={modelInventory} on:refresh={() => void refreshInventory()} />
 
       <section class="op-tint pipe-step search-spellings-card" aria-labelledby="search-spellings-heading">
         <h2 id="search-spellings-heading" class="set-row-name op-card-title">{t.search_heading()}</h2>
