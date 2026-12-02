@@ -970,7 +970,7 @@ func (s *topicsService) runEmbed(ctx context.Context, input, out, knownKey strin
 	if knownKey != "" {
 		args = append(args, "--known-key", knownKey)
 	}
-	if n := s.settings().Threads; n > 0 {
+	if n := s.embedThreads(); n > 0 {
 		args = append(args, "--threads", strconv.Itoa(n))
 	}
 	var run topicsEmbedRun
@@ -1183,7 +1183,7 @@ func (s *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, te
 	// A definition over the token cap is left out, not the whole batch: one
 	// long definition must not stop every meeting.
 	args := []string{"topics", "embed-texts", "--in", in, "--out", out, "--cache-root", s.rt.cfg.ModelCacheRoot, "--skip-too-long"}
-	if n := s.settings().Threads; n > 0 {
+	if n := s.embedThreads(); n > 0 {
 		args = append(args, "--threads", strconv.Itoa(n))
 	}
 	var tooLong []topicText

@@ -7,9 +7,12 @@ import (
 	"strings"
 )
 
-// ThreadsEnv sets how many CPU threads an embed uses. The operator sets it
-// from its own CPU budget; an administrator can pin it in the ExApp's
-// environment. It changes only the speed, never a vector.
+// ThreadsEnv sets how many CPU threads an embed uses when --threads does not.
+// An administrator can pin it in the ExApp's environment. The operator does
+// not set it: unless it is pinned, or the operator's own threads setting
+// chose a count, the operator passes --threads with at most four threads
+// from its CPU budget, the cores minus the reserve it leaves for the rest of
+// the host. It changes only the speed, never a vector.
 const ThreadsEnv = "CASSINI_TOPICS_THREADS"
 
 const (
