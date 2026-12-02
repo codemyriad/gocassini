@@ -2,14 +2,15 @@
 # The summary step runs the template the administrator configured (D-895).
 #
 # Records a real Talk call exactly as ci-e2e-talk-record-roundtrip.sh does
-# (its phases 1-7, shared through lib/talk-roundtrip.sh), with two changes made
+# (its phases, shared through lib/talk-roundtrip.sh), with two changes made
 # through the operator's own ADMIN settings routes before the call starts:
 #   - a custom template is saved with PUT operator/settings/workflows/<id>, its
 #     instruction carrying a marker sentence unique to the run
 #   - a fake OpenAI-compatible endpoint (harness/fake-llm, compose profile
 #     fake-llm) is registered with PUT operator/settings/llm, and the summary
 #     step is switched on against it with that template
-# and then asserts, on the published meeting:
+# and then asserts, on the published meeting, everything the roundtrip does
+# (catalog room, no upload to Talk, transcript quality: phases 7b-7d) and:
 #   (a) the .opus manifest's summary block names the custom template:
 #       templateId is its id, and templateSha256 and templateVersion are what
 #       GET operator/settings/workflows lists for it
@@ -23,6 +24,7 @@
 #   3b   start the fake endpoint; prove the operator can list its models
 #   3c   save the custom template; point the summary step at it
 #   4-7  Talk recording_servers, room + bots, record, published .opus (shared)
+#   7b-7d the roundtrip's assertions (shared)
 #   8-10 assertions (a), (b), (c)
 #
 # Covers: the template id travelling from the settings the panel writes,
@@ -31,10 +33,14 @@
 # wire to the configured endpoint, and into the published file's manifest and
 # summary attachment.
 #
-# Does NOT cover: transcript quality, the catalog's room or the absence of a
-# Talk upload (the roundtrip owns those, and this script does not repeat
-# them); a real model's output; the faithful HaRP install path (this is the
-# same manual-install operator container the roundtrip runs); the settings
+# CI runs this script, not the roundtrip, in the required GPU job
+# e2e-talk-record-cuda: one recording for both (D-1228). So the summary
+# checks gate merges and releases too.
+#
+# Does NOT cover: a GPU roundtrip with the summary step off (the hosted
+# installed-compatibility jobs still record and publish without one); a real
+# model's output; the faithful HaRP install path (this is the same
+# manual-install operator container the roundtrip runs); the settings
 # panel UI; insights; the fallback to the built-in summarise when a template
 # cannot run; summaries written later by a summarize attempt (D-814); the
 # Nextcloud Files sink.
@@ -167,6 +173,12 @@ talk_rt_phase4_recording_servers
 talk_rt_phase5_room_and_bots
 talk_rt_phase6_record
 talk_rt_phase7_await_publish
+# The roundtrip's own checks on the same recording: CI runs only this script
+# on the GPU runner, so the roundtrip's coverage rides on its meeting instead
+# of a second ~5-minute recording (D-1228).
+talk_rt_phase7b_catalog_room
+talk_rt_phase7c_no_talk_upload
+talk_rt_phase7d_transcript
 
 # ============================================================================
 # Phase 8: (a) the published manifest names the custom template

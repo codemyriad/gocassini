@@ -439,7 +439,7 @@ func TestABuildClaimedAgainForgetsTheEarlierPassesSummaryReason(t *testing.T) {
 	// A bare store, not newTestRuntime: a runtime starts its own build worker,
 	// which races this test for the queued build and sometimes claims it first.
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}

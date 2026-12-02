@@ -156,8 +156,16 @@ func (rt *Runtime) runPublishJob(task publishTask) {
 			}
 		}
 	}
+	// A summary accepted before this first publish is told in the room right
+	// after the recording post, never before it (#532): the notice waits.
+	if notification != nil {
+		rt.summaryNoticeMu.Lock()
+	}
 	if err := rt.store.MarkPublishSucceeded(context.Background(), task.JobID, location, attemptArtifactSitePath, finishedAt); err != nil {
 		rt.logger.Printf("publish success update failed id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, err)
+		if notification != nil {
+			rt.summaryNoticeMu.Unlock()
+		}
 		return
 	}
 	rt.emitRecordingPublished(task.JobID, task.AttemptNumber)
@@ -168,6 +176,8 @@ func (rt *Runtime) runPublishJob(task publishTask) {
 		if _, err := notificationClient.send(rt.ctx, *notification); err != nil {
 			rt.logger.Printf("Talk notification failed id=%s: %v", task.JobID, err)
 		}
+		rt.postSummaryNoticeLocked(task.JobID)
+		rt.summaryNoticeMu.Unlock()
 	}
 	rt.logger.Printf("publish succeeded id=%s attempt=%d sink=%s attempt_site=%s location=%s", task.JobID, task.AttemptNumber, rt.sink().Name(), attemptArtifactSitePath, location)
 

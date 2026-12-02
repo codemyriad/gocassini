@@ -115,6 +115,10 @@ jobs:
           matrix="$(python3 scripts/nextcloud_compatibility.py matrix --tier "$tier" --paths-file "$paths")"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
+      - name: Cache apt downloads
+        uses: ./.github/actions/apt-cache
+        with:
+          key: libxml2-utils
       - name: Install xmllint
         if: steps.changes.outputs.manifest == 'true'
         run: sudo ./scripts/ci-apt-update.sh && sudo apt-get install -y --no-install-recommends libxml2-utils
@@ -545,11 +549,10 @@ jobs:
       - build-image-cuda
       - transcribe-smoke-cuda
       - e2e-talk-record-cuda
-    # Not e2e-summary-template-cuda: it was never required, and requiring it
-    # would hold every release on that GPU scenario (release-evidence needs
-    # this gate). Nor the D-403 control, which runs only on dispatch, or
-    # release-evidence, which needs this gate. test-ci-require-jobs.sh checks
-    # that every other job is listed.
+    # e2e-talk-record-cuda also runs the summary-template checks (D-1228), so
+    # those now gate merges and releases. Not the D-403 control, which runs
+    # only on dispatch, or release-evidence, which needs this gate.
+    # test-ci-require-jobs.sh checks that every other job is listed.
     if: always()
     steps:
       - uses: actions/checkout@v7
@@ -639,6 +642,10 @@ jobs:
         with:
           go-version-file: cassini-go-recorder/go.mod
 
+      - name: Cache apt downloads
+        uses: ./.github/actions/apt-cache
+        with:
+          key: ffmpeg jq libxml2-utils
       - name: Install host validation tools
         run: |
           # A vendor apt source we never install from can fail `apt-get update`
@@ -1114,9 +1121,25 @@ jobs:
         # has no sudo.
         run: git lfs pull --include="harness/media/processed/showcase-lantern-festival-v1/mira.ogg,harness/media/processed/showcase-lantern-festival-v1/leo.ogg"
 
+      - name: Start the runner's model mirror
+        # D-1227: model installs read from a cache on this runner instead of
+        # downloading ~1.4 GB each from dist.gocassini.com. If the mirror
+        # cannot start, installs fall back to the origin: a cache problem
+        # costs bandwidth, never the job.
+        run: |
+          echo "MODEL_MIRROR_SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          if url=$(./harness/bin/ci-model-mirror.sh); then
+            echo "CASSINI_MODEL_MIRROR=$url" >> "$GITHUB_ENV"
+          else
+            echo "::warning::model mirror unavailable; installs download from dist.gocassini.com"
+          fi
+
       - name: Run CUDA transcribe smoke and transcript quality
         env:
           IMAGE_REF: ${{ steps.load.outputs.ref }}
+          # Under runner.temp, which the runner empties before every job: the
+          # self-hosted runner's /tmp is never cleared (D-1227).
+          LOG_DIR: ${{ runner.temp }}/transcribe-smoke
           # Assert quality on the same fresh transcript used to prove GPU use.
           # The 0.50 floor catches empty/gibberish output; it is not a WER SLA.
           MIN_LEVENSHTEIN: "0.50"
@@ -1140,6 +1163,8 @@ jobs:
         # is safe. A host-side hourly cron is the primary guard; this trims
         # right after each heavy job so bursts can't outrun the cron.
         run: |
+          # What this job's model installs got from the mirror (HIT = local).
+          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" cassini-ci-model-mirror 2>&1 | grep '"/models/files/' || true
           docker container prune -f --filter until=2h || true
           docker image prune -af --filter until=6h || true
           docker builder prune -af --filter until=6h || true
@@ -1153,8 +1178,13 @@ jobs:
   # positive transcript assertion; the faithful CPU-host gate above owns Talk
   # capture, immediate permanent-image blocking, and the no-CPU-subprocess
   # assertion.
+  #
+  # It also runs D-895's summary-template checks on the same recording, with
+  # a fake OpenAI-compatible endpoint from the harness compose profile
+  # fake-llm. They were a separate, non-required job that recorded a second
+  # meeting; on the single GPU runner that cost ~5 minutes a run (D-1228).
   e2e-talk-record-cuda:
-    name: E2E manual-install Talk roundtrip (CUDA / GPU)
+    name: E2E manual-install Talk roundtrip + summary template (CUDA / GPU)
     runs-on: [self-hosted, Linux, X64, gpu]
     needs: build-image-cuda
     timeout-minutes: 25
@@ -1219,16 +1249,33 @@ jobs:
       - name: Pre-pull compose stack images
         # See sibling CPU job — splits image transfer time and registry
         # failures out of the harness step.
-        run: docker compose -f harness/compose.yml --profile full pull
-      - name: Run manual-install Talk e2e (GPU)
+        run: docker compose -f harness/compose.yml --profile full --profile fake-llm pull
+      - name: Start the runner's model mirror
+        # D-1227: model installs read from a cache on this runner instead of
+        # downloading ~1.4 GB each from dist.gocassini.com. If the mirror
+        # cannot start, installs fall back to the origin: a cache problem
+        # costs bandwidth, never the job.
+        run: |
+          echo "MODEL_MIRROR_SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          if url=$(./harness/bin/ci-model-mirror.sh); then
+            echo "CASSINI_MODEL_MIRROR=$url" >> "$GITHUB_ENV"
+          else
+            echo "::warning::model mirror unavailable; installs download from dist.gocassini.com"
+          fi
+
+      - name: Run manual-install Talk e2e + summary template (GPU)
         env:
           IMAGE_REF: ${{ steps.load.outputs.ref }}
+          # See transcribe-smoke-cuda: runner.temp, not the runner's /tmp.
+          LOG_DIR: ${{ runner.temp }}/summary-tpl-e2e
           # Digest references carry no -cuda tag for the harness to inspect.
           TALK_E2E_USE_GPU: "1"
           RECORD_DURATION_SECONDS: "75"
           MIN_LEVENSHTEIN: "0.40"
           MIN_CAPTURED_RUN_WORDS: "5"
-        run: ./harness/bin/ci-e2e-talk-record-roundtrip.sh
+        # The roundtrip's checks (catalog room, no Talk upload, transcript)
+        # plus the summary template's, on one recording.
+        run: ./harness/bin/ci-e2e-summary-template.sh
 
       - name: Reclaim docker disk (post-job)
         if: always()
@@ -1236,86 +1283,8 @@ jobs:
         # disk-exhaustion guard. The roundtrip script already sweeps its own
         # compose stacks; this trims accumulated image layers on top.
         run: |
-          docker container prune -f --filter until=2h || true
-          docker image prune -af --filter until=6h || true
-          docker builder prune -af --filter until=6h || true
-          if [ "$(df --output=pcent / | tail -1 | tr -dc 0-9)" -ge 85 ]; then
-            docker image prune -af || true
-            docker builder prune -af || true
-          fi
-          df -h / | tail -1
-
-  # D-895: the summary step runs the template the administrator configured.
-  # Same runner, image and gating as e2e-talk-record-cuda (it shares that
-  # job's phases through harness/bin/lib/talk-roundtrip.sh), plus a fake
-  # OpenAI-compatible endpoint from the harness compose profile fake-llm. Not
-  # a required check yet.
-  e2e-summary-template-cuda:
-    name: E2E summary step runs the configured template (CUDA / GPU)
-    runs-on: [self-hosted, Linux, X64, gpu]
-    needs: build-image-cuda
-    timeout-minutes: 25
-    if: >-
-      github.event_name != 'pull_request' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
-       contains(github.event.pull_request.labels.*.name, 'full-ci'))
-    steps:
-      - name: Ensure git-lfs is available
-        # See e2e-talk-record-cuda: portable across runner types, no sudo.
-        run: |
-          set -euo pipefail
-          if command -v git-lfs >/dev/null 2>&1; then
-            git-lfs --version
-            exit 0
-          fi
-          GIT_LFS_VERSION="3.5.1"
-          tmpdir="$(mktemp -d)"
-          curl -fsSL \
-            "https://github.com/git-lfs/git-lfs/releases/download/v${GIT_LFS_VERSION}/git-lfs-linux-amd64-v${GIT_LFS_VERSION}.tar.gz" \
-            | tar -xz -C "$tmpdir"
-          mkdir -p "$HOME/.local/bin"
-          install "$tmpdir/git-lfs-${GIT_LFS_VERSION}/git-lfs" "$HOME/.local/bin/git-lfs"
-          rm -rf "$tmpdir"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/git-lfs" install --skip-repo
-          "$HOME/.local/bin/git-lfs" --version
-      - uses: actions/checkout@v7
-        with:
-          lfs: true
-      - name: Force LFS smudge
-        run: git lfs pull
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: cassini-go-recorder/go.mod
-      - name: Confirm bot media fixture is materialized
-        run: |
-          set -euo pipefail
-          f=harness/media/processed/showcase-lantern-festival-v1/mira.ogg
-          if [[ ! -s "$f" ]] || [[ $(stat -c%s "$f") -le 10000 ]]; then
-            echo "::error::Talk e2e bot media missing or still an LFS pointer at $f" >&2
-            exit 1
-          fi
-      - name: Load ExApp image
-        id: load
-        uses: ./.github/actions/load-exapp-image
-        with:
-          image-ref-list: ${{ format('ghcr.io/{0}@{1}', github.repository, needs.build-image-cuda.outputs.digest) }}
-          pr-source: registry
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Pre-pull compose stack images
-        run: docker compose -f harness/compose.yml --profile full --profile fake-llm pull
-      - name: Run summary template e2e (GPU)
-        env:
-          IMAGE_REF: ${{ steps.load.outputs.ref }}
-          TALK_E2E_USE_GPU: "1"
-          RECORD_DURATION_SECONDS: "75"
-        run: ./harness/bin/ci-e2e-summary-template.sh
-
-      - name: Reclaim docker disk (post-job)
-        if: always()
-        # See transcribe-smoke-cuda: same self-hosted GPU runner, same D-377
-        # disk-exhaustion guard.
-        run: |
+          # What this job's model installs got from the mirror (HIT = local).
+          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" cassini-ci-model-mirror 2>&1 | grep '"/models/files/' || true
           docker container prune -f --filter until=2h || true
           docker image prune -af --filter until=6h || true
           docker builder prune -af --filter until=6h || true

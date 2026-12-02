@@ -1,0 +1,53 @@
+name: Cache apt downloads
+description: >-
+  Keep the .deb files a job's apt installs download, so the next run on the
+  same runner image installs from the Actions cache instead of the Ubuntu
+  archive. Use before the job's first apt-get; the install commands stay as
+  they are.
+
+# Why (D-1228): the Ubuntu archive is intermittently very slow from hosted
+# runners. On 2026-12-01 the compatibility jobs fetched 66.6 MB in 4 minutes
+# and Playwright's system dependencies at 49 kB/s for 5 more; the same steps
+# usually take under a minute. Those jobs feed a required gate, so a slow
+# archive held up every merge.
+#
+# How: an apt.conf.d entry moves apt's download directory to one under
+# RUNNER_TEMP and keeps what it downloads. Because it is apt configuration,
+# it also covers apt-get calls this repo does not write itself, such as
+# `playwright install --with-deps`. apt still checks every .deb against the
+# index it just fetched, so a cached file is only used if it is exactly the
+# version apt wants; anything else is downloaded as before.
+#
+# The cache key carries the runner image version, which GitHub updates about
+# weekly, so the cache starts fresh with each image instead of collecting
+# outdated packages. Only *.deb is saved: apt's partial/ directory is owned
+# by its sandbox user and is never needed again.
+
+inputs:
+  key:
+    description: >-
+      What this job installs, as part of the cache key: the package list, or a
+      hash of whatever decides it (e.g. package-lock.json for Playwright).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Send apt downloads to a cacheable directory
+      id: setup
+      shell: bash
+      env:
+        INPUT_KEY: ${{ inputs.key }}
+      run: |
+        dir="$RUNNER_TEMP/apt-archives"
+        # apt refuses to download without its partial/ subdirectory.
+        mkdir -p "$dir/partial"
+        printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\n' "$dir" \
+          | sudo tee /etc/apt/apt.conf.d/99ci-apt-cache >/dev/null
+        # ImageOS/ImageVersion are set by GitHub's hosted runner images.
+        key_hash=$(printf '%s' "$INPUT_KEY" | sha256sum | cut -c1-16)
+        echo "key=apt-${ImageOS:-unknown}-${ImageVersion:-unknown}-${key_hash}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/apt-archives/*.deb
+        key: ${{ steps.setup.outputs.key }}

@@ -17,7 +17,7 @@ import (
 // no worker behind it, so handler behavior is asserted without running imports.
 func importHandlerService(t *testing.T) *importService {
 	t.Helper()
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

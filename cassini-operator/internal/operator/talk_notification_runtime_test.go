@@ -6,13 +6,17 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func seedTalkNotificationJob(t *testing.T, s *Store, id string) {
@@ -245,5 +249,129 @@ func TestTalkNotificationSkippedInAttendeeMode(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "skipped in attendees mode") {
 		t.Fatalf("log = %q, want the skip named", logs.String())
+	}
+}
+
+// #532: once a receiver accepts a meeting's first summary.completed, its room
+// gets a second, silent message after the recording post, worded like the
+// meeting's chip. Never on a refusal or a give-up, never twice, never for an
+// audience that gets no recording post, and nothing for status events alone.
+func TestTalkSummaryNoticeFollowsAnAcceptedSummary(t *testing.T) {
+	// Posted as saved: Talk shows HTML tags as text, and a Markdown link is
+	// refused on save.
+	const reason = "Summaries are kept in the *project* wiki & <b>archive</b>."
+	const want = "A summary of this meeting was sent to 127.0.0.1. " + reason
+	for _, mode := range []string{"after-publish", "before-publish", "refused", "given-up", "twice", "attendees", "status-only", "notice-fails"} {
+		t.Run(mode, func(t *testing.T) {
+			var logs bytes.Buffer
+			rt, cleanup := newBarePublishRuntime(t, log.New(&logs, "", 0))
+			defer cleanup()
+			seedTalkNotificationJob(t, rt.store, "one")
+			if mode == "attendees" {
+				if _, err := rt.store.db.Exec(`UPDATE jobs SET audience_mode = ? WHERE id = 'one'`, shareAudienceAttendees); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx := context.Background()
+			var status atomic.Int32
+			status.Store(http.StatusNoContent)
+			if mode == "refused" || mode == "given-up" {
+				status.Store(http.StatusInternalServerError)
+			}
+			events := []string{eventRecordingPublished, eventSummaryCompleted}
+			if mode == "status-only" {
+				events = events[:1]
+			}
+			settings, err := normalizeEventWebhookSettings(EventWebhookSettings{URL: statusServer(t, &status) + "/hook", Secret: "s", Events: events, SummaryNotice: reason})
+			if err != nil {
+				t.Fatal(err)
+			}
+			hook := newEventWebhook(rt.store, log.New(io.Discard, "", 0), settings, "test")
+			hook.summaryAccepted = rt.postSummaryNotice
+			var notices sync.WaitGroup
+			hook.notices = &notices // As when started: off the worker's goroutine.
+			rt.eventWebhook.Store(hook)
+
+			var posts []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/ocs/v2.php/apps/spreed/api/v1/chat/room1234/share":
+					posts = append(posts, "share")
+					chatResponse(w, talkChatMessage{ID: 42})
+				case "/ocs/v2.php/apps/spreed/api/v1/chat/room1234":
+					if r.FormValue("silent") != "true" || r.Header.Get("AUTHORIZATION-APP-API") != base64.StdEncoding.EncodeToString([]byte("alice:test-secret")) {
+						t.Errorf("silent=%q, want silent, as the recording moderator", r.FormValue("silent"))
+					}
+					posts = append(posts, r.FormValue("message"))
+					if mode == "notice-fails" {
+						http.Error(w, "sensitive upstream text", http.StatusInternalServerError)
+						return
+					}
+					chatResponse(w, talkChatMessage{ID: 43})
+				default:
+					t.Errorf("unexpected request: %s", r.URL.Path)
+				}
+			}))
+			defer server.Close()
+			client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "gocassini", AppSecret: "test-secret", AppVersion: "1"})
+			rt.publishSink = &notifyingTestSink{okPublishSink: okPublishSink{location: "remote"}, client: client}
+			rt.publishJobFn = func(context.Context, publishTask) (string, error) {
+				return filepath.Join(t.TempDir(), "attempt.site"), nil
+			}
+			summarize := func() {
+				if hook.enabled(eventSummaryCompleted) {
+					if err := hook.enqueue(ctx, eventSummaryCompleted, map[string]any{"job_id": "one"}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if mode == "given-up" {
+					old := formatUTCString(time.Now().Add(-eventWebhookRetryWindow - time.Minute))
+					if _, err := rt.store.db.Exec(`UPDATE event_outbox SET created_at = ?, next_attempt_at = ?`, old, old); err != nil {
+						t.Fatal(err)
+					}
+				}
+				hook.deliverDue(ctx)
+				notices.Wait()
+			}
+			publish := func() {
+				if err := rt.store.MarkPublishQueued(rt.ctx, "one", "meeting", "meeting", nowUTCString()); err != nil {
+					t.Fatal(err)
+				}
+				rt.runPublishJob(publishTask{JobID: "one", AttemptNumber: 1})
+			}
+			if mode == "before-publish" {
+				summarize()
+				if len(posts) != 0 {
+					t.Fatalf("posts before publishing = %q, want none", posts)
+				}
+				publish()
+			} else {
+				publish()
+				summarize()
+			}
+			if mode == "twice" {
+				summarize() // A rewritten summary, accepted again.
+			}
+
+			wantPosts := []string{"share", want}
+			switch mode {
+			case "refused", "given-up", "status-only":
+				wantPosts = wantPosts[:1]
+			case "attendees":
+				wantPosts = nil
+			}
+			if strings.Join(posts, "|") != strings.Join(wantPosts, "|") {
+				t.Fatalf("posts = %q, want %q", posts, wantPosts)
+			}
+			if mustGetJob(t, rt.store, "one").State != "succeeded" {
+				t.Fatal("a Talk post changed the publication result")
+			}
+			if mode == "notice-fails" && (!strings.Contains(logs.String(), "Talk summary notice failed") || strings.Contains(logs.String(), "sensitive upstream text")) {
+				t.Fatalf("log = %q, want the failure logged without the upstream body", logs.String())
+			}
+		})
+	}
+	if got := summaryNoticeMessage(summaryNotice{Host: "flows.example.org"}); got != "A summary of this meeting was sent to flows.example.org." {
+		t.Fatalf("without a reason: %q", got)
 	}
 }

@@ -2,6 +2,8 @@ package operator
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -43,7 +45,39 @@ func (c *talkNotificationClient) send(ctx context.Context, n talkNotification) (
 	if err != nil {
 		return 0, fmt.Errorf("invalid Talk API URL")
 	}
-	c.cfg.setAppAPIProvisionHeadersAs(req, n.Owner)
+	return c.post(req, n.Owner)
+}
+
+// sendSummaryNotice posts, silently and as the recording moderator, that the
+// meeting's summary was sent to a receiver (#532): the chip's sentence and
+// the admin's reason.
+func (c *talkNotificationClient) sendSummaryNotice(ctx context.Context, binding talkJobBinding, meetingID string, notice summaryNotice) (int64, error) {
+	if binding.Owner == "" || binding.RoomToken == "" {
+		return 0, fmt.Errorf("the recording moderator or room is missing")
+	}
+	endpoint := withFormatJSON(c.cfg.ocsURL("/apps/spreed/api/v1/chat/" + url.PathEscape(binding.RoomToken)))
+	reference := sha256.Sum256([]byte("summary-notice:" + meetingID))
+	form := url.Values{"message": {summaryNoticeMessage(notice)}, "referenceId": {hex.EncodeToString(reference[:])}, "silent": {"true"}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return 0, fmt.Errorf("invalid Talk API URL")
+	}
+	return c.post(req, binding.Owner)
+}
+
+// summaryNoticeMessage is the meeting chip's popover, word for word. English:
+// the operator has no locale. The reason is posted as saved: it cannot hold a
+// Markdown link, and Talk shows HTML tags as text.
+func summaryNoticeMessage(notice summaryNotice) string {
+	message := "A summary of this meeting was sent to " + notice.Host + "."
+	if notice.Reason != "" {
+		message += " " + notice.Reason
+	}
+	return message
+}
+
+func (c *talkNotificationClient) post(req *http.Request, owner string) (int64, error) {
+	c.cfg.setAppAPIProvisionHeadersAs(req, owner)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := c.client.Do(req)
 	if err != nil {

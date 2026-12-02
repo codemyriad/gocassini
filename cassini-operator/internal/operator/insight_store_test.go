@@ -14,7 +14,7 @@ import (
 func newInsightTestStore(t *testing.T) *insightStore {
 	t.Helper()
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -663,7 +663,7 @@ func TestInsightStoreSweepsStrandedRunsByStaleness(t *testing.T) {
 func TestInsightRunsAreUntouchedByTheJobMachinery(t *testing.T) {
 	ctx := context.Background()
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}

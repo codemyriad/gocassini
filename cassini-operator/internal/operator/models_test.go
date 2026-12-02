@@ -21,7 +21,7 @@ func modelTestRuntime(t *testing.T) *Runtime {
 	probeAvailableMem = func() int { return 1 << 20 }
 	t.Cleanup(func() { probeAvailableMem = originalMemory })
 	root := t.TempDir()
-	store, err := OpenStore(filepath.Join(root, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(root, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}

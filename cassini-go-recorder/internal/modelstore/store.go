@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,7 +32,8 @@ type Store struct {
 	Root      string
 	Catalogue Catalogue
 	Progress  func(Progress)
-	// URL is a test seam. Production uses only the shipped immutable URLs.
+	// URL overrides where an artifact is fetched from: a test seam, and the
+	// CASSINI_MODEL_MIRROR hook set by New. Unset, the shipped URLs are used.
 	URL        func(Artifact) string
 	NoDownload bool
 }
@@ -45,7 +47,39 @@ type receipt struct {
 	Files    map[string]fileStamp `json:"files"`
 }
 
-func New(root string) *Store { return &Store{Root: root, Catalogue: Shipped()} }
+// mirrorEnv names a mirror of dist.gocassini.com to fetch catalogue files
+// from, as <mirror>/models/files/<sha256>/<name>. It exists so the
+// self-hosted CI runner can serve models from a local cache instead of
+// downloading them on every run; it is not a supported setting. A mirror is
+// trusted for availability only: every file is still checked against the
+// catalogue's sha256 before it is unpacked.
+const mirrorEnv = "CASSINI_MODEL_MIRROR"
+
+func New(root string) *Store {
+	s := &Store{Root: root, Catalogue: Shipped()}
+	if raw := os.Getenv(mirrorEnv); raw != "" {
+		base, err := mirrorBase(raw)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "modelstore: ignoring %s: %v\n", mirrorEnv, err)
+		} else {
+			s.URL = func(a Artifact) string { return base + "/" + a.Key }
+		}
+	}
+	return s
+}
+
+// mirrorBase accepts an http(s) URL with an optional path prefix and nothing
+// else, and returns it without a trailing slash.
+func mirrorBase(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return "", err
+	}
+	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("%q is not an http(s) base URL", raw)
+	}
+	return strings.TrimRight(u.String(), "/"), nil
+}
 func (s *Store) emit(phase, file string, done, total, reused int64) {
 	if s.Progress != nil {
 		s.Progress(Progress{1, phase, file, done, total, reused})
