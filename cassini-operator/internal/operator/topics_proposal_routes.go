@@ -297,6 +297,9 @@ type proposalAction struct {
 	// ConfirmTerms: the person saw that their label or definition shares
 	// multiple distinct terms with the draft name or hints.
 	ConfirmTerms bool `json:"confirmTerms"`
+	// Separate: a retired topic owns the label, and the person chose a new
+	// topic beside it (as a create's separate).
+	Separate bool `json:"separate"`
 }
 
 func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Request, caller, id string) {
@@ -383,22 +386,26 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 			if existing, exists, err := topicByID(ctx, t.store.db, id); err != nil {
 				s.tagIndexFailed(w, caller, err)
 				return
-			} else if exists {
+			} else if exists && !(in.Separate && existing.Status == topicStatusRetired) {
 				code := "label-taken"
 				if existing.Status != topicStatusActive {
 					code = "topic-retired"
 				}
 				writeJSON(w, http.StatusConflict, map[string]string{"error": code, "tagId": id})
 				return
+			} else if !exists {
+				topicID = id
 			}
-			topicID, origin = id, "proposal"
-		} else {
+		}
+		if topicID == "" {
+			// A label no visible tag has, or a retired topic's label the
+			// person keeps apart from it: a new id.
 			if topicID, err = ann.NewAnnotationTagID(); err != nil {
 				s.tagIndexFailed(w, caller, err)
 				return
 			}
-			origin = "proposal"
 		}
+		origin = "proposal"
 	}
 	if in.Action == "link" {
 		row, exists, err := topicByID(ctx, t.store.db, in.TagID)

@@ -409,6 +409,39 @@ func TestProposalDecisionsRoundTrip(t *testing.T) {
 	}
 }
 
+// A card named after a retired topic can make a separate topic beside it, as
+// the topic editor can.
+func TestApprovingWithARetiredTopicsNameCanMakeASeparateTopic(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	db := topics.store.db
+	ctx := context.Background()
+	seedOpenProposal(t, db, "tp_a", "MEETING1.opus")
+	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error {
+		return insertLibraryTopic(ctx, tx, "bob", 1, libraryInsert{TagID: "tag_hiring", Label: "hiring", Definition: "Hiring people.", Origin: "tag"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	db.Exec(`UPDATE topic_library SET status='retired' WHERE tag_id='tag_hiring'`)
+	rec := reviewCall(h, http.MethodPost, "proposals/tp_a", "alice", `{"requestId":"a1","action":"approve","label":"hiring","definition":"Interviews and offers."}`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "topic-retired") {
+		t.Fatalf("approve with a retired topic's name: %d %s", rec.Code, rec.Body)
+	}
+	rec = reviewCall(h, http.MethodPost, "proposals/tp_a", "alice", `{"requestId":"a2","action":"approve","label":"hiring","definition":"Interviews and offers.","separate":true}`)
+	var out struct {
+		Topic struct {
+			TagID string `json:"tagId"`
+		} `json:"topic"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &out)
+	row, exists, _ := topicByID(ctx, db, out.Topic.TagID)
+	if rec.Code != http.StatusOK || out.Topic.TagID == "tag_hiring" || !exists || row.Status != topicStatusActive || proposalState(topics, "tp_a") != proposalApproved {
+		t.Fatalf("approve as a separate topic: %d %s; topic %+v", rec.Code, rec.Body, row)
+	}
+	if retired, _, _ := topicByID(ctx, db, "tag_hiring"); retired.Status != topicStatusRetired {
+		t.Fatalf("the retired topic is %s", retired.Status)
+	}
+}
+
 func TestRetiringAHiddenMemberHidesTheProposalUntilRecomputed(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	db := topics.store.db
