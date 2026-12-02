@@ -270,7 +270,9 @@ func (t *topicsService) fitGates(ctx context.Context, versions topicVersions) er
 			return err
 		}
 		if changed {
-			t.logf("topic %s: gate %.2f/%.2f from %d verdicts (held out %.2f, global %.2f)", topic.TagID, gate.Threshold, gate.Margin, len(samples), gate.HeldOutAccuracy, gate.GlobalAccuracy)
+			// No verdict count or accuracy: the log reaches administrators,
+			// who see no verdicts.
+			t.logf("topic %s: gate now %.2f/%.2f", topic.TagID, gate.Threshold, gate.Margin)
 		}
 	}
 	for id := range gates {

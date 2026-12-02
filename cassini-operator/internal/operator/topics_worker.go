@@ -705,18 +705,15 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		return
 	}
 	s.markRoomDirty(base, row.OpusName)
-	suggested := 0
-	for _, sc := range scores {
-		if sc.Decision.qualifies() {
-			suggested++
-		}
-	}
 	if run.unchanged {
 		s.statsMu.Lock()
 		s.stats.Rescored++
 		s.statsMu.Unlock()
 	}
-	s.logf("%s done passages=%d topics=%d qualifying=%d unchanged=%t in %s", row.OpusName, len(set.Passages), len(scores), suggested, run.unchanged, time.Since(started).Round(time.Millisecond))
+	// The log reaches administrators through support bundles, and an
+	// administrator gets no extra view of meetings: it says that a meeting
+	// was read, never what it was suggested.
+	s.logf("%s done passages=%d unchanged=%t in %s", row.OpusName, len(set.Passages), run.unchanged, time.Since(started).Round(time.Millisecond))
 }
 
 func setTokens(set topicPassageSet) int {
