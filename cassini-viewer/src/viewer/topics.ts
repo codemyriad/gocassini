@@ -440,7 +440,8 @@ export interface TopicProposal {
 }
 
 export type ProposalAction =
-  | { action: "approve"; label: string; definition: string; color?: TagColorId; confirmTerms?: boolean }
+  // separate: a new topic beside a retired one of the same name.
+  | { action: "approve"; label: string; definition: string; color?: TagColorId; confirmTerms?: boolean; separate?: boolean }
   | { action: "link"; tagId: string }
   | { action: "dismiss" }
   | { action: "restore" };

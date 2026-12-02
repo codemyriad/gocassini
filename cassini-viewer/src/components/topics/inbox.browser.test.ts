@@ -203,7 +203,7 @@ describe("Proposed topics", () => {
 
   it.each([
     { error: new AnnotationError(409, "label-taken", "tag_x"), says: "“Parking” is already a topic. Choose another name." },
-    { error: new AnnotationError(409, "topic-retired", "tag_x"), says: "Restore it in the Topics tab, or choose another name." },
+    { error: new AnnotationError(409, "topic-retired", "tag_x"), says: "Restore it in the Topics tab, choose another name, or create a separate topic with this name." },
     { error: new AnnotationError(429, "rate-limited"), says: "Try again later." },
     { error: new AnnotationError(409, "library-full"), says: "Retire one first." },
     { error: new AnnotationError(409, "disabled"), says: "switched off on this server" },
@@ -276,12 +276,46 @@ describe("Proposed topics", () => {
     expect(options).toEqual(expect.arrayContaining(["Facilities", "Finance"]));
   });
 
-  it("offers no room whose proposals are all linked", async () => {
+  it("lists linked proposed topics folded, with the topic they went to, and restores one", async () => {
     proposals = [proposal({}), proposal({ id: "tp4", roomId: "r2", room: "Finance", draftName: "budget" }), proposal({ id: "tp5", roomId: "r3", room: "Legal", draftName: "contracts", state: "linked", linked: { tagId: "tag_fac", label: "Facilities" } })];
     show();
     await expect.element(page.getByText("budget").first()).toBeVisible();
+    // A room whose proposals are all linked is offered too: its linked ones are listed.
     const options = [...host.querySelectorAll<HTMLOptionElement>('select[aria-label="Room"] option')].map((o) => o.textContent?.trim());
-    expect(options).toEqual(["All rooms", "Facilities", "Finance"]);
+    expect(options).toEqual(["All rooms", "Facilities", "Finance", "Legal"]);
+    // Not among the open cards.
+    expect(page.getByRole("group", { name: "Proposed topic: contracts" }).query()).toBeNull();
+    await page.getByText("Linked (1)").click();
+    await expect.element(page.getByText("linked to “Facilities”")).toBeVisible();
+    await page.getByRole("button", { name: "Restore contracts" }).click();
+    await vi.waitFor(() => expect(actions.at(-1)).toMatchObject({ id: "tp5", action: { action: "restore" } }));
+    await expect.element(page.getByRole("status")).toHaveTextContent("Restored: “contracts” is a proposed topic again.");
+  });
+
+  it("creates a separate topic beside a retired one that has the name", async () => {
+    const provider = show();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Parking");
+    await page.getByRole("textbox", { name: "Definition" }).fill("Where staff leave their cars.");
+    provider.decideTopicProposal.mockRejectedValueOnce(new AnnotationError(409, "topic-retired", "tag_old"));
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("“Parking” was a topic that has been retired.");
+    await page.getByRole("button", { name: "Create a separate topic" }).click();
+    await vi.waitFor(() => expect(actions.at(-1)?.action).toMatchObject({ action: "approve", label: "Parking", separate: true }));
+    // The first try did not ask for one.
+    expect(actions.filter((a) => a.action.separate)).toHaveLength(1);
+  });
+
+  it("offers a separate topic only while the name is the retired topic's", async () => {
+    const provider = show();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Parking");
+    await page.getByRole("textbox", { name: "Definition" }).fill("Where staff leave their cars.");
+    provider.decideTopicProposal.mockRejectedValueOnce(new AnnotationError(409, "topic-retired", "tag_old"));
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await expect.element(page.getByRole("button", { name: "Create a separate topic" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Car parking");
+    expect(page.getByRole("button", { name: "Create a separate topic" }).query()).toBeNull();
   });
 
   it("says when the list could not be loaded", async () => {

@@ -32,7 +32,9 @@
   let busy = false;
   let notice = "";
   // terms: the reused words the server named when it asked for confirmation.
-  let creating: { id: string; label: string; definition: string; confirm: boolean; error: string; terms?: string[] } | null = null;
+  // retired: the typed name is a retired topic's, so a separate topic beside
+  // it can be asked for.
+  let creating: { id: string; label: string; definition: string; confirm: boolean; error: string; terms?: string[]; retired?: boolean } | null = null;
   let linking: { id: string; tagId: string } | null = null;
   // After a link: the linked topic's definition, open for sharpening.
   // conflict: the save was refused because the topic changed meanwhile.
@@ -89,6 +91,7 @@
   $: plain = open.filter((p) => !p.flags.routine && !p.flags.edges);
   $: flagged = open.filter((p) => p.flags.routine || p.flags.edges);
   $: dismissed = proposals.filter((p) => p.state === "dismissed");
+  $: linked = proposals.filter((p) => p.state === "linked");
 
   async function load(selected: string) {
     if (!provider.loadTopicProposals) return;
@@ -98,9 +101,9 @@
       if (seq !== loadSeq) return;
       proposals = answer.proposals ?? [];
       failed = false;
-      // Rooms with a proposal this list shows: linked ones are listed by the
-      // server but not here.
-      if (!selected) roomOptions = [...new Map(proposals.filter((p) => p.state === "open" || p.state === "dismissed").map((p) => [p.roomId, p.room || "Unnamed room"])).entries()];
+      // Every room with a proposal this list shows, linked ones included:
+      // they are listed to be restored.
+      if (!selected) roomOptions = [...new Map(proposals.map((p) => [p.roomId, p.room || "Unnamed room"])).entries()];
     } catch {
       if (seq !== loadSeq) return;
       failed = true;
@@ -132,8 +135,8 @@
       } else if (editing) {
         const name = editing.label.trim();
         // The form stays, so that what was typed is not lost.
-        creating = { ...editing, error: decided ? "Someone else already decided about this proposed topic. To keep what you typed, copy it and use New topic in the Topics tab."
-          : code === "topic-retired" ? `“${name}” was a topic that has been retired. Restore it in the Topics tab, or choose another name.`
+        creating = { ...editing, retired: code === "topic-retired", error: decided ? "Someone else already decided about this proposed topic. To keep what you typed, copy it and use New topic in the Topics tab."
+          : code === "topic-retired" ? `“${name}” was a topic that has been retired. Restore it in the Topics tab, choose another name, or create a separate topic with this name.`
           : topicRefusal(refusal, name, "The topic could not be created. Try again.") };
       } else {
         // On the card that was acted on, whatever else is open.
@@ -154,9 +157,10 @@
     }
   }
 
-  async function create(proposal: TopicProposal) {
+  // separate: beside the retired topic that has the name, as a new one.
+  async function create(proposal: TopicProposal, separate = false) {
     if (!creating) return;
-    const ok = await act(proposal, { requestId: newRequestId(), action: "approve", label: creating.label.trim(), definition: creating.definition.trim(), confirmTerms: creating.confirm }, `“${creating.label.trim()}” is a topic now. Its suggestions will need review like any other.`);
+    const ok = await act(proposal, { requestId: newRequestId(), action: "approve", label: creating.label.trim(), definition: creating.definition.trim(), confirmTerms: creating.confirm, ...(separate ? { separate } : {}) }, `“${creating.label.trim()}” is a topic now. Its suggestions will need review like any other.`);
     if (ok) creating = null;
   }
 
@@ -254,7 +258,7 @@
           {@const draft = creating}
           <div class="grid gap-1.5 rounded-box bg-base-200 p-2">
             <p class="text-xs text-base-content/70">Proposed as: <strong>{proposal.draftName}</strong>{#if proposal.hints.length} · words from meetings in {proposal.room}: {proposal.hints.join(", ")}{/if}</p>
-            <input class="input input-sm w-full" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "" })} />
+            <input class="input input-sm w-full" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "", retired: false })} />
             <textarea class="textarea textarea-sm w-full" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
               on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
             {#if definitionRoom(draft.definition).left < 0}
@@ -269,6 +273,9 @@
             {#if draft.error}<p class="text-xs text-error" role="alert">{draft.error}</p>{/if}
             <div class="flex justify-end gap-2">
               <button type="button" class="btn btn-ghost btn-xs" on:click={() => (creating = null)}>Cancel</button>
+              {#if draft.retired}
+                <button type="button" class="btn btn-xs" disabled={busy} on:click={() => create(proposal, true)}>Create a separate topic</button>
+              {/if}
               <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !draft.label.trim() || !draft.definition.trim() || definitionRoom(draft.definition).left < 0}
                 on:click={() => create(proposal)}>{draft.confirm ? "Create topic anyway" : "Create topic"}</button>
             </div>
@@ -309,7 +316,25 @@
         {#each dismissed as proposal (proposal.id)}
           <li class="flex items-center gap-2">
             <span>{proposal.draftName}</span><span class="text-base-content/60">{proposal.room}</span>
-            <button type="button" class="link" disabled={busy} on:click={() => act(proposal, { requestId: newRequestId(), action: "restore" }, "Restored.")}>Restore</button>
+            <button type="button" class="link" disabled={busy} aria-label={`Restore ${proposal.draftName}`} on:click={() => act(proposal, { requestId: newRequestId(), action: "restore" }, "Restored.")}>Restore</button>
+          </li>
+        {/each}
+      </ul>
+    </details>
+  {/if}
+
+  {#if linked.length}
+    <!-- Restore takes back the link: the proposed topic is open again, and the
+         topic it was linked to keeps its definition. -->
+    <details class="text-xs">
+      <summary class="cursor-pointer text-base-content/70">Linked ({linked.length})</summary>
+      <ul class="mt-1 grid gap-1">
+        {#each linked as proposal (proposal.id)}
+          <li class="flex flex-wrap items-center gap-x-2">
+            <span>{proposal.draftName}</span><span class="text-base-content/60">{proposal.room}</span>
+            {#if proposal.linked}<span class="text-base-content/60">linked to “{proposal.linked.label}”</span>{/if}
+            <button type="button" class="link" disabled={busy} aria-label={`Restore ${proposal.draftName}`}
+              on:click={() => act(proposal, { requestId: newRequestId(), action: "restore" }, `Restored: “${proposal.draftName}” is a proposed topic again.`)}>Restore</button>
           </li>
         {/each}
       </ul>
