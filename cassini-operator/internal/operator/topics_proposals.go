@@ -450,7 +450,10 @@ func proposalDecided(state string) bool {
 // continues the stored proposal it shares most members with. Failing that it
 // is part of a decided proposal whose members it shares: a decided theme
 // split in two, and the other half continues the proposal. Failing that it
-// continues a stored proposal by centroid (same vector space only). match[g]
+// continues the stored proposal with the nearest centroid, at cosine 0.90 or
+// more (same vector space only). Every group is matched by members before
+// any is matched by centroid, so a centroid never takes a proposal from the
+// group that holds its members. match[g]
 // is the index of the stored proposal group g continues, partOf[g] that of
 // the decided proposal it is part of; -1 for none.
 func matchProposals(groups []proposalGroup, stored []storedProposal, v topicVersions) (match, partOf []int) {
@@ -491,13 +494,15 @@ func matchProposals(groups []proposalGroup, stored []storedProposal, v topicVers
 		if partOf[g] >= 0 {
 			continue
 		}
-		best := -1
+		// The nearest centroid, not the first near enough: stored proposals
+		// come in the order of their random ids.
+		best, bestCos := -1, proposalMatchCentroid
 		for s := range stored {
 			if used[s] || !sameSpace(s) || len(stored[s].Centroid) != len(groups[g].Centroid) {
 				continue
 			}
-			if best < 0 && topicCosine(groups[g].Centroid, stored[s].Centroid) >= proposalMatchCentroid {
-				best = s
+			if cos := topicCosine(groups[g].Centroid, stored[s].Centroid); cos > bestCos || (cos == bestCos && best < 0) {
+				best, bestCos = s, cos
 			}
 		}
 		if best >= 0 {

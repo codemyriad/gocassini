@@ -74,6 +74,35 @@ func TestProposalIdentityAcrossPassesAndModels(t *testing.T) {
 	}
 }
 
+// A group whose members all moved on is matched by centroid: to the nearest
+// stored proposal, whatever the order of their ids, and never to one whose
+// members another group holds.
+func TestCentroidMatchingTakesTheNearestProposalAfterMemberMatches(t *testing.T) {
+	v := topicVersions{ModelRevision: "m@1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
+	space := func(p storedProposal) storedProposal {
+		p.ModelRevision, p.Recipe, p.Chunker = v.ModelRevision, v.RecipeVersion, v.ChunkerVersion
+		return p
+	}
+	group := proposalGroup{Members: []proposalCandidate{candidateAt("a.opus", 1, 0, uvec(1, 0)), candidateAt("b.opus", 2, 0, uvec(1, 0)), candidateAt("c.opus", 3, 0, uvec(1, 0))}, Centroid: uvec(1, 0)}
+	stored := []storedProposal{
+		space(storedProposal{ID: "tp_aaa", State: proposalDismissed, Centroid: uvec(1, 0.45), Members: []proposalCandidate{candidateAt("x.opus", 1, 0, nil)}}),
+		space(storedProposal{ID: "tp_bbb", State: proposalOpen, Centroid: uvec(1, 0.01), Members: []proposalCandidate{candidateAt("y.opus", 1, 0, nil)}}),
+	}
+	if cos := topicCosine(group.Centroid, stored[0].Centroid); cos < proposalMatchCentroid {
+		t.Fatalf("the fixture needs both proposals near enough: %.3f", cos)
+	}
+	if got, _ := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
+		t.Fatalf("matched %s, not the nearer tp_bbb", stored[got[0]].ID)
+	}
+	// A larger group near tp_bbb comes first, but a later group holds
+	// tp_bbb's members: the proposal is its own.
+	larger := proposalGroup{Members: append([]proposalCandidate{candidateAt("d.opus", 4, 0, uvec(1, 0))}, group.Members...), Centroid: uvec(1, 0)}
+	owner := proposalGroup{Members: []proposalCandidate{candidateAt("y.opus", 1, 0, uvec(1, 0.3))}, Centroid: uvec(1, 0.3)}
+	if got, _ := matchProposals([]proposalGroup{larger, owner}, stored, v); got[0] != 0 || got[1] != 1 {
+		t.Fatalf("matches %v: the group with tp_bbb's members continues it, the other takes what is left", got)
+	}
+}
+
 // seedRoomMeeting makes a checked meeting in a room with uncovered passages,
 // its catalog entry and its searchable text.
 func seedRoomMeeting(t *testing.T, s *topicsService, name, room string, day int, fileID int64, v topicVersions, vector []float32, text string, speakerNames ...string) {
