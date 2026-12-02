@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { WebhookDelivery, WebhookSettings } from "./operator/types";
 import { deliveryStatus, draftFrom, webhookUpdate } from "./operator/webhook";
 
-const quiet = (): WebhookDelivery => ({ last_delivered_at: "", delivered: 0, waiting: 0, failed: 0, last_error: "", last_error_at: "" });
+const quiet = (): WebhookDelivery => ({ last_delivered_at: "", delivered: 0, waiting: 0, failed: 0, last_error: "", last_error_at: "", last_failed_at: "" });
 
 const saved = (): WebhookSettings => ({
   url: "https://flows.example.org/hook",
@@ -52,7 +52,9 @@ describe("deliveryStatus", () => {
     ["delivered since the error", { ...failing, last_delivered_at: "2026-11-17T10:00:00.000000000Z" }, "delivering"],
     ["untimed error after a delivery", { ...failing, last_error_at: "" }, "delivering"],
     ["nanoseconds apart, error newer", { ...failing, last_delivered_at: "2026-11-17T09:12:00.000000001Z", last_error_at: "2026-11-17T09:12:00.000000002Z" }, "failing"],
-    ["given up only", { ...quiet(), failed: 2, last_error: "HTTP 500; gave up", last_error_at: "2026-11-17T09:12:00Z" }, "delivering"],
+    ["given up only", { ...quiet(), failed: 2, last_failed_at: "2026-11-17T09:12:00Z" }, "failing"],
+    ["given up since the last delivery", { ...quiet(), delivered: 3, failed: 2, last_delivered_at: "2026-11-17T09:00:00Z", last_failed_at: "2026-11-17T09:12:00Z" }, "failing"],
+    ["delivered since the give-up", { ...quiet(), delivered: 3, failed: 2, last_delivered_at: "2026-11-17T10:00:00Z", last_failed_at: "2026-11-17T09:12:00Z" }, "delivering"],
   ])("%s", (_, delivery, want) => {
     expect(deliveryStatus(delivery)).toBe(want);
   });

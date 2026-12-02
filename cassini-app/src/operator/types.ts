@@ -325,6 +325,8 @@ export interface LLMSettingsUpdate {
 // secret is write-only: the server only ever says whether one is set.
 export interface WebhookDelivery {
   last_delivered_at: string;
+  // When an event was last given up on.
+  last_failed_at: string;
   // Counts over the outbox, which keeps rows for 7 days.
   delivered: number;
   waiting: number;

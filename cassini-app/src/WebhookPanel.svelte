@@ -456,18 +456,20 @@
           {:else}
             {@render badge("badge-ghost", t.status_idle())}
           {/if}
-          <span class="set-row-sub m-0">
-            {delivery.last_delivered_at ? t.last_delivered({ when: formatAge(delivery.last_delivered_at) }) : t.never_delivered()}
-          </span>
+          {#if status !== "idle"}
+            <span class="set-row-sub m-0">
+              {delivery.last_delivered_at ? t.last_delivered({ when: formatAge(delivery.last_delivered_at) }) : t.never_delivered()}
+            </span>
+          {/if}
         </div>
         <div class="wh-facts">
           <div class="wh-fact">
             <div class="wh-help">{t.fact_delivered()}</div>
             <div class="wh-v">{formatCount(delivery.delivered)} <small>{t.last_7_days()}</small></div>
           </div>
-          <div class="wh-fact" class:wh-bad={status === "failing"}>
+          <div class="wh-fact" class:wh-bad={status === "failing" && delivery.waiting > 0}>
             <div class="wh-help">{t.fact_waiting()}</div>
-            <div class="wh-v">{formatCount(delivery.waiting)} {#if status === "failing"}<small>{t.retrying()}</small>{/if}</div>
+            <div class="wh-v">{formatCount(delivery.waiting)} {#if status === "failing" && delivery.waiting > 0}<small>{t.retrying()}</small>{/if}</div>
           </div>
           <div class="wh-fact" class:wh-bad={delivery.failed > 0}>
             <div class="wh-help">{t.fact_failed()}</div>

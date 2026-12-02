@@ -596,6 +596,7 @@ export function normalizeWebhookSettings(raw: unknown): WebhookSettings {
   const delivery = (value.delivery != null && typeof value.delivery === "object" ? value.delivery : {}) as Record<string, unknown>;
   const normalizedDelivery: WebhookDelivery = {
     last_delivered_at: asString(delivery.last_delivered_at),
+    last_failed_at: asString(delivery.last_failed_at),
     delivered: asNonNegativeNumber(delivery.delivered),
     waiting: asNonNegativeNumber(delivery.waiting),
     failed: asNonNegativeNumber(delivery.failed),

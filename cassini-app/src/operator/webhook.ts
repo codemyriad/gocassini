@@ -8,7 +8,7 @@ export const DEFAULT_TIMEOUT_SECONDS = 10;
 export type WebhookField = "url" | "timeout" | "secret" | "events";
 
 // Suffixes of the app.settings.webhook.error_* keys.
-export type WebhookFieldError = "url" | "timeout" | "secret" | "secret_new_url" | "secret_short" | "events" | "event_unknown";
+export type WebhookFieldError = "url" | "address_not_allowed" | "timeout" | "secret" | "secret_new_url" | "secret_short" | "events" | "event_unknown";
 
 export type WebhookErrors = Partial<Record<WebhookField, WebhookFieldError>>;
 
@@ -59,6 +59,8 @@ export function fieldForErrorCode(code: string): { field: WebhookField; error: W
   switch (code) {
     case "webhook_url_invalid":
       return { field: "url", error: "url" };
+    case "webhook_address_not_allowed":
+      return { field: "url", error: "address_not_allowed" };
     case "webhook_secret_required":
       return { field: "secret", error: "secret" };
     case "webhook_secret_required_for_new_url":
@@ -88,10 +90,13 @@ export function testRefusal(status: number, code: unknown): "not_configured" | "
 export type DeliveryStatus = "idle" | "delivering" | "failing";
 
 // failing: events wait on an error newer than the last delivery (or nothing
-// was ever delivered); given-up events alone do not count. idle: nothing in
-// the last 7 days. delivering: everything else.
+// was ever delivered), or an event was given up on since the last delivery.
+// idle: nothing in the last 7 days. delivering: everything else.
 export function deliveryStatus(delivery: WebhookDelivery): DeliveryStatus {
   if (delivery.waiting > 0 && delivery.last_error !== "" && errorAfterDelivery(delivery)) {
+    return "failing";
+  }
+  if (delivery.last_failed_at !== "" && delivery.last_failed_at > delivery.last_delivered_at) {
     return "failing";
   }
   if (delivery.delivered === 0 && delivery.waiting === 0 && delivery.failed === 0 && delivery.last_error === "") {

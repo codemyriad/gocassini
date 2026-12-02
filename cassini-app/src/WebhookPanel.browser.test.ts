@@ -17,7 +17,7 @@ const CATALOG = [
 // Long enough for the operator, which refuses a secret under 32 characters.
 const SECRET = "s3cret-0123456789abcdef0123456789";
 
-const delivery = () => ({ last_delivered_at: "", delivered: 0, waiting: 0, failed: 0, last_error: "", last_error_at: "" });
+const delivery = () => ({ last_delivered_at: "", delivered: 0, waiting: 0, failed: 0, last_error: "", last_error_at: "", last_failed_at: "" });
 const off = () => ({ url: "", secret_set: false, events: [] as string[], timeout_seconds: 10, catalog: CATALOG, delivery: delivery(), error: "" });
 const working = () => ({
   ...off(),
@@ -106,8 +106,8 @@ describe("webhook panel in the browser", () => {
     expect(document.body.textContent).not.toContain(SECRET);
     await expect.element(page.getByText("Set", { exact: true })).toBeVisible();
     // A new receiver's delivery block is there, at zero.
-    await expect.element(page.getByText("Nothing sent yet")).toBeVisible();
-    await expect.element(page.getByText("No meeting event delivered yet")).toBeVisible();
+    await expect.element(page.getByText("No meeting events yet")).toBeVisible();
+    expect(document.body.textContent).not.toContain("No meeting event delivered yet");
   });
 
   it("says events come from every meeting, and that summary.completed sends the full text", async () => {
@@ -138,6 +138,7 @@ describe("webhook panel in the browser", () => {
     await page.getByRole("button", { name: "Select all" }).click();
     const cases: [string, string][] = [
       ["webhook_url_invalid", "Enter a full address starting with https:// or http://."],
+      ["webhook_address_not_allowed", "This address is link-local or a cloud metadata service"],
       ["webhook_secret_required", "A receiver needs a signing secret."],
       ["webhook_secret_required_for_new_url", "A new address needs its own secret. Generate one, or paste"],
       ["webhook_secret_too_short", "Use at least 32 characters."],
@@ -281,6 +282,7 @@ describe("webhook panel in the browser", () => {
       ...working(),
       delivery: {
         last_delivered_at: "2026-11-16T16:42:00Z",
+        last_failed_at: "",
         delivered: 21,
         waiting: 5,
         failed: 2,
@@ -306,14 +308,14 @@ describe("webhook panel in the browser", () => {
     expect(document.body.textContent).not.toContain("Latest error, ");
   });
 
-  it("is not failing for given-up events alone, but shows them in red", async () => {
+  it("is failing once an event was given up on since the last delivery", async () => {
     current = {
       ...working(),
-      delivery: { ...working().delivery, failed: 2, last_error: "receiver returned HTTP 500", last_error_at: new Date().toISOString() },
+      delivery: { ...working().delivery, failed: 2, last_failed_at: new Date().toISOString() },
     };
     mountPanel();
-    await expect.element(page.getByText("Delivering")).toBeVisible();
-    expect(document.body.textContent).not.toContain("Receiver is not accepting messages");
+    await expect.element(page.getByText("Receiver is not accepting messages")).toBeVisible();
+    expect(document.body.textContent).not.toContain("retrying");
     expect(host.querySelector(".wh-fact.wh-bad")?.textContent).toContain("Gave up after 24 hours");
   });
 

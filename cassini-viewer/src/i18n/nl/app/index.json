@@ -1397,6 +1397,7 @@
       "events_help": "",
       "address_change_drops_waiting": "",
       "error_url": "",
+      "error_address_not_allowed": "",
       "error_timeout": "",
       "error_secret": "",
       "error_secret_new_url": "",

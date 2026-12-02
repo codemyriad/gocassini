@@ -54,6 +54,7 @@ Any invalid value is a `400` with `error` (an English sentence) and
 | `error_code` | When |
 |---|---|
 | `webhook_url_invalid` | `url` is not an absolute `http` or `https` URL. |
+| `webhook_address_not_allowed` | `url`'s host is a literal link-local or cloud-metadata address (see [Security and privacy](#security-and-privacy)). A name is checked only when connecting. |
 | `webhook_secret_required` | `url` is set and there is no secret. |
 | `webhook_secret_required_for_new_url` | `url` changes a saved address to another one and the body has no `secret`. |
 | `webhook_secret_too_short` | `secret` is shorter than 32 characters. |
@@ -78,6 +79,7 @@ PUT operator/settings/webhook
               "recording.failed", "summary.completed", "summary.failed"],
   "delivery": {
     "last_delivered_at": "2026-11-17T09:08:11.000000000Z",
+    "last_failed_at": "",
     "delivered": 38,
     "waiting": 0,
     "failed": 0,
@@ -100,6 +102,7 @@ zeros when no receiver is set:
 | `waiting` | Events not yet accepted and still being retried, of the types `events` lists now. |
 | `failed` | Events given up on after 24 hours. |
 | `last_delivered_at` | When the newest delivery was accepted; empty if none. |
+| `last_failed_at` | When an event was last given up on; empty if none. |
 | `last_error` | The newest error on an event that is still `waiting`; empty if none. An event given up on counts in `failed`, but its error is not reported here. |
 | `last_error_at` | When the attempt that failed with that error was made. Empty for an error recorded by an earlier release. |
 
@@ -337,7 +340,8 @@ the first meeting.
   `168.63.129.16` (Azure WireServer). The check is made on the address
   actually dialled, after the name is resolved, so a name that points there is
   refused too, and an IPv4-mapped or NAT64 (`64:ff9b::/96`) address is checked
-  as the IPv4 address in it.
+  as the IPv4 address in it. A `url` that is such an address is refused on
+  save as well.
   Private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) and
   loopback are allowed. When an HTTP proxy is configured through the
   environment (`HTTP_PROXY`, `HTTPS_PROXY`), Cassini connects to the proxy,
