@@ -19,6 +19,9 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // The topics worker (docs/proposals/automatic-tagging, "Per-meeting
@@ -141,17 +144,38 @@ type topicsWorkerStats struct {
 	Paused           string  `json:"paused,omitempty"`
 }
 
-// newTopicsService opens the vectors sidecar; nil when topic suggestions
-// cannot run here (no durable annotations store).
+// newTopicsService is openTopicsService for a caller that only needs to know
+// whether topic suggestions can run.
 func newTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) *topicsService {
+	s, err := openTopicsService(rt, exapp, logger)
+	if err != nil && logger != nil {
+		logger.Printf("topic vectors unavailable (%v); topic suggestions are off", err)
+	}
+	return s
+}
+
+// openTopicsService opens the vectors sidecar. It returns nil and no error
+// where topic suggestions cannot run at all (no durable annotations store),
+// and the error when the vectors file could not be opened.
+func openTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) (*topicsService, error) {
 	store := rt.annotationReads()
 	if store == nil || strings.TrimSpace(rt.cfg.CassiniBin) == "" {
-		return nil
+		return nil, nil
 	}
-	vectors, err := openTopicsVectorStore(topicsVectorsPath(rt.cfg.DBPath), logger)
+	path := topicsVectorsPath(rt.cfg.DBPath)
+	vectors, err := openTopicsVectorStore(path, logger)
+	if err != nil && sqliteFileUnreadable(err) {
+		// The vectors can all be made again from the recordings, so a damaged
+		// file is replaced. Its new generation queues every checked meeting.
+		if logger != nil {
+			logger.Printf("topic vectors at %s cannot be read (%v); starting a new file, and every checked meeting is read again", path, err)
+		}
+		if err = removeSidecarFiles(path); err == nil {
+			vectors, err = openTopicsVectorStore(path, logger)
+		}
+	}
 	if err != nil {
-		logger.Printf("topic vectors unavailable (%v); topic suggestions are off", err)
-		return nil
+		return nil, err
 	}
 	vectors.lifecycle = rt.store
 	s := &topicsService{rt: rt, exapp: exapp, store: newTopicsStore(store), vectors: vectors, logger: logger, previewSlot: make(chan struct{}, 1), wake: make(chan struct{}, 1)}
@@ -175,7 +199,23 @@ func newTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) *topic
 		limits := resourceLimitsFromEnv()
 		return limits.waitForMemory(ctx, topicsEmbedMemMB+limits.cpuMemHeadroomMB, rt.logger.Printf)
 	}
-	return s
+	return s, nil
+}
+
+// sqliteFileUnreadable says whether err is SQLite refusing the file's own
+// content (not a database, or a damaged one), as opposed to a file it could
+// not reach or a database that is busy.
+func sqliteFileUnreadable(err error) bool {
+	var sqliteErr *sqlite.Error
+	if !errors.As(err, &sqliteErr) {
+		return false
+	}
+	// The low byte is the primary result code.
+	switch sqliteErr.Code() & 0xff {
+	case sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT:
+		return true
+	}
+	return false
 }
 
 func (s *topicsService) logf(format string, args ...any) {

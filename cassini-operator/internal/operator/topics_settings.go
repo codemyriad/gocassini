@@ -181,7 +181,7 @@ func (rt *Runtime) putTopicSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s := rt.topics
 	if s == nil {
-		writeJSONError(w, http.StatusConflict, "Topic suggestions need Cassini running as a Nextcloud app with its annotations store.")
+		writeJSONError(w, http.StatusConflict, rt.topicsUnavailableMessage())
 		return
 	}
 	// Serialise with every other settings writer.
@@ -232,6 +232,14 @@ func (rt *Runtime) putTopicSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s.tryNow()
 	writeJSON(w, http.StatusOK, rt.topicsStatus(r.Context()))
+}
+
+// topicsUnavailableMessage says why topic suggestions cannot run here at all.
+func (rt *Runtime) topicsUnavailableMessage() string {
+	if rt.topicsOpenErr != nil {
+		return "Topic suggestions cannot run: the topic vectors file could not be opened. The operator log has the reason."
+	}
+	return "Topic suggestions need Cassini running as a Nextcloud app with its annotations store."
 }
 
 // pausedWithSettings is paused for settings not saved yet.

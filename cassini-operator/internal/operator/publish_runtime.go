@@ -210,8 +210,8 @@ func (rt *Runtime) runPublishJob(task publishTask) {
 		rt.logger.Printf("published archive promotion pending id=%s: %v", task.JobID, err)
 		return
 	}
-	if rt.topics != nil {
-		rt.topics.wakeUp()
+	if topics := rt.startedTopics(); topics != nil {
+		topics.wakeUp()
 	}
 	rt.pruneArtifactsForJob(task.JobID)
 }
@@ -307,12 +307,13 @@ func (rt *Runtime) extractSiteFailureDetail(sitePath string, fallback error) str
 // they are on. The digest and attempt name the delivered build, so the worker
 // reads its transcript even if promotion fails below.
 func (rt *Runtime) queuePublishedTopics(task publishTask, attemptSiteDir string) {
-	if rt.topics == nil || !rt.topicSuggestionsOn(context.Background()) {
+	topics := rt.startedTopics()
+	if topics == nil || !rt.topicSuggestionsOn(context.Background()) {
 		return
 	}
 	name, err := deliveredOpusName(attemptSiteDir, task.JobID)
 	if err == nil {
-		err = rt.topics.store.enqueuePublished(context.Background(), name, task.JobID, task.OpusSHA256, task.AttemptNumber)
+		err = topics.store.enqueuePublished(context.Background(), name, task.JobID, task.OpusSHA256, task.AttemptNumber)
 	}
 	if err != nil {
 		rt.logger.Printf("topic suggestions queue failed id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, err)

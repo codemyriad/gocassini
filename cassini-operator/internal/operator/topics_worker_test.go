@@ -154,9 +154,9 @@ func unlockTopicsPreview(t *testing.T, s *topicsService) {
 	}
 }
 
-// newTopicsTestService is a runtime with topic suggestions unlocked and on,
-// the fake CLI and a model that is ready.
-func newTopicsTestService(t *testing.T) (*topicsService, fakeTopicsCLI) {
+// newTopicsTestRuntime is a runtime with topic suggestions switched on, the
+// fake CLI and a model that is ready. It has no topics service yet.
+func newTopicsTestRuntime(t *testing.T) (*Runtime, fakeTopicsCLI) {
 	t.Helper()
 	rt, cleanup := newTestRuntime(t)
 	t.Cleanup(cleanup)
@@ -174,6 +174,14 @@ func newTopicsTestService(t *testing.T) (*topicsService, fakeTopicsCLI) {
 	settings := rt.currentSettings()
 	settings.TopicSuggestions.Enabled = true
 	rt.setSettings(settings)
+	return rt, cli
+}
+
+// newTopicsTestService is newTopicsTestRuntime with the preview unlocked and
+// a service whose worker does not run: the test calls runOnce.
+func newTopicsTestService(t *testing.T) (*topicsService, fakeTopicsCLI) {
+	t.Helper()
+	rt, cli := newTopicsTestRuntime(t)
 	s := newTopicsService(rt, ExAppConfig{}, log.New(ioDiscard{}, "", 0))
 	if s == nil {
 		t.Fatal("topics service did not open")

@@ -131,8 +131,14 @@ type Runtime struct {
 	// searchStore is the disposable full-text index (D-623). Nil when it could
 	// not be opened: search degrades, the pipeline does not.
 	searchStore *searchStore
-	// topics runs topic suggestions; nil where they cannot run.
-	topics          *topicsService
+	// topics runs topic suggestions; nil where they cannot run. startTopics
+	// writes it once, before the operator serves requests. The workers
+	// NewRuntime starts run earlier and read it through startedTopics.
+	topics   *topicsService
+	topicsMu sync.Mutex
+	// topicsOpenErr is why topics is nil although topic suggestions could run
+	// here: the vectors file did not open.
+	topicsOpenErr   error
 	searchRepair    searchRepairState
 	archiveCoverage archiveCoverageState
 	// meetingMetadata is a disposable description index. Visibility always
@@ -561,6 +567,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	siteEphemeral := warnIfEphemeral(logger, cfg.SiteRoot)
 	runtime.dataOnEphemeralStorage = dataEphemeral || (siteEphemeral && sink.Name() == publishSinkLocal)
 
+	runtime.startTopics(exappCfg, logger)
 	server := &http.Server{
 		Handler:           newHTTPHandler(logger, runtime, exappCfg),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -1127,6 +1134,40 @@ func (rt *Runtime) searchDeps() searchDeps {
 	}
 }
 
+// startTopics opens topic suggestions and starts their worker. Run calls it
+// once the ExApp configuration is complete and before it builds the handler:
+// the handler starts retirement recovery, which forgets a retired meeting's
+// vectors through this service, and a request may use the worker's
+// directories.
+func (rt *Runtime) startTopics(exappCfg ExAppConfig, logger *log.Logger) {
+	if rt.annotationReads() == nil || rt.ctx == nil {
+		return
+	}
+	rt.topicsMu.Lock()
+	defer rt.topicsMu.Unlock()
+	if rt.topics != nil {
+		return
+	}
+	exappCfg.lifecycle = rt.store
+	exappCfg.meetingMetadata = rt.meetingMetadata
+	service, err := openTopicsService(rt, exappCfg, logger)
+	if err != nil {
+		logger.Printf("topic vectors unavailable (%v); topic suggestions are off", err)
+	}
+	rt.topics, rt.topicsOpenErr = service, err
+	if service != nil {
+		service.startWorker()
+	}
+}
+
+// startedTopics is rt.topics for a worker that NewRuntime started, which may
+// run while startTopics writes the field.
+func (rt *Runtime) startedTopics() *topicsService {
+	rt.topicsMu.Lock()
+	defer rt.topicsMu.Unlock()
+	return rt.topics
+}
+
 func (rt *Runtime) Shutdown() {
 	rt.cancel()
 	rt.stopEventWebhook()
@@ -1259,13 +1300,6 @@ func newHTTPHandler(logger *log.Logger, rt *Runtime, exappCfg ExAppConfig) http.
 		root.HandleFunc("/rooms/", exappCfg.roomNameHandler)
 	}
 	annotations := newAnnotationService(rt, exappCfg, logger)
-	// Before retirement recovery, which forgets a retired meeting's vectors.
-	if rt.annotationReads() != nil && rt.topics == nil && rt.ctx != nil {
-		rt.topics = newTopicsService(rt, exappCfg, logger)
-		if rt.topics != nil {
-			rt.topics.startWorker()
-		}
-	}
 	rt.remoteRetentionMu.Lock()
 	rt.remoteRetention = annotations
 	rt.remoteRetentionMu.Unlock()
