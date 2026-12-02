@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sync"
 	"time"
 )
 
@@ -162,10 +163,16 @@ type topicMeetingRow struct {
 // topicsStore is the topic part of the durable annotations database.
 type topicsStore struct {
 	*annotationStore
-	// boot identifies this process in claims: a running row claimed by
-	// another boot is a crash leftover.
+	// boot starts every claim this process makes, so a claim in the table
+	// says which run of the operator took it.
 	boot string
 	now  func() time.Time
+	// inFlight is the claim the worker is processing now, "" between
+	// meetings: a running row with any other claim has no one working on it.
+	// claimMu also covers the statements that claim and recover, so a
+	// recovery never sees a claim before inFlight names it.
+	claimMu  sync.Mutex
+	inFlight string
 	// lifecycle holds the retirement tombstones; nil in tests of the store
 	// alone.
 	lifecycle *Store
@@ -316,6 +323,8 @@ func (s *topicsStore) claimNext(ctx context.Context, allowBackfill bool) (topicM
 	row := topicMeetingRow{Claim: s.newClaim(), State: topicStateRunning}
 	var digest, payload, key sql.NullString
 	var attempt sql.NullInt64
+	s.claimMu.Lock()
+	defer s.claimMu.Unlock()
 	err := s.db.QueryRowContext(ctx, `UPDATE topic_meeting SET state=?,claim=?,claimed_at=?,requeue=0
  WHERE opus_name=(SELECT opus_name FROM topic_meeting WHERE state=? AND retry_at<=? AND priority<=? ORDER BY priority,queued_at,opus_name LIMIT 1) AND state=?
  RETURNING opus_name,job_id,priority,delivered_digest,published_attempt,payload_sha256,embed_key,attempts`,
@@ -329,12 +338,25 @@ func (s *topicsStore) claimNext(ctx context.Context, allowBackfill bool) (topicM
 	}
 	row.DeliveredDigest, row.PublishedAttempt = digest.String, int(attempt.Int64)
 	row.PayloadSHA256, row.EmbedKey = payload.String, key.String
+	s.inFlight = row.Claim
 	return row, true, nil
+}
+
+// settle notes that the worker is done with a claim, whether or not the
+// write that ends it reached the database. Every write that ends a claim
+// calls it; a meeting that finished is no longer running, so it need not.
+func (s *topicsStore) settle(row topicMeetingRow) {
+	s.claimMu.Lock()
+	if s.inFlight == row.Claim {
+		s.inFlight = ""
+	}
+	s.claimMu.Unlock()
 }
 
 // release puts a claimed row back in the queue without using an attempt: the
 // worker yielded (a recording, low memory, the inference lock).
 func (s *topicsStore) release(ctx context.Context, row topicMeetingRow, retryAt time.Time, reason string) error {
+	defer s.settle(row)
 	_, err := s.db.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,retry_at=?,last_error=? WHERE opus_name=? AND claim=?`,
 		topicStateQueued, retryAt.Unix(), reason, row.OpusName, row.Claim)
 	return err
@@ -343,6 +365,7 @@ func (s *topicsStore) release(ctx context.Context, row topicMeetingRow, retryAt 
 // fail records a failed attempt: queued again after a backoff, blocked after
 // topicMaxAttempts. A row flagged for requeue goes back without the attempt.
 func (s *topicsStore) fail(ctx context.Context, row topicMeetingRow, cause error) (blocked bool, err error) {
+	defer s.settle(row)
 	message := cause.Error()
 	if len(message) > 500 {
 		message = message[:500]
@@ -377,6 +400,7 @@ func (s *topicsStore) fail(ctx context.Context, row topicMeetingRow, cause error
 // blockNow blocks a row at once with a reason, such as model-fault, which a
 // retry of the same input cannot fix.
 func (s *topicsStore) blockNow(ctx context.Context, row topicMeetingRow, reason, message string) error {
+	defer s.settle(row)
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		ok, requeued, err := s.finishClaim(ctx, tx, row)
 		if err != nil || !ok || requeued {
@@ -391,6 +415,7 @@ func (s *topicsStore) blockNow(ctx context.Context, row topicMeetingRow, reason,
 // dropRetired deletes a claimed row whose meeting was retired while it ran:
 // retirement already deleted the rest, and nothing else would.
 func (s *topicsStore) dropRetired(ctx context.Context, row topicMeetingRow) error {
+	defer s.settle(row)
 	_, err := s.db.ExecContext(ctx, `DELETE FROM topic_meeting WHERE opus_name=? AND claim=?`, row.OpusName, row.Claim)
 	return err
 }
@@ -399,6 +424,7 @@ func (s *topicsStore) dropRetired(ctx context.Context, row topicMeetingRow) erro
 // it counts as not checked, never as having no topics. Its suggestions are
 // withdrawn: they were made from a transcript the meeting no longer has.
 func (s *topicsStore) markUnavailable(ctx context.Context, row topicMeetingRow, reason string) error {
+	defer s.settle(row)
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		ok, requeued, err := s.finishClaim(ctx, tx, row)
 		if err != nil || !ok || requeued {
@@ -433,11 +459,14 @@ func (s *topicsStore) finishClaim(ctx context.Context, tx *sql.Tx, row topicMeet
 	return true, false, nil
 }
 
-// recoverRunning queues every running row another process claimed: the
-// operator died while it ran.
+// recoverRunning queues every running row the worker is not processing now:
+// the operator died while it ran, or the write that should have ended its
+// claim failed.
 func (s *topicsStore) recoverRunning(ctx context.Context) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,requeue=0 WHERE state=? AND (claim IS NULL OR claim NOT LIKE ?)`,
-		topicStateQueued, topicStateRunning, s.boot+"-%")
+	s.claimMu.Lock()
+	defer s.claimMu.Unlock()
+	res, err := s.db.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,requeue=0 WHERE state=? AND (claim IS NULL OR claim<>?)`,
+		topicStateQueued, topicStateRunning, s.inFlight)
 	if err != nil {
 		return 0, err
 	}

@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestAnnotationsSchema7And8UpgradeToTopicsKeepingMarksAndReceipts(t *testing.T) {
@@ -152,5 +154,55 @@ func TestTopicEnqueueKeepsBlockedRowsAndRaisesPriority(t *testing.T) {
 	store.db.QueryRow(`SELECT state FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&state)
 	if state != topicStateQueued {
 		t.Fatalf("a new delivery unblocks it: %s", state)
+	}
+}
+
+func TestTopicsARowWhoseFinishingWriteFailedIsQueuedAgain(t *testing.T) {
+	ctx := context.Background()
+	store := newTopicsStore(newTestAnnotationStore(t))
+	state := func(name string) (state string) {
+		t.Helper()
+		if err := store.db.QueryRow(`SELECT state FROM topic_meeting WHERE opus_name=?`, name).Scan(&state); err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+	for _, name := range []string{"a.opus", "b.opus"} {
+		if _, err := store.enqueue(ctx, name, name, topicPriorityPublish, topicEnqueue{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	row, ok, err := store.claimNext(ctx, true)
+	if err != nil || !ok || row.OpusName != "a.opus" {
+		t.Fatalf("claim: %+v %v %v", row, ok, err)
+	}
+	if n, err := store.recoverRunning(ctx); err != nil || n != 0 || state("a.opus") != topicStateRunning {
+		t.Fatalf("the meeting being processed was recovered: %d %v", n, err)
+	}
+	// The write that gives the row back fails, and the worker moves on.
+	gone, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := store.release(gone, row, time.Now(), ""); err == nil {
+		t.Fatal("the release was expected to fail")
+	}
+	if state("a.opus") != topicStateRunning {
+		t.Fatal("the failed release changed the row")
+	}
+	next, ok, err := store.claimNext(ctx, true)
+	if err != nil || !ok || next.OpusName != "b.opus" {
+		t.Fatalf("next claim: %+v %v %v", next, ok, err)
+	}
+	if n, err := store.recoverRunning(ctx); err != nil || n != 1 {
+		t.Fatalf("recovered %d: %v", n, err)
+	}
+	if state("a.opus") != topicStateQueued || state("b.opus") != topicStateRunning {
+		t.Fatalf("a.opus %s, b.opus %s", state("a.opus"), state("b.opus"))
+	}
+	// The same when nothing else is claimed afterwards.
+	if _, err := store.fail(gone, next, errors.New("embed failed")); err == nil {
+		t.Fatal("the failure record was expected to fail")
+	}
+	if n, err := store.recoverRunning(ctx); err != nil || n != 1 || state("b.opus") != topicStateQueued {
+		t.Fatalf("recovered %d: %v, b.opus %s", n, err, state("b.opus"))
 	}
 }
