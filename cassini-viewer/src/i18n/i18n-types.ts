@@ -4825,16 +4825,38 @@ export type NamespaceAppTranslation = {
 			 */
 			queued_none: string
 			/**
-			 * Q​u​e​u​e​d​ ​{​c​o​u​n​t​|​n​u​m​}​ ​p​a​s​t​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.​ ​T​h​e​ ​m​e​e​t​i​n​g​s​ ​w​a​i​t​i​n​g​ ​n​o​w​ ​t​a​k​e​ ​a​b​o​u​t​ ​{​t​i​m​e​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
+			 * Q​u​e​u​e​d​ ​{​c​o​u​n​t​|​n​u​m​}​ ​p​a​s​t​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.​ ​T​h​e​ ​m​e​e​t​i​n​g​s​ ​w​a​i​t​i​n​g​ ​n​o​w​ ​t​a​k​e​ ​a​b​o​u​t​ ​{​s​e​c​o​n​d​s​|​n​u​m​}​ ​{​{​s​e​c​o​n​d​|​s​e​c​o​n​d​s​}​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
 			 * @param {number} count
-			 * @param {unknown} time
+			 * @param {number} seconds
 			 */
-			queued: RequiredParams<'count|num' | 'time'>
+			queued_seconds: RequiredParams<'count|num' | 'seconds|num'>
 			/**
-			 * C​h​e​c​k​i​n​g​ ​a​ ​3​0​-​m​i​n​u​t​e​ ​m​e​e​t​i​n​g​ ​u​s​e​s​ ​a​b​o​u​t​ ​{​t​i​m​e​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
-			 * @param {unknown} time
+			 * Q​u​e​u​e​d​ ​{​c​o​u​n​t​|​n​u​m​}​ ​p​a​s​t​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.​ ​T​h​e​ ​m​e​e​t​i​n​g​s​ ​w​a​i​t​i​n​g​ ​n​o​w​ ​t​a​k​e​ ​a​b​o​u​t​ ​{​m​i​n​u​t​e​s​|​n​u​m​}​ ​{​{​m​i​n​u​t​e​|​m​i​n​u​t​e​s​}​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
+			 * @param {number} count
+			 * @param {number} minutes
 			 */
-			cost: RequiredParams<'time'>
+			queued_minutes: RequiredParams<'count|num' | 'minutes|num'>
+			/**
+			 * Q​u​e​u​e​d​ ​{​c​o​u​n​t​|​n​u​m​}​ ​p​a​s​t​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.​ ​T​h​e​ ​m​e​e​t​i​n​g​s​ ​w​a​i​t​i​n​g​ ​n​o​w​ ​t​a​k​e​ ​a​b​o​u​t​ ​{​h​o​u​r​s​|​n​u​m​}​ ​{​{​h​o​u​r​|​h​o​u​r​s​}​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
+			 * @param {number} count
+			 * @param {number} hours
+			 */
+			queued_hours: RequiredParams<'count|num' | 'hours|num'>
+			/**
+			 * C​h​e​c​k​i​n​g​ ​a​ ​3​0​-​m​i​n​u​t​e​ ​m​e​e​t​i​n​g​ ​u​s​e​s​ ​a​b​o​u​t​ ​{​s​e​c​o​n​d​s​|​n​u​m​}​ ​{​{​s​e​c​o​n​d​|​s​e​c​o​n​d​s​}​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
+			 * @param {number} seconds
+			 */
+			cost_seconds: RequiredParams<'seconds|num'>
+			/**
+			 * C​h​e​c​k​i​n​g​ ​a​ ​3​0​-​m​i​n​u​t​e​ ​m​e​e​t​i​n​g​ ​u​s​e​s​ ​a​b​o​u​t​ ​{​m​i​n​u​t​e​s​|​n​u​m​}​ ​{​{​m​i​n​u​t​e​|​m​i​n​u​t​e​s​}​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
+			 * @param {number} minutes
+			 */
+			cost_minutes: RequiredParams<'minutes|num'>
+			/**
+			 * C​h​e​c​k​i​n​g​ ​a​ ​3​0​-​m​i​n​u​t​e​ ​m​e​e​t​i​n​g​ ​u​s​e​s​ ​a​b​o​u​t​ ​{​h​o​u​r​s​|​n​u​m​}​ ​{​{​h​o​u​r​|​h​o​u​r​s​}​}​ ​o​f​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​ ​t​i​m​e​.
+			 * @param {number} hours
+			 */
+			cost_hours: RequiredParams<'hours|num'>
 			/**
 			 * O​p​e​n​ ​N​e​e​d​s​ ​r​e​v​i​e​w​ ​t​o​ ​f​i​n​d​ ​d​e​c​i​s​i​o​n​s​,​ ​f​o​l​l​o​w​-​u​p​s​,​ ​o​p​e​n​ ​q​u​e​s​t​i​o​n​s​ ​a​n​d​ ​m​e​e​t​i​n​g​ ​p​h​a​s​e​s​.​ ​Y​o​u​ ​c​a​n​ ​e​d​i​t​ ​o​r​ ​r​e​t​i​r​e​ ​t​h​e​ ​b​u​i​l​t​-​i​n​ ​t​o​p​i​c​s​ ​i​n​ ​M​a​n​a​g​e​ ​t​a​g​s​ ​›​ ​T​o​p​i​c​s​.
 			 */
@@ -15655,13 +15677,29 @@ export type TranslationFunctions = {
 				 */
 				queued_none: () => LocalizedString
 				/**
-				 * Queued {count|num} past {{meeting|meetings}}. The meetings waiting now take about {time} of this server's CPU time.
+				 * Queued {count|num} past {{meeting|meetings}}. The meetings waiting now take about {seconds|num} {{second|seconds}} of this server's CPU time.
 				 */
-				queued: (arg: { count: number, time: unknown }) => LocalizedString
+				queued_seconds: (arg: { count: number, seconds: number }) => LocalizedString
 				/**
-				 * Checking a 30-minute meeting uses about {time} of this server's CPU time.
+				 * Queued {count|num} past {{meeting|meetings}}. The meetings waiting now take about {minutes|num} {{minute|minutes}} of this server's CPU time.
 				 */
-				cost: (arg: { time: unknown }) => LocalizedString
+				queued_minutes: (arg: { count: number, minutes: number }) => LocalizedString
+				/**
+				 * Queued {count|num} past {{meeting|meetings}}. The meetings waiting now take about {hours|num} {{hour|hours}} of this server's CPU time.
+				 */
+				queued_hours: (arg: { count: number, hours: number }) => LocalizedString
+				/**
+				 * Checking a 30-minute meeting uses about {seconds|num} {{second|seconds}} of this server's CPU time.
+				 */
+				cost_seconds: (arg: { seconds: number }) => LocalizedString
+				/**
+				 * Checking a 30-minute meeting uses about {minutes|num} {{minute|minutes}} of this server's CPU time.
+				 */
+				cost_minutes: (arg: { minutes: number }) => LocalizedString
+				/**
+				 * Checking a 30-minute meeting uses about {hours|num} {{hour|hours}} of this server's CPU time.
+				 */
+				cost_hours: (arg: { hours: number }) => LocalizedString
 				/**
 				 * Open Needs review to find decisions, follow-ups, open questions and meeting phases. You can edit or retire the built-in topics in Manage tags › Topics.
 				 */

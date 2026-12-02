@@ -96,25 +96,18 @@ export function relativeNow(): string {
   return relativeTimeFormat({ numeric: "auto" }).format(0, "second");
 }
 
-// The language the reader reads the app in, which typesafe-i18n's locale
-// sets (index.ts): the words of a unit spelled out inside a sentence
-// follow it, so that the sentence is in one language.
-let language = "en";
-
-export function useSentenceLanguage(tag: string): void {
-  language = tag;
-}
-
-// A length of time: "1 hr 5 mins" (short) or "1h 5m" (narrow, for tight
-// rows) in the locale's units, or "1 hour 5 minutes" (long, inside a
-// sentence), its words in the reader's language and its numbers in the
-// locale's digits, so that an English sentence never holds "25 Sekunden".
-// Zero parts are left out; all zero shows the smallest part given as 0. Each
-// part goes through Intl.NumberFormat's units, joined by a space. Not
-// Intl.DurationFormat: only some runtimes have it, and its words differ ("12
-// min" against "12 mins"), so readers would not all see the same text.
+// A length of time, in the locale's units: "1 hr 5 mins" (short) or "1h 5m"
+// (narrow, for tight rows). Zero parts are left out; all zero shows the
+// smallest part given as 0. Each part goes through Intl.NumberFormat's units,
+// joined by a space. Not Intl.DurationFormat: only some runtimes have it, and
+// its words differ ("12 min" against "12 mins"), so readers would not all see
+// the same text. A length of time written out in full inside a sentence
+// ("about 25 seconds of CPU time") is not made here: the dictionary entry
+// writes the unit with its own plural, so the unit is always in the
+// sentence's language, also when an untranslated sentence falls back to
+// English.
 export type DurationParts = { hours?: number; minutes?: number; seconds?: number };
-export type DurationStyle = "short" | "narrow" | "long";
+export type DurationStyle = "short" | "narrow";
 
 const DURATION_UNITS = [
   ["hours", "hour"],
@@ -122,35 +115,11 @@ const DURATION_UNITS = [
   ["seconds", "second"],
 ] as const;
 
-const sentenceUnitFormats = new Map<string, Intl.NumberFormat>();
-const NUMBER_PARTS = new Set(["integer", "group", "decimal", "fraction", "minusSign", "plusSign"]);
-
-// One unit spelled out in the reader's language, with the number written as
-// the locale writes it.
-function sentenceUnit(value: number, unit: string): string {
-  const key = `${language}|${unit}`;
-  let format = sentenceUnitFormats.get(key);
-  if (!format) {
-    format = new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" });
-    sentenceUnitFormats.set(key, format);
-  }
-  let number = false;
-  return format.formatToParts(value).map((part) => {
-    if (!NUMBER_PARTS.has(part.type)) return part.value;
-    if (number) return "";
-    number = true;
-    return formatCount(value);
-  }).join("");
-}
-
 export function durationFormat(parts: DurationParts, style: DurationStyle = "short"): string {
   const given = DURATION_UNITS.filter(([key]) => parts[key] !== undefined);
   const shown = given.filter(([key]) => (parts[key] ?? 0) > 0);
   const used = shown.length > 0 ? shown : given.slice(-1);
   return used
-    .map(([key, unit]) => {
-      const value = shown.length > 0 ? (parts[key] ?? 0) : 0;
-      return style === "long" ? sentenceUnit(value, unit) : numberFormat({ style: "unit", unit, unitDisplay: style }).format(value);
-    })
+    .map(([key, unit]) => numberFormat({ style: "unit", unit, unitDisplay: style }).format(shown.length > 0 ? (parts[key] ?? 0) : 0))
     .join(" ");
 }

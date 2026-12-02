@@ -6,7 +6,7 @@
   // unlocked on the server (`cassini-operator topics-preview on`) the operator
   // lists no model and answers 404 here, and there is no card at all.
   import { onDestroy } from "svelte";
-  import { dateFormat, durationFormat, LL } from "cassini-viewer/i18n";
+  import { dateFormat, LL } from "cassini-viewer/i18n";
   import { OperatorHttpError } from "./operator/client";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
@@ -136,18 +136,25 @@
   const backfill = () => run(async (c) => {
     const result = await c.startTopicBackfill(since || undefined, limit);
     const words = $LL.app.settings.topic_suggestions;
-    queuedNote = result.queued === 0
+    const count = result.queued;
+    queuedNote = count === 0
       ? words.queued_none()
-      : words.queued({ count: result.queued, time: duration(result.estimateSeconds) });
+      : cpuTime(result.estimateSeconds, {
+        seconds: (seconds) => words.queued_seconds({ count, seconds }),
+        minutes: (minutes) => words.queued_minutes({ count, minutes }),
+        hours: (hours) => words.queued_hours({ count, hours }),
+      });
   });
   const retry = () => run((c) => c.retryTopicMeetings());
 
-  // A length of time in the reader's words, as round as an estimate is, in
-  // full ("25 seconds") because it sits inside a sentence.
-  function duration(seconds: number): string {
-    if (seconds < 90) return durationFormat({ seconds: Math.round(seconds) }, "long");
-    if (seconds < 5400) return durationFormat({ minutes: Math.round(seconds / 60) }, "long");
-    return durationFormat({ hours: Math.round(seconds / 3600) }, "long");
+  // A sentence about a length of CPU time, as round as an estimate is, in the
+  // unit that suits it. Each unit has a sentence of its own that writes the
+  // unit's word itself, so the word is always in the sentence's language, also
+  // when a translation leaves the sentence to English.
+  function cpuTime(seconds: number, say: { seconds: (n: number) => string; minutes: (n: number) => string; hours: (n: number) => string }): string {
+    if (seconds < 90) return say.seconds(Math.round(seconds));
+    if (seconds < 5400) return say.minutes(Math.round(seconds / 60));
+    return say.hours(Math.round(seconds / 3600));
   }
   // An operator's free text, trimmed; "" when it sent none or not a string.
   function text(value: unknown): string {
@@ -268,7 +275,7 @@
           </select></label>
           <button type="button" class="btn btn-xs" disabled={busy} on:click={backfill}>{t.check_past()}</button>
         </div>
-        <p class="set-row-sub" data-testid="topic-cost">{t.cost({ time: duration(status.estimateSecondsPerMeeting) })}</p>
+        <p class="set-row-sub" data-testid="topic-cost">{cpuTime(status.estimateSecondsPerMeeting, { seconds: (seconds) => t.cost_seconds({ seconds }), minutes: (minutes) => t.cost_minutes({ minutes }), hours: (hours) => t.cost_hours({ hours }) })}</p>
         <p class="set-row-sub">{t.where_to_review()}</p>
         {#if queuedNote}<p class="set-row-sub" role="status">{queuedNote}</p>{/if}
         {#if status.vectorsBytes > 0}<p class="set-row-sub">{t.storage({ size: modelSize(status.vectorsBytes) })}</p>{/if}

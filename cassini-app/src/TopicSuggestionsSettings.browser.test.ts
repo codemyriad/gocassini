@@ -190,6 +190,19 @@ describe("topic suggestions in Settings", () => {
     }
   });
 
+  it("keeps the CPU time's units in the language its sentence falls back to", async () => {
+    // A German reader whose translation leaves the sentence blank reads it in
+    // English, units included.
+    useLocale(["de"]);
+    try {
+      current = status({ ready: true, enabled: true });
+      mountCard(true);
+      await expect.element(page.getByTestId("topic-cost")).toHaveTextContent("Checking a 30-minute meeting uses about 25 seconds of this server's CPU time.");
+    } finally {
+      useLocale(["en"]);
+    }
+  });
+
   it("lists blocked meetings and retries them", async () => {
     current = status({ ready: true, enabled: true, counts: { done: 1, blocked: 1 }, blocked: [{ meeting: "abc.opus", reason: "failed", error: "onnx runtime crashed" }] });
     mountCard(true);
