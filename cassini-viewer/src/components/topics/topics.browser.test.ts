@@ -323,7 +323,7 @@ describe("the Topics tab", () => {
     const p = open();
     p.saveTopic.mockImplementation(async (save: TopicSave) => {
       saves.push(save);
-      return { topic: topic({}), job: save.color ? ({ id: "j", kind: "update", tagId: "tag_budget", state: "running", total: 1, done: 0, failed: [], actor: "", startedAtUtc: "" } as TagJob) : null };
+      return { topic: topic({}), job: save.color ? ({ id: "j", kind: "restyle", tagId: "tag_budget", state: "running", total: 1, done: 0, failed: [], actor: "", startedAtUtc: "" } as TagJob) : null };
     });
     await page.getByRole("tab", { name: "Topics" }).click();
     // Nothing changed: no request, although the topic has no stored colour.
