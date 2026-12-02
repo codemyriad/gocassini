@@ -48,7 +48,7 @@ func (s *topicsService) reconcile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	queued, rescore, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, stored)
+	queued, rescore, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, stored, s.vectors.embedKey)
 	if err != nil {
 		return err
 	}
@@ -85,9 +85,12 @@ type topicStaleScorer struct{ name, job string }
 // matches: vectors lost or from another model, chunker or recipe, or a rerun
 // whose publish hook never ran. Meetings that only a changed scorer makes
 // stale are returned, not queued: they can be scored from the vectors they
-// have (rescoreStaleScorer). stored is the embed key the vectors file holds
-// for each meeting; nil skips that comparison.
-func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVersions, generation string, stored map[string]string) (int, []topicStaleScorer, error) {
+// have (rescoreStaleScorer). stored is the embed key the vectors file held
+// for each meeting before the scan; nil skips that comparison. It is read
+// before the rows, so a meeting the worker finished in between can differ
+// from it: storedKey reads that one meeting's key again, and the meeting is
+// queued only if the file still disagrees with its row.
+func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVersions, generation string, stored map[string]string, storedKey func(context.Context, string) (string, error)) (int, []topicStaleScorer, error) {
 	type stale struct {
 		name, job string
 		priority  int
@@ -127,7 +130,7 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 		case c.state != topicStateDone:
 		case c.gen != generation:
 			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
-		case stored != nil && stored[c.name] != c.key:
+		case stored != nil && stored[c.name] != c.key && !s.storedKeyNow(ctx, storedKey, c.name, c.key):
 			// The file has the generation the row was checked under but not
 			// these vectors: it was put back from an older copy.
 			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
@@ -154,6 +157,16 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 		}
 	}
 	return queued, rescore, nil
+}
+
+// storedKeyNow says whether the vectors file now holds key for name. Without
+// a way to read it, or when the read fails, it says no.
+func (s *topicsStore) storedKeyNow(ctx context.Context, storedKey func(context.Context, string) (string, error), name, key string) bool {
+	if storedKey == nil {
+		return false
+	}
+	now, err := storedKey(ctx, name)
+	return err == nil && now == key
 }
 
 // rescoreStaleScorer brings checked meetings up to the current scorer from

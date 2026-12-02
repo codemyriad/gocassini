@@ -100,7 +100,7 @@ func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	queued, _, err := store.requeueStale(ctx, &Store{db: store.db}, topicVersions{}, "", nil)
+	queued, _, err := store.requeueStale(ctx, &Store{db: store.db}, topicVersions{}, "", nil, nil)
 	if err != nil || queued != 1 {
 		t.Fatalf("queued %d: %v", queued, err)
 	}
@@ -232,6 +232,44 @@ func TestTopicsACheckedMeetingWhoseVectorsAreGoneIsEmbeddedAgain(t *testing.T) {
 	s.runOnce(ctx)
 	if _, ok, _ := s.vectors.meeting(ctx, lost); !ok || cli.count("embeds") != embeds+1 || topicRow(t, s, lost).State != topicStateDone {
 		t.Fatalf("the meeting was not embedded again: %+v", topicRow(t, s, lost))
+	}
+}
+
+// The reconciler reads the stored keys before it scans the rows. A meeting
+// the worker finished between the two reads has a newer key in its row than
+// in that snapshot; it is not stale and stays checked.
+func TestTopicsAMeetingFinishedDuringTheStaleScanStaysChecked(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	s.runOnce(ctx)
+	if row := topicRow(t, s, name); row.State != topicStateDone {
+		t.Fatalf("not checked: %+v", row)
+	}
+	versions, err := s.currentVersions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The snapshot as it was before the worker replaced the vectors.
+	before := map[string]string{name: "key-before-the-worker-finished"}
+	queued, _, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, before, s.vectors.embedKey)
+	if err != nil || queued != 0 {
+		t.Fatalf("queued %d: %v", queued, err)
+	}
+	if row := topicRow(t, s, name); row.State != topicStateDone {
+		t.Fatalf("a meeting finished during the scan was queued again: %+v", row)
+	}
+	// A file that still disagrees after the second read is stale.
+	if _, err := s.vectors.db.Exec(`UPDATE passage_set SET embed_key='an-older-copy' WHERE opus_name=?`, name); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := s.vectors.embedKeys(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queued, _, err = s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, stored, s.vectors.embedKey)
+	if err != nil || queued != 1 || topicRow(t, s, name).State != topicStateQueued {
+		t.Fatalf("queued %d: %v %+v", queued, err, topicRow(t, s, name))
 	}
 }
 
