@@ -50,7 +50,7 @@ func TestReviewQueueGroupsTheCallersPendingSuggestionsWithAQuote(t *testing.T) {
 	}
 	// Someone decides the first item meanwhile: the next page still starts
 	// right after what was served, skipping nothing.
-	topics.store.db.Exec(`UPDATE topic_suggestion SET state='decided' WHERE tag_id='tag_audio'`)
+	mustExec(t, topics.store.db, `UPDATE topic_suggestion SET state='decided' WHERE tag_id='tag_audio'`)
 	cursor := page.Next
 	page = topicQueue{}
 	json.Unmarshal(reviewCall(h, http.MethodGet, "review?limit=1&cursor="+cursor, "alice", "").Body.Bytes(), &page)
@@ -82,7 +82,7 @@ func TestBatchConfirmDecidesEachVisibleMeetingAndReplays(t *testing.T) {
 		t.Fatalf("the library id is on the file: %s", doc.Annotations)
 	}
 	var n int
-	topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE opus_name='SECRET.opus'`).Scan(&n)
+	mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE opus_name='SECRET.opus'`), &n)
 	if n != 0 {
 		t.Fatal("a hidden meeting was decided")
 	}
@@ -91,7 +91,7 @@ func TestBatchConfirmDecidesEachVisibleMeetingAndReplays(t *testing.T) {
 		t.Fatalf("replay: %d %s", again.Code, again.Body)
 	}
 	var targets int
-	topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE request_id='b1'`).Scan(&targets)
+	mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE request_id='b1'`), &targets)
 	if targets != 1 {
 		t.Fatalf("receipt targets %d", targets)
 	}
@@ -123,7 +123,7 @@ func TestBatchIsClaimedOnceValidatedAndReplaysOnlyWhatIsVisible(t *testing.T) {
 		t.Fatalf("duplicate ids: %d", rec.Code)
 	}
 	// Another request holds the id: refused, not run twice.
-	topics.store.db.Exec(`INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES('alice','b1',?,'{"pending":true}',?)`,
+	mustExec(t, topics.store.db, `INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES('alice','b1',?,'{"pending":true}',?)`,
 		topicRequestHash("batch", "tag_release", "reject", []string{"MEETING1"}), topics.store.unix())
 	if rec := reviewCall(h, http.MethodPost, "review/batch", "alice", `{"requestId":"b1","tagId":"tag_release","meetingIds":["MEETING1"],"decision":"reject"}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "in-progress") {
 		t.Fatalf("in progress: %d %s", rec.Code, rec.Body)
@@ -132,12 +132,12 @@ func TestBatchIsClaimedOnceValidatedAndReplaysOnlyWhatIsVisible(t *testing.T) {
 		t.Fatalf("collision: %d %s", rec.Code, rec.Body)
 	}
 	var n int
-	topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`).Scan(&n)
+	mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`), &n)
 	if n != 0 {
 		t.Fatal("a refused batch decided something")
 	}
 	// A stored answer naming a meeting the caller can no longer read.
-	topics.store.db.Exec(`INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES('alice','b2',?,'{"results":[{"meetingId":"SECRET","status":"confirmed"}]}',?)`,
+	mustExec(t, topics.store.db, `INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES('alice','b2',?,'{"results":[{"meetingId":"SECRET","status":"confirmed"}]}',?)`,
 		topicRequestHash("batch", "tag_release", "confirm", []string{"SECRET"}), topics.store.unix())
 	rec := reviewCall(h, http.MethodPost, "review/batch", "alice", `{"requestId":"b2","tagId":"tag_release","meetingIds":["SECRET"],"decision":"confirm"}`)
 	if !strings.Contains(rec.Body.String(), `"status":"not-found"`) || strings.Contains(rec.Body.String(), `"confirmed"`) {

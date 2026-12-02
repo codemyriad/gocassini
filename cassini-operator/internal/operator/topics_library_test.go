@@ -129,15 +129,15 @@ func TestARetiredTopicsNameOffersRestoreThoughNoFileCarriesItsTag(t *testing.T) 
 		t.Fatalf("a retired topic's name: %d %s", rec.Code, rec.Body)
 	}
 	// Approving a proposal under that name gets the same answer.
-	db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','open',x'00','m','r1','natural-1','plans / quarter','["plans"]','{}',3,3,3,1,1)`)
-	db.Exec(`INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
 	rec = reviewCall(h, http.MethodPost, "proposals/tp1", "alice", `{"requestId":"a1","action":"approve","label":"Roadmap","definition":"What is built next."}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"error":"topic-retired"`) || !strings.Contains(rec.Body.String(), roadmap.TagID) {
 		t.Fatalf("approving a proposal under a retired topic's name: %d %s", rec.Code, rec.Body)
 	}
 	var named int
-	db.QueryRow(`SELECT COUNT(*) FROM topic_library WHERE label_folded='roadmap'`).Scan(&named)
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_library WHERE label_folded='roadmap'`), &named)
 	if named != 1 {
 		t.Fatalf("%d topics are named roadmap", named)
 	}
@@ -293,8 +293,8 @@ func TestTagManagerChangesFollowTheLibrary(t *testing.T) {
 	}
 	// Merging budget (a topic) into hiring.
 	budget := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "budget", "Money.")))
-	topics.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('MEETING1.opus',?,'rejected','review','alice',1)`, budget.TagID)
-	topics.store.db.Exec(`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('OTHER.opus',?,'pending','short-strong',40,'d','s',1,1)`, budget.TagID)
+	mustExec(t, topics.store.db, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('MEETING1.opus',?,'rejected','review','alice',1)`, budget.TagID)
+	mustExec(t, topics.store.db, `INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('OTHER.opus',?,'pending','short-strong',40,'d','s',1,1)`, budget.TagID)
 	if err := topics.libraryFollowMerge(ctx, budget.TagID, hiring.TagID, "Recruiting", "alice", []string{"MEETING1.opus"}); err != nil {
 		t.Fatal(err)
 	}
@@ -303,8 +303,8 @@ func TestTagManagerChangesFollowTheLibrary(t *testing.T) {
 		t.Fatalf("merged topic: %+v", from)
 	}
 	var state, verdict, source string
-	topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id=?`, budget.TagID).Scan(&state)
-	topics.store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE tag_id=? AND opus_name='MEETING1.opus'`, hiring.TagID).Scan(&verdict, &source)
+	mustScan(t, topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id=?`, budget.TagID), &state)
+	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE tag_id=? AND opus_name='MEETING1.opus'`, hiring.TagID), &verdict, &source)
 	if state != "withdrawn" || verdict != "rejected" || source != "merge" {
 		t.Fatalf("pending withdrawn (%s), rejection copied (%s) and marked as copied (%s)", state, verdict, source)
 	}
@@ -334,17 +334,17 @@ func TestTopicRescoreWritesOneTopicAndDropsStaleVectors(t *testing.T) {
 	}
 	s.queueRescore(ctx, "tag_x")
 	// First with a stale key: the worker holds newer passages, so nothing.
-	s.store.db.Exec(`UPDATE topic_meeting SET embed_key='newer' WHERE opus_name=?`, name)
+	mustExec(t, s.store.db, `UPDATE topic_meeting SET embed_key='newer' WHERE opus_name=?`, name)
 	if err := s.rescorePending(ctx, versions); err != nil {
 		t.Fatal(err)
 	}
 	var n int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion`).Scan(&n)
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion`), &n)
 	if n != 0 {
 		t.Fatal("a rescore over stale vectors must not write")
 	}
 	set, _, _ := s.vectors.meeting(ctx, name)
-	s.store.db.Exec(`UPDATE topic_meeting SET embed_key=? WHERE opus_name=?`, set.EmbedKey, name)
+	mustExec(t, s.store.db, `UPDATE topic_meeting SET embed_key=? WHERE opus_name=?`, set.EmbedKey, name)
 	s.queueRescore(ctx, "tag_x")
 	if err := s.rescorePending(ctx, versions); err != nil {
 		t.Fatal(err)
@@ -365,7 +365,7 @@ func TestTopicRestoreCountsTowardTheHourlyLimit(t *testing.T) {
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
 	// With the create and the retirement below, alice's hour is full.
 	for i := range maxTopicEditsPerHour - 2 {
-		topics.store.db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,'alice',?,'{"kind":"restore"}')`, i, topics.store.unix())
+		mustExec(t, topics.store.db, `INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,'alice',?,'{"kind":"restore"}')`, i, topics.store.unix())
 	}
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
 	rec := topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"r3","expectRevision":2,"status":"active"}`)
@@ -373,7 +373,7 @@ func TestTopicRestoreCountsTowardTheHourlyLimit(t *testing.T) {
 		t.Fatalf("a restore rescores the archive and is limited: %d %s", rec.Code, rec.Body)
 	}
 	// Redacting old events does not give the hour back.
-	topics.store.db.Exec(`UPDATE topic_library_event SET change_json='{"kind":"redacted"}',redacted_at=1 WHERE actor='alice' AND tag_id='x'`)
+	mustExec(t, topics.store.db, `UPDATE topic_library_event SET change_json='{"kind":"redacted"}',redacted_at=1 WHERE actor='alice' AND tag_id='x'`)
 	if rec := topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"r4","expectRevision":2,"status":"active"}`); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("after redaction: %d", rec.Code)
 	}
@@ -409,7 +409,7 @@ func TestTopicRetirementsAndRenamesAreLimited(t *testing.T) {
 	third := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "carol", createTopicBody("c1", "audits", "Checks.")))
 	renamed := decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+third.TagID, "alice", `{"requestId":"r5","expectRevision":1,"label":"Audit"}`))
 	var events int
-	db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE actor='alice' AND at>?`, topics.store.unix()-3600).Scan(&events)
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE actor='alice' AND at>?`, topics.store.unix()-3600), &events)
 	for i := events; i < maxTopicChangesPerHour; i++ {
 		if _, err := db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('y',?,'alice',?,'{"kind":"edit"}')`, i, topics.store.unix()); err != nil {
 			t.Fatal(err)
@@ -485,7 +485,7 @@ func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
 	}
 	after, _, _ := topicByID(ctx, db, hiring.TagID)
 	var events int
-	db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE tag_id=?`, hiring.TagID).Scan(&events)
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE tag_id=?`, hiring.TagID), &events)
 	if after != before || events != 1 {
 		t.Fatalf("the library kept the failed rename: %+v, %d events", after, events)
 	}
@@ -546,7 +546,7 @@ func TestTopicRedactionScrubsCopiesAndReceiptsHoldNoText(t *testing.T) {
 		t.Fatalf("a replayed create serves the redacted text: %d %s", replay.Code, replay.Body)
 	}
 	var n int
-	topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE response LIKE '%SECRET%'`).Scan(&n)
+	mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE response LIKE '%SECRET%'`), &n)
 	if n != 0 {
 		t.Fatal("receipts keep topic text")
 	}
@@ -624,8 +624,8 @@ func TestTopicMergeCopiesRejectionsOnTheCallersMeetingsAsTheCallers(t *testing.T
 	}
 	var hidden int
 	var state string
-	db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE tag_id=? AND opus_name='SECRET.opus'`, finance.TagID).Scan(&hidden)
-	db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id=? AND opus_name='SECRET.opus'`, finance.TagID).Scan(&state)
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE tag_id=? AND opus_name='SECRET.opus'`, finance.TagID), &hidden)
+	mustScan(t, db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id=? AND opus_name='SECRET.opus'`, finance.TagID), &state)
 	if hidden != 0 || state != "pending" {
 		t.Fatalf("a meeting the caller cannot read got %d verdicts, its suggestion is %s", hidden, state)
 	}
@@ -638,7 +638,7 @@ func TestMergingARetiredTopicsTagLeavesTheLibraryAlone(t *testing.T) {
 	ctx := context.Background()
 	travel := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+travel.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
-	topics.store.db.Exec(`DELETE FROM topic_meta WHERE key=?`, topicMetaRescore)
+	mustExec(t, topics.store.db, `DELETE FROM topic_meta WHERE key=?`, topicMetaRescore)
 	if err := topics.libraryFollowMerge(ctx, travel.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
 		t.Fatal(err)
 	}
@@ -695,7 +695,7 @@ func TestTopicMergeThatDescribesATagCountsInTheCallersHour(t *testing.T) {
 		t.Fatalf("two creates and a merge that made a topic count %d", edits)
 	}
 	for i := range maxTopicEditsPerHour {
-		topics.store.db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,'alice',?,'{"kind":"definition"}')`, i, topics.store.unix())
+		mustExec(t, topics.store.db, `INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,'alice',?,'{"kind":"definition"}')`, i, topics.store.unix())
 	}
 	if err := topics.libraryFollowMerge(ctx, second.TagID, "tag_other", "other", "alice", []string{"MEETING1.opus"}); err != nil {
 		t.Fatal(err)
@@ -763,17 +763,17 @@ func TestTopicRescoreStopsWhenItsTopicChangesAndKeepsANewRequest(t *testing.T) {
 	ctx := context.Background()
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	s.runOnce(ctx)
-	s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, topicDefinitionSHA("Exes."))
+	mustExec(t, s.store.db, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, topicDefinitionSHA("Exes."))
 	versions := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
 	s.store.putTextVector(ctx, topicTextDefinition, topicDefinitionSHA("Exes."), versions, []float32{1, 0, 0, 0})
 	inputs, _, _ := s.store.scoringInputs(ctx, versions)
 	// Retired after the pass read its inputs: nothing is written.
-	s.store.db.Exec(`UPDATE topic_library SET status='retired' WHERE tag_id='tag_x'`)
+	mustExec(t, s.store.db, `UPDATE topic_library SET status='retired' WHERE tag_id='tag_x'`)
 	if _, err := s.rescoreTopic(ctx, inputs.Topics[0], inputs); err != nil {
 		t.Fatal(err)
 	}
 	var n int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=?`, name).Scan(&n)
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=?`, name), &n)
 	if n != 0 {
 		t.Fatal("a stale pass wrote suggestions for a retired topic")
 	}
@@ -793,9 +793,9 @@ func TestTopicRescoreStopsWhenItsTopicChangesAndKeepsANewRequest(t *testing.T) {
 func TestApprovingAProposalAdoptsAVisibleTagOfThatName(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	db := topics.store.db
-	db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','open',x'00','m','r1','natural-1','spend / quarter','["spend"]','{}',3,3,3,1,1)`)
-	db.Exec(`INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
 	rec := reviewCall(h, http.MethodPost, "proposals/tp1", "alice", `{"requestId":"a1","action":"approve","label":"Budget","definition":"Money and how it is planned."}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"tag_budget"`) {
 		t.Fatalf("approve: %d %s", rec.Code, rec.Body)

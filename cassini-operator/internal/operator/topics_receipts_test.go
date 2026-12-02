@@ -110,6 +110,15 @@ func TestATopicStoreFailureIsAnsweredAsOne(t *testing.T) {
 	}
 }
 
+// mustScan reads a row a test needs, failing the test if there is none or it
+// cannot be read.
+func mustScan(t *testing.T, row *sql.Row, dest ...any) {
+	t.Helper()
+	if err := row.Scan(dest...); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+}
+
 // mustExec runs a statement a test needs, failing the test if it fails.
 func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
 	t.Helper()

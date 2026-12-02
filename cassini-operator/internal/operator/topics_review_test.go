@@ -95,14 +95,14 @@ func TestConfirmWritesAPersonsMarkAndTheVerdictTogether(t *testing.T) {
 		t.Fatalf("the mark is the person's, in the deployment namespace: %s", raw)
 	}
 	var verdict, source, actor string
-	topics.store.db.QueryRow(`SELECT verdict,source,actor_id FROM topic_verdict WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`).Scan(&verdict, &source, &actor)
+	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source,actor_id FROM topic_verdict WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &verdict, &source, &actor)
 	var state string
-	topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`).Scan(&state)
+	mustScan(t, topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &state)
 	if verdict != "confirmed" || source != "review" || actor != "alice" || state != "decided" {
 		t.Fatalf("verdict %s %s %s, suggestion %s", verdict, source, actor, state)
 	}
 	// A retry returns the first answer, even after the library colour moved.
-	topics.store.db.Exec(`UPDATE topic_library SET color='red' WHERE tag_id='tag_release'`)
+	mustExec(t, topics.store.db, `UPDATE topic_library SET color='red' WHERE tag_id='tag_release'`)
 	again := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"c1","decision":"confirm"}`)
 	if again.Code != http.StatusOK || !strings.Contains(again.Body.String(), `"replayed":true`) {
 		t.Fatalf("retried confirm: %d %s", again.Code, again.Body)
@@ -219,8 +219,8 @@ func TestConfirmMarksTheFilesOwnTagOfTheSameName(t *testing.T) {
 		t.Fatalf("one chip per name: %s", doc.Annotations)
 	}
 	var alias, local string
-	topics.store.db.QueryRow(`SELECT tag_id FROM topic_tag_alias WHERE alias_tag_id='tag_budget'`).Scan(&alias)
-	topics.store.db.QueryRow(`SELECT local_tag_id FROM topic_verdict WHERE tag_id='tag_lib_budget'`).Scan(&local)
+	mustScan(t, topics.store.db.QueryRow(`SELECT tag_id FROM topic_tag_alias WHERE alias_tag_id='tag_budget'`), &alias)
+	mustScan(t, topics.store.db.QueryRow(`SELECT local_tag_id FROM topic_verdict WHERE tag_id='tag_lib_budget'`), &local)
 	if alias != "tag_lib_budget" || local != "tag_budget" {
 		t.Fatalf("alias %q local %q", alias, local)
 	}
@@ -277,7 +277,7 @@ func TestReopenAndUndoDoNotBringBackAnOutdatedSuggestion(t *testing.T) {
 				t.Fatalf("%s after %s changed: %d %s", back, what, rec.Code, rec.Body)
 			}
 			var state string
-			topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`).Scan(&state)
+			mustScan(t, topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &state)
 			if view := meetingSuggestions(t, h, "alice"); len(view.Suggestions) != 0 || len(view.Decided) != 0 || state != "withdrawn" {
 				t.Fatalf("%s after %s changed: served %+v, row %s", back, what, view.Suggestions, state)
 			}
@@ -362,7 +362,7 @@ func TestReopenScoresTheSuggestionAgain(t *testing.T) {
 			continue
 		}
 		var scoredOn string
-		topics.store.db.QueryRow(`SELECT definition_sha FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`).Scan(&scoredOn)
+		mustScan(t, topics.store.db.QueryRow(`SELECT definition_sha FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &scoredOn)
 		if len(view.Suggestions) != 1 || scoredOn != sha || view.Suggestions[0].Definition != "Shipping a release." {
 			t.Fatalf("%s: served %+v, scored on %s", tc.name, view.Suggestions, scoredOn)
 		}
@@ -483,7 +483,7 @@ func TestConfirmIsRefusedOnUnresolvedMarksButRejectWorks(t *testing.T) {
 func TestTopicCoverageCountsOnlyVisibleMeetings(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	topics.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,reason,queued_at) VALUES('SECRET.opus','SECRET','unavailable',0,'no-transcript',1)`)
+	mustExec(t, topics.store.db, `INSERT INTO topic_meeting(opus_name,job_id,state,priority,reason,queued_at) VALUES('SECRET.opus','SECRET','unavailable',0,'no-transcript',1)`)
 	rec := reviewCall(h, http.MethodGet, "coverage", "alice", "")
 	var c topicCoverage
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &c) != nil {
@@ -514,7 +514,7 @@ func TestConcurrentConfirmAndRejectLeaveOneVerdictThatMatchesTheFile(t *testing.
 		}
 		var verdicts int
 		var verdict string
-		topics.store.db.QueryRow(`SELECT COUNT(*),COALESCE(MAX(verdict),'') FROM topic_verdict WHERE tag_id='tag_release'`).Scan(&verdicts, &verdict)
+		mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*),COALESCE(MAX(verdict),'') FROM topic_verdict WHERE tag_id='tag_release'`), &verdicts, &verdict)
 		doc, _ := s.rt.annotationReads().document(context.Background(), "MEETING1.opus")
 		marked := strings.Contains(string(doc.Annotations), `"tag_release"`)
 		if ok != 1 || verdicts != 1 || marked != (verdict == "confirmed") {
@@ -596,7 +596,7 @@ func TestAShareRemovedMeanwhileServesAndWritesNothing(t *testing.T) {
 		t.Fatalf("reject: %d %s", rec.Code, rec.Body)
 	}
 	var n int
-	topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`).Scan(&n)
+	mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`), &n)
 	if n != 0 {
 		t.Fatal("a verdict was written")
 	}
@@ -607,7 +607,7 @@ func TestAShareRemovedMeanwhileServesAndWritesNothing(t *testing.T) {
 func TestConfirmingATopicWithoutAColourMakesAPlainTag(t *testing.T) {
 	s, h, topics := topicLibraryService(t, "MEETING1.opus")
 	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	topics.store.db.Exec(`UPDATE topic_library SET color=NULL WHERE tag_id='tag_release'`)
+	mustExec(t, topics.store.db, `UPDATE topic_library SET color=NULL WHERE tag_id='tag_release'`)
 	rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"c1","decision":"confirm"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("confirm: %d %s", rec.Code, rec.Body)
@@ -634,7 +634,7 @@ func TestTaggingByHandSettlesThePendingSuggestion(t *testing.T) {
 		t.Fatalf("still pending after tagging by hand: %+v", view.Suggestions)
 	}
 	var verdict, source string
-	topics.store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`).Scan(&verdict, &source)
+	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &verdict, &source)
 	if verdict != "confirmed" || source != "direct" {
 		t.Fatalf("verdict %q source %q", verdict, source)
 	}

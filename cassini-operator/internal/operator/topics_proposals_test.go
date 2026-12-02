@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -173,7 +174,7 @@ func TestAProposalPassFindsARecurringThemeAndKeepsADismissal(t *testing.T) {
 		t.Fatalf("proposals %+v %v", stored, err)
 	}
 	var wrapups int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE flags_json LIKE '%"edges":true%'`).Scan(&wrapups)
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE flags_json LIKE '%"edges":true%'`), &wrapups)
 	if wrapups != 1 {
 		t.Fatalf("the recurring goodbye is kept, flagged as greetings and wrap-ups: %d", wrapups)
 	}
@@ -188,9 +189,9 @@ func TestAProposalPassFindsARecurringThemeAndKeepsADismissal(t *testing.T) {
 	}
 	// Dismissed, then the model changes and the room is clustered again: the
 	// same theme stays dismissed.
-	s.store.db.Exec(`UPDATE topic_proposal SET state='dismissed' WHERE id=?`, p.ID)
+	mustExec(t, s.store.db, `UPDATE topic_proposal SET state='dismissed' WHERE id=?`, p.ID)
 	v2 := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
-	s.store.db.Exec(`UPDATE topic_proposal SET model_revision='old@0' WHERE id=?`, p.ID)
+	mustExec(t, s.store.db, `UPDATE topic_proposal SET model_revision='old@0' WHERE id=?`, p.ID)
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
@@ -211,7 +212,7 @@ func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T)
 			t.Fatal(err)
 		}
 		for i, m := range members {
-			db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,?,?,?,1)`, id, m, i*1000, i*1000+500)
+			mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,?,?,?,1)`, id, m, i*1000, i*1000+500)
 		}
 	}
 	insert("tp_visible", proposalOpen, "MEETING1.opus", "MEETING1.opus")
@@ -245,7 +246,7 @@ func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T)
 	json.Unmarshal(rec.Body.Bytes(), &out)
 	row, exists, _ := topicByID(context.Background(), db, out.Topic.TagID)
 	var origin, proposal string
-	db.QueryRow(`SELECT origin,COALESCE(proposal_id,'') FROM topic_library WHERE tag_id=?`, out.Topic.TagID).Scan(&origin, &proposal)
+	mustScan(t, db.QueryRow(`SELECT origin,COALESCE(proposal_id,'') FROM topic_library WHERE tag_id=?`, out.Topic.TagID), &origin, &proposal)
 	if !exists || row.Label != "Parking permits" || origin != "proposal" || proposal != "tp_visible" {
 		t.Fatalf("topic %+v %s %s", row, origin, proposal)
 	}
@@ -255,7 +256,7 @@ func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T)
 		t.Fatalf("one distinct draft term in both fields should save directly: %d %s", rec.Code, rec.Body)
 	}
 	var verdicts int
-	db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`).Scan(&verdicts)
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`), &verdicts)
 	if verdicts != 0 {
 		t.Fatal("approving creates no verdicts")
 	}
@@ -276,7 +277,7 @@ func TestProposalsAreListedLargestFirst(t *testing.T) {
  VALUES(?,'r1','open',?,'m','r1','natural-1','parking / garage','[]',?,?,3,?,1,1)`, p.id, encodeTopicVector(uvec(1, 0)), p.flags, p.meetings, p.passages); err != nil {
 			t.Fatal(err)
 		}
-		db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,0.84),(?,'MEETING1.opus',9000,9500,0.97),(?,'MEETING1.opus',20000,20500,0.9)`, p.id, p.id, p.id)
+		mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,0.84),(?,'MEETING1.opus',9000,9500,0.97),(?,'MEETING1.opus',20000,20500,0.9)`, p.id, p.id, p.id)
 	}
 	rec := reviewCall(h, http.MethodGet, "proposals", "alice", "")
 	var out struct {
@@ -383,9 +384,13 @@ func TestProposalDecisionsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The new topic's own rescore is not what a link is checked against.
-	db.Exec(`DELETE FROM topic_meta WHERE key=?`, topicMetaRescore)
+	mustExec(t, db, `DELETE FROM topic_meta WHERE key=?`, topicMetaRescore)
 	row := func(id string) (state, linked, by string) {
-		db.QueryRow(`SELECT state,COALESCE(linked_tag_id,''),COALESCE(decided_by,'') FROM topic_proposal WHERE id=?`, id).Scan(&state, &linked, &by)
+		// tp_none has no row: it reads as empty.
+		err := db.QueryRow(`SELECT state,COALESCE(linked_tag_id,''),COALESCE(decided_by,'') FROM topic_proposal WHERE id=?`, id).Scan(&state, &linked, &by)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			t.Fatal(err)
+		}
 		return
 	}
 	for _, step := range []struct {
@@ -417,7 +422,7 @@ func TestProposalDecisionsRoundTrip(t *testing.T) {
 		}
 	}
 	var targets int
-	db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE caller='alice' AND request_id='d1' AND opus_name='MEETING1.opus'`).Scan(&targets)
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE caller='alice' AND request_id='d1' AND opus_name='MEETING1.opus'`), &targets)
 	if targets != 1 {
 		t.Fatal("the receipt of a decision names the meetings the proposal draws on")
 	}
@@ -458,7 +463,7 @@ func TestApprovingWithARetiredTopicsNameCanMakeASeparateTopic(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	db.Exec(`UPDATE topic_library SET status='retired' WHERE tag_id='tag_hiring'`)
+	mustExec(t, db, `UPDATE topic_library SET status='retired' WHERE tag_id='tag_hiring'`)
 	rec := reviewCall(h, http.MethodPost, "proposals/tp_a", "alice", `{"requestId":"a1","action":"approve","label":"hiring","definition":"Interviews and offers."}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "topic-retired") {
 		t.Fatalf("approve with a retired topic's name: %d %s", rec.Code, rec.Body)
@@ -471,7 +476,7 @@ func TestApprovingWithARetiredTopicsNameCanMakeASeparateTopic(t *testing.T) {
 	}
 	json.Unmarshal(rec.Body.Bytes(), &out)
 	row, exists, _ := topicByID(ctx, db, out.Topic.TagID)
-	if rec.Code != http.StatusOK || out.Topic.TagID == "tag_hiring" || !exists || row.Status != topicStatusActive || proposalState(topics, "tp_a") != proposalApproved {
+	if rec.Code != http.StatusOK || out.Topic.TagID == "tag_hiring" || !exists || row.Status != topicStatusActive || proposalState(t, topics, "tp_a") != proposalApproved {
 		t.Fatalf("approve as a separate topic: %d %s; topic %+v", rec.Code, rec.Body, row)
 	}
 	if retired, _, _ := topicByID(ctx, db, "tag_hiring"); retired.Status != topicStatusRetired {
@@ -482,16 +487,16 @@ func TestApprovingWithARetiredTopicsNameCanMakeASeparateTopic(t *testing.T) {
 func TestRetiringAHiddenMemberHidesTheProposalUntilRecomputed(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	db := topics.store.db
-	db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','dismissed',x'00','m','r1','natural-1','a / b','[]','{}',3,3,3,1,1)`)
-	db.Exec(`INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1),('tp1','OTHER.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1),('tp1','OTHER.opus',0,500,1)`)
 	ctx := context.Background()
 	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "OTHER.opus", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
 	}
 	var state, prior string
 	var name *string
-	db.QueryRow(`SELECT state,COALESCE(prior_state,''),draft_name FROM topic_proposal WHERE id='tp1'`).Scan(&state, &prior, &name)
+	mustScan(t, db.QueryRow(`SELECT state,COALESCE(prior_state,''),draft_name FROM topic_proposal WHERE id='tp1'`), &state, &prior, &name)
 	if state != proposalRecompute || prior != proposalDismissed || name != nil {
 		t.Fatalf("state %s prior %s name %v", state, prior, name)
 	}
@@ -513,7 +518,7 @@ func TestRecomputeRebuildsFromLiveMeetingsAndGoesStaleBelowThree(t *testing.T) {
 		t.Fatal(err)
 	}
 	var id string
-	s.store.db.QueryRow(`SELECT id FROM topic_proposal WHERE meeting_count=4`).Scan(&id)
+	mustScan(t, s.store.db.QueryRow(`SELECT id FROM topic_proposal WHERE meeting_count=4`), &id)
 	retire := func(name string) {
 		t.Helper()
 		retireTopicTestMeeting(t, s, name)
@@ -527,7 +532,7 @@ func TestRecomputeRebuildsFromLiveMeetingsAndGoesStaleBelowThree(t *testing.T) {
 	state := func() (string, int) {
 		var st string
 		var n int
-		s.store.db.QueryRow(`SELECT state,meeting_count FROM topic_proposal WHERE id=?`, id).Scan(&st, &n)
+		mustScan(t, s.store.db.QueryRow(`SELECT state,meeting_count FROM topic_proposal WHERE id=?`, id), &st, &n)
 		return st, n
 	}
 	retire("m3.opus")
@@ -553,23 +558,24 @@ func proposalFixture(t *testing.T, n int, text string, speakers ...string) (*top
 		t.Fatal(err)
 	}
 	var id string
-	s.store.db.QueryRow(`SELECT id FROM topic_proposal WHERE flags_json NOT LIKE '%"edges":true%'`).Scan(&id)
+	mustScan(t, s.store.db.QueryRow(`SELECT id FROM topic_proposal WHERE flags_json NOT LIKE '%"edges":true%'`), &id)
 	if id == "" {
 		t.Fatal("no proposal")
 	}
 	return s, v, id
 }
 
-func proposalState(s *topicsService, id string) string {
+func proposalState(t *testing.T, s *topicsService, id string) string {
+	t.Helper()
 	var state string
-	s.store.db.QueryRow(`SELECT state FROM topic_proposal WHERE id=?`, id).Scan(&state)
+	mustScan(t, s.store.db.QueryRow(`SELECT state FROM topic_proposal WHERE id=?`, id), &state)
 	return state
 }
 
 func TestSpeakersNamesNeverNameAProposal(t *testing.T) {
 	s, _, id := proposalFixture(t, 3, "zelda says the garage parking permits are late, zelda again", "zelda")
 	var hints string
-	s.store.db.QueryRow(`SELECT hints_json FROM topic_proposal WHERE id=?`, id).Scan(&hints)
+	mustScan(t, s.store.db.QueryRow(`SELECT hints_json FROM topic_proposal WHERE id=?`, id), &hints)
 	if strings.Contains(hints, "zelda") || hints == "[]" {
 		t.Fatalf("hints %s", hints)
 	}
@@ -591,7 +597,7 @@ func TestANamingReadThatFailsIsLoggedAndKeepsTheNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	var name string
-	s.store.db.QueryRow(`SELECT COALESCE(draft_name,'') FROM topic_proposal WHERE id=?`, id).Scan(&name)
+	mustScan(t, s.store.db.QueryRow(`SELECT COALESCE(draft_name,'') FROM topic_proposal WHERE id=?`, id), &name)
 	if name == "" || !strings.Contains(logged.String(), "room room-a: naming:") {
 		t.Fatalf("draft name %q after a pass that could not read search; log: %s", name, logged.String())
 	}
@@ -621,7 +627,7 @@ func TestARoomsOtherSpeakersNeverNameAProposal(t *testing.T) {
 		t.Fatal(err)
 	}
 	var hints string
-	s.store.db.QueryRow(`SELECT COALESCE(hints_json,'') FROM topic_proposal WHERE room_id='room-a' AND flags_json NOT LIKE '%"edges":true%'`).Scan(&hints)
+	mustScan(t, s.store.db.QueryRow(`SELECT COALESCE(hints_json,'') FROM topic_proposal WHERE room_id='room-a' AND flags_json NOT LIKE '%"edges":true%'`), &hints)
 	if strings.Contains(hints, "zelda") || !strings.Contains(hints, "garage") {
 		t.Fatalf("hints %s: want garage, and no zelda", hints)
 	}
@@ -643,7 +649,7 @@ func TestARoomsOtherSpeakersNeverNameAProposal(t *testing.T) {
 		t.Fatal(err)
 	}
 	hints = ""
-	s.store.db.QueryRow(`SELECT COALESCE(hints_json,'') FROM topic_proposal WHERE room_id='room-a' AND meeting_count=4`).Scan(&hints)
+	mustScan(t, s.store.db.QueryRow(`SELECT COALESCE(hints_json,'') FROM topic_proposal WHERE room_id='room-a' AND meeting_count=4`), &hints)
 	if strings.Contains(hints, "zelda") || !strings.Contains(hints, "garage") {
 		t.Fatalf("hints after the recompute %s: want garage, and no zelda", hints)
 	}
@@ -654,23 +660,23 @@ func TestAPassNeverOverwritesAProposalWaitingForItsRecompute(t *testing.T) {
 	ctx := context.Background()
 	// A retirement put it into recompute; the next pass of the room still
 	// builds the same group from the meetings it read before.
-	s.store.db.Exec(`UPDATE topic_proposal SET prior_state=state,state='recompute',draft_name=NULL WHERE id=?`, id)
+	mustExec(t, s.store.db, `UPDATE topic_proposal SET prior_state=state,state='recompute',draft_name=NULL WHERE id=?`, id)
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
 	meetings, _ := s.roomMeetings(ctx, v)
 	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs, nil, s.store.unix()); err != nil {
 		t.Fatal(err)
 	}
 	var count int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE flags_json NOT LIKE '%"edges":true%'`).Scan(&count)
-	if proposalState(s, id) != proposalRecompute || count != 1 {
-		t.Fatalf("state %s, %d proposals: the pass overwrote it or inserted a twin", proposalState(s, id), count)
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE flags_json NOT LIKE '%"edges":true%'`), &count)
+	if proposalState(t, s, id) != proposalRecompute || count != 1 {
+		t.Fatalf("state %s, %d proposals: the pass overwrote it or inserted a twin", proposalState(t, s, id), count)
 	}
 }
 
 func TestADecidedProposalKeepsItsDecisionThroughRecompute(t *testing.T) {
 	s, v, id := proposalFixture(t, 3, "garage parking permits")
 	ctx := context.Background()
-	s.store.db.Exec(`UPDATE topic_proposal SET state='approved' WHERE id=?`, id)
+	mustExec(t, s.store.db, `UPDATE topic_proposal SET state='approved' WHERE id=?`, id)
 	retireTopicTestMeeting(t, s, "m2.opus")
 	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m2.opus", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
@@ -678,7 +684,7 @@ func TestADecidedProposalKeepsItsDecisionThroughRecompute(t *testing.T) {
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if state := proposalState(s, id); state != proposalApproved {
+	if state := proposalState(t, s, id); state != proposalApproved {
 		t.Fatalf("after recompute: %s", state)
 	}
 	// The theme comes up again in a new meeting: it stays approved.
@@ -687,7 +693,7 @@ func TestADecidedProposalKeepsItsDecisionThroughRecompute(t *testing.T) {
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if state := proposalState(s, id); state != proposalApproved {
+	if state := proposalState(t, s, id); state != proposalApproved {
 		t.Fatalf("after the theme came back: %s", state)
 	}
 }
@@ -695,7 +701,7 @@ func TestADecidedProposalKeepsItsDecisionThroughRecompute(t *testing.T) {
 func TestRecomputeWaitsForMembersOfAnotherModelAndKeepsADismissal(t *testing.T) {
 	s, v, id := proposalFixture(t, 4, "garage parking permits")
 	ctx := context.Background()
-	s.store.db.Exec(`UPDATE topic_proposal SET state='dismissed' WHERE id=?`, id)
+	mustExec(t, s.store.db, `UPDATE topic_proposal SET state='dismissed' WHERE id=?`, id)
 	// One member was embedded again under another model; another is retired.
 	old := v
 	old.ModelRevision = "embeddinggemma-2-text-int8@rev0"
@@ -708,7 +714,7 @@ func TestRecomputeWaitsForMembersOfAnotherModelAndKeepsADismissal(t *testing.T) 
 	if err := s.recomputeProposals(ctx, inputs); err != nil {
 		t.Fatal(err)
 	}
-	if state := proposalState(s, id); state != proposalRecompute {
+	if state := proposalState(t, s, id); state != proposalRecompute {
 		t.Fatalf("it must wait, hidden, for the member's new vectors: %s", state)
 	}
 	seedRoomMeeting(t, s, "m1.opus", "room-a", 2, 2, v, uvec(0, 1, 0, 0), "garage parking permits")
@@ -717,7 +723,7 @@ func TestRecomputeWaitsForMembersOfAnotherModelAndKeepsADismissal(t *testing.T) 
 	if err := s.recomputeProposals(ctx, inputs); err != nil {
 		t.Fatal(err)
 	}
-	if state := proposalState(s, id); state != proposalDismissed {
+	if state := proposalState(t, s, id); state != proposalDismissed {
 		t.Fatalf("the dismissal is kept: %s", state)
 	}
 }
@@ -752,7 +758,7 @@ func TestAProposalWaitingInRecomputeIsTriedAgainLaterOrWhenItsRoomChanges(t *tes
 				if err := s.recomputeProposals(ctx, inputs); err != nil {
 					t.Fatal(err)
 				}
-				return proposalState(s, id)
+				return proposalState(t, s, id)
 			}
 			if state := recompute(); state != proposalRecompute {
 				t.Fatalf("with no text for a member it must wait: %s", state)
@@ -796,9 +802,9 @@ func TestARecomputeThatFailsDoesNotHoldBackTheRoomPass(t *testing.T) {
 		t.Fatalf("a pass with one unreadable recompute member: %v", err)
 	}
 	var roomB int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE room_id='room-b' AND state='open'`).Scan(&roomB)
-	if roomB == 0 || proposalState(s, id) != proposalRecompute {
-		t.Fatalf("room-b has %d open proposals, the failing one is %s; log: %s", roomB, proposalState(s, id), logged.String())
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE room_id='room-b' AND state='open'`), &roomB)
+	if roomB == 0 || proposalState(t, s, id) != proposalRecompute {
+		t.Fatalf("room-b has %d open proposals, the failing one is %s; log: %s", roomB, proposalState(t, s, id), logged.String())
 	}
 	failures := func() int { return strings.Count(logged.String(), "recompute "+id) }
 	if failures() != 1 {
@@ -829,8 +835,8 @@ func TestRecomputeFinishesAProposalThatCannotBeNamed(t *testing.T) {
 	}
 	var name *string
 	var meetings int
-	s.store.db.QueryRow(`SELECT draft_name,meeting_count FROM topic_proposal WHERE id=?`, id).Scan(&name, &meetings)
-	if state := proposalState(s, id); state != proposalStale || name != nil || meetings != 1 {
+	mustScan(t, s.store.db.QueryRow(`SELECT draft_name,meeting_count FROM topic_proposal WHERE id=?`, id), &name, &meetings)
+	if state := proposalState(t, s, id); state != proposalStale || name != nil || meetings != 1 {
 		t.Fatalf("state %s, name %v, %d meetings: want stale, unnamed, on the one meeting left", state, name, meetings)
 	}
 }
@@ -911,7 +917,7 @@ func BenchmarkClusteringABusyRoom(b *testing.B) {
 func TestASplitDismissedThemeStaysDismissedAndTheCapCountsOpenOnly(t *testing.T) {
 	s, v, dismissedID := proposalFixture(t, 3, "garage parking permits")
 	ctx := context.Background()
-	s.store.db.Exec(`UPDATE topic_proposal SET state='dismissed' WHERE id=?`, dismissedID)
+	mustExec(t, s.store.db, `UPDATE topic_proposal SET state='dismissed' WHERE id=?`, dismissedID)
 	// A second theme in the same room, and room for one open proposal only.
 	for i := range 3 {
 		seedRoomMeeting(t, s, fmt.Sprintf("n%d.opus", i), "room-a", 10+i, int64(20+i), v, uvec(0, 0.3, 0.95, 0), "canteen menu vegetarian options")
@@ -931,22 +937,22 @@ func TestASplitDismissedThemeStaysDismissedAndTheCapCountsOpenOnly(t *testing.T)
 		open = append(open, name)
 	}
 	rows.Close()
-	if proposalState(s, dismissedID) != proposalDismissed || len(open) != 1 || !strings.Contains(open[0], "canteen") && !strings.Contains(open[0], "menu") && !strings.Contains(open[0], "vegetarian") {
-		t.Fatalf("dismissed %s, open %v: the dismissed theme took the only open slot", proposalState(s, dismissedID), open)
+	if proposalState(t, s, dismissedID) != proposalDismissed || len(open) != 1 || !strings.Contains(open[0], "canteen") && !strings.Contains(open[0], "menu") && !strings.Contains(open[0], "vegetarian") {
+		t.Fatalf("dismissed %s, open %v: the dismissed theme took the only open slot", proposalState(t, s, dismissedID), open)
 	}
 	// The dismissed theme splits: one half matches its row, the other is a
 	// new group made of dismissed passages, and must not be proposed.
-	s.store.db.Exec(`DELETE FROM topic_proposal_member WHERE proposal_id=? AND opus_name='m2.opus'`, dismissedID)
-	s.store.db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+	mustExec(t, s.store.db, `DELETE FROM topic_proposal_member WHERE proposal_id=? AND opus_name='m2.opus'`, dismissedID)
+	mustExec(t, s.store.db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp_other','room-a','dismissed',?,?,?,?,'x','[]','{}',3,3,3,1,1)`, encodeTopicVector(uvec(0, 1, 0, 0)), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion)
-	s.store.db.Exec(`INSERT INTO topic_proposal_member SELECT 'tp_other',opus_name,start_ms,end_ms,sim FROM topic_proposal_member WHERE proposal_id=?`, dismissedID)
+	mustExec(t, s.store.db, `INSERT INTO topic_proposal_member SELECT 'tp_other',opus_name,start_ms,end_ms,sim FROM topic_proposal_member WHERE proposal_id=?`, dismissedID)
 	proposalMaxOpen = 5
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
 	}
 	var garage int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE state='open' AND (draft_name LIKE '%garage%' OR draft_name LIKE '%parking%' OR draft_name LIKE '%permits%')`).Scan(&garage)
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE state='open' AND (draft_name LIKE '%garage%' OR draft_name LIKE '%parking%' OR draft_name LIKE '%permits%')`), &garage)
 	if garage != 0 {
 		t.Fatal("part of a dismissed theme came back open")
 	}
@@ -968,10 +974,10 @@ func TestADecidedThemeThatSplitsStaysDecidedOnLaterPasses(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			s, v, id := proposalFixture(t, 6, "garage parking permits")
 			ctx := context.Background()
-			s.store.db.Exec(`UPDATE topic_proposal SET state=? WHERE id=?`, tc.state, id)
+			mustExec(t, s.store.db, `UPDATE topic_proposal SET state=? WHERE id=?`, tc.state, id)
 			if tc.moved {
-				s.store.db.Exec(`UPDATE topic_proposal SET model_revision='old@0' WHERE id=?`, id)
-				s.store.db.Exec(`UPDATE topic_proposal_member SET start_ms=start_ms-2000,end_ms=end_ms-2000 WHERE proposal_id=?`, id)
+				mustExec(t, s.store.db, `UPDATE topic_proposal SET model_revision='old@0' WHERE id=?`, id)
+				mustExec(t, s.store.db, `UPDATE topic_proposal_member SET start_ms=start_ms-2000,end_ms=end_ms-2000 WHERE proposal_id=?`, id)
 			}
 			// Half of the meetings drift away: the theme is two groups now.
 			for i := 3; i < 6; i++ {
@@ -983,9 +989,9 @@ func TestADecidedThemeThatSplitsStaysDecidedOnLaterPasses(t *testing.T) {
 					t.Fatal(err)
 				}
 				var open, members, meetings int
-				s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE state='open' AND flags_json NOT LIKE '%"edges":true%'`).Scan(&open)
-				s.store.db.QueryRow(`SELECT COUNT(*),COUNT(DISTINCT opus_name) FROM topic_proposal_member WHERE proposal_id=?`, id).Scan(&members, &meetings)
-				if state := proposalState(s, id); open != 0 || state != tc.state || members != 12 || meetings != 6 {
+				mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE state='open' AND flags_json NOT LIKE '%"edges":true%'`), &open)
+				mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*),COUNT(DISTINCT opus_name) FROM topic_proposal_member WHERE proposal_id=?`, id), &members, &meetings)
+				if state := proposalState(t, s, id); open != 0 || state != tc.state || members != 12 || meetings != 6 {
 					t.Fatalf("pass %d after the split: %d open themes; the proposal is %s with %d passages of %d meetings", pass, open, state, members, meetings)
 				}
 			}
@@ -1007,17 +1013,17 @@ func TestTheNightlyPassDeletesLongStaleProposals(t *testing.T) {
  VALUES(?,'room-a','stale',?,?,?,?,'canteen','[]','{}',3,3,3,1,?)`, row.id, encodeTopicVector(uvec(0, 0, 1, 0)), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion, row.at.Unix()); err != nil {
 			t.Fatal(err)
 		}
-		s.store.db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'gone.opus',0,500,1)`, row.id)
+		mustExec(t, s.store.db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'gone.opus',0,500,1)`, row.id)
 	}
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
 	}
 	var old, oldMembers int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE id='tp_old'`).Scan(&old)
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal_member WHERE proposal_id='tp_old'`).Scan(&oldMembers)
-	if old != 0 || oldMembers != 0 || proposalState(s, "tp_recent") != proposalStale || proposalState(s, id) != proposalOpen {
-		t.Fatalf("after the nightly pass: tp_old %d rows, %d members; tp_recent %q; the room's proposal %q", old, oldMembers, proposalState(s, "tp_recent"), proposalState(s, id))
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE id='tp_old'`), &old)
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal_member WHERE proposal_id='tp_old'`), &oldMembers)
+	if old != 0 || oldMembers != 0 || proposalState(t, s, "tp_recent") != proposalStale || proposalState(t, s, id) != proposalOpen {
+		t.Fatalf("after the nightly pass: tp_old %d rows, %d members; tp_recent %q; the room's proposal %q", old, oldMembers, proposalState(t, s, "tp_recent"), proposalState(t, s, id))
 	}
 }
 
@@ -1045,7 +1051,7 @@ func TestARoomThatFailsIsTriedAgainLaterAndTheNightlyPassCompletes(t *testing.T)
 		return rooms, nightly
 	}
 	clusteredAt := func() (at int64) {
-		s.store.db.QueryRow(`SELECT updated_at FROM topic_proposal WHERE id=?`, id).Scan(&at)
+		mustScan(t, s.store.db.QueryRow(`SELECT updated_at FROM topic_proposal WHERE id=?`, id), &at)
 		return at
 	}
 	if err := s.proposalPass(ctx); err != nil {
@@ -1086,7 +1092,7 @@ func TestRecomputeMapsMovedPassagesAndKeepsStale(t *testing.T) {
 	if err := s.vectors.replaceMeeting(ctx, "m0.opus", set); err != nil {
 		t.Fatal(err)
 	}
-	s.store.db.Exec(`UPDATE topic_proposal SET state='stale' WHERE id=?`, id)
+	mustExec(t, s.store.db, `UPDATE topic_proposal SET state='stale' WHERE id=?`, id)
 	retireTopicTestMeeting(t, s, "m3.opus")
 	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3.opus", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
@@ -1096,8 +1102,8 @@ func TestRecomputeMapsMovedPassagesAndKeepsStale(t *testing.T) {
 		t.Fatal(err)
 	}
 	var meetings int
-	s.store.db.QueryRow(`SELECT meeting_count FROM topic_proposal WHERE id=?`, id).Scan(&meetings)
-	if state := proposalState(s, id); state != proposalStale || meetings != 3 {
+	mustScan(t, s.store.db.QueryRow(`SELECT meeting_count FROM topic_proposal WHERE id=?`, id), &meetings)
+	if state := proposalState(t, s, id); state != proposalStale || meetings != 3 {
 		t.Fatalf("state %s with %d meetings: moved passages must map, and stale stays stale", state, meetings)
 	}
 }
@@ -1125,11 +1131,11 @@ func TestApproveRechecksTheDraftAndTheAdoptedTagInItsTransaction(t *testing.T) {
  VALUES(?,'r1','open',?,'m','r1','natural-1','garage','["garage"]','{}',3,3,3,1,1)`, id, encodeTopicVector(uvec(1, 0))); err != nil {
 			t.Fatal(err)
 		}
-		db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,1)`, id)
+		mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,1)`, id)
 	}
 	// A pass adds a second shared term after the request's initial check.
 	proposalBeforeDecide = func() {
-		db.Exec(`UPDATE topic_proposal SET draft_name='budget / money',hints_json='["budget","money"]' WHERE id='tp_renamed'`)
+		mustExec(t, db, `UPDATE topic_proposal SET draft_name='budget / money',hints_json='["budget","money"]' WHERE id='tp_renamed'`)
 	}
 	rec := reviewCall(h, http.MethodPost, "proposals/tp_renamed", "alice", `{"requestId":"r1","action":"approve","label":"Budget","definition":"Money for the year."}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "budget") {
@@ -1145,7 +1151,7 @@ func TestApproveRechecksTheDraftAndTheAdoptedTagInItsTransaction(t *testing.T) {
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "label-taken") {
 		t.Fatalf("the adopted tag became a topic meanwhile: %d %s", rec.Code, rec.Body)
 	}
-	if proposalState(topics, "tp_adopt") != proposalOpen {
+	if proposalState(t, topics, "tp_adopt") != proposalOpen {
 		t.Fatal("the refused approve leaves the proposal open")
 	}
 }
@@ -1157,14 +1163,14 @@ func TestAPassKeepsADecisionMadeWhileItNamedTheGroups(t *testing.T) {
 	ctx := context.Background()
 	t.Cleanup(func() { proposalBeforeWrite = nil })
 	proposalBeforeWrite = func() {
-		s.store.db.Exec(`UPDATE topic_proposal SET state='dismissed' WHERE id=?`, id)
+		mustExec(t, s.store.db, `UPDATE topic_proposal SET state='dismissed' WHERE id=?`, id)
 	}
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
 	meetings, _ := s.roomMeetings(ctx, v)
 	if err := s.clusterRoom(ctx, "room-a", meetings["room-a"], inputs, nil, s.store.unix()); err != nil {
 		t.Fatal(err)
 	}
-	if got := proposalState(s, id); got != proposalDismissed {
+	if got := proposalState(t, s, id); got != proposalDismissed {
 		t.Fatalf("state %s: the pass reopened a dismissal", got)
 	}
 }
@@ -1190,9 +1196,9 @@ func (q *memberRacingQuerier) QueryContext(ctx context.Context, query string, ar
 func TestAProposalGainingAnUnreadableMemberMidReadIsNotServed(t *testing.T) {
 	_, _, topics := topicLibraryService(t, "MEETING1.opus")
 	db := topics.store.db
-	db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','open',x'00','m','r1','natural-1','a / b','[]','{}',3,3,3,1,1)`)
-	db.Exec(`INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
 	q := &memberRacingQuerier{topicQuerier: db, db: db}
 	found, err := visibleProposalsIn(context.Background(), q, []string{"MEETING1.opus"}, "", "")
 	if err != nil || !q.added || len(found) != 0 {
