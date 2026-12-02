@@ -3,9 +3,11 @@ package operator
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 
+	ann "cassini-annotations"
 	"cassini-annotations/startertopics"
 )
 
@@ -37,6 +39,52 @@ func TestStarterLibraryInstalledOnceAndPreservesExistingTopics(t *testing.T) {
 		t.Fatalf("after a second install: %d starters, %d origins, want %d: %v", again, origins, count, err)
 	}
 }
+
+// A team that already tags meetings "decisions" gets the starter on that tag,
+// not a second tag of the same name beside it.
+func TestAStarterTakesTheTagPeopleAlreadyUseUnderItsName(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	store := s.store.annotationStore
+	for i, name := range []string{"a.opus", "b.opus"} {
+		recordMarks(t, store, name, annotatedFile(t, fmt.Sprintf("c%d", i), testTagNamespaceA,
+			[]testTag{{"tag_decided", "decisions"}, {"tag_agenda", "Agenda"}}, meetingMark("m1", "tag_decided"), meetingMark("m2", "tag_agenda")))
+	}
+	// One file spells it otherwise under another id: the tag on more files wins.
+	recordMarks(t, store, "c.opus", annotatedFile(t, "c9", testTagNamespaceA, []testTag{{"tag_other", "Decisions"}}, meetingMark("m1", "tag_other")))
+	// Agenda's tag is a described topic already: the starter stays out, as before.
+	seedSuggestion(t, s, "tag_agenda", "Agenda", "a.opus")
+
+	// While the tag index is still being built for the first time, nothing
+	// is installed: the tags are not all known yet.
+	store.rebuildPending.Store(true)
+	if err := s.store.installStarters(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := s.store.db.QueryRow(`SELECT count(*) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("%d starters installed before the tag index was built: %v", count, err)
+	}
+	store.rebuildPending.Store(false)
+	if err := s.store.installStarters(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var id, label string
+	if err := s.store.db.QueryRow(`SELECT tag_id,label FROM topic_library WHERE origin='starter:decisions'`).Scan(&id, &label); err != nil || id != "tag_decided" || label != "Decisions" {
+		t.Fatalf("the starter is %q %q, want the tag in use: %v", id, label, err)
+	}
+	if row, _, _ := topicByID(ctx, s.store.db, id); starterViewOf(row) == nil {
+		t.Fatal("the adopted tag is not served as a starter")
+	}
+	if err := s.store.db.QueryRow(`SELECT count(*) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&count); err != nil || count != len(startertopics.Catalog)-1 {
+		t.Fatalf("installed %d starters: %v", count, err)
+	}
+	// A name nobody uses as a tag gets an id of its own.
+	if err := s.store.db.QueryRow(`SELECT tag_id FROM topic_library WHERE origin='starter:wrap-up'`).Scan(&id); err != nil || !ann.IsAnnotationID(id) || id == "tag_decided" {
+		t.Fatalf("a starter without a tag: %q %v", id, err)
+	}
+}
+
 func TestStarterMatchesShortEvidenceInItsPartOfTheMeeting(t *testing.T) {
 	for i := range startertopics.Catalog {
 		s := &startertopics.Catalog[i]

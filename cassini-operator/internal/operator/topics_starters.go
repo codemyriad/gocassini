@@ -31,6 +31,12 @@ const starterAuthor = "Cassini starter library"
 // trying the preview. Library edits, retirements and existing names belong to
 // the people using it. A starter nobody edited moves to its current wording.
 func (s *topicsStore) installStarters(ctx context.Context) error {
+	// The first build of the tag index is still running: wait for it, so a
+	// starter finds the tag people already use under its name. The
+	// reconciler calls again.
+	if s.rebuildPending.Load() {
+		return nil
+	}
 	for version := 1; version <= startertopics.LibraryVersion; version++ {
 		marker := fmt.Sprintf("starter_library_v%d", version)
 		if done, err := s.meta(ctx, marker); err != nil {
@@ -77,9 +83,17 @@ func addStarters(ctx context.Context, tx *sql.Tx, version int, now int64) error 
 		if exists {
 			continue
 		}
-		id, err := ann.NewAnnotationTagID()
+		// A tag people already use under this name becomes the starter, as a
+		// described tag does: a confirm then marks that tag, never a second
+		// one with the same name.
+		id, found, err := tagInUseByLabel(ctx, tx, starter.Label)
 		if err != nil {
 			return err
+		}
+		if !found {
+			if id, err = ann.NewAnnotationTagID(); err != nil {
+				return err
+			}
 		}
 		if err := insertLibraryTopic(ctx, tx, starterAuthor, now, libraryInsert{TagID: id, Label: starter.Label, Definition: starter.Definition, Origin: starterOrigin + starter.Key}); err != nil {
 			return err
@@ -87,6 +101,24 @@ func addStarters(ctx context.Context, tx *sql.Tx, version int, now int64) error 
 		active++
 	}
 	return nil
+}
+
+// tagInUseByLabel is the tag the indexed recordings use for label, whoever
+// may read them: the one on the most recordings, then the one spelled exactly
+// so, then the smallest id. A tag that is a library topic already is
+// not offered. Only a starter asks: its name is Cassini's own, so taking the
+// id tells nobody that a meeting they cannot read carries the word.
+func tagInUseByLabel(ctx context.Context, tx *sql.Tx, label string) (string, bool, error) {
+	var id string
+	err := tx.QueryRowContext(ctx, `SELECT t.tag_id FROM annotation_tag t
+ JOIN meeting_annotations m ON m.opus_name=t.opus_name AND m.state=?2
+ WHERE t.label_folded=?1 AND NOT EXISTS(SELECT 1 FROM topic_library l WHERE l.tag_id=t.tag_id)
+ GROUP BY t.tag_id ORDER BY COUNT(*) DESC, SUM(t.label=?3) DESC, t.tag_id LIMIT 1`,
+		foldTagLabel(label), annotationsStateIndexed, label).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return id, err == nil, err
 }
 
 // rewordStarters moves starters still on a definition Cassini shipped earlier
