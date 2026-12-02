@@ -1301,7 +1301,10 @@ func (s *annotationService) libraryTagAppearance(ctx context.Context, batch *ann
 // and colour. A label another active topic holds is refused. When the
 // library changed, undo takes the change back, history row included: it is
 // for a job that then does not start, so the files and the library keep one
-// name. undo is nil when nothing changed.
+// name. The undo moves the revision on rather than back, because a reader may
+// have seen the changed topic under the new revision, and an edit made
+// against that revision must not match a later, different topic. undo is nil
+// when nothing changed.
 func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller string, label, color, icon *string) (undo func(context.Context) error, err error) {
 	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
 		row, exists, err := topicByID(ctx, tx, tagID)
@@ -1355,7 +1358,7 @@ func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller 
 				// Only while this edit is the topic's latest: a later one
 				// was made on top of it and stands.
 				res, err := tx.ExecContext(ctx, `UPDATE topic_library SET label=?,label_folded=?,color=?,icon=?,revision=?,updated_by=?,updated_at=? WHERE tag_id=? AND revision=?`,
-					row.Label, foldTagLabel(row.Label), row.Color, row.Icon, row.Revision, updatedBy, row.UpdatedAt, tagID, row.Revision+1)
+					row.Label, foldTagLabel(row.Label), row.Color, row.Icon, row.Revision+2, updatedBy, row.UpdatedAt, tagID, row.Revision+1)
 				if err != nil {
 					return err
 				}

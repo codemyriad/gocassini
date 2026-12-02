@@ -485,13 +485,16 @@ func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
 	after, _, _ := topicByID(ctx, db, hiring.TagID)
 	var events int
 	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE tag_id=?`, hiring.TagID), &events)
-	if after != before || events != 1 {
+	// The revision moves on past the one the rename used; the rest is as it was.
+	moved := before
+	moved.Revision = before.Revision + 2
+	if after != moved || events != 1 {
 		t.Fatalf("the library kept the failed rename: %+v, %d events", after, events)
 	}
 
 	// From the topic editor the topic is saved, and the answer says the
 	// caller's recordings were not rewritten.
-	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r2","expectRevision":1,"label":"Recruiting"}`)
+	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r2","expectRevision":3,"label":"Recruiting"}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"filesUnchanged":true`) || !strings.Contains(rec.Body.String(), `"job":null`) {
 		t.Fatalf("a topic rename whose job cannot start: %d %s", rec.Code, rec.Body)
 	}
@@ -499,11 +502,40 @@ func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	// With a job, and with no file to rewrite, nothing is flagged.
-	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r3","expectRevision":2,"label":"Recruitment"}`)
+	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r3","expectRevision":4,"label":"Recruitment"}`)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "filesUnchanged") || !strings.Contains(rec.Body.String(), `"job":{`) {
 		t.Fatalf("a topic rename with a job: %d %s", rec.Code, rec.Body)
 	}
 	waitTagJob(t, s, "alice")
+}
+
+// A reader may see the topic under the revision of a Tag manager rename that
+// is then taken back. An edit made against that revision must not be taken
+// for an edit of a later topic that happens to reach the same number.
+func TestAnUndoneTagRenameNeverReissuesItsRevision(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
+	label := "Recruiting"
+	undo, err := topics.libraryFollowTagEdit(ctx, hiring.TagID, "alice", &label, nil, nil)
+	if err != nil || undo == nil {
+		t.Fatalf("follow a rename: %v", err)
+	}
+	seen, _, _ := topicByID(ctx, topics.store.db, hiring.TagID)
+	if err := undo(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now, _, _ := topicByID(ctx, topics.store.db, hiring.TagID)
+	if now.Label != "hiring" || now.Revision <= seen.Revision {
+		t.Fatalf("after the undo the topic is %q at revision %d; the rename was revision %d", now.Label, now.Revision, seen.Revision)
+	}
+	// An unrelated edit on the current revision.
+	edited := decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "bob", fmt.Sprintf(`{"requestId":"r2","expectRevision":%d,"color":"teal"}`, now.Revision)))
+	// The reader who saw the rename saves against its revision.
+	rec := topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "carol", fmt.Sprintf(`{"requestId":"r3","expectRevision":%d,"definition":"Stale."}`, seen.Revision))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "revision-conflict") {
+		t.Fatalf("an edit against the undone rename's revision %d (the topic is at %d): %d %s", seen.Revision, edited.Revision, rec.Code, rec.Body)
+	}
 }
 
 func TestTopicRenameRefusesAVisibleTagsLabelAndABusyCaller(t *testing.T) {
