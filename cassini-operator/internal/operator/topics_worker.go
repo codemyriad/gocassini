@@ -538,6 +538,19 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 			s.logf("release %s: %v", row.OpusName, err)
 		}
 	}
+	// fail charges the meeting an attempt, unless the work was stopped: a
+	// read that a recording or shutdown cut short is not the meeting's
+	// failure, whichever step it stopped.
+	fail := func(err error) {
+		if ctx.Err() != nil {
+			if errors.Is(context.Cause(ctx), errRecordingPriority) {
+				s.countPreemption()
+			}
+			deferred(0, "")
+			return
+		}
+		s.failRow(base, row, err)
+	}
 	if err := s.memory(ctx); err != nil {
 		if ctx.Err() != nil {
 			s.countPreemption()
@@ -552,7 +565,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 	}
 	tmp, err := os.MkdirTemp(s.rt.cfg.WorkRoot, topicsWorkDirPrefix)
 	if err != nil {
-		s.failRow(base, row, err)
+		fail(err)
 		return
 	}
 	defer os.RemoveAll(tmp)
@@ -580,13 +593,13 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 			s.holdWorker(topicReasonArchiveUnavailable, err)
 			deferred(0, topicReasonArchiveUnavailable)
 		default:
-			s.failRow(base, row, err)
+			fail(err)
 		}
 		return
 	}
 	knownKey, err := s.vectors.embedKey(ctx, row.OpusName)
 	if err != nil {
-		s.failRow(base, row, err)
+		fail(err)
 		return
 	}
 	out := filepath.Join(tmp, "passages.jsonl")
@@ -598,7 +611,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		// the job's bundle beside it is the one that produced it.
 		bundle, ok, linkErr := s.linkBundle(row, tmp)
 		if linkErr != nil {
-			s.failRow(base, row, linkErr)
+			fail(linkErr)
 			return
 		}
 		if ok {
@@ -641,7 +654,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 			s.holdWorker(topicReasonModelUnavailable, err)
 			deferred(time.Minute, topicReasonModelUnavailable)
 		default:
-			s.failRow(base, row, err)
+			fail(err)
 		}
 		return
 	}
@@ -652,7 +665,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		if err != nil || !ok || stored.EmbedKey != run.embedKey {
 			// The sidecar lost them since the key was read: embed again.
 			if err := s.vectors.forgetMeeting(ctx, row.OpusName); err != nil {
-				s.failRow(base, row, err)
+				fail(err)
 				return
 			}
 			deferred(0, "")
@@ -661,7 +674,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		set = stored
 		if run.speakers != nil && !slices.Equal(run.speakers, stored.SpeakerTermHashes) {
 			if err := s.vectors.setSpeakerTerms(base, row.OpusName, stored.EmbedKey, run.speakers); err != nil && !errors.Is(err, errMeetingRetired) {
-				s.failRow(base, row, err)
+				fail(err)
 				return
 			}
 			set.SpeakerTermHashes = run.speakers
@@ -669,7 +682,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 	} else {
 		set, err = readTopicPassagesFile(out)
 		if err != nil {
-			s.failRow(base, row, err)
+			fail(err)
 			return
 		}
 		if err := s.vectors.replaceMeeting(base, row.OpusName, set); err != nil {
@@ -677,7 +690,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 				s.dropRetired(base, row)
 				return
 			}
-			s.failRow(base, row, err)
+			fail(err)
 			return
 		}
 		s.statsMu.Lock()
@@ -707,7 +720,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		if err == nil {
 			err = errors.New("the control definitions have no vectors yet")
 		}
-		s.failRow(base, row, err)
+		fail(err)
 		return
 	}
 	scores := scoreMeetingTopics(set.passages(), inputs)
@@ -716,7 +729,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 			s.dropRetired(base, row)
 			return
 		}
-		s.failRow(base, row, err)
+		fail(err)
 		return
 	}
 	s.markRoomDirty(base, row.OpusName)
