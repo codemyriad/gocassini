@@ -108,20 +108,17 @@ describe("topic helpers", () => {
     expect(requeuedItem(item, view([{ startMs: 0, endMs: 1 }]), "t2")).toBeNull();
     // Switched off meanwhile: the answer says nothing about the suggestion.
     expect(() => requeuedItem(item, { enabled: false }, "t1")).toThrow();
-    // The suggestion reads as before and a passage still holds the quote.
-    const asBefore = (evidence: { startMs: number; endMs: number }[]) => {
-      const v = view(evidence);
-      v.suggestions[0] = { ...v.suggestions[0], rule: "supporting-words", supportWords: 90 };
-      return v;
-    };
-    expect(requeuedItem(item, asBefore([{ startMs: 60_000, endMs: 90_000 }, { startMs: 200_000, endMs: 230_000 }]), "t1")).toEqual(item);
-    // Scored differently (a changed transcript or definition): a passage at
-    // the quote's time may say something else now, so no quote.
+    // Scored differently (a changed transcript or definition): the row says
+    // what the suggestion rests on now, without the old quote.
     expect(requeuedItem(item, view([{ startMs: 60_000, endMs: 90_000 }]), "t1"))
       .toEqual({ ...item, rule: "short-strong", supportWords: 40, passages: 1, quote: undefined, quoteStartMs: undefined });
-    // The passage that held the quote is gone: no quote rather than an old one.
-    expect(requeuedItem(item, asBefore([{ startMs: 0, endMs: 30_000 }, { startMs: 200_000, endMs: 230_000 }]), "t1"))
-      .toEqual({ ...item, quote: undefined, quoteStartMs: undefined });
+    // A suggestion that reads exactly as before also comes back without its
+    // quote: a corrected transcript can change the words at that time and
+    // keep their count, and the meeting's suggestions carry no text to
+    // compare the quote with.
+    const asBefore = view([{ startMs: 60_000, endMs: 90_000 }, { startMs: 200_000, endMs: 230_000 }]);
+    asBefore.suggestions[0] = { ...asBefore.suggestions[0], rule: "supporting-words", supportWords: 90 };
+    expect(requeuedItem(item, asBefore, "t1")).toEqual({ ...item, quote: undefined, quoteStartMs: undefined });
   });
 
   it("counts every passage the popover lists in the why line", () => {

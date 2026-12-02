@@ -400,20 +400,18 @@ export function queueWhy(item: Pick<TopicQueueItem, "rule" | "supportWords" | "p
 // and a definition or transcript changed meanwhile can leave the suggestion
 // withdrawn. A view with topic suggestions switched off says nothing about
 // the suggestion, so it is refused rather than read as "not suggested". The
-// row's quote is kept only while the suggestion reads as it did when the
-// quote was taken (same rule, words and passages) and a passage still holds
-// it: a passage at the same time in a changed transcript may say something
-// else.
+// row comes back without its quote: the meeting's suggestions carry passage
+// times but no text, and a corrected transcript can say something else at
+// the same time with the same word count, so the quote taken before the
+// decision cannot be shown as current. The row shows its quote again when
+// the list is next read from the operator.
 export function requeuedItem(item: TopicQueueItem, view: MeetingSuggestions, tagId: string): TopicQueueItem | null {
   if (view.enabled === false) throw new Error("topic suggestions are switched off");
   const suggestion = view.suggestions?.find((s) => s.tagId === tagId);
   if (!suggestion) return null;
-  const same = suggestion.rule === item.rule && suggestion.supportWords === item.supportWords
-    && (item.passages === undefined || item.passages === suggestion.evidence.length);
-  const quoted = same && item.quoteStartMs !== undefined && suggestion.evidence.some((e) => e.startMs <= item.quoteStartMs! && item.quoteStartMs! < e.endMs);
   return {
     ...item, rule: suggestion.rule, supportWords: suggestion.supportWords, passages: suggestion.evidence.length,
-    quote: quoted ? item.quote : undefined, quoteStartMs: quoted ? item.quoteStartMs : undefined,
+    quote: undefined, quoteStartMs: undefined,
   };
 }
 
