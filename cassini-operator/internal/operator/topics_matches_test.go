@@ -397,11 +397,23 @@ func TestARecordingThatStartsStopsADraftEmbed(t *testing.T) {
 		cancel(errRecordingPriority)
 		return work, func() {}, true
 	}
+	f.s.drafts.limiter = &searchRateLimiter{buckets: map[string]*searchBucket{}, now: time.Now, burst: 1, refill: time.Hour}
 	scope := tagScope{caller: "alice", visible: []string{"MEETING1.opus"}, entries: []catalogHydration{{id: "MEETING1", opusName: "MEETING1.opus"}}}
-	if _, err := f.s.matchDraft(context.Background(), scope, "A draft to preview", "", 0); !errors.Is(err, errPreviewDeferred) {
-		t.Fatalf("an embed a recording stopped: %v", err)
+	for range 3 {
+		if _, err := f.s.matchDraft(context.Background(), scope, "A draft to preview", "", 0); !errors.Is(err, errPreviewDeferred) {
+			t.Fatalf("an embed a recording stopped: %v", err)
+		}
 	}
 	if _, ok := f.s.drafts.vector(draftVectorKey{topicDefinitionSHA("A draft to preview"), f.v.ModelRevision, f.v.RecipeVersion}); ok {
 		t.Fatal("a stopped embed left a vector")
+	}
+	// The stopped embeds cost the person nothing of a budget of one draft.
+	f.s.drafts.gate = nil
+	if _, err := f.s.matchDraft(context.Background(), scope, "A draft to preview", "", 0); err != nil {
+		t.Fatalf("the first draft the model answers: %v", err)
+	}
+	var limited *previewRateLimited
+	if _, err := f.s.matchDraft(context.Background(), scope, "Another draft", "", 0); !errors.As(err, &limited) {
+		t.Fatalf("the budget of one draft is spent: %v", err)
 	}
 }

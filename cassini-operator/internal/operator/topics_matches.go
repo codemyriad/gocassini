@@ -122,6 +122,23 @@ func (d *topicDraftPreviews) allow(caller string) (bool, time.Duration) {
 	return limiter.allow(caller)
 }
 
+// refund gives back the token allow took for an embed that gave no vector:
+// the budget counts drafts the model answered, not attempts a recording,
+// a deadline or a failing model cut short.
+func (d *topicDraftPreviews) refund(caller string) {
+	d.mu.Lock()
+	limiter := d.limiter
+	d.mu.Unlock()
+	if limiter == nil {
+		return
+	}
+	limiter.mu.Lock()
+	defer limiter.mu.Unlock()
+	if bucket, ok := limiter.buckets[strings.TrimSpace(caller)]; ok && bucket.tokens < limiter.burst {
+		bucket.tokens++
+	}
+}
+
 // yieldToRecordings is the gate of a draft embed: the embed starts only while
 // recordings leave room for background work, and it joins the builds a
 // recording that starts cancels. The check and the registration happen under
@@ -413,13 +430,15 @@ func (t *topicsService) embedDraft(ctx context.Context, caller, definition strin
 		return draftVector{}, errPreviewDeferred
 	}
 	defer done()
-	// After the gate: a preview that a recording turns away costs nothing.
+	// After the gate, so a preview a recording turns away costs nothing; an
+	// embed that ends without a vector gives its token back.
 	if allowed, wait := t.drafts.allow(caller); !allowed {
 		return draftVector{}, &previewRateLimited{wait: wait}
 	}
 	text := topicText{Kind: topicTextDefinition, SHA: key.sha, Text: definition}
 	vectors, tooLong, err := t.embedTopicTexts(work, v, []topicText{text})
 	if err != nil {
+		t.drafts.refund(caller)
 		if errors.Is(context.Cause(work), errRecordingPriority) {
 			return draftVector{}, errPreviewDeferred
 		}
@@ -427,6 +446,7 @@ func (t *topicsService) embedDraft(ctx context.Context, caller, definition strin
 	}
 	draft := draftVector{vector: vectors[text], tooLong: len(tooLong) > 0}
 	if !draft.tooLong && len(draft.vector) == 0 {
+		t.drafts.refund(caller)
 		return draftVector{}, errPreviewPreparing
 	}
 	t.drafts.keep(key, draft)
