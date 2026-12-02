@@ -480,12 +480,17 @@ func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 // forgetVanishedAnnotations for the annotations index.
 //
 // Two readings must agree before anything is removed. The listing of the
-// archive only proposes: it must not be empty (an empty listing looks the
-// same as an outage) and must not name the meeting. It can still be minutes
-// old, without a recording published since, so the recording itself is then
-// looked up, and only "not there" removes its data: a lookup that fails keeps
-// it for the next pass. A meeting with a tombstone needs no lookup, because
-// Cassini itself took the recording away.
+// archive only proposes: it must have been read and must not name the
+// meeting. It can still be minutes old, without a recording published since,
+// so the recording itself is then looked up, and only "not there" removes its
+// data: a lookup that fails keeps it for the next pass. A meeting with a
+// tombstone needs no lookup, because Cassini itself took the recording away.
+//
+// An empty listing is what deleting the last recording leaves, and it is
+// also what a listing that went wrong can look like. It proposes every
+// meeting, and the lookups decide as before; but the first recording a
+// lookup finds, or a lookup that fails, shows the listing cannot be trusted,
+// and the pass stops there.
 func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
 	if t.targets == nil || t.delivered == nil {
 		return 0, nil
@@ -495,9 +500,10 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		return 0, err
 	}
 	targets, err := archive()
-	if err != nil || len(targets) == 0 {
+	if err != nil {
 		return 0, err
 	}
+	empty := len(targets) == 0
 	present := make(map[string]bool, len(targets))
 	for _, target := range targets {
 		present[strings.TrimSpace(target.OpusName)] = true
@@ -515,9 +521,16 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 			_, exists, err := t.delivered(ctx, name)
 			if err != nil {
 				t.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
+				if empty {
+					return forgotten, nil
+				}
 				continue
 			}
 			if exists {
+				if empty {
+					t.logf("the archive listing is empty, but %s is there; no topic data is removed on that listing", name)
+					return forgotten, nil
+				}
 				continue
 			}
 			reason = meetingRetireReasonDeleted

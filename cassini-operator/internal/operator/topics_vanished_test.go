@@ -113,9 +113,9 @@ func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
 	}
 }
 
-// Nothing is removed on one reading alone: the listing must be there, must
-// not be empty, must not name the meeting, and the recording itself must
-// then be found gone.
+// Nothing is removed on one reading alone: the listing must be there and
+// must not name the meeting, and the recording itself must then be found
+// gone.
 func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 	notThere := func(context.Context, string) (string, bool, error) { return "", false, nil }
 	other := func(context.Context) ([]searchBackfillTarget, error) {
@@ -128,7 +128,10 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 		"the archive cannot be listed": {func(context.Context) ([]searchBackfillTarget, error) {
 			return nil, errors.New("owner recording inventory returned 503")
 		}, notThere},
-		"the listing is empty": {func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }, notThere},
+		"the listing is empty and the recording is there": {func(context.Context) ([]searchBackfillTarget, error) { return nil, nil },
+			func(context.Context, string) (string, bool, error) { return "digest", true, nil }},
+		"the listing is empty and the recording cannot be looked up": {func(context.Context) ([]searchBackfillTarget, error) { return nil, nil },
+			func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }},
 		"the listing names it": {func(context.Context) ([]searchBackfillTarget, error) {
 			return []searchBackfillTarget{{"job-a", "job-a.opus"}}, nil
 		}, notThere},
@@ -230,5 +233,47 @@ func TestTopicsReconcileScrubsReceiptsLeftAloneForADeletedMeeting(t *testing.T) 
 	}
 	if fmt.Sprint(asked) != "["+name+"]" {
 		t.Fatalf("looked up %v: a scrubbed receipt is not looked up again", asked)
+	}
+}
+
+// Deleting the last recording in Nextcloud Files leaves an empty listing.
+// The recording is then looked up like any other the listing does not name,
+// and its topic data goes at the next hourly check.
+func TestTopicsReconcileForgetsTheLastRecordingDeletedOutsideCassini(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	gone := topicTestLeftovers(t, s, "job-gone")
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, gone); held != "" {
+		t.Fatalf("the deleted recording's topic data is still there: %s", held)
+	}
+}
+
+// An empty listing that a lookup contradicts is not trusted for the rest of
+// the pass: a recording that is still there shows the listing went wrong, so
+// the meetings after it are not removed on it either.
+func TestTopicsReconcileStopsOnAnEmptyListingALookupContradicts(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	there := topicTestLeftovers(t, s, "job-a")
+	notLookedUp := topicTestLeftovers(t, s, "job-b")
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	var asked []string
+	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+		asked = append(asked, name)
+		return "digest", name == there, nil
+	}
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{there, notLookedUp} {
+		if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
+			t.Fatalf("%s lost topic data on a listing a lookup contradicted: %s", name, held)
+		}
+	}
+	if fmt.Sprint(asked) != "["+there+"]" {
+		t.Fatalf("looked up %v after the listing was contradicted", asked)
 	}
 }
