@@ -54,22 +54,22 @@ func TestProposalIdentityAcrossPassesAndModels(t *testing.T) {
 		{ID: "other", ModelRevision: "m@1", Recipe: "r1", Chunker: "natural-1", Centroid: uvec(0, 1), Members: []proposalCandidate{candidateAt("x.opus", 1, 0, nil)}},
 		{ID: "same", ModelRevision: "m@1", Recipe: "r1", Chunker: "natural-1", Centroid: uvec(0, 1), Members: []proposalCandidate{candidateAt("a.opus", 1, 0, nil), candidateAt("b.opus", 2, 0, nil)}},
 	}
-	if got := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
+	if got, _ := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
 		t.Fatalf("member overlap: %v", got)
 	}
 	stored[1].Members = nil
 	stored[1].Centroid = uvec(1, 0.01)
-	if got := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
+	if got, _ := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
 		t.Fatalf("centroid: %v", got)
 	}
 	// From another model: centroids are never compared, members match by
 	// meeting and overlapping time even though starts moved.
 	stored[1].ModelRevision = "m@0"
-	if got := matchProposals([]proposalGroup{group}, stored, v); got[0] != -1 {
+	if got, _ := matchProposals([]proposalGroup{group}, stored, v); got[0] != -1 {
 		t.Fatalf("an old-space centroid must not match: %v", got)
 	}
 	stored[1].Members = []proposalCandidate{{Opus: "a.opus", StartMS: 5000, EndMS: 30000}, {Opus: "b.opus", StartMS: 2000, EndMS: 28000}}
-	if got := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
+	if got, _ := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
 		t.Fatalf("time overlap: %v", got)
 	}
 }
@@ -457,6 +457,47 @@ func TestASplitDismissedThemeStaysDismissedAndTheCapCountsOpenOnly(t *testing.T)
 	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE state='open' AND (draft_name LIKE '%garage%' OR draft_name LIKE '%parking%' OR draft_name LIKE '%permits%')`).Scan(&garage)
 	if garage != 0 {
 		t.Fatal("part of a dismissed theme came back open")
+	}
+}
+
+// A decided theme that splits in two stays decided: one half continues the
+// proposal, and the other is remembered as part of it on every later pass.
+func TestADecidedThemeThatSplitsStaysDecidedOnLaterPasses(t *testing.T) {
+	for _, tc := range []struct {
+		name, state string
+		// moved: decided under an older model, whose passages started earlier.
+		moved bool
+	}{
+		{"dismissed", proposalDismissed, false},
+		{"linked", proposalLinked, false},
+		{"approved", proposalApproved, false},
+		{"dismissed under an older model", proposalDismissed, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, v, id := proposalFixture(t, 6, "garage parking permits")
+			ctx := context.Background()
+			s.store.db.Exec(`UPDATE topic_proposal SET state=? WHERE id=?`, tc.state, id)
+			if tc.moved {
+				s.store.db.Exec(`UPDATE topic_proposal SET model_revision='old@0' WHERE id=?`, id)
+				s.store.db.Exec(`UPDATE topic_proposal_member SET start_ms=start_ms-2000,end_ms=end_ms-2000 WHERE proposal_id=?`, id)
+			}
+			// Half of the meetings drift away: the theme is two groups now.
+			for i := 3; i < 6; i++ {
+				seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0.8), "garage parking permits")
+			}
+			for pass := 1; pass <= 3; pass++ {
+				s.store.setMeta(ctx, topicMetaNightly, "0")
+				if err := s.proposalPass(ctx); err != nil {
+					t.Fatal(err)
+				}
+				var open, members, meetings int
+				s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE state='open' AND flags_json NOT LIKE '%"edges":true%'`).Scan(&open)
+				s.store.db.QueryRow(`SELECT COUNT(*),COUNT(DISTINCT opus_name) FROM topic_proposal_member WHERE proposal_id=?`, id).Scan(&members, &meetings)
+				if state := proposalState(s, id); open != 0 || state != tc.state || members != 12 || meetings != 6 {
+					t.Fatalf("pass %d after the split: %d open themes; the proposal is %s with %d passages of %d meetings", pass, open, state, members, meetings)
+				}
+			}
+		})
 	}
 }
 

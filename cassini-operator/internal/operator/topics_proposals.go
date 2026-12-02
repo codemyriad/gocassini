@@ -435,26 +435,68 @@ func proposalOverlap(a, b []proposalCandidate, byTime bool) float64 {
 	return float64(common) / float64(min(len(a), len(b)))
 }
 
-// matchProposals pairs new groups with stored proposals of the room: by
-// member overlap, else (same vector space only) by centroid. It returns, per
-// group, the index of its stored match or -1.
-func matchProposals(groups []proposalGroup, stored []storedProposal, v topicVersions) []int {
-	match := make([]int, len(groups))
+// proposalDecided says whether a state holds a person's decision, or waits
+// for a recompute that will give one back: such a proposal is never opened
+// by a pass.
+func proposalDecided(state string) bool {
+	switch state {
+	case proposalDismissed, proposalApproved, proposalLinked, proposalRecompute:
+		return true
+	}
+	return false
+}
+
+// matchProposals pairs new groups with stored proposals of the room. A group
+// continues the stored proposal it shares most members with. Failing that it
+// is part of a decided proposal whose members it shares: a decided theme
+// split in two, and the other half continues the proposal. Failing that it
+// continues a stored proposal by centroid (same vector space only). match[g]
+// is the index of the stored proposal group g continues, partOf[g] that of
+// the decided proposal it is part of; -1 for none.
+func matchProposals(groups []proposalGroup, stored []storedProposal, v topicVersions) (match, partOf []int) {
+	match, partOf = make([]int, len(groups)), make([]int, len(groups))
+	sameSpace := func(s int) bool {
+		return stored[s].ModelRevision == v.ModelRevision && stored[s].Recipe == v.RecipeVersion && stored[s].Chunker == v.ChunkerVersion
+	}
 	used := map[int]bool{}
 	for g := range groups {
-		match[g] = -1
+		match[g], partOf[g] = -1, -1
 		best, bestScore := -1, 0.0
 		for s := range stored {
 			if used[s] {
 				continue
 			}
-			same := stored[s].ModelRevision == v.ModelRevision && stored[s].Recipe == v.RecipeVersion && stored[s].Chunker == v.ChunkerVersion
-			score := proposalOverlap(groups[g].Members, stored[s].Members, !same)
-			if score >= proposalMatchOverlap && score > bestScore {
+			if score := proposalOverlap(groups[g].Members, stored[s].Members, !sameSpace(s)); score >= proposalMatchOverlap && score > bestScore {
 				best, bestScore = s, score
+			}
+		}
+		if best >= 0 {
+			used[best] = true
+			match[g] = best
+		}
+	}
+	for g := range groups {
+		if match[g] >= 0 {
+			continue
+		}
+		bestScore := 0.0
+		for s := range stored {
+			if !proposalDecided(stored[s].State) {
 				continue
 			}
-			if same && best < 0 && len(stored[s].Centroid) == len(groups[g].Centroid) && topicCosine(groups[g].Centroid, stored[s].Centroid) >= proposalMatchCentroid {
+			if score := proposalOverlap(groups[g].Members, stored[s].Members, !sameSpace(s)); score >= proposalMatchOverlap && score > bestScore {
+				partOf[g], bestScore = s, score
+			}
+		}
+		if partOf[g] >= 0 {
+			continue
+		}
+		best := -1
+		for s := range stored {
+			if used[s] || !sameSpace(s) || len(stored[s].Centroid) != len(groups[g].Centroid) {
+				continue
+			}
+			if best < 0 && topicCosine(groups[g].Centroid, stored[s].Centroid) >= proposalMatchCentroid {
 				best = s
 			}
 		}
@@ -463,7 +505,27 @@ func matchProposals(groups []proposalGroup, stored []storedProposal, v topicVers
 			match[g] = best
 		}
 	}
-	return match
+	return match, partOf
+}
+
+// withParts adds to a group's members those of the groups that are part of
+// the same decided proposal, each passage once.
+func withParts(members, parts []proposalCandidate) []proposalCandidate {
+	if len(parts) == 0 {
+		return members
+	}
+	out := append([]proposalCandidate(nil), members...)
+	seen := map[string]bool{}
+	for _, m := range members {
+		seen[m.key()] = true
+	}
+	for _, m := range parts {
+		if !seen[m.key()] {
+			seen[m.key()] = true
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // proposalPass reclusters the rooms that need it: dirty ones at most every
@@ -614,45 +676,29 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 	if err != nil {
 		return err
 	}
-	match := matchProposals(groups, stored, inputs.Versions)
-	decided := func(state string) bool {
-		switch state {
-		case proposalDismissed, proposalApproved, proposalLinked, proposalRecompute:
-			return true
-		}
-		return false
-	}
+	match, partOf := matchProposals(groups, stored, inputs.Versions)
 	type plan struct {
 		group  int
 		stored int // -1: a new proposal
 		open   bool
 	}
 	var plans []plan
+	// Part of a theme someone decided about (a dismissed theme that split in
+	// two, say) is not proposed again under a new id. Its passages are kept
+	// on the decided proposal, beside those of the group that continues it:
+	// the proposal is all that says on a later pass that they were decided.
+	parts := map[int][]proposalCandidate{}
 	opened := 0
 	for g := range groups {
 		s := match[g]
 		if s >= 0 {
-			if decided(stored[s].State) {
+			if proposalDecided(stored[s].State) {
 				plans = append(plans, plan{g, s, false})
 				continue
 			}
-		} else {
-			// Part of a theme someone decided about (a dismissed theme that
-			// split in two, say) is not proposed again under a new id.
-			suppressed := false
-			for _, p := range stored {
-				if !decided(p.State) {
-					continue
-				}
-				same := p.ModelRevision == inputs.Versions.ModelRevision && p.Recipe == inputs.Versions.RecipeVersion && p.Chunker == inputs.Versions.ChunkerVersion
-				if proposalOverlap(groups[g].Members, p.Members, !same) >= proposalMatchOverlap {
-					suppressed = true
-					break
-				}
-			}
-			if suppressed {
-				continue
-			}
+		} else if partOf[g] >= 0 {
+			parts[partOf[g]] = append(parts[partOf[g]], groups[g].Members...)
+			continue
 		}
 		// The cap counts open proposals only, largest themes first.
 		if opened >= proposalMaxOpen {
@@ -693,17 +739,21 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 				}
 				id, state, insert = stored[p.stored].ID, current, false
 				// A decision made while the group was being named stands.
-				if p.open && !decided(current) {
+				if p.open && !proposalDecided(current) {
 					state = proposalOpen
 				}
+			}
+			members := g.group.Members
+			if p.stored >= 0 && proposalDecided(state) {
+				members = withParts(members, parts[p.stored])
 			}
 			// A meeting retired since the group was built: its words and
 			// vectors are in the name and the centroid, so the group waits
 			// for the next pass.
-			if live := t.liveMembers(ctx, g.group.Members); len(live) != len(g.group.Members) {
+			if live := t.liveMembers(ctx, members); len(live) != len(members) {
 				continue
 			}
-			if err := writeProposal(ctx, tx, id, room, state, g, g.group.Members, inputs.Versions, now, insert); err != nil {
+			if err := writeProposal(ctx, tx, id, room, state, g, members, inputs.Versions, now, insert); err != nil {
 				return err
 			}
 		}
