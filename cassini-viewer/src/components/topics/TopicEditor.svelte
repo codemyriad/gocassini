@@ -5,7 +5,7 @@
   import { createEventDispatcher, onMount } from "svelte";
 
   import { colorFor, styleName, type TagColorId } from "../../viewer/tagPalette";
-  import { definitionRoom, roomWarning, STARTER_EDIT_WARNING, starterNote, TOO_LONG_NOTE, TOPIC_NOTICE, topicRefusal, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { definitionRoom, roomWarning, STARTER_EDIT_WARNING, starterNote, TOPIC_NOTICE, topicRefusal, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import type { DataProvider } from "../../viewer/dataProvider";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import ColorSwatchPicker from "../tags/ColorSwatchPicker.svelte";
@@ -87,9 +87,6 @@
   $: warning = roomWarning(fromTag ? rooms : matchedRooms, !!fromTag, adopting);
   // A refusal about the name is tied to the name field.
   $: nameRefused = !!error && ["label-taken", "label-exists", "topic-retired"].includes(error.code);
-  // The worker found the saved definition too long for the model; a changed
-  // one is not known to be, until it is saved and read again.
-  $: tooLong = !!base?.definitionTooLong && definition.trim() === base.definition;
   // The counter is read out only near the limit, not at every keystroke.
   $: nearLimit = room.left < 100;
 
@@ -141,12 +138,11 @@
     <label for={`${uid}-definition`} class="font-medium text-base-content/80">What is this topic about?</label>
     <span id={`${uid}-hint`} class="text-base-content/70">Describe one subject in the language people use in your meetings.</span>
     <textarea bind:this={textarea} bind:value={definition} id={`${uid}-definition`} rows="4" class="textarea textarea-sm w-full text-[13.5px]"
-      aria-describedby={`${uid}-hint ${uid}-count${tooLong ? ` ${uid}-too-long` : ""}`} aria-invalid={room.left < 0 || tooLong || undefined}
+      aria-describedby={`${uid}-hint ${uid}-count`} aria-invalid={room.left < 0 || undefined}
       placeholder="For example: Preparing a software release, testing it on staging, and deciding when to publish it."
       on:input={() => (error = null)}></textarea>
     <span id={`${uid}-count`} class="justify-self-end tabular-nums" class:text-error={room.left < 0} data-testid="definition-count">{room.text}</span>
     <span class="sr-only" aria-live="polite">{nearLimit ? room.text : ""}</span>
-    {#if tooLong}<p id={`${uid}-too-long`} class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{TOO_LONG_NOTE}</p>{/if}
   </div>
   {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{STARTER_EDIT_WARNING}</p>{/if}
   <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
