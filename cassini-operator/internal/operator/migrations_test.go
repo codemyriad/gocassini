@@ -515,7 +515,6 @@ func TestNewestMigrationHasARollbackTest(t *testing.T) {
 		"import_audio":             true,
 		"event_outbox_receiver":    true,
 		"summary_webhook_notice":   true,
-		"summary_notice_posted":    true,
 	}
 	newest := migrations[len(migrations)-1].Name
 	if !covered[newest] {
@@ -855,7 +854,7 @@ func TestMigrateDownDropsEventOutboxReceiver(t *testing.T) {
 	indexes := func() string {
 		t.Helper()
 		var names sql.NullString
-		if err := store.db.QueryRow(`SELECT group_concat(name) FROM (SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'event_outbox' AND name LIKE 'event_outbox_%' AND name <> 'event_outbox_job' ORDER BY name)`).Scan(&names); err != nil {
+		if err := store.db.QueryRow(`SELECT group_concat(name) FROM (SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'event_outbox' AND name LIKE 'event_outbox_%' ORDER BY name)`).Scan(&names); err != nil {
 			t.Fatal(err)
 		}
 		return names.String
@@ -909,8 +908,9 @@ func TestMigrateDownDropsEventOutboxReceiver(t *testing.T) {
 	}
 }
 
-// A rollback past 0031 forgets where summaries were sent; the jobs and the
-// outbox rows survive, and the re-upgrade brings the columns back empty.
+// A rollback past 0031 forgets where summaries were sent and which rooms were
+// told; the jobs and the outbox rows survive, and the re-upgrade brings the
+// columns back empty.
 func TestMigrateDownDropsSummaryWebhookNotice(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {
@@ -930,10 +930,13 @@ func TestMigrateDownDropsSummaryWebhookNotice(t *testing.T) {
 	if err := store.markEventDelivered(ctx, "evt_1", nowUTCString()); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := store.db.Exec(`UPDATE jobs SET summary_notice_posted_at = ?`, nowUTCString()); err != nil {
+		t.Fatal(err)
+	}
 	if err := store.migrateDownTo(migrations[at].Version - 1); err != nil {
 		t.Fatal(err)
 	}
-	for _, query := range []string{`SELECT summary_sent_host FROM jobs`, `SELECT job_id FROM event_outbox`} {
+	for _, query := range []string{`SELECT summary_sent_host FROM jobs`, `SELECT summary_notice_posted_at FROM jobs`, `SELECT job_id FROM event_outbox`} {
 		if _, err := store.db.Exec(query); err == nil {
 			t.Fatalf("%q worked after the down migration", query)
 		}
@@ -949,36 +952,8 @@ func TestMigrateDownDropsSummaryWebhookNotice(t *testing.T) {
 	if err != nil || strings.Contains(string(projected[0]), "summarySentTo") {
 		t.Fatalf("after re-upgrade = %s, %v; want no notice", projected, err)
 	}
-}
-
-// A rollback past 0032 forgets which rooms were told; the job survives, and
-// the re-upgrade brings the column back empty.
-func TestMigrateDownDropsSummaryNoticePosted(t *testing.T) {
-	migrations, err := loadMigrations()
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := migrationIndex(migrations, "summary_notice_posted")
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.Close()
-	insertJob(t, store.db, "POSTED1", nowUTCString())
-	if _, err := store.db.Exec(`UPDATE jobs SET summary_notice_posted_at = ?`, nowUTCString()); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.migrateDownTo(migrations[at].Version - 1); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec(`SELECT summary_notice_posted_at FROM jobs`); err == nil {
-		t.Fatal("the column survived the down migration")
-	}
-	if err := store.ensureSchema(); err != nil {
-		t.Fatal(err)
-	}
 	var posted sql.NullString
-	if err := store.db.QueryRow(`SELECT summary_notice_posted_at FROM jobs WHERE id = 'POSTED1'`).Scan(&posted); err != nil || posted.Valid {
-		t.Fatalf("after re-upgrade = %v, %v; want the job, not yet told", posted, err)
+	if err := store.db.QueryRow(`SELECT summary_notice_posted_at FROM jobs WHERE id = 'NOTICE1'`).Scan(&posted); err != nil || posted.Valid {
+		t.Fatalf("after re-upgrade posted = %v, %v; want the room not yet told", posted, err)
 	}
 }
