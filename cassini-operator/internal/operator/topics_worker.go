@@ -159,7 +159,10 @@ type topicsService struct {
 	archive   func(ctx context.Context, opusName, dir string) (path, digest string, err error)
 	delivered func(ctx context.Context, opusName string) (digest string, exists bool, err error)
 	targets   func(ctx context.Context) ([]searchBackfillTarget, error)
-	memory    func(ctx context.Context) error
+	// listing is targets with the file id of the meetings folder the
+	// recordings were listed from; reconcile reads the archive through it.
+	listing func(ctx context.Context) (topicsArchiveListing, error)
+	memory  func(ctx context.Context) error
 	// rescoreBeforeWrite runs in an in-place rescore between scoring a
 	// meeting and writing its scores: tests change things in that gap.
 	rescoreBeforeWrite func()
@@ -172,7 +175,8 @@ type topicsService struct {
 	archiveAnswers func(ctx context.Context) error
 	// meetingsFolderID asks the archive for its meetings folder's file id, 0
 	// when it is not there: a lookup in a missing or replaced folder says
-	// nothing about the recordings that were in it.
+	// nothing about the recordings that were in it, so it must name the
+	// folder the listing came from.
 	meetingsFolderID func(ctx context.Context) (int64, error)
 	proposalSeams
 }
@@ -262,6 +266,7 @@ func openTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) (*top
 		client := exapp.archiveDeliveredState()
 		s.delivered = client
 		s.targets = exapp.archiveBackfillTargets
+		s.listing = exapp.topicsArchiveListing
 		s.archive = func(ctx context.Context, opusName, dir string) (string, string, error) {
 			local := filepath.Join(dir, opusName)
 			digest, err := exapp.downloadArchiveOpus(ctx, &http.Client{Timeout: archiveOpusReadTimeout}, opusName, local)

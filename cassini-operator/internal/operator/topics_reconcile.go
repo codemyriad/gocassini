@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -333,7 +334,7 @@ const topicsMissedHookWindow = 2 * topicsReconcileEvery
 // new recording. An older one was published while suggestions were switched
 // off or locked: it is queued as a past meeting, so that "checked since" stays
 // true without a long absence coming back as a burst of work ahead of builds.
-func (t *topicsService) queueMissedPublishes(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
+func (t *topicsService) queueMissedPublishes(ctx context.Context, archive func() (topicsArchiveListing, error)) (int, error) {
 	enabledAt, err := t.store.meta(ctx, topicMetaEnabledAt)
 	if err != nil || enabledAt == "" || t.targets == nil {
 		return 0, err
@@ -359,12 +360,12 @@ func (t *topicsService) queueMissedPublishes(ctx context.Context, archive func()
 	if err != nil {
 		return 0, err
 	}
-	targets, err := archive()
+	listing, err := archive()
 	if err != nil {
 		return 0, err
 	}
 	queued := 0
-	for _, target := range targets {
+	for _, target := range listing.targets {
 		priority, ok := published[target.JobID]
 		if !ok || known[target.OpusName] {
 			continue
@@ -452,20 +453,42 @@ func (t *topicsService) forgetRetiredVectors(ctx context.Context) error {
 	return nil
 }
 
+// topicsArchiveListing is one listing of the archive's recordings with the
+// file id of the meetings folder it was listed from, 0 when that folder was
+// not there or the listing cannot say.
+type topicsArchiveListing struct {
+	targets  []searchBackfillTarget
+	folderID int64
+}
+
+// topicsArchiveListing lists the owner archive and the meetings folder the
+// listing came from, in one PROPFIND (or one cached reading of it).
+func (c ExAppConfig) topicsArchiveListing(ctx context.Context) (topicsArchiveListing, error) {
+	names, folder, err := c.ownerRecordingInventory(ctx, &http.Client{Timeout: ncProvisionTimeout})
+	if err != nil {
+		return topicsArchiveListing{}, err
+	}
+	return topicsArchiveListing{targets: backfillTargetsFromNames(names), folderID: folder}, nil
+}
+
 // archiveListing reads the archive's recordings once for a reconcile pass,
-// whichever of its steps ask; nil when the archive cannot be listed here.
-func (t *topicsService) archiveListing(ctx context.Context) func() ([]searchBackfillTarget, error) {
-	return sync.OnceValues(func() ([]searchBackfillTarget, error) {
-		if t.targets == nil {
-			return nil, nil
+// whichever of its steps ask; empty when the archive cannot be listed here.
+func (t *topicsService) archiveListing(ctx context.Context) func() (topicsArchiveListing, error) {
+	return sync.OnceValues(func() (topicsArchiveListing, error) {
+		switch {
+		case t.listing != nil:
+			return t.listing(ctx)
+		case t.targets != nil:
+			targets, err := t.targets(ctx)
+			return topicsArchiveListing{targets: targets}, err
 		}
-		return t.targets(ctx)
+		return topicsArchiveListing{}, nil
 	})
 }
 
 // forgetGoneMeetings removes what meetings that no longer exist left in the
 // two topic stores. It needs no model and reads no transcript.
-func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) {
+func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (topicsArchiveListing, error)) {
 	if err := t.forgetRetiredVectors(ctx); err != nil {
 		t.logf("reconcile: retired vectors: %v", err)
 	}
@@ -489,61 +512,57 @@ func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 // data: a lookup that fails keeps it for the next pass. A meeting with a
 // tombstone needs no lookup, because Cassini itself took the recording away.
 //
-// A lookup's "not there" says nothing when the meetings folder itself has
-// gone: every recording in a folder that is missing (a wrong owner, an
-// unmounted storage, a renamed folder) looks gone too, and the folder can go
-// between the listing and the lookups. That it is there is not enough
-// either: a folder renamed during the pass is replaced by a new, empty one
-// at the next publish. So the meetings folder's file id is read before the
-// lookups and again once they are all done, and the data of the recordings
-// they did not find goes only if both readings name the same folder. A
-// folder that is not there, does not answer, or is another folder by the end
-// keeps everything.
+// A lookup's "not there" says nothing unless it was asked of the folder the
+// listing came from: every recording in a folder that is missing (a wrong
+// owner, an unmounted storage, a renamed folder) looks gone too, and a
+// folder renamed after the listing is replaced by a new, empty one at the
+// next publish, while the listing still lacks what was published into the
+// old one since. So the listing carries the file id of the meetings folder
+// it was read from (the same PROPFIND answers for both), the folder is read
+// again once the lookups are all done, and the data of the recordings they
+// did not find goes only if both name the same folder. A listing of no
+// folder, a folder that does not answer, or another folder by the end keeps
+// everything.
 //
 // An empty listing is what deleting the last recording leaves, and it is
 // also what a listing of a missing folder looks like. So an empty listing
-// proposes nothing unless the meetings folder can be read. It then proposes
-// every meeting, and the lookups decide as before; but the first recording a
-// lookup finds, or a lookup that fails, shows the listing cannot be trusted:
-// no meeting is removed on it, and no other is looked up.
-func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
-	if t.targets == nil || t.delivered == nil {
+// proposes nothing unless it came from a meetings folder that was there. It
+// then proposes every meeting, and the lookups decide as before; but the
+// first recording a lookup finds, or a lookup that fails, shows the listing
+// cannot be trusted: no meeting is removed on it, and no other is looked up.
+func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() (topicsArchiveListing, error)) (int, error) {
+	if (t.targets == nil && t.listing == nil) || t.delivered == nil {
 		return 0, nil
 	}
 	known, err := t.storedMeetingNames(ctx)
 	if err != nil || len(known) == 0 {
 		return 0, err
 	}
-	targets, err := archive()
+	listing, err := archive()
 	if err != nil {
 		return 0, err
 	}
-	empty := len(targets) == 0
-	// folder is the meetings folder's file id before the first lookup; it is
-	// read once, and only when there is something to look up.
-	var folder int64
-	folderRead := false
-	if empty {
-		if t.meetingsFolderID == nil {
-			return 0, nil
-		}
-		folder, err = t.meetingsFolderID(ctx)
-		if err != nil {
-			return 0, err
-		}
-		if folder == 0 {
+	empty := len(listing.targets) == 0
+	folder := listing.folderID
+	if empty && t.meetingsFolderID == nil {
+		return 0, nil
+	}
+	// Without the folder the listing came from, a lookup's "not there"
+	// cannot be checked against it: only tombstones remove data.
+	trusted := t.meetingsFolderID == nil || folder != 0
+	if !trusted {
+		if empty {
 			t.logf("the archive listing is empty and its meetings folder is not there; no topic data is removed on that listing")
 			return 0, nil
 		}
-		folderRead = true
+		t.logf("the archive listing names no meetings folder; no recording is looked up and no topic data is removed on it")
 	}
-	present := make(map[string]bool, len(targets))
-	for _, target := range targets {
+	present := make(map[string]bool, len(listing.targets))
+	for _, target := range listing.targets {
 		present[strings.TrimSpace(target.OpusName)] = true
 	}
 	type vanished struct{ name, reason string }
 	var retired, notFound []vanished
-	trusted := true
 	for _, name := range known {
 		if present[name] {
 			continue
@@ -558,15 +577,6 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		}
 		if !trusted {
 			continue
-		}
-		if !folderRead && t.meetingsFolderID != nil {
-			folderRead = true
-			folder, err = t.meetingsFolderID(ctx)
-			if err != nil || folder == 0 {
-				t.logf("the meetings folder is not there or does not answer (%v); no recording is looked up and no topic data is removed on the archive listing", err)
-				trusted = false
-				continue
-			}
 		}
 		_, exists, err := t.delivered(ctx, name)
 		if err != nil {
@@ -595,7 +605,7 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 			t.logf("looking up the meetings folder after the recordings failed (%v); no topic data is removed on those lookups", err)
 			notFound = nil
 		case after != folder:
-			t.logf("the meetings folder is gone or is another folder after the recordings were looked up; no topic data is removed on those lookups")
+			t.logf("the meetings folder is gone or is another folder than the one the archive was listed from; no topic data is removed on those lookups")
 			notFound = nil
 		}
 	}
