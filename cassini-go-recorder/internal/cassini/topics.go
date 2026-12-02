@@ -88,7 +88,8 @@ func printTopicsUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
   cassini topics embed (--input <file.opus|bundle.meeting> | --words <words.json>) --out <passages.jsonl>
       [--known-key KEY] [--threads N] [--model-dir DIR]
-  cassini topics embed-texts --in <texts.jsonl> --out <vectors.jsonl> [--threads N] [--model-dir DIR]
+  cassini topics embed-texts --in <texts.jsonl> --out <vectors.jsonl> [--skip-too-long]
+      [--threads N] [--model-dir DIR]
   cassini topics versions [--model-dir DIR]
 
 Embed text for topic suggestions with the embedding model installed in the
@@ -97,34 +98,45 @@ model store (Settings, or cassini models install `+DefaultEmbeddingModelID+`).
 embed reads the default words transcript of a meeting, splits it into
 natural passages (`+topics.ChunkerVersion+`), detects its language and embeds every
 passage. Its key is sha256(payload sha256, model revision, chunker, recipe);
-with --known-key equal to it, embed prints {"unchanged":true} and stops
-before it loads or locks anything. It writes a header line {"format",
-"embedKey", "payloadSha256", "modelRevision", "chunkerVersion",
-"recipeVersion", "dimensions", "count", "language", "languageConfidence",
-"detectorVersion", "truncatedNone"} and then one {"ordinal", "startMs",
+with --known-key equal to it, embed prints {"unchanged":true, "embedKey",
+"speakerTermHashes"} and stops before it loads or locks anything. It writes
+a header line {"format", "embedKey", "payloadSha256", "modelRevision",
+"chunkerVersion", "recipeVersion", "dimensions", "count", "language",
+"languageConfidence", "detectorVersion", "recordedLanguage", "truncatedNone",
+"speakerTermHashes"} and then one {"starterCues", "ordinal", "startMs",
 "endMs", "wordCount", "tokenCount", "boundary", "vector"} line per passage.
-No transcript text is written. --words reads {"words": [{"text", "startMs",
-"endMs", "speaker"}]} instead of a meeting, for evaluation.
+recordedLanguage is the language the transcript itself records; it is left
+out when the transcript records none. speakerTermHashes are keyed hashes of
+the words in the speakers' names, empty without $`+topics.SpeakerKeyEnv+`.
+starterCues is the bit set of the starter topics whose speech cues the
+passage contains; it is left out when there are none. No transcript text is
+written. --words reads {"words": [{"text", "startMs", "endMs", "speaker"}]}
+instead of a meeting, for evaluation.
 
 embed-texts reads one JSON object per line, {"id": "...", "text": "..."}, and
 writes a header line {"format", "modelRevision", "recipeVersion",
 "chunkerVersion", "dimensions", "count"} and then one {"id", "tokenCount", "vector"} line per
 input, in input order. Each vector is 768 float32 values, unit-norm. Text is
 never truncated: a text over 512 tokens, the prompt prefix included, is
-refused. Once it holds the model store's inference lock it prints
-{"locked":true}; at the end {"count":N}.
+refused, and then no text is embedded. With --skip-too-long such a text is
+left out instead and named on stdout as {"tooLong": "<id>", "tokens": N},
+and the others are embedded.
+
+Both commands print {"locked":true} once they hold the model store's
+inference lock, and {"count":N} at the end.
 
 versions prints {"modelRevision", "chunkerVersion", "recipeVersion",
 "detectorVersion"} without loading the model, so the caller can tell which
 stored vectors are current. modelRevision is "" when no model is installed.
 
-The model runs on the CPU with --threads threads, else $CASSINI_TOPICS_THREADS,
+The model runs on the CPU with --threads threads, else $`+topics.ThreadsEnv+`,
 else min(4, CPUs). --model-dir names a directory with the decompressed model
 files instead of the model store, for development.
 
 Exit codes: 0 ok, 1 runtime, 2 usage or a refused input, 3 no usable
 embedding model or runtime, 4 model fault, 5 no usable transcript (embed;
-stderr names no-transcript, transcript-has-no-words or transcript-integrity).
+stderr names no-transcript, transcript-has-no-words, transcript-integrity or
+unsupported-format).
 `)
 }
 
