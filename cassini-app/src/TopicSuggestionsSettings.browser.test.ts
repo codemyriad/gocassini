@@ -31,6 +31,8 @@ let locked = false;
 // What the operator answers a status read or a change with, when not 200.
 let statusFails = 0;
 let changeFails: { status: number; error: string } | null = null;
+// Set, the operator answers nothing until it resolves.
+let held: Promise<void> | null = null;
 let requests: { method: string; path: string; body: unknown }[] = [];
 let app: ReturnType<typeof mount> | undefined;
 let legacy: ReturnType<typeof createClassComponent> | undefined;
@@ -43,6 +45,7 @@ beforeEach(() => {
   locked = false;
   statusFails = 0;
   changeFails = null;
+  held = null;
   requests = [];
   host = document.createElement("div");
   // The page every Settings card sits in.
@@ -53,6 +56,7 @@ beforeEach(() => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     requests.push({ method, path, body });
+    if (held) await held;
     if (locked && path.startsWith("/settings/topics")) return new Response("404 page not found\n", { status: 404 });
     if (method !== "GET" && changeFails) return Response.json({ error: changeFails.error }, { status: changeFails.status });
     if (path === "/settings/topics" && method === "GET" && statusFails) return new Response("", { status: statusFails });
@@ -106,8 +110,7 @@ describe("topic suggestions in Settings", () => {
 
   it("keeps the switch off until the model is ready", async () => {
     mountCard(false);
-    const toggle = page.getByRole("checkbox", { name: "Suggest topics after each meeting" });
-    await expect.element(toggle).toBeDisabled();
+    await expect.element(toggleSwitch()).toBeDisabled();
     await expect.element(page.getByText("Download the model and let its check pass first.")).toBeVisible();
     expect(requests.some((r) => r.method === "PUT")).toBe(false);
   });
@@ -115,7 +118,7 @@ describe("topic suggestions in Settings", () => {
   it("switches on, checks past meetings from a date and shows the work counts", async () => {
     current = status({ ready: true, counts: { done: 3 } });
     mountCard(true);
-    const toggle = page.getByRole("checkbox", { name: "Suggest topics after each meeting" });
+    const toggle = toggleSwitch();
     await expect.element(toggle).toBeEnabled();
     await toggle.click();
     await expect.element(toggle).toBeChecked();
@@ -126,19 +129,66 @@ describe("topic suggestions in Settings", () => {
     await page.getByRole("button", { name: "Check past meetings" }).click();
     await expect.element(page.getByText("Queued 10 past meetings. About 2 minutes of work is waiting.")).toBeVisible();
     expect(requests.find((r) => r.path === "/settings/topics/backfill")?.body).toEqual({ since: "2026-06-01", limit: 10 });
-    await page.getByLabelText("Batch").selectOptions("0");
+    await page.getByLabelText("How many").selectOptions("0");
     await page.getByRole("button", { name: "Check past meetings" }).click();
-    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 3 · 12 waiting. Meetings since 2026-06-01 are included.");
+    // The date reads as a date, not as the operator stores it.
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 3 meetings · 12 waiting. Meetings recorded since 1 Jun 2026 are included.");
+    expect(host.textContent).not.toContain("2026-06-01");
+    expect(host.textContent).not.toContain("Batch");
+    // The two fields are labelled in the size of the lines around them.
+    const label = getComputedStyle(page.getByText("How many").element());
+    expect(label.fontSize).toBe(getComputedStyle(page.getByTestId("topic-counts").element()).fontSize);
+    expect(label.fontSize).toBe("12.5px");
+  });
+
+  it("says that it is loading until the operator answers", async () => {
+    let answer = () => {};
+    held = new Promise<void>((resolve) => (answer = resolve));
+    mountCard(false);
+    await expect.element(page.getByText("Loading the topic suggestions status…")).toBeVisible();
+    expect(toggleSwitch().query()).toBeNull();
+    answer();
+    await expect.element(toggleSwitch()).toBeVisible();
+    expect(page.getByText(/Loading the topic suggestions status/).query()).toBeNull();
+  });
+
+  it("gives every count its noun, and the reason a meeting could not be checked", async () => {
+    current = status({ ready: true, enabled: true });
+    mountCard(true);
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 0 meetings. Use Check past meetings to include earlier recordings.");
+    await unmount(app!);
+
+    current = status({
+      ready: true, enabled: true, backfillSince: "all", vectorsBytes: 3 * 1024 * 1024,
+      counts: { done: 1, queued: 2, running: 1, unavailable: 3, blocked: 1 },
+      unavailable: { "no-transcript": 2, "transcript-has-no-words": 1 },
+      blocked: [{ meeting: "abc.opus", reason: "failed", error: "onnx runtime crashed" }],
+    });
+    mountCard(true);
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent(
+      "Checked 1 meeting · 3 waiting · 3 could not be checked (no transcript, the transcript is empty) · 1 blocked. Past meetings are included.");
+    await expect.element(page.getByText("Topic suggestions use 3.0 MiB of this server's storage.")).toBeVisible();
+    await expect.element(page.getByText("Checking a meeting takes about 10 seconds of this server's CPU.")).toBeVisible();
   });
 
   it("lists blocked meetings and retries them", async () => {
     current = status({ ready: true, enabled: true, counts: { done: 1, blocked: 1 }, blocked: [{ meeting: "abc.opus", reason: "failed", error: "onnx runtime crashed" }] });
     mountCard(true);
-    await expect.element(page.getByText("1 meeting could not be checked after several tries.")).toBeVisible();
+    await expect.element(page.getByText("1 meeting is blocked: checking it failed several times.")).toBeVisible();
     await expect.element(page.getByText("onnx runtime crashed", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Retry" }).click();
-    await expect.element(page.getByText(/could not be checked after several tries/)).not.toBeInTheDocument();
+    await expect.element(page.getByText(/is blocked/)).not.toBeInTheDocument();
     expect(requests.some((r) => r.path === "/settings/topics/retry" && r.method === "POST")).toBe(true);
+  });
+
+  it("says how many blocked meetings it does not list", async () => {
+    const blocked = Array.from({ length: 8 }, (_, i) => ({ meeting: `m${i}.opus`, reason: "failed", error: "timed out" }));
+    current = status({ ready: true, enabled: true, counts: { blocked: 8 }, blocked });
+    mountCard(true);
+    await expect.element(page.getByText("8 meetings are blocked: checking them failed several times.")).toBeVisible();
+    expect(host.querySelectorAll(".topics-blocked li code")).toHaveLength(5);
+    await expect.element(page.getByText("and 3 more meetings")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Retry all 8 meetings" })).toBeVisible();
   });
 
   it("says why it is paused when the model's check failed", async () => {
@@ -217,18 +267,18 @@ describe("topic suggestions when a request fails", () => {
   it("drops a failed refresh's message at the next one that works", async () => {
     current = status({ ready: true, enabled: true, counts: { done: 2 } });
     mountCard(true, inventory(true), 30);
-    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 2");
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 2 meetings");
     statusFails = 502;
     const failed = page.getByText(/Cannot refresh the topic suggestions status: 502/);
     await expect.element(failed).toBeVisible();
     expect(failed.element().getAttribute("role")).toBe("status");
     expect(getComputedStyle(failed.element()).color).toBe(themeColor("--color-warning"));
     // What it last read stays on the card meanwhile.
-    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 2");
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 2 meetings");
 
     statusFails = 0;
     current = { ...current, counts: { done: 3 } };
-    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 3");
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 3 meetings");
     await expect.element(failed).not.toBeInTheDocument();
   });
 
@@ -284,7 +334,7 @@ describe("topic suggestions while the preview is locked", () => {
   it("shows no card and asks nothing when the operator lists no model", async () => {
     locked = true;
     mountCard(false, { models: [], jobs: [], downloads_allowed: true, device: "cpu" });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settle(50);
     expect(host.textContent?.trim()).toBe("");
     expect(requests).toEqual([]);
   });
@@ -302,6 +352,6 @@ describe("topic suggestions while the preview is locked", () => {
     current = status({ ready: true });
     mountCard(true);
     await expect.element(page.getByRole("heading", { name: /Topic suggestions/ })).toBeVisible();
-    await expect.element(page.getByRole("checkbox", { name: "Suggest topics after each meeting" })).toBeEnabled();
+    await expect.element(toggleSwitch()).toBeEnabled();
   });
 });

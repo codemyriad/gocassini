@@ -6,16 +6,20 @@
   // the server (`cassini-operator topics-preview on`) the operator lists no
   // model and answers 404 here, and there is no card at all.
   import { onDestroy } from "svelte";
+  import { dateFormat } from "cassini-viewer/i18n";
   import { OperatorHttpError } from "./operator/client";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
   import OptionalModelCard from "./OptionalModelCard.svelte";
-  import { topicSuggestionsModel } from "./speechModels";
-  import { TOPICS_PREVIEW_NOTE } from "cassini-viewer/topics";
+  import { modelSize, topicSuggestionsModel } from "./speechModels";
+  import { reasonText, TOPICS_PREVIEW_NOTE } from "cassini-viewer/topics";
   export let client: OperatorClient | null = null;
   export let inventory: SpeechModelInventory | null = null;
   // How often the counts refresh while the card is open.
   export let refreshMs = 10_000;
+
+  // How many blocked meetings the card names; the rest are counted.
+  const BLOCKED_SHOWN = 5;
 
   let status: TopicSettingsStatus | null = null;
   // The operator keeps topic suggestions locked: no card.
@@ -117,15 +121,25 @@
     if (seconds < 5400) return `${Math.round(seconds / 60)} minutes`;
     return `${Math.round(seconds / 3600)} hours`;
   }
+  const meetings = (n: number) => `${n} ${n === 1 ? "meeting" : "meetings"}`;
+  // The operator's "2026-06-01" as a date in the reader's language.
+  function day(value: string): string {
+    const at = Date.parse(`${value}T00:00:00Z`);
+    return Number.isNaN(at) ? value : dateFormat({ day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(at);
+  }
 
   $: counts = status?.counts ?? {};
   $: waiting = (counts.queued ?? 0) + (counts.running ?? 0);
   $: notChecked = counts.unavailable ?? 0;
+  $: reasons = [...new Set(Object.keys(status?.unavailable ?? {}).map(reasonText))].join(", ");
+  // The operator lists the newest blocked meetings only; the count has them all.
+  $: blockedTotal = Math.max(counts.blocked ?? 0, status?.blocked.length ?? 0);
+  $: blockedMore = blockedTotal - Math.min(status?.blocked.length ?? 0, BLOCKED_SHOWN);
   $: countLine = [
-    `Checked ${counts.done ?? 0}`,
+    `Checked ${meetings(counts.done ?? 0)}`,
     waiting && `${waiting} waiting`,
-    notChecked && `${notChecked} could not be checked`,
-    counts.blocked && `${counts.blocked} blocked`,
+    notChecked && `${notChecked} could not be checked${reasons ? ` (${reasons})` : ""}`,
+    blockedTotal && `${blockedTotal} blocked`,
   ].filter(Boolean).join(" · ") + ".";
   $: pausedText = !status?.reason ? ""
     : unsupported ? "Paused: this server's Cassini build cannot run the model."
@@ -160,28 +174,33 @@
         {#if pausedText}<p class="set-row-sub topics-warn" role="status">{pausedText}</p>{/if}
         <p class="set-row-sub" data-testid="topic-counts">
           {countLine}
-          {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings since {status.backfillSince} are included.{:else}Use Check past meetings to include earlier recordings.{/if}
+          {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings recorded since {day(status.backfillSince)} are included.{:else}Use Check past meetings to include earlier recordings.{/if}
         </p>
         <div class="topics-backfill">
           <label>From <input type="date" class="input input-xs" bind:value={since} aria-label="Check meetings recorded on or after" /></label>
-          <label>Batch <select class="select select-xs" bind:value={limit}>
+          <label>How many <select class="select select-xs" bind:value={limit}>
             <option value={10}>Up to 10 meetings</option>
             <option value={0}>All matching meetings</option>
           </select></label>
           <button type="button" class="btn btn-xs" disabled={busy} on:click={backfill}>Check past meetings</button>
         </div>
-        <p class="set-row-sub">Open Needs review to find decisions, follow-ups, open questions and meeting phases. You can edit or retire the starter topics in Manage tags → Topics.</p>
+        <p class="set-row-sub">Checking a meeting takes about {status.estimateSecondsPerMeeting} {status.estimateSecondsPerMeeting === 1 ? "second" : "seconds"} of this server's CPU.</p>
+        <p class="set-row-sub">Open Needs review to find decisions, follow-ups, open questions and meeting phases. You can edit or retire the built-in topics in Manage tags → Topics.</p>
         {#if queuedNote}<p class="set-row-sub" role="status">{queuedNote}</p>{/if}
-        {#if status.blocked.length}
+        {#if status.vectorsBytes > 0}<p class="set-row-sub">Topic suggestions use {modelSize(status.vectorsBytes)} of this server's storage.</p>{/if}
+        {#if blockedTotal}
           <div class="topics-blocked">
-            <p class="set-row-sub">{status.blocked.length} {status.blocked.length === 1 ? "meeting" : "meetings"} could not be checked after several tries.</p>
+            <p class="set-row-sub">{blockedTotal === 1 ? "1 meeting is blocked: checking it failed several times." : `${blockedTotal} meetings are blocked: checking them failed several times.`}</p>
             <ul>
-              {#each status.blocked.slice(0, 5) as row}<li><code>{row.meeting}</code>: {row.error || row.reason}</li>{/each}
+              {#each status.blocked.slice(0, BLOCKED_SHOWN) as row}<li><code>{row.meeting}</code>: {row.error || row.reason}</li>{/each}
+              {#if blockedMore}<li>and {blockedMore} more {blockedMore === 1 ? "meeting" : "meetings"}</li>{/if}
             </ul>
-            <button type="button" class="btn btn-xs" disabled={busy} on:click={retry}>Retry</button>
+            <button type="button" class="btn btn-xs" disabled={busy} on:click={retry}>{blockedTotal === 1 ? "Retry" : `Retry all ${blockedTotal} meetings`}</button>
           </div>
         {/if}
       {/if}
+    {:else if !loadError}
+      <p class="set-row-sub" role="status">Loading the topic suggestions status…</p>
     {/if}
     {#if loadError}<p class="set-row-sub topics-warn" role="status">Cannot refresh the topic suggestions status: {loadError}</p>{/if}
     {#if actionError}<div class="err-box" role="alert">{actionError}</div>{/if}
@@ -191,10 +210,11 @@
 
 <style>
   .topics-after { display: grid; gap: 8px; }
-  .topics-switch { display: flex; gap: 8px; align-items: center; font-weight: 500; }
-  .topics-backfill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .topics-backfill label { display: flex; gap: 6px; align-items: center; }
-  .topics-blocked ul { margin: 4px 0 8px 1.2em; list-style: disc; font-size: 0.9em; }
+  .topics-switch { display: flex; gap: 8px; align-items: center; font-size: 13.5px; font-weight: 500; }
+  /* The size of the card's other lines (.set-row-sub). */
+  .topics-backfill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+  .topics-backfill label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .topics-blocked ul { margin: 4px 0 8px 1.2em; list-style: disc; font-size: 12.5px; }
   /* As the panel marks a failed refresh of its models (.pipe-warn). */
   .topics-warn { color: var(--color-warning); }
 </style>
