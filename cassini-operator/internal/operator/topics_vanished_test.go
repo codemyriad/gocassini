@@ -1,0 +1,180 @@
+package operator
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// topicTestLeftovers checks a meeting, then gives it one of everything the
+// two topic stores can hold about a meeting.
+func topicTestLeftovers(t *testing.T, s *topicsService, job string) string {
+	t.Helper()
+	name := publishTopicTestMeeting(t, s, job, "transcript of "+job, 1)
+	s.runOnce(context.Background())
+	if row := topicRow(t, s, name); row.State != topicStateDone {
+		t.Fatalf("%s was not checked: %+v", name, row)
+	}
+	for _, q := range []string{
+		`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES(?1,'tag_x','pending','supporting-words',90,'d','s',1,1)`,
+		`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES(?1,'tag_x',0,0,9000,90,1)`,
+		`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES(?1,'tag_y','rejected','review','alice',1)`,
+		`INSERT INTO topic_receipt(caller,request_id,request_hash,opus_name,response,created_at) VALUES('alice','single-'||?2,'h',?1,'{"verdict":"rejected"}',1)`,
+		`INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES('alice','batch-'||?2,'h','{"results":[{"meetingId":"'||?2||'","status":"confirmed"}]}',1)`,
+		`INSERT INTO topic_receipt_target(caller,request_id,opus_name) VALUES('alice','batch-'||?2,?1)`,
+		`INSERT INTO topic_proposal(id,room_id,state,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+ VALUES('proposal-'||?2,'room','open','m','r','c','words from the meeting','["hint"]','{}',1,1,1,1,1)`,
+		`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES('proposal-'||?2,?1,0,9000,0.9)`,
+	} {
+		if _, err := s.store.db.Exec(q, name, job); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	return name
+}
+
+// topicTestHoldings is what the two topic stores still hold about a meeting,
+// as "table=count" for every table that holds something.
+func topicTestHoldings(t *testing.T, s *topicsService, name string) string {
+	t.Helper()
+	var held []string
+	for _, table := range []string{"topic_meeting", "topic_suggestion", "topic_evidence", "topic_verdict", "topic_proposal_member", "topic_receipt_target"} {
+		var n int
+		if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM `+table+` WHERE opus_name=?`, name).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			held = append(held, fmt.Sprintf("%s=%d", table, n))
+		}
+	}
+	var passages int
+	if err := s.vectors.db.QueryRow(`SELECT COUNT(*) FROM passage WHERE opus_name=?`, name).Scan(&passages); err != nil {
+		t.Fatal(err)
+	}
+	if passages > 0 {
+		held = append(held, fmt.Sprintf("passage=%d", passages))
+	}
+	return strings.Join(held, " ")
+}
+
+const topicTestAllHoldings = "topic_meeting=1 topic_suggestion=1 topic_evidence=1 topic_verdict=1 topic_proposal_member=1 topic_receipt_target=1 passage=4"
+
+// A recording deleted in Nextcloud Files leaves no tombstone, so retirement
+// never runs for it. The reconciler removes its topic data once the archive
+// listing has stopped naming it and a lookup of the recording agrees.
+func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	gone := topicTestLeftovers(t, s, "job-gone")
+	kept := topicTestLeftovers(t, s, "job-kept")
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"job-kept", kept}}, nil
+	}
+	var asked []string
+	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+		asked = append(asked, name)
+		return "", false, nil
+	}
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, gone); held != "" {
+		t.Fatalf("the deleted recording's topic data is still there: %s", held)
+	}
+	if held := topicTestHoldings(t, s, kept); held != topicTestAllHoldings {
+		t.Fatalf("a recording the archive still holds lost topic data: %s", held)
+	}
+	if fmt.Sprint(asked) != "["+gone+"]" {
+		t.Fatalf("looked up %v: only a recording the listing does not name is looked up", asked)
+	}
+	var single, batch, state string
+	var draft, hints *string
+	db := s.store.db
+	db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='single-job-gone'`).Scan(&single)
+	db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='batch-job-gone'`).Scan(&batch)
+	if single != `{"deleted":true}` || strings.Contains(batch, "confirmed") {
+		t.Fatalf("receipts still answer for the deleted recording: %s / %s", single, batch)
+	}
+	if err := db.QueryRow(`SELECT state,draft_name,hints_json FROM topic_proposal WHERE id='proposal-job-gone'`).Scan(&state, &draft, &hints); err != nil {
+		t.Fatal(err)
+	}
+	if state != "recompute" || draft != nil || hints != nil {
+		t.Fatalf("a proposal drawn on the deleted recording keeps its words: %s %v %v", state, draft, hints)
+	}
+	if db.QueryRow(`SELECT state FROM topic_proposal WHERE id='proposal-job-kept'`).Scan(&state); state != "open" {
+		t.Fatalf("the other proposal: %s", state)
+	}
+}
+
+// Nothing is removed on one reading alone: the listing must be there, must
+// not be empty, must not name the meeting, and the recording itself must
+// then be found gone.
+func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
+	notThere := func(context.Context, string) (string, bool, error) { return "", false, nil }
+	other := func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+	}
+	for name, tc := range map[string]struct {
+		targets   func(context.Context) ([]searchBackfillTarget, error)
+		delivered func(context.Context, string) (string, bool, error)
+	}{
+		"the archive cannot be listed": {func(context.Context) ([]searchBackfillTarget, error) {
+			return nil, errors.New("owner recording inventory returned 503")
+		}, notThere},
+		"the listing is empty": {func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }, notThere},
+		"the listing names it": {func(context.Context) ([]searchBackfillTarget, error) {
+			return []searchBackfillTarget{{"job-a", "job-a.opus"}}, nil
+		}, notThere},
+		"the listing is minutes old and the recording is there": {other, func(context.Context, string) (string, bool, error) { return "digest", true, nil }},
+		"the recording cannot be looked up":                     {other, func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }},
+		"the archive is not reachable from here":                {nil, notThere},
+		"the recording cannot be looked up from here":           {other, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newTopicsTestService(t)
+			meeting := topicTestLeftovers(t, s, "job-a")
+			s.targets, s.delivered = tc.targets, tc.delivered
+			if err := s.reconcile(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if held := topicTestHoldings(t, s, meeting); held != topicTestAllHoldings {
+				t.Fatalf("topic data was removed: %s", held)
+			}
+		})
+	}
+}
+
+// A row queued for a meeting after its retirement ran (the backfill command
+// in a second process can do that) has no one left to remove it. Its
+// tombstone says Cassini took the recording away, so no lookup is needed.
+func TestTopicsReconcileForgetsARowLeftAfterRetirement(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	name := topicTestLeftovers(t, s, "job-a")
+	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set WHERE opus_name=?`, name); err != nil {
+		t.Fatal(err)
+	}
+	retireTopicTestMeeting(t, s, name)
+	if _, err := s.rt.store.db.Exec(`UPDATE meeting_lifecycle SET reason=? WHERE name=?`, meetingRetireReasonDeleted, name); err != nil {
+		t.Fatal(err)
+	}
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+	}
+	s.delivered = func(context.Context, string) (string, bool, error) {
+		return "", false, errMeetingRetired
+	}
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, name); held != "" {
+		t.Fatalf("a retired meeting's rows are still there: %s", held)
+	}
+	var single string
+	s.store.db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='single-job-a'`).Scan(&single)
+	if single != `{"deleted":true}` {
+		t.Fatalf("receipt: %s", single)
+	}
+}

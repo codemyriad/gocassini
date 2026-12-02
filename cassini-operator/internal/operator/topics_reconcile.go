@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -35,6 +36,10 @@ func (s *topicsService) reconcile(ctx context.Context) error {
 	if _, err := s.store.recoverRunning(ctx); err != nil {
 		return err
 	}
+	// Before anything that needs the model: a deleted meeting's data goes
+	// even when the versions cannot be read.
+	archive := s.archiveListing(ctx)
+	s.forgetGoneMeetings(ctx, archive)
 	versions, err := s.currentVersions(ctx)
 	if err != nil {
 		return err
@@ -43,10 +48,7 @@ func (s *topicsService) reconcile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := s.forgetRetiredVectors(ctx); err != nil {
-		s.logf("reconcile: retired vectors: %v", err)
-	}
-	missing, err := s.queueMissedPublishes(ctx)
+	missing, err := s.queueMissedPublishes(ctx, archive)
 	if err != nil {
 		s.logf("reconcile: missed publishes: %v", err)
 	}
@@ -149,7 +151,7 @@ const topicsMissedHookWindow = 2 * topicsReconcileEvery
 // new recording. An older one was published while suggestions were switched
 // off or locked: it is queued as a past meeting, so that "checked since" stays
 // true without a long absence coming back as a burst of work ahead of builds.
-func (s *topicsService) queueMissedPublishes(ctx context.Context) (int, error) {
+func (s *topicsService) queueMissedPublishes(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
 	enabledAt, err := s.store.meta(ctx, topicMetaEnabledAt)
 	if err != nil || enabledAt == "" || s.targets == nil {
 		return 0, err
@@ -178,7 +180,7 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	targets, err := s.targets(ctx)
+	targets, err := archive()
 	if err != nil {
 		return 0, err
 	}
@@ -274,6 +276,144 @@ func (s *topicsService) forgetRetiredVectors(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// archiveListing reads the archive's recordings once for a reconcile pass,
+// whichever of its steps ask; nil when the archive cannot be listed here.
+func (s *topicsService) archiveListing(ctx context.Context) func() ([]searchBackfillTarget, error) {
+	return sync.OnceValues(func() ([]searchBackfillTarget, error) {
+		if s.targets == nil {
+			return nil, nil
+		}
+		return s.targets(ctx)
+	})
+}
+
+// forgetGoneMeetings removes what meetings that no longer exist left in the
+// two topic stores. It needs no model and reads no transcript.
+func (s *topicsService) forgetGoneMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) {
+	if err := s.forgetRetiredVectors(ctx); err != nil {
+		s.logf("reconcile: retired vectors: %v", err)
+	}
+	if _, err := s.forgetVanishedMeetings(ctx, archive); err != nil {
+		s.logf("reconcile: vanished meetings: %v", err)
+	}
+}
+
+// forgetVanishedMeetings removes the topic rows and vectors of meetings the
+// archive no longer holds. A recording deleted in Nextcloud Files, outside
+// Cassini's own delete and retention, leaves no tombstone, so retirement
+// never runs for it; without this its vectors, verdicts and evidence stay
+// for anyone who can run SQL against the files. It is what
+// forgetVanishedMeetings does for the search index and
+// forgetVanishedAnnotations for the annotations index.
+//
+// Two readings must agree before anything is removed. The listing of the
+// archive only proposes: it must not be empty (an empty listing looks the
+// same as an outage) and must not name the meeting. It can still be minutes
+// old, without a recording published since, so the recording itself is then
+// looked up, and only "not there" removes its data: a lookup that fails keeps
+// it for the next pass. A meeting with a tombstone needs no lookup, because
+// Cassini itself took the recording away.
+func (s *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
+	if s.targets == nil || s.delivered == nil {
+		return 0, nil
+	}
+	known, err := s.storedMeetingNames(ctx)
+	if err != nil || len(known) == 0 {
+		return 0, err
+	}
+	targets, err := archive()
+	if err != nil || len(targets) == 0 {
+		return 0, err
+	}
+	present := make(map[string]bool, len(targets))
+	for _, t := range targets {
+		present[strings.TrimSpace(t.OpusName)] = true
+	}
+	forgotten := 0
+	for _, name := range known {
+		if present[name] {
+			continue
+		}
+		reason := ""
+		if s.store.lifecycle != nil {
+			reason = (ExAppConfig{lifecycle: s.store.lifecycle}).retiredMeetingReason(ctx, name)
+		}
+		if reason == "" {
+			_, exists, err := s.delivered(ctx, name)
+			if err != nil {
+				s.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
+				continue
+			}
+			if exists {
+				continue
+			}
+			reason = meetingRetireReasonDeleted
+		}
+		if err := s.forgetMeeting(ctx, name, reason); err != nil {
+			return forgotten, err
+		}
+		s.logf("%s is no longer in the archive; its topic data was removed", name)
+		forgotten++
+	}
+	return forgotten, nil
+}
+
+// storedMeetingNames are the meetings either topic store holds anything for,
+// in name order.
+func (s *topicsService) storedMeetingNames(ctx context.Context) ([]string, error) {
+	seen := map[string]bool{}
+	for _, source := range []struct {
+		db    *sql.DB
+		query string
+	}{
+		{s.store.db, `SELECT opus_name FROM topic_meeting UNION SELECT opus_name FROM topic_suggestion UNION SELECT opus_name FROM topic_verdict UNION SELECT opus_name FROM topic_proposal_member`},
+		{s.vectors.db, `SELECT opus_name FROM passage_set`},
+	} {
+		rows, err := source.db.QueryContext(ctx, source.query)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			seen[name] = true
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+	}
+	names := make([]string, 0, len(seen))
+	for name := range seen {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// forgetMeeting removes one meeting from both topic stores, as retirement
+// does: the vectors under the meeting's projection lock, then the rows and
+// receipts in one annotations transaction.
+func (s *topicsService) forgetMeeting(ctx context.Context, name, reason string) error {
+	release, err := meetingProjectionLocks.acquire(ctx, name)
+	if err != nil {
+		return err
+	}
+	err = s.vectors.forgetMeeting(ctx, name)
+	release()
+	if err != nil {
+		return err
+	}
+	release, err = annotationMutationLocks.acquire(ctx, s.store.path)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, name, reason) })
 }
 
 // topicBackfillResult is what a "Check past meetings" request queued.
