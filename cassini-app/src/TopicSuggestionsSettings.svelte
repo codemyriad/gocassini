@@ -148,6 +148,10 @@
     if (seconds < 5400) return durationFormat({ minutes: Math.round(seconds / 60) });
     return durationFormat({ hours: Math.round(seconds / 3600) });
   }
+  // An operator's free text, trimmed; "" when it sent none or not a string.
+  function text(value: unknown): string {
+    return typeof value === "string" ? value.trim() : "";
+  }
   // The operator's "2026-06-01" as a date in the reader's language.
   function day(value: string): string {
     const at = Date.parse(`${value}T00:00:00Z`);
@@ -205,12 +209,16 @@
     : hold === "model-unavailable" ? t.paused_model_unavailable()
     : workerHolds[hold] ?? "";
   // The error that started the wait the Paused line shows.
-  $: holdCause = pausedText && !unsupported && worker?.hold?.reason === hold ? worker.hold.cause.trim() : "";
+  $: holdCause = pausedText && !unsupported && worker?.hold?.reason === hold ? text(worker.hold.cause) : "";
   // What still fails now, one sentence each. An operator that sends neither
   // hold nor problems is older: it has only its last error, shown as it came.
   $: structured = worker?.hold !== undefined || worker?.problems !== undefined;
-  $: problems = (worker?.problems ?? []).map((p) => p.trim()).filter(Boolean);
-  $: lastError = structured ? "" : worker?.lastError?.trim() ?? "";
+  $: problems = (Array.isArray(worker?.problems) ? worker.problems : []).map(text).filter(Boolean);
+  $: lastError = structured ? "" : text(worker?.lastError);
+  // An older operator records the start of a worker wait as its last error,
+  // "<reason>: <cause>; …", and names the same reason in worker.paused. While
+  // the Paused line says that wait, the error would only repeat it in English.
+  $: shownError = lastError && pausedText && worker?.paused && lastError.startsWith(`${worker.paused}: `) ? "" : lastError;
   $: switchDisabled = busy || !status?.available || (!status.enabled && !status.ready);
 </script>
 
@@ -242,8 +250,8 @@
             <p class="set-row-sub topics-warn">{t.problems({ count: problems.length })}</p>
             <ul>{#each problems as problem}<li>{problem}</li>{/each}</ul>
           </div>
-        {:else if lastError}
-          <p class="set-row-sub topics-warn topics-cause" data-testid="topic-last-error">{t.last_error({ error: lastError })}</p>
+        {:else if shownError}
+          <p class="set-row-sub topics-warn topics-cause" data-testid="topic-last-error">{t.last_error({ error: shownError })}</p>
         {/if}
         <p class="set-row-sub" data-testid="topic-counts">
           {countLine}

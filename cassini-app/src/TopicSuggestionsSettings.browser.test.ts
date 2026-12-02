@@ -320,6 +320,46 @@ describe("topic suggestions in Settings", () => {
     expect([...host.querySelectorAll("[data-testid=topic-problems] li")].map((li) => li.textContent)).toEqual(["Rescore failed: database is locked."]);
   });
 
+  it("does not repeat an older operator's record of the wait the Paused line shows", async () => {
+    // An older operator sends neither hold nor problems: it names the wait in
+    // worker.paused and records its start as the last error.
+    current = status({
+      ready: true, enabled: true,
+      worker: {
+        paused: "archive-unavailable",
+        lastError: "archive-unavailable: 503 Service Unavailable; no meeting is read until this is over, and no attempt is used",
+      },
+    });
+    mountCard(true);
+    await expect.element(page.getByText(/^Paused: Nextcloud does not answer for the recordings folder/)).toBeVisible();
+    expect(page.getByTestId("topic-last-error").query()).toBeNull();
+    expect(host.textContent).not.toContain("no meeting is read until this is over");
+    await unmount(app!);
+
+    // The model's wait, from an older operator, likewise.
+    current = status({
+      ready: false, enabled: true, reason: "model-unavailable",
+      worker: {
+        paused: "model-unavailable",
+        lastError: "model-unavailable: model file missing; no meeting is read until this is over, and no attempt is used",
+      },
+    });
+    mountCard(false);
+    await expect.element(page.getByText("Paused until the model is installed and checked.")).toBeVisible();
+    expect(page.getByTestId("topic-last-error").query()).toBeNull();
+  });
+
+  it("reads a hold without a cause and skips problems that are not text", async () => {
+    current = status({
+      ready: true, enabled: true,
+      worker: { hold: { reason: "archive-unavailable" }, problems: [42, "", "Rescore failed: database is locked."] as unknown as string[] },
+    });
+    mountCard(true);
+    await expect.element(page.getByText(/^Paused: Nextcloud does not answer for the recordings folder/)).toBeVisible();
+    expect(page.getByTestId("topic-hold-cause").query()).toBeNull();
+    expect([...host.querySelectorAll("[data-testid=topic-problems] li")].map((li) => li.textContent)).toEqual(["Rescore failed: database is locked."]);
+  });
+
   it("says that this server cannot run the model, instead of asking for a download", async () => {
     const inv = inventory(false);
     inv.models[0].runtime_supported = false;

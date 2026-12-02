@@ -451,7 +451,9 @@ export interface TopicWorkerStatus {
   paused?: string;
   // The wait in force now, with the error that started it; absent when the
   // worker is not waiting. An older operator never sends it.
-  hold?: { reason: TopicWorkerHoldReason | string; cause: string };
+  // A reason this app does not know yet still comes through; `string & {}`
+  // keeps the known ones offered by the editor.
+  hold?: { reason: TopicWorkerHoldReason | (string & {}); cause?: string };
   // What still fails now outside any one meeting, one English sentence each
   // (a failing gate fit or rescore, definitions too long for the model);
   // absent when nothing does. An older operator never sends it.
