@@ -293,6 +293,7 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 	}
 	// A library topic follows first, so later confirms write the new label
 	// and colour.
+	var undoLibrary func(context.Context) error
 	if (rename != "" || restyle) && s.rt.topics != nil {
 		var label *string
 		if rename != "" {
@@ -302,7 +303,8 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 		if restyle {
 			color, icon = edit.Color, edit.Icon
 		}
-		if err := s.rt.topics.libraryFollowTagEdit(r.Context(), tag.TagID, scope.caller, label, color, icon); err != nil {
+		undo, err := s.rt.topics.libraryFollowTagEdit(r.Context(), tag.TagID, scope.caller, label, color, icon)
+		if err != nil {
 			var refusal *topicError
 			if errors.As(err, &refusal) {
 				writeJSON(w, refusal.status, refusal.body)
@@ -311,6 +313,7 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 			}
 			return
 		}
+		undoLibrary = undo
 	}
 	var job *tagJob
 	if rename != "" || restyle {
@@ -334,6 +337,13 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 			ops = append(ops, op)
 		}
 		if job = s.startTagJob(w, r, scope, tagJob{Kind: kind, TagID: tag.TagID}, map[string]any{"ops": ops}); job == nil {
+			// The person was told the change failed and the files keep the
+			// old name and look: the library must not have the new ones.
+			if undoLibrary != nil {
+				if err := undoLibrary(context.WithoutCancel(r.Context())); err != nil {
+					s.logf("topics: take back the library edit of %s: %v", tag.TagID, err)
+				}
+			}
 			return
 		}
 	}

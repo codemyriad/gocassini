@@ -801,11 +801,19 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 		return
 	}
 	var job *tagJob
+	rewritten := true
 	if after.Revision != before.Revision && carriers > 0 && (after.Label != before.Label || !sameStringPtr(after.Color, before.Color) || !sameStringPtr(after.Icon, before.Icon)) {
-		job = s.restyleLibraryTag(ctx, scope, before, after)
+		job, rewritten = s.restyleLibraryTag(ctx, scope, before, after)
 	}
 	t.wakeUp()
-	writeJSON(w, http.StatusOK, map[string]any{"topic": topicViewOf(after), "job": anonymousTagJob(job)})
+	body := map[string]any{"topic": topicViewOf(after), "job": anonymousTagJob(job)}
+	if !rewritten {
+		// The topic is saved, but the caller's recordings still show the old
+		// name or look: the job that rewrites them did not start. Changing
+		// the tag again in the Tag manager rewrites them.
+		body["filesUnchanged"] = true
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 // anonymousTagJob is a job without its actor: library responses serve no
@@ -833,11 +841,16 @@ func slicesContains(list []string, v string) bool {
 }
 
 // restyleLibraryTag starts the Tag manager's relabel and restyle job over the
-// caller's recordings carrying the tag; nil when there are none.
-func (s *annotationService) restyleLibraryTag(ctx context.Context, scope tagScope, before, after topicLibraryRow) *tagJob {
+// caller's recordings carrying the tag; nil when there are none. rewritten is
+// false when there are some and the job did not start.
+func (s *annotationService) restyleLibraryTag(ctx context.Context, scope tagScope, before, after topicLibraryRow) (job *tagJob, rewritten bool) {
 	targets, err := scope.store.tagCarriers(ctx, after.TagID, scope.visible)
-	if err != nil || len(targets) == 0 {
-		return nil
+	if err != nil {
+		s.logf("topics: library edit of %s did not start a tag job: %v", after.TagID, err)
+		return nil, false
+	}
+	if len(targets) == 0 {
+		return nil, true
 	}
 	ops := []any{}
 	kind := tagJobRestyle
@@ -859,7 +872,7 @@ func (s *annotationService) restyleLibraryTag(ctx context.Context, scope tagScop
 	if job == nil {
 		s.logf("topics: library edit of %s did not start a tag job: %s", after.TagID, message)
 	}
-	return job
+	return job, job != nil
 }
 
 // topicRevisionView is one revision as the history serves it.
@@ -1189,9 +1202,12 @@ func (s *annotationService) libraryTagAppearance(ctx context.Context, batch *ann
 
 // libraryFollowTagEdit updates a library topic before the Tag manager's
 // rename or restyle job rewrites files, so later confirms use the new label
-// and colour. A label another active topic holds is refused.
-func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller string, label, color, icon *string) error {
-	return t.store.inTx(ctx, func(tx *sql.Tx) error {
+// and colour. A label another active topic holds is refused. When the
+// library changed, undo takes the change back, history row included: it is
+// for a job that then does not start, so the files and the library keep one
+// name. undo is nil when nothing changed.
+func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller string, label, color, icon *string) (undo func(context.Context) error, err error) {
+	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
 		row, exists, err := topicByID(ctx, tx, tagID)
 		if err != nil || !exists {
 			return err
@@ -1219,13 +1235,40 @@ func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller 
 				return err
 			}
 		}
+		var updatedBy string
+		if err := tx.QueryRowContext(ctx, `SELECT updated_by FROM topic_library WHERE tag_id=?`, tagID).Scan(&updatedBy); err != nil {
+			return err
+		}
 		now := t.store.unix()
 		if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET label=?,label_folded=?,color=?,icon=?,revision=revision+1,updated_by=?,updated_at=? WHERE tag_id=?`,
 			after.Label, foldTagLabel(after.Label), after.Color, after.Icon, caller, now, tagID); err != nil {
 			return err
 		}
-		return appendTopicEvent(ctx, tx, tagID, row.Revision+1, caller, now, topicChange{Kind: "edit", Label: after.Label, Definition: after.Definition, Color: after.Color, Icon: after.Icon, Status: row.Status})
+		if err := appendTopicEvent(ctx, tx, tagID, row.Revision+1, caller, now, topicChange{Kind: "edit", Label: after.Label, Definition: after.Definition, Color: after.Color, Icon: after.Icon, Status: row.Status}); err != nil {
+			return err
+		}
+		undo = func(ctx context.Context) error {
+			return t.store.inTx(ctx, func(tx *sql.Tx) error {
+				// Only while this edit is the topic's latest: a later one
+				// was made on top of it and stands.
+				res, err := tx.ExecContext(ctx, `UPDATE topic_library SET label=?,label_folded=?,color=?,icon=?,revision=?,updated_by=?,updated_at=? WHERE tag_id=? AND revision=?`,
+					row.Label, foldTagLabel(row.Label), row.Color, row.Icon, row.Revision, updatedBy, row.UpdatedAt, tagID, row.Revision+1)
+				if err != nil {
+					return err
+				}
+				if n, _ := res.RowsAffected(); n == 0 {
+					return nil
+				}
+				_, err = tx.ExecContext(ctx, `DELETE FROM topic_library_event WHERE tag_id=? AND revision=?`, tagID, row.Revision+1)
+				return err
+			})
+		}
+		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return undo, nil
 }
 
 // libraryFollowMerge applies a Tag manager merge of from into into, when from

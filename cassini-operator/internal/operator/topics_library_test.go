@@ -457,6 +457,47 @@ func TestTopicHistoryIsPaged(t *testing.T) {
 	}
 }
 
+// A rename whose job cannot start is answered as failed and leaves the files
+// alone. The library must then keep the old name too, or everyone's topic
+// list and later confirms would use a name the files do not have.
+func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
+	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	db := topics.store.db
+	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
+	before, _, _ := topicByID(ctx, db, hiring.TagID)
+	// The job cannot be saved.
+	if _, err := db.Exec(`ALTER TABLE annotation_tag_job RENAME TO annotation_tag_job_away`); err != nil {
+		t.Fatal(err)
+	}
+	rec := tagCall(h, http.MethodPost, "/tag_hiring", "alice", `{"label":"Recruiting"}`)
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("a rename whose job cannot be saved: %d %s", rec.Code, rec.Body)
+	}
+	after, _, _ := topicByID(ctx, db, hiring.TagID)
+	var events int
+	db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE tag_id=?`, hiring.TagID).Scan(&events)
+	if after != before || events != 1 {
+		t.Fatalf("the library kept the failed rename: %+v, %d events", after, events)
+	}
+
+	// From the topic editor the topic is saved, and the answer says the
+	// caller's recordings were not rewritten.
+	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r2","expectRevision":1,"label":"Recruiting"}`)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"filesUnchanged":true`) || !strings.Contains(rec.Body.String(), `"job":null`) {
+		t.Fatalf("a topic rename whose job cannot start: %d %s", rec.Code, rec.Body)
+	}
+	if _, err := db.Exec(`ALTER TABLE annotation_tag_job_away RENAME TO annotation_tag_job`); err != nil {
+		t.Fatal(err)
+	}
+	// With a job, and with no file to rewrite, nothing is flagged.
+	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r3","expectRevision":2,"label":"Recruitment"}`)
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "filesUnchanged") || !strings.Contains(rec.Body.String(), `"job":{`) {
+		t.Fatalf("a topic rename with a job: %d %s", rec.Code, rec.Body)
+	}
+	waitTagJob(t, s, "alice")
+}
+
 func TestTopicRenameRefusesAVisibleTagsLabelAndABusyCaller(t *testing.T) {
 	s, h, _ := topicLibraryService(t, "MEETING1.opus")
 	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
