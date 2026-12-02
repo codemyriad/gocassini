@@ -528,6 +528,24 @@ describe("the Topics tab", () => {
     expect(document.activeElement).toBe(sheet.querySelector("[data-close]"));
   });
 
+  it("keeps Tab inside the sheet in a browser without checkVisibility", async () => {
+    const checkVisibility = Element.prototype.checkVisibility;
+    // @ts-expect-error: a browser that predates it (Safari before 17.4).
+    delete Element.prototype.checkVisibility;
+    try {
+      open();
+      await page.getByRole("tab", { name: "Topics" }).click();
+      const sheet = host.querySelector<HTMLElement>('[role="dialog"]')!;
+      (page.getByText("Retired (1)").element() as HTMLElement).focus();
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(sheet.querySelector("[data-close]"));
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+      expect(document.activeElement).toBe(page.getByText("Retired (1)").element());
+    } finally {
+      Element.prototype.checkVisibility = checkVisibility;
+    }
+  });
+
   it("warns when a typed name is an existing tag's", async () => {
     const p = open();
     await page.getByRole("tab", { name: "Topics" }).click();

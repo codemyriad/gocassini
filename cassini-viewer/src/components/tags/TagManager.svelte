@@ -151,12 +151,22 @@
     (row ?? sheet?.querySelector<HTMLElement>("[data-close]"))?.focus();
   }
 
+  // Whether a control is rendered. A browser without checkVisibility (Safari
+  // before 17.4) is asked for its boxes, and whether a closed <details> other
+  // than its own summary's holds it.
+  function shown(item: HTMLElement): boolean {
+    if (typeof item.checkVisibility === "function") return item.checkVisibility();
+    const closed = item.closest("details:not([open])");
+    if (closed && !(item.tagName === "SUMMARY" && item.parentElement === closed)) return false;
+    return item.getClientRects().length > 0;
+  }
+
   function onKeydown(event: KeyboardEvent) {
     if (event.key === "Tab") {
       // Every control that takes focus and is shown: not one inside a closed
       // <details>, nor a tab other than the selected one.
       const items = [...sheet.querySelectorAll<HTMLElement>("button, input, textarea, select, a[href], summary")]
-        .filter((item) => !(item as HTMLButtonElement).disabled && item.tabIndex >= 0 && item.checkVisibility());
+        .filter((item) => !(item as HTMLButtonElement).disabled && item.tabIndex >= 0 && shown(item));
       const [edge, next] = event.shiftKey ? [items[0], items.at(-1)] : [items.at(-1), items[0]];
       if ((sheet.getRootNode() as Document | ShadowRoot).activeElement === edge) {
         event.preventDefault();
