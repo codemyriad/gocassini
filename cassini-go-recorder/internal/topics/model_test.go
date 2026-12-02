@@ -125,8 +125,12 @@ func TestTokenizerMatchesHuggingFace(t *testing.T) {
 // Text that spells a control token stays text. The Hugging Face tokenizer
 // turns a literal "<eos>" inside a passage into the EOS token; this one
 // encodes the characters, so a transcript can never end its own input early.
-// It is the one known difference from the reference, and only for these four
-// strings.
+//
+// The known differences from the reference go both ways. These four strings
+// are text here and control tokens there. The user-defined pieces of the
+// SentencePiece model, such as "[multimodal]" (id 5) and "<unused0>" (id 6),
+// are one id here and characters there. None of them is likely in a
+// transcript; the parity file holds none of them.
 func TestControlTokenTextStaysText(t *testing.T) {
 	files := modelFiles(t)
 	tok, err := LoadTokenizer(files.Tokenizer)
@@ -141,6 +145,9 @@ func TestControlTokenTextStaysText(t *testing.T) {
 		if id <= 3 {
 			t.Fatalf("ids = %v carry control token %d inside the text", ids, id)
 		}
+	}
+	if ids := tok.Encode("", "[multimodal]"); !slices.Equal(ids, []int64{bosID, 5, eosID}) {
+		t.Fatalf(`"[multimodal]" encodes to %v, not the one user-defined piece the comment above describes`, ids)
 	}
 }
 
