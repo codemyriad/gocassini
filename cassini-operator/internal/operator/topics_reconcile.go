@@ -239,7 +239,9 @@ func (t *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicSta
 }
 
 // rescoreMeeting scores one checked meeting against every topic from its
-// stored vectors and records the scorer that did it. settled is false when
+// stored vectors and records the scorer that did it. A topic that changed
+// after the library was read is not written: its change queued its own
+// rescore. settled is false when
 // the worker must do it instead; scored says whether suggestions were
 // written (a meeting queued, retired or deleted meanwhile is settled without).
 func (t *topicsService) rescoreMeeting(ctx context.Context, name string, versions topicVersions) (settled, scored bool, err error) {
@@ -285,7 +287,13 @@ func (t *topicsService) rescoreMeeting(ctx context.Context, name string, version
 			}
 			return err
 		}
-		if err := t.store.applyScores(ctx, tx, name, set.PayloadSHA256, scores); err != nil {
+		// A topic edited, retired or given a new gate during the scoring
+		// keeps what it has: its own rescore scores it as it is now.
+		current, err := currentScoresTx(ctx, tx, scores, versions)
+		if err != nil {
+			return err
+		}
+		if err := t.store.applyScores(ctx, tx, name, set.PayloadSHA256, current); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET scorer_key=? WHERE opus_name=?`, inputs.ScorerKey, name); err != nil {

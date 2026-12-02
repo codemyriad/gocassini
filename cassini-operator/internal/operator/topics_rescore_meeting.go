@@ -66,19 +66,9 @@ func (t *topicsService) rescoreTopicOnMeeting(ctx context.Context, topic topicFo
 		if key != set.EmbedKey || state != topicStateDone {
 			return nil
 		}
-		var status, sha string
-		if err := tx.QueryRowContext(ctx, `SELECT status,definition_sha FROM topic_library WHERE tag_id=?`, topic.TagID).Scan(&status, &sha); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				return errTopicChanged
-			}
+		if unchanged, err := topicUnchangedTx(ctx, tx, topic, inputs.Versions); err != nil {
 			return err
-		}
-		if status != topicStatusActive || sha != topic.DefinitionSHA {
-			return errTopicChanged
-		}
-		if key, err := effectiveScorerKeyTx(ctx, tx, topic, inputs.Versions); err != nil {
-			return err
-		} else if key != topic.scorerKey() {
+		} else if !unchanged {
 			return errTopicChanged
 		}
 		if err := t.store.notRetired(ctx, name); err != nil {
@@ -93,4 +83,42 @@ func (t *topicsService) rescoreTopicOnMeeting(ctx context.Context, topic topicFo
 		return false, err
 	}
 	return true, nil
+}
+
+// topicUnchangedTx says, inside tx, whether a topic is still what it was
+// scored as: active, with the same definition and the same effective scorer
+// constants. A topic that is not was retired, or its change queued its own
+// rescore, so scores made from the older state must not be written.
+func topicUnchangedTx(ctx context.Context, tx *sql.Tx, topic topicForScoring, v topicVersions) (bool, error) {
+	var status, sha string
+	if err := tx.QueryRowContext(ctx, `SELECT status,definition_sha FROM topic_library WHERE tag_id=?`, topic.TagID).Scan(&status, &sha); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	if status != topicStatusActive || sha != topic.DefinitionSHA {
+		return false, nil
+	}
+	key, err := effectiveScorerKeyTx(ctx, tx, topic, v)
+	if err != nil {
+		return false, err
+	}
+	return key == topic.scorerKey(), nil
+}
+
+// currentScoresTx keeps, inside tx, the scores of topics that are unchanged
+// since they were scored (topicUnchangedTx).
+func currentScoresTx(ctx context.Context, tx *sql.Tx, scores []topicMeetingScore, v topicVersions) ([]topicMeetingScore, error) {
+	kept := make([]topicMeetingScore, 0, len(scores))
+	for _, sc := range scores {
+		unchanged, err := topicUnchangedTx(ctx, tx, sc.Topic, v)
+		if err != nil {
+			return nil, err
+		}
+		if unchanged {
+			kept = append(kept, sc)
+		}
+	}
+	return kept, nil
 }
