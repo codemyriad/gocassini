@@ -114,6 +114,39 @@ func TestTopicRetiredLabelOffersRestoreOrASeparateTopic(t *testing.T) {
 	}
 }
 
+// A retired topic nobody confirmed is on none of the caller's files. Its name
+// still offers the restore: a silent second topic would forget its rejections.
+func TestARetiredTopicsNameOffersRestoreThoughNoFileCarriesItsTag(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	db := topics.store.db
+	roadmap := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Roadmap", "What we plan to build.")))
+	if roadmap.TagID == "tag_hiring" || roadmap.TagID == "tag_budget" {
+		t.Fatalf("roadmap is on no file, so its id is new: %+v", roadmap)
+	}
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+roadmap.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
+	rec := topicCall(h, http.MethodPost, "/library", "bob", createTopicBody("r3", "roadmap", "Plans."))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"error":"topic-retired"`) || !strings.Contains(rec.Body.String(), roadmap.TagID) {
+		t.Fatalf("a retired topic's name: %d %s", rec.Code, rec.Body)
+	}
+	// Approving a proposal under that name gets the same answer.
+	db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+ VALUES('tp1','r1','open',x'00','m','r1','natural-1','plans / quarter','["plans"]','{}',3,3,3,1,1)`)
+	db.Exec(`INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	rec = reviewCall(h, http.MethodPost, "proposals/tp1", "alice", `{"requestId":"a1","action":"approve","label":"Roadmap","definition":"What is built next."}`)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"error":"topic-retired"`) || !strings.Contains(rec.Body.String(), roadmap.TagID) {
+		t.Fatalf("approving a proposal under a retired topic's name: %d %s", rec.Code, rec.Body)
+	}
+	var named int
+	db.QueryRow(`SELECT COUNT(*) FROM topic_library WHERE label_folded='roadmap'`).Scan(&named)
+	if named != 1 {
+		t.Fatalf("%d topics are named roadmap", named)
+	}
+	separate := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "bob", `{"requestId":"r4","label":"roadmap","definition":"Plans.","separate":true}`))
+	if separate.TagID == roadmap.TagID || separate.Status != topicStatusActive {
+		t.Fatalf("a separate topic: %+v", separate)
+	}
+}
+
 func TestTopicEditsNeedTheRevisionAndAreLimited(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	ctx := context.Background()

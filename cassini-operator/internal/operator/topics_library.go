@@ -518,7 +518,7 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 			}
 		}
 		now := t.store.unix()
-		if err := insertLibraryTopic(ctx, tx, caller, now, libraryInsert{TagID: tagID, Label: label, Definition: definition, Color: in.Color, Icon: in.Icon, Origin: origin}); err != nil {
+		if err := insertLibraryTopic(ctx, tx, caller, now, libraryInsert{TagID: tagID, Label: label, Definition: definition, Color: in.Color, Icon: in.Icon, Origin: origin, Separate: in.Separate}); err != nil {
 			return err
 		}
 		row, _, err := topicByID(ctx, tx, tagID)
@@ -542,11 +542,15 @@ type libraryInsert struct {
 	TagID, Label, Definition string
 	Color, Icon              *string
 	Origin, ProposalID       string
+	// Separate: the person chose a new topic over restoring a retired one
+	// of this name.
+	Separate bool
 }
 
 // insertLibraryTopic adds a topic inside tx, under the library's rules: the
-// hourly limit, the 200-topic cap and one active topic per label. It queues
-// the topic's rescore in the same transaction.
+// hourly limit, the 200-topic cap, one active topic per label, and no new
+// topic under a retired one's name unless it is meant as a separate topic. It
+// queues the topic's rescore in the same transaction.
 func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int64, in libraryInsert) error {
 	if edits, err := topicEditsThisHour(ctx, tx, caller, now); err != nil {
 		return err
@@ -565,6 +569,17 @@ func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int6
 		return refuseTopic(http.StatusConflict, "label-taken", "tagId", owner)
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
+	}
+	if !in.Separate {
+		// A retired topic of this name keeps the rejections people made for
+		// it. Whatever tags the caller's own files carry, the choice is to
+		// restore it or to say the new topic is a separate one.
+		var retired string
+		if err := tx.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND status='retired' ORDER BY updated_at DESC,tag_id LIMIT 1`, foldTagLabel(in.Label)).Scan(&retired); err == nil {
+			return refuseTopic(http.StatusConflict, "topic-retired", "tagId", retired)
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
 	}
 	var proposal any
 	if in.ProposalID != "" {
