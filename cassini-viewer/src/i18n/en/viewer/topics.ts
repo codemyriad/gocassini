@@ -298,7 +298,7 @@ const topics = {
     // Plural; see the translator guide. {others}: suggestions in other rooms.
     empty_room: "Nothing to review in this room. {others:number|num} {{others:suggestion waits|suggestions wait}} in other rooms.",
     show_all_rooms: "Show all rooms",
-    empty_waiting: "Meetings are waiting to be checked. Reopen Needs review after processing finishes.",
+    empty_waiting: "Meetings are waiting to be checked. Open Needs review again after processing finishes.",
     empty_no_meetings: "No meetings to review here.",
     empty_not_checked: "An administrator can check past meetings in Settings.",
     empty_done: "Nothing to review. To try another topic, open Manage tags → Topics.",

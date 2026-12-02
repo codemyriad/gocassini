@@ -134,6 +134,8 @@ describe("topic helpers", () => {
     for (const wrong of [/\bNot th(is|ese)\b(?! meetings?\b)/i, /\bindexed\b/i, /\btheme/i, /\bdraft/i, /\bNew topics\b/, /conversation/i, /under this tag/i, /\bDescribe one\b(?! subject)/]) {
       expect(all.filter((text) => wrong.test(text)), String(wrong)).toEqual([]);
     }
+    // "Reopen" takes back an older decision on a suggestion and means nothing else.
+    expect(all.filter((text) => /\breopen\b/i.test(text))).toEqual(["Reopen", "Reopen “{label}”", "Remove the tag to reopen"]);
     expect(en_topics.panel.new_topic).toBe("New topic");
     expect(en_topics.editor.create).toBe("Create topic");
     expect(en_topics.editor.restore).toBe("Restore");

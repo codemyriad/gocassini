@@ -9679,7 +9679,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			show_all_rooms: string
 			/**
-			 * M​e​e​t​i​n​g​s​ ​a​r​e​ ​w​a​i​t​i​n​g​ ​t​o​ ​b​e​ ​c​h​e​c​k​e​d​.​ ​R​e​o​p​e​n​ ​N​e​e​d​s​ ​r​e​v​i​e​w​ ​a​f​t​e​r​ ​p​r​o​c​e​s​s​i​n​g​ ​f​i​n​i​s​h​e​s​.
+			 * M​e​e​t​i​n​g​s​ ​a​r​e​ ​w​a​i​t​i​n​g​ ​t​o​ ​b​e​ ​c​h​e​c​k​e​d​.​ ​O​p​e​n​ ​N​e​e​d​s​ ​r​e​v​i​e​w​ ​a​g​a​i​n​ ​a​f​t​e​r​ ​p​r​o​c​e​s​s​i​n​g​ ​f​i​n​i​s​h​e​s​.
 			 */
 			empty_waiting: string
 			/**
@@ -19504,7 +19504,7 @@ export type TranslationFunctions = {
 				 */
 				show_all_rooms: () => LocalizedString
 				/**
-				 * Meetings are waiting to be checked. Reopen Needs review after processing finishes.
+				 * Meetings are waiting to be checked. Open Needs review again after processing finishes.
 				 */
 				empty_waiting: () => LocalizedString
 				/**
