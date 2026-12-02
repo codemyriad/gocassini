@@ -1,7 +1,9 @@
 package cassini
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 
@@ -29,9 +31,9 @@ type topicsTranscript struct {
 // .opus (or its .json transcription), or of a .meeting bundle directory. A
 // file is decoded and checked against its payloadRef.sha256. A bundle is
 // rebuilt into the exact body pack would publish, with the pack code itself,
-// so both paths give the same digest for the same delivered build; the
-// operator falls back to the archive whenever a bundle's digest disagrees
-// with the delivered one.
+// so both paths give the same digest for the same delivered build. The
+// operator reads the job's bundle only when this command refuses the
+// delivered .opus as an unsupported (draft) format.
 func readTopicsTranscript(path string) (topicsTranscript, error) {
 	info, err := os.Stat(path)
 	if err != nil {
@@ -60,6 +62,11 @@ func readTopicsTranscript(path string) (topicsTranscript, error) {
 
 func readTopicsTranscriptFromBundle(dir string) (topicsTranscript, error) {
 	source, err := loadPortableMeetingSource(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		// A bundle without its transcript or its audio will not grow them
+		// back: report no transcript rather than a failure worth a retry.
+		return topicsTranscript{}, fmt.Errorf("%w: %w", inspect.ErrNoDefaultTranscript, err)
+	}
 	if err != nil {
 		return topicsTranscript{}, err
 	}

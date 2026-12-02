@@ -307,3 +307,33 @@ func TestTopicsEmbedWithTheModel(t *testing.T) {
 		}
 	}
 }
+
+// A bundle that lacks its transcript or its audio will never embed: embed
+// reports no transcript (exit 5), which the operator records, instead of a
+// runtime failure it would retry.
+func TestTopicsEmbedBundleWithoutItsFilesHasNoTranscript(t *testing.T) {
+	root := t.TempDir()
+	fakeInstallShipped(t, root, DefaultEmbeddingModelID)
+	stubTopicsEmbedder(t, &fakeEmbedder{})
+	transcript := `{"version":"transcript.words.v1","media":{"src":"meeting.webm","durationMs":250},"segments":[{"startMs":0,"endMs":200,"text":"hello team","words":[{"text":"hello","startMs":0,"endMs":80},{"text":"team","startMs":90,"endMs":200}]}]}`
+	for name, files := range map[string]map[string]string{
+		"no transcript": {"meeting.webm": "audio"},
+		"no audio":      {"transcript.words.v1.json": transcript},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bundle := filepath.Join(t.TempDir(), "01KWEKPZVEJWP9BYBPBX9ZRNDQ.meeting")
+			if err := os.MkdirAll(bundle, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for file, body := range files {
+				if err := os.WriteFile(filepath.Join(bundle, file), []byte(body), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			code, stdout, stderr := runTopicsEmbedCmd(context.Background(), root, "--input", bundle, "--out", filepath.Join(t.TempDir(), "p.jsonl"))
+			if code != topicsExitTranscript || !strings.HasPrefix(stderr, "cassini topics embed: no-transcript: ") {
+				t.Fatalf("code %d stdout %q stderr %q; want %d and no-transcript", code, stdout, stderr, topicsExitTranscript)
+			}
+		})
+	}
+}

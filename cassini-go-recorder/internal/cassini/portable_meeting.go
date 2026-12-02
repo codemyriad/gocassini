@@ -366,7 +366,7 @@ func loadPortableMeetingSource(meetingDir string) (portableMeetingSource, error)
 	}
 	audioPath := filepath.Join(rootDir, audioName)
 	if _, err := os.Stat(audioPath); err != nil {
-		return portableMeetingSource{}, fmt.Errorf("meeting audio missing: %s", audioPath)
+		return portableMeetingSource{}, fmt.Errorf("meeting audio missing: %s: %w", audioPath, err)
 	}
 
 	transcriptName := strings.TrimSpace(artifact.Files.Transcript)
