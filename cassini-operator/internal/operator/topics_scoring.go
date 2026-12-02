@@ -288,8 +288,9 @@ func (s *topicsStore) finishMeeting(ctx context.Context, row topicMeetingRow, ge
 }
 
 // applyScores writes one meeting's suggestions inside tx. A topic with a
-// verdict is left alone; a topic the meeting already carries gets a direct
-// confirmed verdict; a decided suggestion is never touched.
+// verdict is left alone; a topic the meeting already carries (by its tag, an
+// alias, or its label as the library holds it now) gets a direct confirmed
+// verdict; a decided suggestion is never touched.
 func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload string, scores []topicMeetingScore) error {
 	carried, err := carriedTopicTags(ctx, tx, name)
 	if err != nil {
@@ -304,6 +305,13 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 			continue
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		// The label is matched as it is now, not as it was when the library
+		// was read for scoring: a topic renamed meanwhile must not be
+		// confirmed on a tag that carries its old name. A label is not a
+		// scoring input, so the scores stay good under the new one.
+		if err := tx.QueryRowContext(ctx, `SELECT label_folded FROM topic_library WHERE tag_id=?`, t.TagID).Scan(&t.LabelFolded); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		if has, err := carried.has(ctx, tx, t); err != nil {
