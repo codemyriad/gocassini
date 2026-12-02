@@ -144,17 +144,12 @@ func TestTopicsEmbedBundleAndOpusGiveTheSameKey(t *testing.T) {
 }
 
 // EmbedKey is the documented sha256 of the four values, so the operator can
-// compute it from stored values.
+// compute it from stored values. The value both modules pin is in
+// internal/topics (TestEmbedKeyFormulaIsPinned).
 func TestTopicsEmbedKeyIsTheDocumentedDigest(t *testing.T) {
 	got := topics.EmbedKey("p", "m@r")
 	if got != sha256Hex([]byte("p\nm@r\n"+topics.ChunkerVersion+"\n"+topics.EmbedRecipeVersion)) {
 		t.Fatal("EmbedKey is not sha256(payload \\n revision \\n chunker \\n recipe)")
-	}
-	// A golden value: cassini-operator recomputes keys from stored values and
-	// tests against the same one.
-	shipped := "embeddinggemma-2-text-int8@" + topics.ShippedModelRevision
-	if topics.ChunkerVersion == "natural-1" && topics.EmbedRecipeVersion == "r1" && topics.EmbedKey(strings.Repeat("0", 64), shipped) != "414248845d38953f659282ff86a8c0d6bb6fd345275827fc4a72f0158e763ea3" {
-		t.Fatal("EmbedKey changed for natural-1/r1")
 	}
 	if topics.EmbedKey("p", "m@s") == got || topics.EmbedKey("q", "m@r") == got {
 		t.Fatal("the key ignores an input")

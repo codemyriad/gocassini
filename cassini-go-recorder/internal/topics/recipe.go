@@ -56,9 +56,16 @@ const (
 //
 //	payloadSHA256 "\n" modelRevision "\n" ChunkerVersion "\n" EmbedRecipeVersion
 //
-// cassini-operator computes the same key from stored values; change both
-// together.
+// cassini-operator computes the same key from stored values
+// (topicVersions.embedKey); change both together. Each side has a test that
+// pins the key of the same four fixed values, so one that changes alone
+// fails.
 func EmbedKey(payloadSHA256, modelRevision string) string {
-	sum := sha256.Sum256([]byte(payloadSHA256 + "\n" + modelRevision + "\n" + ChunkerVersion + "\n" + EmbedRecipeVersion))
+	return embedKey(payloadSHA256, modelRevision, ChunkerVersion, EmbedRecipeVersion)
+}
+
+// embedKey is the formula of EmbedKey with the two versions as arguments.
+func embedKey(payloadSHA256, modelRevision, chunkerVersion, recipeVersion string) string {
+	sum := sha256.Sum256([]byte(payloadSHA256 + "\n" + modelRevision + "\n" + chunkerVersion + "\n" + recipeVersion))
 	return hex.EncodeToString(sum[:])
 }
