@@ -2,6 +2,7 @@ package operator
 
 import (
 	"math"
+	"math/rand/v2"
 	"reflect"
 	"strings"
 	"testing"
@@ -170,6 +171,11 @@ func TestScoreTopicMeetingRule(t *testing.T) {
 	if d.Spans[1].WordCount != 20 {
 		t.Fatalf("the short span was dropped: %+v", d.Spans)
 	}
+	// The evidence counts spans by the constants that decided the meeting,
+	// not by the global ones, which count every span.
+	if !d.counts(d.Spans[0]) || d.counts(d.Spans[1]) {
+		t.Fatal("a 20-word span counted under constants that ask for 25")
+	}
 	// One 40-word span is not 80 words, but at 0.9 with a wide margin it is
 	// a short strong discussion; at 0.87 it is neither.
 	if d := scoreTopic(scoredPassages(0.9, 0.5), topicX, farControl, protoParams); d.Reason != topicReasonStrong {
@@ -273,5 +279,134 @@ func TestAShortStrongSummaryCountsOnlyItsStrongSpans(t *testing.T) {
 	}
 	if !d.counts(d.Spans[0]) || d.counts(d.Spans[1]) {
 		t.Fatal("the evidence counts other spans than the summary")
+	}
+}
+
+// referenceScoreTopic is the scorer written the long way: every passage is
+// compared with the definition, every control and the last passage of the
+// open span.
+func referenceScoreTopic(passages []topicPassage, topic []float32, controls [][]float32, p topicScorerParams) (string, []topicSpan) {
+	var spans []topicSpan
+	var active []int
+	var scores, margins []float64
+	flush := func() {
+		if len(active) == 0 {
+			return
+		}
+		span := topicSpan{
+			StartMS: passages[active[0]].StartMS, EndMS: passages[active[0]].EndMS,
+			FirstPassage: active[0], LastPassage: active[len(active)-1],
+			PeakScore: scores[0], MinScore: scores[0], MinMargin: margins[0],
+		}
+		for i, index := range active {
+			span.StartMS = min(span.StartMS, passages[index].StartMS)
+			span.EndMS = max(span.EndMS, passages[index].EndMS)
+			span.WordCount += passages[index].WordCount
+			span.PeakScore = max(span.PeakScore, scores[i])
+			span.MinScore = min(span.MinScore, scores[i])
+			span.MinMargin = min(span.MinMargin, margins[i])
+		}
+		spans = append(spans, span)
+		active, scores, margins = active[:0], scores[:0], margins[:0]
+	}
+	for i, passage := range passages {
+		score := topicCosine(passage.Vector, topic)
+		control := topicCosine(passage.Vector, controls[0])
+		for _, c := range controls[1:] {
+			control = max(control, topicCosine(passage.Vector, c))
+		}
+		if passage.WordCount < p.MinSupportWords || score < p.Threshold || score-control < p.Margin {
+			flush()
+			continue
+		}
+		if len(active) > 0 {
+			prev := passages[active[len(active)-1]]
+			if passage.StartMS-prev.EndMS > p.SpanGapMS || topicCosine(passage.Vector, prev.Vector) < p.SpanJoinCosine {
+				flush()
+			}
+		}
+		active = append(active, i)
+		scores = append(scores, score)
+		margins = append(margins, score-control)
+	}
+	flush()
+	return topicQualifies(spans, p), spans
+}
+
+// randomScorerMeeting is a meeting whose passages lie at mixed distances from
+// the topic (the first axis) and from two controls, with pauses, short
+// passages and changes of direction among them.
+func randomScorerMeeting(r *rand.Rand) (passages []topicPassage, topic []float32, controls [][]float32) {
+	topic = []float32{1, 0, 0, 0, 0}
+	controls = [][]float32{{0, 0, 0, 1, 0}, {0, 0, 0, 0, 1}}
+	var at int64
+	for range 5 + r.IntN(40) {
+		c := 0.55 + 0.4*r.Float64()
+		rest := math.Sqrt(1 - c*c)
+		// The rest of the vector leans on a control or on an unrelated
+		// direction, sometimes against the passage before it.
+		v := make([]float32, 5)
+		v[0] = float32(c)
+		v[1+r.IntN(4)] = float32(rest)
+		if r.IntN(3) == 0 {
+			v[1], v[2], v[3], v[4] = float32(-rest*0.8), float32(rest*0.6), 0, 0
+		}
+		if r.IntN(4) == 0 {
+			at += 3000
+		}
+		passages = append(passages, topicPassage{StartMS: at, EndMS: at + 1000, WordCount: 5 + r.IntN(60), Vector: v})
+		at += 1000 + int64(r.IntN(2000))
+	}
+	return passages, topic, controls
+}
+
+// Scoring in two steps, and leaving the controls out for passages the floor
+// turns down, decides exactly what comparing every passage with everything
+// does: under the tuned constants, the prototype's, and a fitted gate applied
+// to numbers scored against the global one.
+func TestScoringInTwoStepsDecidesWhatScoringEveryPassageInFullDoes(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	fitted := topicScorerV1
+	fitted.Threshold, fitted.Margin = 0.74, 0.09
+	joined := protoParams
+	joined.Threshold, joined.Margin = 0.7, 0.05
+	qualified := 0
+	for range 400 {
+		passages, topic, controls := randomScorerMeeting(r)
+		for _, p := range []topicScorerParams{topicScorerV1, protoParams, joined, fitted} {
+			reason, spans := referenceScoreTopic(passages, topic, controls, p)
+			if reason != "" {
+				qualified++
+			}
+			d := scoreTopic(passages, topic, controls, p)
+			if d.Reason != reason || !reflect.DeepEqual(d.Spans, spans) {
+				t.Fatalf("%+v: got %q %+v, want %q %+v", p, d.Reason, d.Spans, reason, spans)
+			}
+		}
+		reason, spans := referenceScoreTopic(passages, topic, controls, fitted)
+		d := decideTopic(topicPassageScores(passages, topic, controls, topicScorerV1), fitted)
+		if d.Reason != reason || !reflect.DeepEqual(d.Spans, spans) {
+			t.Fatalf("a stricter gate on stored numbers: got %q %+v, want %q %+v", d.Reason, d.Spans, reason, spans)
+		}
+	}
+	if qualified < 100 {
+		t.Fatalf("only %d of the random meetings qualified: the comparison proves little", qualified)
+	}
+}
+
+// Fourteen of a passage's fifteen cosines are to the controls. A passage the
+// floor already turns down is never a candidate, so it is not compared with
+// them.
+func TestAPassageTheFloorTurnsDownIsNotComparedWithTheControls(t *testing.T) {
+	passages := scoredPassages(0.9, 0.5, 0.9)
+	passages[2].WordCount = 5
+	// A control of the wrong size cannot be compared with anything.
+	scores := topicPassageScores(passages[1:], topicX, [][]float32{nil}, topicScorerV1)
+	if scores[0].Candidate || scores[1].Candidate || math.Abs(scores[0].Score-0.5) > 1e-6 {
+		t.Fatalf("scores %+v", scores)
+	}
+	scores = topicPassageScores(passages, topicX, farControl, topicScorerV1)
+	if !scores[0].Candidate || math.Abs(scores[0].Margin-(0.9-topicCosine(passages[0].Vector, farControl[0]))) > 1e-6 {
+		t.Fatalf("a candidate keeps its margin: %+v", scores[0])
 	}
 }

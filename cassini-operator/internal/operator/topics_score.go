@@ -151,6 +151,9 @@ const (
 type topicDecision struct {
 	Reason string
 	Spans  []topicSpan
+	// params are the constants that decided it. Zero means the global ones: a
+	// decision built without scoreTopic, such as a starter's.
+	params topicScorerParams
 }
 
 func (d topicDecision) qualifies() bool { return d.Reason != "" }
@@ -159,58 +162,105 @@ func (d topicDecision) qualifies() bool { return d.Reason != "" }
 // substantial span, or for a short strong decision a strong one. The
 // suggestion's supporting words and its counted evidence are those spans.
 func (d topicDecision) counts(span topicSpan) bool {
-	if d.Reason == topicReasonStrong {
-		return span.WordCount >= topicScorerV1.StrongSpanWords && span.MinScore >= topicScorerV1.StrongMinScore && span.MinMargin >= topicScorerV1.StrongMinMargin
+	p := d.params
+	if p == (topicScorerParams{}) {
+		p = topicScorerV1
 	}
-	return span.WordCount >= topicScorerV1.SubstantialSpanWords
+	if d.Reason == topicReasonStrong {
+		return span.WordCount >= p.StrongSpanWords && span.MinScore >= p.StrongMinScore && span.MinMargin >= p.StrongMinMargin
+	}
+	return span.WordCount >= p.SubstantialSpanWords
+}
+
+// topicPassageScore is what the scorer reads of one passage for one topic.
+// With these numbers a meeting can be decided under several gates without
+// its vectors.
+type topicPassageScore struct {
+	StartMS   int64
+	EndMS     int64
+	WordCount int
+	// Score is the cosine to the definition.
+	Score float64
+	// Candidate is false for a passage with too few words or too low a Score
+	// for the floor it was scored against. No stricter gate takes it, so its
+	// Margin and Join are left out.
+	Candidate bool
+	// Margin is Score minus the best control's cosine; Join is the cosine to
+	// the passage before it.
+	Margin float64
+	Join   float64
 }
 
 // scoreTopic decides one topic for one meeting. controls are the control
 // definitions' vectors; at least one is required.
 func scoreTopic(passages []topicPassage, topic []float32, controls [][]float32, p topicScorerParams) topicDecision {
-	var d topicDecision
-	var active []int
-	var scores, margins []float64
-	flush := func() {
-		if len(active) == 0 {
-			return
-		}
-		span := topicSpan{
-			StartMS: passages[active[0]].StartMS, EndMS: passages[active[0]].EndMS,
-			FirstPassage: active[0], LastPassage: active[len(active)-1],
-			PeakScore: scores[0], MinScore: scores[0], MinMargin: margins[0],
-		}
-		for i, index := range active {
-			span.StartMS = min(span.StartMS, passages[index].StartMS)
-			span.EndMS = max(span.EndMS, passages[index].EndMS)
-			span.WordCount += passages[index].WordCount
-			span.PeakScore = max(span.PeakScore, scores[i])
-			span.MinScore = min(span.MinScore, scores[i])
-			span.MinMargin = min(span.MinMargin, margins[i])
-		}
-		d.Spans = append(d.Spans, span)
-		active, scores, margins = active[:0], scores[:0], margins[:0]
-	}
+	return decideTopic(topicPassageScores(passages, topic, controls, p), p)
+}
+
+// topicPassageScores scores one meeting's passages for one topic. The
+// controls are most of a passage's cost, and most passages are nowhere near
+// most topics: a passage that floor's word count or threshold already turns
+// down is not compared with them.
+func topicPassageScores(passages []topicPassage, topic []float32, controls [][]float32, floor topicScorerParams) []topicPassageScore {
+	out := make([]topicPassageScore, len(passages))
 	for i, passage := range passages {
-		score := topicCosine(passage.Vector, topic)
+		s := &out[i]
+		s.StartMS, s.EndMS, s.WordCount = passage.StartMS, passage.EndMS, passage.WordCount
+		s.Score = topicCosine(passage.Vector, topic)
+		if passage.WordCount < floor.MinSupportWords || s.Score < floor.Threshold {
+			continue
+		}
+		s.Candidate = true
 		control := topicCosine(passage.Vector, controls[0])
 		for _, c := range controls[1:] {
 			control = max(control, topicCosine(passage.Vector, c))
 		}
-		if passage.WordCount < p.MinSupportWords || score < p.Threshold || score-control < p.Margin {
+		s.Margin = s.Score - control
+		// A span only ever grows from the passage right before this one.
+		if i > 0 && out[i-1].Candidate {
+			s.Join = topicCosine(passage.Vector, passages[i-1].Vector)
+		}
+	}
+	return out
+}
+
+// decideTopic applies p to scored passages. p must ask for at least the word
+// count and threshold of the floor they were scored against.
+func decideTopic(passages []topicPassageScore, p topicScorerParams) topicDecision {
+	d := topicDecision{params: p}
+	var active []int
+	flush := func() {
+		if len(active) == 0 {
+			return
+		}
+		first := passages[active[0]]
+		span := topicSpan{
+			StartMS: first.StartMS, EndMS: first.EndMS,
+			FirstPassage: active[0], LastPassage: active[len(active)-1],
+			PeakScore: first.Score, MinScore: first.Score, MinMargin: first.Margin,
+		}
+		for _, index := range active {
+			passage := passages[index]
+			span.StartMS = min(span.StartMS, passage.StartMS)
+			span.EndMS = max(span.EndMS, passage.EndMS)
+			span.WordCount += passage.WordCount
+			span.PeakScore = max(span.PeakScore, passage.Score)
+			span.MinScore = min(span.MinScore, passage.Score)
+			span.MinMargin = min(span.MinMargin, passage.Margin)
+		}
+		d.Spans = append(d.Spans, span)
+		active = active[:0]
+	}
+	for i, passage := range passages {
+		if !passage.Candidate || passage.WordCount < p.MinSupportWords || passage.Score < p.Threshold || passage.Margin < p.Margin {
 			// A passage that does not support the topic always ends a span.
 			flush()
 			continue
 		}
-		if len(active) > 0 {
-			prev := passages[active[len(active)-1]]
-			if passage.StartMS-prev.EndMS > p.SpanGapMS || topicCosine(passage.Vector, prev.Vector) < p.SpanJoinCosine {
-				flush()
-			}
+		if len(active) > 0 && (passage.StartMS-passages[i-1].EndMS > p.SpanGapMS || passage.Join < p.SpanJoinCosine) {
+			flush()
 		}
 		active = append(active, i)
-		scores = append(scores, score)
-		margins = append(margins, score-control)
 	}
 	flush()
 	d.Reason = topicQualifies(d.Spans, p)
