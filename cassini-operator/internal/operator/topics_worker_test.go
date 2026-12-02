@@ -764,7 +764,7 @@ func TestTopicsANewDeliveryUnblocksAndAModelFaultKeepsAPendingPublish(t *testing
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	row, _, _ := s.store.claimNext(ctx, true)
 	publishTopicTestMeeting(t, s, "job-a", "transcript B", 2)
-	if err := s.store.blockNow(ctx, row, topicReasonModelFault, "NaN"); err != nil {
+	if err := s.store.blockNow(ctx, row, topicReasonModelFault, "NaN", "model-a"); err != nil {
 		t.Fatal(err)
 	}
 	if got := topicRow(t, s, name); got.State != topicStateQueued {

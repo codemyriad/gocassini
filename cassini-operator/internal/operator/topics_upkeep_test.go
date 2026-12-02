@@ -5,6 +5,7 @@ import (
 	"log"
 	"strings"
 	"testing"
+	"time"
 )
 
 // While suggestions are switched off or locked, the worker does not
@@ -63,6 +64,72 @@ func TestTopicsUpkeepForgetsGoneMeetingsWhileOffOrLocked(t *testing.T) {
 				t.Fatalf("removed again within the hour: %s", held)
 			}
 		})
+	}
+}
+
+// A blocked meeting is not left blocked for ever: the reconciler tries it
+// again a day after its failures blocked it, and once the model it failed
+// under has been replaced.
+func TestTopicsReconcileGivesOldBlocksANewTry(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	ctx := context.Background()
+	embedTopicTestControls(t, s)
+	v, err := s.currentVersions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]string{}
+	for _, job := range []string{"job-failed-old", "job-failed-new", "job-fault-same", "job-fault-other"} {
+		names[job] = publishTopicTestMeeting(t, s, job, "transcript of "+job, 1)
+	}
+	// Each attempt fails on a model fault; the CLI exits 4.
+	cli.write("exit", "4")
+	cli.write("stderr", "cassini topics embed: model fault: NaN")
+	for range 4 {
+		s.runOnce(ctx)
+	}
+	cli.remove("exit")
+	for job, name := range names {
+		if row := topicRow(t, s, name); row.State != topicStateBlocked || row.Reason != topicReasonModelFault {
+			t.Fatalf("%s: %+v", job, row)
+		}
+	}
+	now := s.store.now()
+	for _, q := range []struct {
+		job, sql string
+		args     []any
+	}{
+		{"job-failed-old", `UPDATE topic_meeting SET reason=?,attempts=?,finished_at=? WHERE opus_name=?`, []any{topicReasonFailed, topicMaxAttempts, now.Add(-topicBlockedRetryAfter - time.Minute).Unix()}},
+		{"job-failed-new", `UPDATE topic_meeting SET reason=?,attempts=?,finished_at=? WHERE opus_name=?`, []any{topicReasonFailed, topicMaxAttempts, now.Add(-time.Hour).Unix()}},
+		{"job-fault-other", `UPDATE topic_meeting SET model_revision=? WHERE opus_name=?`, []any{"a-replaced-model"}},
+	} {
+		if _, err := s.store.db.Exec(q.sql, append(q.args, names[q.job])...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if row := topicRow(t, s, names["job-fault-same"]); row.State != topicStateBlocked {
+		t.Fatalf("setup: %+v", row)
+	}
+	var model string
+	if err := s.store.db.QueryRow(`SELECT model_revision FROM topic_meeting WHERE opus_name=?`, names["job-fault-same"]).Scan(&model); err != nil || model != v.ModelRevision {
+		t.Fatalf("a model fault does not record its model: %q %v", model, err)
+	}
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for job, want := range map[string]string{
+		"job-failed-old":  topicStateQueued,
+		"job-failed-new":  topicStateBlocked,
+		"job-fault-same":  topicStateBlocked,
+		"job-fault-other": topicStateQueued,
+	} {
+		row := topicRow(t, s, names[job])
+		if row.State != want {
+			t.Errorf("%s: %+v, want %s", job, row, want)
+		}
+		if want == topicStateQueued && (row.Attempts != 0 || row.Reason != "") {
+			t.Errorf("%s is not tried afresh: %+v", job, row)
+		}
 	}
 }
 

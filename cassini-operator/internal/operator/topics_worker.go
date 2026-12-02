@@ -706,7 +706,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 			}
 			s.logf("%s not checked (%s)", row.OpusName, cliErr.reason())
 		case errors.As(err, &cliErr) && cliErr.code == topicsCLIExitModelFault:
-			if err := s.store.blockNow(base, row, topicReasonModelFault, cliErr.Error()); err != nil {
+			if err := s.store.blockNow(base, row, topicReasonModelFault, cliErr.Error(), versions.ModelRevision); err != nil {
 				s.logf("block %s: %v", row.OpusName, err)
 			}
 			s.recordError(err)

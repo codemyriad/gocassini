@@ -136,8 +136,19 @@ const (
 	topicPriorityBackfill = 2
 )
 
-// topicMaxAttempts failures block a meeting until an admin retries it.
+// topicMaxAttempts failures block a meeting. An admin can retry it at once;
+// otherwise the reconciler queues it again topicBlockedRetryAfter after it
+// was blocked, with a fresh set of attempts.
 const topicMaxAttempts = 5
+
+// topicBlockedRetryAfter is how long a meeting blocked by its failures waits
+// before the reconciler tries it again: what failed may have been fixed
+// meanwhile, and a meeting that keeps failing costs a few attempts a day.
+const topicBlockedRetryAfter = 24 * time.Hour
+
+// topicReasonFailed is the reason of a row blocked by topicMaxAttempts
+// failures.
+const topicReasonFailed = "failed"
 
 // topicRetryDelay is the wait after the n-th failure (n >= 1): one minute,
 // doubling, at most six hours, as the annotation outbox backs off.
@@ -299,7 +310,8 @@ func (s *topicsStore) enqueue(ctx context.Context, opusName, jobID string, prior
 		}
 		switch {
 		case state == topicStateBlocked && !opt.Unblock:
-			// Only a new delivery or an admin's retry unblocks a meeting.
+			// Only a new delivery, an admin's retry or the reconciler's
+			// retry of an old block (requeueStale) unblocks a meeting.
 		case state == topicStateRunning:
 			changed = true
 			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET requeue=1,priority=MIN(priority,?),`+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt) WHERE opus_name=?`, priority, digest, digest, opt.Attempt, opusName)
@@ -396,7 +408,7 @@ func (s *topicsStore) fail(ctx context.Context, row topicMeetingRow, cause error
 		if attempts >= topicMaxAttempts {
 			blocked = true
 			_, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,attempts=?,reason=?,last_error=?,finished_at=? WHERE opus_name=?`,
-				topicStateBlocked, attempts, "failed", message, s.unix(), row.OpusName)
+				topicStateBlocked, attempts, topicReasonFailed, message, s.unix(), row.OpusName)
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,attempts=?,retry_at=?,last_error=? WHERE opus_name=?`,
@@ -407,16 +419,18 @@ func (s *topicsStore) fail(ctx context.Context, row topicMeetingRow, cause error
 }
 
 // blockNow blocks a row at once with a reason, such as model-fault, which a
-// retry of the same input cannot fix.
-func (s *topicsStore) blockNow(ctx context.Context, row topicMeetingRow, reason, message string) error {
+// retry of the same input with the same model cannot fix. modelRevision is the
+// model it failed under: the reconciler queues the row again once another
+// model is in use (requeueStale).
+func (s *topicsStore) blockNow(ctx context.Context, row topicMeetingRow, reason, message, modelRevision string) error {
 	defer s.settle(row)
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		ok, requeued, err := s.finishClaim(ctx, tx, row)
 		if err != nil || !ok || requeued {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,reason=?,last_error=?,finished_at=? WHERE opus_name=?`,
-			topicStateBlocked, reason, message, s.unix(), row.OpusName)
+		_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,reason=?,last_error=?,finished_at=?,model_revision=? WHERE opus_name=?`,
+			topicStateBlocked, reason, message, s.unix(), modelRevision, row.OpusName)
 		return err
 	})
 }

@@ -85,9 +85,11 @@ type topicStaleScorer struct{ name, job string }
 
 // requeueStale queues done and unavailable rows whose stored result no longer
 // matches: vectors lost or from another model, chunker or recipe, or a rerun
-// whose publish hook never ran. Meetings that only a changed scorer makes
-// stale are returned, not queued: they can be scored from the vectors they
-// have (rescoreStaleScorer). stored is the embed key the vectors file held
+// whose publish hook never ran. It also gives blocked rows a new try: those
+// blocked by their failures topicBlockedRetryAfter ago, and those blocked by
+// a model fault once another model is in use. Meetings that only a changed
+// scorer makes stale are returned, not queued: they can be scored from the
+// vectors they have (rescoreStaleScorer). stored is the embed key the vectors file held
 // for each meeting before the scan; nil skips that comparison. It is read
 // before the rows, so a meeting the worker finished in between can differ
 // from it: storedKey reads that one meeting's key again, and the meeting is
@@ -97,20 +99,24 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 		name, job string
 		priority  int
 		attempt   int
+		unblock   bool
 	}
 	type checked struct {
-		name, job, state, key, payload, gen, scorer string
-		attempt                                     int
+		name, job, state, key, payload, gen, scorer, reason, model string
+		attempt                                                    int
+		finished                                                   int64
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0)
+	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0),
+ reason,COALESCE(model_revision,''),COALESCE(finished_at,0)
  FROM topic_meeting WHERE state IN (?,?,?)`, topicStateDone, topicStateUnavailable, topicStateBlocked)
 	if err != nil {
 		return 0, nil, err
 	}
+	retryBlockedBefore := s.now().Add(-topicBlockedRetryAfter).Unix()
 	var seen []checked
 	for rows.Next() {
 		var c checked
-		if err := rows.Scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt); err != nil {
+		if err := rows.Scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt, &c.reason, &c.model, &c.finished); err != nil {
 			rows.Close()
 			return 0, nil, err
 		}
@@ -128,26 +134,31 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 		published := publishedAttempt(ctx, jobs, c.job)
 		switch {
 		case published > c.attempt:
-			work = append(work, stale{c.name, c.job, topicPriorityPublish, published})
+			work = append(work, stale{c.name, c.job, topicPriorityPublish, published, true})
+		case c.state == topicStateBlocked && c.reason == topicReasonFailed && c.finished <= retryBlockedBefore:
+			// Blocked by its failures a long time ago: try it again.
+			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, true})
+		case c.state == topicStateBlocked && c.reason == topicReasonModelFault && v.ModelRevision != "" && c.model != v.ModelRevision:
+			// The model it failed under has been replaced.
+			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, true})
 		case c.state != topicStateDone:
 		case c.gen != generation:
-			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
+			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, false})
 		case stored != nil && stored[c.name] != c.key && !s.storedKeyNow(ctx, storedKey, c.name, c.key):
 			// The file has the generation the row was checked under but not
 			// these vectors: it was put back from an older copy.
-			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
+			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, false})
 		case v.ModelRevision != "" && c.payload != "" && c.key != v.embedKey(c.payload):
-			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
+			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, false})
 		case c.scorer != topicsScorerKey():
 			rescore = append(rescore, topicStaleScorer{c.name, c.job})
 		}
 	}
 	queued := 0
 	for _, w := range work {
-		// A newer delivery: forget the older one's digest, and give a blocked
-		// meeting a new try.
+		// A newer delivery forgets the older one's digest.
 		newer := w.attempt > 0
-		changed, err := s.enqueue(ctx, w.name, w.job, w.priority, topicEnqueue{Attempt: w.attempt, ResetDigest: newer, Unblock: newer})
+		changed, err := s.enqueue(ctx, w.name, w.job, w.priority, topicEnqueue{Attempt: w.attempt, ResetDigest: newer, Unblock: w.unblock})
 		if errors.Is(err, errMeetingRetired) {
 			continue
 		}
