@@ -1075,7 +1075,8 @@ func (m *meetingSets) get(ctx context.Context, opus string) (topicPassageSet, bo
 // a member still waits to be embedded under the current versions, or search
 // does not hold its text yet, the proposal stays in recompute, and so stays
 // hidden: it is tried again every ten minutes, and as soon as a meeting of
-// its room is embedded. A decided proposal (approved, linked, dismissed) and
+// its room is embedded. A proposal whose rebuild fails (a read error) is
+// logged and waits the same way. A decided proposal (approved, linked, dismissed) and
 // a stale one keep their state; an open one that no longer recurs turns
 // stale; one with no member left is deleted. A proposal whose text gives no
 // name is written without one, as a pass writes it.
@@ -1107,7 +1108,15 @@ func (t *topicsService) recomputeProposals(ctx context.Context, inputs topicScor
 		}
 		done, err := t.recomputeProposal(ctx, p, inputs, &speakers)
 		if err != nil {
-			return err
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			// A read that fails (an unreadable vector, say) may fail on every
+			// pass: the proposal waits as one that cannot be rebuilt yet, and
+			// the other proposals and the room pass go on.
+			t.logf("proposals: recompute %s: %v", p.ID, err)
+			waited[p.ID] = now
+			continue
 		}
 		if done {
 			delete(waited, p.ID)

@@ -771,6 +771,48 @@ func TestAProposalWaitingInRecomputeIsTriedAgainLaterOrWhenItsRoomChanges(t *tes
 	}
 }
 
+// A proposal whose recompute fails (a member's vectors cannot be read) is
+// logged and tried again later, as one that waits is: it neither stops the
+// other rooms from being clustered nor fails every pass.
+func TestARecomputeThatFailsDoesNotHoldBackTheRoomPass(t *testing.T) {
+	s, v, id := proposalFixture(t, 4, "garage parking permits")
+	ctx := context.Background()
+	now := time.Now().Add(time.Hour)
+	s.store.now = func() time.Time { return now }
+	var logged bytes.Buffer
+	s.logger = log.New(&logged, "", 0)
+	retireTopicTestMeeting(t, s, "m3.opus")
+	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3.opus", meetingRetireReasonExpired) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.vectors.db.Exec(`UPDATE passage SET vector=x'00' WHERE opus_name='m0.opus' AND ordinal=0`); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 3 {
+		seedRoomMeeting(t, s, fmt.Sprintf("b%d.opus", i), "room-b", i+1, int64(30+i), v, uvec(0, 1, 0, 0), "canteen menu vegetarian options")
+	}
+	s.markRoomDirty(ctx, "b0.opus")
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatalf("a pass with one unreadable recompute member: %v", err)
+	}
+	var roomB int
+	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE room_id='room-b' AND state='open'`).Scan(&roomB)
+	if roomB == 0 || proposalState(s, id) != proposalRecompute {
+		t.Fatalf("room-b has %d open proposals, the failing one is %s; log: %s", roomB, proposalState(s, id), logged.String())
+	}
+	failures := func() int { return strings.Count(logged.String(), "recompute "+id) }
+	if failures() != 1 {
+		t.Fatalf("log: %s", logged.String())
+	}
+	now = now.Add(30 * time.Second)
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if failures() != 1 {
+		t.Fatalf("tried again 30 s later: %s", logged.String())
+	}
+}
+
 // Retirements can leave a proposal whose text gives no name (a word needs
 // two meetings). It does not wait in recompute for a name that cannot come.
 func TestRecomputeFinishesAProposalThatCannotBeNamed(t *testing.T) {
