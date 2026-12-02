@@ -2,6 +2,7 @@ package operator
 
 import (
 	"database/sql"
+	"log"
 	"net/http"
 	"strings"
 	"testing"
@@ -107,6 +108,36 @@ func TestATopicStoreFailureIsAnsweredAsOne(t *testing.T) {
 	rec := topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Hiring", "Recruiting."))
 	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), topicsUnavailableMessage) {
 		t.Fatalf("a failed write: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// A failed read of the tag namespace is a tag-index failure, answered and
+// logged as one, on a create and on a proposal approval alike.
+func TestANamespaceReadFailureIsATagIndexFailure(t *testing.T) {
+	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	mustExec(t, topics.store.db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+ VALUES('tp1','r1','open',x'00','m','r1','natural-1','plans / quarter','["plans"]','{}',3,3,3,1,1)`)
+	mustExec(t, topics.store.db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	var logged strings.Builder
+	s.logger = log.New(&logged, "", 0)
+	mustExec(t, s.rt.annotationReads().db, `DROP TABLE meeting_annotations`)
+	for name, call := range map[string][2]string{
+		"a create":   {"/library", createTopicBody("r1", "Hiring", "Recruiting.")},
+		"a approval": {"/proposals/tp1", `{"requestId":"p1","action":"approve","label":"Roadmap","definition":"Planning the quarter."}`},
+	} {
+		logged.Reset()
+		rec := topicCall(h, http.MethodPost, call[0], "alice", call[1])
+		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), tagIndexUnreadableMessage) {
+			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+		if !strings.Contains(logged.String(), "annotations tags:") {
+			t.Fatalf("%s logged %q", name, logged.String())
+		}
+	}
+	s.rt.annotationReads().rebuildPending.Store(true)
+	rec := topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "Hiring", "Recruiting."))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("a create while the index builds: %d %s", rec.Code, rec.Body)
 	}
 }
 

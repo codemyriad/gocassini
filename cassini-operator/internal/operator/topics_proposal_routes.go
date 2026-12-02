@@ -398,7 +398,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	var topicID string
 	if in.Action == "approve" {
 		if _, err := scope.store.Namespace(ctx); err != nil {
-			s.writeTopicFailure(w, caller, err)
+			s.namespaceFailed(w, caller, err)
 			return
 		}
 		label := strings.TrimSpace(*in.Label)

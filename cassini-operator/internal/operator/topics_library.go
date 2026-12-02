@@ -427,6 +427,16 @@ func (s *annotationService) topicFailed(w http.ResponseWriter, caller string, er
 	writeJSONError(w, http.StatusBadGateway, topicsUnavailableMessage)
 }
 
+// namespaceFailed answers a failed read of the tag namespace: 503 while the
+// tag index finishes its first rebuild, a tag-index failure otherwise.
+func (s *annotationService) namespaceFailed(w http.ResponseWriter, caller string, err error) {
+	if errors.Is(err, errAnnotationIndexBuilding) {
+		writeJSONError(w, http.StatusServiceUnavailable, "the tag index is preparing; try again shortly")
+		return
+	}
+	s.tagIndexFailed(w, caller, err)
+}
+
 func (s *annotationService) writeTopicFailure(w http.ResponseWriter, caller string, err error) {
 	var refusal *topicError
 	switch {
@@ -474,7 +484,7 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 	// The library never adopts an id the caller cannot see: same label, two
 	// ids across access groups, rather than a label leaked across them.
 	if _, err := scope.store.Namespace(ctx); err != nil {
-		s.writeTopicFailure(w, caller, err)
+		s.namespaceFailed(w, caller, err)
 		return
 	}
 	tagID, origin := "", "manual"
