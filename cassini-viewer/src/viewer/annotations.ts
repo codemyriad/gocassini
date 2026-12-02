@@ -155,6 +155,9 @@ export class AnnotationError extends Error {
   status: number;
   code: string;
   tagId?: string;
+  // The words a 409 terms-from-meetings names: the typed words the server
+  // found in a proposed topic's meetings.
+  terms?: string[];
 
   constructor(status: number, code: string, tagId?: string) {
     super(code || `HTTP ${status}`);

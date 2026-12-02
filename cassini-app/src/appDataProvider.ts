@@ -451,11 +451,13 @@ async function readSummaryRequestError(response: Response): Promise<SummaryReque
 
 async function readAnnotationError(response: Response): Promise<AnnotationError> {
   const body = await readErrorBody(response);
-  return new AnnotationError(
+  const error = new AnnotationError(
     response.status,
     typeof body.error === "string" ? body.error : "",
     typeof body.tagId === "string" ? body.tagId : undefined,
   );
+  if (Array.isArray(body.terms)) error.terms = body.terms.filter((term): term is string => typeof term === "string");
+  return error;
 }
 
 // describeBundleFailure turns a refusal into something a reader can act on.

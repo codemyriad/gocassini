@@ -125,6 +125,20 @@ describe("Proposed topics", () => {
     await vi.waitFor(() => expect(actions.at(-1)?.action).toMatchObject({ action: "approve", label: "Parking at work", confirmTerms: true }));
   });
 
+  it("names the words the server objected to, not a guess of its own", async () => {
+    const provider = show();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Parking permits");
+    await page.getByRole("textbox", { name: "Definition" }).fill("Kerbside spaces and the permits for them.");
+    // A pass renamed the proposal since the list loaded: the server checks
+    // the wording against its words now.
+    const refusal = new AnnotationError(409, "terms-from-meetings");
+    refusal.terms = ["kerbside", "spaces"];
+    provider.decideTopicProposal.mockRejectedValueOnce(refusal);
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await expect.element(page.getByRole("status")).toHaveTextContent("reuses words from meetings in Facilities: kerbside, spaces.");
+  });
+
   it("links, dismisses and restores", async () => {
     show();
     await page.getByRole("button", { name: "Link to topic" }).first().click();

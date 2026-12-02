@@ -31,7 +31,8 @@
   let room = "";
   let busy = false;
   let notice = "";
-  let creating: { id: string; label: string; definition: string; confirm: boolean; error: string } | null = null;
+  // terms: the reused words the server named when it asked for confirmation.
+  let creating: { id: string; label: string; definition: string; confirm: boolean; error: string; terms?: string[] } | null = null;
   let linking: { id: string; tagId: string } | null = null;
   // After a link: the linked topic's definition, open for sharpening.
   // conflict: the save was refused because the topic changed meanwhile.
@@ -127,7 +128,7 @@
       // Decided by someone else, or gone with a deleted meeting.
       const decided = code.startsWith("proposal-") || refusal?.status === 404;
       if (editing && code === "terms-from-meetings") {
-        creating = { ...editing, confirm: true };
+        creating = { ...editing, confirm: true, terms: refusal?.terms };
       } else if (editing) {
         const name = editing.label.trim();
         // The form stays, so that what was typed is not lost.
@@ -262,7 +263,8 @@
             <TopicMatchExamples {provider} definition={draft.definition} />
             <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
             {#if draft.confirm}
-              <p class="text-xs" role="status">{termsNotice(sharedTerms(`${draft.label} ${draft.definition}`, meetingWords(proposal)), proposal.room)}</p>
+              <!-- The words the server objected to; it checks the proposal as it is now, which a pass may have renamed. -->
+              <p class="text-xs" role="status">{termsNotice(draft.terms?.length ? draft.terms : sharedTerms(`${draft.label} ${draft.definition}`, meetingWords(proposal)), proposal.room)}</p>
             {/if}
             {#if draft.error}<p class="text-xs text-error" role="alert">{draft.error}</p>{/if}
             <div class="flex justify-end gap-2">

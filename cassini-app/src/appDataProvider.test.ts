@@ -330,6 +330,13 @@ describe("AppDataProvider annotations", () => {
     });
   });
 
+  it("carries the words a proposed topic's wording reuses", async () => {
+    respondWith(JSON.stringify({ error: "terms-from-meetings", terms: ["parking", "kerbside"] }), { status: 409 });
+
+    await expect(new AppDataProvider().decideTopicProposal("p1", { requestId: "r1", action: "approve", label: "Parking", definition: "Kerbside parking." }))
+      .rejects.toMatchObject({ name: "AnnotationError", status: 409, code: "terms-from-meetings", terms: ["parking", "kerbside"] });
+  });
+
   it("keeps the status when the refusal is not JSON", async () => {
     respondWith("404 page not found\n", { status: 404 });
 
