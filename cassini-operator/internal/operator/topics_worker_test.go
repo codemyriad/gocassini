@@ -1243,6 +1243,41 @@ func TestTopicsAFinishedMeetingClearsTheLastError(t *testing.T) {
 	}
 }
 
+// A step of the pass itself that fails on every pass stays in lastError while
+// meetings keep finishing, and leaves it once the step succeeds again.
+func TestTopicsAFinishedMeetingKeepsAFailingRescoreAsTheLastError(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	if _, err := s.store.db.Exec(`INSERT INTO topic_meta(key,value) VALUES(?,'{not json') ON CONFLICT(key) DO UPDATE SET value=excluded.value`, topicMetaRescore); err != nil {
+		t.Fatal(err)
+	}
+	lastError := func() string {
+		s.statsMu.Lock()
+		defer s.statsMu.Unlock()
+		return s.stats.LastError
+	}
+	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	if !s.runOnce(ctx) {
+		t.Fatal("nothing ran")
+	}
+	if row := topicRow(t, s, name); row.State != topicStateDone {
+		t.Fatalf("row: %+v", row)
+	}
+	if got := lastError(); !strings.Contains(got, "rescore") {
+		t.Fatalf("a finished meeting hid a failing rescore: lastError = %q", got)
+	}
+	if _, err := s.store.db.Exec(`DELETE FROM topic_meta WHERE key=?`, topicMetaRescore); err != nil {
+		t.Fatal(err)
+	}
+	publishTopicTestMeeting(t, s, "job-b", "transcript B", 1)
+	if !s.runOnce(ctx) {
+		t.Fatal("nothing ran")
+	}
+	if got := lastError(); got != "" {
+		t.Fatalf("after the rescore succeeded: lastError = %q", got)
+	}
+}
+
 // A `cassini topics versions` that does not answer (a stalled model cache)
 // ends at the timeout instead of holding versionsMu for good.
 func TestTopicsVersionsCallIsBounded(t *testing.T) {

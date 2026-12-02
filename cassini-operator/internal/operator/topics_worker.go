@@ -124,9 +124,13 @@ type topicsService struct {
 	// tooLong are the definitions the CLI found over the token cap, by
 	// tooLongKey: not sent again until edited or the model changes.
 	tooLong map[string]bool
-	// tooLongNotice names the topics tooLong keeps out. It stays the last
-	// error while it holds, since a finished meeting does not end it.
+	// tooLongNotice names the topics tooLong keeps out now. It stays in the
+	// last error while it holds, since a finished meeting does not end it.
 	tooLongNotice string
+	// passNotice is what failed in the last pass's own steps (gate fitting,
+	// rescoring), "" when they all succeeded. A finished meeting does not
+	// end it either: those steps fail apart from any one meeting.
+	passNotice string
 	// hold pauses the whole worker; guarded by statsMu.
 	hold topicsHold
 	// reconcileNow asks the loop for a reconcile before its next pass.
@@ -500,11 +504,22 @@ func (s *topicsService) runOnce(ctx context.Context) bool {
 	if !s.on(ctx) {
 		return false
 	}
+	var passErrs []string
 	if err := s.fitGates(workCtx, versions); err != nil && workCtx.Err() == nil {
-		s.recordError(fmt.Errorf("fit topic gates: %w", err))
+		err = fmt.Errorf("fit topic gates: %w", err)
+		s.recordError(err)
+		passErrs = append(passErrs, err.Error())
 	}
 	if err := s.rescorePending(workCtx, versions); err != nil && workCtx.Err() == nil {
-		s.recordError(fmt.Errorf("rescore: %w", err))
+		err = fmt.Errorf("rescore: %w", err)
+		s.recordError(err)
+		passErrs = append(passErrs, err.Error())
+	}
+	// A pass a recording cut short says nothing about these steps.
+	if workCtx.Err() == nil {
+		s.statsMu.Lock()
+		s.passNotice = strings.Join(passErrs, "; ")
+		s.statsMu.Unlock()
 	}
 	row, ok, err := s.store.claimNext(ctx, !s.buildsWaiting(ctx))
 	if err != nil {
@@ -524,6 +539,19 @@ func (s *topicsService) buildsWaiting(ctx context.Context) bool {
 	var n int
 	err := s.rt.store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE stage IN ('build','seal') AND state IN ('queued','running')`).Scan(&n)
 	return err != nil || n > 0
+}
+
+// standingErrorLocked is what still fails apart from any one meeting: the
+// pass's own steps and definitions that are too long. The caller holds
+// statsMu.
+func (s *topicsService) standingErrorLocked() string {
+	var parts []string
+	for _, p := range []string{s.passNotice, s.tooLongNotice} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (s *topicsService) recordError(err error) {
@@ -736,10 +764,10 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		return
 	}
 	s.markRoomDirty(base, row.OpusName)
-	// A meeting read to the end: an earlier error no longer describes the
-	// worker, apart from definitions that are too long.
+	// A meeting read to the end: an earlier meeting's error no longer
+	// describes the worker. What still fails outside meetings stays.
 	s.statsMu.Lock()
-	s.stats.LastError = s.tooLongNotice
+	s.stats.LastError = s.standingErrorLocked()
 	if run.unchanged {
 		s.stats.Rescored++
 	}
