@@ -8,6 +8,8 @@ import type { SpeechModel, SpeechModelInventory, TopicSettingsStatus } from "./o
 import { TOPIC_SUGGESTIONS_MODEL_ID } from "./speechModels";
 import { TOPICS_PREVIEW_NOTE } from "cassini-viewer/topics";
 import "./app.css";
+// For the styles every Settings card takes from the page around it.
+import "./Settings.svelte";
 
 const embedder = (ready: boolean): SpeechModel => ({
   id: TOPIC_SUGGESTIONS_MODEL_ID, kind: "embedding", name: "EmbeddingGemma 2 (text) — int8", description: "Multilingual text embeddings",
@@ -26,8 +28,9 @@ function status(over: Partial<TopicSettingsStatus> = {}): TopicSettingsStatus {
 let current = status();
 // The operator's topic suggestions are locked (`topics-preview off`).
 let locked = false;
-// What the operator answers a status read with, when not 200.
+// What the operator answers a status read or a change with, when not 200.
 let statusFails = 0;
+let changeFails: { status: number; error: string } | null = null;
 let requests: { method: string; path: string; body: unknown }[] = [];
 let app: ReturnType<typeof mount> | undefined;
 let legacy: ReturnType<typeof createClassComponent> | undefined;
@@ -39,8 +42,11 @@ beforeEach(() => {
   current = status();
   locked = false;
   statusFails = 0;
+  changeFails = null;
   requests = [];
   host = document.createElement("div");
+  // The page every Settings card sits in.
+  host.className = "op-settings";
   document.body.append(host);
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), location.href).pathname.replace(/^\/operator/, "");
@@ -48,6 +54,7 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     requests.push({ method, path, body });
     if (locked && path.startsWith("/settings/topics")) return new Response("404 page not found\n", { status: 404 });
+    if (method !== "GET" && changeFails) return Response.json({ error: changeFails.error }, { status: changeFails.status });
     if (path === "/settings/topics" && method === "GET" && statusFails) return new Response("", { status: statusFails });
     if (path === "/settings/topics" && method === "PUT") {
       if (!current.ready) return Response.json({ error: "Install the topic suggestions model first." }, { status: 409 });
@@ -80,6 +87,15 @@ function mountCard(ready: boolean, inv: SpeechModelInventory = inventory(ready),
 
 const toggleSwitch = () => page.getByRole("checkbox", { name: "Suggest topics after each meeting" });
 const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+// The colour a theme variable paints text with.
+function themeColor(variable: string): string {
+  const probe = document.createElement("span");
+  probe.style.color = `var(${variable})`;
+  host.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}
 
 describe("topic suggestions in Settings", () => {
   it("is marked as a preview, with the note before the switch", async () => {
@@ -128,7 +144,80 @@ describe("topic suggestions in Settings", () => {
   it("says why it is paused when the model's check failed", async () => {
     current = status({ ready: false, enabled: true, reason: "model-fault" });
     mountCard(false);
-    await expect.element(page.getByText("Paused: the model's check failed. Check it again above.")).toBeVisible();
+    const paused = page.getByText("Paused: the model's check failed. Check it again above.");
+    await expect.element(paused).toBeVisible();
+    // A line of the card, in the size of its other lines and marked as a warning.
+    const style = getComputedStyle(paused.element());
+    expect(style.fontSize).toBe("12.5px");
+    expect(style.color).toBe(themeColor("--color-warning"));
+  });
+});
+
+describe("topic suggestions when a request fails", () => {
+  it("puts the switch back where the server has it when switching on is refused", async () => {
+    current = status({ ready: true });
+    mountCard(true);
+    const toggle = toggleSwitch();
+    await expect.element(toggle).toBeEnabled();
+    // The model lost its check since the card last asked.
+    current = { ...current, ready: false };
+    await toggle.click();
+    const alert = page.getByRole("alert");
+    await expect.element(alert).toHaveTextContent("Install the topic suggestions model first.");
+    await expect.element(toggle).not.toBeChecked();
+    // The refusal is read again, so the card shows why: the model is not ready.
+    await expect.element(toggle).toBeDisabled();
+    await expect.element(page.getByText("Download the model and let its check pass first.")).toBeVisible();
+    // The box Settings shows a refused save in.
+    const style = getComputedStyle(alert.element());
+    expect(style.color).toBe(themeColor("--color-error"));
+    expect(style.fontSize).toBe("12.5px");
+    expect(style.borderTopStyle).toBe("solid");
+  });
+
+  it("keeps the switch on when switching off fails", async () => {
+    current = status({ ready: true, enabled: true });
+    mountCard(true);
+    const toggle = toggleSwitch();
+    await expect.element(toggle).toBeChecked();
+    changeFails = { status: 502, error: "" };
+    await toggle.click();
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    await expect.element(toggle).toBeChecked();
+    await expect.element(toggle).toBeEnabled();
+
+    // The next change that works takes the message away.
+    changeFails = null;
+    await toggle.click();
+    await expect.element(toggle).not.toBeChecked();
+    expect(page.getByRole("alert").query()).toBeNull();
+  });
+
+  it("drops a failed refresh's message at the next one that works", async () => {
+    current = status({ ready: true, enabled: true, counts: { done: 2 } });
+    mountCard(true, inventory(true), 30);
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 2");
+    statusFails = 502;
+    const failed = page.getByText(/Cannot refresh the topic suggestions status: 502/);
+    await expect.element(failed).toBeVisible();
+    expect(failed.element().getAttribute("role")).toBe("status");
+    expect(getComputedStyle(failed.element()).color).toBe(themeColor("--color-warning"));
+    // What it last read stays on the card meanwhile.
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 2");
+
+    statusFails = 0;
+    current = { ...current, counts: { done: 3 } };
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 3");
+    await expect.element(failed).not.toBeInTheDocument();
+  });
+
+  it("tries again on its own when the first read fails", async () => {
+    statusFails = 502;
+    mountCard(false, inventory(false), 30);
+    await expect.element(page.getByText(/Cannot refresh the topic suggestions status: 502/)).toBeVisible();
+    statusFails = 0;
+    await expect.element(toggleSwitch()).toBeVisible();
+    expect(page.getByText(/Cannot refresh/).query()).toBeNull();
   });
 });
 
@@ -157,14 +246,6 @@ describe("topic suggestions while the panel polls its models", () => {
     legacy!.$set({ inventory: inventory(true) });
     await expect.element(toggleSwitch()).toBeEnabled();
     expect(statusReads()).toBe(2);
-  });
-
-  it("tries again on its own when the first read fails", async () => {
-    statusFails = 502;
-    mountCard(false, inventory(false), 30);
-    await expect.poll(statusReads).toBeGreaterThan(1);
-    statusFails = 0;
-    await expect.element(toggleSwitch()).toBeVisible();
   });
 
   it("stops asking once the operator no longer lists the model", async () => {

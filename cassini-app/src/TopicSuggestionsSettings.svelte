@@ -21,13 +21,17 @@
   // The operator keeps topic suggestions locked: no card.
   let hidden = false;
   let busy = false;
-  let error = "";
+  // Why the last refresh failed. The next one that works clears it.
+  let loadError = "";
+  // Why the last change was refused. It stays until the next change.
+  let actionError = "";
   let since = "";
   let limit = 10;
   let queuedNote = "";
   let timer: ReturnType<typeof setInterval> | undefined;
   // What the status was last asked for: this client, with the model ready or not.
   let asked: { client: OperatorClient; ready: boolean } | null = null;
+  let loads = 0;
 
   $: model = topicSuggestionsModel(inventory);
   $: watch(client, !!model, !!model?.ready);
@@ -53,43 +57,58 @@
   }
   onDestroy(stop);
 
+  const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).trim();
+
   async function load() {
     if (!client) return;
+    // Only the newest answer counts: an older one can arrive after it.
+    const turn = ++loads;
     try {
-      status = await client.getTopicSettings();
+      const next = await client.getTopicSettings();
+      if (turn !== loads) return;
+      status = next;
       hidden = false;
+      loadError = "";
     } catch (e) {
+      if (turn !== loads) return;
       if (e instanceof OperatorHttpError && e.status === 404) {
         hidden = true;
         status = null;
+        loadError = "";
         return;
       }
-      error = e instanceof Error ? e.message : String(e);
+      loadError = message(e);
     }
   }
 
-  async function run(action: () => Promise<unknown>) {
-    if (busy) return;
+  async function run(action: (client: OperatorClient) => Promise<unknown>) {
+    if (busy || !client) return;
     busy = true;
-    error = "";
+    actionError = "";
+    queuedNote = "";
     try {
-      await action();
-      await load();
+      await action(client);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
-    } finally {
-      busy = false;
+      actionError = message(e) || "The request failed.";
     }
+    // Also after a refusal: what changed on the server is often why it refused.
+    await load();
+    busy = false;
   }
 
-  const toggle = (enabled: boolean) => run(() => client!.putTopicSettings({ enabled }));
-  const backfill = () => run(async () => {
-    const result = await client!.startTopicBackfill(since || undefined, limit);
+  async function toggle(input: HTMLInputElement) {
+    await run((c) => c.putTopicSettings({ enabled: input.checked }));
+    // The click moved the switch. Put it where the server has it, which is
+    // not where the click left it when the change was refused.
+    input.checked = !!status?.enabled;
+  }
+  const backfill = () => run(async (c) => {
+    const result = await c.startTopicBackfill(since || undefined, limit);
     queuedNote = result.queued === 0
       ? "No additional meetings in this range were queued."
       : `Queued ${result.queued} past ${result.queued === 1 ? "meeting" : "meetings"}. About ${duration(result.estimateSeconds)} of work is waiting.`;
   });
-  const retry = () => run(() => client!.retryTopicMeetings());
+  const retry = () => run((c) => c.retryTopicMeetings());
 
   function duration(seconds: number): string {
     if (seconds < 90) return "a minute";
@@ -122,14 +141,14 @@
       <p class="set-row-sub">{TOPICS_PREVIEW_NOTE}</p>
       <label class="topics-switch">
         <input type="checkbox" class="toggle toggle-sm" checked={status.enabled} disabled={switchDisabled}
-          on:change={(e) => toggle(e.currentTarget.checked)} />
+          on:change={(e) => toggle(e.currentTarget)} />
         <span>Suggest topics after each meeting</span>
       </label>
       {#if !status.enabled && !status.ready}
         <p class="set-row-sub">Download the model and let its check pass first.</p>
       {/if}
       {#if status.enabled}
-        {#if pausedText}<p class="op-error" role="status">{pausedText}</p>{/if}
+        {#if pausedText}<p class="set-row-sub topics-warn" role="status">{pausedText}</p>{/if}
         <p class="set-row-sub" data-testid="topic-counts">
           {countLine}
           {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings since {status.backfillSince} are included.{:else}Use Check past meetings to include earlier recordings.{/if}
@@ -155,7 +174,8 @@
         {/if}
       {/if}
     {/if}
-    {#if error}<p class="op-error">{error}</p>{/if}
+    {#if loadError}<p class="set-row-sub topics-warn" role="status">Cannot refresh the topic suggestions status: {loadError}</p>{/if}
+    {#if actionError}<div class="err-box" role="alert">{actionError}</div>{/if}
   </div>
 </OptionalModelCard>
 {/if}
@@ -166,4 +186,6 @@
   .topics-backfill { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .topics-backfill label { display: flex; gap: 6px; align-items: center; }
   .topics-blocked ul { margin: 4px 0 8px 1.2em; list-style: disc; font-size: 0.9em; }
+  /* As the panel marks a failed refresh of its models (.pipe-warn). */
+  .topics-warn { color: var(--color-warning); }
 </style>
