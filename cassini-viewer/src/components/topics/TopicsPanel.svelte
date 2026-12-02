@@ -147,8 +147,9 @@
       await provider.redactTopicRevision(topic.tagId, revision.revision);
       history = null;
       await openHistory(topic);
-    } catch {
-      if (history) history = { ...history, error: "That revision could not be removed.", removing: undefined };
+    } catch (e) {
+      const refusal = e instanceof AnnotationError ? e : null;
+      if (history) history = { ...history, error: topicRefusal(refusal, "", "That revision could not be removed. Try again."), removing: undefined };
     } finally {
       busy = false;
     }

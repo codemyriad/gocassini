@@ -249,6 +249,16 @@ describe("the Topics tab", () => {
     expect(getComputedStyle(notice.element()).position).toBe("sticky");
   });
 
+  it("says who may remove a wording when the server refuses", async () => {
+    const p = open();
+    p.redactTopicRevision.mockRejectedValueOnce(new AnnotationError(403, "not-allowed"));
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "History of budget" }).click();
+    await page.getByRole("button", { name: "Remove from history" }).click();
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect.element(page.getByRole("region", { name: "History of budget" }).getByRole("alert")).toHaveTextContent("Only the person who wrote this wording, or an administrator, can remove it");
+  });
+
   it("says while the history loads", async () => {
     const p = open();
     p.loadTopicHistory.mockImplementationOnce(() => new Promise(() => {}));

@@ -159,6 +159,11 @@ export function topicRefusal(refusal: TopicRefusal | null | undefined, name: str
     case "library-full": return "The library already has the most topics it can hold. Retire one first.";
     case "disabled": return "Topic suggestions were switched off on this server, so nothing was saved. An administrator can switch them on again.";
     case "not-found": return "This topic is no longer in the library. Close this and check the list.";
+    // A request id reused for another change: a new attempt gets a new id.
+    case "request-collision": return "That change did not go through. Try again.";
+    // Removing a wording from a topic's history.
+    case "current-revision": return "This is the topic's current wording, so it cannot be removed from the history. Edit the topic to change it.";
+    case "not-allowed": return "Only the person who wrote this wording, or an administrator, can remove it from the history.";
   }
   if (code.startsWith("label must")) return "The name must be 1 to 64 characters, on one line.";
   if (code.startsWith("definition must")) return `The definition must be 1 to ${DEFINITION_LIMIT} characters.`;

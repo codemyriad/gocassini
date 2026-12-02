@@ -35,7 +35,10 @@ describe("topic helpers", () => {
     expect(said("label must be 1-64 characters", 400)).toContain("1 to 64 characters");
     expect(said("definition must be 1-1000 characters", 400)).toContain("1 to 1000 characters");
     // None of the named refusals falls back to the line that only says "try again".
-    for (const code of ["label-taken", "topic-retired", "label-exists", "busy", "revision-conflict", "rate-limited", "library-full", "disabled", "not-found"]) {
+    expect(said("current-revision")).toContain("current wording");
+    expect(said("not-allowed", 403)).toContain("Only the person who wrote this wording");
+    expect(said("request-collision")).toBe("That change did not go through. Try again.");
+    for (const code of ["label-taken", "topic-retired", "label-exists", "busy", "revision-conflict", "rate-limited", "library-full", "disabled", "not-found", "current-revision", "not-allowed", "request-collision"]) {
       expect(said(code)).not.toBe(fallback);
     }
     expect(said("")).toBe(fallback);
