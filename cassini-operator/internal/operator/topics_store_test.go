@@ -206,3 +206,45 @@ func TestTopicsARowWhoseFinishingWriteFailedIsQueuedAgain(t *testing.T) {
 		t.Fatalf("recovered %d: %v, b.opus %s", n, err, state("b.opus"))
 	}
 }
+
+func TestTopicsWorkAskedForDuringABackfillRunKeepsItsPriority(t *testing.T) {
+	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		ask  func(store *topicsStore, row topicMeetingRow) error
+		want int
+	}{
+		"the hook delivers a new build": {func(store *topicsStore, row topicMeetingRow) error {
+			return store.enqueuePublished(ctx, row.OpusName, row.JobID, "digest", 2)
+		}, topicPriorityPublish},
+		"the reconciler finds it stale": {func(store *topicsStore, row topicMeetingRow) error {
+			_, err := store.enqueue(ctx, row.OpusName, row.JobID, topicPriorityRescore, topicEnqueue{})
+			return err
+		}, topicPriorityRescore},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := newTopicsStore(newTestAnnotationStore(t))
+			if _, err := store.enqueue(ctx, "a.opus", "a", topicPriorityBackfill, topicEnqueue{}); err != nil {
+				t.Fatal(err)
+			}
+			row, ok, err := store.claimNext(ctx, true)
+			if err != nil || !ok {
+				t.Fatalf("claim: %v %v", ok, err)
+			}
+			if err := tc.ask(store, row); err != nil {
+				t.Fatal(err)
+			}
+			// The run ends, and the row goes back for what was asked.
+			if err := store.markUnavailable(ctx, row, "no-transcript"); err != nil {
+				t.Fatal(err)
+			}
+			var state string
+			var priority int
+			if err := store.db.QueryRow(`SELECT state,priority FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&state, &priority); err != nil {
+				t.Fatal(err)
+			}
+			if state != topicStateQueued || priority != tc.want {
+				t.Fatalf("queued behind the backfill: %s priority %d, want %d", state, priority, tc.want)
+			}
+		})
+	}
+}

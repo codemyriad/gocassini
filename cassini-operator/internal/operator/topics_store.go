@@ -218,9 +218,10 @@ func (s *topicsStore) setMeta(ctx context.Context, key, value string) error {
 }
 
 // enqueuePublished records a delivery. A running row is not overwritten: it
-// is flagged so the worker queues it again when it finishes. The digest and
-// attempt say which build was delivered, so the worker reads the transcript
-// of that build and the reconciler can tell a rerun the hook missed.
+// is flagged so the worker queues it again when it finishes, at publish
+// priority whatever it was claimed at. The digest and attempt say which build
+// was delivered, so the worker reads the transcript of that build and the
+// reconciler can tell a rerun the hook missed.
 func (s *topicsStore) enqueuePublished(ctx context.Context, opusName, jobID, digest string, attempt int) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if err := s.notRetired(ctx, opusName); err != nil {
@@ -236,7 +237,8 @@ func (s *topicsStore) enqueuePublished(ctx context.Context, opusName, jobID, dig
 		case err != nil:
 			return err
 		case state == topicStateRunning:
-			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET requeue=1,delivered_digest=?,published_attempt=?,job_id=? WHERE opus_name=?`, digest, attempt, jobID, opusName)
+			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET requeue=1,priority=?,queued_at=?,delivered_digest=?,published_attempt=?,job_id=? WHERE opus_name=?`,
+				topicPriorityPublish, s.unix(), digest, attempt, jobID, opusName)
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,priority=?,reason='',delivered_digest=?,published_attempt=?,job_id=?,attempts=0,retry_at=0,last_error='',requeue=0,queued_at=? WHERE opus_name=?`,
@@ -257,9 +259,9 @@ type topicEnqueue struct {
 	Unblock bool
 }
 
-// enqueue queues a meeting at priority unless it is running (flagged instead)
-// or already queued at a higher priority. A retired meeting is refused. It
-// returns whether anything changed.
+// enqueue queues a meeting at priority unless it is running (flagged instead,
+// and raised to priority if that is higher) or already queued at a higher
+// priority. A retired meeting is refused. It returns whether anything changed.
 func (s *topicsStore) enqueue(ctx context.Context, opusName, jobID string, priority int, opt topicEnqueue) (bool, error) {
 	var changed bool
 	digest := "SET_KEEP"
@@ -296,7 +298,7 @@ func (s *topicsStore) enqueue(ctx context.Context, opusName, jobID string, prior
 			// Only a new delivery or an admin's retry unblocks a meeting.
 		case state == topicStateRunning:
 			changed = true
-			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET requeue=1,`+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt) WHERE opus_name=?`, digest, digest, opt.Attempt, opusName)
+			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET requeue=1,priority=MIN(priority,?),`+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt) WHERE opus_name=?`, priority, digest, digest, opt.Attempt, opusName)
 		case state == topicStateQueued && current <= priority:
 			_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET `+digestSQL+`,published_attempt=COALESCE(NULLIF(?,0),published_attempt) WHERE opus_name=?`, digest, digest, opt.Attempt, opusName)
 		default:
