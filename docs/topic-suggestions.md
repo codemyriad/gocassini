@@ -490,9 +490,9 @@ read.
 - Whether meetings from before the switch was turned on are included.
 - An estimate of the CPU time checking a meeting takes, and how much storage
   topic suggestions use ("Topic suggestions use N MiB of this server's
-  storage"). The card says about 10 seconds per meeting. That is low for long
-  meetings: a 30-minute meeting takes about 25 CPU-seconds (see
-  [Switching it on](#switching-it-on)).
+  storage"). The card says about 25 seconds per meeting: what a 30-minute
+  meeting takes at 4 threads (see [Switching it on](#switching-it-on)).
+  Longer meetings take more.
 - **Paused** when the model is missing, when its check failed, or when this
   server's Cassini build cannot run the model. In the last case the card
   offers no download and says that only the amd64 build can run it. A check
@@ -562,8 +562,10 @@ meetings by work state (`queued`, `running`, `done`, `unavailable`,
 `audit` is the last 50 library edits (`{tagId, revision, kind, actor, at,
 redacted}`), where `actor` is a user id. `worker` carries `hold`
 (`{reason, cause}`) while the whole worker waits, and `problems`, a list of
-what still fails while meetings are checked. It never carries suggestion or
-verdict counts.
+what still fails while meetings are checked. It also keeps `paused`, why the
+worker cannot run now, and `lastError`, the latest failure as one text (the
+hold, one meeting's error, or the problems joined), for logs and older apps.
+It never carries suggestion or verdict counts.
 
 `PUT` answers 409 when it would switch suggestions on before the topic
 suggestions model is installed and its check passed. `threads` is 0 for the
