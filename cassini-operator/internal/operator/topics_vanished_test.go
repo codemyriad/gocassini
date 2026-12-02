@@ -121,29 +121,39 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 	other := func(context.Context) ([]searchBackfillTarget, error) {
 		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
 	}
+	empty := func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	folderThere := func(context.Context) (bool, error) { return true, nil }
 	for name, tc := range map[string]struct {
 		targets   func(context.Context) ([]searchBackfillTarget, error)
 		delivered func(context.Context, string) (string, bool, error)
+		folder    func(context.Context) (bool, error)
 	}{
 		"the archive cannot be listed": {func(context.Context) ([]searchBackfillTarget, error) {
 			return nil, errors.New("owner recording inventory returned 503")
-		}, notThere},
-		"the listing is empty and the recording is there": {func(context.Context) ([]searchBackfillTarget, error) { return nil, nil },
-			func(context.Context, string) (string, bool, error) { return "digest", true, nil }},
-		"the listing is empty and the recording cannot be looked up": {func(context.Context) ([]searchBackfillTarget, error) { return nil, nil },
-			func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }},
+		}, notThere, folderThere},
+		"the listing is empty and the recording is there": {empty,
+			func(context.Context, string) (string, bool, error) { return "digest", true, nil }, folderThere},
+		"the listing is empty and the recording cannot be looked up": {empty,
+			func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }, folderThere},
+		"the listing is empty and its meetings folder is not there": {empty, notThere,
+			func(context.Context) (bool, error) { return false, nil }},
+		"the listing is empty and its meetings folder cannot be looked up": {empty, notThere,
+			func(context.Context) (bool, error) {
+				return false, errors.New("PROPFIND CassiniRecordings/meetings -> 503")
+			}},
+		"the listing is empty and its meetings folder cannot be looked up from here": {empty, notThere, nil},
 		"the listing names it": {func(context.Context) ([]searchBackfillTarget, error) {
 			return []searchBackfillTarget{{"job-a", "job-a.opus"}}, nil
-		}, notThere},
-		"the listing is minutes old and the recording is there": {other, func(context.Context, string) (string, bool, error) { return "digest", true, nil }},
-		"the recording cannot be looked up":                     {other, func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }},
-		"the archive is not reachable from here":                {nil, notThere},
-		"the recording cannot be looked up from here":           {other, nil},
+		}, notThere, folderThere},
+		"the listing is minutes old and the recording is there": {other, func(context.Context, string) (string, bool, error) { return "digest", true, nil }, folderThere},
+		"the recording cannot be looked up":                     {other, func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }, folderThere},
+		"the archive is not reachable from here":                {nil, notThere, folderThere},
+		"the recording cannot be looked up from here":           {other, nil, folderThere},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _ := newTopicsTestService(t)
 			meeting := topicTestLeftovers(t, s, "job-a")
-			s.targets, s.delivered = tc.targets, tc.delivered
+			s.targets, s.delivered, s.meetingsFolderThere = tc.targets, tc.delivered, tc.folder
 			if err := s.reconcile(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -243,6 +253,7 @@ func TestTopicsReconcileForgetsTheLastRecordingDeletedOutsideCassini(t *testing.
 	s, _ := newTopicsTestService(t)
 	gone := topicTestLeftovers(t, s, "job-gone")
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
 	s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
 	if err := s.reconcile(context.Background()); err != nil {
 		t.Fatal(err)
@@ -260,6 +271,7 @@ func TestTopicsReconcileStopsOnAnEmptyListingALookupContradicts(t *testing.T) {
 	there := topicTestLeftovers(t, s, "job-a")
 	notLookedUp := topicTestLeftovers(t, s, "job-b")
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
 	var asked []string
 	s.delivered = func(_ context.Context, name string) (string, bool, error) {
 		asked = append(asked, name)
@@ -275,5 +287,35 @@ func TestTopicsReconcileStopsOnAnEmptyListingALookupContradicts(t *testing.T) {
 	}
 	if fmt.Sprint(asked) != "["+there+"]" {
 		t.Fatalf("looked up %v after the listing was contradicted", asked)
+	}
+}
+
+// A lookup that fails on an empty listing stops the pass as well: the
+// listing may have gone wrong in the same way, so the meetings after it are
+// not removed on it.
+func TestTopicsReconcileStopsOnAnEmptyListingWhenALookupFails(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	failed := topicTestLeftovers(t, s, "job-a")
+	notLookedUp := topicTestLeftovers(t, s, "job-b")
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
+	var asked []string
+	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+		asked = append(asked, name)
+		if name == failed {
+			return "", false, errors.New("timeout")
+		}
+		return "", false, nil
+	}
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{failed, notLookedUp} {
+		if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
+			t.Fatalf("%s lost topic data on an empty listing after a failed lookup: %s", name, held)
+		}
+	}
+	if fmt.Sprint(asked) != "["+failed+"]" {
+		t.Fatalf("looked up %v after a lookup on an empty listing failed", asked)
 	}
 }

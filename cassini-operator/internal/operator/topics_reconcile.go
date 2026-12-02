@@ -487,10 +487,13 @@ func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 // tombstone needs no lookup, because Cassini itself took the recording away.
 //
 // An empty listing is what deleting the last recording leaves, and it is
-// also what a listing that went wrong can look like. It proposes every
-// meeting, and the lookups decide as before; but the first recording a
-// lookup finds, or a lookup that fails, shows the listing cannot be trusted,
-// and the pass stops there.
+// also what a listing that went wrong can look like: the listing reads a
+// missing meetings folder as empty, and every recording in a folder that is
+// missing (a wrong owner, an unmounted storage, a renamed folder) then looks
+// gone too. So an empty listing proposes nothing unless the meetings folder
+// itself answers as there. It then proposes every meeting, and the lookups
+// decide as before; but the first recording a lookup finds, or a lookup that
+// fails, shows the listing cannot be trusted, and the pass stops there.
 func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
 	if t.targets == nil || t.delivered == nil {
 		return 0, nil
@@ -504,6 +507,19 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		return 0, err
 	}
 	empty := len(targets) == 0
+	if empty {
+		if t.meetingsFolderThere == nil {
+			return 0, nil
+		}
+		there, err := t.meetingsFolderThere(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if !there {
+			t.logf("the archive listing is empty and its meetings folder is not there; no topic data is removed on that listing")
+			return 0, nil
+		}
+	}
 	present := make(map[string]bool, len(targets))
 	for _, target := range targets {
 		present[strings.TrimSpace(target.OpusName)] = true
