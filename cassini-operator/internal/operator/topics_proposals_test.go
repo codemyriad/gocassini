@@ -743,23 +743,56 @@ func TestMeetingSetsReadAMeetingOnce(t *testing.T) {
 	}
 }
 
-func TestClusteringScalesToABusyRoom(t *testing.T) {
-	if raceEnabled {
-		t.Skip("a timing bound: the race detector slows this loop about 14 times")
-	}
-	var candidates []proposalCandidate
+// busyRoom is n passages of 60 meetings on 28 days, of random meaning, with
+// a theme of 12 passages on 6 meetings and days among them.
+func busyRoom(n int) []proposalCandidate {
 	r := rand.New(rand.NewPCG(3, 4))
-	for i := range 3000 {
+	random := func() []float32 {
 		v := make([]float32, 768)
 		for d := range v {
 			v[d] = float32(r.NormFloat64())
 		}
-		candidates = append(candidates, candidateAt(fmt.Sprintf("m%d.opus", i%60), 1+i%28, int64(i)*1000, normalizedSum([][]float32{v})))
+		return normalizedSum([][]float32{v})
 	}
-	start := time.Now()
-	clusterProposals(context.Background(), candidates)
-	if took := time.Since(start); took > 20*time.Second {
-		t.Fatalf("3000 passages took %s", took)
+	theme := random()
+	var candidates []proposalCandidate
+	for i := range n {
+		candidates = append(candidates, candidateAt(fmt.Sprintf("m%d.opus", i%60), 1+i%28, int64(i)*1000, random()))
+	}
+	for i := range 12 {
+		near := random()
+		v := make([]float32, 768)
+		for d := range v {
+			v[d] = theme[d] + 0.3*near[d]
+		}
+		candidates = append(candidates, candidateAt(fmt.Sprintf("theme%d.opus", i%6), 1+i%6, int64(i)*1000, normalizedSum([][]float32{v})))
+	}
+	return candidates
+}
+
+// A room of unrelated passages gives no group; the one theme in it is found.
+// How long a busy room takes is BenchmarkClusteringABusyRoom's to measure.
+func TestClusteringABusyRoomFindsItsOneTheme(t *testing.T) {
+	groups, err := clusterProposals(context.Background(), busyRoom(300))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 || len(groups[0].Members) != 12 || len(groups[0].meetings()) != 6 {
+		var sizes []int
+		for _, g := range groups {
+			sizes = append(sizes, len(g.Members))
+		}
+		t.Fatalf("groups of %v passages: want one theme of 12", sizes)
+	}
+}
+
+// go test ./internal/operator -run '^$' -bench ClusteringABusyRoom
+func BenchmarkClusteringABusyRoom(b *testing.B) {
+	candidates := busyRoom(3000)
+	for b.Loop() {
+		if _, err := clusterProposals(context.Background(), candidates); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
