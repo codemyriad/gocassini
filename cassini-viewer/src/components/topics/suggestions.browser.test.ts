@@ -586,10 +586,38 @@ describe("a meeting with a lot to show", () => {
     show();
     await expect.element(chip("Topic 1")).toBeVisible();
     expect(host.querySelectorAll("[data-topic]")).toHaveLength(10);
-    await page.getByRole("button", { name: "Show 3 more" }).click();
+    await page.getByRole("button", { name: "Show 3 more suggestions" }).click();
     expect(host.querySelectorAll("[data-topic]")).toHaveLength(13);
     await page.getByRole("button", { name: "Show fewer" }).click();
     expect(host.querySelectorAll("[data-topic]")).toHaveLength(10);
+  });
+
+  it("says Show 1 more suggestion for one past the tenth", async () => {
+    view.suggestions = Array.from({ length: 11 }, (_, i) => ({ ...budget(), tagId: `tag_${i}`, label: `Topic ${i + 1}` }));
+    show();
+    await expect.element(page.getByRole("button", { name: "Show 1 more suggestion", exact: true })).toBeVisible();
+  });
+
+  it("clears the passages of a suggestion that Show fewer hides", async () => {
+    view.suggestions = Array.from({ length: 13 }, (_, i) => ({ ...budget(), tagId: `tag_${i}`, label: `Topic ${i + 1}` }));
+    const { events } = show();
+    await page.getByRole("button", { name: "Show 3 more suggestions" }).click();
+    await chip("Topic 12").click();
+    await expect.element(popover("Topic 12")).toBeVisible();
+    expect(events.evidence.at(-1)).toEqual(ranges);
+    await page.getByRole("button", { name: "Show fewer" }).click();
+    expect(chip("Topic 12").query()).toBeNull();
+    expect(events.evidence.at(-1)).toEqual([]);
+  });
+
+  it("keeps the passages of a suggestion that stays in view after Show fewer", async () => {
+    view.suggestions = Array.from({ length: 13 }, (_, i) => ({ ...budget(), tagId: `tag_${i}`, label: `Topic ${i + 1}` }));
+    const { events } = show();
+    await page.getByRole("button", { name: "Show 3 more suggestions" }).click();
+    await chip("Topic 2").click();
+    await expect.element(popover("Topic 2")).toBeVisible();
+    await page.getByRole("button", { name: "Show fewer" }).click();
+    expect(events.evidence.at(-1)).toEqual(ranges);
   });
 
   it("cuts a long definition to a few lines until asked for all of it", async () => {

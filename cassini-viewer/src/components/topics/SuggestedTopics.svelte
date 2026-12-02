@@ -30,7 +30,7 @@
 
   const dispatch = createEventDispatcher<{ evidence: { startMs: number; endMs: number }[]; annotations: AnnotationResult }>();
 
-  // More suggestions than this stay behind "Show N more".
+  // More suggestions than this stay behind "Show N more suggestions".
   const CHIP_LIMIT = 10;
 
   let view: MeetingSuggestions | null = null;
@@ -259,8 +259,19 @@
 
   $: suggestions = view?.suggestions ?? [];
   $: chips = every ? suggestions : suggestions.slice(0, CHIP_LIMIT);
+  $: hidden = suggestions.length - CHIP_LIMIT;
   $: decided = view?.decided ?? [];
   $: note = view?.enabled && suggestions.length === 0 ? meetingNote(view) : "";
+
+  // Show fewer takes away the chips past the tenth, and with one of them its
+  // popover and its passages: no chip would be left to put them away.
+  function showMoreOrFewer() {
+    every = !every;
+    if (every) return;
+    open = null;
+    const kept = suggestions.slice(0, CHIP_LIMIT);
+    if (shown && !kept.some((s) => s.tagId === shown?.tagId)) shown = null;
+  }
 </script>
 
 {#if view?.enabled}
@@ -291,8 +302,8 @@
       {/each}
       {#if suggestions.length > CHIP_LIMIT}
         <button type="button" class="link text-base-content/60" aria-expanded={every}
-          on:click={() => { every = !every; if (!every) open = null; }}>
-          {every ? "Show fewer" : `Show ${suggestions.length - CHIP_LIMIT} more`}
+          on:click={showMoreOrFewer}>
+          {every ? "Show fewer" : `Show ${hidden} more ${hidden === 1 ? "suggestion" : "suggestions"}`}
         </button>
       {/if}
     {:else if note || decided.length}
