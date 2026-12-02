@@ -235,7 +235,10 @@ Writing strings that translate well:
 Plurals use [typesafe-i18n's plural syntax](https://github.com/ivanhofer/typesafe-i18n/tree/main/packages/runtime#plural).
 typesafe-i18n picks the form from the number and the language's plural rules
 (`Intl.PluralRules`), so Polish and Croatian translators write their few and
-many forms without a code change. Write the English with two forms, the plural
+many forms without a code change. A string not translated yet falls back to
+English and keeps the English plural rules, so in Croatian 51 meetings reads
+"51 meetings", not a Croatian form (for de-DE the fallback is informal German,
+with the German rules). Write the English with two forms, the plural
 next to the noun, and pass the raw number:
 
 ```ts
