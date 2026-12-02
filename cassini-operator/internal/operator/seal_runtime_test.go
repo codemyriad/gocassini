@@ -17,7 +17,7 @@ func newBareSealRuntime(t *testing.T) (*Runtime, func()) {
 	t.Helper()
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}

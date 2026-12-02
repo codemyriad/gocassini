@@ -10,7 +10,7 @@ import (
 
 func openImportTestStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite"))
+	s, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func TestImportFailureCodes(t *testing.T) {
 			t.Errorf("%q: code %q, want %q", errText, got, want)
 		}
 	}
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}
