@@ -19,7 +19,7 @@ import { i18nBundle } from "./scripts/i18n-bundle-plugin.mjs";
 // embed by allowing one URL. scripts/assert-single-bundle.mjs fails the build
 // if that ever stops being true.
 export default defineConfig({
-  plugins: [i18nBundle({ withoutApp: true, languageFiles: true }), tailwindcss(), svelte()],
+  plugins: [i18nBundle({ withoutApp: true, withoutTopics: true, languageFiles: true }), tailwindcss(), svelte()],
   base: "./",
   // The public provider has no topic suggestions, so their UI is left out of
   // the embed: the meeting page gets an empty component in its place.
