@@ -168,9 +168,10 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 
 // scrubRetiredTagJobs takes a retired meeting's title out of every saved tag
 // job, in tx, and out of the matching job in memory: its failures name the
-// file and the reason it went away instead. A saved job is the caller's last
-// job in memory too, because a new job replaces it there only after its own
-// save commits.
+// file and the reason it went away instead. A saved job that has recorded
+// failures is always the caller's last job in memory, because a new job
+// replaces the last one there only after its own save commits. A job whose
+// save has committed but that is not installed yet has no failures to scrub.
 func (s *annotationService) scrubRetiredTagJobs(ctx context.Context, tx *sql.Tx, name, reason string) error {
 	tagRows, err := tx.QueryContext(ctx, `SELECT caller,titles,job_json FROM annotation_tag_job`)
 	if err != nil {
