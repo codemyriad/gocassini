@@ -115,8 +115,7 @@ func TestARewordedStarterMarksTheProposalRoomsDirty(t *testing.T) {
 func TestALibraryChangeDuringAPassKeepsTheRoomDirty(t *testing.T) {
 	s, v, _ := proposalFixture(t, 3, "garage parking permits")
 	ctx := context.Background()
-	t.Cleanup(func() { proposalBeforeWrite = nil })
-	proposalBeforeWrite = func() {
+	s.proposalBeforeWrite = func() {
 		if err := s.store.inTx(ctx, func(tx *sql.Tx) error {
 			return insertLibraryTopic(ctx, tx, "alice", s.store.unix(), libraryInsert{TagID: "tag_garage", Label: "garage", Definition: "Parking at the garage.", Origin: "manual"})
 		}); err != nil {

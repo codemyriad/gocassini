@@ -89,10 +89,6 @@ func visibleProposalsIn(ctx context.Context, q topicQuerier, visible []string, r
 	return out, nil
 }
 
-// proposalBeforeDecide runs between a decision's checks and its
-// transaction; tests use it to change things in that gap.
-var proposalBeforeDecide func()
-
 func (s *annotationService) serveProposals(w http.ResponseWriter, r *http.Request, caller string) {
 	if !s.rt.topicSuggestionsOn(r.Context()) {
 		writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
@@ -415,8 +411,8 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
-	if proposalBeforeDecide != nil {
-		proposalBeforeDecide()
+	if t.proposalBeforeDecide != nil {
+		t.proposalBeforeDecide()
 	}
 	var body map[string]any
 	err = t.store.inTx(ctx, func(tx *sql.Tx) error {

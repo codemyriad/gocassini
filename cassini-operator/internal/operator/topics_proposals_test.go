@@ -922,9 +922,7 @@ func TestASplitDismissedThemeStaysDismissedAndTheCapCountsOpenOnly(t *testing.T)
 	for i := range 3 {
 		seedRoomMeeting(t, s, fmt.Sprintf("n%d.opus", i), "room-a", 10+i, int64(20+i), v, uvec(0, 0.3, 0.95, 0), "canteen menu vegetarian options")
 	}
-	prev := proposalMaxOpen
-	proposalMaxOpen = 1
-	t.Cleanup(func() { proposalMaxOpen = prev })
+	s.proposalMaxOpen = 1
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
@@ -946,7 +944,7 @@ func TestASplitDismissedThemeStaysDismissedAndTheCapCountsOpenOnly(t *testing.T)
 	mustExec(t, s.store.db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp_other','room-a','dismissed',?,?,?,?,'x','[]','{}',3,3,3,1,1)`, encodeTopicVector(uvec(0, 1, 0, 0)), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion)
 	mustExec(t, s.store.db, `INSERT INTO topic_proposal_member SELECT 'tp_other',opus_name,start_ms,end_ms,sim FROM topic_proposal_member WHERE proposal_id=?`, dismissedID)
-	proposalMaxOpen = 5
+	s.proposalMaxOpen = 5
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
@@ -1125,7 +1123,6 @@ func TestASkippedEmbedRefreshesTheSpeakersNames(t *testing.T) {
 func TestApproveRechecksTheDraftAndTheAdoptedTagInItsTransaction(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	db := topics.store.db
-	t.Cleanup(func() { proposalBeforeDecide = nil })
 	for _, id := range []string{"tp_renamed", "tp_adopt"} {
 		if _, err := db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES(?,'r1','open',?,'m','r1','natural-1','garage','["garage"]','{}',3,3,3,1,1)`, id, encodeTopicVector(uvec(1, 0))); err != nil {
@@ -1134,7 +1131,7 @@ func TestApproveRechecksTheDraftAndTheAdoptedTagInItsTransaction(t *testing.T) {
 		mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,1)`, id)
 	}
 	// A pass adds a second shared term after the request's initial check.
-	proposalBeforeDecide = func() {
+	topics.proposalBeforeDecide = func() {
 		mustExec(t, db, `UPDATE topic_proposal SET draft_name='budget / money',hints_json='["budget","money"]' WHERE id='tp_renamed'`)
 	}
 	rec := reviewCall(h, http.MethodPost, "proposals/tp_renamed", "alice", `{"requestId":"r1","action":"approve","label":"Budget","definition":"Money for the year."}`)
@@ -1142,7 +1139,7 @@ func TestApproveRechecksTheDraftAndTheAdoptedTagInItsTransaction(t *testing.T) {
 		t.Fatalf("the renamed draft's words need confirming: %d %s", rec.Code, rec.Body)
 	}
 	// The visible tag "hiring" becomes a topic after the label resolved to it.
-	proposalBeforeDecide = func() {
+	topics.proposalBeforeDecide = func() {
 		topics.store.inTx(context.Background(), func(tx *sql.Tx) error {
 			return insertLibraryTopic(context.Background(), tx, "bob", 1, libraryInsert{TagID: "tag_hiring", Label: "hiring", Definition: "People joining.", Origin: "manual"})
 		})
@@ -1161,8 +1158,7 @@ func TestApproveRechecksTheDraftAndTheAdoptedTagInItsTransaction(t *testing.T) {
 func TestAPassKeepsADecisionMadeWhileItNamedTheGroups(t *testing.T) {
 	s, v, id := proposalFixture(t, 3, "garage parking permits")
 	ctx := context.Background()
-	t.Cleanup(func() { proposalBeforeWrite = nil })
-	proposalBeforeWrite = func() {
+	s.proposalBeforeWrite = func() {
 		mustExec(t, s.store.db, `UPDATE topic_proposal SET state='dismissed' WHERE id=?`, id)
 	}
 	inputs, _, _ := s.store.scoringInputs(ctx, v)

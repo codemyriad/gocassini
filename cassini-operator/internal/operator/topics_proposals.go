@@ -50,8 +50,25 @@ const (
 
 const topicMetaNightly = "proposals_nightly"
 
-// proposalMaxOpen caps the open proposals of a room (a variable for tests).
-var proposalMaxOpen = proposalMaxOpenDefault
+// proposalSeams are the proposal code's seams for tests, part of
+// topicsService.
+type proposalSeams struct {
+	// proposalMaxOpen caps the open proposals of a room; 0 is
+	// proposalMaxOpenDefault.
+	proposalMaxOpen int
+	// proposalBeforeWrite runs between naming a room's groups and writing
+	// them, proposalBeforeDecide between a decision's checks and its
+	// transaction: tests change things in those gaps.
+	proposalBeforeWrite, proposalBeforeDecide func()
+}
+
+// maxOpenProposals caps the open proposals of a room.
+func (p proposalSeams) maxOpenProposals() int {
+	if p.proposalMaxOpen > 0 {
+		return p.proposalMaxOpen
+	}
+	return proposalMaxOpenDefault
+}
 
 // topicMeetingInfo is what clustering needs from a meeting's catalog entry.
 type topicMeetingInfo struct {
@@ -796,7 +813,7 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 		return err
 	}
 	match, partOf := matchProposals(groups, stored, inputs.Versions)
-	plans, parts := planRoomProposals(groups, stored, match, partOf, proposalMaxOpen)
+	plans, parts := planRoomProposals(groups, stored, match, partOf, t.maxOpenProposals())
 	named := map[int]namedGroup{}
 	for _, p := range plans {
 		g := namedGroup{group: groups[p.group], nearest: nearestTopic(groups[p.group].Centroid, inputs)}
@@ -809,8 +826,8 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 		g.ok = ready && g.name != ""
 		named[p.group] = g
 	}
-	if proposalBeforeWrite != nil {
-		proposalBeforeWrite()
+	if t.proposalBeforeWrite != nil {
+		t.proposalBeforeWrite()
 	}
 	now := t.store.unix()
 	return t.store.inTx(ctx, func(tx *sql.Tx) error {
@@ -953,10 +970,6 @@ func libraryIsScoringInputs(ctx context.Context, tx *sql.Tx, inputs topicScoring
 	}
 	return same && n == len(want), nil
 }
-
-// proposalBeforeWrite runs between naming a room's groups and writing them;
-// tests use it to decide a proposal in that gap.
-var proposalBeforeWrite func()
 
 type namedGroup struct {
 	group proposalGroup

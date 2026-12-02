@@ -152,6 +152,7 @@ type topicsService struct {
 	// archiveAnswers asks the archive for its recordings folder: nil when
 	// Nextcloud answers at all, whatever a single recording does.
 	archiveAnswers func(ctx context.Context) error
+	proposalSeams
 }
 
 // topicsWorkerStats are content-free counters for ADMIN status.
