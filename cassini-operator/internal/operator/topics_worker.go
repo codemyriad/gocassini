@@ -160,6 +160,9 @@ type topicsService struct {
 	delivered func(ctx context.Context, opusName string) (digest string, exists bool, err error)
 	targets   func(ctx context.Context) ([]searchBackfillTarget, error)
 	memory    func(ctx context.Context) error
+	// rescoreBeforeWrite runs in an in-place rescore between scoring a
+	// meeting and writing its scores: tests change things in that gap.
+	rescoreBeforeWrite func()
 	// archiveAnswers asks the archive for its recordings folder: nil when
 	// Nextcloud answers at all, whatever a single recording does.
 	archiveAnswers func(ctx context.Context) error

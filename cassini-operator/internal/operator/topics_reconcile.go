@@ -196,22 +196,27 @@ func (s *topicsStore) storedKeyNow(ctx context.Context, storedKey func(context.C
 // A meeting that cannot be scored here is queued for the worker instead,
 // which reads its transcript again: when its stored vectors are not the ones
 // its row names or come from other versions, and when the control
-// definitions have no vectors yet. So is the rest of the list once a
-// recording starts, because the worker gives way to recordings and this
-// pass does not. handed counts those.
+// definitions have no vectors yet. Each meeting is topic work: it starts
+// only while no recording runs, and a recording that starts stops it before
+// it writes. That meeting, and every one after it while the recording runs,
+// is queued too, because the worker waits for recordings. handed counts
+// those.
 func (t *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicStaleScorer, versions topicVersions) (rescored, handed int, err error) {
 	for _, m := range stale {
 		if ctx.Err() != nil {
 			return rescored, handed, ctx.Err()
 		}
 		settled := false
-		if t.recordingIdle() {
+		if workCtx, done, ok := t.beginUnlessRecording(ctx); ok {
 			var scored bool
-			settled, scored, err = t.rescoreMeeting(ctx, m.name, versions)
+			settled, scored, err = t.rescoreMeeting(workCtx, m.name, versions)
 			if err != nil {
-				t.logf("rescore %s from its stored vectors: %v", m.name, err)
+				if workCtx.Err() == nil {
+					t.logf("rescore %s from its stored vectors: %v", m.name, err)
+				}
 				settled = false
 			}
+			done()
 			if scored {
 				rescored++
 			}
@@ -249,6 +254,11 @@ func (t *topicsService) rescoreMeeting(ctx context.Context, name string, version
 		return false, false, err
 	}
 	scores := scoreMeetingTopics(set.passages(), inputs)
+	if t.rescoreBeforeWrite != nil {
+		t.rescoreBeforeWrite()
+	}
+	// The transaction runs under ctx, so a recording that started during
+	// the scoring keeps it from writing.
 	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
 		settled, scored = false, false
 		var key, state string
