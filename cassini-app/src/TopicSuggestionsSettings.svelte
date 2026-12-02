@@ -65,48 +65,70 @@
 
   const message = (e: unknown) => (e instanceof Error ? e.message : String(e)).trim();
 
-  async function load() {
-    if (!client) return;
+  // Reports whether `status` now holds this read's answer: false when the
+  // read failed, or when a newer read was asked for before it came back.
+  async function load(): Promise<boolean> {
+    if (!client) return false;
     // Only the newest answer counts: an older one can arrive after it.
     const turn = ++loads;
     try {
       const next = await client.getTopicSettings();
-      if (turn !== loads) return;
+      if (turn !== loads) return false;
       status = next;
       hidden = false;
       loadError = "";
+      return true;
     } catch (e) {
-      if (turn !== loads) return;
+      if (turn !== loads) return false;
       if (e instanceof OperatorHttpError && e.status === 404) {
         hidden = true;
         status = null;
         loadError = "";
-        return;
+        return false;
       }
-      loadError = message(e);
+      loadError = readFailure(e);
+      return false;
     }
   }
 
-  async function run(action: (client: OperatorClient) => Promise<unknown>) {
-    if (busy || !client) return;
+  // A failed read with no sentence from the operator carries only its HTTP
+  // status ("502 Bad Gateway"): say that this is what the server answered.
+  function readFailure(e: unknown): string {
+    const text = message(e);
+    if (e instanceof OperatorHttpError && (text === "" || /^\d{3}\b/.test(text))) {
+      return `the server answered ${text || e.status}.`;
+    }
+    return text;
+  }
+
+  // Runs one change, then reads the status again. Reports whether the change
+  // went through, and whether `status` now holds the read made after it.
+  async function run(action: (client: OperatorClient) => Promise<unknown>): Promise<{ ok: boolean; fresh: boolean }> {
+    if (busy || !client) return { ok: false, fresh: false };
     busy = true;
     actionError = "";
     queuedNote = "";
+    let ok = true;
     try {
       await action(client);
     } catch (e) {
+      ok = false;
       actionError = message(e) || "The request failed.";
     }
     // Also after a refusal: what changed on the server is often why it refused.
-    await load();
+    const fresh = await load();
     busy = false;
+    return { ok, fresh };
   }
 
   async function toggle(input: HTMLInputElement) {
-    await run((c) => c.putTopicSettings({ enabled: input.checked }));
+    const { ok, fresh } = await run((c) => c.putTopicSettings({ enabled: input.checked }));
     // The click moved the switch. Put it where the server has it, which is
-    // not where the click left it when the change was refused.
-    input.checked = !!status?.enabled;
+    // not where the click left it when the change was refused. When the
+    // change went through but the read after it did not land, the status the
+    // card holds predates the change, so the switch stays where the click put
+    // it; the next read that lands moves it if the server disagrees.
+    if (!ok || fresh) input.checked = !!status?.enabled;
   }
   const backfill = () => run(async (c) => {
     const result = await c.startTopicBackfill(since || undefined, limit);
@@ -137,9 +159,9 @@
   $: blockedMore = blockedTotal - Math.min(status?.blocked.length ?? 0, BLOCKED_SHOWN);
   $: countLine = [
     `Checked ${meetings(counts.done ?? 0)}`,
-    waiting && `${waiting} waiting`,
-    notChecked && `${notChecked} could not be checked${reasons ? ` (${reasons})` : ""}`,
-    blockedTotal && `${blockedTotal} blocked`,
+    waiting && `${meetings(waiting)} waiting`,
+    notChecked && `${meetings(notChecked)} could not be checked${reasons ? ` (${reasons})` : ""}`,
+    blockedTotal && `${meetings(blockedTotal)} blocked`,
   ].filter(Boolean).join(" · ") + ".";
   $: pausedText = !status?.reason ? ""
     : unsupported ? "Paused: this server's Cassini build cannot run the model."
@@ -202,7 +224,7 @@
     {:else if !loadError}
       <p class="set-row-sub" role="status">Loading the topic suggestions status…</p>
     {/if}
-    {#if loadError}<p class="set-row-sub topics-warn" role="status">Cannot refresh the topic suggestions status: {loadError}</p>{/if}
+    {#if loadError}<p class="set-row-sub topics-warn" role="status">{status ? "Cannot refresh" : "Cannot read"} the topic suggestions status: {loadError}</p>{/if}
     {#if actionError}<div class="err-box" role="alert">{actionError}</div>{/if}
   </div>
 </OptionalModelCard>

@@ -132,7 +132,7 @@ describe("topic suggestions in Settings", () => {
     await page.getByLabelText("How many").selectOptions("0");
     await page.getByRole("button", { name: "Check past meetings" }).click();
     // The date reads as a date, not as the operator stores it.
-    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 3 meetings · 12 waiting. Meetings recorded since 1 Jun 2026 are included.");
+    await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 3 meetings · 12 meetings waiting. Meetings recorded since 1 Jun 2026 are included.");
     expect(host.textContent).not.toContain("2026-06-01");
     expect(host.textContent).not.toContain("Batch");
     // The two fields are labelled in the size of the lines around them.
@@ -166,7 +166,7 @@ describe("topic suggestions in Settings", () => {
     });
     mountCard(true);
     await expect.element(page.getByTestId("topic-counts")).toHaveTextContent(
-      "Checked 1 meeting · 3 waiting · 3 could not be checked (no transcript, the transcript is empty) · 1 blocked. Past meetings are included.");
+      "Checked 1 meeting · 3 meetings waiting · 3 meetings could not be checked (no transcript, the transcript is empty) · 1 meeting blocked. Past meetings are included.");
     await expect.element(page.getByText("Topic suggestions use 3.0 MiB of this server's storage.")).toBeVisible();
     await expect.element(page.getByText("Checking a meeting takes about 10 seconds of this server's CPU.")).toBeVisible();
   });
@@ -269,7 +269,7 @@ describe("topic suggestions when a request fails", () => {
     mountCard(true, inventory(true), 30);
     await expect.element(page.getByTestId("topic-counts")).toHaveTextContent("Checked 2 meetings");
     statusFails = 502;
-    const failed = page.getByText(/Cannot refresh the topic suggestions status: 502/);
+    const failed = page.getByText("Cannot refresh the topic suggestions status: the server answered 502.");
     await expect.element(failed).toBeVisible();
     expect(failed.element().getAttribute("role")).toBe("status");
     expect(getComputedStyle(failed.element()).color).toBe(themeColor("--color-warning"));
@@ -285,10 +285,25 @@ describe("topic suggestions when a request fails", () => {
   it("tries again on its own when the first read fails", async () => {
     statusFails = 502;
     mountCard(false, inventory(false), 30);
-    await expect.element(page.getByText(/Cannot refresh the topic suggestions status: 502/)).toBeVisible();
+    // Nothing has been read yet, so there is nothing to refresh.
+    await expect.element(page.getByText("Cannot read the topic suggestions status: the server answered 502.")).toBeVisible();
+    expect(page.getByText(/Cannot refresh/).query()).toBeNull();
     statusFails = 0;
     await expect.element(toggleSwitch()).toBeVisible();
-    expect(page.getByText(/Cannot refresh/).query()).toBeNull();
+    expect(page.getByText(/Cannot read/).query()).toBeNull();
+  });
+
+  it("keeps the switch on when switching on works but the read after it fails", async () => {
+    current = status({ ready: true });
+    mountCard(true);
+    const toggle = toggleSwitch();
+    await expect.element(toggle).toBeEnabled();
+    statusFails = 502;
+    await toggle.click();
+    await expect.element(page.getByText("Cannot refresh the topic suggestions status: the server answered 502.")).toBeVisible();
+    expect(current.enabled).toBe(true);
+    expect(page.getByRole("alert").query()).toBeNull();
+    await expect.element(toggle).toBeChecked();
   });
 
   it("marks a failed download in the model's row as a warning", async () => {
