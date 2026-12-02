@@ -55,16 +55,21 @@ Usage:
 		return 3
 	}
 	defer annotations.Close()
+	// Read before the lock is written: settings.json only chooses the
+	// sentence, so a file that cannot be read must not make a lock that did
+	// change look as if it failed.
+	settings, settingsErr := savedTopicSettings(settingsPath(cfg))
+	if settingsErr != nil {
+		fmt.Fprintf(stderr, "read settings: %v\n", settingsErr)
+		if action == "status" {
+			return 1
+		}
+	}
 	if action != "status" {
 		if err := newTopicsStore(annotations).setTopicsPreviewUnlocked(ctx, action == "on"); err != nil {
 			fmt.Fprintf(stderr, "%s %s: %v\n", topicsPreviewCommand, action, err)
 			return 1
 		}
-	}
-	settings, err := savedTopicSettings(settingsPath(cfg))
-	if err != nil {
-		fmt.Fprintf(stderr, "read settings: %v\n", err)
-		return 1
 	}
 	switch action {
 	case "status":
@@ -77,7 +82,9 @@ Usage:
 		}
 		fmt.Fprintf(stdout, "preview: %s\nswitch in Settings: %s\n", state, onOff)
 	case "on":
-		if settings.Enabled {
+		if settingsErr != nil {
+			fmt.Fprintln(stdout, "Unlocked. The Settings switch could not be read; check it in Settings.")
+		} else if settings.Enabled {
 			fmt.Fprintln(stdout, "Unlocked. Topic suggestions were switched on in Settings before, so they run again now.")
 		} else {
 			fmt.Fprintln(stdout, "Unlocked. In Settings, download the topic suggestions model, then switch suggestions on.")

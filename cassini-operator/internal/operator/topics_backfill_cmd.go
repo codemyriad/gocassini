@@ -26,8 +26,9 @@ func runBackfillTopics(ctx context.Context, args []string, stdout, stderr io.Wri
 
 Reads the owner's Nextcloud recording directory and queues every meeting that
 topic suggestions have not seen yet. The running operator checks them one at a
-time, the most recent first, after new recordings and builds. Safe to re-run:
-a queued or checked meeting is not queued twice.
+time, the most recent first, after new recordings and builds. Topic
+suggestions must be unlocked and switched on in Settings. Safe to re-run: a
+queued or checked meeting is not queued twice.
 
 Usage:
   cassini-operator `+backfillTopicsCommand+` [--since YYYY-MM-DD] [--limit N]
@@ -81,6 +82,17 @@ Flags:
 	defer annotations.Close()
 	if !annotations.topicsPreviewUnlocked(ctx) {
 		fmt.Fprintf(stderr, "topic suggestions are locked on this server; run cassini-operator %s on first\nnothing was queued\n", topicsPreviewCommand)
+		return 3
+	}
+	// As the Settings button: switched off, nothing would check the queued
+	// meetings, and switching on weeks later would start them all at once.
+	settings, err := savedTopicSettings(settingsPath(cfg))
+	if err != nil {
+		fmt.Fprintf(stderr, "read settings: %v\nnothing was queued\n", err)
+		return 3
+	}
+	if !settings.Enabled {
+		fmt.Fprintf(stderr, "topic suggestions are switched off in Settings; switch them on first\nnothing was queued\n")
 		return 3
 	}
 	store := newTopicsStore(annotations)
