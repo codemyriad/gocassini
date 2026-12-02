@@ -91,6 +91,21 @@ func TestTopicsEndingAHoldClearsOnlyItsOwnLastError(t *testing.T) {
 	}
 }
 
+// A hold that runs out by time no longer shows in lastError, even before the
+// next pass ends it.
+func TestTopicsAHoldThatRanOutLeavesLastError(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	clock := useTopicTestClock(s)
+	s.holdWorker(topicReasonArchiveUnavailable, context.DeadlineExceeded)
+	if st, body := getTopicsStatusWire(t, s); st.Worker.Hold == nil || st.Worker.LastError == "" {
+		t.Fatalf("during the hold: %s", body)
+	}
+	clock.advance(topicsHoldMax + time.Minute)
+	if st, body := getTopicsStatusWire(t, s); st.Worker.Hold != nil || st.Worker.LastError != "" || st.Reason != "" {
+		t.Fatalf("after the hold ran out: %s", body)
+	}
+}
+
 // The worker's standing problems come as one sentence each, and the
 // estimate is the CPU-seconds a 30-minute meeting takes.
 func TestTopicsStatusSendsTheStandingProblemsAsAList(t *testing.T) {

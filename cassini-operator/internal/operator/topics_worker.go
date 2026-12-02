@@ -200,6 +200,11 @@ func (t *topicsService) workerStatus() topicsWorkerStats {
 	st := t.stats
 	if t.holdingLocked() {
 		st.Hold = &topicsHoldStatus{Reason: t.hold.reason, Cause: t.hold.cause}
+	} else if t.hold.message != "" && st.LastError == t.hold.message {
+		// A hold that ran out by time is kept until the next pass, so that
+		// a repeat of the same failure waits longer; its sentence no
+		// longer describes the worker.
+		st.LastError = t.standingErrorLocked()
 	}
 	st.Problems = t.standingProblemsLocked()
 	return st
