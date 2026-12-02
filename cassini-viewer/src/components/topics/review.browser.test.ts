@@ -71,6 +71,8 @@ function showQueue(rows: string[], options: { pageSize?: number; meetings?: Meet
 
 const rowBox = (id: string) => host.querySelector<HTMLInputElement>(`[data-review-row][data-meeting="${id}"]`)!;
 const rowIds = () => [...host.querySelectorAll<HTMLElement>("[data-review-row]")].map((row) => row.dataset.meeting);
+const status = () => host.querySelector<HTMLElement>('[role="status"]')!;
+const statusLine = () => host.querySelector<HTMLElement>('[data-testid="review-status"]')!;
 const shownRows = (count: number) => expect.poll(() => rowIds().length).toBe(count);
 
 describe("Needs review", () => {
@@ -101,7 +103,7 @@ describe("Needs review", () => {
     await group.getByRole("checkbox", { name: "Select Weekly sync" }).click();
     await group.getByRole("checkbox", { name: "Select Planning" }).click();
     await group.getByRole("button", { name: "Confirm selected (2)" }).click();
-    await expect.element(group.getByText("Confirmed on 2 meetings.")).toBeVisible();
+    await expect.element(page.getByRole("status")).toHaveTextContent("Confirmed “Release planning” on 2 meetings.");
     expect(batches).toEqual([expect.objectContaining({ tagId: "tag_release", meetingIds: ["m1", "m2"], decision: "confirm" })]);
     expect(events.changed).toBe(1);
   });
@@ -167,6 +169,165 @@ describe("Needs review", () => {
     queue = { enabled: false } as TopicQueue;
     show();
     await expect.element(page.getByText("Topic suggestions are switched off.")).toBeVisible();
+  });
+});
+
+describe("a decision in Needs review", () => {
+  it("takes its row out and keeps the pages shown, the scroll position and the focus", async () => {
+    host.style.height = "260px";
+    const { state } = showQueue(["a1", "a2", "b1", "b2", "b3"], { pageSize: 2 });
+    await shownRows(2);
+    await page.getByRole("button", { name: "Show more" }).click();
+    await shownRows(4);
+    await page.getByRole("button", { name: "Show more" }).click();
+    await shownRows(5);
+    const scroller = host.querySelector<HTMLElement>(".overflow-y-auto")!;
+    scroller.scrollTop = scroller.scrollHeight;
+    const scrolled = scroller.scrollTop;
+    expect(scrolled).toBeGreaterThan(100);
+    rowBox("b2").focus({ preventScroll: true });
+    await userEvent.keyboard("r");
+    await expect.poll(rowIds).toEqual(["a1", "a2", "b1", "b3"]);
+    // Nothing was asked again: the three pages are the ones loaded by hand.
+    expect(state.queries.map((query) => Boolean(query.cursor))).toEqual([false, true, true]);
+    expect(document.activeElement).toBe(rowBox("b3"));
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expect(Math.abs(scroller.scrollTop - scrolled)).toBeLessThan(120);
+    await expect.element(page.getByRole("heading", { name: "Needs review" })).toHaveTextContent(/Needs review\s*4/);
+    await expect.element(page.getByRole("group", { name: "Suggested: Beta" })).toHaveTextContent(/2 meetings/);
+  });
+
+  it("moves focus to the row before when the last row of a topic is decided", async () => {
+    showQueue(["a1", "b1", "b2"]);
+    await shownRows(3);
+    rowBox("b2").focus();
+    await userEvent.keyboard("c");
+    await expect.poll(rowIds).toEqual(["a1", "b1"]);
+    expect(document.activeElement).toBe(rowBox("b1"));
+  });
+
+  it("moves focus to the status line, never to another topic, when a topic has no rows left", async () => {
+    showQueue(["a1", "b1", "b2"]);
+    await shownRows(3);
+    rowBox("a1").focus();
+    await userEvent.keyboard("c");
+    await expect.poll(rowIds).toEqual(["b1", "b2"]);
+    expect(document.activeElement).toBe(statusLine());
+    // The arrows go back into the list where the decided row was.
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(rowBox("b1"));
+  });
+
+  it("ignores a held key: one press decides one meeting", async () => {
+    const { state } = showQueue(["a1", "b1", "b2", "b3"]);
+    await shownRows(4);
+    rowBox("a1").focus();
+    for (const repeat of [false, true, true, true]) {
+      (document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent("keydown", { key: "c", repeat, bubbles: true, cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+    expect(state.batches.map((batch) => batch.meetingIds)).toEqual([["a1"]]);
+    // Nor does a held key decide on a row it is on.
+    rowBox("b1").focus();
+    rowBox("b1").dispatchEvent(new KeyboardEvent("keydown", { key: "r", repeat: true, bubbles: true, cancelable: true }));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(state.batches).toHaveLength(1);
+    expect(rowIds()).toEqual(["b1", "b2", "b3"]);
+  });
+
+  it("names the meeting of a single decision and takes it back with Undo", async () => {
+    const { state, events } = showQueue(["a1", "b1", "b2", "b3"]);
+    await shownRows(4);
+    await page.getByRole("button", { name: "Confirm Beta on Meeting b2" }).click();
+    await expect.poll(rowIds).toEqual(["a1", "b1", "b3"]);
+    await expect.element(page.getByRole("status")).toHaveTextContent("Confirmed “Beta” on “Meeting b2”.");
+    // The status line is not part of a topic: it outlives the rows it is about.
+    expect(status().closest('[role="group"]')).toBeNull();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(rowIds).toEqual(["a1", "b1", "b2", "b3"]);
+    expect(state.undos).toEqual([{ meetingId: "b2", tagId: "tag_beta" }]);
+    await expect.element(page.getByRole("status")).toHaveTextContent("Undone: “Beta” is suggested again for “Meeting b2”.");
+    expect(page.getByRole("button", { name: "Undo" }).elements()).toHaveLength(0);
+    expect(document.activeElement).toBe(rowBox("b2"));
+    expect(events.changed).toBe(2);
+    expect(state.pendingCount()).toBe(4);
+  });
+
+  it("reports a rejection from the keyboard by name, with Undo", async () => {
+    const { state } = showQueue(["a1", "a2"]);
+    await shownRows(2);
+    rowBox("a1").focus();
+    await userEvent.keyboard("r");
+    await expect.element(page.getByRole("status")).toHaveTextContent("“Alpha” will not be suggested for “Meeting a1”.");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(rowIds).toEqual(["a1", "a2"]);
+    expect(state.undos).toEqual([{ meetingId: "a1", tagId: "tag_alpha" }]);
+  });
+
+  it("reports a batch outside the topic it empties, and undoes it meeting by meeting", async () => {
+    const { state } = showQueue(["a1", "b1", "b2", "b3"]);
+    await shownRows(4);
+    const group = page.getByRole("group", { name: "Suggested: Beta" });
+    await group.getByRole("checkbox", { name: "Select all shown meetings" }).click();
+    await group.getByRole("button", { name: "Confirm selected (3)" }).click();
+    await expect.poll(rowIds).toEqual(["a1"]);
+    await expect.element(page.getByRole("status")).toHaveTextContent("Confirmed “Beta” on 3 meetings.");
+    await expect.element(page.getByRole("status")).toBeVisible();
+    expect(document.activeElement).toBe(statusLine());
+    // One of the three changed again before the Undo.
+    state.refuseUndo.add("b2");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(rowIds).toEqual(["a1", "b1", "b3"]);
+    expect(state.undos.map((undo) => undo.meetingId).sort()).toEqual(["b1", "b2", "b3"]);
+    await expect.element(page.getByRole("status")).toHaveTextContent("Undone: “Beta” is suggested again for 2 meetings. “Meeting b2” changed again meanwhile and could not be undone.");
+    expect(page.getByRole("button", { name: "Undo" }).elements()).toHaveLength(0);
+  });
+
+  it("offers no Undo where the provider cannot undo", async () => {
+    show();
+    await page.getByRole("button", { name: "Confirm Audio bugs on Weekly sync" }).click();
+    await expect.element(page.getByRole("status")).toHaveTextContent("Confirmed “Audio bugs” on “Weekly sync”.");
+    expect(page.getByRole("button", { name: "Undo" }).elements()).toHaveLength(0);
+  });
+
+  it("tells a meeting someone else decided apart from one that failed", async () => {
+    const { state } = showQueue(["b1", "b2", "b3", "b4"]);
+    await shownRows(4);
+    state.refuse.set("b1", "already-decided");
+    state.refuse.set("b2", "unavailable");
+    state.refuse.set("b4", "marks-unresolved");
+    const group = page.getByRole("group", { name: "Suggested: Beta" });
+    await group.getByRole("checkbox", { name: "Select all shown meetings" }).click();
+    await group.getByRole("button", { name: "Confirm selected (4)" }).click();
+    await expect.element(page.getByRole("status")).toHaveTextContent(
+      "Confirmed “Beta” on “Meeting b3”. “Meeting b1” was already decided by someone else. “Meeting b4” has old tags that need attention first. “Meeting b2” could not be changed. Try again.");
+    // What someone else decided is not waiting any more; what failed stays, selected.
+    expect(rowIds()).toEqual(["b2", "b4"]);
+    await expect.element(group.getByRole("button", { name: "Confirm selected (2)" })).toBeEnabled();
+  });
+
+  it("sends a batch again under the same request id after a lost answer", async () => {
+    const { state } = showQueue(["a1", "a2"]);
+    await shownRows(2);
+    state.failNextBatch = true;
+    await page.getByRole("button", { name: "Confirm Alpha on Meeting a1" }).click();
+    await expect.element(page.getByRole("status")).toHaveTextContent("That did not work. Try again.");
+    expect(rowIds()).toEqual(["a1", "a2"]);
+    await page.getByRole("button", { name: "Confirm Alpha on Meeting a1" }).click();
+    await expect.poll(rowIds).toEqual(["a2"]);
+    await page.getByRole("button", { name: "Confirm Alpha on Meeting a2" }).click();
+    await expect.poll(rowIds).toEqual([]);
+    const ids = state.batches.map((batch) => batch.requestId);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it("brings the next page when every row shown is decided", async () => {
+    showQueue(["a1", "b1", "b2"], { pageSize: 1 });
+    await shownRows(1);
+    await page.getByRole("button", { name: "Confirm Alpha on Meeting a1" }).click();
+    await expect.poll(rowIds).toEqual(["b1"]);
+    expect(host.querySelector('[data-testid="review-empty"]')).toBeNull();
   });
 });
 

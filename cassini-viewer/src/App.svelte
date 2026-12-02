@@ -2090,7 +2090,7 @@
     {/if}
 
     {#if dataProvider.loadReviewQueue && dataProvider.decideSuggestionBatch}
-      <NeedsReview open={needsReviewOpen} provider={dataProvider}
+      <NeedsReview open={needsReviewOpen} provider={dataProvider} meetings={catalogMeetings}
         room={selectedRoomKey ?? ""} roomLabel={roomBuckets.find((bucket) => bucket.key === selectedRoomKey)?.name ?? ""}
         on:close={() => { needsReviewOpen = false; void refreshReviewCounts(); }}
         on:changed={() => { void refreshReviewCounts(); void refreshTags(true); }}
