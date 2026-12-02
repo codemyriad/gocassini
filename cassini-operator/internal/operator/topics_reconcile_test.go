@@ -100,7 +100,7 @@ func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	queued, err := store.requeueStale(ctx, &Store{db: store.db}, topicVersions{}, "", nil)
+	queued, _, err := store.requeueStale(ctx, &Store{db: store.db}, topicVersions{}, "", nil)
 	if err != nil || queued != 1 {
 		t.Fatalf("queued %d: %v", queued, err)
 	}
@@ -206,5 +206,124 @@ func TestTopicsACheckedMeetingWhoseVectorsAreGoneIsEmbeddedAgain(t *testing.T) {
 	s.runOnce(ctx)
 	if _, ok, _ := s.vectors.meeting(ctx, lost); !ok || cli.count("embeds") != embeds+1 || topicRow(t, s, lost).State != topicStateDone {
 		t.Fatalf("the meeting was not embedded again: %+v", topicRow(t, s, lost))
+	}
+}
+
+// topicTestStaleScorer checks a meeting, then makes it look as a release with
+// other scorer constants finds it: checked by another scorer, with a library
+// topic its passages match and no suggestion for it yet.
+func topicTestStaleScorer(t *testing.T, s *topicsService) string {
+	t.Helper()
+	ctx := context.Background()
+	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	s.runOnce(ctx)
+	if row := topicRow(t, s, name); row.State != topicStateDone {
+		t.Fatalf("not checked: %+v", row)
+	}
+	sha := topicDefinitionSHA("Exes.")
+	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, sha); err != nil {
+		t.Fatal(err)
+	}
+	versions, err := s.currentVersions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.putTextVector(ctx, topicTextDefinition, sha, versions, []float32{1, 0, 0, 0}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET scorer_key='another release' WHERE opus_name=?`, name); err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
+func topicTestScorerKey(t *testing.T, s *topicsService, name string) (key string) {
+	t.Helper()
+	if err := s.store.db.QueryRow(`SELECT COALESCE(scorer_key,'') FROM topic_meeting WHERE opus_name=?`, name).Scan(&key); err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+// A release that changes a scorer constant must not send every checked
+// meeting back through the worker: the vectors are there, so the meetings
+// are scored again from them and stay checked throughout.
+func TestTopicsAChangedScorerRescoresCheckedMeetingsFromTheirStoredVectors(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	ctx := context.Background()
+	name := topicTestStaleScorer(t, s)
+	calls := len(cli.calls())
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if row := topicRow(t, s, name); row.State != topicStateDone {
+		t.Fatalf("the meeting went back to waiting: %+v", row)
+	}
+	if key := topicTestScorerKey(t, s, name); key != topicsScorerKey() {
+		t.Fatalf("scorer key %q", key)
+	}
+	var state string
+	if err := s.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id='tag_x'`, name).Scan(&state); err != nil || state != "pending" {
+		t.Fatalf("the meeting was not scored again: %q %v", state, err)
+	}
+	if got := len(cli.calls()); got != calls {
+		t.Fatalf("the rescore ran the CLI: %v", cli.calls()[calls:])
+	}
+	s.statsMu.Lock()
+	rescored := s.stats.Rescored
+	s.statsMu.Unlock()
+	if rescored != 1 {
+		t.Fatalf("rescored = %d", rescored)
+	}
+	// Up to date now: another pass has nothing to do.
+	if _, err := s.store.db.Exec(`DELETE FROM topic_suggestion`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion`).Scan(&n)
+	if n != 0 {
+		t.Fatal("a meeting with the current scorer was scored again")
+	}
+}
+
+// What cannot be scored from stored vectors goes to the worker, which reads
+// the transcript again and gives way to recordings.
+func TestTopicsAChangedScorerQueuesWhatCannotBeRescoredInPlace(t *testing.T) {
+	for name, prepare := range map[string]func(t *testing.T, s *topicsService, meeting string){
+		"the control definitions have no vectors yet": func(t *testing.T, s *topicsService, _ string) {
+			if _, err := s.store.db.Exec(`DELETE FROM topic_text_vector WHERE kind=?`, topicTextControl); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"the stored vectors were cut by another chunker": func(t *testing.T, s *topicsService, meeting string) {
+			if _, err := s.vectors.db.Exec(`UPDATE passage_set SET chunker_version='older' WHERE opus_name=?`, meeting); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a recording is running": func(t *testing.T, s *topicsService, _ string) {
+			s.rt.cfg.RecordingPriority = true
+			if !s.rt.reserveRecordSlot() {
+				t.Fatal("no record slot")
+			}
+			t.Cleanup(s.rt.releaseRecordSlot)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newTopicsTestService(t)
+			meeting := topicTestStaleScorer(t, s)
+			prepare(t, s, meeting)
+			if err := s.reconcile(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if row := topicRow(t, s, meeting); row.State != topicStateQueued || row.Priority != topicPriorityRescore {
+				t.Fatalf("not handed to the worker: %+v", row)
+			}
+			if key := topicTestScorerKey(t, s, meeting); key == topicsScorerKey() {
+				t.Fatal("marked as scored by the current scorer without being scored")
+			}
+		})
 	}
 }

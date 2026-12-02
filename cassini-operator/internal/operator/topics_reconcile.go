@@ -48,9 +48,20 @@ func (s *topicsService) reconcile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	queued, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, stored)
+	queued, rescore, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, stored)
 	if err != nil {
 		return err
+	}
+	rescored, handed, err := s.rescoreStaleScorer(ctx, rescore, versions)
+	if err != nil {
+		return err
+	}
+	queued += handed
+	if rescored > 0 {
+		s.statsMu.Lock()
+		s.stats.Rescored += rescored
+		s.statsMu.Unlock()
+		s.logf("reconcile rescored %d meetings from their stored vectors for a changed scorer", rescored)
 	}
 	missing, err := s.queueMissedPublishes(ctx, archive)
 	if err != nil {
@@ -66,11 +77,17 @@ func (s *topicsService) reconcile(ctx context.Context) error {
 	return nil
 }
 
+// topicStaleScorer is a checked meeting whose vectors are current and whose
+// suggestions were made by another scorer.
+type topicStaleScorer struct{ name, job string }
+
 // requeueStale queues done and unavailable rows whose stored result no longer
-// matches: vectors lost or from another model, chunker or recipe, a changed
-// scorer, or a rerun whose publish hook never ran. stored is the embed key
-// the vectors file holds for each meeting; nil skips that comparison.
-func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVersions, generation string, stored map[string]string) (int, error) {
+// matches: vectors lost or from another model, chunker or recipe, or a rerun
+// whose publish hook never ran. Meetings that only a changed scorer makes
+// stale are returned, not queued: they can be scored from the vectors they
+// have (rescoreStaleScorer). stored is the embed key the vectors file holds
+// for each meeting; nil skips that comparison.
+func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVersions, generation string, stored map[string]string) (int, []topicStaleScorer, error) {
 	type stale struct {
 		name, job string
 		priority  int
@@ -83,24 +100,25 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0)
  FROM topic_meeting WHERE state IN (?,?,?)`, topicStateDone, topicStateUnavailable, topicStateBlocked)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	var seen []checked
 	for rows.Next() {
 		var c checked
 		if err := rows.Scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt); err != nil {
 			rows.Close()
-			return 0, err
+			return 0, nil, err
 		}
 		seen = append(seen, c)
 	}
 	if err := rows.Close(); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	// The job database is asked only now: this store has one connection, and
 	// an open scan would keep every other reader and writer waiting for each
 	// of these lookups.
 	var work []stale
+	var rescore []topicStaleScorer
 	for _, c := range seen {
 		published := publishedAttempt(ctx, jobs, c.job)
 		switch {
@@ -116,7 +134,7 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 		case v.ModelRevision != "" && c.payload != "" && c.key != v.embedKey(c.payload):
 			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
 		case c.scorer != topicsScorerKey():
-			work = append(work, stale{c.name, c.job, topicPriorityRescore, 0})
+			rescore = append(rescore, topicStaleScorer{c.name, c.job})
 		}
 	}
 	queued := 0
@@ -129,13 +147,115 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 			continue
 		}
 		if err != nil {
-			return queued, err
+			return queued, nil, err
 		}
 		if changed {
 			queued++
 		}
 	}
-	return queued, nil
+	return queued, rescore, nil
+}
+
+// rescoreStaleScorer brings checked meetings up to the current scorer from
+// their stored vectors. No recording is read and no model is loaded, and a
+// meeting stays checked, with the suggestions it had, until its new ones are
+// written in one transaction.
+//
+// A meeting that cannot be scored here is queued for the worker instead,
+// which reads its transcript again: when its stored vectors are not the ones
+// its row names or come from other versions, and when the control
+// definitions have no vectors yet. So is the rest of the list once a
+// recording starts, because the worker gives way to recordings and this
+// pass does not. handed counts those.
+func (s *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicStaleScorer, versions topicVersions) (rescored, handed int, err error) {
+	for _, m := range stale {
+		if ctx.Err() != nil {
+			return rescored, handed, ctx.Err()
+		}
+		settled := false
+		if s.recordingIdle() {
+			var scored bool
+			settled, scored, err = s.rescoreMeeting(ctx, m.name, versions)
+			if err != nil {
+				s.logf("rescore %s from its stored vectors: %v", m.name, err)
+				settled = false
+			}
+			if scored {
+				rescored++
+			}
+		}
+		if settled {
+			continue
+		}
+		changed, err := s.store.enqueue(ctx, m.name, m.job, topicPriorityRescore, topicEnqueue{})
+		if errors.Is(err, errMeetingRetired) {
+			continue
+		}
+		if err != nil {
+			return rescored, handed, err
+		}
+		if changed {
+			handed++
+		}
+	}
+	return rescored, handed, nil
+}
+
+// rescoreMeeting scores one checked meeting against every topic from its
+// stored vectors and records the scorer that did it. settled is false when
+// the worker must do it instead; scored says whether suggestions were
+// written (a meeting queued, retired or deleted meanwhile is settled without).
+func (s *topicsService) rescoreMeeting(ctx context.Context, name string, versions topicVersions) (settled, scored bool, err error) {
+	set, ok, err := s.vectors.meeting(ctx, name)
+	if err != nil || !ok || set.ModelRevision != versions.ModelRevision || set.RecipeVersion != versions.RecipeVersion || set.ChunkerVersion != versions.ChunkerVersion {
+		return false, false, err
+	}
+	// Read for each meeting, as the worker does: the library can change
+	// during a long pass.
+	inputs, ready, err := s.store.scoringInputs(ctx, versions)
+	if err != nil || !ready {
+		return false, false, err
+	}
+	scores := scoreMeetingTopics(set.passages(), inputs)
+	err = s.store.inTx(ctx, func(tx *sql.Tx) error {
+		settled, scored = false, false
+		var key, state string
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(embed_key,''),state FROM topic_meeting WHERE opus_name=?`, name).Scan(&key, &state)
+		if errors.Is(err, sql.ErrNoRows) {
+			settled = true
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if state != topicStateDone {
+			// Queued or claimed since: the worker scores it.
+			settled = true
+			return nil
+		}
+		if key != set.EmbedKey {
+			return nil
+		}
+		if err := s.store.notRetired(ctx, name); err != nil {
+			settled = errors.Is(err, errMeetingRetired)
+			if settled {
+				return nil
+			}
+			return err
+		}
+		if err := s.store.applyScores(ctx, tx, name, set.PayloadSHA256, scores); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET scorer_key=? WHERE opus_name=?`, inputs.ScorerKey, name); err != nil {
+			return err
+		}
+		settled, scored = true, true
+		return nil
+	})
+	if err != nil {
+		return false, false, err
+	}
+	return settled, scored, nil
 }
 
 // publishedAttempt is the attempt the archive holds for a job, 0 if unknown.
