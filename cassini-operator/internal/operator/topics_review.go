@@ -279,15 +279,16 @@ func (s *annotationService) decideSuggestion(w http.ResponseWriter, r *http.Requ
 		s.answerFailure(w, r, "topics decide meeting="+meetingID, err)
 		return
 	}
+	target := topicDecisionTarget{caller: caller, meetingID: meetingID, opusName: opusName, relPath: relPath, visible: visible, tagID: tagID}
 	var body any
 	var err error
 	switch in.Decision {
 	case topicDecisionConfirm, topicDecisionPassages:
-		body, err = s.confirmSuggestion(ctx, caller, meetingID, opusName, relPath, visible, tagID, in.RequestID, in.Passages)
+		body, err = s.confirmSuggestion(ctx, target, in.RequestID, in.Passages)
 	case topicDecisionUndo:
-		body, err = s.undoSuggestion(ctx, caller, meetingID, opusName, relPath, visible, tagID, in.RequestID)
+		body, err = s.undoSuggestion(ctx, target, in.RequestID)
 	default:
-		body, err = s.recordVerdictChange(ctx, caller, meetingID, opusName, relPath, tagID, in)
+		body, err = s.recordVerdictChange(ctx, target, in)
 	}
 	if err != nil {
 		var refusal *topicError
@@ -301,21 +302,36 @@ func (s *annotationService) decideSuggestion(w http.ResponseWriter, r *http.Requ
 	writeJSON(w, http.StatusOK, body)
 }
 
+// topicDecisionTarget is the (meeting, topic) a decision is about, as the
+// caller reaches it: relPath is the recording in the caller's Files, visible
+// the files the caller can read.
+type topicDecisionTarget struct {
+	caller    string
+	meetingID string
+	opusName  string
+	relPath   string
+	visible   []string
+	tagID     string
+}
+
 // confirmSuggestion marks the meeting with the topic, as the caller, and
 // records the verdict in the same transaction.
-func (s *annotationService) confirmSuggestion(ctx context.Context, caller, meetingID, opusName, relPath string, visible []string, tagID, clientRequest string, passages []topicPassageRange) (any, error) {
+func (s *annotationService) confirmSuggestion(ctx context.Context, target topicDecisionTarget, clientRequest string, passages []topicPassageRange) (any, error) {
 	t := s.rt.topics
-	requestID := topicDerivedID(false, "topic-confirm", opusName, tagID, caller, clientRequest)
+	requestID := topicDerivedID(false, "topic-confirm", target.opusName, target.tagID, target.caller, clientRequest)
 	operationID := topicDerivedID(true, "topic-confirm-op", requestID)
 	if passages != nil {
 		operationID = topicDerivedID(true, "topic-passages-op", requestID, topicRequestHash(passages))
 	}
+	replay := func() (any, bool, error) {
+		return s.replayConfirm(ctx, target.caller, requestID, operationID, target.opusName, target.tagID)
+	}
 	// Replay first: after the first confirm the suggestion is no longer
 	// pending, so the checks below would refuse a retry.
-	if body, ok, err := s.replayConfirm(ctx, caller, requestID, operationID, opusName, tagID); err != nil || ok {
+	if body, ok, err := replay(); err != nil || ok {
 		return body, err
 	}
-	topic, exists, err := topicByID(ctx, t.store.db, tagID)
+	topic, exists, err := topicByID(ctx, t.store.db, target.tagID)
 	if err != nil {
 		return nil, err
 	}
@@ -323,10 +339,10 @@ func (s *annotationService) confirmSuggestion(ctx context.Context, caller, meeti
 		return nil, refuseTopic(http.StatusConflict, "topic-retired")
 	}
 	var state string
-	err = t.store.db.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state)
+	err = t.store.db.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, target.opusName, target.tagID).Scan(&state)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && state != "pending") {
 		// The same confirm may have just committed.
-		if body, ok, err := s.replayConfirm(ctx, caller, requestID, operationID, opusName, tagID); err != nil || ok {
+		if body, ok, err := replay(); err != nil || ok {
 			return body, err
 		}
 		return nil, refuseTopic(http.StatusConflict, "not-pending")
@@ -342,108 +358,21 @@ func (s *annotationService) confirmSuggestion(ctx context.Context, caller, meeti
 		}
 		return nil, err
 	}
-	// Mark the tag the file already knows by this name, so one file never
-	// shows two chips with one label.
-	markID, markLabel, alias := tagID, topic.Label, false
-	if doc, err := store.document(ctx, opusName); err == nil {
-		var projected projectedDocument
-		if len(doc.Annotations) > 0 && json.Unmarshal(doc.Annotations, &projected) == nil {
-			for _, tag := range projected.Tags {
-				if tag.ID == tagID {
-					markID, markLabel, alias = tagID, tag.Label, false
-					break
-				}
-				if foldTagLabel(tag.Label) == foldTagLabel(topic.Label) {
-					markID, markLabel, alias = tag.ID, tag.Label, true
-				}
-			}
-		}
+	var annotations json.RawMessage
+	if doc, err := store.document(ctx, target.opusName); err == nil {
+		annotations = doc.Annotations
 	}
-	var ops []json.RawMessage
-	addMark := func(target any) {
-		op, _ := json.Marshal(map[string]any{"op": "mark", "tag": map[string]string{"id": markID, "label": markLabel}, "target": target})
-		ops = append(ops, op)
-	}
-	if passages == nil {
-		addMark(map[string]string{"kind": "meeting"})
-	} else {
-		for _, p := range passages {
-			addMark(map[string]any{"kind": "time-range", "startMs": p.StartMS, "endMs": p.EndMS})
-		}
-	}
-	// A style needs a palette colour. A topic without one (made without, or
-	// approved from a proposal) makes a plain tag, as any new tag is.
-	var styles []annotateTagStyle
-	if topic.Color != nil {
-		style := annotateTagStyle{Label: markLabel, Color: *topic.Color}
-		if topic.Icon != nil {
-			style.Icon = *topic.Icon
-		}
-		styles = append(styles, style)
-	}
+	mark := chooseMarkTag(annotations, topic)
 	var verdict topicDecidedView
 	request := annotateWriteRequest{
 		Accepted: true, ActorKind: "person", RequestID: requestID, OperationID: operationID,
-		Ops: ops, TagStyles: styles, Namespace: namespace,
-		InTx: func(ctx context.Context, tx *sql.Tx, written annotateResult) error {
-			var state string
-			if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != "pending" {
-				return refuseTopic(http.StatusConflict, "not-pending")
-			}
-			if len(passages) > 0 {
-				// Check the ranges against the current suggestion inside the mark transaction.
-				// A rescore while the panel was open must not tag stale passages.
-				raw, _ := json.Marshal(passages)
-				var matches int
-				if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM json_each(?) p WHERE EXISTS
-                    (SELECT 1 FROM topic_evidence e WHERE e.opus_name=? AND e.tag_id=?
-                     AND e.start_ms=json_extract(p.value,'$.startMs') AND e.end_ms=json_extract(p.value,'$.endMs'))`,
-					string(raw), opusName, tagID).Scan(&matches); err != nil {
-					return err
-				}
-				if matches != len(passages) {
-					return refuseTopic(http.StatusConflict, "evidence-changed")
-				}
-			}
-			// Another write may have added a tag with this name since it was
-			// chosen: never leave two chips with one name.
-			if duplicateTagLabel(written.Annotations, markLabel) {
-				return refuseTopic(http.StatusConflict, "retry")
-			}
-			now := t.store.unix()
-			var rule string
-			var words int
-			var peak, margin sql.NullFloat64
-			var defSHA, scorer string
-			if err := tx.QueryRowContext(ctx, `SELECT rule,support_words,peak,min_margin,definition_sha,scorer_key FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&rule, &words, &peak, &margin, &defSHA, &scorer); err != nil {
-				return err
-			}
-			local := sql.NullString{String: markID, Valid: markID != tagID}
-			res, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,operation_id,local_tag_id,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- VALUES(?,?,'confirmed','review',?,?,?,?,(SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?),?,?,?,?,?,?)
- ON CONFLICT(opus_name,tag_id) DO NOTHING`,
-				opusName, tagID, caller, now, operationID, local, opusName, defSHA, scorer, rule, words, peak, margin)
-			if err != nil {
-				return err
-			}
-			if n, err := res.RowsAffected(); err != nil {
-				return err
-			} else if n == 0 {
-				return refuseTopic(http.StatusConflict, "already-decided")
-			}
-			if alias {
-				if _, err := tx.ExecContext(ctx, `INSERT INTO topic_tag_alias(alias_tag_id,tag_id,created_at) VALUES(?,?,?) ON CONFLICT(alias_tag_id) DO NOTHING`, markID, tagID, now); err != nil {
-					return err
-				}
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='decided',updated_at=? WHERE opus_name=? AND tag_id=?`, now, opusName, tagID); err != nil {
-				return err
-			}
-			verdict = topicDecidedView{TagID: tagID, Label: topic.Label, Verdict: "confirmed", Source: "review", By: caller, At: time.Unix(now, 0).UTC().Format(time.RFC3339)}
-			return nil
+		Ops: confirmOps(mark, passages), TagStyles: confirmTagStyles(mark, topic), Namespace: namespace,
+		InTx: func(ctx context.Context, tx *sql.Tx, written annotateResult) (err error) {
+			verdict, err = t.recordConfirmTx(ctx, tx, target, topic, mark, operationID, passages, written)
+			return err
 		},
 	}
-	result, err := s.commitDocument(ctx, meetingID, opusName, relPath, visible, caller, request)
+	result, err := s.commitDocument(ctx, target.meetingID, target.opusName, target.relPath, target.visible, target.caller, request)
 	if err != nil {
 		var unresolved *ann.Failure
 		if errors.As(err, &unresolved) && unresolved.Code == annotateExitUnresolved {
@@ -452,17 +381,138 @@ func (s *annotationService) confirmSuggestion(ctx context.Context, caller, meeti
 		if errors.Is(err, errAnnotateRequestCollision) {
 			// The library's look changed between two tries: the first
 			// confirm stands.
-			if body, ok, err := s.replayConfirm(ctx, caller, requestID, operationID, opusName, tagID); err != nil || ok {
+			if body, ok, err := replay(); err != nil || ok {
 				return body, err
 			}
 		}
 		return nil, err
 	}
 	if result.Replayed {
-		body, _, err := s.replayConfirm(ctx, caller, requestID, operationID, opusName, tagID)
+		body, _, err := replay()
 		return body, err
 	}
-	return map[string]any{"verdict": verdict, "annotations": topicAnnotationsResponse(meetingID, result)}, nil
+	return map[string]any{"verdict": verdict, "annotations": topicAnnotationsResponse(target.meetingID, result)}, nil
+}
+
+// topicMark is the tag a confirm marks the file with. alias: the file knows
+// the topic under another tag id with the topic's name.
+type topicMark struct {
+	id, label string
+	alias     bool
+}
+
+// chooseMarkTag picks the tag a confirm marks: the topic's own tag as the
+// file names it, else a tag the file already has by the topic's name, so one
+// file never shows two chips with one label, else the topic as the library
+// names it. annotations is the file's projected document, if any.
+func chooseMarkTag(annotations json.RawMessage, topic topicLibraryRow) topicMark {
+	mark := topicMark{id: topic.TagID, label: topic.Label}
+	var projected projectedDocument
+	if len(annotations) == 0 || json.Unmarshal(annotations, &projected) != nil {
+		return mark
+	}
+	for _, tag := range projected.Tags {
+		if tag.ID == topic.TagID {
+			return topicMark{id: topic.TagID, label: tag.Label}
+		}
+		if foldTagLabel(tag.Label) == foldTagLabel(topic.Label) {
+			mark = topicMark{id: tag.ID, label: tag.Label, alias: true}
+		}
+	}
+	return mark
+}
+
+// confirmOps are the marks a confirm writes: the whole meeting, or each
+// chosen passage.
+func confirmOps(mark topicMark, passages []topicPassageRange) []json.RawMessage {
+	var ops []json.RawMessage
+	add := func(target any) {
+		op, _ := json.Marshal(map[string]any{"op": "mark", "tag": map[string]string{"id": mark.id, "label": mark.label}, "target": target})
+		ops = append(ops, op)
+	}
+	if passages == nil {
+		add(map[string]string{"kind": "meeting"})
+		return ops
+	}
+	for _, p := range passages {
+		add(map[string]any{"kind": "time-range", "startMs": p.StartMS, "endMs": p.EndMS})
+	}
+	return ops
+}
+
+// confirmTagStyles is the look a confirm gives a new tag. A style needs a
+// palette colour: a topic without one (made without, or approved from a
+// proposal) makes a plain tag, as any new tag is.
+func confirmTagStyles(mark topicMark, topic topicLibraryRow) []annotateTagStyle {
+	if topic.Color == nil {
+		return nil
+	}
+	style := annotateTagStyle{Label: mark.label, Color: *topic.Color}
+	if topic.Icon != nil {
+		style.Icon = *topic.Icon
+	}
+	return []annotateTagStyle{style}
+}
+
+// recordConfirmTx records a confirm's verdict inside the transaction that
+// writes its marks (written is the document as written), and refuses it when
+// the suggestion is no longer the one the caller confirmed.
+func (t *topicsService) recordConfirmTx(ctx context.Context, tx *sql.Tx, target topicDecisionTarget, topic topicLibraryRow, mark topicMark, operationID string, passages []topicPassageRange, written annotateResult) (topicDecidedView, error) {
+	opusName, tagID := target.opusName, target.tagID
+	var state string
+	if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != "pending" {
+		return topicDecidedView{}, refuseTopic(http.StatusConflict, "not-pending")
+	}
+	if len(passages) > 0 {
+		// Check the ranges against the current suggestion inside the mark transaction.
+		// A rescore while the panel was open must not tag stale passages.
+		raw, _ := json.Marshal(passages)
+		var matches int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM json_each(?) p WHERE EXISTS
+                    (SELECT 1 FROM topic_evidence e WHERE e.opus_name=? AND e.tag_id=?
+                     AND e.start_ms=json_extract(p.value,'$.startMs') AND e.end_ms=json_extract(p.value,'$.endMs'))`,
+			string(raw), opusName, tagID).Scan(&matches); err != nil {
+			return topicDecidedView{}, err
+		}
+		if matches != len(passages) {
+			return topicDecidedView{}, refuseTopic(http.StatusConflict, "evidence-changed")
+		}
+	}
+	// Another write may have added a tag with this name since it was
+	// chosen: never leave two chips with one name.
+	if duplicateTagLabel(written.Annotations, mark.label) {
+		return topicDecidedView{}, refuseTopic(http.StatusConflict, "retry")
+	}
+	now := t.store.unix()
+	var rule string
+	var words int
+	var peak, margin sql.NullFloat64
+	var defSHA, scorer string
+	if err := tx.QueryRowContext(ctx, `SELECT rule,support_words,peak,min_margin,definition_sha,scorer_key FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&rule, &words, &peak, &margin, &defSHA, &scorer); err != nil {
+		return topicDecidedView{}, err
+	}
+	local := sql.NullString{String: mark.id, Valid: mark.id != tagID}
+	res, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,operation_id,local_tag_id,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
+ VALUES(?,?,'confirmed','review',?,?,?,?,(SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?),?,?,?,?,?,?)
+ ON CONFLICT(opus_name,tag_id) DO NOTHING`,
+		opusName, tagID, target.caller, now, operationID, local, opusName, defSHA, scorer, rule, words, peak, margin)
+	if err != nil {
+		return topicDecidedView{}, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return topicDecidedView{}, err
+	} else if n == 0 {
+		return topicDecidedView{}, refuseTopic(http.StatusConflict, "already-decided")
+	}
+	if mark.alias {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_tag_alias(alias_tag_id,tag_id,created_at) VALUES(?,?,?) ON CONFLICT(alias_tag_id) DO NOTHING`, mark.id, tagID, now); err != nil {
+			return topicDecidedView{}, err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='decided',updated_at=? WHERE opus_name=? AND tag_id=?`, now, opusName, tagID); err != nil {
+		return topicDecidedView{}, err
+	}
+	return topicDecidedView{TagID: tagID, Label: topic.Label, Verdict: "confirmed", Source: "review", By: target.caller, At: time.Unix(now, 0).UTC().Format(time.RFC3339)}, nil
 }
 
 // duplicateTagLabel says whether a document has two tags with label.
@@ -527,8 +577,9 @@ func topicAnnotationsResponse(meetingID string, result annotateResult) annotatio
 // file and the suggestion is pending again at once, in one transaction,
 // unless it is out of date (reviveSuggestion). A rejection is undone like a
 // reopen.
-func (s *annotationService) undoSuggestion(ctx context.Context, caller, meetingID, opusName, relPath string, visible []string, tagID, clientRequest string) (any, error) {
+func (s *annotationService) undoSuggestion(ctx context.Context, target topicDecisionTarget, clientRequest string) (any, error) {
 	t := s.rt.topics
+	caller, meetingID, opusName, tagID := target.caller, target.meetingID, target.opusName, target.tagID
 	requestID := topicDerivedID(false, "topic-undo", opusName, tagID, caller, clientRequest)
 	// Replays first: a successful undo removed the verdict this looks up.
 	var response []byte
@@ -547,7 +598,7 @@ func (s *annotationService) undoSuggestion(ctx context.Context, caller, meetingI
 	if _, used, err := lookupTopicReceipt(ctx, t.store.db, caller, clientRequest); err != nil {
 		return nil, err
 	} else if used {
-		return s.recordVerdictChange(ctx, caller, meetingID, opusName, relPath, tagID, topicDecisionRequest{RequestID: clientRequest, Decision: topicDecisionReopen})
+		return s.recordVerdictChange(ctx, target, topicDecisionRequest{RequestID: clientRequest, Decision: topicDecisionReopen})
 	}
 	var verdict, source string
 	var operation sql.NullString
@@ -559,7 +610,7 @@ func (s *annotationService) undoSuggestion(ctx context.Context, caller, meetingI
 		return nil, err
 	}
 	if verdict == "rejected" {
-		return s.recordVerdictChange(ctx, caller, meetingID, opusName, relPath, tagID, topicDecisionRequest{RequestID: clientRequest, Decision: topicDecisionReopen})
+		return s.recordVerdictChange(ctx, target, topicDecisionRequest{RequestID: clientRequest, Decision: topicDecisionReopen})
 	}
 	if source != "review" || !operation.Valid {
 		return nil, refuseTopic(http.StatusConflict, "not-undoable")
@@ -593,7 +644,7 @@ func (s *annotationService) undoSuggestion(ctx context.Context, caller, meetingI
 			return settleCarriedSuggestions(ctx, tx, opusName, t.store.unix())
 		},
 	}
-	result, err := s.commitDocument(ctx, meetingID, opusName, relPath, visible, caller, request)
+	result, err := s.commitDocument(ctx, meetingID, opusName, target.relPath, target.visible, caller, request)
 	if err != nil {
 		return nil, err
 	}
@@ -652,8 +703,9 @@ func pruneTopicReceipts(ctx context.Context, tx *sql.Tx) error {
 
 // recordVerdictChange rejects or reopens: no file changes, so idempotency is
 // a topic_receipt naming the meeting (retirement deletes it).
-func (s *annotationService) recordVerdictChange(ctx context.Context, caller, meetingID, opusName, relPath, tagID string, in topicDecisionRequest) (any, error) {
+func (s *annotationService) recordVerdictChange(ctx context.Context, target topicDecisionTarget, in topicDecisionRequest) (any, error) {
 	t := s.rt.topics
+	caller, opusName, tagID := target.caller, target.opusName, target.tagID
 	// Re-check the share as the caller, right now. No file changes, so the
 	// annotations need not be imported yet.
 	if err := s.exapp.meetingNotRetired(ctx, opusName); err != nil {
@@ -1373,10 +1425,11 @@ func (s *annotationService) batchDecideOne(ctx context.Context, caller string, e
 		return annotateUnavailable(err)
 	}
 	perMeeting := topicDerivedID(false, "topic-batch", in.RequestID, entry.opusName)
+	target := topicDecisionTarget{caller: caller, meetingID: entry.id, opusName: entry.opusName, relPath: relPath, visible: visible, tagID: in.TagID}
 	if in.Decision == topicDecisionConfirm {
-		_, err = s.confirmSuggestion(ctx, caller, entry.id, entry.opusName, relPath, visible, in.TagID, perMeeting, nil)
+		_, err = s.confirmSuggestion(ctx, target, perMeeting, nil)
 		return err
 	}
-	_, err = s.recordVerdictChange(ctx, caller, entry.id, entry.opusName, relPath, in.TagID, topicDecisionRequest{RequestID: perMeeting, Decision: topicDecisionReject})
+	_, err = s.recordVerdictChange(ctx, target, topicDecisionRequest{RequestID: perMeeting, Decision: topicDecisionReject})
 	return err
 }
