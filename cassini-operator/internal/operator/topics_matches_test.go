@@ -106,3 +106,43 @@ func TestDraftPreviewPagesCoverEveryRankedMatch(t *testing.T) {
 		t.Fatalf("last page: %+v", last)
 	}
 }
+
+// The editor words its advice by whether the cue rules or the definition
+// decided the preview.
+func TestDraftPreviewSaysWhenStarterRulesApplied(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	v, err := s.currentVersions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range topicControls {
+		if err := s.store.putTextVector(ctx, topicTextControl, topicTextSHA(c.Definition), v, uvec(0, 0, 1, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seedRoomMeeting(t, s, "shown.opus", "room", 1, 1, v, uvec(0, 0, 0, 1), "sample")
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='k' WHERE opus_name='shown.opus'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.installStarters(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var tagID, definition string
+	if err := s.store.db.QueryRow(`SELECT tag_id,definition FROM topic_library WHERE origin='starter:decisions'`).Scan(&tagID, &definition); err != nil {
+		t.Fatal(err)
+	}
+	scope := tagScope{visible: []string{"shown.opus"}, entries: []catalogHydration{{id: "shown", opusName: "shown.opus"}}}
+	for text, want := range map[string]bool{definition: true, "Our own idea of a decision.": false} {
+		out, err := s.matchDraft(ctx, scope, text, tagID, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Starter != want {
+			t.Fatalf("%q: starter rules %v, want %v", text, out.Starter, want)
+		}
+	}
+	if out, err := s.matchDraft(ctx, scope, definition, "", 0); err != nil || out.Starter {
+		t.Fatalf("a new topic with a starter's words follows the cue rules: %v %v", out.Starter, err)
+	}
+}

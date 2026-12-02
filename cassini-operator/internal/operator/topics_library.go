@@ -67,6 +67,16 @@ type topicView struct {
 	Preparing  bool       `json:"preparing"`
 	Broad      bool       `json:"broad"`
 	Usage      topicUsage `json:"usage"`
+	// Starter is set while the topic is one Cassini installed and still on
+	// Cassini's wording: it is found by spoken cues, not by the scorer for
+	// described topics.
+	Starter *topicStarterView `json:"starter,omitempty"`
+}
+
+// topicStarterView tells the editor how a starter is found.
+type topicStarterView struct {
+	// Position is where in the meeting it looks: opening | closing | anywhere.
+	Position string `json:"position"`
 }
 
 type topicUsage struct {
@@ -225,8 +235,7 @@ func (t *topicsService) libraryViews(ctx context.Context, visible []string) ([]t
 	versions, _ := t.currentVersions(ctx)
 	out := make([]topicView, 0, len(rows))
 	for _, row := range rows {
-		v := topicView{TagID: row.TagID, Label: row.Label, Definition: row.Definition, Color: row.Color, Icon: row.Icon,
-			Status: row.Status, MergedInto: row.MergedInto, Revision: row.Revision, UpdatedAt: time.Unix(row.UpdatedAt, 0).UTC().Format(time.RFC3339)}
+		v := topicViewOf(row)
 		carriers, err := t.store.tagCarriers(ctx, row.TagID, names)
 		if err != nil {
 			return nil, err
@@ -245,7 +254,9 @@ func (t *topicsService) libraryViews(ctx context.Context, visible []string) ([]t
 				return nil, err
 			}
 			v.Preparing = !ready
-			v.Broad = checked > 0 && float64(v.Usage.Pending+confirmed) > topicBroadShare*float64(checked)
+			// "Very common" asks whether a definition is too general. A starter
+			// such as Wrapping up belongs on most meetings.
+			v.Broad = v.Starter == nil && checked > 0 && float64(v.Usage.Pending+confirmed) > topicBroadShare*float64(checked)
 		}
 		out = append(out, v)
 	}
@@ -571,7 +582,8 @@ func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int6
 
 func topicViewOf(row topicLibraryRow) topicView {
 	return topicView{TagID: row.TagID, Label: row.Label, Definition: row.Definition, Color: row.Color, Icon: row.Icon, Status: row.Status,
-		MergedInto: row.MergedInto, Revision: row.Revision, UpdatedAt: time.Unix(row.UpdatedAt, 0).UTC().Format(time.RFC3339)}
+		MergedInto: row.MergedInto, Revision: row.Revision, UpdatedAt: time.Unix(row.UpdatedAt, 0).UTC().Format(time.RFC3339),
+		Starter: starterViewOf(row)}
 }
 
 func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, caller, tagID string) {
@@ -821,6 +833,9 @@ type topicRevisionView struct {
 	At         string  `json:"at"`
 	Redacted   bool    `json:"redacted"`
 	CanRedact  bool    `json:"canRedact"`
+	// ByCassini marks a revision the starter library made: installing the
+	// topic, or moving an unedited starter to a newer wording.
+	ByCassini bool `json:"byCassini,omitempty"`
 }
 
 type topicEventRow struct {
@@ -878,7 +893,7 @@ func (s *annotationService) serveTopicHistory(w http.ResponseWriter, r *http.Req
 	adminKnown := false
 	out := []topicRevisionView{}
 	for _, e := range events {
-		v := topicRevisionView{Revision: e.revision, Kind: e.change.Kind, At: time.Unix(e.at, 0).UTC().Format(time.RFC3339), Redacted: e.redacted}
+		v := topicRevisionView{Revision: e.revision, Kind: e.change.Kind, At: time.Unix(e.at, 0).UTC().Format(time.RFC3339), Redacted: e.redacted, ByCassini: e.actor == starterAuthor}
 		if !e.redacted {
 			label, definition := e.change.Label, e.change.Definition
 			v.Label, v.Definition = &label, &definition

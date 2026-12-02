@@ -4,7 +4,7 @@
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { buildViewerHash } from "../../viewer/hashRouting";
-  import { DEFINITION_LIMIT, type TopicMatchPreview } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, STARTER_MISSED_NOTE, type TopicMatchPreview } from "../../viewer/topics";
 
   export let provider: Pick<DataProvider, "previewTopicMatches">;
   export let definition: string;
@@ -83,7 +83,10 @@
           <div class="grid gap-1">
             <h4 class="font-semibold">{group.title}</h4>
             {#if i === 1}
-              <p class="text-base-content/70">Of the passages Cassini would skip, these are the most similar to your definition. If one belongs under this tag, try adjusting the definition.</p>
+              <p class="text-base-content/70">
+                {#if result.starter}{STARTER_MISSED_NOTE}
+                {:else}Of the passages Cassini would skip, these are the most similar to your definition. If one belongs under this tag, try adjusting the definition.{/if}
+              </p>
             {/if}
             {#if i === 0 && result.page > 0}
               <nav class="flex flex-wrap items-center gap-2" aria-label="Matching passage pages">

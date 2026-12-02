@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import TagManager from "../tags/TagManager.svelte";
 import { AnnotationError, type TagJob, type VocabularyTag } from "../../viewer/annotations";
-import { TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicSave } from "../../viewer/topics";
+import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicSave } from "../../viewer/topics";
 import "../../app.css";
 
 const tag = (tagId: string, label: string): VocabularyTag => ({ tagId, namespace: "ns", label, meetings: 3, marks: 3, color: "", icon: "" });
@@ -144,6 +144,31 @@ describe("the Topics tab", () => {
     await expect.element(page.getByText("Money words pasted from a meeting.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Remove from history" }).click();
     await vi.waitFor(() => expect(p.redactTopicRevision).toHaveBeenCalledWith("tag_budget", 1));
+  });
+
+  it("marks a built-in topic, says how it is found and warns before its definition changes", async () => {
+    const wording = "Closing the meeting: asking for anything else, thanking everyone, saying goodbye and when people will talk next.";
+    library = { enabled: true, ready: true, library: [topic({}), topic({ tagId: "tag_wrap", label: "Wrapping up", definition: wording, revision: 2, starter: { position: "closing" } })] };
+    const p = provider();
+    p.loadTopicHistory = vi.fn(async () => [
+      { revision: 1, kind: "create", label: "Wrapping up", definition: "An earlier wording.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: false, byCassini: true },
+      { revision: 2, kind: "definition", label: "Wrapping up", definition: wording, at: "2026-12-02T10:00:00Z", redacted: false, canRedact: false, byCassini: true },
+    ]);
+    open(p);
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await expect.element(page.getByText("Built-in", { exact: true })).toBeVisible();
+    expect(page.getByText("Built-in", { exact: true }).elements()).toHaveLength(1);
+    await page.getByRole("button", { name: "History of Wrapping up" }).click();
+    const history = page.getByRole("region", { name: "History of Wrapping up" });
+    await expect.element(history.getByText(/Revision 2 · .* · reworded by Cassini/)).toBeVisible();
+    await expect.element(history.getByText(/Revision 1 · .* · added by Cassini/)).toBeVisible();
+    await page.getByRole("button", { name: "Edit Wrapping up" }).click();
+    await expect.element(page.getByText(/Built-in topic\. Cassini looks for typical English phrases near the end of the meeting/)).toBeVisible();
+    expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull();
+    await page.getByLabelText("Definition").fill("How we end our calls.");
+    await expect.element(page.getByText(STARTER_EDIT_WARNING)).toBeVisible();
+    await page.getByLabelText("Definition").fill(wording);
+    await vi.waitFor(() => expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull());
   });
 
   it("retires the topic of a deleted tag when asked", async () => {

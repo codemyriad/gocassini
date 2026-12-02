@@ -118,10 +118,15 @@ left out.
 An existing topic with the same name takes precedence. You can retire a starter
 or edit its definition. An edited definition uses the regular topic scorer.
 Restarting or switching the preview back on preserves those choices.
+In **Manage tags → Topics** a starter still on Cassini's wording carries a
+**Built-in** badge, and its editor says where in the meeting it looks. Changing
+the definition shows a warning before you save: the topic then loses its cues
+and is matched like a topic you described. The topic's **History** can bring
+the built-in wording back.
+
 A starter nobody edited follows Cassini's wording: when an update rewords it,
-the topic history shows the change as an edit by "Cassini starter library".
-New cues apply after each meeting is read again, which the update starts by
-itself.
+the history shows that revision as "reworded by Cassini". New cues apply after
+each meeting is read again, which the update starts by itself.
 
 ## Describing topics
 

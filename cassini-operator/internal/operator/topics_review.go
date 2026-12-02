@@ -908,6 +908,8 @@ type topicQueueItem struct {
 	Room         string `json:"room,omitempty"`
 	Rule         string `json:"rule"`
 	SupportWords int    `json:"supportWords"`
+	// Passages is how many passages the suggestion rests on.
+	Passages     int    `json:"passages"`
 	Quote        string `json:"quote,omitempty"`
 	QuoteStartMS *int64 `json:"quoteStartMs,omitempty"`
 }
@@ -1005,7 +1007,8 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 	if after != nil {
 		c = *after
 	}
-	rows, err := t.store.db.QueryContext(ctx, `SELECT s.tag_id,l.label,l.color,l.icon,s.opus_name,s.rule,s.support_words,l.label_folded,
+	rows, err := t.store.db.QueryContext(ctx, `SELECT s.tag_id,l.label,l.color,l.icon,s.opus_name,s.rule,s.support_words,
+ (SELECT COUNT(*) FROM topic_evidence e WHERE e.opus_name=s.opus_name AND e.tag_id=s.tag_id),l.label_folded,
  (SELECT COUNT(*) FROM topic_suggestion s2 WHERE s2.tag_id=s.tag_id AND s2.state='pending' AND s2.opus_name IN (SELECT value FROM json_each(?1))
    AND NOT EXISTS(SELECT 1 FROM topic_verdict v2 WHERE v2.opus_name=s2.opus_name AND v2.tag_id=s2.tag_id))
  `+pending+` AND (?2='' OR s.tag_id=?2) AND (?5=0 OR (l.label_folded,s.tag_id,s.opus_name)>(?6,?7,?8))
@@ -1025,7 +1028,7 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 	var page []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.group.TagID, &r.group.Label, &r.group.Color, &r.group.Icon, &r.name, &r.item.Rule, &r.item.SupportWords, &r.fold, &r.group.Total); err != nil {
+		if err := rows.Scan(&r.group.TagID, &r.group.Label, &r.group.Color, &r.group.Icon, &r.name, &r.item.Rule, &r.item.SupportWords, &r.item.Passages, &r.fold, &r.group.Total); err != nil {
 			rows.Close()
 			return out, err
 		}

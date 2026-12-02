@@ -7,7 +7,7 @@
   import { AnnotationError, type VocabularyTag } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
-  import { TOPICS_PREVIEW_NOTE, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { starterNote, TOPICS_PREVIEW_NOTE, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
   import TopicEditor from "./TopicEditor.svelte";
@@ -163,12 +163,15 @@
           <div class="flex flex-wrap items-center gap-2">
             <TagChip label={topic.label} color={colorFor({ tagId: topic.tagId, color: topic.color ?? "" })} icon={topic.icon ?? ""} />
             <span class="text-xs tabular-nums text-base-content/65">{usageLine(topic)}</span>
+            {#if topic.starter}<span class="badge badge-ghost badge-sm" title={starterNote(topic)}>Built-in</span>{/if}
             {#if topic.preparing}<span class="badge badge-ghost badge-sm">Preparing</span>{/if}
             {#if topic.broad}<span class="badge badge-warning badge-soft badge-sm" title="Suggested or confirmed on most of the meetings you can read: the definition may be too general.">Very common</span>{/if}
-            <span class="flex-1"></span>
-            <button type="button" class="btn btn-ghost btn-xs" aria-label={`Edit ${topic.label}`} on:click={() => (editing = { topic, fromTag: null, rooms: null, error: null })}>Edit</button>
-            <button type="button" class="btn btn-ghost btn-xs" aria-label={`History of ${topic.label}`} aria-expanded={history?.topic.tagId === topic.tagId} on:click={() => openHistory(topic)}>History</button>
-            <button type="button" class="btn btn-ghost btn-xs" aria-label={`Retire ${topic.label}`} disabled={busy} on:click={() => setStatus(topic, "retired")}>Retire</button>
+            <!-- One group: on a narrow panel the three buttons move to the next line together. -->
+            <span class="ml-auto flex gap-2">
+              <button type="button" class="btn btn-ghost btn-xs" aria-label={`Edit ${topic.label}`} on:click={() => (editing = { topic, fromTag: null, rooms: null, error: null })}>Edit</button>
+              <button type="button" class="btn btn-ghost btn-xs" aria-label={`History of ${topic.label}`} aria-expanded={history?.topic.tagId === topic.tagId} on:click={() => openHistory(topic)}>History</button>
+              <button type="button" class="btn btn-ghost btn-xs" aria-label={`Retire ${topic.label}`} disabled={busy} on:click={() => setStatus(topic, "retired")}>Retire</button>
+            </span>
           </div>
           <p class="line-clamp-3 text-[13px] text-base-content/80">{topic.definition}</p>
         {/if}
@@ -179,7 +182,7 @@
             <ol class="grid gap-1.5">
               {#each [...shown.revisions].reverse() as revision (revision.revision)}
                 <li class="grid gap-0.5">
-                  <span class="text-base-content/60">Revision {revision.revision} · {when(revision.at)}</span>
+                  <span class="text-base-content/60">Revision {revision.revision} · {when(revision.at)}{revision.byCassini ? (revision.kind === "create" ? " · added by Cassini" : " · reworded by Cassini") : ""}</span>
                   {#if revision.redacted}
                     <span class="italic text-base-content/60">Removed from the history.</span>
                   {:else}

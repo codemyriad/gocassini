@@ -2,6 +2,8 @@ package operator
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 	"testing"
 
 	"cassini-annotations/startertopics"
@@ -154,5 +156,79 @@ func TestStarterMayAskForMoreSimilarityThanTheDefault(t *testing.T) {
 	}
 	if !starterMatch(plain, p, 10000, 0.61, 0.2) || starterMatch(plain, p, 10000, 0.60, 0.2) {
 		t.Fatal("the default threshold moved")
+	}
+}
+
+// The editor, the history and the review queue say how a starter is found.
+// They can only do that from what the routes serve.
+func TestStarterFactsReachTheReviewer(t *testing.T) {
+	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s.isAdminFn = func(context.Context, string) bool { return false }
+	ctx := context.Background()
+	if err := topics.store.installStarters(ctx); err != nil {
+		t.Fatal(err)
+	}
+	id := func(key string) string {
+		var tagID string
+		if err := topics.store.db.QueryRow(`SELECT tag_id FROM topic_library WHERE origin=?`, starterOrigin+key).Scan(&tagID); err != nil {
+			t.Fatal(err)
+		}
+		return tagID
+	}
+	// Both topics are pending on the caller's one checked meeting.
+	seedSuggestion(t, topics, id("wrap-up"), "Wrapping up", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_budget", "Budget", "MEETING1.opus")
+	if _, err := topics.store.db.Exec(`UPDATE topic_suggestion SET rule=? WHERE tag_id=?`, topicReasonStarter, id("wrap-up")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := topics.store.db.Exec(`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES('MEETING1.opus',?,1,50000,60000,9,1)`, id("wrap-up")); err != nil {
+		t.Fatal(err)
+	}
+	edited := decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+id("decisions"), "alice", `{"requestId":"r1","expectRevision":1,"definition":"Our own idea of a decision."}`))
+	if edited.Starter != nil {
+		t.Fatalf("an edited starter is still served as one: %+v", edited)
+	}
+
+	var library struct {
+		Library []topicView `json:"library"`
+	}
+	if rec := topicCall(h, http.MethodGet, "", "alice", ""); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &library) != nil {
+		t.Fatalf("library: %d %s", rec.Code, rec.Body)
+	}
+	position := map[string]string{}
+	broad := map[string]bool{}
+	for _, v := range library.Library {
+		broad[v.Label] = v.Broad
+		if v.Starter != nil {
+			position[v.Label] = v.Starter.Position
+		}
+	}
+	if len(position) != len(startertopics.Catalog)-1 || position["Agenda"] != "opening" || position["Wrapping up"] != "closing" || position["Scheduling"] != "anywhere" || position["Decisions"] != "" {
+		t.Fatalf("starter positions %v", position)
+	}
+	if !broad["Budget"] || broad["Wrapping up"] {
+		t.Fatalf("very common: %v; a described topic on every meeting is, a starter is not", broad)
+	}
+
+	var history struct {
+		Revisions []topicRevisionView `json:"revisions"`
+	}
+	if rec := topicCall(h, http.MethodGet, "/library/"+id("decisions")+"/history", "alice", ""); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &history) != nil {
+		t.Fatalf("history: %d %s", rec.Code, rec.Body)
+	}
+	if len(history.Revisions) != 2 || !history.Revisions[0].ByCassini || history.Revisions[1].ByCassini {
+		t.Fatalf("who made each revision: %+v", history.Revisions)
+	}
+
+	var queue topicQueue
+	if rec := reviewCall(h, http.MethodGet, "review", "alice", ""); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &queue) != nil {
+		t.Fatalf("queue: %d %s", rec.Code, rec.Body)
+	}
+	passages := map[string]int{}
+	for _, g := range queue.Groups {
+		passages[g.Label+" "+g.Items[0].Rule] = g.Items[0].Passages
+	}
+	if passages["Wrapping up starter-passage"] != 2 || passages["Budget supporting-words"] != 1 {
+		t.Fatalf("passages behind each suggestion: %v", passages)
 	}
 }

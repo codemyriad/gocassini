@@ -154,6 +154,23 @@ func currentStarter(origin, definitionSHA string) *startertopics.Starter {
 	return nil
 }
 
+// starterViewOf is what the library tells the editor about a topic that still
+// follows the cue rules, or nil.
+func starterViewOf(row topicLibraryRow) *topicStarterView {
+	starter := currentStarter(row.Origin, row.DefinitionSHA)
+	if starter == nil {
+		return nil
+	}
+	switch starter.Position {
+	case startertopics.Opening:
+		return &topicStarterView{Position: "opening"}
+	case startertopics.Closing:
+		return &topicStarterView{Position: "closing"}
+	default:
+		return &topicStarterView{Position: "anywhere"}
+	}
+}
+
 // An explicit cue narrows these broad concepts. One grounded passage is
 // useful for navigation, even when it only takes a few words to end a call.
 func starterMatch(starter *startertopics.Starter, p topicPassage, end int64, score, margin float64) bool {

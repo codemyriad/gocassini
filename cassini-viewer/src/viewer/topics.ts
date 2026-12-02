@@ -26,6 +26,9 @@ export interface Topic {
   // Pending or confirmed on most of the caller's checked meetings.
   broad: boolean;
   usage: TopicUsage;
+  // Set while the topic is one Cassini installed and still on Cassini's
+  // wording: it is found by typical phrases in a part of the meeting.
+  starter?: { position: "opening" | "closing" | "anywhere" };
 }
 
 export interface TopicLibrary {
@@ -56,6 +59,8 @@ export interface TopicRevision {
   at: string;
   redacted: boolean;
   canRedact: boolean;
+  // Cassini made this revision: it installed the topic or reworded it.
+  byCassini?: boolean;
 }
 
 // The rooms of the caller's meetings carrying a tag: describing a tag seen in
@@ -82,6 +87,8 @@ export interface TopicMatchPreview {
   matched: number;
   matches: TopicPreviewPassage[];
   closest: TopicPreviewPassage[];
+  // The text is a built-in topic's own wording, matched by its phrases.
+  starter?: boolean;
 }
 
 export const DEFINITION_LIMIT = 1000;
@@ -90,6 +97,17 @@ export const DEFINITION_LIMIT = 1000;
 export const TOPICS_PREVIEW_NOTE = "Topic suggestions are a preview. They can be wrong or miss topics, and have been tested on English meetings only.";
 
 export const TOPIC_NOTICE = "People who can tag meetings can see this topic’s name and definition.";
+
+const STARTER_PLACES = { opening: "near the start of the meeting", closing: "near the end of the meeting", anywhere: "anywhere in the meeting" };
+
+// starterNote says how a built-in topic is found, or "" for a described topic.
+export function starterNote(topic: Pick<Topic, "starter"> | null | undefined): string {
+  if (!topic?.starter) return "";
+  return `Built-in topic. Cassini looks for typical English phrases ${STARTER_PLACES[topic.starter.position] ?? STARTER_PLACES.anywhere}, and one matching passage is enough.`;
+}
+
+export const STARTER_EDIT_WARNING = "With your own definition this becomes an ordinary topic: Cassini stops looking for those phrases and suggests it only for longer discussions that match your text. Its history can bring the built-in wording back.";
+export const STARTER_MISSED_NOTE = "These passages are close to the definition, but contain none of the phrases this built-in topic looks for, or are in another part of the meeting. Changing the definition will not add them.";
 
 // newRequestId names one write, so a retry replays its first answer.
 export function newRequestId(): string {
@@ -242,8 +260,17 @@ export interface TopicQueueItem {
   room?: string;
   rule: "supporting-words" | "short-strong" | "starter-passage";
   supportWords: number;
+  // How many passages the suggestion rests on.
+  passages?: number;
   quote?: string;
   quoteStartMs?: number;
+}
+
+// queueWhy says, on a review row, what a suggestion rests on.
+export function queueWhy(item: Pick<TopicQueueItem, "rule" | "supportWords" | "passages">): string {
+  if (item.rule === "short-strong") return "one short, focused discussion";
+  if (item.rule === "starter-passage") return (item.passages ?? 1) > 1 ? `${item.passages} matching passages` : "one matching passage";
+  return `${item.supportWords} words on it`;
 }
 
 export interface TopicQueueGroup {

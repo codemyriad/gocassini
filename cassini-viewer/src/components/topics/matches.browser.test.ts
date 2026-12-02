@@ -1,7 +1,7 @@
 import { mount, unmount } from "svelte";
 import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import type { TopicMatchPreview } from "../../viewer/topics";
+import { STARTER_MISSED_NOTE, type TopicMatchPreview } from "../../viewer/topics";
 import TopicEditor from "./TopicEditor.svelte";
 
 it("previews the latest definition, ignores late replies and keeps the unsaved draft", async () => {
@@ -65,6 +65,30 @@ it("browses every match and resets to the sample when the definition changes", a
     await expect.element(browse).toBeVisible();
     expect(page.getByRole("combobox", { name: "Match page" }).query()).toBeNull();
     expect(previewTopicMatches.mock.calls.at(-1)?.[0]).toBe("A different description");
+  } finally {
+    await unmount(app);
+    host.remove();
+  }
+});
+
+it("explains missed passages of a built-in topic by its phrases, not its definition", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const closest = [{ meetingId: "m1", title: "Weekly sync", date: "Monday", startMs: 5000, endMs: 9000, quote: "So that is where we are." }];
+  const previewTopicMatches = vi.fn(async (text: string): Promise<TopicMatchPreview> => ({
+    page: 0, pageSize: 20, checked: 1, available: 1, matched: 0, matches: [], closest, starter: text === "Saying goodbye.",
+  }));
+  const topic = {
+    tagId: "tag_wrap", label: "Wrapping up", definition: "Saying goodbye.", color: null, icon: null, status: "active" as const, revision: 1,
+    updatedAt: "2026-12-02T10:00:00Z", preparing: false, broad: false, usage: { meetings: 0, pending: 0 }, starter: { position: "closing" as const },
+  };
+  const app = mount(TopicEditor, { target: host, props: { provider: { previewTopicMatches }, topic } });
+  try {
+    await expect.element(page.getByText(STARTER_MISSED_NOTE)).toBeVisible();
+    expect(previewTopicMatches.mock.calls[0][1]).toBe("tag_wrap");
+    await page.getByRole("textbox", { name: "Definition" }).fill("How we end our calls.");
+    await expect.element(page.getByText(/try adjusting the definition/)).toBeVisible();
+    expect(page.getByText(STARTER_MISSED_NOTE).query()).toBeNull();
   } finally {
     await unmount(app);
     host.remove();

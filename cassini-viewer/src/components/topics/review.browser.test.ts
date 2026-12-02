@@ -63,6 +63,17 @@ describe("Needs review", () => {
     await expect.element(page.getByText("the playback stutters every few seconds")).toBeVisible();
   });
 
+  it("says what each kind of suggestion rests on", async () => {
+    queue.groups[1].items = [
+      { ...item("m1", "Weekly sync"), rule: "starter-passage", supportWords: 14, passages: 3 },
+      { ...item("m2", "Planning"), rule: "starter-passage", supportWords: 6, passages: 1 },
+    ];
+    show();
+    await expect.element(page.getByText("14 Oct · Team · 90 words on it")).toBeVisible();
+    await expect.element(page.getByText("14 Oct · Team · 3 matching passages")).toBeVisible();
+    await expect.element(page.getByText("14 Oct · Team · one matching passage")).toBeVisible();
+  });
+
   it("confirms several meetings at once", async () => {
     const { events } = show();
     const group = page.getByRole("region", { name: "Suggested: Release planning" });

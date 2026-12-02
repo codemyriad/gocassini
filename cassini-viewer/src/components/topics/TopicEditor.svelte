@@ -5,7 +5,7 @@
   import { createEventDispatcher, onMount } from "svelte";
 
   import { colorFor, styleName, type TagColorId } from "../../viewer/tagPalette";
-  import { DEFINITION_LIMIT, roomWarning, TOPIC_NOTICE, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, roomWarning, STARTER_EDIT_WARNING, starterNote, TOPIC_NOTICE, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import type { DataProvider } from "../../viewer/dataProvider";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import ColorSwatchPicker from "../tags/ColorSwatchPicker.svelte";
@@ -58,6 +58,9 @@
     }
   }
   $: adopting = !!fromTag || !!matched;
+  // A built-in topic keeps its phrase rules only on Cassini's own wording.
+  $: builtIn = starterNote(topic);
+  $: leavingBuiltIn = !!builtIn && definition.trim() !== topic?.definition;
   $: warning = roomWarning(fromTag ? rooms : matchedRooms, !!fromTag, adopting);
 
   function save(separate = false) {
@@ -108,6 +111,7 @@
       <span class="size-3.5 rounded-full bg-(--tag)" aria-hidden="true"></span>
     </button>
   </div>
+  {#if builtIn}<p class="text-xs text-base-content/70" role="note">{builtIn}</p>{/if}
   <label class="grid gap-1 text-xs">
     <span class="font-medium text-base-content/80">What is this topic about?</span>
     <span class="text-base-content/70">Describe one subject in the language people use in your meetings.</span>
@@ -116,6 +120,7 @@
       on:input={() => (error = null)}></textarea>
     <span class="justify-self-end tabular-nums" class:text-error={remaining < 0} aria-live="polite">{remaining} characters left</span>
   </label>
+  {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{STARTER_EDIT_WARNING}</p>{/if}
   <TopicMatchExamples {provider} {definition} tagId={topic?.tagId} />
   <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
   {#if warning}<p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{warning}</p>{/if}

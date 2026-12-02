@@ -7,7 +7,7 @@
 
   import type { DataProvider } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
-  import { COVERAGE_LIMITS, MAX_BATCH, TOPICS_PREVIEW_NOTE, coverageLine, newRequestId, type TopicQueue, type TopicQueueGroup } from "../../viewer/topics";
+  import { COVERAGE_LIMITS, MAX_BATCH, TOPICS_PREVIEW_NOTE, coverageLine, newRequestId, queueWhy, type TopicQueue, type TopicQueueGroup } from "../../viewer/topics";
   import { formatClockTime } from "../../core/transcript";
   import TagChip from "../tags/TagChip.svelte";
   import CloseButton from "../ui/CloseButton.svelte";
@@ -195,7 +195,7 @@
                   on:change={() => toggle(group.tagId, item.meetingId)} />
                 <div class="min-w-0">
                   <button type="button" class="link truncate text-left text-sm font-medium" on:click={() => dispatch("openMeeting", { meetingId: item.meetingId })}>{item.title}</button>
-                  <p class="text-xs text-base-content/60">{[item.date, item.room].filter(Boolean).join(" · ")}{item.rule === "short-strong" ? " · one short, focused discussion" : ` · ${item.supportWords} words on it`}</p>
+                  <p class="text-xs text-base-content/60">{[item.date, item.room, queueWhy(item)].filter(Boolean).join(" · ")}</p>
                   {#if item.quote && item.quoteStartMs != null}
                     <button type="button" class="link text-xs tabular-nums" aria-label={`Open passage at ${formatClockTime(item.quoteStartMs)}`}
                       on:click={() => dispatch("openMeeting", { meetingId: item.meetingId, startMs: item.quoteStartMs })}>{formatClockTime(item.quoteStartMs)}</button>

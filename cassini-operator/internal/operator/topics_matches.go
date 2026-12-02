@@ -24,6 +24,10 @@ type topicMatchPreview struct {
 	Matched   int              `json:"matched"`
 	Matches   []previewPassage `json:"matches"`
 	Closest   []previewPassage `json:"closest"`
+	// Starter says the draft was matched by a starter's cue rules: it is a
+	// starter's own wording. A passage without a cue is then skipped whatever
+	// the definition says.
+	Starter bool `json:"starter,omitempty"`
 }
 
 type previewPassage struct {
@@ -117,6 +121,7 @@ func (t *topicsService) matchDraft(ctx context.Context, scope tagScope, definiti
 	if err != nil {
 		return out, err
 	}
+	out.Starter = inputs.Topics[0].Starter != nil
 	sort.SliceStable(scope.entries, func(i, j int) bool {
 		a, b := scope.entries[i], scope.entries[j]
 		if a.recordedAtUTC != b.recordedAtUTC {
