@@ -7,7 +7,8 @@ import (
 	"math"
 	"sort"
 	"strings"
-	"unicode"
+
+	"cassini-annotations/topicterms"
 )
 
 // Draft names for recurring-topic proposals (docs/proposals/automatic-
@@ -17,7 +18,6 @@ import (
 // more often the group uses it.
 
 const (
-	topicNameMinRunes  = 3
 	topicNameHints     = 5
 	topicNameWords     = 2
 	topicNameCommonCut = 0.5
@@ -31,31 +31,9 @@ type topicNameText struct {
 	InGroup bool
 }
 
-// topicTerms splits text into terms: runs of letters, digits and marks
-// (Indic vowel signs are marks) of at least three runes, case-folded. The
-// recorder's topics.SpeakerTermHashes uses the same rule; change both.
-func topicTerms(text string) []string {
-	var out []string
-	var b strings.Builder
-	runes := 0
-	flush := func() {
-		if runes >= topicNameMinRunes {
-			out = append(out, strings.ToLower(b.String()))
-		}
-		b.Reset()
-		runes = 0
-	}
-	for _, r := range text {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) {
-			b.WriteRune(r)
-			runes++
-			continue
-		}
-		flush()
-	}
-	flush()
-	return out
-}
+// topicTerms splits text into terms (topicterms.Split), the rule the
+// recorder hashes speaker names with.
+func topicTerms(text string) []string { return topicterms.Split(text) }
 
 // draftTopicName names a group from its passages, against every passage of
 // the member meetings. exclude holds terms never to use (words of the labels

@@ -5,8 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"sort"
-	"strings"
-	"unicode"
+
+	"cassini-annotations/topicterms"
 )
 
 // SpeakerKeyEnv names the variable that carries the deployment's key for
@@ -18,8 +18,8 @@ const SpeakerKeyEnv = "CASSINI_TOPICS_SPEAKER_KEY"
 // SpeakerTermHashes lists a keyed hash (HMAC-SHA256) of every term in speaker
 // labels, so a caller can keep people's names out of words it shows. Keyed:
 // a plain hash of a first name is reversed with a list of names. A term is a
-// run of at least three letters, digits or marks, lower-cased: the same rule
-// cassini-operator names proposals with (change both together). With no key
+// run of at least three letters, digits or marks, lower-cased
+// (topicterms.Split): the rule cassini-operator names proposals with. With no key
 // it returns nothing.
 func SpeakerTermHashes(key []byte, labels []string) []string {
 	if len(key) == 0 {
@@ -42,25 +42,6 @@ func SpeakerTermHashes(key []byte, labels []string) []string {
 	return out
 }
 
-func speakerTerms(text string) []string {
-	var out []string
-	var b strings.Builder
-	runes := 0
-	flush := func() {
-		if runes >= 3 {
-			out = append(out, strings.ToLower(b.String()))
-		}
-		b.Reset()
-		runes = 0
-	}
-	for _, r := range text {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) {
-			b.WriteRune(r)
-			runes++
-			continue
-		}
-		flush()
-	}
-	flush()
-	return out
-}
+// speakerTerms splits a speaker label into terms by the rule the operator
+// names proposals with.
+func speakerTerms(text string) []string { return topicterms.Split(text) }
