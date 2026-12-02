@@ -193,8 +193,23 @@ type topicMeetingScore struct {
 
 // scoreMeetingTopics scores every topic for one meeting's passages.
 func scoreMeetingTopics(passages []topicPassage, in topicScoringInputs) []topicMeetingScore {
+	out, _ := scoreMeetingTopicsUntil(context.Background(), passages, in, nil)
+	return out
+}
+
+// scoreMeetingTopicsUntil scores every topic for one meeting's passages, and
+// stops between two topics once ctx is done: a recording that starts while
+// a long meeting is scored against a large library takes the CPU back at
+// once, not after the last topic. before, when set, runs before each topic.
+func scoreMeetingTopicsUntil(ctx context.Context, passages []topicPassage, in topicScoringInputs, before func(i int)) ([]topicMeetingScore, error) {
 	out := make([]topicMeetingScore, 0, len(in.Topics))
-	for _, t := range in.Topics {
+	for i, t := range in.Topics {
+		if before != nil {
+			before(i)
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		var decision topicDecision
 		if t.Starter != nil {
 			decision = scoreStarter(passages, t, in.Controls)
@@ -203,7 +218,7 @@ func scoreMeetingTopics(passages []topicPassage, in topicScoringInputs) []topicM
 		}
 		out = append(out, topicMeetingScore{Topic: t, Decision: decision})
 	}
-	return out
+	return out, nil
 }
 
 // topicEmbedResult is what one embed produced, as the CLI's header says.
