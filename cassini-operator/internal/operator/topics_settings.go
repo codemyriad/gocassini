@@ -148,7 +148,7 @@ func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 	st.VectorsBytes = s.vectors.size()
 	// The hold is read once, with the worker's counters, and last: the
 	// version check runs the CLI and the reads above can wait on the
-	// database, and a hold that ran out meanwhile must not reach the card.
+	// database, and a hold that ran out while they ran is not sent.
 	// status.reason and worker.hold come from that one reading, so they
 	// show a hold in both or in neither.
 	st.Worker = s.workerStatus()
