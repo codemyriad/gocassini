@@ -230,7 +230,7 @@ func (rt *Runtime) putTopicSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}()
 	}
-	s.wakeUp()
+	s.tryNow()
 	writeJSON(w, http.StatusOK, rt.topicsStatus(r.Context()))
 }
 
@@ -299,7 +299,7 @@ func (rt *Runtime) postTopicRetry(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	s.wakeUp()
+	s.tryNow()
 	writeJSON(w, http.StatusOK, map[string]int64{"retried": n})
 }
 

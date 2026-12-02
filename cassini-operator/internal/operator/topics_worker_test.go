@@ -68,6 +68,9 @@ if [ "$cmd" = embed ]; then
   exit 0
 fi
 if [ "$cmd" = embed-texts ]; then
+  if [ -f "$D/texts-exit" ]; then echo "cassini topics embed-texts: failed" >&2; exit "$(cat "$D/texts-exit")"; fi
+  # hold-texts keeps the command running until the test removes the file.
+  if [ -f "$D/hold-texts" ]; then touch "$D/texts-held"; while [ -f "$D/hold-texts" ]; do sleep 0.02; done; fi
   # A text holding the marker in too-long is over the token cap.
   if [ -f "$D/too-long" ]; then
     marker=$(cat "$D/too-long")

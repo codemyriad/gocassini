@@ -48,6 +48,11 @@ const (
 	// topicsEmbedMemMB is the embed's peak (0.58 GB measured) with a margin,
 	// as modelBuildPeakMB gives the probe.
 	topicsEmbedMemMB = 1536
+	// topicsHoldMax is the longest the whole worker waits before it tries
+	// again after the archive or the model did not answer.
+	topicsHoldMax = 15 * time.Minute
+	// topicsArchiveProbeTimeout bounds the question "does the archive answer".
+	topicsArchiveProbeTimeout = 30 * time.Second
 	// topicsReconcileEvery is the reconciler's period.
 	topicsReconcileEvery = time.Hour
 	topicsVersionsTTL    = time.Minute
@@ -56,13 +61,33 @@ const (
 
 // Worker-facing reasons in status and in topic_meeting.reason.
 const (
-	topicReasonModelUnavailable = "model-unavailable"
-	topicReasonModelFault       = "model-fault"
+	topicReasonModelUnavailable   = "model-unavailable"
+	topicReasonModelFault         = "model-fault"
+	topicReasonArchiveUnavailable = "archive-unavailable"
+	topicReasonDefinitionsFailed  = "definitions-failed"
 )
 
 // errTopicsLockWait is a deferral: the embed was stopped before it held the
 // inference lock.
 var errTopicsLockWait = errors.New("waiting for the inference lock")
+
+// topicsArchiveError is a failed read of the recordings archive. It may be
+// the meeting's own (a file Nextcloud cannot serve) or the whole archive's
+// (Nextcloud down or in maintenance): archiveDown tells them apart.
+type topicsArchiveError struct{ err error }
+
+func (e *topicsArchiveError) Error() string { return e.err.Error() }
+func (e *topicsArchiveError) Unwrap() error { return e.err }
+
+// topicsHold is a pause of the whole worker after something every meeting
+// needs did not answer. It uses no meeting's attempt.
+type topicsHold struct {
+	reason string
+	until  time.Time
+	// failures counts the holds in a row for the same reason; the wait
+	// doubles with each.
+	failures int
+}
 
 type topicsService struct {
 	rt      *Runtime
@@ -86,12 +111,17 @@ type topicsService struct {
 	// tooLong are the definitions the CLI found over the token cap, by
 	// tooLongKey: not sent again until edited or the model changes.
 	tooLong map[string]bool
+	// hold pauses the whole worker; guarded by statsMu.
+	hold topicsHold
 
 	// Seams for tests.
 	archive   func(ctx context.Context, opusName, dir string) (path, digest string, err error)
 	delivered func(ctx context.Context, opusName string) (digest string, exists bool, err error)
 	targets   func(ctx context.Context) ([]searchBackfillTarget, error)
 	memory    func(ctx context.Context) error
+	// archiveAnswers asks the archive for its recordings folder: nil when
+	// Nextcloud answers at all, whatever a single recording does.
+	archiveAnswers func(ctx context.Context) error
 }
 
 // topicsWorkerStats are content-free counters for ADMIN status.
@@ -130,6 +160,11 @@ func newTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) *topic
 			local := filepath.Join(dir, opusName)
 			digest, err := exapp.downloadArchiveOpus(ctx, &http.Client{Timeout: archiveOpusReadTimeout}, opusName, local)
 			return local, digest, err
+		}
+		probe := &http.Client{Timeout: topicsArchiveProbeTimeout}
+		s.archiveAnswers = func(ctx context.Context) error {
+			_, err := exapp.davPropfindLeafState(ctx, probe, ncRecordingsOwner, ncRecordingsRoot)
+			return err
 		}
 	}
 	s.memory = func(ctx context.Context) error {
@@ -257,9 +292,70 @@ func (s *topicsService) setPaused(reason string) {
 	s.statsMu.Unlock()
 }
 
+// holdWorker pauses the whole worker for reason: one minute, doubling while
+// the same reason repeats, at most topicsHoldMax. The first hold of a run is
+// recorded as the worker's last error.
+func (s *topicsService) holdWorker(reason string, cause error) {
+	s.statsMu.Lock()
+	if s.hold.reason != reason {
+		s.hold = topicsHold{reason: reason}
+	}
+	s.hold.failures++
+	wait := min(topicRetryDelay(s.hold.failures), topicsHoldMax)
+	s.hold.until = s.store.now().Add(wait)
+	first := s.hold.failures == 1
+	s.statsMu.Unlock()
+	if first {
+		s.recordError(fmt.Errorf("%s: %w; no meeting is read until this is over, and no attempt is used", reason, cause))
+	}
+}
+
+// clearHold ends the run of holds for reason: what did not answer has
+// answered.
+func (s *topicsService) clearHold(reason string) {
+	s.statsMu.Lock()
+	if s.hold.reason == reason {
+		s.hold = topicsHold{}
+	}
+	s.statsMu.Unlock()
+}
+
+// tryNow ends any hold and wakes the worker: an administrator changed
+// something, so what did not answer may answer now.
+func (s *topicsService) tryNow() {
+	s.statsMu.Lock()
+	s.hold = topicsHold{}
+	s.statsMu.Unlock()
+	s.wakeUp()
+}
+
+// held is the reason the whole worker waits now, "" when it does not.
+func (s *topicsService) held() string {
+	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
+	if s.hold.reason != "" && s.store.now().Before(s.hold.until) {
+		return s.hold.reason
+	}
+	return ""
+}
+
+// archiveDown says whether a failed archive read is the archive's failure
+// and not the meeting's: Nextcloud does not answer for its recordings folder
+// either.
+func (s *topicsService) archiveDown(ctx context.Context, err error) bool {
+	var archiveErr *topicsArchiveError
+	if !errors.As(err, &archiveErr) || errors.Is(err, errMeetingRetired) || s.archiveAnswers == nil {
+		return false
+	}
+	return s.archiveAnswers(ctx) != nil
+}
+
 // runOnce processes at most one meeting; false when there was nothing to do.
 func (s *topicsService) runOnce(ctx context.Context) bool {
 	reason := s.paused(ctx)
+	if reason == "" {
+		reason = s.held()
+	}
 	s.setPaused(reason)
 	if reason != "" {
 		return false
@@ -289,10 +385,12 @@ func (s *topicsService) runOnce(ctx context.Context) bool {
 	}
 	if err := s.ensureTextVectors(workCtx, versions); err != nil {
 		if !errors.Is(err, errTopicsLockWait) && workCtx.Err() == nil {
-			s.recordError(fmt.Errorf("embed definitions: %w", err))
+			// Every pass would start the CLI and load the model again.
+			s.holdWorker(topicReasonDefinitionsFailed, fmt.Errorf("embed definitions: %w", err))
 		}
 		return false
 	}
+	s.clearHold(topicReasonDefinitionsFailed)
 	// Switching off stops new claims, even one that waited for a recording.
 	if !s.on(ctx) {
 		return false
@@ -369,7 +467,19 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		s.logf("%s not checked (%s)", row.OpusName, unavailable)
 		return
 	case err != nil:
-		s.failRow(base, row, err)
+		down := s.archiveDown(ctx, err)
+		switch {
+		case ctx.Err() != nil:
+			s.countPreemption()
+			deferred(0, "")
+		case down:
+			// Nextcloud is down or in maintenance: every queued meeting
+			// would fail the same way, so the worker waits instead.
+			s.holdWorker(topicReasonArchiveUnavailable, err)
+			deferred(0, topicReasonArchiveUnavailable)
+		default:
+			s.failRow(base, row, err)
+		}
 		return
 	}
 	knownKey, err := s.vectors.embedKey(ctx, row.OpusName)
@@ -422,14 +532,18 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 			s.recordError(err)
 		case errors.As(err, &cliErr) && cliErr.code == topicsCLIExitUnavailable:
 			// The model or runtime went away: wait for an admin, no attempt.
+			// The whole worker waits, or every queued meeting would be
+			// fetched and fail the same way in turn.
 			s.invalidateVersions()
 			s.rt.invalidateModelInventory()
+			s.holdWorker(topicReasonModelUnavailable, err)
 			deferred(time.Minute, topicReasonModelUnavailable)
 		default:
 			s.failRow(base, row, err)
 		}
 		return
 	}
+	s.clearHold(topicReasonModelUnavailable)
 	var set topicPassageSet
 	if run.unchanged {
 		stored, ok, err := s.vectors.meeting(ctx, row.OpusName)
@@ -563,8 +677,9 @@ func (s *topicsService) transcriptSource(ctx context.Context, row topicMeetingRo
 		var exists bool
 		digest, exists, err = s.delivered(ctx, row.OpusName)
 		if err != nil {
-			return "", false, "", fmt.Errorf("read delivered state: %w", err)
+			return "", false, "", &topicsArchiveError{fmt.Errorf("read delivered state: %w", err)}
 		}
+		s.clearHold(topicReasonArchiveUnavailable)
 		if !exists {
 			return "", false, "recording-missing", nil
 		}
@@ -579,8 +694,9 @@ func (s *topicsService) transcriptSource(ctx context.Context, row topicMeetingRo
 	}
 	path, _, err = s.archive(ctx, row.OpusName, dir)
 	if err != nil {
-		return "", false, "", err
+		return "", false, "", &topicsArchiveError{err}
 	}
+	s.clearHold(topicReasonArchiveUnavailable)
 	return path, false, "", nil
 }
 
