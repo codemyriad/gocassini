@@ -1,8 +1,8 @@
 <script lang="ts">
   // The review queue across the meetings the caller can read
   // (docs/topic-suggestions.md): suggestions grouped by topic, decided one at a
-  // time or several at once. Keyboard: arrows move between meetings, Space
-  // selects, C confirms, R rejects.
+  // time or several at once. Keyboard, on a meeting's checkbox: arrows move
+  // between meetings, Space selects, C confirms, R rejects.
   import { createEventDispatcher, tick } from "svelte";
 
   import type { DataProvider } from "../../viewer/dataProvider";
@@ -105,18 +105,14 @@
   }
 
   async function onRowKey(event: KeyboardEvent, group: TopicQueueGroup, meetingId: string) {
-    // The row's own keys only: not a shortcut (Ctrl+C copies), not a key
-    // meant for a button inside the row.
-    if (event.ctrlKey || event.metaKey || event.altKey || event.target !== event.currentTarget) return;
+    // Not a shortcut (Ctrl+C copies).
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const rows = [...sheet.querySelectorAll<HTMLElement>("[data-review-row]")];
     const at = rows.indexOf(event.currentTarget as HTMLElement);
     const key = event.key.toLowerCase();
     if (key === "arrowdown" || key === "arrowup") {
       event.preventDefault();
       rows[at + (key === "arrowdown" ? 1 : -1)]?.focus();
-    } else if (key === " ") {
-      event.preventDefault();
-      toggle(group.tagId, meetingId);
     } else if (key === "c" || key === "r") {
       event.preventDefault();
       await decide(group, [meetingId], key === "c" ? "confirm" : "reject");
@@ -169,10 +165,14 @@
         {@const shown = new Set(group.items.map((item) => item.meetingId))}
         {@const chosen = [...(selected[group.tagId] ?? [])].filter((id) => shown.has(id))}
         {@const full = chosen.length >= MAX_BATCH}
-        <section class="mt-4 grid gap-1" aria-label={`Suggested: ${group.label}`}>
+        <!-- A group under a heading: as a section each topic would be a
+             landmark of its own. -->
+        <div role="group" class="mt-4 grid gap-1" aria-label={`Suggested: ${group.label}`}>
           <div class="flex items-center gap-2">
-            <TagChip suggested label={group.label} color={colorFor({ tagId: group.tagId, color: group.color ?? "" })} icon={group.icon ?? ""} />
-            <span class="text-xs text-base-content/60">{group.total === 1 ? "1 meeting" : `${group.total} meetings`}</span>
+            <h3 class="flex items-center gap-2">
+              <TagChip suggested label={group.label} color={colorFor({ tagId: group.tagId, color: group.color ?? "" })} icon={group.icon ?? ""} />
+              <span class="text-xs font-normal text-base-content/60">{group.total === 1 ? "1 meeting" : `${group.total} meetings`}</span>
+            </h3>
             <span class="flex-1"></span>
             <button type="button" class="btn btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "confirm")}>Confirm selected{chosen.length ? ` (${chosen.length})` : ""}</button>
             <button type="button" class="btn btn-ghost btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "reject")}>Not these</button>
@@ -188,11 +188,18 @@
           {#if reports[group.tagId]}<p class="text-xs" role="status">{reports[group.tagId]}</p>{/if}
           <ul class="grid gap-0.5">
             {#each group.items as item (item.meetingId)}
-              <li data-review-row tabindex="0" class="review-row grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-box px-2 py-1.5"
-                aria-label={`${group.label} on ${item.title}`} on:keydown={(event) => onRowKey(event, group, item.meetingId)}>
-                <input type="checkbox" class="checkbox checkbox-xs mt-0.5" tabindex="-1" aria-label={`Select ${item.title}`}
-                  checked={chosen.includes(item.meetingId)} disabled={full && !chosen.includes(item.meetingId)}
-                  on:change={() => toggle(group.tagId, item.meetingId)} />
+              {@const picked = chosen.includes(item.meetingId)}
+              <li class="review-row grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-box px-2 py-1.5">
+                <!-- The row's keys are the checkbox's: it is what has focus on
+                     a row, and it says whether the meeting is selected. It
+                     stays focusable when the selection is full, so the arrows
+                     and C and R still reach its row. -->
+                <input type="checkbox" data-review-row data-tag={group.tagId} data-meeting={item.meetingId} class="checkbox checkbox-xs mt-0.5"
+                  aria-label={`Select ${item.title} for ${group.label}`} aria-keyshortcuts="C R"
+                  checked={picked} aria-disabled={full && !picked}
+                  on:click={(event) => { if (full && !picked) event.preventDefault(); }}
+                  on:change={() => toggle(group.tagId, item.meetingId)}
+                  on:keydown={(event) => onRowKey(event, group, item.meetingId)} />
                 <div class="min-w-0">
                   <button type="button" class="link truncate text-left text-sm font-medium" on:click={() => dispatch("openMeeting", { meetingId: item.meetingId })}>{item.title}</button>
                   <p class="text-xs text-base-content/60">{[item.date, item.room, queueWhy(item)].filter(Boolean).join(" · ")}</p>
@@ -209,7 +216,7 @@
               </li>
             {/each}
           </ul>
-        </section>
+        </div>
       {/each}
       {#if queue?.next}
         <button type="button" class="btn btn-sm mt-4" disabled={loading} on:click={() => load(queue?.next)}>Show more</button>
@@ -219,7 +226,8 @@
 {/if}
 
 <style>
-  .review-row:focus-visible {
+  /* Focus is on the row's checkbox; the whole row shows it. */
+  .review-row:has([data-review-row]:focus-visible) {
     outline: 2px solid color-mix(in oklch, var(--color-base-content) 40%, transparent);
   }
   .review-row:hover {
