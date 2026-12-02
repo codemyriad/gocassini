@@ -107,6 +107,6 @@ Flags:
 		fmt.Fprintf(stderr, "queue: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "queued=%d of %d meeting(s); about %d s of work is waiting\n", result.Queued, len(targets), result.EstimateSeconds)
+	fmt.Fprintf(stdout, "queued=%d of %d meeting(s); about %d CPU-seconds of work is waiting\n", result.Queued, len(targets), result.EstimateSeconds)
 	return 0
 }

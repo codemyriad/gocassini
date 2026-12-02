@@ -23,9 +23,10 @@ const (
 	topicMetaBackfillSince = "backfill_since"
 )
 
-// topicSecondsPerMeeting is the backfill estimate: about 10 s of CPU per
-// meeting on a shared host.
-const topicSecondsPerMeeting = 10
+// topicSecondsPerMeeting is the CPU-seconds checking one meeting costs: a
+// 30-minute meeting takes about 25 at 4 threads (about 6 s of wall time).
+// Settings shows it per meeting and the backfill estimate multiplies it.
+const topicSecondsPerMeeting = 25
 
 func (s *topicsService) reconcile(ctx context.Context) error {
 	// Starters that cannot be installed now are tried again at the next
