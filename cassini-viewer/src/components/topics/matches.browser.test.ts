@@ -15,13 +15,20 @@ it("previews the latest definition, ignores late replies and keeps the unsaved d
     .mockImplementationOnce(() => new Promise(resolve => { release = resolve; }))
     .mockResolvedValueOnce({ ...empty, matched: 1, matches: [{ meetingId: "m2", title: "Design review", date: "Tuesday", startMs: 12000, endMs: 18000, quote: "We can register the name." }] });
   const app = mount(TopicEditor, { target: host, props: { provider: { previewTopicMatches } } });
+  // The preview waits for a pause in typing; the test decides when one is over,
+  // so a slow runner cannot make two quick fills look like two pauses.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     const input = page.getByRole("textbox", { name: "Definition" });
     await input.fill("partial");
     await input.fill("a finished description");
-    await vi.waitFor(() => expect(previewTopicMatches).toHaveBeenCalledTimes(1));
+    expect(previewTopicMatches).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(550);
+    expect(previewTopicMatches).toHaveBeenCalledTimes(1);
     expect(previewTopicMatches.mock.calls[0][0]).toBe("a finished description");
     await input.fill("trademark registration");
+    vi.advanceTimersByTime(550);
+    vi.useRealTimers();
     const link = page.getByRole("link", { name: /Design review/ });
     await expect.element(link).toHaveAttribute("href", "#meeting=m2&t=12000ms");
     await expect.element(link).toHaveAccessibleName(/\(opens in a new tab\)$/);
@@ -33,6 +40,7 @@ it("previews the latest definition, ignores late replies and keeps the unsaved d
     await vi.waitFor(() => expect(host.querySelector('[aria-label="Passage preview"]')).toBeNull());
     expect(previewTopicMatches).toHaveBeenCalledTimes(2);
   } finally {
+    vi.useRealTimers();
     await unmount(app);
     host.remove();
   }
