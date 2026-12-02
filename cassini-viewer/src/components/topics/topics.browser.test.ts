@@ -388,6 +388,25 @@ describe("the Topics tab", () => {
     await vi.waitFor(() => expect(saves.at(-1)).toEqual({ tagId: "tag_budget", expectRevision: 2, definition: "Budgets, spending and forecasts." }));
   });
 
+  it("keeps the revision it started from when the library reloads for another reason", async () => {
+    const p = open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByLabelText("What is this topic about?").fill("My own wording.");
+    // Someone else reworded it; restoring another topic reloads the library.
+    library = { ...library, library: [topic({ definition: "Their wording.", revision: 2 }), ...library.library.slice(1)] };
+    const loads = p.loadTopicLibrary.mock.calls.length;
+    await page.getByText("Retired (1)").click();
+    await page.getByRole("button", { name: "Restore travel" }).click();
+    await vi.waitFor(() => expect(p.loadTopicLibrary.mock.calls.length).toBeGreaterThan(loads));
+    await expect.element(page.getByLabelText("What is this topic about?")).toHaveValue("My own wording.");
+    // The save still expects revision 1, so the server can say it changed.
+    saveError = new AnnotationError(409, "revision-conflict");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await vi.waitFor(() => expect(saves.at(-1)).toEqual({ tagId: "tag_budget", expectRevision: 1, definition: "My own wording." }));
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Current definition: Their wording.");
+  });
+
   it("brings the history up to date after a revision conflict on Use this version", async () => {
     library = { enabled: true, ready: true, library: [topic({ revision: 2 })] };
     const p = open();

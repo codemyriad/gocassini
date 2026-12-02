@@ -39,11 +39,14 @@
   // Set once the person chooses a colour: only then does an edit write one.
   let picked = false;
   let choosing = false;
-  // The revision the fields started from. When the topic is replaced underneath
-  // (it changed while it was being edited), a field the person did not touch
-  // follows the current revision, and what they typed stays.
+  // The revision the fields started from, and the one a save expects. Only a
+  // save refused for a revision conflict moves it onto the topic as it is now:
+  // a field the person did not touch follows the current revision, what they
+  // typed stays, and the refusal shows the current name and definition. A
+  // newer topic arriving for any other reason leaves it, so the server still
+  // refuses a save that would overwrite someone else's change unseen.
   let base = topic;
-  $: if (topic && base && topic.revision !== base.revision) rebase(topic, base);
+  $: if (topic && base && topic.revision !== base.revision && error?.code === "revision-conflict") rebase(topic, base);
   function rebase(now: Topic, was: Topic) {
     if (label.trim() === was.label) label = now.label;
     if (definition.trim() === was.definition) definition = now.definition;
@@ -79,8 +82,8 @@
   }
   $: adopting = !!fromTag || !!matched;
   // A built-in topic keeps its phrase rules only on Cassini's own wording.
-  $: builtIn = starterNote(topic);
-  $: leavingBuiltIn = !!builtIn && definition.trim() !== topic?.definition;
+  $: builtIn = starterNote(base);
+  $: leavingBuiltIn = !!builtIn && definition.trim() !== base?.definition;
   $: warning = roomWarning(fromTag ? rooms : matchedRooms, !!fromTag, adopting);
   // A refusal about the name is tied to the name field.
   $: nameRefused = !!error && ["label-taken", "label-exists", "topic-retired"].includes(error.code);
@@ -89,11 +92,11 @@
 
   function save(separate = false) {
     if (!valid || busy) return;
-    if (topic) {
-      const update: TopicSave = { tagId: topic.tagId, expectRevision: topic.revision };
-      if (label.trim() !== topic.label) update.label = label.trim();
-      if (definition.trim() !== topic.definition) update.definition = definition.trim();
-      if (picked && color !== topic.color) update.color = color;
+    if (base) {
+      const update: TopicSave = { tagId: base.tagId, expectRevision: base.revision };
+      if (label.trim() !== base.label) update.label = label.trim();
+      if (definition.trim() !== base.definition) update.definition = definition.trim();
+      if (picked && color !== base.color) update.color = color;
       if (Object.keys(update).length === 2) return dispatch("cancel");
       dispatch("save", update);
     } else {
