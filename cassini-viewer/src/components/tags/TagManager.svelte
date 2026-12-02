@@ -209,7 +209,7 @@
         <button type="button" role="tab" class="tab" class:tab-active={tab === "tags"} aria-selected={tab === "tags"} on:click={() => (tab = "tags")}>Tags</button>
         <button type="button" role="tab" class="tab" class:tab-active={tab === "topics"} aria-selected={tab === "topics"} on:click={() => (tab = "topics")}>Topics</button>
         {#if provider.loadTopicProposals && provider.decideTopicProposal}
-          <button type="button" role="tab" class="tab" class:tab-active={tab === "new"} aria-selected={tab === "new"} on:click={() => (tab = "new")}>New topics</button>
+          <button type="button" role="tab" class="tab" class:tab-active={tab === "new"} aria-selected={tab === "new"} on:click={() => (tab = "new")}>Proposed topics</button>
         {/if}
       </div>
     {/if}

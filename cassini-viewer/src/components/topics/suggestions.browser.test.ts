@@ -79,7 +79,7 @@ describe("suggested topics on the meeting page", () => {
     await expect.element(dialog.getByText(/Discussed for about/)).toBeVisible();
     await expect.element(dialog.getByText("The changelog is not finished", { exact: false })).toBeVisible();
     await expect.element(dialog.getByText("Not saved to the recording until someone confirms it.", { exact: false })).toBeVisible();
-    await expect.element(dialog.getByText("Suggestions have not been checked for this meeting's language.")).toBeVisible();
+    await expect.element(dialog.getByText("Suggestions have not been validated for this meeting's language.")).toBeVisible();
     expect(events.evidence.at(-1)).toEqual([{ startMs: 32000, endMs: 48000 }, { startMs: 49000, endMs: 67000 }]);
     await dialog.getByRole("button", { name: "Show transcript at 0:32" }).click();
     expect(seek).toHaveBeenCalledWith(32000);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newRequestId, previewFailure, roomWarning, sharedTerms, termsNotice, topicRefusal, usageLine, type Topic } from "./topics";
+import { meetingNote, newRequestId, previewFailure, roomWarning, sharedTerms, termsNotice, topicRefusal, UNVALIDATED_NOTE, usageLine, type Topic } from "./topics";
 
 const topic = (meetings: number, pending: number) => ({ usage: { meetings, pending } }) as Topic;
 
@@ -16,6 +16,8 @@ describe("topic helpers", () => {
     expect(roomWarning({ rooms: ["Team", "Board"], roomCount: 2 }, false, true)).toBe("");
     expect(roomWarning({ rooms: ["Leadership 1:1"], roomCount: 1 }, false, true)).toContain("only on meetings from “Leadership 1:1”");
     expect(roomWarning({ rooms: ["Team", "Board"], roomCount: 2 }, true)).toContain("from “Team”, “Board”");
+    // A room whose name the caller may not see is still a room.
+    expect(roomWarning({ rooms: [], roomCount: 1 }, true)).toContain("only on meetings from one room that you can read");
   });
 
   it("gives every refusal the operator names a next step", () => {
@@ -52,6 +54,11 @@ describe("topic helpers", () => {
     expect(previewFailure({ code: "", status: 404 }).retry).toBe("none");
     expect(previewFailure({ code: "preview-unavailable", status: 503 }).retry).toBe("manual");
     expect(previewFailure(null).retry).toBe("manual");
+  });
+
+  it("keeps checked for the worker and validated for the language", () => {
+    expect(meetingNote({ enabled: true, state: "not-checked" })).toBe("Topic suggestions: this meeting has not been checked yet.");
+    expect(UNVALIDATED_NOTE).toBe("Suggestions have not been validated for this meeting's language.");
   });
 
   it("makes request ids the operator accepts", () => {

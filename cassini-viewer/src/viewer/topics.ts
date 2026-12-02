@@ -187,7 +187,7 @@ export function roomWarning(rooms: TopicTagRooms | null, fromTag: boolean, adopt
   if (!adopting) return "";
   if (!rooms) return "This keeps an existing tag. Describing it shows its name to everyone who can tag.";
   if (!fromTag && rooms.roomCount >= 2) return "";
-  const named = rooms.rooms.length ? rooms.rooms.map((r) => `“${r}”`).join(", ") : "one conversation";
+  const named = rooms.rooms.length ? rooms.rooms.map((r) => `“${r}”`).join(", ") : "one room";
   if (rooms.roomCount < 2) return `This tag is only on meetings from ${named} that you can read. Describing it shows its name to everyone who can tag.`;
   return `This tag is on meetings from ${named}. Describing it shows its name to everyone who can tag.`;
 }
@@ -254,7 +254,7 @@ export interface TopicCoverage {
 }
 
 export const SUGGESTION_NOTE = "Suggested from the transcript. Not saved to the recording until someone confirms it.";
-export const UNVALIDATED_NOTE = "Suggestions have not been checked for this meeting's language.";
+export const UNVALIDATED_NOTE = "Suggestions have not been validated for this meeting's language.";
 export const UNRESOLVED_NOTE = "This meeting's audio changed since its tags were made. Its old tags need attention first, in the transcript, before a topic can be confirmed.";
 
 // whyLine says, in words, why a topic was suggested.
@@ -272,7 +272,7 @@ export function whyLine(s: TopicSuggestion): string {
 export function meetingNote(view: MeetingSuggestions): string {
   switch (view.state) {
     case "waiting": return "Topic suggestions: this meeting is waiting to be checked.";
-    case "not-checked": return "Topic suggestions: this meeting has not been checked.";
+    case "not-checked": return "Topic suggestions: this meeting has not been checked yet.";
     case "unavailable": return `Topic suggestions: this meeting could not be checked (${reasonText(view.reason)}).`;
     case "blocked": return "Topic suggestions: checking this meeting failed; an administrator can retry it.";
     default: return "";
@@ -365,14 +365,14 @@ export const MAX_BATCH = 100;
 // suggestedBadge is a list row's "2 suggested", or "".
 export const suggestedBadge = (n: number | undefined) => (n ? `${n} suggested` : "");
 
-// Recurring-topic proposals (S7).
+// Proposed topics: recurring subjects of a room, offered for naming (S7).
 
 export interface TopicProposal {
   id: string;
   roomId: string;
   room: string;
   state: "open" | "dismissed" | "linked";
-  // A draft from the meetings' own words: shown as such, never saved as is.
+  // A name made from the meetings' own words: shown as such, never saved as is.
   draftName: string;
   hints: string[];
   flags: { routine?: boolean; edges?: boolean };

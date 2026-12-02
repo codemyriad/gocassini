@@ -51,8 +51,8 @@ function show(events: Record<string, (e: CustomEvent) => void> = {}) {
   return provider;
 }
 
-describe("New topics", () => {
-  it("shows drafts with their words and quotes, flagged ones collapsed", async () => {
+describe("Proposed topics", () => {
+  it("shows proposed topics with their words and quotes, flagged ones collapsed", async () => {
     show();
     await expect.element(page.getByText("Preview", { exact: true })).toBeVisible();
     await expect.element(page.getByText(TOPICS_PREVIEW_NOTE)).toBeVisible();
@@ -60,7 +60,11 @@ describe("New topics", () => {
     await expect.element(page.getByText("Words from meetings in Facilities: parking, garage, permits").first()).toBeVisible();
     await expect.element(page.getByText("the garage permits are late again").first()).toBeVisible();
     await expect.element(page.getByText("mostly greetings and wrap-ups", { exact: false })).toBeVisible();
-    expect((host.querySelector('[aria-label="New topic: thanks / everyone"]') as HTMLDetailsElement).open).toBe(false);
+    expect((host.querySelector('[aria-label="Proposed topic: thanks / everyone"]') as HTMLDetailsElement).open).toBe(false);
+    // The words of the feature: a proposed topic, never a draft or a theme.
+    await expect.element(page.getByText("Proposed", { exact: true }).first()).toBeVisible();
+    await expect.element(page.getByText("4 meetings on 4 days · Facilities").first()).toBeVisible();
+    expect(host.textContent).not.toMatch(/\bdraft\b|\btheme/i);
   });
 
   it("creates a topic with one suggested keyword on the first save", async () => {
@@ -127,10 +131,16 @@ describe("New topics", () => {
     await vi.waitFor(() => expect(saved).toEqual([{ tagId: "tag_fac", expectRevision: 3, definition }]));
   });
 
-  it("shows the draft beside the fields", async () => {
+  it("shows the proposed name beside the fields", async () => {
     show();
     await page.getByRole("button", { name: "Create topic" }).first().click();
-    await expect.element(page.getByText("Draft:", { exact: false }).first()).toHaveTextContent("parking / garage");
+    await expect.element(page.getByText("Proposed as:", { exact: false }).first()).toHaveTextContent("parking / garage");
+  });
+
+  it("says when rooms are looked at while nothing is proposed", async () => {
+    proposals = [];
+    show();
+    await expect.element(page.getByText("No proposed topics right now. Cassini looks at each room again after new meetings, and once a night.")).toBeVisible();
   });
 
   it("shows an action's error on the card acted on, even while creating another", async () => {
@@ -139,7 +149,7 @@ describe("New topics", () => {
     await page.getByRole("button", { name: "Create topic" }).nth(1).click();
     provider.decideTopicProposal.mockRejectedValueOnce(new AnnotationError(409, "proposal-dismissed"));
     await page.getByRole("button", { name: "Dismiss" }).first().click();
-    const card = page.getByRole("group", { name: "New topic: parking / garage" });
+    const card = page.getByRole("group", { name: "Proposed topic: parking / garage" });
     await expect.element(card.getByRole("alert")).toHaveTextContent("Someone else already decided about this proposed topic");
     await expect.element(page.getByRole("textbox", { name: "Topic name" })).toBeVisible();
   });
@@ -231,7 +241,10 @@ describe("New topics", () => {
     const provider = show();
     provider.loadTopicProposals.mockRejectedValue(new Error("down"));
     await page.getByRole("button", { name: "Dismiss" }).first().click();
-    await expect.element(page.getByText("New topics could not be loaded.")).toBeVisible();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Proposed topics could not be loaded.");
+    provider.loadTopicProposals.mockResolvedValue({ enabled: true, proposals });
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.element(page.getByText("parking / garage").first()).toBeVisible();
   });
 
   it("opens a quoted meeting in another tab, so a typed name and definition stay", async () => {

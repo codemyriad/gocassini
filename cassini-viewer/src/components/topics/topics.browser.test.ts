@@ -68,11 +68,14 @@ describe("the Topics tab", () => {
   });
 
   it("marks the Topics tab as a preview, and not the Tags tab", async () => {
-    open();
+    const p = open();
+    Object.assign(p, { loadTopicProposals: vi.fn(async () => ({ enabled: true, proposals: [] })), decideTopicProposal: vi.fn() });
     await expect.element(page.getByRole("tab", { name: "Tags" })).toBeVisible();
+    await expect.element(page.getByRole("tab", { name: "Proposed topics" })).toBeVisible();
+    expect(page.getByRole("tab", { name: "New topics" }).query()).toBeNull();
     expect(page.getByText("Preview", { exact: true }).query()).toBeNull();
     expect(page.getByText(TOPICS_PREVIEW_NOTE).query()).toBeNull();
-    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("tab", { name: "Topics", exact: true }).click();
     await expect.element(page.getByText("Preview", { exact: true })).toBeVisible();
     await expect.element(page.getByText(TOPICS_PREVIEW_NOTE)).toBeVisible();
   });
@@ -84,10 +87,10 @@ describe("the Topics tab", () => {
     await expect.element(page.getByText("Budgets and spending.")).toBeVisible();
     await page.getByRole("button", { name: "New topic" }).click();
     await page.getByLabelText("Topic name").fill("Hiring");
-    await expect.element(page.getByRole("button", { name: "Add topic" })).toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Create topic" })).toBeDisabled();
     await page.getByLabelText("Definition").fill("Recruiting: job descriptions, interviews and offers.");
     await expect.element(page.getByText("People who can tag meetings can see this topic’s name and definition.", { exact: false })).toBeVisible();
-    await page.getByRole("button", { name: "Add topic" }).click();
+    await page.getByRole("button", { name: "Create topic" }).click();
     await vi.waitFor(() => expect(saves).toHaveLength(1));
     expect(saves[0]).toMatchObject({ label: "Hiring", definition: "Recruiting: job descriptions, interviews and offers." });
     expect(p.loadTopicLibrary.mock.calls.length).toBeGreaterThan(1);
@@ -102,7 +105,7 @@ describe("the Topics tab", () => {
     await expect.element(page.getByLabelText("Definition")).toHaveValue("Deciding what to charge customers: price points, a free tier versus paid plans, subscriptions, discounts and what customers are willing to pay.");
     expect(saves).toHaveLength(0);
     await page.getByLabelText("Topic name").fill("Support pricing");
-    await page.getByRole("button", { name: "Add topic" }).click();
+    await page.getByRole("button", { name: "Create topic" }).click();
     await vi.waitFor(() => expect(saves[0]?.label).toBe("Support pricing"));
   });
 
@@ -113,7 +116,7 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "New topic" }).click();
     await page.getByLabelText("Topic name").fill("travel");
     await page.getByLabelText("Definition").fill("Trips.");
-    await page.getByRole("button", { name: "Add topic" }).click();
+    await page.getByRole("button", { name: "Create topic" }).click();
     await expect.element(page.getByText("“travel” was a topic that has been retired.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "create a separate topic" }).click();
     await vi.waitFor(() => expect(saves.at(-1)).toMatchObject({ separate: true }));
@@ -157,7 +160,7 @@ describe("the Topics tab", () => {
     await expect.element(page.getByLabelText("Topic name")).toHaveValue("hiring");
     await expect.element(page.getByText("only on meetings from “Leadership 1:1”", { exact: false })).toBeVisible();
     await page.getByLabelText("Definition").fill("Recruiting.");
-    await page.getByRole("button", { name: "Add topic" }).click();
+    await page.getByRole("button", { name: "Create topic" }).click();
     await vi.waitFor(() => expect(saves[0]).toMatchObject({ fromTagId: "tag_hiring", label: "hiring" }));
     // The tag has no stored colour: the topic takes the one the tag is shown in.
     expect(saves[0].color).toBe(colorFor({ tagId: "tag_hiring", color: "" }));

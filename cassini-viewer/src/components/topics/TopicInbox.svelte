@@ -1,6 +1,6 @@
 <script lang="ts">
-  // New topics (docs/topic-suggestions.md): themes that keep coming up in a
-  // room's meetings and no topic covers. Each card is a draft from the
+  // Proposed topics (docs/topic-suggestions.md): subjects that keep coming up
+  // in a room's meetings and no topic covers. Each card is named from the
   // meetings' own words; turning one into a topic needs a name and a
   // definition written by a person.
   import { createEventDispatcher } from "svelte";
@@ -170,7 +170,7 @@
     <p class="text-xs text-base-content/70">{TOPICS_PREVIEW_NOTE}</p>
   </div>
   <p class="text-xs text-base-content/70">
-    Themes that keep coming up in a room's meetings and no topic covers yet. You only see one when you can read every meeting it comes from.
+    Subjects that keep coming up in a room's meetings and that no topic covers yet. You only see a proposed topic when you can read every meeting it comes from.
   </p>
   {#if rooms.length > 1 || room}
     <label class="flex items-center gap-2 text-xs">Room
@@ -184,7 +184,7 @@
   {#if sharpening}
     {@const edit = sharpening}
     <div class="grid gap-1.5 rounded-box border border-base-300 p-3" aria-label={`Definition of ${edit.topic.label}`} role="group">
-      <p class="text-xs">Sharpen the definition of “{edit.topic.label}” so it covers this theme too?</p>
+      <p class="text-xs">Sharpen the definition of “{edit.topic.label}” so it covers the proposed topic too?</p>
       <!-- A built-in topic keeps its phrase rules only on Cassini's own wording. -->
       {#if edit.topic.starter}<p class="text-xs text-base-content/70" role="note">{starterNote(edit.topic)}</p>{/if}
       <textarea use:focusOnMount class="textarea textarea-sm" rows="3" aria-label="New definition" value={edit.definition}
@@ -211,18 +211,18 @@
 
 
   {#if failed}
-    <p class="py-4 text-error" role="alert">New topics could not be loaded.</p>
+    <p class="py-4 text-error" role="alert">Proposed topics could not be loaded. <button type="button" class="link" on:click={() => load(room)}>Try again</button></p>
   {:else if loaded && open.length === 0}
-    <p class="py-4 text-base-content/60">No new topics to look at.</p>
+    <p class="py-4 text-base-content/60">No proposed topics right now. Cassini looks at each room again after new meetings, and once a night.</p>
   {/if}
 
   {#each [...plain, ...flagged] as proposal (proposal.id)}
     {@const isFlagged = proposal.flags.routine || proposal.flags.edges}
-    <details class="rounded-box border border-base-300 p-3" open={!isFlagged} aria-label={`New topic: ${proposal.draftName}`}>
+    <details class="rounded-box border border-base-300 p-3" open={!isFlagged} aria-label={`Proposed topic: ${proposal.draftName}`}>
       <summary class="cursor-pointer">
         <span class="font-semibold">{proposal.draftName}</span>
-        <span class="badge badge-ghost badge-sm ml-1">draft</span>
-        <span class="ml-1 text-xs text-base-content/60">{proposal.meetings} meetings on {proposal.days} days · {proposal.room}</span>
+        <span class="badge badge-ghost badge-sm ml-1">Proposed</span>
+        <span class="ml-1 text-xs text-base-content/60">{proposal.meetings} {proposal.meetings === 1 ? "meeting" : "meetings"} on {proposal.days} {proposal.days === 1 ? "day" : "days"} · {proposal.room}</span>
         {#if proposal.flags.edges}<span class="ml-1 text-xs text-base-content/60">· mostly greetings and wrap-ups</span>{/if}
         {#if proposal.flags.routine}<span class="ml-1 text-xs text-base-content/60">· in most of the room's meetings</span>{/if}
       </summary>
@@ -247,7 +247,7 @@
         {#if creating?.id === proposal.id}
           {@const draft = creating}
           <div class="grid gap-1.5 rounded-box bg-base-200 p-2">
-            <p class="text-xs text-base-content/70">Draft: <strong>{proposal.draftName}</strong>{#if proposal.hints.length} · words from meetings in {proposal.room}: {proposal.hints.join(", ")}{/if}</p>
+            <p class="text-xs text-base-content/70">Proposed as: <strong>{proposal.draftName}</strong>{#if proposal.hints.length} · words from meetings in {proposal.room}: {proposal.hints.join(", ")}{/if}</p>
             <input class="input input-sm" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "" })} />
             <textarea class="textarea textarea-sm" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
               on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
