@@ -38,14 +38,6 @@ announcements, and they stay after announcing:
   database, and an idle worker that reads the lock every 30 seconds;
 - the empty schema 9 tables in `annotations.sqlite3`.
 
-One more trace goes away at the next rebuild of the public embed: the
-committed `cassini-microsite/public/embed/v1/viewer.js` and its `.map`, which
-the microsite publishes. They were built before
-`cassini-viewer/vite.public.config.ts` left out the topic components, so they
-still contain the components' strings, such as "Topic suggestions", "Choose
-passages" and "Not this meeting". After the rebuild the embed has no topic
-components, and nothing there needs restoring.
-
 ## Not in the release
 
 ### `appinfo/info.xml` route comments
@@ -139,7 +131,7 @@ Nextcloud files":
 - **Deleting a meeting removes its topic rows and vectors** from both topic
   stores, and its request answers. This holds for Cassini's delete and for
   retention. A recording deleted in Nextcloud Files is removed the same way at
-  the next hourly check while topic suggestions are switched on.
+  the next hourly check, also while topic suggestions are switched off.
 ```
 
 If the lock stays after announcing, say so in the summary row and the vectors
