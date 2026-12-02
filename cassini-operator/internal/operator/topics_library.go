@@ -82,7 +82,9 @@ type topicView struct {
 	Starter *topicStarterView `json:"starter,omitempty"`
 	// DefinitionTooLong: the worker last found this definition over the
 	// model's token limit, so the topic is not suggested until it is
-	// shortened. Preparing is then false: waiting will not make it ready.
+	// shortened. Preparing stays true too, so a client that does not read
+	// this field still shows the topic as not ready; a client that does
+	// should show this state instead of preparing.
 	DefinitionTooLong bool `json:"definitionTooLong,omitempty"`
 }
 
@@ -267,7 +269,7 @@ func (t *topicsService) libraryViews(ctx context.Context, visible []string) ([]t
 				return nil, err
 			}
 			v.DefinitionTooLong = !ready && t.definitionTooLong(row.DefinitionSHA)
-			v.Preparing = !ready && !v.DefinitionTooLong
+			v.Preparing = !ready
 			// "Very common" asks whether a definition is too general. A starter
 			// such as Wrapping up belongs on most meetings.
 			v.Broad = v.Starter == nil && checked > 0 && float64(v.Usage.Pending+confirmed) > topicBroadShare*float64(checked)
