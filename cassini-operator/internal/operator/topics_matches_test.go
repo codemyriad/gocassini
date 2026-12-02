@@ -340,7 +340,7 @@ func TestADraftIsEmbeddedOncePerTextForAWhile(t *testing.T) {
 		t.Fatalf("an over-long draft: %d embeds", n)
 	}
 	// Vectors of another model are not reused.
-	if _, ok := f.s.drafts.vector(draftVectorKey{topicDefinitionSHA("Another draft"), "another-model", f.v.RecipeVersion}); ok {
+	if _, ok := f.s.drafts.vector(draftVectorKey{topicTextSHA("Another draft"), "another-model", f.v.RecipeVersion}); ok {
 		t.Fatal("a draft vector found under another model")
 	}
 }
@@ -445,7 +445,7 @@ func TestADraftEmbedARecordingStopsCostsNothing(t *testing.T) {
 			t.Fatalf("an embed a recording stopped: %v", err)
 		}
 	}
-	if _, ok := f.s.drafts.vector(draftVectorKey{topicDefinitionSHA("A draft to preview"), f.v.ModelRevision, f.v.RecipeVersion}); ok {
+	if _, ok := f.s.drafts.vector(draftVectorKey{topicTextSHA("A draft to preview"), f.v.ModelRevision, f.v.RecipeVersion}); ok {
 		t.Fatal("a stopped embed left a vector")
 	}
 	// The stopped embeds cost the person nothing of a budget of one draft.

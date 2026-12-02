@@ -283,7 +283,7 @@ func topicTestStaleScorer(t *testing.T, s *topicsService) string {
 	if row := topicRow(t, s, name); row.State != topicStateDone {
 		t.Fatalf("not checked: %+v", row)
 	}
-	sha := topicDefinitionSHA("Exes.")
+	sha := topicTextSHA("Exes.")
 	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, sha); err != nil {
 		t.Fatal(err)
 	}

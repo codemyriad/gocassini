@@ -25,7 +25,7 @@ func TestTopicMatchesRouteReadsTheCallersMeetingsOnly(t *testing.T) {
 		v = seedScoring(t, topics, name)
 	}
 	const definition = "Shipping a release."
-	sha := topicDefinitionSHA(definition)
+	sha := topicTextSHA(definition)
 	if _, err := topics.store.db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE tag_id='tag_release'`, definition, sha); err != nil {
 		t.Fatal(err)
 	}

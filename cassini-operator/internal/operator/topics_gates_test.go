@@ -275,7 +275,7 @@ func newGateFixture(t *testing.T) gateFixture {
 	t.Helper()
 	s, _ := newTopicsTestService(t)
 	embedTopicTestControls(t, s)
-	f := gateFixture{s: s, v: topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}, sha: topicDefinitionSHA("Exes.")}
+	f := gateFixture{s: s, v: topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}, sha: topicTextSHA("Exes.")}
 	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, f.sha); err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func TestFittedGatesRescoreTheirTopicAndLapseWithTheDefinition(t *testing.T) {
 		t.Fatalf("an unchanged topic is not rescored: %v", queue)
 	}
 	// A new definition voids the fit: its verdicts were about the old one.
-	newSHA := topicDefinitionSHA("Exes and wyes.")
+	newSHA := topicTextSHA("Exes and wyes.")
 	if _, err := s.store.db.Exec(`UPDATE topic_library SET definition='Exes and wyes.',definition_sha=? WHERE tag_id='tag_x'`, newSHA); err != nil {
 		t.Fatal(err)
 	}

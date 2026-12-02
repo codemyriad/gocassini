@@ -1195,7 +1195,7 @@ func TestATooLongDefinitionDoesNotStopTheWorker(t *testing.T) {
 		{"tag_long", "Essays", "TOOLONG definition."},
 	} {
 		if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,'active','manual',1,'a',1,'a',1)`,
-			topic.id, topic.label, strings.ToLower(topic.label), topic.definition, topicDefinitionSHA(topic.definition)); err != nil {
+			topic.id, topic.label, strings.ToLower(topic.label), topic.definition, topicTextSHA(topic.definition)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1299,7 +1299,7 @@ func TestTopicsATooLongNoticeNamesOnlyTheDefinitionsStillTooLong(t *testing.T) {
 		{"tag_essays", "Essays", "TOOLONG essays."},
 	} {
 		if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,'active','manual',1,'a',1,'a',1)`,
-			topic.id, topic.label, strings.ToLower(topic.label), topic.definition, topicDefinitionSHA(topic.definition)); err != nil {
+			topic.id, topic.label, strings.ToLower(topic.label), topic.definition, topicTextSHA(topic.definition)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1317,7 +1317,7 @@ func TestTopicsATooLongNoticeNamesOnlyTheDefinitionsStillTooLong(t *testing.T) {
 		t.Fatalf("before the edit: %q", got)
 	}
 	short := "Short agendas."
-	if _, err := s.store.db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE tag_id='tag_agendas'`, short, topicDefinitionSHA(short)); err != nil {
+	if _, err := s.store.db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE tag_id='tag_agendas'`, short, topicTextSHA(short)); err != nil {
 		t.Fatal(err)
 	}
 	publishTopicTestMeeting(t, s, "job-b", "transcript B", 1)
@@ -1461,7 +1461,7 @@ func TestTopicsATooLongNoticeLastsUntilTheDefinitionIsEdited(t *testing.T) {
 	s, cli := newTopicsTestService(t)
 	ctx := context.Background()
 	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_long','Essays','essays','TOOLONG definition.',?,'active','manual',1,'a',1,'a',1)`,
-		topicDefinitionSHA("TOOLONG definition.")); err != nil {
+		topicTextSHA("TOOLONG definition.")); err != nil {
 		t.Fatal(err)
 	}
 	cli.write("too-long", "TOOLONG")
@@ -1483,7 +1483,7 @@ func TestTopicsATooLongNoticeLastsUntilTheDefinitionIsEdited(t *testing.T) {
 		t.Fatalf("a later meeting cleared a definition that is still too long: %q", lastError())
 	}
 	short := "Short essays."
-	if _, err := s.store.db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE tag_id='tag_long'`, short, topicDefinitionSHA(short)); err != nil {
+	if _, err := s.store.db.Exec(`UPDATE topic_library SET definition=?,definition_sha=? WHERE tag_id='tag_long'`, short, topicTextSHA(short)); err != nil {
 		t.Fatal(err)
 	}
 	publishTopicTestMeeting(t, s, "job-c", "transcript C", 1)
