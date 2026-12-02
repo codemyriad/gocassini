@@ -1319,17 +1319,13 @@ func (s *topicsService) skipTooLong(texts []topicText, v topicVersions) {
 func (s *topicsService) setTooLongNotice(ctx context.Context, texts []topicText) string {
 	var labels []string
 	for _, t := range texts {
-		rows, err := s.store.db.QueryContext(ctx, `SELECT label FROM topic_library WHERE definition_sha=? AND status='active' ORDER BY label`, t.SHA)
+		// A label that cannot be read leaves the notice shorter, never
+		// the definition back in.
+		found, err := queryTopicRows(ctx, s.store.db, scanTopicString, `SELECT label FROM topic_library WHERE definition_sha=? AND status='active' ORDER BY label`, t.SHA)
 		if err != nil {
-			continue
+			s.logf("name a definition that is too long: %v", err)
 		}
-		for rows.Next() {
-			var label string
-			if rows.Scan(&label) == nil {
-				labels = append(labels, label)
-			}
-		}
-		rows.Close()
+		labels = append(labels, found...)
 	}
 	notice := ""
 	if len(texts) > 0 {

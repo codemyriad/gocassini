@@ -125,23 +125,15 @@ Flags:
 // then each meeting is checked against the lifecycle, so no cursor is open
 // while another query runs.
 func exportTopicVerdicts(ctx context.Context, store *topicsStore, w io.Writer) (int, error) {
-	rows, err := store.db.QueryContext(ctx, `SELECT v.opus_name,v.tag_id,v.verdict,v.source,v.at,COALESCE(v.definition_sha,''),COALESCE(v.scorer_key,''),
+	all, err := queryTopicRows(ctx, store.db, func(scan func(...any) error) (topicsExportRow, error) {
+		var r topicsExportRow
+		err := scan(&r.Meeting, &r.Topic, &r.Verdict, &r.Source, &r.At, &r.DefinitionSHA, &r.ScorerKey,
+			&r.Rule, &r.SupportWords, &r.Peak, &r.MinMargin, &r.Language, &r.LanguageConfidence, &r.DetectorVersion)
+		return r, err
+	}, `SELECT v.opus_name,v.tag_id,v.verdict,v.source,v.at,COALESCE(v.definition_sha,''),COALESCE(v.scorer_key,''),
  COALESCE(v.rule,''),v.support_words,v.peak,v.min_margin,COALESCE(m.language,''),m.language_confidence,COALESCE(m.detector_version,'')
  FROM topic_verdict v LEFT JOIN topic_meeting m ON m.opus_name=v.opus_name ORDER BY v.opus_name,v.tag_id`)
 	if err != nil {
-		return 0, err
-	}
-	var all []topicsExportRow
-	for rows.Next() {
-		var r topicsExportRow
-		if err := rows.Scan(&r.Meeting, &r.Topic, &r.Verdict, &r.Source, &r.At, &r.DefinitionSHA, &r.ScorerKey,
-			&r.Rule, &r.SupportWords, &r.Peak, &r.MinMargin, &r.Language, &r.LanguageConfidence, &r.DetectorVersion); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		all = append(all, r)
-	}
-	if err := rows.Close(); err != nil {
 		return 0, err
 	}
 	gates, err := topicGates(ctx, store.db)

@@ -107,23 +107,15 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 		attempt                                                    int
 		finished                                                   int64
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0),
+	retryBlockedBefore := s.now().Add(-topicBlockedRetryAfter).Unix()
+	seen, err := queryTopicRows(ctx, s.db, func(scan func(...any) error) (checked, error) {
+		var c checked
+		err := scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt, &c.reason, &c.model, &c.finished)
+		return c, err
+	}, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0),
  reason,COALESCE(model_revision,''),COALESCE(finished_at,0)
  FROM topic_meeting WHERE state IN (?,?,?)`, topicStateDone, topicStateUnavailable, topicStateBlocked)
 	if err != nil {
-		return 0, nil, err
-	}
-	retryBlockedBefore := s.now().Add(-topicBlockedRetryAfter).Unix()
-	var seen []checked
-	for rows.Next() {
-		var c checked
-		if err := rows.Scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt, &c.reason, &c.model, &c.finished); err != nil {
-			rows.Close()
-			return 0, nil, err
-		}
-		seen = append(seen, c)
-	}
-	if err := rows.Close(); err != nil {
 		return 0, nil, err
 	}
 	// The job database is asked only now: this store has one connection, and
@@ -312,25 +304,22 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context, archive func()
 	if err != nil || enabledAt == "" || s.targets == nil {
 		return 0, err
 	}
-	rows, err := s.rt.store.db.QueryContext(ctx, `SELECT id,COALESCE(publish_finished_at,'') FROM jobs WHERE state='succeeded' AND publish_finished_at>=?`, enabledAt)
-	if err != nil {
+	type publish struct{ id, finished string }
+	jobs, err := queryTopicRows(ctx, s.rt.store.db, func(scan func(...any) error) (publish, error) {
+		var p publish
+		err := scan(&p.id, &p.finished)
+		return p, err
+	}, `SELECT id,COALESCE(publish_finished_at,'') FROM jobs WHERE state='succeeded' AND publish_finished_at>=?`, enabledAt)
+	if err != nil || len(jobs) == 0 {
 		return 0, err
 	}
 	recent := s.store.now().Add(-topicsMissedHookWindow)
 	published := map[string]int{}
-	for rows.Next() {
-		var id, finished string
-		if err := rows.Scan(&id, &finished); err != nil {
-			rows.Close()
-			return 0, err
+	for _, p := range jobs {
+		published[p.id] = topicPriorityBackfill
+		if at := parseUTCTime(p.finished); !at.Before(recent) {
+			published[p.id] = topicPriorityPublish
 		}
-		published[id] = topicPriorityBackfill
-		if at := parseUTCTime(finished); !at.Before(recent) {
-			published[id] = topicPriorityPublish
-		}
-	}
-	if err := rows.Close(); err != nil || len(published) == 0 {
-		return 0, err
 	}
 	known, err := s.store.meetingNames(ctx)
 	if err != nil {
@@ -408,20 +397,8 @@ func (s *topicsStore) queueMissing(ctx context.Context, jobs *Store, targets []s
 // forgetRetiredVectors drops vectors of meetings retired while topic
 // suggestions could not see it happen (an operator that crashed mid-way).
 func (s *topicsService) forgetRetiredVectors(ctx context.Context) error {
-	rows, err := s.vectors.db.QueryContext(ctx, `SELECT opus_name FROM passage_set`)
+	names, err := queryTopicRows(ctx, s.vectors.db, scanTopicString, `SELECT opus_name FROM passage_set`)
 	if err != nil {
-		return err
-	}
-	var names []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			rows.Close()
-			return err
-		}
-		names = append(names, name)
-	}
-	if err := rows.Close(); err != nil {
 		return err
 	}
 	for _, name := range names {
@@ -538,20 +515,12 @@ func (s *topicsService) storedMeetingNames(ctx context.Context) ([]string, error
  UNION SELECT opus_name FROM topic_receipt WHERE opus_name IS NOT NULL AND CAST(response AS TEXT) NOT IN ('{"` + meetingRetireReasonDeleted + `":true}','{"` + meetingRetireReasonExpired + `":true}')`},
 		{s.vectors.db, `SELECT opus_name FROM passage_set`},
 	} {
-		rows, err := source.db.QueryContext(ctx, source.query)
+		names, err := queryTopicRows(ctx, source.db, scanTopicString, source.query)
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			var name string
-			if err := rows.Scan(&name); err != nil {
-				rows.Close()
-				return nil, err
-			}
+		for _, name := range names {
 			seen[name] = true
-		}
-		if err := rows.Close(); err != nil {
-			return nil, err
 		}
 	}
 	names := make([]string, 0, len(seen))

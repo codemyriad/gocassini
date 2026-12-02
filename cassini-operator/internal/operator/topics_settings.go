@@ -115,43 +115,44 @@ func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 	}
 	st.EnabledAt, _ = s.store.meta(ctx, topicMetaEnabledAt)
 	st.BackfillSince, _ = s.store.meta(ctx, topicMetaBackfillSince)
-	if rows, err := s.store.db.QueryContext(ctx, `SELECT state,reason,COUNT(*) FROM topic_meeting GROUP BY state,reason`); err == nil {
-		for rows.Next() {
-			var state, why string
-			var n int
-			if rows.Scan(&state, &why, &n) == nil {
-				st.Counts[state] += n
-				if state == topicStateUnavailable {
-					st.Unavailable[why] += n
-				}
-			}
+	// Status answers with what it could read; what it could not goes to the
+	// log.
+	counts, err := s.store.stateCounts(ctx)
+	if err != nil {
+		s.logf("status: count meetings: %v", err)
+	}
+	for _, c := range counts {
+		st.Counts[c.state] += c.n
+		if c.state == topicStateUnavailable {
+			st.Unavailable[c.reason] += c.n
 		}
-		rows.Close()
 	}
 	var oldest *int64
-	if s.store.db.QueryRowContext(ctx, `SELECT MIN(queued_at) FROM topic_meeting WHERE state IN (?,?)`, topicStateQueued, topicStateRunning).Scan(&oldest) == nil && oldest != nil {
-		st.OldestWaitingSeconds = max(time.Now().Unix()-*oldest, 0)
+	if err := s.store.db.QueryRowContext(ctx, `SELECT MIN(queued_at) FROM topic_meeting WHERE state IN (?,?)`, topicStateQueued, topicStateRunning).Scan(&oldest); err != nil {
+		s.logf("status: oldest waiting meeting: %v", err)
+	} else if oldest != nil {
+		st.OldestWaitingSeconds = max(s.store.now().Unix()-*oldest, 0)
 	}
-	if rows, err := s.store.db.QueryContext(ctx, `SELECT opus_name,reason,last_error FROM topic_meeting WHERE state=? ORDER BY finished_at DESC LIMIT 100`, topicStateBlocked); err == nil {
-		for rows.Next() {
-			var b topicBlockedRow
-			if rows.Scan(&b.Meeting, &b.Reason, &b.Error) == nil {
-				st.Blocked = append(st.Blocked, b)
-			}
-		}
-		rows.Close()
+	blocked, err := queryTopicRows(ctx, s.store.db, func(scan func(...any) error) (topicBlockedRow, error) {
+		var b topicBlockedRow
+		err := scan(&b.Meeting, &b.Reason, &b.Error)
+		return b, err
+	}, `SELECT opus_name,reason,last_error FROM topic_meeting WHERE state=? ORDER BY finished_at DESC LIMIT 100`, topicStateBlocked)
+	if err != nil {
+		s.logf("status: blocked meetings: %v", err)
 	}
-	if rows, err := s.store.db.QueryContext(ctx, `SELECT tag_id,revision,COALESCE(json_extract(change_json,'$.kind'),''),actor,at,redacted_at IS NOT NULL FROM topic_library_event ORDER BY id DESC LIMIT 50`); err == nil {
-		for rows.Next() {
-			var a topicAuditRow
-			var at int64
-			if rows.Scan(&a.TagID, &a.Revision, &a.Kind, &a.Actor, &at, &a.Redacted) == nil {
-				a.At = time.Unix(at, 0).UTC().Format(time.RFC3339)
-				st.Audit = append(st.Audit, a)
-			}
-		}
-		rows.Close()
+	st.Blocked = append(st.Blocked, blocked...)
+	audit, err := queryTopicRows(ctx, s.store.db, func(scan func(...any) error) (topicAuditRow, error) {
+		var a topicAuditRow
+		var at int64
+		err := scan(&a.TagID, &a.Revision, &a.Kind, &a.Actor, &at, &a.Redacted)
+		a.At = time.Unix(at, 0).UTC().Format(time.RFC3339)
+		return a, err
+	}, `SELECT tag_id,revision,COALESCE(json_extract(change_json,'$.kind'),''),actor,at,redacted_at IS NOT NULL FROM topic_library_event ORDER BY id DESC LIMIT 50`)
+	if err != nil {
+		s.logf("status: library audit: %v", err)
 	}
+	st.Audit = append(st.Audit, audit...)
 	st.VectorsBytes = s.vectors.size()
 	st.Worker = s.workerStatus()
 	return st
@@ -333,15 +334,27 @@ func (rt *Runtime) topicsStatusBlock(ctx context.Context, enabled bool) *statusT
 	s.statsMu.Lock()
 	block.Paused = s.stats.Paused
 	s.statsMu.Unlock()
-	if rows, err := s.store.db.QueryContext(ctx, `SELECT state,COUNT(*) FROM topic_meeting GROUP BY state`); err == nil {
-		for rows.Next() {
-			var state string
-			var n int
-			if rows.Scan(&state, &n) == nil {
-				block.Counts[state] = n
-			}
-		}
-		rows.Close()
+	counts, err := s.store.stateCounts(ctx)
+	if err != nil {
+		s.logf("status: count meetings: %v", err)
+	}
+	for _, c := range counts {
+		block.Counts[c.state] += c.n
 	}
 	return block
+}
+
+// topicStateCount is how many topic_meeting rows have a state and reason.
+type topicStateCount struct {
+	state, reason string
+	n             int
+}
+
+// stateCounts counts the topic_meeting rows by state and reason.
+func (s *topicsStore) stateCounts(ctx context.Context) ([]topicStateCount, error) {
+	return queryTopicRows(ctx, s.db, func(scan func(...any) error) (topicStateCount, error) {
+		var c topicStateCount
+		err := scan(&c.state, &c.reason, &c.n)
+		return c, err
+	}, `SELECT state,reason,COUNT(*) FROM topic_meeting GROUP BY state,reason`)
 }

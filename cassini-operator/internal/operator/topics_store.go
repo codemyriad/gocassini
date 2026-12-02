@@ -557,24 +557,16 @@ func forgetTopicMeeting(ctx context.Context, tx *sql.Tx, name, reason string) er
 	if _, err := tx.ExecContext(ctx, `DELETE FROM topic_receipt WHERE opus_name=?`, name); err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT r.caller,r.request_id,r.response FROM topic_receipt r JOIN topic_receipt_target t ON t.caller=r.caller AND t.request_id=r.request_id WHERE t.opus_name=?`, name)
-	if err != nil {
-		return err
-	}
 	type receipt struct {
 		caller, id string
 		raw        []byte
 	}
-	var receipts []receipt
-	for rows.Next() {
+	receipts, err := queryTopicRows(ctx, tx, func(scan func(...any) error) (receipt, error) {
 		var r receipt
-		if err := rows.Scan(&r.caller, &r.id, &r.raw); err != nil {
-			rows.Close()
-			return err
-		}
-		receipts = append(receipts, r)
-	}
-	if err := rows.Close(); err != nil {
+		err := scan(&r.caller, &r.id, &r.raw)
+		return r, err
+	}, `SELECT r.caller,r.request_id,r.response FROM topic_receipt r JOIN topic_receipt_target t ON t.caller=r.caller AND t.request_id=r.request_id WHERE t.opus_name=?`, name)
+	if err != nil {
 		return err
 	}
 	for _, r := range receipts {

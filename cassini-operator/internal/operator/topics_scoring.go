@@ -75,22 +75,15 @@ func (s *topicsStore) missingTextVectors(ctx context.Context, v topicVersions) (
 	for _, c := range topicControls {
 		want = append(want, topicText{topicTextControl, topicTextSHA(c.Definition), c.Definition})
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT definition_sha,definition FROM topic_library WHERE status='active'`)
+	definitions, err := queryTopicRows(ctx, s.db, func(scan func(...any) error) (topicText, error) {
+		t := topicText{Kind: topicTextDefinition}
+		err := scan(&t.SHA, &t.Text)
+		return t, err
+	}, `SELECT DISTINCT definition_sha,definition FROM topic_library WHERE status='active'`)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var t topicText
-		if err := rows.Scan(&t.SHA, &t.Text); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		t.Kind = topicTextDefinition
-		want = append(want, t)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
+	want = append(want, definitions...)
 	var missing []topicText
 	for _, t := range want {
 		_, ok, err := s.textVector(ctx, t.Kind, t.SHA, v)
@@ -157,30 +150,27 @@ func (s *topicsStore) scoringInputs(ctx context.Context, v topicVersions) (topic
 		}
 		in.Controls = append(in.Controls, vector)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT l.tag_id,l.label_folded,l.definition_sha,l.origin,t.vector FROM topic_library l
+	topics, err := queryTopicRows(ctx, s.db, func(scan func(...any) error) (topicForScoring, error) {
+		var t topicForScoring
+		var blob []byte
+		var origin string
+		if err := scan(&t.TagID, &t.LabelFolded, &t.DefinitionSHA, &origin, &blob); err != nil {
+			return t, err
+		}
+		var err error
+		if t.Vector, err = decodeTopicVector(blob); err != nil {
+			return t, err
+		}
+		t.Starter = currentStarter(origin, t.DefinitionSHA)
+		t.Params, t.ScorerKey = topicScorerV1, in.ScorerKey
+		return t, nil
+	}, `SELECT l.tag_id,l.label_folded,l.definition_sha,l.origin,t.vector FROM topic_library l
  JOIN topic_text_vector t ON t.kind=? AND t.sha=l.definition_sha AND t.model_revision=? AND t.recipe_version=?
  WHERE l.status='active' ORDER BY l.tag_id`, topicTextDefinition, v.ModelRevision, v.RecipeVersion)
 	if err != nil {
 		return in, false, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var t topicForScoring
-		var blob []byte
-		var origin string
-		if err := rows.Scan(&t.TagID, &t.LabelFolded, &t.DefinitionSHA, &origin, &blob); err != nil {
-			return in, false, err
-		}
-		if t.Vector, err = decodeTopicVector(blob); err != nil {
-			return in, false, err
-		}
-		t.Starter = currentStarter(origin, t.DefinitionSHA)
-		t.Params, t.ScorerKey = topicScorerV1, in.ScorerKey
-		in.Topics = append(in.Topics, t)
-	}
-	if err := rows.Close(); err != nil {
-		return in, false, err
-	}
+	in.Topics = append(in.Topics, topics...)
 	gates, err := topicGates(ctx, s.db)
 	if err != nil {
 		return in, false, err
@@ -385,22 +375,14 @@ func (c topicCarried) has(ctx context.Context, tx *sql.Tx, t topicForScoring) bo
 // (someone tagged it by hand) becomes a direct confirmation, as if the scorer
 // had found the tag there.
 func settleCarriedSuggestions(ctx context.Context, tx *sql.Tx, name string, now int64) error {
-	rows, err := tx.QueryContext(ctx, `SELECT s.tag_id,l.label_folded,s.definition_sha,s.scorer_key FROM topic_suggestion s
- JOIN topic_library l ON l.tag_id=s.tag_id WHERE s.opus_name=? AND s.state='pending'`, name)
-	if err != nil {
-		return err
-	}
 	type pending struct{ tagID, label, definition, scorer string }
-	var open []pending
-	for rows.Next() {
+	open, err := queryTopicRows(ctx, tx, func(scan func(...any) error) (pending, error) {
 		var p pending
-		if err := rows.Scan(&p.tagID, &p.label, &p.definition, &p.scorer); err != nil {
-			rows.Close()
-			return err
-		}
-		open = append(open, p)
-	}
-	if err := rows.Close(); err != nil || len(open) == 0 {
+		err := scan(&p.tagID, &p.label, &p.definition, &p.scorer)
+		return p, err
+	}, `SELECT s.tag_id,l.label_folded,s.definition_sha,s.scorer_key FROM topic_suggestion s
+ JOIN topic_library l ON l.tag_id=s.tag_id WHERE s.opus_name=? AND s.state='pending'`, name)
+	if err != nil || len(open) == 0 {
 		return err
 	}
 	carried, err := carriedTopicTags(ctx, tx, name)
