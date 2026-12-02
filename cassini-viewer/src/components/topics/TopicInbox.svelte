@@ -157,6 +157,10 @@
     }
   }
 
+  // A name and a definition within the limit: what the server accepts.
+  const canCreate = (draft: { label: string; definition: string }) =>
+    !!draft.label.trim() && !!draft.definition.trim() && definitionRoom(draft.definition).left >= 0;
+
   // separate: beside the retired topic that has the name, as a new one.
   async function create(proposal: TopicProposal, separate = false) {
     if (!creating) return;
@@ -275,9 +279,9 @@
             <div class="flex justify-end gap-2">
               <button type="button" class="btn btn-ghost btn-xs" on:click={() => (creating = null)}>Cancel</button>
               {#if draft.retired}
-                <button type="button" class="btn btn-xs" disabled={busy} on:click={() => create(proposal, true)}>Create a separate topic</button>
+                <button type="button" class="btn btn-xs" disabled={busy || !canCreate(draft)} on:click={() => create(proposal, true)}>Create a separate topic</button>
               {/if}
-              <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !draft.label.trim() || !draft.definition.trim() || definitionRoom(draft.definition).left < 0}
+              <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !canCreate(draft)}
                 on:click={() => create(proposal)}>{draft.confirm ? "Create topic anyway" : "Create topic"}</button>
             </div>
           </div>

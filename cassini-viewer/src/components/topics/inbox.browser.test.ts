@@ -320,6 +320,22 @@ describe("Proposed topics", () => {
     expect(page.getByRole("button", { name: "Create a separate topic" }).query()).toBeNull();
   });
 
+  it("offers a separate topic only for a definition the server would accept", async () => {
+    const provider = show();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Parking");
+    const definition = page.getByRole("textbox", { name: "Definition" });
+    await definition.fill("Where staff leave their cars.");
+    provider.decideTopicProposal.mockRejectedValueOnce(new AnnotationError(409, "topic-retired", "tag_old"));
+    await page.getByRole("button", { name: "Create topic" }).first().click();
+    const separate = page.getByRole("button", { name: "Create a separate topic" });
+    await expect.element(separate).toBeEnabled();
+    await definition.fill("");
+    await expect.element(separate).toBeDisabled();
+    await definition.fill("x".repeat(2000));
+    await expect.element(separate).toBeDisabled();
+  });
+
   it("says when the list could not be loaded", async () => {
     const provider = show();
     provider.loadTopicProposals.mockRejectedValue(new Error("down"));
