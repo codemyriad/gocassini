@@ -104,6 +104,9 @@ type Runtime struct {
 	modelMu           sync.Mutex
 	modelCancel       context.CancelFunc
 	modelJobID        string
+	// recheckJobID is the job recheckEmbeddingModel queued, guarded by
+	// modelMu. Its check never waits for memory or for the build gate.
+	recheckJobID string
 	// modelInventoryCache holds `cassini models list` results per device;
 	// see cachedModelInventory.
 	modelInventoryMu    sync.Mutex

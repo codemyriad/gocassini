@@ -147,7 +147,9 @@ func (rt *Runtime) modelInventory(ctx context.Context, device string) ([]modelIn
 }
 
 // recheckEmbeddingModel queues the installed topics model for its runtime
-// check again.
+// check again. The model stays ready while the check waits: runModelJob puts
+// the job back to ready, and does not check, while memory or the build gate
+// is taken.
 func (rt *Runtime) recheckEmbeddingModel() {
 	models, err := rt.modelInventory(rt.ctx, deviceCPU)
 	if err != nil {
@@ -156,12 +158,27 @@ func (rt *Runtime) recheckEmbeddingModel() {
 	for _, m := range models {
 		if m.Kind == modelKindEmbedding && m.Installed {
 			j, e := rt.enqueueModel(rt.ctx, m, deviceCPU)
-			if e == nil && j.State == "ready" {
-				_, _ = rt.store.db.ExecContext(rt.ctx, `UPDATE model_install_jobs SET state='queued' WHERE id=? AND state='ready'`, j.ID)
+			if e != nil || j.State != "ready" {
+				continue
 			}
+			rt.modelMu.Lock()
+			res, e := rt.store.db.ExecContext(rt.ctx, `UPDATE model_install_jobs SET state='queued' WHERE id=? AND state='ready'`, j.ID)
+			if e == nil {
+				if n, _ := res.RowsAffected(); n == 1 {
+					rt.recheckJobID = j.ID
+				}
+			}
+			rt.modelMu.Unlock()
 		}
 	}
 }
+
+// errModelRecheckDeferred is a recheck that found memory or the build gate
+// taken: it is tried again later, and the model stays ready meanwhile.
+var errModelRecheckDeferred = errors.New("model recheck deferred")
+
+// modelRecheckRetry is how long a deferred recheck waits.
+const modelRecheckRetry = 5 * time.Minute
 
 // findModel returns a model that can be selected, installed or checked for
 // a setting. A retired model is never one of them: only admitStandIn looks at
@@ -432,6 +449,7 @@ func (rt *Runtime) startModelWorker() {
 		// checked again in the background, once no other job waits: it never
 		// delays the transcription model. A failure pauses suggestions.
 		recheckEmbedding := rt.topicSuggestionsOn(rt.ctx)
+		var recheckAt time.Time
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
 		for {
@@ -452,12 +470,14 @@ func (rt *Runtime) startModelWorker() {
 					// The locked preview runs no topics model job, even one
 					// queued before it was locked.
 					if j.State == "queued" && (j.Model != defaultEmbeddingModel || rt.topicsUnlocked(rt.ctx)) {
-						rt.runModelJob(j)
+						if rt.runModelJob(j) {
+							recheckEmbedding, recheckAt = true, time.Now().Add(modelRecheckRetry)
+						}
 						ran = true
 						break
 					}
 				}
-				if !ran && recheckEmbedding && checkErr == nil {
+				if !ran && recheckEmbedding && checkErr == nil && !time.Now().Before(recheckAt) {
 					recheckEmbedding = false
 					rt.recheckEmbeddingModel()
 				}
@@ -470,7 +490,11 @@ func (rt *Runtime) startModelWorker() {
 		}
 	}()
 }
-func (rt *Runtime) runModelJob(job modelJob) {
+
+// runModelJob installs and checks one queued model. It reports whether the
+// job was a recheck of a ready model that was put off: the caller asks again
+// later.
+func (rt *Runtime) runModelJob(job modelJob) (recheckDeferred bool) {
 	rt.modelMu.Lock()
 	ctx, cancel := context.WithCancel(rt.ctx)
 	// Recheck cancellation after selecting a queued snapshot.
@@ -479,8 +503,13 @@ func (rt *Runtime) runModelJob(job modelJob) {
 	if err != nil || state != "queued" {
 		cancel()
 		rt.modelMu.Unlock()
-		return
+		return false
 	}
+	// A recheck of a model that is ready already is optional: it neither
+	// waits for memory nor holds the build gate while it waits.
+	recheck := job.ID == rt.recheckJobID
+	rt.recheckJobID = ""
+	readyProgress := job.Progress
 	rt.modelCancel = cancel
 	rt.modelJobID = job.ID
 	rt.modelMu.Unlock()
@@ -495,25 +524,37 @@ func (rt *Runtime) runModelJob(job modelJob) {
 		// Cancel can interrupt. The probe removes the files of the model this
 		// one replaces, so holding the gate is also what keeps it from
 		// removing them under a build standing in with them.
-		for !rt.buildExecutionMu.TryLock() {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(250 * time.Millisecond):
+		limits := resourceLimitsFromEnv()
+		needMB := limits.minFreeMemForBuild(job.Device, job.Model)
+		if recheck {
+			if probeAvailableMem() < needMB || !rt.buildExecutionMu.TryLock() {
+				return errModelRecheckDeferred
+			}
+		} else {
+			for !rt.buildExecutionMu.TryLock() {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(250 * time.Millisecond):
+				}
 			}
 		}
 		defer rt.buildExecutionMu.Unlock()
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		limits := resourceLimitsFromEnv()
+		if recheck && probeAvailableMem() < needMB {
+			return errModelRecheckDeferred
+		}
 		job.State = "checking"
 		job.Progress.Phase = "checking"
 		if err := rt.updateModelJob(job); err != nil {
 			return err
 		}
-		if err := limits.waitForMemory(ctx, limits.minFreeMemForBuild(job.Device, job.Model), rt.logger.Printf); err != nil {
-			return err
+		if !recheck {
+			if err := limits.waitForMemory(ctx, needMB, rt.logger.Printf); err != nil {
+				return err
+			}
 		}
 		err := rt.modelCommand(ctx, &job, "probe", false)
 		rt.noteModelCheck(ctx, job.Model, job.Revision, job.Device, err)
@@ -522,11 +563,22 @@ func (rt *Runtime) runModelJob(job modelJob) {
 	err = run()
 	if ctx.Err() != nil {
 		if rt.ctx.Err() != nil {
-			job.State = "queued"
-			job.Error = ""
+			// A recheck that shutdown stopped leaves the model ready, as it
+			// was; the next start checks it again.
+			job.State, job.Error = "queued", ""
+			if recheck {
+				job.State, job.Progress = "ready", readyProgress
+			}
 			_ = rt.updateModelJob(job)
 		}
-		return
+		return false
+	}
+	if errors.Is(err, errModelRecheckDeferred) {
+		job.State, job.Error, job.Progress = "ready", "", readyProgress
+		if err := rt.updateModelJob(job); err != nil {
+			rt.logger.Printf("persist model result: %v", err)
+		}
+		return true
 	}
 	if err != nil {
 		job.State = "failed"
@@ -539,6 +591,7 @@ func (rt *Runtime) runModelJob(job modelJob) {
 	if err := rt.updateModelJob(job); err != nil {
 		rt.logger.Printf("persist model result: %v", err)
 	}
+	return false
 }
 func (rt *Runtime) modelCommand(ctx context.Context, job *modelJob, action string, noProbe bool) error {
 	args := []string{"models", action, job.Model, "--revision", job.Revision, "--cache-root", rt.cfg.ModelCacheRoot, "--device", job.Device, "--progress-json"}
