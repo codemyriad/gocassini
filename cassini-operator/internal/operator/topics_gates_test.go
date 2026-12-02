@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"math/rand/v2"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -16,10 +18,25 @@ func gateVector(c float64) []float32 {
 }
 
 func gateSample(meeting string, c float64, positive bool) topicGateSample {
-	return topicGateSample{Meeting: meeting, Positive: positive, Passages: []topicPassage{{StartMS: 0, EndMS: 60000, WordCount: 120, Vector: gateVector(c)}}}
+	passages := []topicPassage{{StartMS: 0, EndMS: 60000, WordCount: 120, Vector: gateVector(c)}}
+	return topicGateSample{Meeting: meeting, Positive: positive, Passages: topicPassageScores(passages, gateTopic, gateControls, topicScorerV1)}
 }
 
 var gateTopic, gateControls = []float32{1, 0, 0, 0}, [][]float32{{0, 0, 0, 1}}
+
+// fitGate fits a topic that scores under the global gate, or under held.
+func fitGate(t *testing.T, samples []topicGateSample, held ...float64) topicGate {
+	t.Helper()
+	p := topicScorerV1
+	if len(held) == 1 {
+		p.Threshold = held[0]
+	}
+	gate, err := fitTopicGate(context.Background(), samples, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gate
+}
 
 func TestReviewFitsCannotRelaxEitherGlobalCutoff(t *testing.T) {
 	for _, gate := range topicGateGrid {
@@ -37,10 +54,13 @@ func TestAGateFitsRejectionsAboveTheGlobalGate(t *testing.T) {
 	for i := range 8 {
 		samples = append(samples, gateSample(fmt.Sprintf("n%d", i), 0.705, false))
 	}
-	gate, ok := fitTopicGate(samples, gateTopic, gateControls)
+	gate := fitGate(t, samples)
 	// Every gate from 0.71 to 0.75 decides all; the one nearest 0.68/0.06 wins.
-	if !ok || gate.Threshold != 0.71 || gate.Margin != 0.06 || gate.HeldOutAccuracy != 1 || gate.GlobalAccuracy != 22.0/30 || gate.Rejections != 8 {
-		t.Fatalf("%+v %v", gate, ok)
+	if gate.Threshold != 0.71 || gate.Margin != 0.06 || gate.HeldOutAccuracy != 1 || gate.GlobalAccuracy != 22.0/30 || gate.Rejections != 8 {
+		t.Fatalf("%+v", gate)
+	}
+	if gate.TrivialAccuracy != 22.0/30 || gate.ConfirmedKept != 1 || gate.Rule != topicGateRule {
+		t.Fatalf("what the fit was held against: %+v", gate)
 	}
 }
 
@@ -52,8 +72,153 @@ func TestAGateNeedsToBeatTheGlobalOneOnHeldOutMeetings(t *testing.T) {
 		c := []float64{0.705, 0.725, 0.745}[i%3]
 		samples = append(samples, gateSample(fmt.Sprintf("m%d", i), c, i%2 == 0))
 	}
-	if gate, ok := fitTopicGate(samples, gateTopic, gateControls); ok {
+	if gate := fitGate(t, samples); gate.fitted() {
 		t.Fatalf("a fit on noise was kept: %+v", gate)
+	}
+}
+
+// Every verdict is on a meeting that was suggested. When people reject a
+// topic more often than they confirm it, "suggest less" decides more verdicts
+// right at any score, and one sample in three of a balanced topic has some
+// gate a verdict ahead by chance. Neither is a reason to fit.
+func TestAGateIsNotFittedToVerdictsTheScoreDoesNotExplain(t *testing.T) {
+	const seeds = 100
+	for _, split := range [][2]int{{8, 12}, {2, 18}, {5, 15}, {10, 10}, {12, 8}, {20, 20}, {60, 40}, {50, 50}} {
+		fitted := 0
+		for seed := range seeds {
+			// Confirmed and rejected meetings score alike: 0.69 to 0.78.
+			r := rand.New(rand.NewPCG(uint64(seed), 7))
+			var samples []topicGateSample
+			for i := range split[0] + split[1] {
+				samples = append(samples, gateSample(fmt.Sprintf("m%d", i), 0.69+0.09*r.Float64(), i < split[0]))
+			}
+			if fitGate(t, samples).fitted() {
+				fitted++
+			}
+		}
+		t.Logf("%d confirmed, %d rejected: fitted in %d of %d samples", split[0], split[1], fitted, seeds)
+		if fitted > seeds/20 {
+			t.Errorf("%d confirmed, %d rejected, no relation to the score: a gate was fitted in %d of %d samples", split[0], split[1], fitted, seeds)
+		}
+	}
+}
+
+func TestAGateMustLeadByMoreTheMoreEvenlyTheVerdictsSplit(t *testing.T) {
+	for _, c := range []struct{ confirms, rejections, gain int }{
+		{22, 8, 4}, {100, 8, 4}, {8, 12, 4}, {10, 10, 5}, {20, 20, 7}, {50, 50, 10}, {60, 40, 5},
+	} {
+		if got := topicGateMinGain(c.confirms, c.rejections); got != c.gain {
+			t.Errorf("%d confirmed, %d rejected: gain %d, want %d", c.confirms, c.rejections, got, c.gain)
+		}
+	}
+}
+
+// A gate that decides more verdicts right by no longer suggesting meetings
+// people confirmed is switching the topic off, not sharpening it.
+func TestAGateMustStillSuggestMostConfirmedMeetings(t *testing.T) {
+	samples := func(lowConfirms int) []topicGateSample {
+		var out []topicGateSample
+		for i := range 14 {
+			out = append(out, gateSample(fmt.Sprintf("p%d", i), 0.78, true))
+		}
+		for i := range 12 {
+			out = append(out, gateSample(fmt.Sprintf("n%d", i), 0.705, false))
+		}
+		for i := range lowConfirms {
+			out = append(out, gateSample(fmt.Sprintf("low%d", i), 0.705, true))
+		}
+		return out
+	}
+	// 0.71 turns down the twelve rejections and five confirmed meetings of
+	// nineteen: seven verdicts ahead, with a quarter of the confirmed hidden.
+	if gate := fitGate(t, samples(5)); gate.fitted() || gate.HeldOutAccuracy-gate.TrivialAccuracy < 7.0/31-1e-9 {
+		t.Fatalf("a gate that hides 5 of 19 confirmed meetings: %+v", gate)
+	}
+	if gate := fitGate(t, samples(3)); gate.Threshold != 0.71 || gate.ConfirmedKept != 14.0/17 {
+		t.Fatalf("a gate that hides 3 of 17: %+v", gate)
+	}
+}
+
+// An accepted gate does not fall back to the global one because later
+// verdicts no longer prove it: each change withdraws or restores suggestions
+// people are reviewing.
+func TestAnAcceptedGateStaysUntilTheVerdictsTurnAgainstIt(t *testing.T) {
+	var samples []topicGateSample
+	for i := range 22 {
+		samples = append(samples, gateSample(fmt.Sprintf("p%d", i), 0.75, true))
+	}
+	for i := range 8 {
+		samples = append(samples, gateSample(fmt.Sprintf("n%d", i), 0.705, false))
+	}
+	if gate := fitGate(t, samples); gate.Threshold != 0.71 {
+		t.Fatalf("first fit: %+v", gate)
+	}
+	// Twenty rejections arrive at the score of the confirmed meetings: no
+	// gate tells them apart, and 0.71 leads "suggest none" by two verdicts.
+	later := samples
+	for i := range 20 {
+		later = append(later, gateSample(fmt.Sprintf("r%d", i), 0.75, false))
+	}
+	if gate := fitGate(t, later); gate.fitted() {
+		t.Fatalf("a first fit on these verdicts is not accepted: %+v", gate)
+	}
+	if gate := fitGate(t, later, 0.71); gate.Threshold != 0.71 || gate.Margin != topicScorerV1.Margin {
+		t.Fatalf("the accepted gate still beats the global one and stays: %+v", gate)
+	}
+	// People confirm as many meetings under the gate as they rejected there:
+	// it no longer beats the global gate, and it hides them.
+	against := samples
+	for i := range 8 {
+		against = append(against, gateSample(fmt.Sprintf("c%d", i), 0.705, true))
+	}
+	if gate := fitGate(t, against, 0.71); gate.fitted() {
+		t.Fatalf("a gate the verdicts turned against is dropped: %+v", gate)
+	}
+}
+
+func TestARefitMovesAnAcceptedGateOnlyForAClearGain(t *testing.T) {
+	samples := func(higherRejections int) []topicGateSample {
+		var out []topicGateSample
+		for i := range 22 {
+			out = append(out, gateSample(fmt.Sprintf("p%d", i), 0.75, true))
+		}
+		for i := range 8 {
+			out = append(out, gateSample(fmt.Sprintf("n%d", i), 0.705, false))
+		}
+		for i := range higherRejections {
+			out = append(out, gateSample(fmt.Sprintf("h%d", i), 0.725, false))
+		}
+		return out
+	}
+	// One rejection above the accepted gate: 0.73 is one verdict ahead.
+	if gate := fitGate(t, samples(1)); gate.Threshold != 0.73 {
+		t.Fatalf("a first fit takes the best gate: %+v", gate)
+	}
+	if gate := fitGate(t, samples(1), 0.71); gate.Threshold != 0.71 {
+		t.Fatalf("one verdict does not move an accepted gate: %+v", gate)
+	}
+	if gate := fitGate(t, samples(4), 0.71); gate.Threshold != 0.73 {
+		t.Fatalf("four verdicts ahead does: %+v", gate)
+	}
+	// A looser gate that decides the same verdicts does not replace a
+	// stricter one that was accepted.
+	if gate := fitGate(t, samples(0), 0.74); gate.Threshold != 0.74 {
+		t.Fatalf("an equal gate nearer the global one replaced the accepted gate: %+v", gate)
+	}
+}
+
+func TestAGateFitStopsWhenItsWorkIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	samples := []topicGateSample{gateSample("m", 0.75, true)}
+	if _, err := fitTopicGate(ctx, samples, topicScorerV1); err != context.Canceled {
+		t.Fatalf("a cancelled fit: %v", err)
+	}
+	f := newGateFixture(t)
+	f.seed(t, "m.opus", 0.75, "confirmed", "review", true)
+	inputs, _, _ := f.s.store.scoringInputs(context.Background(), f.v)
+	if _, err := f.s.gateSamples(ctx, inputs.Topics[0], inputs.Controls, []topicGateVerdict{{Meeting: "m.opus", Positive: true}}, f.v); err != context.Canceled {
+		t.Fatalf("reading samples after a cancel: %v", err)
 	}
 }
 
@@ -69,7 +234,7 @@ func TestAGateLeavesOutEveryVerdictOfAMeetingTogether(t *testing.T) {
 		s := gateSample(fmt.Sprintf("n%d", i), 0.705+float64(i)*0.02, false)
 		samples = append(samples, s, s)
 	}
-	gate, _ := fitTopicGate(samples, gateTopic, gateControls)
+	gate := fitGate(t, samples)
 	if gate.HeldOutAccuracy >= 1 {
 		t.Fatalf("held-out accuracy must count each meeting out of its own fit: %+v", gate)
 	}
@@ -319,8 +484,20 @@ func TestSwappingAVerdictRefitsAndAScorerChangeVoidsTheGate(t *testing.T) {
 	f.expire(t)
 	f.s.fitGates(ctx, f.v)
 	second, _ := f.gate(t)
-	if second.VerdictsDigest == first.VerdictsDigest || second.FittedAt == 0 || second.Threshold != 0.73 {
+	if second.VerdictsDigest == first.VerdictsDigest || second.FittedAt == 0 || second.Verdicts != 30 {
 		t.Fatalf("a swapped verdict refits: %+v", second)
+	}
+	// One verdict above the accepted gate does not move it; four do.
+	if second.Threshold != 0.71 {
+		t.Fatalf("the accepted gate moved for one verdict: %+v", second)
+	}
+	for i := 10; i < 13; i++ {
+		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.725, "rejected", "review", true)
+	}
+	f.expire(t)
+	f.s.fitGates(ctx, f.v)
+	if second, _ = f.gate(t); second.Threshold != 0.73 {
+		t.Fatalf("four rejections above the gate move it: %+v", second)
 	}
 	// A gate fitted against another global scorer does not apply.
 	second.GlobalKey = "an older scorer"
@@ -329,6 +506,132 @@ func TestSwappingAVerdictRefitsAndAScorerChangeVoidsTheGate(t *testing.T) {
 	inputs, _, _ := f.s.store.scoringInputs(ctx, f.v)
 	if inputs.Topics[0].Params != topicScorerV1 {
 		t.Fatalf("a gate from another scorer applies: %+v", inputs.Topics[0].Params)
+	}
+}
+
+// A gate stored by a build with a looser acceptance test is not trusted:
+// it is fitted again at once, and gets no credit for having been accepted.
+func TestAGateFittedUnderAnEarlierRuleIsFittedAgainAsAFirstFit(t *testing.T) {
+	f := newGateFixture(t)
+	ctx := context.Background()
+	for i := range 22 {
+		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.75, "confirmed", "review", true)
+	}
+	for i := range 8 {
+		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.705, "rejected", "review", true)
+	}
+	if err := f.s.fitGates(ctx, f.v); err != nil {
+		t.Fatal(err)
+	}
+	current, _ := f.gate(t)
+	if current.Threshold != 0.71 || current.Rule != topicGateRule {
+		t.Fatalf("fit: %+v", current)
+	}
+	f.s.store.doneRescore(ctx, "tag_x", 1)
+	// The same verdicts, just fitted, under a stricter gate than they call
+	// for: only the rule differs.
+	old := current
+	old.Threshold, old.Rule = 0.74, 0
+	if err := f.s.setGate(ctx, "tag_x", &old, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.fitGates(ctx, f.v); err != nil {
+		t.Fatal(err)
+	}
+	if refitted, _ := f.gate(t); refitted.Threshold != 0.71 || refitted.Rule != topicGateRule {
+		t.Fatalf("a gate from an earlier rule was kept: %+v", refitted)
+	}
+	if queue, _ := f.s.store.rescoreQueue(ctx); queue["tag_x"] == 0 {
+		t.Fatal("the changed gate rescores its topic")
+	}
+	// Under the current rule the same stored gate would have stayed: it
+	// decides the same verdicts as 0.71.
+	old.Rule = topicGateRule
+	f.s.setGate(ctx, "tag_x", &old, false)
+	f.expire(t)
+	f.s.fitGates(ctx, f.v)
+	if kept, _ := f.gate(t); kept.Threshold != 0.74 {
+		t.Fatalf("an accepted gate of the current rule: %+v", kept)
+	}
+}
+
+// A verdict on a meeting that cannot be embedded in the current space must
+// not have its topic fitted again every hour with nothing changed.
+func TestAMeetingWithoutVectorsDoesNotKeepItsTopicRefitting(t *testing.T) {
+	f := newGateFixture(t)
+	ctx := context.Background()
+	for i := range 22 {
+		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.75, "confirmed", "review", true)
+	}
+	for i := range 8 {
+		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.705, "rejected", "review", true)
+	}
+	// Blocked since a model change: its row and vectors are of another model.
+	if _, err := f.s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,model_revision,recipe_version,chunker_version,queued_at) VALUES('old.opus','old','blocked',0,'another-model',?,?,1)`, f.v.RecipeVersion, f.v.ChunkerVersion); err != nil {
+		t.Fatal(err)
+	}
+	f.s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES('old.opus','tag_x','rejected','review',1,?,?)`, f.sha, topicsScorerKey())
+	if err := f.s.fitGates(ctx, f.v); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := f.gate(t); g.Threshold != 0.71 || g.Verdicts != 31 || g.Samples != 30 {
+		t.Fatalf("fit without the meeting that has no vectors: %+v", g)
+	}
+	f.expire(t)
+	if err := f.s.fitGates(ctx, f.v); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := f.gate(t); g.FittedAt != 0 {
+		t.Fatalf("nothing changed, and the topic was fitted again: %+v", g)
+	}
+	// The meeting is embedded at last: that is a change.
+	f.s.store.db.Exec(`UPDATE topic_meeting SET state='done',model_revision=? WHERE opus_name='old.opus'`, f.v.ModelRevision)
+	f.addVectors(t, "old.opus", 0.705)
+	if err := f.s.fitGates(ctx, f.v); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := f.gate(t); g.FittedAt == 0 || g.Samples != 31 {
+		t.Fatalf("a meeting embedded since refits its topic: %+v", g)
+	}
+}
+
+// The fit reads the verdicts of every topic in one pass over topic_verdict:
+// only reviews of the topic's current definition, and only of active topics.
+func TestGateVerdictsAreReadForEveryTopicAtOnce(t *testing.T) {
+	f := newGateFixture(t)
+	ctx := context.Background()
+	db := f.s.store.db
+	for _, tag := range []string{"tag_y", "tag_gone"} {
+		status := topicStatusActive
+		if tag == "tag_gone" {
+			status = "retired"
+		}
+		if _, err := db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,'Wyes.','ysha',?,'manual',1,'a',1,'a',1)`, tag, tag, tag, status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.seed(t, "a.opus", 0.75, "confirmed", "review", true)
+	f.seed(t, "b.opus", 0.75, "rejected", "review", false)
+	f.seed(t, "direct.opus", 0.75, "confirmed", "direct", true)
+	verdict := func(name, tag, sha string) {
+		if _, err := db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES(?,?,'rejected','review',1,?,'k')`, name, tag, sha); err != nil {
+			t.Fatal(err)
+		}
+	}
+	verdict("a.opus", "tag_y", "ysha")
+	verdict("b.opus", "tag_y", "an earlier definition")
+	verdict("a.opus", "tag_gone", "ysha")
+	verdict("never-queued.opus", "tag_y", "ysha")
+	got, err := f.s.gateVerdicts(ctx, f.v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[topicGateVerdictKey][]topicGateVerdict{
+		{"tag_x", f.sha}:  {{Meeting: "a.opus", Positive: true, Embedded: true}, {Meeting: "b.opus", Embedded: true}},
+		{"tag_y", "ysha"}: {{Meeting: "a.opus", Embedded: true}, {Meeting: "never-queued.opus"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("verdicts %+v", got)
 	}
 }
 
