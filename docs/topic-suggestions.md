@@ -23,6 +23,10 @@ design is in [proposals/automatic-tagging](./proposals/automatic-tagging/README.
 >   languages say that their language is not validated;
 > - it has run only on amd64 servers, on the CPU. arm64 and the CUDA image are
 >   not tested.
+>
+> The words of the topic screens are in the app's translation dictionaries,
+> in English only for now. Readers in other languages see them in English
+> until they are translated.
 
 ## Unannounced preview
 
@@ -51,11 +55,16 @@ docker exec nc_app_gocassini cassini-operator topics-preview off
 
 Locked, they behave as if switched off: nothing is read, queued or suggested,
 and Settings hides them. Everything they stored is kept, and so is the
-Settings switch, so `topics-preview on` brings them back as they were.
+Settings switch, so `topics-preview on` brings them back as they were. The
+one exception is the topic data of a meeting deleted meanwhile: Cassini
+removes it within the hour, as when suggestions are on.
 `cassini-operator topics-preview status` says whether they are locked and
 whether the Settings switch is on. `backfill-topics` refuses while they are
 locked. A locked install still has an empty `topics.sqlite3` beside the
 operator database, and an idle worker that reads the lock every 30 seconds.
+On a server that stored topic data before it was locked, that worker also
+lists the recordings folder once an hour, to remove the topic data of
+deleted meetings.
 
 ## Words used on this page
 
@@ -83,9 +92,11 @@ the arrows move between meetings, Space selects, C confirms and R says "not
 this meeting". C and R do nothing while the key is held down.
 
 The queue opens with the preview line, then one line of coverage, for
-example "Checked 112 of the 130 meetings you can see · 12 waiting · 6 could
-not be checked (no transcript) · 9 in languages not yet validated", and its
-limits: a missing suggestion does not mean the topic was absent. List rows
+example "Checked 112 of the 130 meetings you can see · 12 meetings waiting ·
+6 meetings could not be checked (no transcript) · 9 meetings in languages not
+yet validated", and its limits: a missing suggestion does not mean the topic
+was absent. A meeting whose check failed is counted under "could not be
+checked (checking failed)". List rows
 carry a dashed "2 suggested" badge. Tag filters and search never match a
 suggestion. Like search, the queue lists the meetings your current shares let
 you read; opening or deciding one checks your access to that recording again.
@@ -168,7 +179,10 @@ manual or suggested tag to a recording requires read access to that recording.
 - A new definition needs the model once. While a meeting is recorded or
   transcribed, or while Cassini prepares the topics, the preview says so and
   starts by itself when it can. Each person can have about 30 new
-  definitions compared in a row, then one more every 5 seconds.
+  definitions compared in a row, then one more every 5 seconds. After too
+  many, the preview says so and starts again by itself once the server's
+  wait is over. When the server cannot run the preview at all, it says "The
+  passage preview is not available on this server right now."
 - **Write the definition in the language the meetings are held in.** A
   definition in another language matches less: on our two Italian meetings,
   English definitions found 3 of the 7 labelled topics.
@@ -178,16 +192,19 @@ manual or suggested tag to a recording requires read access to that recording.
   warns that describing it shows its name to everyone.
 - **Edit** changes the name, colour or definition. A new name is also written
   into your own meetings, as a rename in the Tags tab is; meetings you cannot
-  read keep the old name. A new definition is compared with every checked
+  read keep the old name. If the rename of your meetings did not start, the
+  topic is saved and the editor says that your meetings still show the old
+  name or colour. A new definition is compared with every checked
   meeting again, from the stored vectors, without reading the meetings again.
 - **Retire** stops suggestions for the topic; its tags stay on meetings, and
   **Restore** brings it back. When you create a topic under a retired topic's
   name, Cassini offers to restore it or to make a separate topic with a new
   id.
-- **History** lists every revision, newest first, 100 at a time. Whoever
-  wrote a revision, or an administrator, can remove it from the history (for
-  text that should never have been saved). Cassini asks first, because this
-  cannot be undone. The current revision cannot be removed.
+- **History** shows the newest 100 revisions, newest first; **Show earlier
+  revisions** reads the rest. Whoever wrote a revision, or an administrator,
+  can remove it from the history (for text that should never have been
+  saved). Cassini asks first, because this cannot be undone. The current
+  revision cannot be removed.
 
 Limits: at most 200 active topics. Each person can make at most 30 new
 topics, definition changes, restores or retirements per hour, because each one
@@ -202,6 +219,10 @@ badges; select one to see what it means:
 - **Built-in**: a starter still on Cassini's wording.
 - **Preparing**: Cassini has not read the definition yet. The topic is
   suggested once it has.
+- **Too long**: the definition is longer than the model can read (512
+  tokens), so the topic is not suggested until it is shortened. Its editor
+  says so beside the definition. A definition within the 1,000 characters
+  can still be too long in Chinese, Japanese or Korean.
 
 Typing a topic's name in the tag picker uses the topic's tag, with its
 colour, rather than starting a second tag with the same name. Renaming,
@@ -222,8 +243,11 @@ Cassini suggests for it, with a dashed outline. After ten, the rest are behind
   when it is long;
 - why it was suggested, in words: "Discussed for about 3 minutes across 2
   passages" or "One short, focused discussion" for a described topic, "One
-  matching passage" or "3 matching passages" for a starter;
+  matching passage" or "3 matching passages" for a starter. For a described
+  topic the line can end ", and mentioned briefly in 2 more passages": those
+  passages did not count towards the suggestion;
 - the passages it rests on, each with a transcript excerpt and a timestamp.
+  A passage that did not count is marked **Brief mention**.
   Select a time to open the transcript, scroll to the words, and seek the
   player. Those passages are underlined with dots in the transcript until you
   press Escape, open another suggestion, decide on that topic or leave the
@@ -259,6 +283,11 @@ If a refresh of the suggestions fails, the last ones stay, with "Suggestions
 could not be refreshed. Retry". A decision that fails is reported inside the
 popover.
 
+A meeting with no suggestions to review says why when it is waiting, not
+checked yet, or could not be checked (with the reason). A meeting that is
+**blocked** in Settings reads "this meeting could not be checked (checking
+it failed). An administrator can retry it."
+
 A meeting whose audio changed after it was tagged must have its old tags
 sorted out before a topic can be confirmed; rejecting still works.
 
@@ -292,7 +321,9 @@ open in a new tab, so a name and definition you are typing stay.
   directly. If you reuse two or more, the form shows which words, from which
   room, and that everyone who can tag will see them; the button then reads
   **Create topic anyway**. The new topic's suggestions are then reviewed like
-  any other; nothing is confirmed automatically.
+  any other; nothing is confirmed automatically. When a retired topic has the
+  name you typed, the form offers **Create a separate topic** beside the
+  advice to restore it in the Topics tab.
 - **Link to topic** says the proposed topic is an existing topic. Nothing is
   scored again until you sharpen that topic's definition, which rescores it.
   The same question about reused words applies to that edit (**Save
@@ -300,9 +331,17 @@ open in a new tab, so a name and definition you are typing stay.
 - **Dismiss** keeps the proposed topic from being proposed again, even after
   a model change. **Restore** undoes a Dismiss or a Link. A Create is undone
   by retiring the new topic.
+- Linked proposed topics are listed last, folded under **Linked**, each with
+  the name of its topic and **Restore**, which takes back the link.
 
 Rooms are looked at again at most every six hours after a new meeting, every
-room once a night, and only while nobody is recording. A room whose pass
+room once a night, and only while nobody is recording. A change to the
+library also brings this forward: creating, redefining, restoring, retiring
+or merging a topic marks every room that holds an open proposed topic, or
+one waiting to be rebuilt, so the room is looked at again within six hours.
+The mark stays until a pass has seen the change, including the new
+definition's vector. A definition that cannot be read by the model therefore
+keeps those rooms on the six-hour cycle. A room whose pass
 fails is tried again six hours later. When a meeting is deleted, its proposed
 topics disappear until they are rebuilt from the meetings that remain; one
 left with fewer than three meetings is dropped, and deleted after 90 days.
@@ -318,10 +357,12 @@ Unlock them first: see [Unannounced preview](#unannounced-preview).
 2. Turn on **Suggest topics after each meeting**. The switch stays disabled
    until the model's check passes. The preview line above it says what to
    expect. Switching it on installs the [starter topics](#starter-topics).
-3. Optionally, **Check past meetings**, with a start date if you want only the
-   recent ones. **How many** chooses 10 meetings (the default) or all
-   matching meetings; the most recent are checked first. Repeat to check
-   another batch. Switching suggestions on does not do this by itself: each
+3. Optionally, **Check past meetings**. To include only recent meetings,
+   fill in **Recorded on or after**. **How many** chooses **The 10 most
+   recent meetings not checked yet** (the default) or **All matching
+   meetings**. Repeat to check another batch: each batch takes the 10 most
+   recent meetings not checked yet, so each repeat goes further back in
+   time. Switching suggestions on does not do this by itself: each
    meeting keeps up to 4 CPU threads busy for several seconds (about 25
    CPU-seconds for a 30-minute meeting) on a host shared with Nextcloud and
    Talk.
@@ -336,7 +377,7 @@ as past meetings when suggestions come back.
 - **One meeting at a time, after recordings.** Reading meetings, comparing
   definitions, rescoring, proposing topics and the passage preview all wait
   for recordings and give way to them, whatever `CASSINI_PROCESSING_POLICY`
-  says. A recording that starts stops the reading at once; the meeting goes
+  says, the default `concurrent` included. A recording that starts stops the reading at once; the meeting goes
   back to the queue with nothing lost. A past meeting does not start while a
   build is queued; one already running finishes first.
 - **Memory.** A reading needs about 1.5 GB free on top of the build headroom.
@@ -356,7 +397,10 @@ as past meetings when suggestions come back.
 
 A meeting that fails is tried again after 1 minute, doubling up to 6 hours. After
 5 failures it is **blocked**, and Settings lists it with the error and a
-**Retry** button. A meeting is recorded as **could not be checked**, with the
+**Retry** button. Cassini also tries a blocked meeting again by itself, at
+the first hourly check a day after it was blocked. A meeting blocked because
+the model gave a faulty result is tried again once the model is replaced.
+A meeting is recorded as **could not be checked**, with the
 reason, when it has no transcript (also a meeting file that lacks its words
 transcript), an empty one, or bytes that do not match their checksum (also a
 meeting file whose transcript has no audio beside it, or that lacks a
@@ -438,8 +482,10 @@ administrator sees no more meetings than anyone else, and a count of
 suggestions across the archive would say something about meetings they cannot
 read.
 
-- **Checked**, **waiting**, **could not be checked** (with the reasons) and
-  **blocked** meetings. The blocked list names five meetings with their
+- One line of counts: **checked**, **waiting** and **could not be checked**
+  meetings, with the reasons. Blocked meetings are counted there too, with
+  the reason "checking failed". The word **blocked** appears only in the
+  line above **Retry**, whose list names five blocked meetings with their
   errors and counts the rest.
 - Whether meetings from before the switch was turned on are included.
 - An estimate of the CPU time checking a meeting takes, and how much storage
@@ -454,12 +500,17 @@ read.
   lock leaves it as it was. Cassini checks the model again after every restart
   while suggestions are on, once memory and the build queue are free; until
   then it tries every 5 minutes, and the model stays Ready.
+- **Paused** also while the whole worker waits because Nextcloud does not
+  answer for the recordings folder, or the model cannot read the topic
+  definitions. The card says that Cassini tries again by itself within 15
+  minutes and that no meeting counts as failed meanwhile.
+- The problems the worker reports while it goes on checking meetings: a
+  failing bar fit, a failing rescore, and definitions too long for the
+  model. Each stays until it is fixed; the too-long problem names only the
+  definitions that are too long now.
 
 The status route (see [API](#api)) also carries the last 50 library edits with
-their authors' user ids, and the worker's last error. A last error about a
-failed bar fit, a failed rescore or definitions too long for the model stays
-until it is fixed; the too-long notice names only the definitions that are too
-long now. The card shows neither.
+their authors' user ids. The card does not show them.
 
 ## Changing models
 
@@ -472,7 +523,8 @@ after new recordings, and never compares vectors from two models.
 Deleting a meeting in Cassini, and retention, delete its vectors and every
 topic row and request answer derived from it, in both databases. A recording
 deleted in Nextcloud Files, outside Cassini, is removed the same way at the
-next hourly check while suggestions are on.
+next hourly check. That check also runs while suggestions are switched off or
+locked, so the data of a deleted meeting does not wait for them to come back.
 
 ## Configuration
 
@@ -508,7 +560,9 @@ vectorsBytes, worker, audit, estimateSecondsPerMeeting}`. `counts` are
 meetings by work state (`queued`, `running`, `done`, `unavailable`,
 `blocked`), `unavailable` the meetings that could not be checked by reason.
 `audit` is the last 50 library edits (`{tagId, revision, kind, actor, at,
-redacted}`), where `actor` is a user id. It never carries suggestion or
+redacted}`), where `actor` is a user id. `worker` carries `hold`
+(`{reason, cause}`) while the whole worker waits, and `problems`, a list of
+what still fails while meetings are checked. It never carries suggestion or
 verdict counts.
 
 `PUT` answers 409 when it would switch suggestions on before the topic
@@ -535,7 +589,16 @@ when suggestions are switched off. They are answered over the caller's visible m
 404 when they can read none, 502 when that cannot be worked out. `GET` answers
 `{enabled:false}` while topic suggestions are off, and every `POST` 409
 `disabled`. Responses carry no user ids. A library topic still on a starter's
-wording carries `starter: {position}`. Refusals carry an `error` code:
+wording carries `starter: {position}`. An active topic whose definition has
+no vector yet carries `preparing: true`. When the worker last found its
+definition over the model's 512-token limit, it also carries
+`definitionTooLong: true`, and the topic is not suggested until the
+definition is shortened; a client shows the too-long state in place of
+preparing. The user id equal to the starter library's author name
+("Cassini starter library") is refused every write under `library` and
+`proposals` (403 `not-allowed`), proposal decisions included, and Tag
+manager renames, restyles and merges of a tag that is a library topic. It
+can still read the library and review suggestions. Refusals carry an `error` code:
 `label-taken` and `topic-retired` (both with the `tagId` that holds the label),
 `revision-conflict`, `rate-limited` (429), `library-full`, `current-revision`,
 `not-allowed` (403). With `fromTagId`, a `label` other than that tag's own
@@ -581,8 +644,9 @@ unvalidatedLanguage, unknownLanguage}`.
 
 The review queue pages pending suggestions over the caller's visible meetings
 (at most 50 a page): `{groups:[{tagId, label, color, icon, total,
-items:[{meetingId, title, date, room, rule, supportWords, passages, quote?, quoteStartMs?}]}], next,
-total, byMeeting, coverage}`. A quote comes from the search index, for a
+items:[{meetingId, title, date, recordedAtUtc?, room, rule, supportWords, passages, quote?, quoteStartMs?}]}], next,
+total, byMeeting, coverage}`. `recordedAtUtc` is the meeting's start in RFC
+3339, so the viewer can name the day in the reader's time zone. A quote comes from the search index, for a
 meeting the caller can read. A batch decides each named meeting as a single
 decision would and answers `{results:[{meetingId, status, error?}]}`, where
 status is `confirmed`, `rejected`, `not-found` or `error`. Topic request
