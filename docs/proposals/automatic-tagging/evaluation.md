@@ -18,7 +18,7 @@ This page holds aggregate numbers only. The corpus, its transcripts and every pe
 ### Method
 
 1. Each transcript was written as a `--words` file, in the prototype's word order (see "Equal times" in the README's Chunking section).
-2. `cassini topics embed --words <file> --threads 4` embedded each meeting with the shipped int8 model on ONNX Runtime 1.27.1.
+2. `cassini topics embed --words <file> --threads 4` embedded each meeting with the shipped int8 model on ONNX Runtime 1.27.1, the version the image shipped at the time (it now ships 1.28.2).
 3. `cassini topics embed-texts` embedded the 12 definitions and the 2 controls.
 4. `cassini-operator topics-eval --vectors <dir> --definitions <file> --reference <file> --sweep` scored them.
 5. The same command, run on the prototype's own fp32 vectors converted to the same file format, checks the Go scorer port separately from the model.
@@ -165,7 +165,7 @@ The nearest-topic hint (0.78) and the identity test (0.90) were mapped from r1 b
 
 ### Per-topic gates
 
-In production, a topic with at least 20 review verdicts on its current definition, 5 of them rejections, all from meetings with vectors in the current space, gets `T` and `M` fitted from a grid (0.68 to 0.80 and 0.06 to 0.12, in steps of 0.01). Starting with scorer version 3, review-based fits can only tighten either cutoff. A lower cutoff would admit unseen cases whose error rate the review queue cannot measure. The fit is kept only when its leave-one-meeting-out accuracy beats the global gate's accuracy on the same verdicts. Direct confirms (a meeting that already carried the tag) are left out: rejections exist only where a suggestion was made, so direct confirms below the gate would pull every fit looser. Rejections copied by a merge are left out for the opposite reason: the merged topic's confirms are not copied. A fit is tied to the definition, the vector space and the global scorer key; a change to any of them voids it. `cassini-operator topics-export` gives the verdict rows for checking this offline.
+In production, a topic with at least 20 review verdicts on its current definition, 5 of them rejections, all from meetings with vectors in the current space, gets `T` and `M` fitted from a grid (0.68 to 0.80 and 0.06 to 0.12, in steps of 0.01). Starting with scorer version 3, review-based fits can only tighten either cutoff. A lower cutoff would admit unseen cases whose error rate the review queue cannot measure. The fit is kept only when its leave-one-meeting-out accuracy beats, by a margin, the best of three answers that ignore the fit: the global gate, suggesting every meeting and suggesting none. The margin is at least 4 verdicts and grows with their number. The fit must also still suggest at least 80% of the meetings people confirmed, because a gate that decides more verdicts right by hiding what people wanted switches the topic off. A kept fit stays until it no longer beats the global gate or loses that recall, or until another fit is clearly better, so the gate does not flip with every new verdict. Unedited starter topics are not fitted: they keep their own rule (see "Starter topics, second round"). Direct confirms (a meeting that already carried the tag) are left out: rejections exist only where a suggestion was made, so direct confirms below the gate would pull every fit looser. Rejections copied by a merge are left out for the opposite reason: the merged topic's confirms are not copied. A fit is tied to the definition, the vector space and the global scorer key; a change to any of them voids it. `cassini-operator topics-export` gives the verdict rows for checking this offline.
 
 
 ### November standup excerpt review
@@ -190,21 +190,21 @@ Multiple descriptions recovered discussions the original definition missed, at t
 On 1 December 2026 the release branch's amd64 CLI installed the catalogue int8
 model into an empty cache and passed its CPU probe. The operator's offline
 scorer ran recipe r2, scorer 3 and all 14 production controls over six complete
-Nextcloud transcripts from two rooms (20–30 November). The connector returned
-timed speaker segments. For replay, words were spaced evenly within each
-segment, so the passage boundaries approximate those from the original files.
+recent Nextcloud transcripts from two rooms. The connector returned timed
+speaker segments. For replay, words were spaced evenly within each segment, so
+the passage boundaries approximate those from the original files.
 
-Across 943 passages, product naming was suggested on six meetings, pricing on
-five and audio troubleshooting on five. These counts measure review workload.
-For a separate check, one model reader marked substantive discussions in the
-opening three-minute window of each meeting before scoring those windows.
-Across 18 window/topic pairs, the scorer found the two labelled pricing and
-naming discussions. It missed both labelled audio checks. Neither suggested
-window was a false positive. Topics were chosen after reading the excerpts, so
-this is a first-use smoke check on familiar material. The examples offered in
-the editor are pricing and product naming. Short call checks still need their
-own passage-level evaluation. The trial leaves the meeting scorer at its
-existing gates.
+Three topics were described for the trial (A, B and C). Across 943 passages,
+topic A was suggested on six meetings, B on five and C on five. These counts
+measure review workload. For a separate check, one model reader marked
+substantive discussions in the opening three-minute window of each meeting
+before scoring those windows. Across 18 window/topic pairs, the scorer found
+the two labelled discussions of A and B. It missed both labelled discussions
+of C, which were short checks of the call's audio. Neither suggested window
+was a false positive. The topics were chosen after reading the excerpts, so
+this is a first-use smoke check on familiar material. Short call checks still
+need their own passage-level evaluation. The trial leaves the meeting scorer
+at its existing gates.
 
 ## Starter topics on the local Nextcloud trial
 
