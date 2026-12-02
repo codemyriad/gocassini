@@ -34,6 +34,8 @@
   let loads = 0;
 
   $: model = topicSuggestionsModel(inventory);
+  // This server's Cassini build cannot run the model: nothing to download.
+  $: unsupported = model?.runtime_supported === false;
   $: watch(client, !!model, !!model?.ready);
 
   // Asks for the status when the model is first listed and again when it
@@ -125,15 +127,20 @@
     notChecked && `${notChecked} could not be checked`,
     counts.blocked && `${counts.blocked} blocked`,
   ].filter(Boolean).join(" · ") + ".";
-  $: pausedText = status?.reason === "model-fault"
-    ? "Paused: the model's check failed. Check it again above."
-    : status?.reason === "model-unavailable" ? "Paused until the model is installed and checked." : "";
+  $: pausedText = !status?.reason ? ""
+    : unsupported ? "Paused: this server's Cassini build cannot run the model."
+    : status.reason === "model-fault" ? "Paused: the model's check failed. Check it again above."
+    : status.reason === "model-unavailable" ? "Paused until the model is installed and checked." : "";
   $: switchDisabled = busy || !status?.available || (!status.enabled && !status.ready);
 </script>
 
 {#if !hidden}
 <OptionalModelCard {client} {inventory} {model} title="Topic suggestions" headingId="topic-suggestions-heading" progressLabel="Topic suggestions download progress" preview>
-  For Cassini to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.
+  {#if unsupported}
+    Cassini suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.
+  {:else}
+    For Cassini to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.
+  {/if}
   <div slot="after" class="topics-after">
     {#if status && !status.available}
       <p class="set-row-sub">Topic suggestions need Cassini running as a Nextcloud app.</p>
@@ -144,7 +151,9 @@
           on:change={(e) => toggle(e.currentTarget)} />
         <span>Suggest topics after each meeting</span>
       </label>
-      {#if !status.enabled && !status.ready}
+      {#if unsupported}
+        <p class="set-row-sub">This server's Cassini build cannot run this model, so topic suggestions cannot work here. Only Cassini's amd64 (x86-64) build can run it.</p>
+      {:else if !status.enabled && !status.ready}
         <p class="set-row-sub">Download the model and let its check pass first.</p>
       {/if}
       {#if status.enabled}

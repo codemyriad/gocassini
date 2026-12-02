@@ -151,6 +151,27 @@ describe("topic suggestions in Settings", () => {
     expect(style.fontSize).toBe("12.5px");
     expect(style.color).toBe(themeColor("--color-warning"));
   });
+
+  it("says that this server cannot run the model, instead of asking for a download", async () => {
+    const inv = inventory(false);
+    inv.models[0].runtime_supported = false;
+    mountCard(false, inv);
+    await expect.element(toggleSwitch()).toBeDisabled();
+    await expect.element(page.getByText(/This server's Cassini build cannot run this model, so topic suggestions cannot work here/)).toBeVisible();
+    expect(host.textContent).not.toMatch(/download this model|Download the model/i);
+    expect(page.getByRole("button", { name: "Download" }).query()).toBeNull();
+  });
+
+  it("says that this server cannot run the model when suggestions were on already", async () => {
+    current = status({ enabled: true, reason: "model-unavailable" });
+    const inv = inventory(false);
+    inv.models[0].runtime_supported = false;
+    mountCard(false, inv);
+    await expect.element(page.getByText("Paused: this server's Cassini build cannot run the model.")).toBeVisible();
+    expect(host.textContent).not.toContain("Paused until the model is installed and checked.");
+    // It can still be switched off.
+    await expect.element(toggleSwitch()).toBeEnabled();
+  });
 });
 
 describe("topic suggestions when a request fails", () => {
