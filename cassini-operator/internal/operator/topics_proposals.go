@@ -104,6 +104,9 @@ type proposalCandidate struct {
 	EndMS    int64
 	Duration int64
 	Vector   []float32
+	// Sim is set on a stored proposal's member: its cosine to the centroid
+	// it was written with.
+	Sim float64
 }
 
 func (c proposalCandidate) key() string { return fmt.Sprintf("%s\x00%d", c.Opus, c.StartMS) }
@@ -340,22 +343,21 @@ func coveredByATopic(passage topicPassage, duration int64, inputs topicScoringIn
 
 // storedProposal is a topic_proposal row with its members.
 type storedProposal struct {
-	ID, RoomID, State, Prior           string
-	Centroid                           []float32
-	ModelRevision, Recipe, Chunker     string
-	Members                            []proposalCandidate
-	DecidedBy                          string
-	ApprovedTag, Linked, NearestTag    string
-	DraftName                          string
-	Hints                              []string
-	Flags                              map[string]bool
-	MeetingCount, DayCount, PassageCnt int
-	CreatedAt                          int64
+	ID, RoomID, State, Prior       string
+	Centroid                       []float32
+	ModelRevision, Recipe, Chunker string
+	Members                        []proposalCandidate
+	Linked, NearestTag             string
+	DraftName                      string
+	Hints                          []string
+	Flags                          map[string]bool
+	MeetingCount, DayCount         int
+	PassageCount                   int
 }
 
 func loadProposals(ctx context.Context, q topicQuerier, where string, args ...any) ([]storedProposal, error) {
 	rows, err := q.QueryContext(ctx, `SELECT id,room_id,state,COALESCE(prior_state,''),centroid,model_revision,recipe_version,chunker_version,
- COALESCE(draft_name,''),COALESCE(hints_json,'[]'),flags_json,COALESCE(nearest_tag_id,''),COALESCE(linked_tag_id,''),meeting_count,day_count,passage_count,created_at
+ COALESCE(draft_name,''),COALESCE(hints_json,'[]'),flags_json,COALESCE(nearest_tag_id,''),COALESCE(linked_tag_id,''),meeting_count,day_count,passage_count
  FROM topic_proposal WHERE `+where+` ORDER BY id`, args...)
 	if err != nil {
 		return nil, err
@@ -366,7 +368,7 @@ func loadProposals(ctx context.Context, q topicQuerier, where string, args ...an
 		var centroid []byte
 		var hints, flags string
 		if err := rows.Scan(&p.ID, &p.RoomID, &p.State, &p.Prior, &centroid, &p.ModelRevision, &p.Recipe, &p.Chunker, &p.DraftName, &hints, &flags, &p.NearestTag, &p.Linked,
-			&p.MeetingCount, &p.DayCount, &p.PassageCnt, &p.CreatedAt); err != nil {
+			&p.MeetingCount, &p.DayCount, &p.PassageCount); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -381,13 +383,13 @@ func loadProposals(ctx context.Context, q topicQuerier, where string, args ...an
 		return nil, err
 	}
 	for i := range out {
-		members, err := q.QueryContext(ctx, `SELECT opus_name,start_ms,end_ms FROM topic_proposal_member WHERE proposal_id=? ORDER BY opus_name,start_ms`, out[i].ID)
+		members, err := q.QueryContext(ctx, `SELECT opus_name,start_ms,end_ms,sim FROM topic_proposal_member WHERE proposal_id=? ORDER BY opus_name,start_ms`, out[i].ID)
 		if err != nil {
 			return nil, err
 		}
 		for members.Next() {
 			var m proposalCandidate
-			if err := members.Scan(&m.Opus, &m.StartMS, &m.EndMS); err != nil {
+			if err := members.Scan(&m.Opus, &m.StartMS, &m.EndMS, &m.Sim); err != nil {
 				members.Close()
 				return nil, err
 			}

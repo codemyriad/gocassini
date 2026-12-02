@@ -260,6 +260,64 @@ func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T)
 	_ = s
 }
 
+// The inbox lists the themes on most meetings first, greetings and wrap-ups
+// last, whatever the order of the random ids.
+func TestProposalsAreListedLargestFirst(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	db := topics.store.db
+	for _, p := range []struct {
+		id                 string
+		meetings, passages int
+		flags              string
+	}{{"tp_a", 3, 9, `{}`}, {"tp_b", 9, 12, `{}`}, {"tp_c", 9, 20, `{}`}, {"tp_0", 30, 60, `{"edges":true}`}} {
+		if _, err := db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+ VALUES(?,'r1','open',?,'m','r1','natural-1','parking / garage','[]',?,?,3,?,1,1)`, p.id, encodeTopicVector(uvec(1, 0)), p.flags, p.meetings, p.passages); err != nil {
+			t.Fatal(err)
+		}
+		db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,0.84),(?,'MEETING1.opus',9000,9500,0.97),(?,'MEETING1.opus',20000,20500,0.9)`, p.id, p.id, p.id)
+	}
+	rec := reviewCall(h, http.MethodGet, "proposals", "alice", "")
+	var out struct {
+		Proposals []proposalView `json:"proposals"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, p := range out.Proposals {
+		ids = append(ids, p.ID)
+		// One quote per meeting: of its passage nearest the theme.
+		if len(p.Evidence) != 1 || p.Evidence[0].StartMS != 9000 {
+			t.Fatalf("%s is shown with %+v, not with its nearest passage", p.ID, p.Evidence)
+		}
+		if p.RoomID != "r1" {
+			t.Fatalf("%s: room %q", p.ID, p.RoomID)
+		}
+	}
+	if strings.Join(ids, ",") != "tp_c,tp_b,tp_a,tp_0" {
+		t.Fatalf("order %v", ids)
+	}
+}
+
+func TestProposalEvidenceIsTheNearestPassageOfTheFiveNearestMeetings(t *testing.T) {
+	var members []proposalCandidate
+	for i := range 7 {
+		name := fmt.Sprintf("m%d.opus", i)
+		// Each meeting's first passage is its weakest; the later the meeting
+		// sorts, the nearer its best passage.
+		members = append(members,
+			proposalCandidate{Opus: name, StartMS: 0, EndMS: 500, Sim: 0.83},
+			proposalCandidate{Opus: name, StartMS: 1000, EndMS: 1500, Sim: 0.9 + 0.01*float64(i)})
+	}
+	var got []string
+	for _, m := range proposalEvidenceMembers(members) {
+		got = append(got, fmt.Sprintf("%s@%d", m.Opus, m.StartMS))
+	}
+	if want := "m6.opus@1000,m5.opus@1000,m4.opus@1000,m3.opus@1000,m2.opus@1000"; strings.Join(got, ",") != want {
+		t.Fatalf("evidence %v, want %s", got, want)
+	}
+}
+
 func TestRetiringAHiddenMemberHidesTheProposalUntilRecomputed(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	db := topics.store.db

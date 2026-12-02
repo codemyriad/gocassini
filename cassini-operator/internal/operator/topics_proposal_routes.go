@@ -103,9 +103,21 @@ func (s *annotationService) serveProposals(w http.ResponseWriter, r *http.Reques
 		s.tagIndexFailed(w, caller, err)
 		return
 	}
+	// The themes on most meetings first: stored proposals come in the order
+	// of their random ids.
+	sort.SliceStable(stored, func(i, j int) bool {
+		if stored[i].MeetingCount != stored[j].MeetingCount {
+			return stored[i].MeetingCount > stored[j].MeetingCount
+		}
+		return stored[i].PassageCount > stored[j].PassageCount
+	})
+	byName := make(map[string]catalogHydration, len(scope.entries))
+	for _, e := range scope.entries {
+		byName[e.opusName] = e
+	}
 	views := make([]proposalView, 0, len(stored))
 	for _, p := range stored {
-		view, err := t.proposalViewFor(r.Context(), p, scope.entries)
+		view, err := t.proposalViewFor(r.Context(), p, byName, scope.entries)
 		if err != nil {
 			s.tagIndexFailed(w, caller, err)
 			return
@@ -122,21 +134,14 @@ func (s *annotationService) serveProposals(w http.ResponseWriter, r *http.Reques
 }
 
 // proposalViewFor renders a proposal for a caller who can read all of it.
-func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, entries []catalogHydration) (proposalView, error) {
-	byName := map[string]catalogHydration{}
-	for _, e := range entries {
-		byName[e.opusName] = e
-	}
-	view := proposalView{ID: p.ID, State: p.State, DraftName: p.DraftName, Hints: p.Hints, Flags: map[string]bool{"edges": p.Flags["edges"]},
+// byName holds the caller's catalog entries (entries) by file name.
+func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, byName map[string]catalogHydration, entries []catalogHydration) (proposalView, error) {
+	view := proposalView{ID: p.ID, RoomID: p.RoomID, State: p.State, DraftName: p.DraftName, Hints: p.Hints, Flags: map[string]bool{"edges": p.Flags["edges"]},
 		Meetings: p.MeetingCount, Days: p.DayCount, Evidence: []proposalEvidence{}}
 	if view.Hints == nil {
 		view.Hints = []string{}
 	}
-	var roomID string
-	_ = t.store.db.QueryRowContext(ctx, `SELECT room_id FROM topic_proposal WHERE id=?`, p.ID).Scan(&roomID)
-	view.RoomID = roomID
-	members := memberNames(p.Members)
-	for _, name := range members {
+	for _, name := range memberNames(p.Members) {
 		if e := byName[name]; e.roomName != "" {
 			view.Room = e.roomName
 			break
@@ -145,7 +150,7 @@ func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, e
 	// routine: the group covers most of the caller's own checked meetings in
 	// the room over its dates. Computed here, never stored: a count over the
 	// whole room would count meetings this caller cannot read.
-	routine, err := t.routineFor(ctx, p, roomID, entries)
+	routine, err := t.routineFor(ctx, p, p.RoomID, entries)
 	if err != nil {
 		return view, err
 	}
@@ -156,18 +161,36 @@ func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, e
 			view.Nearest = &proposalNearest{TagID: p.NearestTag, Label: label}
 		}
 	}
-	seen := map[string]bool{}
-	for _, m := range p.Members {
-		if seen[m.Opus] || len(view.Evidence) >= proposalQuotes {
-			continue
-		}
-		seen[m.Opus] = true
+	for _, m := range proposalEvidenceMembers(p.Members) {
 		e := byName[m.Opus]
 		ev := proposalEvidence{MeetingID: e.id, Title: e.title, Date: e.dateLabel, StartMS: m.StartMS, EndMS: m.EndMS}
 		ev.Quote = t.rangeQuote(ctx, m.Opus, m.StartMS, m.EndMS)
 		view.Evidence = append(view.Evidence, ev)
 	}
 	return view, nil
+}
+
+// proposalEvidenceMembers picks the passages a proposal is shown with: of
+// each meeting the one nearest the theme, and of those the five nearest,
+// nearest first.
+func proposalEvidenceMembers(members []proposalCandidate) []proposalCandidate {
+	best := map[string]proposalCandidate{}
+	for _, m := range members {
+		if b, ok := best[m.Opus]; !ok || m.Sim > b.Sim {
+			best[m.Opus] = m
+		}
+	}
+	out := make([]proposalCandidate, 0, len(best))
+	for _, m := range best {
+		out = append(out, m)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Sim != out[j].Sim {
+			return out[i].Sim > out[j].Sim
+		}
+		return out[i].Opus < out[j].Opus
+	})
+	return out[:min(proposalQuotes, len(out))]
 }
 
 // routineFor says whether a proposal's meetings are more than half of the
