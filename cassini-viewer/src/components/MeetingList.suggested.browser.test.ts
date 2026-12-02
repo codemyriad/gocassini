@@ -55,9 +55,21 @@ describe("the suggested badge on a meeting row", () => {
   it("stays as wide as its text at 380 px", async () => {
     const { row } = await list(380);
     for (const badge of host.querySelectorAll<HTMLElement>(".row-suggested")) expect(badge.getBoundingClientRect().width).toBeLessThan(100);
-    // One suggestion costs a row no height: the badge fits on the meta's last line.
-    expect(row("Engineering standup", 0).querySelector(".row-suggested")).not.toBeNull();
-    expect(row("Engineering standup", 1).querySelector(".row-suggested")).toBeNull();
-    expect(row("Engineering standup", 0).getBoundingClientRect().height).toBe(row("Engineering standup", 1).getBoundingClientRect().height);
+    // The badge stays in the meta line. Where the meta's last line has room it
+    // costs the row no height; where it has not (it depends on the fonts), it
+    // starts one new meta line of its own and nothing else moves.
+    const withBadge = row("Engineering standup", 0);
+    const without = row("Engineering standup", 1);
+    expect(withBadge.querySelector(".row-suggested")).not.toBeNull();
+    expect(without.querySelector(".row-suggested")).toBeNull();
+    const badge = withBadge.querySelector<HTMLElement>(".row-suggested")!.getBoundingClientRect();
+    const meta = withBadge.querySelector<HTMLElement>(".row-meta")!.getBoundingClientRect();
+    expect(badge.top).toBeGreaterThanOrEqual(meta.top);
+    expect(badge.bottom).toBeLessThanOrEqual(meta.bottom);
+    const grew = withBadge.getBoundingClientRect().height - without.getBoundingClientRect().height;
+    if (grew === 0) return;
+    // One meta line (18 px and the 2 px row gap), with the badge first on it.
+    expect(grew).toBe(20);
+    expect(Math.abs(badge.left - meta.left)).toBeLessThan(1);
   });
 });
