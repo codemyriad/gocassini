@@ -38,16 +38,6 @@ announcements, and they stay after announcing:
   database, and an idle worker that reads the lock every 30 seconds;
 - the empty schema 9 tables in `annotations.sqlite3`.
 
-One more trace goes away at the next rebuild of the public embed: the
-committed `cassini-microsite/public/embed/v1/viewer.js` and its `.map`, which
-the microsite publishes. They were built before
-`cassini-viewer/vite.public.config.ts` left out the topic components, so they
-still contain the components' strings, such as "Topic suggestions", "Choose
-passages" and "Not this meeting". After the rebuild the embed has no topic
-components, and nothing there needs restoring. Check the rebuild with
-`grep -c "Topic suggestions" cassini-microsite/public/embed/v1/viewer.js`,
-which then prints 0.
-
 ## Not in the release
 
 ### `appinfo/info.xml` route comments
