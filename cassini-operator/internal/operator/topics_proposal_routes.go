@@ -27,17 +27,19 @@ type proposalEvidence struct {
 }
 
 type proposalView struct {
-	ID        string             `json:"id"`
-	RoomID    string             `json:"roomId"`
-	Room      string             `json:"room"`
-	State     string             `json:"state"`
-	DraftName string             `json:"draftName"`
-	Hints     []string           `json:"hints"`
-	Flags     map[string]bool    `json:"flags"`
-	Nearest   *proposalNearest   `json:"nearest,omitempty"`
-	Meetings  int                `json:"meetings"`
-	Days      int                `json:"days"`
-	Evidence  []proposalEvidence `json:"evidence"`
+	ID        string           `json:"id"`
+	RoomID    string           `json:"roomId"`
+	Room      string           `json:"room"`
+	State     string           `json:"state"`
+	DraftName string           `json:"draftName"`
+	Hints     []string         `json:"hints"`
+	Flags     map[string]bool  `json:"flags"`
+	Nearest   *proposalNearest `json:"nearest,omitempty"`
+	// Linked: the topic a linked proposal was linked to.
+	Linked   *proposalNearest   `json:"linked,omitempty"`
+	Meetings int                `json:"meetings"`
+	Days     int                `json:"days"`
+	Evidence []proposalEvidence `json:"evidence"`
 }
 
 type proposalNearest struct {
@@ -47,16 +49,17 @@ type proposalNearest struct {
 
 const proposalQuotes = 5
 
-// visibleProposals lists the open and dismissed proposals of a room (all
-// rooms for "") whose every member the caller can read. In SQL: a member
-// exists, and none lies outside the visible set.
+// visibleProposals lists the proposals of a room (all rooms for "") that a
+// person can decide about or restore (open, dismissed and linked ones) and
+// whose every member the caller can read. In SQL: a member exists, and none
+// lies outside the visible set.
 func (t *topicsService) visibleProposals(ctx context.Context, visible []string, roomID, id string) ([]storedProposal, error) {
 	return visibleProposalsIn(ctx, t.store.db, visible, roomID, id)
 }
 
 func visibleProposalsIn(ctx context.Context, q topicQuerier, visible []string, roomID, id string) ([]storedProposal, error) {
 	set, _ := json.Marshal(uniqueNames(visible))
-	found, err := loadProposals(ctx, q, `state IN ('open','dismissed') AND draft_name IS NOT NULL
+	found, err := loadProposals(ctx, q, `state IN ('open','dismissed','linked') AND draft_name IS NOT NULL
  AND (?1='' OR room_id=?1) AND (?2='' OR id=?2)
  AND EXISTS(SELECT 1 FROM topic_proposal_member m WHERE m.proposal_id=topic_proposal.id)
  AND NOT EXISTS(SELECT 1 FROM topic_proposal_member m WHERE m.proposal_id=topic_proposal.id AND m.opus_name NOT IN (SELECT value FROM json_each(?3)))`, roomID, id, string(set))
@@ -159,6 +162,12 @@ func (t *topicsService) proposalViewFor(ctx context.Context, p storedProposal, b
 		var label string
 		if err := t.store.db.QueryRowContext(ctx, `SELECT label FROM topic_library WHERE tag_id=? AND status='active'`, p.NearestTag).Scan(&label); err == nil {
 			view.Nearest = &proposalNearest{TagID: p.NearestTag, Label: label}
+		}
+	}
+	if p.State == proposalLinked && p.Linked != "" {
+		var label string
+		if err := t.store.db.QueryRowContext(ctx, `SELECT label FROM topic_library WHERE tag_id=?`, p.Linked).Scan(&label); err == nil {
+			view.Linked = &proposalNearest{TagID: p.Linked, Label: label}
 		}
 	}
 	for _, m := range proposalEvidenceMembers(p.Members) {
@@ -315,6 +324,10 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
+	if in.Action == "link" && strings.TrimSpace(in.TagID) == "" {
+		writeJSONError(w, http.StatusBadRequest, "a link needs the tagId of a topic")
+		return
+	}
 	if !s.topicsOn(w, r) {
 		return
 	}
@@ -341,7 +354,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if visible == nil {
-		http.NotFound(w, r)
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not-found"})
 		return
 	}
 	p := *visible
@@ -415,12 +428,14 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 		if len(still) == 0 {
 			return refuseTopic(http.StatusNotFound, "not-found")
 		}
+		// Restore undoes a dismissal or a link; the other actions decide
+		// about an open proposal.
 		state := still[0].State
-		want := proposalOpen
+		allowed := state == proposalOpen
 		if in.Action == "restore" {
-			want = proposalDismissed
+			allowed = state == proposalDismissed || state == proposalLinked
 		}
-		if state != want {
+		if !allowed {
 			return refuseTopic(http.StatusConflict, "proposal-"+state)
 		}
 		if in.Action == "approve" {
@@ -452,8 +467,13 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 			}
 			next, linked = proposalApproved, topicID
 		case "link":
-			if err := addRescoreTx(ctx, tx, in.TagID); err != nil {
+			// Nothing is scored again: the topic's definition is the one its
+			// suggestions were made with. A person who sharpens it next saves
+			// an edit, which queues the rescore.
+			if row, exists, err := topicByID(ctx, tx, in.TagID); err != nil {
 				return err
+			} else if !exists || row.Status != topicStatusActive {
+				return refuseTopic(http.StatusConflict, "topic-retired")
 			}
 			next, linked = proposalLinked, in.TagID
 		case "dismiss":
@@ -461,7 +481,9 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 		case "restore":
 			next = proposalOpen
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_proposal SET state=?,linked_tag_id=COALESCE(?,linked_tag_id),decided_by=?,decided_at=?,updated_at=? WHERE id=?`,
+		// linked_tag_id is the topic of an approved or linked proposal, and
+		// empty again once a link is undone.
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_proposal SET state=?,linked_tag_id=?,decided_by=?,decided_at=?,updated_at=? WHERE id=?`,
 			next, linked, caller, now, now, id); err != nil {
 			return err
 		}
@@ -473,7 +495,9 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES(?,?,?,?,?)`, caller, in.RequestID, hash, raw, now); err != nil {
 			return err
 		}
-		for _, name := range memberNames(p.Members) {
+		// The meetings of the proposal as decided, which a pass since the
+		// first read may have changed.
+		for _, name := range memberNames(still[0].Members) {
 			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_receipt_target(caller,request_id,opus_name) VALUES(?,?,?)`, caller, in.RequestID, name); err != nil {
 				return err
 			}

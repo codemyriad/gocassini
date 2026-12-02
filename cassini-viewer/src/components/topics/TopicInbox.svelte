@@ -218,7 +218,7 @@
               on:click={async () => {
                 if (!linking) return;
                 const target = topics.find((topic) => topic.tagId === linking?.tagId);
-                if (await act(proposal, { requestId: newRequestId(), action: "link", tagId: linking.tagId }, "Linked. That topic is checked again on these meetings.")) {
+                if (await act(proposal, { requestId: newRequestId(), action: "link", tagId: linking.tagId }, "Linked to that topic.")) {
                   linking = null;
                   if (target && provider.saveTopic) sharpening = { proposal, topic: target, definition: target.definition, confirm: false, error: "" };
                 }

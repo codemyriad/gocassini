@@ -318,6 +318,97 @@ func TestProposalEvidenceIsTheNearestPassageOfTheFiveNearestMeetings(t *testing.
 	}
 }
 
+// seedOpenProposal stores an open proposal drawn on the given meetings.
+func seedOpenProposal(t *testing.T, db *sql.DB, id string, members ...string) {
+	t.Helper()
+	if _, err := db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+ VALUES(?,'r1','open',?,'m','r1','natural-1','garage','["garage"]','{}',3,3,3,1,1)`, id, encodeTopicVector(uvec(1, 0))); err != nil {
+		t.Fatal(err)
+	}
+	for i, m := range members {
+		if _, err := db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,?,?,?,1)`, id, m, i*1000, i*1000+500); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Dismiss, its replay, Restore and Link through the route, with the states,
+// conflicts and rows each leaves.
+func TestProposalDecisionsRoundTrip(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	db := topics.store.db
+	ctx := context.Background()
+	seedOpenProposal(t, db, "tp_a", "MEETING1.opus")
+	seedOpenProposal(t, db, "tp_b", "MEETING1.opus")
+	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error {
+		return insertLibraryTopic(ctx, tx, "bob", 1, libraryInsert{TagID: "tag_budget", Label: "Budget", Definition: "Money for the year.", Origin: "manual"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The new topic's own rescore is not what a link is checked against.
+	db.Exec(`DELETE FROM topic_meta WHERE key=?`, topicMetaRescore)
+	row := func(id string) (state, linked, by string) {
+		db.QueryRow(`SELECT state,COALESCE(linked_tag_id,''),COALESCE(decided_by,'') FROM topic_proposal WHERE id=?`, id).Scan(&state, &linked, &by)
+		return
+	}
+	for _, step := range []struct {
+		id, body     string
+		code         int
+		answer       string
+		state, topic string
+	}{
+		{"tp_a", `{"requestId":"d1","action":"dismiss"}`, http.StatusOK, `"state":"dismissed"`, proposalDismissed, ""},
+		{"tp_a", `{"requestId":"d1","action":"dismiss"}`, http.StatusOK, `"replayed":true`, proposalDismissed, ""},
+		{"tp_a", `{"requestId":"d1","action":"restore"}`, http.StatusConflict, `request-collision`, proposalDismissed, ""},
+		{"tp_a", `{"requestId":"d2","action":"dismiss"}`, http.StatusConflict, `proposal-dismissed`, proposalDismissed, ""},
+		{"tp_a", `{"requestId":"d3","action":"link","tagId":"tag_budget"}`, http.StatusConflict, `proposal-dismissed`, proposalDismissed, ""},
+		{"tp_a", `{"requestId":"d4","action":"restore"}`, http.StatusOK, `"state":"open"`, proposalOpen, ""},
+		{"tp_a", `{"requestId":"d5","action":"restore"}`, http.StatusConflict, `proposal-open`, proposalOpen, ""},
+		{"tp_none", `{"requestId":"n1","action":"dismiss"}`, http.StatusNotFound, `"error":"not-found"`, "", ""},
+		{"tp_b", `{"requestId":"l0","action":"link"}`, http.StatusBadRequest, `tagId`, proposalOpen, ""},
+		{"tp_b", `{"requestId":"l1","action":"link","tagId":"tag_gone"}`, http.StatusConflict, `topic-retired`, proposalOpen, ""},
+		{"tp_b", `{"requestId":"l2","action":"link","tagId":"tag_budget"}`, http.StatusOK, `"state":"linked"`, proposalLinked, "tag_budget"},
+		{"tp_b", `{"requestId":"l3","action":"dismiss"}`, http.StatusConflict, `proposal-linked`, proposalLinked, "tag_budget"},
+	} {
+		rec := reviewCall(h, http.MethodPost, "proposals/"+step.id, "alice", step.body)
+		state, linked, by := row(step.id)
+		if rec.Code != step.code || !strings.Contains(rec.Body.String(), step.answer) || state != step.state || linked != step.topic {
+			t.Fatalf("%s %s: %d %s; the proposal is %s, linked to %q", step.id, step.body, rec.Code, rec.Body, state, linked)
+		}
+		if rec.Code == http.StatusOK && by != "alice" {
+			t.Fatalf("%s %s: decided by %q", step.id, step.body, by)
+		}
+	}
+	var targets int
+	db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE caller='alice' AND request_id='d1' AND opus_name='MEETING1.opus'`).Scan(&targets)
+	if targets != 1 {
+		t.Fatal("the receipt of a decision names the meetings the proposal draws on")
+	}
+	// A link scores nothing again: the topic's definition did not change.
+	if queue, err := topics.store.rescoreQueue(ctx); err != nil || len(queue) != 0 {
+		t.Fatalf("rescore queue after a link: %v %v", queue, err)
+	}
+	// A linked proposal is listed with its topic, so the link can be undone.
+	rec := reviewCall(h, http.MethodGet, "proposals", "alice", "")
+	var out struct {
+		Proposals []proposalView `json:"proposals"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]proposalView{}
+	for _, p := range out.Proposals {
+		listed[p.ID] = p
+	}
+	if b := listed["tp_b"]; b.State != proposalLinked || b.Linked == nil || b.Linked.Label != "Budget" || listed["tp_a"].State != proposalOpen {
+		t.Fatalf("listing: %s", rec.Body)
+	}
+	rec = reviewCall(h, http.MethodPost, "proposals/tp_b", "alice", `{"requestId":"l4","action":"restore"}`)
+	if state, linked, _ := row("tp_b"); rec.Code != http.StatusOK || state != proposalOpen || linked != "" {
+		t.Fatalf("undoing a link: %d %s; the proposal is %s, linked to %q", rec.Code, rec.Body, state, linked)
+	}
+}
+
 func TestRetiringAHiddenMemberHidesTheProposalUntilRecomputed(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	db := topics.store.db
