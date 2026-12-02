@@ -7,6 +7,14 @@ import (
 	"fmt"
 )
 
+// retiredReceipt is what a single-meeting receipt holds once its meeting is
+// retired: only the reason it went away, {"expired":true} or
+// {"deleted":true}. The topics vanished pass matches it byte for byte.
+func retiredReceipt(reason string) []byte {
+	raw, _ := json.Marshal(map[string]bool{reason: true})
+	return raw
+}
+
 func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remoteRetentionOperation) error {
 	store := s.rt.annotationReads()
 	if store == nil {
@@ -18,7 +26,7 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 	if op.Action == remoteRetentionActionDelete {
 		reason = meetingRetireReasonDeleted
 	}
-	terminalReceipt := []byte(`{"` + reason + `":true}`)
+	terminalReceipt := retiredReceipt(reason)
 	release, err := annotationMutationLocks.acquire(ctx, store.path)
 	if err != nil {
 		return err
