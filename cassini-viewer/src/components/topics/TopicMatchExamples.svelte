@@ -60,7 +60,8 @@
         if (controller.signal.aborted) return;
         if (resultFor !== key) result = null;
         failure = previewFailure(e instanceof AnnotationError ? e : null);
-        if (failure.retry === "auto") timer = setTimeout(() => load(source, text, id, page, false, true), retryMs);
+        // The server's Retry-After when it gave one, never sooner than retryMs.
+        if (failure.retry === "auto") timer = setTimeout(() => load(source, text, id, page, false, true), Math.max(retryMs, failure.retryAfterMs ?? 0));
       } finally {
         if (!controller.signal.aborted) loading = false;
       }
@@ -90,10 +91,12 @@
         {:else}
           {result.matched} matching {result.matched === 1 ? "passage" : "passages"}
         {/if}
-        · {result.checked} of {result.available} indexed {result.available === 1 ? "meeting" : "meetings"} checked.
-        {#if loading}Updating…{/if}
+        · {result.checked} of {result.available} indexed {result.available === 1 ? "meeting" : "meetings"} compared.
       {/if}
     </p>
+    <!-- Outside the live region: what is announced is each answer, not each
+         pause in typing. -->
+    {#if loading && result && !failure}<p class="text-base-content/60">Updating…</p>{/if}
     {#if result}
       {#each [ { title: "Matching passages", rows: result.matches }, { title: "Possible missed matches", rows: result.closest } ] as group, i}
         {#if group.rows.length}

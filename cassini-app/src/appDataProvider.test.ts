@@ -337,6 +337,13 @@ describe("AppDataProvider annotations", () => {
       .rejects.toMatchObject({ name: "AnnotationError", status: 409, code: "terms-from-meetings", terms: ["parking", "kerbside"] });
   });
 
+  it("carries how long a rate-limited passage preview waits", async () => {
+    respondWith(JSON.stringify({ error: "preview-rate-limited" }), { status: 429, headers: { "Retry-After": "42" } });
+
+    await expect(new AppDataProvider().previewTopicMatches("Parking."))
+      .rejects.toMatchObject({ name: "AnnotationError", status: 429, code: "preview-rate-limited", retryAfterMs: 42_000 });
+  });
+
   it("keeps the status when the refusal is not JSON", async () => {
     respondWith("404 page not found\n", { status: 404 });
 

@@ -158,6 +158,8 @@ export class AnnotationError extends Error {
   // The words a 409 terms-from-meetings names: the typed words the server
   // found in a proposed topic's meetings.
   terms?: string[];
+  // How long a rate-limited caller waits, from the answer's Retry-After.
+  retryAfterMs?: number;
 
   constructor(status: number, code: string, tagId?: string) {
     super(code || `HTTP ${status}`);

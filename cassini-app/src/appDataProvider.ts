@@ -457,6 +457,7 @@ async function readAnnotationError(response: Response): Promise<AnnotationError>
     typeof body.tagId === "string" ? body.tagId : undefined,
   );
   if (Array.isArray(body.terms)) error.terms = body.terms.filter((term): term is string => typeof term === "string");
+  error.retryAfterMs = readRetryAfterMs(body, response);
   return error;
 }
 

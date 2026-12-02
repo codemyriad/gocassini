@@ -178,11 +178,29 @@ export function topicRefusal(refusal: TopicRefusal | null | undefined, name: str
 export interface PreviewFailure {
   text: string;
   retry: "auto" | "manual" | "none";
+  // How long to wait before asking again, when the server said.
+  retryAfterMs?: number;
 }
 
-export function previewFailure(refusal: TopicRefusal | null | undefined): PreviewFailure {
+// A wait in words: "30 seconds", "2 minutes".
+function waitText(ms: number): string {
+  const seconds = Math.max(1, Math.ceil(ms / 1000));
+  if (seconds < 90) return `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minutes`;
+}
+
+export function previewFailure(refusal: (TopicRefusal & { retryAfterMs?: number }) | null | undefined): PreviewFailure {
   const status = refusal?.status ?? 0;
   switch (refusal?.code ?? "") {
+    case "preview-rate-limited": {
+      const after = refusal?.retryAfterMs;
+      return after !== undefined
+        ? { retry: "auto", retryAfterMs: after, text: `You have previewed many new definitions in a short time. The preview starts by itself in about ${waitText(after)}.` }
+        : { retry: "auto", text: "You have previewed many new definitions in a short time. The preview starts by itself in a moment." };
+    }
+    case "preview-unavailable": return { retry: "manual", text: "The passage preview is not available on this server right now." };
+    case "definition-too-long": return { retry: "none", text: "This definition is longer than the topic model can read. Shorten it to preview matches." };
     case "preview-waiting": return { retry: "auto", text: "The preview of a new definition waits while a meeting is being recorded or transcribed. It starts by itself when that has finished." };
     case "preview-preparing": return { retry: "auto", text: "Cassini is still preparing the topics. The preview starts by itself when they are ready." };
     case "preview-busy": return { retry: "auto", text: "Other previews are running. This one starts by itself in a moment." };

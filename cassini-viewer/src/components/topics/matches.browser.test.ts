@@ -132,11 +132,40 @@ it("says why a new definition cannot be compared yet and asks again by itself", 
   }
 });
 
+it("waits as long as the server asks after too many previews, then asks again by itself", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const found: TopicMatchPreview = { page: 0, pageSize: 20, checked: 1, available: 1, matched: 1, matches: [{ meetingId: "m1", title: "Weekly sync", date: "2026-11-30 10:00", startMs: 10000, endMs: 15000, quote: "We ship on Friday." }], closest: [] };
+  const limited = new AnnotationError(429, "preview-rate-limited");
+  limited.retryAfterMs = 30_000;
+  const previewTopicMatches = vi.fn(async (): Promise<TopicMatchPreview> => found).mockRejectedValueOnce(limited);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const app = mount(TopicMatchExamples, { target: host, props: { provider: { previewTopicMatches }, definition: "Preparing a release.", retryMs: 60 } });
+  try {
+    vi.advanceTimersByTime(550);
+    const preview = page.getByRole("region", { name: "Passage preview" });
+    await expect.element(preview).toHaveTextContent("previewed many new definitions in a short time. The preview starts by itself in about 30 seconds.");
+    expect(preview.getByRole("button", { name: "Try again" }).query()).toBeNull();
+    // Not after retryMs: after the server's Retry-After.
+    vi.advanceTimersByTime(29_000);
+    expect(previewTopicMatches).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1_000);
+    vi.useRealTimers();
+    await expect.element(page.getByText("“We ship on Friday.”")).toBeVisible();
+    expect(previewTopicMatches).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+    await unmount(app);
+    host.remove();
+  }
+});
+
 it.each([
   { error: new AnnotationError(503, "model-unavailable"), says: "needs the topic model, which is not ready on this server", again: false },
   { error: new AnnotationError(409, "disabled"), says: "Topic suggestions were switched off on this server", again: false },
-  { error: new AnnotationError(422, "definition-too-long"), says: "Shorten the definition to preview matches.", again: false },
-  { error: new AnnotationError(503, "preview-unavailable"), says: "The passage preview failed.", again: true },
+  { error: new AnnotationError(422, "definition-too-long"), says: "longer than the topic model can read. Shorten it to preview matches.", again: false },
+  { error: new AnnotationError(503, "preview-unavailable"), says: "The passage preview is not available on this server right now.", again: true },
+  { error: new AnnotationError(500, ""), says: "The passage preview failed.", again: true },
 ])("offers Try again for $error.code only when asking again can help ($again)", async ({ error, says, again }) => {
   const host = document.createElement("div");
   document.body.append(host);
@@ -170,6 +199,8 @@ it("keeps the last passages in place while the next definition is compared", asy
     // Typing does not fold the preview away, so what is below it stays put.
     await expect.element(page.getByText("“We ship on Friday.”")).toBeVisible();
     await expect.element(page.getByRole("region", { name: "Passage preview" })).toHaveTextContent("Updating…");
+    // A pause in typing is not announced: the live region keeps the last answer.
+    expect(page.getByRole("region", { name: "Passage preview" }).getByRole("status").element().textContent).not.toContain("Updating");
     vi.advanceTimersByTime(550);
     vi.useRealTimers();
     await vi.waitFor(() => expect(previewTopicMatches).toHaveBeenCalledTimes(2));

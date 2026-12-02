@@ -57,6 +57,12 @@ describe("topic helpers", () => {
     expect(previewFailure({ code: "", status: 404 }).retry).toBe("none");
     expect(previewFailure({ code: "preview-unavailable", status: 503 }).retry).toBe("manual");
     expect(previewFailure(null).retry).toBe("manual");
+    // Too many new drafts: it passes by itself, after the server's wait.
+    expect(previewFailure({ code: "preview-rate-limited", status: 429, retryAfterMs: 120_000 })).toEqual({
+      retry: "auto", retryAfterMs: 120_000, text: "You have previewed many new definitions in a short time. The preview starts by itself in about 2 minutes.",
+    });
+    expect(previewFailure({ code: "preview-rate-limited", status: 429 }).retry).toBe("auto");
+    expect(previewFailure({ code: "preview-unavailable", status: 503 }).text).not.toBe(previewFailure(null).text);
   });
 
   it("keeps checked for the worker and validated for the language", () => {
