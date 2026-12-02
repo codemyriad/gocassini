@@ -463,9 +463,9 @@ func (t *topicsService) gateSamples(ctx context.Context, topic topicForScoring, 
 		if err != nil {
 			return nil, err
 		}
-		// The same vector space is enough, as for a rescore: a sample
-		// compares the topic's vector with the passages, whatever chunker
-		// cut them.
+		// The same vector space is enough, as for a one-topic rescore
+		// (rescoreTopicOnMeeting), not samePassages: a sample compares the
+		// topic's vector with the passages, whatever chunker cut them.
 		if !ok || !set.versions().sameSpace(versions) {
 			continue
 		}

@@ -2,7 +2,8 @@ package operator
 
 // The values of topic_suggestion.state, topic_verdict.verdict and
 // topic_verdict.source. Queries pass them as arguments where they already
-// take some; a query with no arguments keeps the literal.
+// take some; a constant query string shared between queries keeps the
+// literal.
 const (
 	// A suggestion waits for someone to decide it.
 	topicSuggestionPending = "pending"
