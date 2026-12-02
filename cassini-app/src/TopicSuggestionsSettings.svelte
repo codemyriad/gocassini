@@ -209,8 +209,12 @@
   // else the worker's wait (worker.hold, or worker.paused from an older
   // operator). An operator that sends hold or problems leaves hold out once
   // the wait ran out, while its worker.paused still names that wait until
-  // the next pass: there, worker.paused is not read.
-  $: hold = status?.reason
+  // the next pass: there, worker.paused is not read. From such an operator a
+  // worker's wait is shown only while worker.hold names it, also when
+  // status.reason names it: worker.hold is the one that says the wait is in
+  // force now.
+  $: reason = structured && status?.reason && workerHolds[status.reason] && worker?.hold?.reason !== status.reason ? "" : status?.reason;
+  $: hold = reason
     || (worker?.hold && workerHolds[worker.hold.reason] ? worker.hold.reason : "")
     || (!structured && worker?.paused && workerHolds[worker.paused] ? worker.paused : "");
   $: pausedText = !hold || !status ? ""

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -135,6 +136,37 @@ func TestTopicsStatusSendsTheStandingProblemsAsAList(t *testing.T) {
 	}
 	if st.EstimateSecondsPerMeeting != 25 {
 		t.Fatalf("estimateSecondsPerMeeting = %d, want the measured 25 CPU-seconds", st.EstimateSecondsPerMeeting)
+	}
+}
+
+// A hold that runs out while the status is being put together shows either
+// in both status.reason and worker.hold or in neither: the card trusts the
+// reason, so a reason without its hold would show Paused for a hold that is
+// over.
+func TestTopicsStatusSamplesTheHoldOnce(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	start := time.Now()
+	for expireAfter := 0; expireAfter <= 30; expireAfter++ {
+		s.store.now = func() time.Time { return start }
+		s.tryNow()
+		s.holdWorker(topicReasonArchiveUnavailable, context.DeadlineExceeded)
+		var mu sync.Mutex
+		calls := 0
+		// The hold is in force for the first expireAfter reads of the clock
+		// and over from the next one on.
+		s.store.now = func() time.Time {
+			mu.Lock()
+			defer mu.Unlock()
+			calls++
+			if calls > expireAfter {
+				return start.Add(topicsHoldMax + time.Minute)
+			}
+			return start
+		}
+		st, body := getTopicsStatusWire(t, s)
+		if (st.Reason == topicReasonArchiveUnavailable) != (st.Worker.Hold != nil) {
+			t.Fatalf("hold over after %d clock reads: reason and worker.hold disagree: %s", expireAfter, body)
+		}
 	}
 }
 

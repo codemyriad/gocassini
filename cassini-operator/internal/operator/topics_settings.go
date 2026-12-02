@@ -102,11 +102,15 @@ func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 	st.Available = true
 	modelReason := s.modelPaused(ctx)
 	st.Ready = modelReason == ""
+	// The hold is read once, with the worker's counters: status.reason and
+	// worker.hold come from the same reading, so a hold that runs out while
+	// the rest is read shows in both or in neither.
+	st.Worker = s.workerStatus()
 	if settings.Enabled {
 		// A worker-wide hold stops the worker as surely as the model does.
 		st.Reason = modelReason
-		if st.Reason == "" {
-			st.Reason = s.held()
+		if st.Reason == "" && st.Worker.Hold != nil {
+			st.Reason = st.Worker.Hold.Reason
 		}
 	}
 	if v, err := s.currentVersions(ctx); err == nil {
@@ -153,7 +157,6 @@ func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 	}
 	st.Audit = append(st.Audit, audit...)
 	st.VectorsBytes = s.vectors.size()
-	st.Worker = s.workerStatus()
 	return st
 }
 

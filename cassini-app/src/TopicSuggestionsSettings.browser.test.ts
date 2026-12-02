@@ -285,6 +285,20 @@ describe("topic suggestions in Settings", () => {
     expect(page.getByTestId("topic-hold-cause").query()).toBeNull();
   });
 
+  it("takes a worker's wait from worker.hold, not from a status reason without it", async () => {
+    // A status that names the worker's wait as its reason but sends no hold
+    // beside it says the wait is over.
+    current = status({ ready: true, enabled: true, reason: "archive-unavailable", worker: { problems: [] } });
+    mountCard(true);
+    await expect.element(page.getByText("Suggest topics after each meeting")).toBeVisible();
+    expect(host.textContent).not.toContain("Paused");
+    await unmount(app!);
+    // The model's own reason needs no hold.
+    current = status({ ready: false, enabled: true, reason: "model-unavailable", worker: { problems: [] } });
+    mountCard(true);
+    await expect.element(page.getByText(/^Paused until the model is installed/)).toBeVisible();
+  });
+
   it("lists each problem the worker reports on its own line", async () => {
     current = status({
       ready: true, enabled: true,
