@@ -730,7 +730,11 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 	named := map[int]namedGroup{}
 	for _, p := range plans {
 		g := namedGroup{group: groups[p.group], nearest: nearestTopic(groups[p.group].Centroid, inputs)}
-		g.name, g.hints, g.ok = t.nameGroup(ctx, groups[p.group].Members)
+		// A failed read ends the room's pass with nothing written: proposals
+		// keep the names they have, and the room is tried again later.
+		if g.name, g.hints, g.ok, err = t.nameGroup(ctx, groups[p.group].Members); err != nil {
+			return fmt.Errorf("naming: %w", err)
+		}
 		named[p.group] = g
 	}
 	if proposalBeforeWrite != nil {
@@ -878,15 +882,16 @@ func nearestTopic(centroid []float32, inputs topicScoringInputs) string {
 // passage of a member meeting (its search text in that time range), so the
 // common-word cut works over passages as the design says, not over short
 // utterances. ok is false while search or the vectors file does not hold a
-// member: naming waits rather than name from part of the evidence.
-func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandidate) (string, []string, bool) {
+// member: naming waits rather than name from part of the evidence. An error
+// is a read that failed; the caller logs it.
+func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandidate) (name string, hints []string, ok bool, err error) {
 	search := t.rt.searchStore
 	if search == nil {
-		return "", nil, false
+		return "", nil, false, nil
 	}
 	key, err := t.store.speakerKey(ctx)
 	if err != nil {
-		return "", nil, false
+		return "", nil, false, fmt.Errorf("speaker key: %w", err)
 	}
 	byMeeting := map[string]map[int64]bool{}
 	for _, m := range members {
@@ -894,10 +899,6 @@ func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandida
 			byMeeting[m.Opus] = map[int64]bool{}
 		}
 		byMeeting[m.Opus][m.StartMS] = true
-	}
-	type segment struct {
-		start, end int64
-		text       string
 	}
 	var texts []topicNameText
 	names := map[string]bool{}
@@ -909,38 +910,32 @@ func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandida
 	sort.Strings(meetingsSorted)
 	for _, opus := range meetingsSorted {
 		set, ok, err := t.vectors.meeting(ctx, opus)
-		if err != nil || !ok {
-			return "", nil, false
+		if err != nil {
+			return "", nil, false, err
+		}
+		if !ok {
+			return "", nil, false, nil
 		}
 		for _, h := range set.SpeakerTermHashes {
 			names[h] = true
 		}
-		rows, err := search.db.QueryContext(ctx, `SELECT start_ms,end_ms,speaker_id,text FROM segment_ref WHERE opus_name=? ORDER BY start_ms`, opus)
+		segments, err := search.SegmentsInRange(ctx, opus, math.MinInt64, math.MaxInt64, 0)
 		if err != nil {
-			return "", nil, false
+			return "", nil, false, err
 		}
-		var segments []segment
-		for rows.Next() {
-			var sg segment
-			var speaker string
-			if err := rows.Scan(&sg.start, &sg.end, &speaker, &sg.text); err != nil {
-				rows.Close()
-				return "", nil, false
-			}
-			for _, term := range topicTerms(speaker) {
+		if len(segments) == 0 {
+			return "", nil, false, nil
+		}
+		for _, sg := range segments {
+			for _, term := range topicTerms(sg.SpeakerID) {
 				ids[term] = true
 			}
-			segments = append(segments, sg)
-		}
-		rows.Close()
-		if len(segments) == 0 {
-			return "", nil, false
 		}
 		for _, p := range set.Passages {
 			var b strings.Builder
 			for _, sg := range segments {
-				if sg.end > p.StartMS && sg.start < p.EndMS {
-					b.WriteString(sg.text)
+				if sg.EndMS > p.StartMS && sg.StartMS < p.EndMS {
+					b.WriteString(sg.Text)
 					b.WriteString(" ")
 				}
 			}
@@ -948,8 +943,8 @@ func (t *topicsService) nameGroup(ctx context.Context, members []proposalCandida
 		}
 	}
 	isName := speakerTermExcluder(key, names)
-	name, hints := draftTopicName(texts, func(term string) bool { return ids[term] || isName(term) })
-	return name, hints, name != ""
+	name, hints = draftTopicName(texts, func(term string) bool { return ids[term] || isName(term) })
+	return name, hints, name != "", nil
 }
 
 // recomputeProposals rebuilds proposals a retirement left in recompute, from
@@ -1023,7 +1018,15 @@ func (t *topicsService) recomputeProposals(ctx context.Context, inputs topicScor
 			continue
 		}
 		group := proposalGroup{Members: full, Centroid: normalizedSum(vectors)}
-		name, hints, ok := t.nameGroup(ctx, full)
+		name, hints, ok, err := t.nameGroup(ctx, full)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			// The proposal stays hidden, in recompute, and the others go on.
+			t.logf("proposals: recompute %s: naming: %v", p.ID, err)
+			continue
+		}
 		if !ok {
 			continue
 		}

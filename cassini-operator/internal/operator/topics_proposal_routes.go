@@ -226,27 +226,26 @@ func (t *topicsService) routineFor(ctx context.Context, p storedProposal, roomID
 	return inRange > 0 && len(members)*2 > inRange, nil
 }
 
-// rangeQuote is a short quote of a time range from the search index.
+// rangeQuote is a short quote of a time range from the search index; "" when
+// search does not hold it.
 func (t *topicsService) rangeQuote(ctx context.Context, opusName string, start, end int64) string {
 	search := t.rt.searchStore
 	if search == nil {
 		return ""
 	}
-	rows, err := search.db.QueryContext(ctx, `SELECT text FROM segment_ref WHERE opus_name=? AND end_ms>? AND start_ms<? ORDER BY start_ms LIMIT 4`, opusName, start, end)
+	segments, err := search.SegmentsInRange(ctx, opusName, start, end, 4)
 	if err != nil {
+		if ctx.Err() == nil {
+			t.logf("quote: %v", err)
+		}
 		return ""
 	}
-	defer rows.Close()
 	var b strings.Builder
-	for rows.Next() {
-		var text string
-		if rows.Scan(&text) != nil {
-			return ""
-		}
+	for _, sg := range segments {
 		if b.Len() > 0 {
 			b.WriteString(" ")
 		}
-		b.WriteString(strings.TrimSpace(text))
+		b.WriteString(strings.TrimSpace(sg.Text))
 	}
 	quote := []rune(b.String())
 	if len(quote) > topicQuoteRunes {

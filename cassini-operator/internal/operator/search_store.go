@@ -569,6 +569,32 @@ func (s *searchStore) CoverageForArchive(ctx context.Context, names []string) (s
 	return coverage, nil
 }
 
+// SegmentsInRange reads the indexed rows of a meeting that overlap a time
+// range, in time order; limit 0 reads them all. A meeting search does not
+// hold gives no rows.
+func (s *searchStore) SegmentsInRange(ctx context.Context, opusName string, startMS, endMS int64, limit int) ([]searchRow, error) {
+	if limit <= 0 {
+		limit = -1
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT segment_id,start_ms,end_ms,speaker_id,text FROM segment_ref WHERE opus_name=? AND end_ms>? AND start_ms<? ORDER BY start_ms LIMIT ?`, opusName, startMS, endMS, limit)
+	if err != nil {
+		return nil, fmt.Errorf("read segments of %s: %w", opusName, err)
+	}
+	defer rows.Close()
+	var out []searchRow
+	for rows.Next() {
+		var row searchRow
+		if err := rows.Scan(&row.SegmentID, &row.StartMS, &row.EndMS, &row.SpeakerID, &row.Text); err != nil {
+			return nil, fmt.Errorf("scan segments of %s: %w", opusName, err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read segments of %s: %w", opusName, err)
+	}
+	return out, nil
+}
+
 func (c *searchCoverage) add(state, reason string, count int) {
 	switch state {
 	case searchStateIndexed:

@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math/rand/v2"
 	"net/http"
 	"reflect"
@@ -351,6 +353,31 @@ func TestSpeakersNamesNeverNameAProposal(t *testing.T) {
 	s.store.db.QueryRow(`SELECT hints_json FROM topic_proposal WHERE id=?`, id).Scan(&hints)
 	if strings.Contains(hints, "zelda") || hints == "[]" {
 		t.Fatalf("hints %s", hints)
+	}
+}
+
+// A search index that cannot be read is an error in the log, and the room's
+// proposals keep their names: they are not hidden by a pass that could not
+// name them.
+func TestANamingReadThatFailsIsLoggedAndKeepsTheNames(t *testing.T) {
+	s, _, id := proposalFixture(t, 3, "garage parking permits")
+	ctx := context.Background()
+	var logged bytes.Buffer
+	s.logger = log.New(&logged, "", 0)
+	if _, err := s.rt.searchStore.db.Exec(`ALTER TABLE segment_ref RENAME COLUMN text TO words`); err != nil {
+		t.Fatal(err)
+	}
+	s.store.setMeta(ctx, topicMetaNightly, "0")
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var name string
+	s.store.db.QueryRow(`SELECT COALESCE(draft_name,'') FROM topic_proposal WHERE id=?`, id).Scan(&name)
+	if name == "" || !strings.Contains(logged.String(), "room room-a: naming:") {
+		t.Fatalf("draft name %q after a pass that could not read search; log: %s", name, logged.String())
+	}
+	if rec := s.rangeQuote(ctx, "m0.opus", 0, 200000); rec != "" || !strings.Contains(logged.String(), "quote:") {
+		t.Fatalf("quote %q; log: %s", rec, logged.String())
 	}
 }
 
