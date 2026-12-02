@@ -382,7 +382,7 @@ func TestTopicRestoreCountsTowardTheHourlyLimit(t *testing.T) {
 // limited: so is the retirement. A new name or colour is cheaper and has a
 // wider limit of its own.
 func TestTopicRetirementsAndRenamesAreLimited(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1.opus")
 	db := topics.store.db
 	first := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
 	second := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "visits", "Site visits.")))
@@ -430,6 +430,13 @@ func TestTopicRetirementsAndRenamesAreLimited(t *testing.T) {
 	if row, _, _ := topicByID(context.Background(), db, hiring.TagID); row.Label != "hiring" || row.Revision != 1 {
 		t.Fatalf("a refused Tag manager rename changed the topic: %+v", row)
 	}
+	// The refusal comes from the transaction that would save the job: no
+	// job is saved, and none is shown as alice's.
+	var saved int
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM annotation_tag_job WHERE caller='alice'`), &saved)
+	if job := s.jobs.snapshot("alice"); job != nil || saved != 0 {
+		t.Fatalf("a refused Tag manager rename left a job: %+v, %d saved", job, saved)
+	}
 }
 
 // A topic's history is served a page at a time, newest first.
@@ -467,13 +474,22 @@ func TestTopicHistoryIsPaged(t *testing.T) {
 
 // A rename whose job cannot start is answered as failed and leaves the files
 // alone. The library must then keep the old name too, or everyone's topic
-// list and later confirms would use a name the files do not have.
+// list and later confirms would use a name the files do not have; and the
+// attempt counts in no one's hourly limit, neither the caller's nor that of
+// the person who last edited the topic.
 func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
 	s, h, topics := topicLibraryService(t, "MEETING1.opus")
 	ctx := context.Background()
 	db := topics.store.db
-	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
+	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "carol", createTopicBody("r1", "hiring", "Recruiting.")))
 	before, _, _ := topicByID(ctx, db, hiring.TagID)
+	changes := func(actor string) int {
+		t.Helper()
+		var n int
+		mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE actor=? AND at>?`, actor, topics.store.unix()-topicLimitWindow), &n)
+		return n
+	}
+	carolBefore, aliceBefore := changes("carol"), changes("alice")
 	// The job cannot be saved.
 	if _, err := db.Exec(`ALTER TABLE annotation_tag_job RENAME TO annotation_tag_job_away`); err != nil {
 		t.Fatal(err)
@@ -485,16 +501,22 @@ func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
 	after, _, _ := topicByID(ctx, db, hiring.TagID)
 	var events int
 	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE tag_id=?`, hiring.TagID), &events)
-	// The revision moves on past the one the rename used; the rest is as it was.
-	moved := before
-	moved.Revision = before.Revision + 2
-	if after != moved || events != 2 {
-		t.Fatalf("the library kept the failed rename: %+v, %d events", after, events)
+	if after != before || events != 1 {
+		t.Errorf("the library kept the failed rename: %+v (was %+v), %d events", after, before, events)
+	}
+	if carol, alice := changes("carol"), changes("alice"); carol != carolBefore || alice != aliceBefore {
+		t.Errorf("the failed rename changed the hourly counts: carol %d to %d, alice %d to %d", carolBefore, carol, aliceBefore, alice)
+	}
+	if job := s.jobs.snapshot("alice"); job != nil {
+		t.Errorf("a job that was never saved is alice's last one: %+v", job)
+	}
+	if t.Failed() {
+		t.FailNow()
 	}
 
 	// From the topic editor the topic is saved, and the answer says the
 	// caller's recordings were not rewritten.
-	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r2","expectRevision":3,"label":"Recruiting"}`)
+	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r2","expectRevision":1,"label":"Recruiting"}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"filesUnchanged":true`) || !strings.Contains(rec.Body.String(), `"job":null`) {
 		t.Fatalf("a topic rename whose job cannot start: %d %s", rec.Code, rec.Body)
 	}
@@ -502,76 +524,56 @@ func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	// With a job, and with no file to rewrite, nothing is flagged.
-	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r3","expectRevision":4,"label":"Recruitment"}`)
+	rec = topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r3","expectRevision":2,"label":"Recruitment"}`)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "filesUnchanged") || !strings.Contains(rec.Body.String(), `"job":{`) {
 		t.Fatalf("a topic rename with a job: %d %s", rec.Code, rec.Body)
 	}
 	waitTagJob(t, s, "alice")
 }
 
-// A reader may see the topic under the revision of a Tag manager rename that
-// is then taken back. An edit made against that revision must not be taken
-// for an edit of a later topic that happens to reach the same number.
-func TestAnUndoneTagRenameNeverReissuesItsRevision(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
-	ctx := context.Background()
-	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
-	label := "Recruiting"
-	undo, err := topics.libraryFollowTagEdit(ctx, hiring.TagID, "alice", &label, nil, nil)
-	if err != nil || undo == nil {
-		t.Fatalf("follow a rename: %v", err)
-	}
-	seen, _, _ := topicByID(ctx, topics.store.db, hiring.TagID)
-	if err := undo(ctx); err != nil {
-		t.Fatal(err)
-	}
-	now, _, _ := topicByID(ctx, topics.store.db, hiring.TagID)
-	if now.Label != "hiring" || now.Revision <= seen.Revision {
-		t.Fatalf("after the undo the topic is %q at revision %d; the rename was revision %d", now.Label, now.Revision, seen.Revision)
-	}
-	// An unrelated edit on the current revision.
-	edited := decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "bob", fmt.Sprintf(`{"requestId":"r2","expectRevision":%d,"color":"teal"}`, now.Revision)))
-	// The reader who saw the rename saves against its revision.
-	rec := topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "carol", fmt.Sprintf(`{"requestId":"r3","expectRevision":%d,"definition":"Stale."}`, seen.Revision))
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "revision-conflict") {
-		t.Fatalf("an edit against the undone rename's revision %d (the topic is at %d): %d %s", seen.Revision, edited.Revision, rec.Code, rec.Body)
-	}
-}
-
-// After a Tag manager rename is taken back, the topic's text is its own
-// again: its history entry is the current one, which is edited, not redacted.
-func TestAnUndoneTagRenameKeepsTheCurrentTextFromRedaction(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
-	ctx := context.Background()
-	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
-	label := "Recruiting"
-	undo, err := topics.libraryFollowTagEdit(ctx, hiring.TagID, "alice", &label, nil, nil)
-	if err != nil || undo == nil {
-		t.Fatalf("follow a rename: %v", err)
-	}
-	if err := undo(ctx); err != nil {
-		t.Fatal(err)
-	}
-	now, _, _ := topicByID(ctx, topics.store.db, hiring.TagID)
-	rec := topicCall(h, http.MethodGet, "/library/"+hiring.TagID+"/history", "alice", "")
-	var history struct {
-		Revisions []topicRevisionView `json:"revisions"`
-	}
-	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &history) != nil || len(history.Revisions) == 0 {
-		t.Fatalf("history: %d %s", rec.Code, rec.Body)
-	}
-	newest := history.Revisions[len(history.Revisions)-1]
-	if newest.Revision != now.Revision || newest.CanRedact || newest.Label == nil || *newest.Label != "hiring" || newest.Definition == nil || *newest.Definition != "Recruiting." {
-		t.Fatalf("the topic is %q at revision %d; its newest history entry is %s", now.Label, now.Revision, rec.Body)
-	}
-	for _, v := range history.Revisions {
-		if v.Label != nil && *v.Label == "Recruiting" {
-			t.Fatalf("the undone rename is still in the history: %s", rec.Body)
-		}
-	}
-	rec = topicCall(h, http.MethodPost, fmt.Sprintf("/library/%s/history/%d", hiring.TagID, now.Revision), "alice", `{"requestId":"x1","action":"redact"}`)
-	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "current-revision") {
-		t.Fatalf("redact the current text after an undone rename: %d %s", rec.Code, rec.Body)
+// A library write that lands while a Tag manager rename's job is being
+// saved, here run by a trigger on the save that then fails, must find the
+// topic under its old name, and a failed rename must not change the topic's
+// history afterwards. Taking the old name or redacting the old revision in
+// that moment would otherwise leave the library and the files with different
+// names, or put the redacted text back into the history.
+func TestATagRenameThatCannotStartLetsNothingInBetween(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		between string
+	}{
+		{"another topic takes the old name", `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,color,icon,status,origin,revision,created_by,created_at,updated_by,updated_at)
+ VALUES('tag_other','hiring','hiring','Other.','x',NULL,NULL,'active','tag',1,'bob',1,'bob',1)`},
+		{"the old revision is redacted", `UPDATE topic_library_event SET change_json='{"kind":"redacted"}',redacted_by='carol',redacted_at=1 WHERE revision=1`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, h, topics := topicLibraryService(t, "MEETING1.opus")
+			ctx := context.Background()
+			db := topics.store.db
+			hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "carol", createTopicBody("r1", "hiring", "Recruiting.")))
+			before, _, _ := topicByID(ctx, db, hiring.TagID)
+			if _, err := db.Exec(`CREATE TRIGGER save_fails BEFORE INSERT ON annotation_tag_job BEGIN ` + tc.between + `; SELECT RAISE(FAIL, 'the job cannot be saved'); END`); err != nil {
+				t.Fatal(err)
+			}
+			rec := tagCall(h, http.MethodPost, "/tag_hiring", "alice", `{"label":"Recruiting"}`)
+			if rec.Code != http.StatusServiceUnavailable {
+				t.Fatalf("a rename whose job cannot be saved: %d %s", rec.Code, rec.Body)
+			}
+			after, _, _ := topicByID(ctx, db, hiring.TagID)
+			if after != before {
+				t.Errorf("the library and the files differ after a failed rename: %+v (was %+v)", after, before)
+			}
+			history := topicCall(h, http.MethodGet, "/library/"+hiring.TagID+"/history", "carol", "")
+			var out struct {
+				Revisions []topicRevisionView `json:"revisions"`
+			}
+			if history.Code != http.StatusOK || json.Unmarshal(history.Body.Bytes(), &out) != nil {
+				t.Fatalf("history: %d %s", history.Code, history.Body)
+			}
+			if len(out.Revisions) != 1 || out.Revisions[0].Revision != 1 || out.Revisions[0].Redacted || out.Revisions[0].Label == nil || *out.Revisions[0].Label != "hiring" {
+				t.Fatalf("the history after a failed rename: %s", history.Body)
+			}
+		})
 	}
 }
 

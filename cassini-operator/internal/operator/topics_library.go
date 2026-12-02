@@ -1296,90 +1296,54 @@ func (s *annotationService) libraryTagAppearance(ctx context.Context, batch *ann
 	return nil
 }
 
-// libraryFollowTagEdit updates a library topic before the Tag manager's
-// rename or restyle job rewrites files, so later confirms use the new label
-// and colour. A label another active topic holds is refused. When the
-// library changed, undo takes the change back, history row included: it is
-// for a job that then does not start, so the files and the library keep one
-// name. The undo moves the revision on rather than back, because a reader may
-// have seen the changed topic under the new revision, and an edit made
-// against that revision must not match a later, different topic. The restored
-// text is recorded again under that new revision, credited as the topic row
-// is, so the history's current revision is always the topic's own: the
-// history and redaction routes keep it from being redacted. undo is nil when
-// nothing changed.
-func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller string, label, color, icon *string) (undo func(context.Context) error, err error) {
-	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
-		row, exists, err := topicByID(ctx, tx, tagID)
-		if err != nil || !exists {
-			return err
-		}
-		if caller == starterAuthor {
-			return refuseTopic(http.StatusForbidden, "not-allowed")
-		}
-		after := row
-		if label != nil {
-			after.Label = strings.TrimSpace(*label)
-		}
-		if color != nil {
-			after.Color = color
-		}
-		if icon != nil {
-			after.Icon = icon
-		}
-		if after.Label == row.Label && sameStringPtr(after.Color, row.Color) && sameStringPtr(after.Icon, row.Icon) {
-			return nil
-		}
-		if row.Status == topicStatusActive && after.Label != row.Label {
-			if owner, taken, err := activeLabelOwner(ctx, tx, after.Label, tagID); err != nil {
-				return err
-			} else if taken {
-				return refuseTopic(http.StatusConflict, "label-exists").with("tagId", owner)
-			}
-		}
-		now := t.store.unix()
-		// A rename here is a library write like one from the topic editor,
-		// with the same hourly limit.
-		if changes, err := topicChangesThisHour(ctx, tx, caller, now); err != nil {
-			return err
-		} else if changes >= maxTopicChangesPerHour {
-			return refuseTopic(http.StatusTooManyRequests, "rate-limited")
-		}
-		var updatedBy string
-		if err := tx.QueryRowContext(ctx, `SELECT updated_by FROM topic_library WHERE tag_id=?`, tagID).Scan(&updatedBy); err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET label=?,label_folded=?,color=?,icon=?,revision=revision+1,updated_by=?,updated_at=? WHERE tag_id=?`,
-			after.Label, foldTagLabel(after.Label), after.Color, after.Icon, caller, now, tagID); err != nil {
-			return err
-		}
-		if err := appendTopicEvent(ctx, tx, tagID, row.Revision+1, caller, now, topicChange{Kind: "edit", Label: after.Label, Definition: after.Definition, Color: after.Color, Icon: after.Icon, Status: row.Status}); err != nil {
-			return err
-		}
-		undo = func(ctx context.Context) error {
-			return t.store.inTx(ctx, func(tx *sql.Tx) error {
-				// Only while this edit is the topic's latest: a later one
-				// was made on top of it and stands.
-				res, err := tx.ExecContext(ctx, `UPDATE topic_library SET label=?,label_folded=?,color=?,icon=?,revision=?,updated_by=?,updated_at=? WHERE tag_id=? AND revision=?`,
-					row.Label, foldTagLabel(row.Label), row.Color, row.Icon, row.Revision+2, updatedBy, row.UpdatedAt, tagID, row.Revision+1)
-				if err != nil {
-					return err
-				}
-				if n, _ := res.RowsAffected(); n == 0 {
-					return nil
-				}
-				if _, err := tx.ExecContext(ctx, `DELETE FROM topic_library_event WHERE tag_id=? AND revision=?`, tagID, row.Revision+1); err != nil {
-					return err
-				}
-				return appendTopicEvent(ctx, tx, tagID, row.Revision+2, updatedBy, row.UpdatedAt, topicChange{Kind: "edit", Label: row.Label, Definition: row.Definition, Color: row.Color, Icon: row.Icon, Status: row.Status})
-			})
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
+// libraryFollowTagEdit updates a library topic, inside tx, for the Tag
+// manager's rename or restyle, so later confirms use the new label and
+// colour. A label another active topic holds is refused. tx is the one that
+// saves the rewrite job (startTagJobWith): when the job cannot be saved the
+// whole change rolls back, so the library never holds a name the files were
+// not given, and the topic's label, revision and history, and everyone's
+// hourly count, stay exactly as they were.
+func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tx *sql.Tx, tagID, caller string, label, color, icon *string) error {
+	row, exists, err := topicByID(ctx, tx, tagID)
+	if err != nil || !exists {
+		return err
 	}
-	return undo, nil
+	if caller == starterAuthor {
+		return refuseTopic(http.StatusForbidden, "not-allowed")
+	}
+	after := row
+	if label != nil {
+		after.Label = strings.TrimSpace(*label)
+	}
+	if color != nil {
+		after.Color = color
+	}
+	if icon != nil {
+		after.Icon = icon
+	}
+	if after.Label == row.Label && sameStringPtr(after.Color, row.Color) && sameStringPtr(after.Icon, row.Icon) {
+		return nil
+	}
+	if row.Status == topicStatusActive && after.Label != row.Label {
+		if owner, taken, err := activeLabelOwner(ctx, tx, after.Label, tagID); err != nil {
+			return err
+		} else if taken {
+			return refuseTopic(http.StatusConflict, "label-exists").with("tagId", owner)
+		}
+	}
+	now := t.store.unix()
+	// A rename here is a library write like one from the topic editor,
+	// with the same hourly limit.
+	if changes, err := topicChangesThisHour(ctx, tx, caller, now); err != nil {
+		return err
+	} else if changes >= maxTopicChangesPerHour {
+		return refuseTopic(http.StatusTooManyRequests, "rate-limited")
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET label=?,label_folded=?,color=?,icon=?,revision=revision+1,updated_by=?,updated_at=? WHERE tag_id=?`,
+		after.Label, foldTagLabel(after.Label), after.Color, after.Icon, caller, now, tagID); err != nil {
+		return err
+	}
+	return appendTopicEvent(ctx, tx, tagID, row.Revision+1, caller, now, topicChange{Kind: "edit", Label: after.Label, Definition: after.Definition, Color: after.Color, Icon: after.Icon, Status: row.Status})
 }
 
 // libraryMergeRefusal refuses, before the Tag manager starts a merge of from,

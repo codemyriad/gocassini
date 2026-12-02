@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -90,16 +91,38 @@ func (j *tagJobs) running(caller string) bool {
 
 // start makes job its actor's current one, unless theirs is still running.
 func (j *tagJobs) start(job *tagJob) bool {
+	_, ok := j.claim(job)
+	return ok
+}
+
+// claim is start that also returns the job it replaced, for withdraw.
+func (j *tagJobs) claim(job *tagJob) (previous *tagJob, ok bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if current := j.last[job.Actor]; current != nil && current.State == tagJobRunning {
-		return false
+		return nil, false
 	}
 	if j.last == nil {
 		j.last = map[string]*tagJob{}
 	}
+	previous = j.last[job.Actor]
 	j.last[job.Actor] = job
-	return true
+	return previous, true
+}
+
+// withdraw takes back a claimed job that was never saved or run: its actor's
+// last job is again the one it replaced.
+func (j *tagJobs) withdraw(job, previous *tagJob) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.last[job.Actor] != job {
+		return
+	}
+	if previous == nil {
+		delete(j.last, job.Actor)
+	} else {
+		j.last[job.Actor] = previous
+	}
 }
 
 func (j *tagJobs) progress(job *tagJob, failure *tagJobFailure) {
@@ -302,9 +325,11 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 		writeJSONError(w, http.StatusConflict, "busy")
 		return
 	}
-	// A library topic follows first, so later confirms write the new label
-	// and colour.
-	var undoLibrary func(context.Context) error
+	// A library topic follows in the transaction that saves the job, before
+	// the job runs, so later confirms write the new label and colour. The
+	// library and the job are saved together or not at all: a job that does
+	// not start leaves the library exactly as it was.
+	var followLibrary func(context.Context, *sql.Tx) error
 	if (rename != "" || restyle) && s.rt.topics != nil {
 		var label *string
 		if rename != "" {
@@ -314,17 +339,9 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 		if restyle {
 			color, icon = edit.Color, edit.Icon
 		}
-		undo, err := s.rt.topics.libraryFollowTagEdit(r.Context(), tag.TagID, scope.caller, label, color, icon)
-		if err != nil {
-			var refusal *topicError
-			if errors.As(err, &refusal) {
-				writeJSON(w, refusal.status, refusal.body)
-			} else {
-				s.tagIndexFailed(w, scope.caller, err)
-			}
-			return
+		followLibrary = func(ctx context.Context, tx *sql.Tx) error {
+			return s.rt.topics.libraryFollowTagEdit(ctx, tx, tag.TagID, scope.caller, label, color, icon)
 		}
-		undoLibrary = undo
 	}
 	var job *tagJob
 	if rename != "" || restyle {
@@ -347,16 +364,20 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 			}
 			ops = append(ops, op)
 		}
-		if job = s.startTagJob(w, r, scope, tagJob{Kind: kind, TagID: tag.TagID}, map[string]any{"ops": ops}); job == nil {
-			// The person was told the change failed and the files keep the
-			// old name and look: the library must not have the new ones.
-			if undoLibrary != nil {
-				if err := undoLibrary(context.WithoutCancel(r.Context())); err != nil {
-					s.logf("topics: take back the library edit of %s: %v", tag.TagID, err)
-				}
+		started, status, message, err := s.startTagJobWith(r.Context(), scope, tagJob{Kind: kind, TagID: tag.TagID}, map[string]any{"ops": ops}, followLibrary)
+		if started == nil {
+			var refusal *topicError
+			switch {
+			case errors.As(err, &refusal):
+				writeJSON(w, refusal.status, refusal.body)
+			case err != nil:
+				s.tagIndexFailed(w, scope.caller, err)
+			default:
+				writeJSONError(w, status, message)
 			}
 			return
 		}
+		job = started
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tag": tag, "job": job})
 }
@@ -373,10 +394,18 @@ func (s *annotationService) startTagJob(w http.ResponseWriter, r *http.Request, 
 
 // startTagJobFor starts the job, or says why not with a status and message.
 func (s *annotationService) startTagJobFor(ctx context.Context, scope tagScope, job tagJob, op any) (*tagJob, int, string) {
+	started, status, message, _ := s.startTagJobWith(ctx, scope, job, op, nil)
+	return started, status, message
+}
+
+// startTagJobWith is startTagJobFor that also runs follow, when not nil, in
+// the transaction that saves the job. When follow fails nothing is saved, the
+// job does not start, and its error is returned.
+func (s *annotationService) startTagJobWith(ctx context.Context, scope tagScope, job tagJob, op any, follow func(context.Context, *sql.Tx) error) (*tagJob, int, string, error) {
 	targets, err := scope.store.tagCarriers(ctx, job.TagID, scope.visible)
 	if err != nil {
 		s.logf("annotations: tag index failed for %s: %v", scope.caller, err)
-		return nil, http.StatusBadGateway, tagIndexUnreadableMessage
+		return nil, http.StatusBadGateway, tagIndexUnreadableMessage, nil
 	}
 	raw, err := json.Marshal(op)
 	if err == nil {
@@ -384,23 +413,46 @@ func (s *annotationService) startTagJobFor(ctx context.Context, scope tagScope, 
 	}
 	if err != nil {
 		s.logf("annotations: start a %s job: %v", job.Kind, err)
-		return nil, http.StatusInternalServerError, "the job could not be started"
+		return nil, http.StatusInternalServerError, "the job could not be started", nil
 	}
 	job.Actor, job.State, job.Total, job.Failed = scope.caller, tagJobRunning, len(targets), []tagJobFailure{}
 	job.StartedAtUTC = time.Now().UTC().Format(time.RFC3339)
-	if !s.jobs.start(&job) {
-		return nil, http.StatusConflict, "busy"
+	previous, ok := s.jobs.claim(&job)
+	if !ok {
+		return nil, http.StatusConflict, "busy", nil
 	}
 	titles := make(map[string]string, len(scope.entries))
 	for _, entry := range scope.entries {
 		titles[entry.opusName] = entry.title
 	}
-	if err := s.persistTagJob(&job, targets, raw, titles); err != nil {
-		s.jobs.finish(&job, tagJobInterrupted)
-		return nil, 503, "could not save tag job"
+	if follow == nil {
+		if err := s.persistTagJob(&job, targets, raw, titles); err != nil {
+			s.jobs.finish(&job, tagJobInterrupted)
+			return nil, 503, "could not save tag job", nil
+		}
+	} else {
+		// The topics and the jobs share the annotations database, so one
+		// transaction holds both writes.
+		var followErr error
+		err := s.rt.annotationReads().inTx(s.rt.ctx, func(tx *sql.Tx) error {
+			if followErr = follow(s.rt.ctx, tx); followErr != nil {
+				return followErr
+			}
+			return persistTagJobIn(s.rt.ctx, tx, &job, targets, raw, titles)
+		})
+		if err != nil {
+			// Never saved and never run: the caller's last job is the one
+			// before it.
+			s.jobs.withdraw(&job, previous)
+			if followErr != nil {
+				return nil, 0, "", followErr
+			}
+			s.logf("annotations: save a %s job: %v", job.Kind, err)
+			return nil, 503, "could not save tag job", nil
+		}
 	}
 	s.background(func() { s.runTagJob(&job, targets, raw, titles) })
-	return s.jobs.snapshot(scope.caller), 0, ""
+	return s.jobs.snapshot(scope.caller), 0, "", nil
 }
 
 // runTagJob applies op to each recording in turn, as the job's actor. A

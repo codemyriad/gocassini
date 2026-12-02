@@ -2,14 +2,22 @@ package operator
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 )
 
 func (s *annotationService) persistTagJob(job *tagJob, targets []string, op json.RawMessage, titles map[string]string) error {
+	return persistTagJobIn(s.rt.ctx, s.rt.annotationReads().db, job, targets, op, titles)
+}
+
+// persistTagJobIn is persistTagJob on q, a transaction or the database.
+func persistTagJobIn(ctx context.Context, q interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, job *tagJob, targets []string, op json.RawMessage, titles map[string]string) error {
 	data, _ := json.Marshal(job)
 	names, _ := json.Marshal(targets)
 	labels, _ := json.Marshal(titles)
-	_, err := s.rt.annotationReads().db.ExecContext(s.rt.ctx, `INSERT INTO annotation_tag_job(caller,job_json,targets,op,titles) VALUES(?,?,?,?,?) ON CONFLICT(caller) DO UPDATE SET job_json=excluded.job_json,targets=excluded.targets,op=excluded.op,titles=excluded.titles`, job.Actor, data, names, []byte(op), labels)
+	_, err := q.ExecContext(ctx, `INSERT INTO annotation_tag_job(caller,job_json,targets,op,titles) VALUES(?,?,?,?,?) ON CONFLICT(caller) DO UPDATE SET job_json=excluded.job_json,targets=excluded.targets,op=excluded.op,titles=excluded.titles`, job.Actor, data, names, []byte(op), labels)
 	return err
 }
 func (s *annotationService) updateTagJob(job *tagJob) error {
