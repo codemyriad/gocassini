@@ -492,6 +492,54 @@ func TestTopicsCrashLeftoversAreQueuedAgain(t *testing.T) {
 	}
 }
 
+// An operator killed during an embed leaves its work directory, with a link
+// to the whole recording. The next start removes it and nothing else.
+func TestTopicsWorkerStartRemovesWorkDirectoriesOfAnEarlierRun(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	root := s.rt.cfg.WorkRoot
+	recording := canonicalOpusPath(root, "job-a")
+	if err := os.MkdirAll(filepath.Dir(recording), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(recording, []byte("recording"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	embedDir, err := os.MkdirTemp(root, topicsWorkDirPrefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(recording, filepath.Join(embedDir, "job-a.opus")); err != nil {
+		t.Fatal(err)
+	}
+	textsDir, err := os.MkdirTemp(root, topicsTextsDirPrefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(textsDir, "texts.jsonl"), []byte(`{"id":"t0","text":"a draft"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Not the worker's: a directory that only shares the prefix, and a file.
+	other := filepath.Join(root, "topics-notes")
+	if err := os.Mkdir(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, "topics-123")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.startWorker()
+	for _, gone := range []string{embedDir, textsDir} {
+		if _, err := os.Stat(gone); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s survived the start: %v", filepath.Base(gone), err)
+		}
+	}
+	for _, kept := range []string{recording, other, file} {
+		if _, err := os.Stat(kept); err != nil {
+			t.Fatalf("%s was removed: %v", filepath.Base(kept), err)
+		}
+	}
+}
+
 func TestTopicsLostSidecarQueuesDoneMeetingsAndKeepsTextVectors(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()

@@ -57,6 +57,10 @@ const (
 	topicsReconcileEvery = time.Hour
 	topicsVersionsTTL    = time.Minute
 	maxTopicsCLIStderr   = 2048
+	// The worker's private directories under the work root: one meeting's
+	// recording for an embed, and the definitions for an embed of texts.
+	topicsWorkDirPrefix  = "topics-"
+	topicsTextsDirPrefix = "topics-texts-"
 )
 
 // Worker-facing reasons in status and in topic_meeting.reason.
@@ -193,11 +197,54 @@ func (s *topicsService) settings() topicSettings { return s.rt.currentSettings()
 func (s *topicsService) on(ctx context.Context) bool { return s.rt.topicSuggestionsOn(ctx) }
 
 // startWorker runs the worker and the reconciler until the runtime stops.
+// It must be called before the operator serves requests: it first removes
+// the work directories of an earlier run, and a request may make one.
 func (s *topicsService) startWorker() {
 	s.start.Do(func() {
+		s.removeLeftoverWorkDirs()
 		s.rt.workerWG.Add(1)
 		go s.loop()
 	})
+}
+
+// removeLeftoverWorkDirs deletes the work directories an operator that was
+// killed left under the work root. A deferred removal does not run then, and
+// each directory holds a link to or a copy of a whole recording, or draft
+// definitions, that retention and deletion would never reach.
+func (s *topicsService) removeLeftoverWorkDirs() {
+	root := s.rt.cfg.WorkRoot
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			s.logf("look for leftover work directories: %v", err)
+		}
+		return
+	}
+	removed := 0
+	for _, entry := range entries {
+		if !entry.IsDir() || !isTopicsWorkDir(entry.Name()) {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(root, entry.Name())); err != nil {
+			s.logf("remove leftover work directory %s: %v", entry.Name(), err)
+			continue
+		}
+		removed++
+	}
+	if removed > 0 {
+		s.logf("removed %d work directories an earlier run left behind", removed)
+	}
+}
+
+// isTopicsWorkDir says whether name is one os.MkdirTemp made for the worker:
+// a prefix and a number.
+func isTopicsWorkDir(name string) bool {
+	for _, prefix := range []string{topicsTextsDirPrefix, topicsWorkDirPrefix} {
+		if rest, ok := strings.CutPrefix(name, prefix); ok && rest != "" && strings.Trim(rest, "0123456789") == "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *topicsService) loop() {
@@ -448,7 +495,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		deferred(topicsMemoryRetry, "waiting for memory")
 		return
 	}
-	tmp, err := os.MkdirTemp(s.rt.cfg.WorkRoot, "topics-")
+	tmp, err := os.MkdirTemp(s.rt.cfg.WorkRoot, topicsWorkDirPrefix)
 	if err != nil {
 		s.failRow(base, row, err)
 		return
@@ -988,7 +1035,7 @@ func (s *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, te
 		}
 		return nil, nil, err
 	}
-	tmp, err := os.MkdirTemp(s.rt.cfg.WorkRoot, "topics-texts-")
+	tmp, err := os.MkdirTemp(s.rt.cfg.WorkRoot, topicsTextsDirPrefix)
 	if err != nil {
 		return nil, nil, err
 	}
