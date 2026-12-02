@@ -417,8 +417,9 @@ export interface SpeechModelInventory {
 }
 
 // TopicSettingsStatus is ADMIN `GET operator/settings/topics`
-// (docs/proposals/automatic-tagging): the switch and content-free work
-// counts. It never carries suggestion or verdict counts.
+// (docs/proposals/automatic-tagging): the switch, work counts that say
+// nothing of what was suggested, and who last edited the topic library. It
+// never carries suggestion or verdict counts.
 export interface TopicSettingsStatus {
   enabled: boolean;
   threads: number;
@@ -436,6 +437,9 @@ export interface TopicSettingsStatus {
   vectorsBytes: number;
   estimateSecondsPerMeeting: number;
   worker: { lastError?: string; paused?: string };
+  // The library's newest edits, at most 50: which tag, and the user id of
+  // who made each. Administrators only.
+  audit: { tagId: string; revision: number; kind: string; actor: string; at: string; redacted: boolean }[];
 }
 
 export interface TopicBackfillResult { queued: number; estimateSeconds: number }

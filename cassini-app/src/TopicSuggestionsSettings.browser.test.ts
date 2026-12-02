@@ -20,7 +20,7 @@ const inventory = (ready: boolean): SpeechModelInventory => ({ models: [embedder
 function status(over: Partial<TopicSettingsStatus> = {}): TopicSettingsStatus {
   return {
     enabled: false, threads: 0, available: true, ready: false, scorerVersion: 1,
-    counts: {}, unavailable: {}, oldestWaitingSeconds: 0, blocked: [], vectorsBytes: 0, estimateSecondsPerMeeting: 10, worker: {},
+    counts: {}, unavailable: {}, oldestWaitingSeconds: 0, blocked: [], vectorsBytes: 0, estimateSecondsPerMeeting: 10, worker: {}, audit: [],
     ...over,
   };
 }
