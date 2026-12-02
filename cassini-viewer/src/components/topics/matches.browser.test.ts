@@ -1,8 +1,10 @@
 import { mount, unmount } from "svelte";
 import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
+import { AnnotationError } from "../../viewer/annotations";
 import { STARTER_MISSED_NOTE, type TopicMatchPreview } from "../../viewer/topics";
 import TopicEditor from "./TopicEditor.svelte";
+import TopicMatchExamples from "./TopicMatchExamples.svelte";
 
 it("previews the latest definition, ignores late replies and keeps the unsaved draft", async () => {
   const host = document.createElement("div");
@@ -89,6 +91,50 @@ it("explains missed passages of a built-in topic by its phrases, not its definit
     await page.getByRole("textbox", { name: "Definition" }).fill("How we end our calls.");
     await expect.element(page.getByText(/try adjusting the definition/)).toBeVisible();
     expect(page.getByText(STARTER_MISSED_NOTE).query()).toBeNull();
+  } finally {
+    await unmount(app);
+    host.remove();
+  }
+});
+
+it("says why a new definition cannot be compared yet and asks again by itself", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const found: TopicMatchPreview = { page: 0, pageSize: 20, checked: 1, available: 1, matched: 1, matches: [{ meetingId: "m1", title: "Weekly sync", date: "2026-11-30 10:00", startMs: 10000, endMs: 15000, quote: "We ship on Friday." }], closest: [] };
+  const previewTopicMatches = vi.fn(async (): Promise<TopicMatchPreview> => found)
+    .mockRejectedValueOnce(new AnnotationError(503, "preview-waiting"))
+    .mockRejectedValueOnce(new AnnotationError(503, "preview-busy"));
+  const app = mount(TopicMatchExamples, { target: host, props: { provider: { previewTopicMatches }, definition: "Preparing a release.", retryMs: 60 } });
+  try {
+    const preview = page.getByRole("region", { name: "Passage preview" });
+    await expect.element(preview).toHaveTextContent("waits while a meeting is being recorded or transcribed");
+    // Asking again by hand cannot help, so no link offers it.
+    expect(preview.getByRole("button").query()).toBeNull();
+    await expect.element(page.getByText("“We ship on Friday.”")).toBeVisible();
+    expect(previewTopicMatches).toHaveBeenCalledTimes(3);
+  } finally {
+    await unmount(app);
+    host.remove();
+  }
+});
+
+it.each([
+  { error: new AnnotationError(503, "model-unavailable"), says: "needs the topic model, which is not ready on this server", again: false },
+  { error: new AnnotationError(409, "disabled"), says: "Topic suggestions were switched off on this server", again: false },
+  { error: new AnnotationError(422, "definition-too-long"), says: "Shorten the definition to preview matches.", again: false },
+  { error: new AnnotationError(503, "preview-unavailable"), says: "The passage preview failed.", again: true },
+])("offers Try again for $error.code only when asking again can help ($again)", async ({ error, says, again }) => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const previewTopicMatches = vi.fn(async (): Promise<TopicMatchPreview> => { throw error; });
+  const app = mount(TopicMatchExamples, { target: host, props: { provider: { previewTopicMatches }, definition: "Preparing a release.", retryMs: 60 } });
+  try {
+    const preview = page.getByRole("region", { name: "Passage preview" });
+    await expect.element(preview).toHaveTextContent(says);
+    expect(preview.getByRole("button", { name: "Try again" }).query() !== null).toBe(again);
+    // Nothing is asked again unless the refusal passes by itself.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(previewTopicMatches).toHaveBeenCalledTimes(1);
   } finally {
     await unmount(app);
     host.remove();

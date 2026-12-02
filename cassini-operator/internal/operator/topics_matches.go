@@ -241,26 +241,38 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 	switch {
 	case err == nil:
 		writeJSON(w, http.StatusOK, result)
-	case errors.Is(err, errPreviewTooLong):
-		writeJSONError(w, http.StatusUnprocessableEntity, "definition-too-long")
 	case errors.Is(err, sql.ErrNoRows):
 		http.NotFound(w, r)
 	case errors.As(err, &limited):
 		w.Header().Set("Retry-After", strconv.Itoa(int((limited.wait+time.Second-1)/time.Second)))
 		writeJSONError(w, http.StatusTooManyRequests, "preview-rate-limited")
-	case errors.Is(err, errPreviewDeferred):
-		writeJSONError(w, http.StatusServiceUnavailable, "preview-deferred")
 	default:
-		writeJSONError(w, http.StatusServiceUnavailable, "preview-unavailable")
+		status, code := previewRefusal(err)
+		writeJSONError(w, status, code)
 	}
 }
 
 var errPreviewTooLong = errors.New("definition exceeds model token limit")
 var errPreviewPreparing = errors.New("preview index is preparing")
 
-// errPreviewDeferred: a recording or a meeting build has the machine, and the
-// draft would need the model.
-var errPreviewDeferred = errors.New("preview waits for a recording or a build")
+// errPreviewWaiting: a definition with no vector yet needs the model, which
+// recordings and transcriptions come before.
+var errPreviewWaiting = errors.New("preview waits for a recording or a transcription")
+
+// previewRefusal is the status and code a failed preview answers with. The
+// viewer words each code, and retries by itself only the ones that pass.
+func previewRefusal(err error) (int, string) {
+	switch {
+	case errors.Is(err, errPreviewTooLong):
+		return http.StatusUnprocessableEntity, "definition-too-long"
+	case errors.Is(err, errPreviewWaiting):
+		return http.StatusServiceUnavailable, "preview-waiting"
+	case errors.Is(err, errPreviewPreparing):
+		return http.StatusServiceUnavailable, "preview-preparing"
+	default:
+		return http.StatusServiceUnavailable, "preview-unavailable"
+	}
+}
 
 // previewRateLimited: this person has had too many new drafts embedded.
 type previewRateLimited struct{ wait time.Duration }
@@ -419,7 +431,7 @@ func (t *topicsService) draftScoringInputs(ctx context.Context, caller, definiti
 // budget of new drafts.
 func (t *topicsService) embedDraft(ctx context.Context, caller, definition string, key draftVectorKey, v topicVersions) (draftVector, error) {
 	if t.buildsWaiting(ctx) {
-		return draftVector{}, errPreviewDeferred
+		return draftVector{}, errPreviewWaiting
 	}
 	gate := t.drafts.gate
 	if gate == nil {
@@ -427,7 +439,7 @@ func (t *topicsService) embedDraft(ctx context.Context, caller, definition strin
 	}
 	work, done, ok := gate(ctx)
 	if !ok {
-		return draftVector{}, errPreviewDeferred
+		return draftVector{}, errPreviewWaiting
 	}
 	defer done()
 	// After the gate, so a preview a recording turns away costs nothing; an
@@ -440,7 +452,7 @@ func (t *topicsService) embedDraft(ctx context.Context, caller, definition strin
 	if err != nil {
 		t.drafts.refund(caller)
 		if errors.Is(context.Cause(work), errRecordingPriority) {
-			return draftVector{}, errPreviewDeferred
+			return draftVector{}, errPreviewWaiting
 		}
 		return draftVector{}, err
 	}

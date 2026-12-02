@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newRequestId, roomWarning, sharedTerms, topicRefusal, usageLine, type Topic } from "./topics";
+import { newRequestId, previewFailure, roomWarning, sharedTerms, topicRefusal, usageLine, type Topic } from "./topics";
 
 const topic = (meetings: number, pending: number) => ({ usage: { meetings, pending } }) as Topic;
 
@@ -39,6 +39,19 @@ describe("topic helpers", () => {
     expect(said("")).toBe(fallback);
     expect(topicRefusal(null, "", fallback)).toBe(fallback);
     expect(topicRefusal({ code: "label-taken" }, "", fallback)).toBe("Another topic already has that name. Choose another name.");
+  });
+
+  it("tells a preview that will start by itself from one that needs a person", () => {
+    for (const code of ["preview-waiting", "preview-preparing", "preview-busy"]) {
+      expect(previewFailure({ code, status: 503 }).retry).toBe("auto");
+    }
+    for (const code of ["model-unavailable", "model-fault"]) {
+      expect(previewFailure({ code, status: 503 })).toMatchObject({ retry: "none", text: expect.stringContaining("administrator") });
+    }
+    expect(previewFailure({ code: "definition-too-long", status: 422 }).retry).toBe("none");
+    expect(previewFailure({ code: "", status: 404 }).retry).toBe("none");
+    expect(previewFailure({ code: "preview-unavailable", status: 503 }).retry).toBe("manual");
+    expect(previewFailure(null).retry).toBe("manual");
   });
 
   it("makes request ids the operator accepts", () => {

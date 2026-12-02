@@ -148,6 +148,29 @@ export function topicRefusal(refusal: TopicRefusal | null | undefined, name: str
   return fallback;
 }
 
+// What a failed passage preview says, and who can make it work: "auto" passes
+// by itself (the preview asks again), "manual" may work on another try, and
+// "none" needs the definition or the server changed first.
+export interface PreviewFailure {
+  text: string;
+  retry: "auto" | "manual" | "none";
+}
+
+export function previewFailure(refusal: TopicRefusal | null | undefined): PreviewFailure {
+  const status = refusal?.status ?? 0;
+  switch (refusal?.code ?? "") {
+    case "preview-waiting": return { retry: "auto", text: "The preview of a new definition waits while a meeting is being recorded or transcribed. It starts by itself when that has finished." };
+    case "preview-preparing": return { retry: "auto", text: "Cassini is still preparing the topics. The preview starts by itself when they are ready." };
+    case "preview-busy": return { retry: "auto", text: "Other previews are running. This one starts by itself in a moment." };
+    case "model-unavailable":
+    case "model-fault": return { retry: "none", text: "The preview needs the topic model, which is not ready on this server. An administrator can check it in the Cassini settings." };
+    case "disabled": return { retry: "none", text: "Topic suggestions were switched off on this server." };
+  }
+  if (status === 422) return { retry: "none", text: "Shorten the definition to preview matches." };
+  if (status === 404) return { retry: "none", text: "This topic is no longer in the library." };
+  return { retry: "manual", text: "The passage preview failed." };
+}
+
 // usageLine says how much of the caller's archive a topic touches.
 export function usageLine(topic: Topic): string {
   const parts: string[] = [];

@@ -268,7 +268,7 @@ func TestTheMatchesRouteSaysWhyItCannotPreviewNow(t *testing.T) {
 		t.Fatal("no record slot")
 	}
 	rec = f.preview("alice", "A draft to preview", 0)
-	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "preview-deferred") || f.embeds() != 0 {
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "preview-waiting") || f.embeds() != 0 {
 		t.Fatalf("during a recording: %d %s, %d embeds", rec.Code, rec.Body, f.embeds())
 	}
 	f.s.rt.releaseRecordSlot()
@@ -277,7 +277,7 @@ func TestTheMatchesRouteSaysWhyItCannotPreviewNow(t *testing.T) {
 	// The model is not ready.
 	f.cli.setReady(false)
 	f.s.rt.invalidateModelInventory()
-	if rec := f.preview("alice", "A draft to preview", 0); rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), "preview-deferred") {
+	if rec := f.preview("alice", "A draft to preview", 0); rec.Code != http.StatusServiceUnavailable || strings.Contains(rec.Body.String(), "preview-waiting") {
 		t.Fatalf("model not ready: %d %s", rec.Code, rec.Body)
 	}
 	f.cli.setReady(true)
@@ -400,7 +400,7 @@ func TestARecordingThatStartsStopsADraftEmbed(t *testing.T) {
 	f.s.drafts.limiter = &searchRateLimiter{buckets: map[string]*searchBucket{}, now: time.Now, burst: 1, refill: time.Hour}
 	scope := tagScope{caller: "alice", visible: []string{"MEETING1.opus"}, entries: []catalogHydration{{id: "MEETING1", opusName: "MEETING1.opus"}}}
 	for range 3 {
-		if _, err := f.s.matchDraft(context.Background(), scope, "A draft to preview", "", 0); !errors.Is(err, errPreviewDeferred) {
+		if _, err := f.s.matchDraft(context.Background(), scope, "A draft to preview", "", 0); !errors.Is(err, errPreviewWaiting) {
 			t.Fatalf("an embed a recording stopped: %v", err)
 		}
 	}

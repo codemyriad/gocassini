@@ -4,14 +4,17 @@
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { buildViewerHash } from "../../viewer/hashRouting";
-  import { DEFINITION_LIMIT, STARTER_MISSED_NOTE, type TopicMatchPreview } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, previewFailure, STARTER_MISSED_NOTE, type PreviewFailure, type TopicMatchPreview } from "../../viewer/topics";
 
   export let provider: Pick<DataProvider, "previewTopicMatches">;
   export let definition: string;
   export let tagId: string | undefined = undefined;
+  // How long the preview waits before it asks again after a refusal that
+  // passes by itself (a recording, a busy server).
+  export let retryMs = 20_000;
 
   let result: TopicMatchPreview | null = null;
-  let error = "";
+  let failure: PreviewFailure | null = null;
   let loading = false;
   let timer: ReturnType<typeof setTimeout>;
   let request: AbortController | undefined;
@@ -25,26 +28,28 @@
   $: pageCount = result ? Math.ceil(result.matched / result.pageSize) : 0;
   $: firstMatch = result && result.page > 0 ? (result.page - 1) * result.pageSize + 1 : 1;
 
-  function load(source: typeof provider, text: string, id: string | undefined, page: number, debounce = false) {
+  // again: the preview asking by itself after a refusal, whose line stays
+  // until the answer.
+  function load(source: typeof provider, text: string, id: string | undefined, page: number, debounce = false, again = false) {
     cancel();
     if (debounce) result = null;
-    error = "";
+    if (!again) failure = null;
     loading = false;
     requestedPage = page;
     if (!source.previewTopicMatches || !text || [...text].length > DEFINITION_LIMIT || typeof window === "undefined") return;
     const controller = new AbortController();
     request = controller;
-    loading = true;
+    loading = !again;
     const fetchPage = async () => {
       try {
         const response = await source.previewTopicMatches!(text, id, controller.signal, page || undefined);
-        if (!controller.signal.aborted) result = response;
+        if (controller.signal.aborted) return;
+        result = response;
+        failure = null;
       } catch (e) {
-        if (!controller.signal.aborted) {
-          error = e instanceof AnnotationError && e.status === 422
-            ? "Shorten the definition to preview matches."
-            : "Passage preview is temporarily unavailable.";
-        }
+        if (controller.signal.aborted) return;
+        failure = previewFailure(e instanceof AnnotationError ? e : null);
+        if (failure.retry === "auto") timer = setTimeout(() => load(source, text, id, page, false, true), retryMs);
       } finally {
         if (!controller.signal.aborted) loading = false;
       }
@@ -59,12 +64,13 @@
   onDestroy(cancel);
 </script>
 
-{#if loading || error || result}
+{#if loading || failure || result}
   <section class="grid gap-2 rounded-box border border-base-300 p-2.5 text-xs" aria-label="Passage preview">
     <strong>Passage preview</strong>
     <p role="status" class="text-base-content/70">
-      {#if error}
-        {error} <button type="button" class="link" on:click={() => showPage(requestedPage)}>Retry</button>
+      {#if failure}
+        {failure.text}
+        {#if failure.retry === "manual"}<button type="button" class="link" on:click={() => showPage(requestedPage)}>Try again</button>{/if}
       {:else if loading && !result}Finding passages…
       {:else if result && !result.checked}No indexed meetings available to preview.
       {:else if result}
