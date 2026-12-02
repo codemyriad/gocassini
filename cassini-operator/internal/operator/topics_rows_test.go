@@ -3,7 +3,7 @@ package operator
 import (
 	"context"
 	"database/sql"
-	"errors"
+	"strings"
 	"testing"
 
 	_ "modernc.org/sqlite"
@@ -26,22 +26,20 @@ func TestQueryTopicRowsReportsAFailureInTheMiddleOfTheResults(t *testing.T) {
 	}
 	all, err := queryTopicRows(context.Background(), db, func(scan func(...any) error) (int, error) {
 		var n int
-		return n, scan(&n)
+		err := scan(&n)
+		return n, err
 	}, `SELECT n FROM t ORDER BY n`)
 	if err != nil || len(all) != 5000 {
 		t.Fatalf("whole result: %d rows, %v", len(all), err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	seen := 0
-	got, err := queryTopicRows(ctx, db, func(scan func(...any) error) (int, error) {
+	// The rows after the 500th overflow, so the failure comes from the
+	// iteration itself, after rows that scanned well.
+	got, err := queryTopicRows(context.Background(), db, func(scan func(...any) error) (int, error) {
 		var n int
-		if seen++; seen == 10 {
-			cancel()
-		}
-		return n, scan(&n)
-	}, `SELECT n FROM t ORDER BY n`)
-	if !errors.Is(err, context.Canceled) {
+		err := scan(&n)
+		return n, err
+	}, `WITH RECURSIVE c(n) AS (SELECT 0 UNION ALL SELECT n+1 FROM c WHERE n<999) SELECT CASE WHEN n<500 THEN n ELSE abs(-9223372036854775807-1) END FROM c`)
+	if err == nil || !strings.Contains(err.Error(), "overflow") {
 		t.Fatalf("a result set cut short read as complete: %d rows, err %v", len(got), err)
 	}
 	// The connection is free again for the next statement.
