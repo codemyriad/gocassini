@@ -228,3 +228,107 @@ troubleshooting gave useful time anchors. Agenda found no qualifying passage.
 These counts describe the development trial. Measuring recall requires
 independently labelled recordings. Measuring usefulness across users requires
 testing with other organizations and types of meeting.
+
+## Starter topics, second round
+
+The first six starters were checked against labelled passages, their cues
+were rewritten, and candidate new starters were measured the same way.
+
+**Recordings.** 148 English recordings from one organization: 128 daily
+standups, 4 one-to-one conversations, 3 three-person meetings and 13 recorded
+conference talks, 12,074 passages. The cues were drafted on 116 standups. The
+12 most recent standups and the 20 other recordings were held out.
+
+**Labels.** One model labeller judged 2,237 passages against a written guide,
+without knowing which passages a cue had matched. Each topic's pool mixed cue
+matches, the highest-scoring unmatched passages and random passages. The
+author read a sample of the labels and agreed with nearly all. The cues were
+then pruned phrase by phrase on these labels, so the first two precision
+columns below are optimistic. For an unbiased check, the same labeller judged
+170 matches of the final catalogue that it had not seen, mixed with 54 random
+passages ("fresh sample"). The fresh sample showed a few more weak cues, which
+were removed afterwards; its column is from before that removal.
+
+Precision is the share of suggested passages the labeller marked as the topic.
+A suggestion is a passage that has a cue, lies in the starter's part of the
+meeting and passes the similarity checks.
+
+| Starter | Meetings suggested, before | Meetings suggested, now | Passages now | Right, design standups | Right, held out | Right, fresh sample |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Agenda | 0 | 15 | 16 | 5 of 6 | 8 of 9 | |
+| Chitchat | 10 | 15 | 17 | 10 of 12 | 4 of 5 | |
+| Tech check | 42 | 54 | 86 | 62 of 69 | 17 of 17 | |
+| Decisions | 23 | 49 | 71 | 41 of 49 | 11 of 13 | 8 of 9 |
+| Action items | 45 | 111 | 310 | 39 of 47 | 18 of 24 | 44 of 70 |
+| Wrapping up | 60 | 83 | 107 | 64 of 64 | 23 of 25 | 17 of 18 |
+| Scheduling | | 51 | 80 | 28 of 28 | 11 of 11 | 27 of 36 |
+| Open questions | | 52 | 69 | 26 of 28 | 11 of 12 | 24 of 35 |
+| Concerns | | 40 | 61 | 43 of 50 | 10 of 11 | |
+
+For Action items, 13 more of the 70 fresh passages were a speaker's own plan
+for the day ("I'll open the pull request"), which the guide counts apart from
+a follow-up promised to someone.
+
+**What changed and why.**
+
+- The first Agenda cues matched nothing in 148 recordings: these meetings
+  rarely state an agenda. Starting the meeting ("let's get started", "who
+  wants to go first", waiting for someone) is common and was labelled right
+  for 10 of 12 matches, so Agenda now covers it and its definition says so.
+- Speech recognition writes hesitations and stutters inside a cue ("I'll, uh,
+  send"). Cues now run on text without filler sounds and without a word
+  repeated in a row.
+- For topics that are a kind of statement (decisions, action items), the
+  similarity to the definition does not separate right from wrong: ranking
+  labelled passages by similarity gave an average precision of 0.35 to 0.40,
+  no better than chance. The cue carries these starters. For topics with a
+  subject (scheduling 0.78, tech check 0.74), similarity helps. Wrapping up,
+  Scheduling and Concerns therefore ask for a higher similarity (0.64, 0.66,
+  0.64) than the default 0.61.
+- Each definition was compared with two rewordings by how well it ranks the
+  labelled passages. Agenda, Chitchat, Tech check and Wrapping up were
+  reworded. Decisions and Action items kept their text. The Pricing example in
+  the editor was reworded the same way.
+- Wide cues were measured and left out: "can you" plus any verb, "we agreed"
+  without an object, "to summarize", "that's it", announcing a shared
+  screen.
+
+**Candidates left out.**
+
+| Candidate | Matches labelled right | Reason |
+| --- | ---: | --- |
+| Blockers | 36 of 42 on design standups, 4 of 10 held out | "Waiting for" and "blocked" appear in denials and in other senses; the held-out result did not hold. |
+| Kudos | 27 of 114 | Thanks and praise are mostly polite filler. |
+| Introductions | 11 of 130 | Found only in conference talks. |
+| Recap, Ideas | not labelled | No cue separated them from ordinary talk when reading matches. |
+
+Skipping a cue that follows a negation within three words removed about four
+right suggestions for each wrong one. It was not adopted.
+
+**Limits.** One organization and mostly one meeting type. In the 20 other
+recordings the starters fire rarely, and Scheduling never did. One model
+labelled everything. Recall was not measured for every starter: among random
+passages from the right part of the meeting, Wrapping up found about half of
+the closings and Chitchat about one in ten social passages. Most decisions and
+commitments in these meetings are never put into words a cue can catch.
+
+**Several definition texts per topic.** For five starter-like topics and the
+two editor examples, the labelled passages were ranked with one definition,
+three positive texts, and one or three texts plus hand-written negative
+texts. Mean average precision over the seven topics:
+
+| Variant | Mean average precision |
+| --- | ---: |
+| One definition | 0.57 |
+| Three positive texts, best match | 0.60 |
+| Three positive texts, averaged into one vector | 0.61 |
+| One definition minus the best negative text | 0.54 |
+| One definition, negative text as a veto at margin 0.03 or 0.06 | 0.57 |
+| Confirmed and rejected passages as examples (five-fold) | 0.62 |
+
+Extra positive texts help a little and cost nothing when averaged. Negative
+texts written in advance did not help on average: they helped Pricing (0.44 to
+0.48) and hurt Product naming (0.88 to 0.76) and Scheduling (0.78 to 0.69).
+Passages a reviewer already confirmed or rejected did as well as any written
+text. The pools are small and were built around one wording of each
+definition, so these are directions, not thresholds.

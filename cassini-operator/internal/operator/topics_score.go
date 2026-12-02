@@ -16,7 +16,9 @@ import (
 // Changing any of them changes topicsScorerKey, which rescores every meeting
 // without embedding it again.
 // Version 4 adds cue- and position-aware starter passage suggestions.
-const topicsScorerVersion = 4
+// Version 5 puts each starter's rule in the key and lets a starter ask for a
+// higher similarity than the default.
+const topicsScorerVersion = 5
 
 // topicScorerParams are the scorer's constants.
 type topicScorerParams struct {
@@ -101,11 +103,12 @@ func topicsScorerKey() string {
 	raw, _ := json.Marshal(struct {
 		Version         int                  `json:"version"`
 		StarterPolicy   starterScoringPolicy `json:"starterPolicy"`
+		Starters        []starterRule        `json:"starters"`
 		Params          topicScorerParams    `json:"params"`
 		Controls        []topicControl       `json:"controls"`
 		Languages       []string             `json:"languages"`
 		DetectorVersion string               `json:"detectorVersion"`
-	}{topicsScorerVersion, starterPolicy, topicScorerV1, topicControls, topicsValidatedLanguages, topicsExpectedDetectorVersion})
+	}{topicsScorerVersion, starterPolicy, starterRules(), topicScorerV1, topicControls, topicsValidatedLanguages, topicsExpectedDetectorVersion})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
 }
@@ -118,7 +121,7 @@ func topicsLanguageValidated(language, detectorVersion string) bool {
 
 // topicPassage is one embedded passage of a meeting, in transcript order.
 type topicPassage struct {
-	StarterCues uint8
+	StarterCues uint16
 	StartMS     int64
 	EndMS       int64
 	WordCount   int

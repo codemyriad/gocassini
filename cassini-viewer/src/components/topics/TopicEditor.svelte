@@ -26,7 +26,7 @@
   export let loadRooms: ((tagId: string) => Promise<TopicTagRooms | null>) | null = null;
 
   const starters = [
-    { label: "Pricing", definition: "Deciding what to charge customers, comparing pricing plans and setting subscription prices." },
+    { label: "Pricing", definition: "Deciding what to charge customers: price points, a free tier versus paid plans, subscriptions, discounts and what customers are willing to pay." },
     { label: "Product naming", definition: "Brainstorming possible names for a product and deciding which name to use." },
   ];
 

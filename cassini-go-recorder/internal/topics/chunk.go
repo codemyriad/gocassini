@@ -11,7 +11,9 @@ import (
 // ChunkerVersion names the passage rules below. A change to any of them must
 // bump it: stored passages made under other rules cover other words.
 // Version 2 also records starter-topic speech cues on each passage.
-const ChunkerVersion = "natural-2"
+// Version 3 records the cues of the second starter catalogue: other patterns,
+// three more topics.
+const ChunkerVersion = "natural-3"
 
 // The natural-passage rules, ported from the prototype's natural_chunks
 // (docs/proposals/automatic-tagging, "Chunking").

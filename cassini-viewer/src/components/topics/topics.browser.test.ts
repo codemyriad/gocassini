@@ -98,7 +98,7 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "New topic" }).click();
     await page.getByRole("button", { name: "Pricing" }).click();
     await expect.element(page.getByLabelText("Topic name")).toHaveValue("Pricing");
-    await expect.element(page.getByLabelText("Definition")).toHaveValue("Deciding what to charge customers, comparing pricing plans and setting subscription prices.");
+    await expect.element(page.getByLabelText("Definition")).toHaveValue("Deciding what to charge customers: price points, a free tier versus paid plans, subscriptions, discounts and what customers are willing to pay.");
     expect(saves).toHaveLength(0);
     await page.getByLabelText("Topic name").fill("Support pricing");
     await page.getByRole("button", { name: "Add topic" }).click();

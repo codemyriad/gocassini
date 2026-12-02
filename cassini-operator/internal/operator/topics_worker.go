@@ -1000,7 +1000,7 @@ func readTopicPassages(path string) (topicPassageSet, topicPassagesHeader, error
 			WordCount   int       `json:"wordCount"`
 			TokenCount  int       `json:"tokenCount"`
 			Boundary    string    `json:"boundary"`
-			StarterCues uint8     `json:"starterCues"`
+			StarterCues uint16    `json:"starterCues"`
 			Vector      []float32 `json:"vector"`
 		}
 		if err := json.Unmarshal(scanner.Bytes(), &line); err != nil {

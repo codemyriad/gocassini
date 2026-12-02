@@ -83,25 +83,45 @@ you read; opening or deciding one checks your access to that recording again.
 
 ## Starter topics
 
-Switching on the preview installs six editable topics, also on servers already
-trying it. **Agenda** finds someone setting out what the meeting will cover.
-**Chitchat** finds greetings and personal catch-ups near the start. **Tech check**
-finds people checking sound, video or screen sharing during the call.
-**Decisions** finds someone stating a choice the group or a participant made.
-**Action items** finds requests and commitments to do concrete follow-up work.
-**Wrapping up** finds recaps and goodbyes near the end. Pricing and Product
-naming remain optional examples in the topic editor.
+Switching on the preview installs nine editable topics, also on servers already
+trying it. A server that has the first six receives the three newer ones.
+
+| Topic | Finds | Where it looks |
+| --- | --- | --- |
+| **Agenda** | Someone starting the meeting: what it is for, what it will cover, who goes first. | First fifth, up to five minutes |
+| **Chitchat** | Greetings and personal catch-ups before the meeting starts. | First fifth, up to five minutes |
+| **Tech check** | People checking or fixing sound, microphones, video or the connection. | Anywhere |
+| **Decisions** | Someone stating a choice the group or a participant made. | Anywhere |
+| **Action items** | Promises and requests to do a concrete task after the meeting. | Anywhere |
+| **Scheduling** | Arranging when to meet next, and who will be away, late or unavailable. | Anywhere |
+| **Open questions** | A question nobody can answer yet, a choice still to make, or a subject put off to later. | Anywhere |
+| **Concerns** | Someone voicing a worry, a risk or a hesitation about a plan. | Anywhere |
+| **Wrapping up** | Last questions, thanks and goodbyes. | Last fifth, up to two minutes |
+
+Pricing and Product naming remain optional examples in the topic editor.
 
 These starters look for an English speech cue and compare its surrounding passage
-to the definition. One matching passage can be enough. Agenda and Chitchat look
-in the first fifth of the transcript, up to five minutes. Wrapping up looks in
-the last fifth, up to two minutes. Implicit decisions, unfamiliar phrasing and very short
-exchanges can be missed. Open **Needs review**, choose a timestamp, then use
-**Choose passages to tag** to keep the moments you want.
+to the definition. One matching passage can be enough. Hesitation sounds and
+repeated words inside a cue do not stop a match. Decisions and commitments that
+nobody puts into words, unfamiliar phrasing and very short exchanges can be
+missed: on the recordings used to choose the cues, about four in five
+suggestions were right, and a starter found well under half of what a reader
+would mark. Action items is the widest: expect about two passages per meeting.
+Open **Needs review**, choose a timestamp, then use **Choose passages to tag**
+to keep the moments you want.
+
+The cues were chosen on labelled passages
+([evaluation](./proposals/automatic-tagging/evaluation.md), "Starter topics,
+second round"). Blockers, Kudos, Introductions and Recap were measured and
+left out.
 
 An existing topic with the same name takes precedence. You can retire a starter
 or edit its definition. An edited definition uses the regular topic scorer.
 Restarting or switching the preview back on preserves those choices.
+A starter nobody edited follows Cassini's wording: when an update rewords it,
+the topic history shows the change as an edit by "Cassini starter library".
+New cues apply after each meeting is read again, which the update starts by
+itself.
 
 ## Describing topics
 
@@ -270,7 +290,7 @@ operator does the work.
 
 ## Topics that tune themselves
 
-Custom definitions use the following threshold fitting. The six original starter definitions use their speech cues and fixed thresholds.
+Custom definitions use the following threshold fitting. The unedited starter definitions use their speech cues and fixed thresholds.
 
 Every confirm and reject is kept with the scores that led to the suggestion.
 Once a topic has at least 20 reviewed suggestions on its current definition, 5

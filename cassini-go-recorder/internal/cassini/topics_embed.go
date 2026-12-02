@@ -55,7 +55,7 @@ type topicsPassagesHeader struct {
 }
 
 type topicsPassageLine struct {
-	StarterCues uint8     `json:"starterCues,omitempty"`
+	StarterCues uint16    `json:"starterCues,omitempty"`
 	Ordinal     int       `json:"ordinal"`
 	StartMS     int64     `json:"startMs"`
 	EndMS       int64     `json:"endMs"`

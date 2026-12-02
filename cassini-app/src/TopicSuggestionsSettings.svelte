@@ -123,7 +123,7 @@
           </select></label>
           <button type="button" class="btn btn-xs" disabled={busy} on:click={backfill}>Check past meetings</button>
         </div>
-        <p class="set-row-sub">Open Needs review to find decisions, follow-ups and meeting phases. You can edit or retire the six starter topics in Manage tags → Topics.</p>
+        <p class="set-row-sub">Open Needs review to find decisions, follow-ups, open questions and meeting phases. You can edit or retire the starter topics in Manage tags → Topics.</p>
         {#if queuedNote}<p class="set-row-sub" role="status">{queuedNote}</p>{/if}
         {#if status.blocked.length}
           <div class="topics-blocked">

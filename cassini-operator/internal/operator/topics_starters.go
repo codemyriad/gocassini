@@ -3,6 +3,8 @@ package operator
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 
 	ann "cassini-annotations"
 	"cassini-annotations/startertopics"
@@ -12,6 +14,7 @@ const starterOrigin = "starter:"
 const topicReasonStarter = "starter-passage"
 
 // Included in the scorer key so changing the policy rescores saved passages.
+// Similarity is the default; a starter may ask for more.
 type starterScoringPolicy struct {
 	MinWords             int
 	Similarity, Margin   float64
@@ -20,54 +23,132 @@ type starterScoringPolicy struct {
 
 var starterPolicy = starterScoringPolicy{MinWords: 4, Similarity: 0.61, Margin: 0.015, OpeningMS: 300000, ClosingMS: 120000}
 
-// Install once on opt-in, including a server already trying the preview.
-// Library edits, retirements and existing names belong to the people using it.
+// starterAuthor is the actor recorded for library changes Cassini makes.
+const starterAuthor = "Cassini starter library"
+
+// installStarters brings the library up to the catalogue, one library
+// version at a time and each version once: on opt-in, and on a server already
+// trying the preview. Library edits, retirements and existing names belong to
+// the people using it. A starter nobody edited moves to its current wording.
 func (s *topicsStore) installStarters(ctx context.Context) error {
-	const marker = "starter_library_v1"
-	if done, err := s.meta(ctx, marker); err != nil || done == "1" {
-		return err
-	}
-	return s.inTx(ctx, func(tx *sql.Tx) error {
-		claimed, err := tx.ExecContext(ctx, `INSERT INTO topic_meta(key,value) VALUES(?,'1') ON CONFLICT(key) DO NOTHING`, marker)
-		if err != nil {
+	for version := 1; version <= startertopics.LibraryVersion; version++ {
+		marker := fmt.Sprintf("starter_library_v%d", version)
+		if done, err := s.meta(ctx, marker); err != nil {
 			return err
+		} else if done == "1" {
+			continue
 		}
-		if n, err := claimed.RowsAffected(); err != nil || n == 0 {
-			return err
-		}
-		var active int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library WHERE status='active'`).Scan(&active); err != nil {
-			return err
-		}
-		for _, starter := range startertopics.Catalog {
-			if active >= maxActiveTopics {
-				break
-			}
-			var exists bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM topic_library WHERE label_folded=?)`, foldTagLabel(starter.Label)).Scan(&exists); err != nil {
-				return err
-			}
-			if exists {
-				continue
-			}
-			id, err := ann.NewAnnotationTagID()
+		if err := s.inTx(ctx, func(tx *sql.Tx) error {
+			claimed, err := tx.ExecContext(ctx, `INSERT INTO topic_meta(key,value) VALUES(?,'1') ON CONFLICT(key) DO NOTHING`, marker)
 			if err != nil {
 				return err
 			}
-			if err := insertLibraryTopic(ctx, tx, "Cassini starter library", s.unix(), libraryInsert{TagID: id, Label: starter.Label, Definition: starter.Definition, Origin: starterOrigin + starter.Key}); err != nil {
+			if n, err := claimed.RowsAffected(); err != nil || n == 0 {
 				return err
 			}
-			active++
+			if err := addStarters(ctx, tx, version, s.unix()); err != nil {
+				return err
+			}
+			return rewordStarters(ctx, tx, s.unix())
+		}); err != nil {
+			return err
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
+// addStarters installs the starters a library version introduced.
+func addStarters(ctx context.Context, tx *sql.Tx, version int, now int64) error {
+	var active int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library WHERE status='active'`).Scan(&active); err != nil {
+		return err
+	}
+	for _, starter := range startertopics.Catalog {
+		if starter.Added != version {
+			continue
+		}
+		if active >= maxActiveTopics {
+			break
+		}
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM topic_library WHERE label_folded=? OR origin=?)`, foldTagLabel(starter.Label), starterOrigin+starter.Key).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		id, err := ann.NewAnnotationTagID()
+		if err != nil {
+			return err
+		}
+		if err := insertLibraryTopic(ctx, tx, starterAuthor, now, libraryInsert{TagID: id, Label: starter.Label, Definition: starter.Definition, Origin: starterOrigin + starter.Key}); err != nil {
+			return err
+		}
+		active++
+	}
+	return nil
+}
+
+// rewordStarters moves starters still on a definition Cassini shipped earlier
+// to the current one, as a recorded edit. An edited definition has another
+// hash and is left alone.
+func rewordStarters(ctx context.Context, tx *sql.Tx, now int64) error {
+	for _, starter := range startertopics.Catalog {
+		for _, earlier := range starter.Earlier {
+			// The database has one connection: read the ids before writing.
+			rows, err := tx.QueryContext(ctx, `SELECT tag_id FROM topic_library WHERE origin=? AND definition_sha=?`, starterOrigin+starter.Key, topicDefinitionSHA(earlier))
+			if err != nil {
+				return err
+			}
+			var ids []string
+			for rows.Next() {
+				var id string
+				if err := rows.Scan(&id); err != nil {
+					rows.Close()
+					return err
+				}
+				ids = append(ids, id)
+			}
+			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+				return err
+			}
+			for _, id := range ids {
+				row, exists, err := topicByID(ctx, tx, id)
+				if err != nil || !exists {
+					return err
+				}
+				row.Revision++
+				if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET definition=?,definition_sha=?,revision=?,updated_by=?,updated_at=? WHERE tag_id=?`,
+					starter.Definition, topicDefinitionSHA(starter.Definition), row.Revision, starterAuthor, now, id); err != nil {
+					return err
+				}
+				if err := appendTopicEvent(ctx, tx, id, row.Revision, starterAuthor, now, topicChange{Kind: "definition", Label: row.Label, Definition: starter.Definition, Color: row.Color, Icon: row.Icon, Status: row.Status}); err != nil {
+					return err
+				}
+				if row.Status == topicStatusActive {
+					if err := addRescoreTx(ctx, tx, id); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// currentStarter is the starter a library topic still is: it came from the
+// catalogue and holds a definition Cassini wrote. An earlier wording keeps the
+// cue rules until installStarters replaces it.
 func currentStarter(origin, definitionSHA string) *startertopics.Starter {
 	for i := range startertopics.Catalog {
 		s := &startertopics.Catalog[i]
-		if origin == starterOrigin+s.Key && definitionSHA == topicTextSHA(s.Definition) {
-			return s
+		if origin != starterOrigin+s.Key {
+			continue
+		}
+		for _, definition := range append([]string{s.Definition}, s.Earlier...) {
+			if definitionSHA == topicTextSHA(definition) {
+				return s
+			}
 		}
 	}
 	return nil
@@ -76,7 +157,7 @@ func currentStarter(origin, definitionSHA string) *startertopics.Starter {
 // An explicit cue narrows these broad concepts. One grounded passage is
 // useful for navigation, even when it only takes a few words to end a call.
 func starterMatch(starter *startertopics.Starter, p topicPassage, end int64, score, margin float64) bool {
-	if p.StarterCues&starter.Bit == 0 || p.WordCount < starterPolicy.MinWords || score < starterPolicy.Similarity || margin < starterPolicy.Margin {
+	if p.StarterCues&starter.Bit == 0 || p.WordCount < starterPolicy.MinWords || score < max(starterPolicy.Similarity, starter.Similarity) || margin < starterPolicy.Margin {
 		return false
 	}
 	switch starter.Position {
@@ -114,4 +195,23 @@ func scoreStarter(passages []topicPassage, topic topicForScoring, controls [][]f
 		}
 	}
 	return d
+}
+
+// starterRule is what the catalogue decides about scoring one starter. The
+// rules are in the scorer key, so a changed bit, position or threshold
+// rescores. Changed cue patterns need a new chunker version instead: the cue
+// bits are stored with the passages.
+type starterRule struct {
+	Key        string  `json:"key"`
+	Bit        uint16  `json:"bit"`
+	Position   int     `json:"position"`
+	Similarity float64 `json:"similarity"`
+}
+
+func starterRules() []starterRule {
+	rules := make([]starterRule, 0, len(startertopics.Catalog))
+	for _, s := range startertopics.Catalog {
+		rules = append(rules, starterRule{s.Key, s.Bit, int(s.Position), s.Similarity})
+	}
+	return rules
 }
