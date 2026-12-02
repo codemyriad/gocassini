@@ -13,6 +13,12 @@ import (
 // Version 2 also records starter-topic speech cues on each passage.
 // Version 3 records the cues of the second starter catalogue: other patterns,
 // three more topics.
+//
+// It is also the only part of the embed key that covers what an embed stores
+// next to the vectors: the starter cue bits (startertopics.CueVersion) and
+// the detected language (DetectorVersion). A change to either must bump it
+// too, or meetings already read keep the old bits and the old language;
+// TestStoredPassageDataFollowsTheChunkerVersion fails until it does.
 const ChunkerVersion = "natural-3"
 
 // The natural-passage rules, ported from the prototype's natural_chunks
