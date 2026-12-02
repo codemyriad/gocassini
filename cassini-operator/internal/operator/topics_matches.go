@@ -296,11 +296,25 @@ func (t *topicsService) matchDraft(ctx context.Context, scope tagScope, definiti
 		}
 	}
 	out.selectMatchPage(page)
+	// A search index that cannot be read fails every quote the same way: the
+	// preview is answered without them and the log says so once.
+	var quoteErr error
+	failed := 0
 	for _, group := range [][]previewPassage{out.Matches, out.Closest} {
 		for i := range group {
 			p := &group[i]
-			p.Quote = t.rangeQuote(ctx, p.opus, p.StartMS, p.EndMS)
+			quote, err := t.quoteRange(ctx, p.opus, p.StartMS, p.EndMS)
+			if err != nil {
+				failed++
+				if quoteErr == nil {
+					quoteErr = err
+				}
+			}
+			p.Quote = quote
 		}
+	}
+	if quoteErr != nil && ctx.Err() == nil {
+		t.logf("preview quotes: %d could not be read: %v", failed, quoteErr)
 	}
 	return out, ctx.Err()
 }

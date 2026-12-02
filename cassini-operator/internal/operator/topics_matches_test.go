@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -341,6 +342,31 @@ func TestADraftIsEmbeddedOncePerTextForAWhile(t *testing.T) {
 	// Vectors of another model are not reused.
 	if _, ok := f.s.drafts.vector(draftVectorKey{topicDefinitionSHA("Another draft"), "another-model", f.v.RecipeVersion}); ok {
 		t.Fatal("a draft vector found under another model")
+	}
+}
+
+// A search index that cannot be read leaves the preview's quotes empty, and
+// the log says so once per preview, not once per passage.
+func TestAPreviewLogsUnreadableQuotesOnce(t *testing.T) {
+	f := newMatchesFixture(t)
+	var logged bytes.Buffer
+	f.s.logger = log.New(&logged, "", 0)
+	if _, err := f.s.rt.searchStore.db.Exec(`ALTER TABLE segment_ref RENAME COLUMN text TO words`); err != nil {
+		t.Fatal(err)
+	}
+	rec := f.preview("alice", "A draft to preview", 0)
+	var out topicMatchPreview
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+		t.Fatalf("preview: %d %s", rec.Code, rec.Body)
+	}
+	if len(out.Matches)+len(out.Closest) < 2 {
+		t.Fatalf("too few passages to tell one log line from many: %s", rec.Body)
+	}
+	if n := strings.Count(logged.String(), "preview quotes:"); n != 1 {
+		t.Fatalf("%d log lines for one preview: %s", n, logged.String())
+	}
+	if strings.Contains(logged.String(), "topics: quote:") {
+		t.Fatalf("a quote was logged on its own: %s", logged.String())
 	}
 }
 
