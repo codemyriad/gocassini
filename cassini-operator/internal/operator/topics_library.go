@@ -717,39 +717,12 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 		if row.Revision != *in.ExpectRevision {
 			return refuseTopic(http.StatusConflict, "revision-conflict", "topic", topicViewOf(row))
 		}
-		before, after = row, row
 		now := t.store.unix()
-		kinds := []string{}
-		rescore := false
-		if in.Label != nil && strings.TrimSpace(*in.Label) != row.Label {
-			after.Label = strings.TrimSpace(*in.Label)
-			kinds = append(kinds, "edit")
-		}
-		if in.Color != nil && !sameStringPtr(in.Color, row.Color) {
-			after.Color = in.Color
-			kinds = append(kinds, "edit")
-		}
-		if in.Icon != nil && !sameStringPtr(in.Icon, row.Icon) {
-			after.Icon = in.Icon
-			kinds = append(kinds, "edit")
-		}
-		if in.Definition != nil && strings.TrimSpace(*in.Definition) != row.Definition {
-			after.Definition = strings.TrimSpace(*in.Definition)
-			after.DefinitionSHA = topicDefinitionSHA(after.Definition)
-			kinds = append(kinds, "definition")
-			rescore = true
-		}
-		if in.Status != nil && *in.Status != row.Status {
-			after.Status = *in.Status
-			if after.Status == topicStatusRetired {
-				kinds = append(kinds, "retire")
-			} else {
-				kinds = append(kinds, "restore")
-				after.MergedInto = nil
-				rescore = true
-			}
-		}
-		if len(kinds) == 0 {
+		var kind string
+		var rescore bool
+		before = row
+		after, kind, rescore = planTopicEdit(row, in)
+		if kind == "" {
 			return insertLibraryReceipt(ctx, tx, caller, in.RequestID, hash, tagID, now)
 		}
 		if rescore || after.Status != row.Status {
@@ -788,10 +761,6 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 		if _, err := tx.ExecContext(ctx, `UPDATE topic_library SET label=?,label_folded=?,definition=?,definition_sha=?,color=?,icon=?,status=?,merged_into=?,revision=?,updated_by=?,updated_at=? WHERE tag_id=?`,
 			after.Label, foldTagLabel(after.Label), after.Definition, after.DefinitionSHA, after.Color, after.Icon, after.Status, after.MergedInto, after.Revision, caller, now, tagID); err != nil {
 			return err
-		}
-		kind := kinds[len(kinds)-1]
-		if slicesContains(kinds, "definition") {
-			kind = "definition"
 		}
 		if err := appendTopicEvent(ctx, tx, tagID, after.Revision, caller, now, topicChange{Kind: kind, Label: after.Label, Definition: after.Definition, Color: after.Color, Icon: after.Icon, Status: after.Status}); err != nil {
 			return err
@@ -832,6 +801,48 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 		body["filesUnchanged"] = true
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+// planTopicEdit is a library topic after an edit: in's fields that differ
+// from row, with the revision and time left to the caller. kind is the
+// history event the edit is ("" when nothing changes): "definition" when the
+// definition changes, else the last of edit (a new name, colour or icon),
+// retire or restore. rescore says whether the topic must be scored again: a
+// new definition, or a restore.
+func planTopicEdit(row topicLibraryRow, in topicRequest) (after topicLibraryRow, kind string, rescore bool) {
+	after = row
+	if in.Label != nil && strings.TrimSpace(*in.Label) != row.Label {
+		after.Label = strings.TrimSpace(*in.Label)
+		kind = "edit"
+	}
+	if in.Color != nil && !sameStringPtr(in.Color, row.Color) {
+		after.Color = in.Color
+		kind = "edit"
+	}
+	if in.Icon != nil && !sameStringPtr(in.Icon, row.Icon) {
+		after.Icon = in.Icon
+		kind = "edit"
+	}
+	if in.Definition != nil && strings.TrimSpace(*in.Definition) != row.Definition {
+		after.Definition = strings.TrimSpace(*in.Definition)
+		after.DefinitionSHA = topicDefinitionSHA(after.Definition)
+		kind = "definition"
+		rescore = true
+	}
+	if in.Status != nil && *in.Status != row.Status {
+		after.Status = *in.Status
+		if after.Status == topicStatusRetired {
+			kind = "retire"
+		} else {
+			kind = "restore"
+			after.MergedInto = nil
+			rescore = true
+		}
+		if after.Definition != row.Definition {
+			kind = "definition"
+		}
+	}
+	return after, kind, rescore
 }
 
 // anonymousTagJob is a job without its actor: library responses serve no
