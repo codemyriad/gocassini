@@ -212,11 +212,7 @@ func topicPassageScores(passages []topicPassage, topic []float32, controls [][]f
 			continue
 		}
 		s.Candidate = true
-		control := topicCosine(passage.Vector, controls[0])
-		for _, c := range controls[1:] {
-			control = max(control, topicCosine(passage.Vector, c))
-		}
-		s.Margin = s.Score - control
+		s.Margin = s.Score - bestControlCosine(passage.Vector, controls)
 		// A span only ever grows from the passage right before this one.
 		if i > 0 && out[i-1].Candidate {
 			s.Join = topicCosine(passage.Vector, passages[i-1].Vector)

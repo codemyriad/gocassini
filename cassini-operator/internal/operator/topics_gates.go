@@ -89,7 +89,8 @@ func (g topicGate) fitted() bool {
 // appliesTo says whether the gate was fitted on this definition and vector
 // space; a definition edit or a model change voids it.
 func (g topicGate) appliesTo(t topicForScoring, v topicVersions) bool {
-	return g.DefinitionSHA == t.DefinitionSHA && g.ModelRevision == v.ModelRevision && g.RecipeVersion == v.RecipeVersion && g.GlobalKey == topicsScorerKey()
+	fittedIn := topicVersions{ModelRevision: g.ModelRevision, RecipeVersion: g.RecipeVersion}
+	return g.DefinitionSHA == t.DefinitionSHA && fittedIn.sameSpace(v) && g.GlobalKey == topicsScorerKey()
 }
 
 // topicScorerKeyFor is a topic's scorer key: the global key, with its fitted
@@ -462,7 +463,10 @@ func (t *topicsService) gateSamples(ctx context.Context, topic topicForScoring, 
 		if err != nil {
 			return nil, err
 		}
-		if !ok || set.ModelRevision != versions.ModelRevision || set.RecipeVersion != versions.RecipeVersion {
+		// The same vector space is enough, as for a rescore: a sample
+		// compares the topic's vector with the passages, whatever chunker
+		// cut them.
+		if !ok || !set.versions().sameSpace(versions) {
 			continue
 		}
 		// Every gate a fit tries is at least as strict as the global one.

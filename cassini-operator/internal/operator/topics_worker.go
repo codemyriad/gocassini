@@ -756,8 +756,7 @@ func (t *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		// Read from its bundle before, which retention has removed since:
 		// the stored vectors still hold it, in the current vector space.
 		stored, ok, verr := t.vectors.meeting(ctx, row.OpusName)
-		if verr == nil && ok && stored.EmbedKey == knownKey && stored.ModelRevision == versions.ModelRevision &&
-			stored.RecipeVersion == versions.RecipeVersion && stored.ChunkerVersion == versions.ChunkerVersion {
+		if verr == nil && ok && stored.EmbedKey == knownKey && stored.versions().samePassages(versions) {
 			run, err = topicsEmbedRun{unchanged: true, embedKey: knownKey}, nil
 		}
 	}
@@ -840,7 +839,7 @@ func (t *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 	// Vectors from another model never meet this one's definitions: the
 	// model changed since the versions were read. Read them again, and run
 	// this meeting again then, without an attempt.
-	if set.ModelRevision != versions.ModelRevision || set.RecipeVersion != versions.RecipeVersion || set.ChunkerVersion != versions.ChunkerVersion {
+	if !set.versions().samePassages(versions) {
 		t.invalidateVersions()
 		deferred(0, "")
 		return
@@ -1289,7 +1288,7 @@ func (t *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, te
 	if err != nil {
 		return nil, nil, err
 	}
-	if revision != v.ModelRevision || recipe != v.RecipeVersion {
+	if !(topicVersions{ModelRevision: revision, RecipeVersion: recipe}).sameSpace(v) {
 		// The model changed under us: the next pass sees the new versions.
 		t.invalidateVersions()
 		return nil, nil, fmt.Errorf("definitions were embedded with %s/%s, expected %s/%s", revision, recipe, v.ModelRevision, v.RecipeVersion)

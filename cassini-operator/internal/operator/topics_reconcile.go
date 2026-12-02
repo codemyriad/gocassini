@@ -239,7 +239,7 @@ func (t *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicSta
 // written (a meeting queued, retired or deleted meanwhile is settled without).
 func (t *topicsService) rescoreMeeting(ctx context.Context, name string, versions topicVersions) (settled, scored bool, err error) {
 	set, ok, err := t.vectors.meeting(ctx, name)
-	if err != nil || !ok || set.ModelRevision != versions.ModelRevision || set.RecipeVersion != versions.RecipeVersion || set.ChunkerVersion != versions.ChunkerVersion {
+	if err != nil || !ok || !set.versions().samePassages(versions) {
 		return false, false, err
 	}
 	// Read for each meeting, as the worker does: the library can change
