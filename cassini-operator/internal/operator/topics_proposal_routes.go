@@ -473,7 +473,8 @@ func (t *topicsService) decideProposalTx(ctx context.Context, tx *sql.Tx, caller
 		if terms := sharedTopicTerms(*in.Label+" "+*in.Definition, draft); len(terms) > 1 && !in.ConfirmTerms {
 			return nil, refuseTopic(http.StatusConflict, "terms-from-meetings").with("terms", terms)
 		}
-		// An adopted tag may have become a topic since it was resolved.
+		// Checked here, after the replay: an adopted tag may be a topic,
+		// or have become one since it was resolved.
 		if err := refuseTopicID(ctx, tx, topicID); err != nil {
 			return nil, err
 		}

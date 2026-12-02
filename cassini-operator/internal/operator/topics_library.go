@@ -511,6 +511,9 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 			tagID, origin = id, "tag"
 		}
 	}
+	if t.libraryBeforeResolve != nil {
+		t.libraryBeforeResolve()
+	}
 	tagID, minted, err := newTopicID(ctx, t.store.db, tagID, in.Separate)
 	if err != nil {
 		s.writeTopicFailure(w, caller, err)
@@ -525,8 +528,8 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 			return err
 		}
 		if !minted {
-			// Re-checked here: a concurrent create or merge may have made
-			// this tag a topic since the lookup above.
+			// Checked here, after the replay: the adopted tag may be a
+			// topic, or a concurrent create or merge may make it one.
 			if err := refuseTopicID(ctx, tx, tagID); err != nil {
 				return err
 			}
@@ -613,20 +616,21 @@ func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int6
 
 // newTopicID is the id a new topic takes. candidate is a tag the caller can
 // see by the topic's label ("" for none): adopted, so one label keeps one id,
-// unless it is a library topic already. Then the create is refused (see
-// refuseTopicID), except over a retired topic the person chose to keep apart
-// from (separate). Otherwise, and with no candidate, the id is new (minted).
+// except over a retired topic the person chose to keep apart from
+// (separate). Otherwise, and with no candidate, the id is new (minted).
+//
+// An adopted id may be a library topic already; it is not refused here. The
+// write refuses it with refuseTopicID inside its transaction, after the
+// request's replay check, so that a retried request whose first try made
+// that topic is answered as a replay, not as label-taken.
 func newTopicID(ctx context.Context, q topicQuerier, candidate string, separate bool) (id string, minted bool, err error) {
 	if candidate != "" {
 		existing, exists, err := topicByID(ctx, q, candidate)
 		if err != nil {
 			return "", false, err
 		}
-		if !exists {
+		if !exists || !separate || existing.Status != topicStatusRetired {
 			return candidate, false, nil
-		}
-		if !separate || existing.Status != topicStatusRetired {
-			return "", false, topicIDRefusal(existing)
 		}
 	}
 	if id, err = ann.NewAnnotationTagID(); err != nil {

@@ -53,8 +53,8 @@ const (
 
 const topicMetaNightly = "proposals_nightly"
 
-// proposalSeams are the proposal code's seams for tests, part of
-// topicsService.
+// proposalSeams are the seams for tests of the proposal code and of the
+// library's create route, part of topicsService.
 type proposalSeams struct {
 	// proposalMaxOpen caps the open proposals of a room; 0 is
 	// proposalMaxOpenDefault.
@@ -63,6 +63,9 @@ type proposalSeams struct {
 	// them, proposalBeforeDecide between a decision's checks and its
 	// transaction: tests change things in those gaps.
 	proposalBeforeWrite, proposalBeforeDecide func()
+	// libraryBeforeResolve runs in a library create between its replay
+	// check and resolving the new topic's id.
+	libraryBeforeResolve func()
 }
 
 // maxOpenProposals caps the open proposals of a room.
