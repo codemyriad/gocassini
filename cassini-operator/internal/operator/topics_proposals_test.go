@@ -601,8 +601,8 @@ func TestANamingReadThatFailsIsLoggedAndKeepsTheNames(t *testing.T) {
 	if name == "" || !strings.Contains(logged.String(), "room room-a: naming:") {
 		t.Fatalf("draft name %q after a pass that could not read search; log: %s", name, logged.String())
 	}
-	if rec := s.rangeQuote(ctx, "m0.opus", 0, 200000); rec != "" || !strings.Contains(logged.String(), "quote:") {
-		t.Fatalf("quote %q; log: %s", rec, logged.String())
+	if quote, err := s.quoteRange(ctx, "m0.opus", 0, 200000); quote != "" || err == nil {
+		t.Fatalf("quote %q, error %v", quote, err)
 	}
 }
 

@@ -269,38 +269,50 @@ func (t *topicsService) routineFor(ctx context.Context, p storedProposal, roomID
 	return inRange > 0 && len(members)*2 > inRange, nil
 }
 
-// rangeQuote is a short quote of a time range from the search index; "" when
-// search does not hold it. A failed read is logged.
-func (t *topicsService) rangeQuote(ctx context.Context, opusName string, start, end int64) string {
-	quote, err := t.quoteRange(ctx, opusName, start, end)
-	if err != nil && ctx.Err() == nil {
-		t.logf("quote: %v", err)
-	}
-	return quote
+// quoteRange is a short quote of a time range from the search index; "" when
+// search does not hold it.
+func (t *topicsService) quoteRange(ctx context.Context, opusName string, start, end int64) (string, error) {
+	quote, _, err := readQuote(ctx, t.rt.searchStore, opusName, start, end)
+	return quote, err
 }
 
-// quoteRange is rangeQuote returning a failed read to the caller.
-func (t *topicsService) quoteRange(ctx context.Context, opusName string, start, end int64) (string, error) {
-	search := t.rt.searchStore
+// readQuote is a short quote of a time range of a meeting, read from the
+// search index, and where it starts: the first four segments of the range,
+// those with words only, cut to topicQuoteRunes. quote is "" when search is
+// nil or holds no words there.
+func readQuote(ctx context.Context, search *searchStore, opusName string, start, end int64) (quote string, startMS int64, err error) {
 	if search == nil {
-		return "", nil
+		return "", 0, nil
 	}
 	segments, err := search.SegmentsInRange(ctx, opusName, start, end, 4)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
+	quote, startMS = quoteSegments(segments)
+	return quote, startMS, nil
+}
+
+// quoteSegments joins the segments with words into one quote of at most
+// topicQuoteRunes, and gives the start of the first of them.
+func quoteSegments(segments []searchRow) (quote string, startMS int64) {
 	var b strings.Builder
 	for _, sg := range segments {
-		if b.Len() > 0 {
+		text := strings.TrimSpace(sg.Text)
+		if text == "" {
+			continue
+		}
+		if b.Len() == 0 {
+			startMS = sg.StartMS
+		} else {
 			b.WriteString(" ")
 		}
-		b.WriteString(strings.TrimSpace(sg.Text))
+		b.WriteString(text)
 	}
-	quote := []rune(b.String())
-	if len(quote) > topicQuoteRunes {
-		return strings.TrimSpace(string(quote[:topicQuoteRunes])) + "…", nil
+	runes := []rune(b.String())
+	if len(runes) > topicQuoteRunes {
+		return strings.TrimSpace(string(runes[:topicQuoteRunes])) + "…", startMS
 	}
-	return string(quote), nil
+	return string(runes), startMS
 }
 
 // proposalAction is the body of POST annotations/topics/proposals/<id>.

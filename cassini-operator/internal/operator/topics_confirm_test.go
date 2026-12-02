@@ -43,6 +43,22 @@ func TestAConfirmMarksTheTagTheFileKnowsByTheTopicsName(t *testing.T) {
 	}
 }
 
+// Every topic quote, in the queue, the proposals and the preview, is read the
+// same way: segments without words add nothing, not even a space.
+func TestAQuoteSkipsSegmentsWithoutWords(t *testing.T) {
+	quote, start := quoteSegments([]searchRow{{StartMS: 0, Text: " "}, {StartMS: 1000, Text: "We cut"}, {StartMS: 2000, Text: ""}, {StartMS: 3000, Text: " the release. "}})
+	if quote != "We cut the release." || start != 1000 {
+		t.Fatalf("quote %q at %d", quote, start)
+	}
+	long, _ := quoteSegments([]searchRow{{Text: strings.Repeat("word ", 100)}})
+	if n := len([]rune(long)); n != topicQuoteRunes || !strings.HasSuffix(long, "…") {
+		t.Fatalf("a long quote: %d runes %q", n, long)
+	}
+	if quote, _ := quoteSegments(nil); quote != "" {
+		t.Fatalf("no segments: %q", quote)
+	}
+}
+
 func TestAConfirmMarksTheMeetingOrEachChosenPassage(t *testing.T) {
 	mark := topicMark{id: "tag_release", label: "Release planning"}
 	whole := confirmOps(mark, nil)
