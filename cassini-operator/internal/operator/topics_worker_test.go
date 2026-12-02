@@ -1187,3 +1187,23 @@ func readFakeFile(t *testing.T, cli fakeTopicsCLI, name string) string {
 	raw, _ := os.ReadFile(filepath.Join(cli.dir, name))
 	return string(raw)
 }
+
+// worker.lastError describes the worker now: a meeting read to the end
+// clears an error left from before.
+func TestTopicsAFinishedMeetingClearsTheLastError(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	s.recordError(errors.New("waiting for memory"))
+	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	if !s.runOnce(context.Background()) {
+		t.Fatal("nothing ran")
+	}
+	if row := topicRow(t, s, name); row.State != topicStateDone {
+		t.Fatalf("row: %+v", row)
+	}
+	s.statsMu.Lock()
+	last := s.stats.LastError
+	s.statsMu.Unlock()
+	if last != "" {
+		t.Fatalf("lastError = %q after a meeting was read", last)
+	}
+}

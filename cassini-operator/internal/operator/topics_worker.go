@@ -705,11 +705,14 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		return
 	}
 	s.markRoomDirty(base, row.OpusName)
+	// A meeting read to the end: an earlier error no longer describes the
+	// worker.
+	s.statsMu.Lock()
+	s.stats.LastError = ""
 	if run.unchanged {
-		s.statsMu.Lock()
 		s.stats.Rescored++
-		s.statsMu.Unlock()
 	}
+	s.statsMu.Unlock()
 	// The log reaches administrators through support bundles, and an
 	// administrator gets no extra view of meetings: it says that a meeting
 	// was read, never what it was suggested.
@@ -746,8 +749,6 @@ func (s *topicsService) failRow(ctx context.Context, row topicMeetingRow, err er
 	}
 	if blocked {
 		s.logf("%s blocked after %d attempts", row.OpusName, topicMaxAttempts)
-	} else {
-		time.AfterFunc(topicRetryDelay(1), s.wakeUp)
 	}
 }
 

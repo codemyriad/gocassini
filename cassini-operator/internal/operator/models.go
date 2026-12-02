@@ -146,9 +146,6 @@ func (rt *Runtime) modelInventory(ctx context.Context, device string) ([]modelIn
 	return models, nil
 }
 
-// findModel returns a model that can be selected, installed or checked for
-// a setting. A retired model is never one of them: only admitStandIn looks at
-// those rows.
 // recheckEmbeddingModel queues the installed topics model for its runtime
 // check again.
 func (rt *Runtime) recheckEmbeddingModel() {
@@ -166,6 +163,9 @@ func (rt *Runtime) recheckEmbeddingModel() {
 	}
 }
 
+// findModel returns a model that can be selected, installed or checked for
+// a setting. A retired model is never one of them: only admitStandIn looks at
+// those rows.
 func findModel(models []modelInfo, id, revision string) (modelInfo, error) {
 	for _, m := range models {
 		if m.ReplacedBy != "" {
