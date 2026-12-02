@@ -128,7 +128,7 @@ describe("topic suggestions in Settings", () => {
     // The date field is named by the label people see beside it.
     const from = page.getByLabelText("Recorded on or after", { exact: true });
     expect(from.element().getAttribute("aria-label")).toBeNull();
-    await expect.element(page.getByRole("option", { name: "The 10 most recent meetings" })).toBeInTheDocument();
+    await expect.element(page.getByRole("option", { name: "The 10 most recent meetings not checked yet", exact: true })).toBeInTheDocument();
     await from.fill("2026-06-01");
     await page.getByRole("button", { name: "Check past meetings" }).click();
     await expect.element(page.getByText("Queued 10 past meetings. About 2 minutes of work is waiting.")).toBeVisible();

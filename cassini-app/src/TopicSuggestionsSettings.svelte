@@ -161,7 +161,7 @@
         return /[.!?]$/.test(text) ? text : `${text}.`;
       });
   }
-  const meetings = (n: number) =>`${n} ${n === 1 ? "meeting" : "meetings"}`;
+  const meetings = (n: number) => `${n} ${n === 1 ? "meeting" : "meetings"}`;
   // The operator's "2026-06-01" as a date in the reader's language.
   function day(value: string): string {
     const at = Date.parse(`${value}T00:00:00Z`);
@@ -233,7 +233,7 @@
         <div class="topics-backfill">
           <label>Recorded on or after <input type="date" class="input input-xs" bind:value={since} /></label>
           <label>How many <select class="select select-xs" bind:value={limit}>
-            <option value={10}>The 10 most recent meetings</option>
+            <option value={10}>The 10 most recent meetings not checked yet</option>
             <option value={0}>All matching meetings</option>
           </select></label>
           <button type="button" class="btn btn-xs" disabled={busy} on:click={backfill}>Check past meetings</button>
