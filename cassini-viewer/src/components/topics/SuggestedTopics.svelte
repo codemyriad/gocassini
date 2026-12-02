@@ -11,7 +11,7 @@
   import { AnnotationError, labelKey, type AnnotationResult } from "../../viewer/annotations";
   import type { DataProvider, MeetingCatalogEntry } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
-  import { meetingNote, newRequestId, type MeetingSuggestions, type TopicDecided, type TopicDecision, type TopicPassageRange, type TopicSuggestion } from "../../viewer/topics";
+  import { meetingNote, newRequestId, topicRefusal, type MeetingSuggestions, type TopicDecided, type TopicDecision, type TopicPassageRange, type TopicSuggestion } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
   import SuggestionPopover from "./SuggestionPopover.svelte";
@@ -56,11 +56,22 @@
   const requestIds = new Map<string, string>();
 
   $: if (entry.id !== loadedFor) switchTo(entry);
-  // Reload when the meeting's marks change under us.
+  // Reload when the meeting's marks change under us. A revision that comes
+  // with another meeting is no change: the load for that meeting covers it,
+  // as a read of this meeting still on its way does (the revision that the
+  // meeting's marks first arrive with, while its suggestions load). Nor is
+  // one a decision of ours made, while that decision's own reload is to come.
   let seenRevision = marksRevision;
-  $: if (marksRevision !== seenRevision) {
-    seenRevision = marksRevision;
-    if (!busy) void load(entry);
+  let revisionOf = entry.id;
+  let reloadDue = false;
+  // The meeting a read is on its way for, or "".
+  let loadingFor = "";
+  $: noteRevision(entry.id, marksRevision);
+  function noteRevision(id: string, revision: number | null) {
+    const changed = id === revisionOf && revision !== null && revision !== seenRevision;
+    seenRevision = revision;
+    revisionOf = id;
+    if (changed && !busy && !reloadDue && loadingFor !== id) void load(entry);
   }
 
   // Another meeting: nothing of the last one may act on this one.
@@ -81,6 +92,7 @@
   async function load(meeting: MeetingCatalogEntry) {
     loadedFor = meeting.id;
     const turn = ++loads;
+    loadingFor = meeting.id;
     open = null;
     try {
       const next = (await provider.loadMeetingSuggestions?.(meeting)) ?? null;
@@ -94,6 +106,8 @@
       // read: the last answer stays, marked as possibly out of date. A first
       // read that fails shows nothing, as a server without topics does.
       if (turn === loads) stale = view !== null;
+    } finally {
+      if (turn === loads) loadingFor = "";
     }
   }
 
@@ -138,7 +152,7 @@
       requestIds.delete(key);
       // The answer belongs to the meeting it was asked for.
       if (meeting.id !== entry.id) return;
-      ok = true;
+      ok = reloadDue = true;
       if (result.annotations) dispatch("annotations", result.annotations);
       open = null;
       draft = null;
@@ -151,31 +165,42 @@
       else if (toast?.tagId === tagId) toast = null;
     } catch (e) {
       if (meeting.id !== entry.id) return;
-      const code = e instanceof AnnotationError ? e.code : "";
+      const refusal = e instanceof AnnotationError ? e : null;
+      const code = refusal?.code ?? "";
       const text = code === "evidence-changed" ? "The suggested passages changed. Open the topic to review them again." : code === "marks-unresolved"
         ? "This meeting's old tags need attention before a topic can be confirmed."
         : code === "already-decided" || code === "not-pending"
           ? "Someone decided this meanwhile."
           : code === "confirmed"
             ? `“${label}” is still a tag on this meeting. Remove the tag first.`
-            : "That did not work. Try again.";
+            : code === "topic-retired"
+              ? `“${label}” has been retired, so it is no longer suggested.`
+              : code === "disabled"
+                ? topicRefusal(refusal, label, "")
+                : "That did not work. Try again.";
       error = { tagId, text };
       if (decision === "undo") said = showToast(`The change to “${label}” could not be undone.`, tagId, label);
-      if (code === "evidence-changed" || code === "already-decided" || code === "not-pending" || code === "confirmed") {
+      // What was refused for good: the suggestions are read again, and show
+      // what changed (a retired topic's chip goes; switched off, they all do).
+      if (["evidence-changed", "already-decided", "not-pending", "confirmed", "topic-retired", "disabled"].includes(code)) {
         draft = null;
         requestIds.delete(key);
-        ok = true;
+        ok = reloadDue = true;
       }
     } finally {
       busy = false;
     }
-    if (meeting.id !== entry.id) return;
+    if (meeting.id !== entry.id) {
+      reloadDue = false;
+      return;
+    }
     // An older message still on screen is left alone: a failed decision keeps
     // the focus in its popover, beside the error that explains it.
     if (fromHere && said && toast === said) {
       await tick();
       toastEl?.focus({ preventScroll: true });
     }
+    reloadDue = false;
     if (ok) await load(meeting);
     if (!fromHere || meeting.id !== entry.id) return;
     await tick();
@@ -342,6 +367,10 @@
         on:pointerenter={holdToast} on:pointerleave={releaseToast} on:focusin={holdToast} on:focusout={releaseToast}>{said.text} <button type="button" class="link font-medium" aria-disabled={busy} on:click={undo}>Undo</button></span>
     {/if}
   </div>
+{:else if view && error}
+  <!-- Switched off while a decision was sent: the suggestions are gone, and
+       this says why. -->
+  <p class="problem text-xs" role="alert">{error.text}</p>
 {/if}
 
 <style>

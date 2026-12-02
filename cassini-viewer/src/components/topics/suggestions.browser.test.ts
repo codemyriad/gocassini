@@ -14,6 +14,8 @@ let decisions: { tagId: string; decision: TopicDecision; requestId: string }[];
 let failWith: AnnotationError | null;
 // A decision waits for this before it answers.
 let gate: Promise<void> | null;
+// What the owner does when a decision hands it the meeting's new marks.
+let onAnnotations: (() => void) | null;
 let app: ReturnType<typeof mount> | undefined;
 let props: Record<string, unknown>;
 let host: HTMLDivElement;
@@ -35,6 +37,7 @@ beforeEach(() => {
   decisions = [];
   failWith = null;
   gate = null;
+  onAnnotations = null;
   host = document.createElement("div");
   document.body.append(host);
 });
@@ -71,7 +74,7 @@ function show(over: Record<string, unknown> = {}) {
   app = mount(SuggestedTopics, {
     target: host,
     props: props as never,
-    events: { evidence: (e: CustomEvent) => events.evidence.push(e.detail), annotations: (e: CustomEvent) => events.annotations.push(e.detail) },
+    events: { evidence: (e: CustomEvent) => events.evidence.push(e.detail), annotations: (e: CustomEvent) => { events.annotations.push(e.detail); onAnnotations?.(); } },
   });
   return { provider, seek, events };
 }
@@ -225,6 +228,50 @@ describe("suggested topics on the meeting page", () => {
     await page.getByRole("button", { name: "Confirm" }).click();
     await page.getByRole("button", { name: "Undo" }).click();
     await vi.waitFor(() => expect(decisions.map((d) => d.decision)).toEqual(["confirm", "undo"]));
+  });
+
+  it("reads the suggestions once when the meeting's marks arrive while they load", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const { provider } = show();
+    provider.loadMeetingSuggestions.mockImplementationOnce(async () => { await held; return view; });
+    // The mount's read is already on its way; hold the next one instead.
+    props.entry = { ...entry, id: "m3" };
+    await vi.waitFor(() => expect(provider.loadMeetingSuggestions).toHaveBeenCalledTimes(2));
+    props.marksRevision = 3;
+    release();
+    await expect.element(chip()).toBeVisible();
+    await pause(50);
+    expect(provider.loadMeetingSuggestions).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the suggestions once after a confirm that changes the meeting's marks", async () => {
+    const { provider } = show();
+    props.marksRevision = 1;
+    await expect.element(chip()).toBeVisible();
+    const before = provider.loadMeetingSuggestions.mock.calls.length;
+    // The owner moves the revision on as the confirm hands it the new marks.
+    onAnnotations = () => (props.marksRevision = 2);
+    await chip().click();
+    await page.getByRole("button", { name: "Confirm" }).click();
+    await expect.element(page.getByText("Confirmed “Release planning”.")).toBeVisible();
+    await pause(50);
+    expect(provider.loadMeetingSuggestions.mock.calls.length - before).toBe(1);
+  });
+
+  it.each([
+    { code: "topic-retired", says: "“Release planning” has been retired, so it is no longer suggested." },
+    { code: "disabled", says: "Topic suggestions were switched off on this server, so nothing was saved." },
+  ])("says what happened when a confirm is refused with $code, and reads the suggestions again", async ({ code, says }) => {
+    const { provider } = show();
+    await chip().click();
+    failWith = new AnnotationError(409, code);
+    view = code === "disabled" ? { enabled: false } : suggestionsView({ suggestions: [] });
+    const before = provider.loadMeetingSuggestions.mock.calls.length;
+    await page.getByRole("button", { name: "Confirm" }).click();
+    await expect.element(page.getByRole("alert")).toHaveTextContent(says);
+    expect(provider.loadMeetingSuggestions.mock.calls.length).toBe(before + 1);
+    expect(chip().query()).toBeNull();
   });
 
   it("lets Confirm through once the old marks are sorted out", async () => {
