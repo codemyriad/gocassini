@@ -315,3 +315,22 @@ func TestStarterFactsReachTheReviewer(t *testing.T) {
 		t.Fatalf("passages behind each suggestion: %v", passages)
 	}
 }
+
+// The hourly limit is a person's: Cassini's own changes in the last hour do
+// not stop the next library version from installing.
+func TestStartersInstallWhateverCassiniChangedThisHour(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	for i := range maxTopicEditsPerHour {
+		if _, err := s.store.db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,?,?,'{"kind":"definition"}')`, i, starterAuthor, s.store.unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.store.installStarters(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := s.store.db.QueryRow(`SELECT count(*) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&count); err != nil || count != len(startertopics.Catalog) {
+		t.Fatalf("installed %d starters: %v", count, err)
+	}
+}

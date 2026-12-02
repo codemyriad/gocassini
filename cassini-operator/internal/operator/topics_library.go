@@ -582,10 +582,14 @@ type libraryInsert struct {
 // topic under a retired one's name unless it is meant as a separate topic. It
 // queues the topic's rescore in the same transaction.
 func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int64, in libraryInsert) error {
-	if edits, err := topicEditsThisHour(ctx, tx, caller, now); err != nil {
-		return err
-	} else if edits >= maxTopicEditsPerHour {
-		return refuseTopic(http.StatusTooManyRequests, "rate-limited")
+	// The limit is a person's. Cassini installs a whole library version
+	// at once, and a refusal there would stop the reconciler.
+	if !strings.HasPrefix(in.Origin, starterOrigin) {
+		if edits, err := topicEditsThisHour(ctx, tx, caller, now); err != nil {
+			return err
+		} else if edits >= maxTopicEditsPerHour {
+			return refuseTopic(http.StatusTooManyRequests, "rate-limited")
+		}
 	}
 	var active int
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library WHERE status='active'`).Scan(&active); err != nil {
