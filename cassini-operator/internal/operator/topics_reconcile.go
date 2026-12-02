@@ -28,9 +28,11 @@ const (
 const topicSecondsPerMeeting = 10
 
 func (s *topicsService) reconcile(ctx context.Context) error {
+	// Starters that cannot be installed now are tried again at the next
+	// reconcile; the rest of the pass does not depend on them.
 	if s.on(ctx) {
-		if err := s.store.installStarters(ctx); err != nil {
-			return err
+		if err := s.store.installStarters(ctx); err != nil && ctx.Err() == nil {
+			s.logf("reconcile: starter topics: %v", err)
 		}
 	}
 	if _, err := s.store.recoverRunning(ctx); err != nil {
