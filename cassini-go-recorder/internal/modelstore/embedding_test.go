@@ -71,6 +71,13 @@ func TestShippedEmbeddingModel(t *testing.T) {
 	if !strings.Contains(Notices, "EmbeddingGemma 2") || !strings.Contains(Notices, "daa72c51243991dfcaf9f9137d2c573d8f7790c0") || !strings.Contains(Notices, "914f7f89142e33e77833254d9c9b90c3cef7303b") {
 		t.Fatal("NOTICE.txt does not name the EmbeddingGemma 2 sources")
 	}
+	// The model card states the use policy as a requirement on deployments.
+	// The notice repeats its words and does not grade them.
+	notice := strings.Join(strings.Fields(Notices), " ")
+	if !strings.Contains(notice, `"Deployments must adhere to the Gemma Prohibited Use Policy"`) ||
+		!strings.Contains(notice, "https://ai.google.dev/gemma/prohibited_use_policy") || strings.Contains(notice, "policy is guidance") {
+		t.Fatal("NOTICE.txt does not repeat what the model card says about the Gemma prohibited use policy")
+	}
 }
 
 func TestValidateEmbeddingModels(t *testing.T) {
