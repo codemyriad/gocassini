@@ -225,7 +225,10 @@ type Runtime struct {
 	priorityCancels map[uint64]context.CancelCauseFunc
 	// topicCancels holds the cancel of all running topic work, which a
 	// recording that starts stops under every policy.
-	topicCancels                  map[uint64]context.CancelCauseFunc
+	topicCancels map[uint64]context.CancelCauseFunc
+	// topicWaiting counts the topic passes beginTopicWork holds back for a
+	// recording; tests wait on it.
+	topicWaiting                  atomic.Int32
 	priorityNext                  uint64
 	lastRecordFinished            time.Time
 	autoSampleAt                  time.Time

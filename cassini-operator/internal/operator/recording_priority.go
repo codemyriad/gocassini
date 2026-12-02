@@ -125,12 +125,22 @@ func (rt *Runtime) tryBeginTopicWork(parent context.Context) (context.Context, f
 // beginTopicWork waits until tryBeginTopicWork admits the work. Waiting is
 // not a failure and uses no attempt.
 func (rt *Runtime) beginTopicWork() (context.Context, func(), error) {
+	waiting := false
+	defer func() {
+		if waiting {
+			rt.topicWaiting.Add(-1)
+		}
+	}()
 	for {
 		if rt.ctx.Err() != nil {
 			return nil, nil, rt.ctx.Err()
 		}
 		if ctx, done, ok := rt.tryBeginTopicWork(rt.ctx); ok {
 			return ctx, done, nil
+		}
+		if !waiting {
+			waiting = true
+			rt.topicWaiting.Add(1)
 		}
 		select {
 		case <-rt.ctx.Done():

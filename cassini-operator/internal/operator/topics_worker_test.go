@@ -308,6 +308,23 @@ func TestTopicsModelChangeRequeuesAndOldVectorsAreNotScored(t *testing.T) {
 	}
 }
 
+// waitForTopicPassHeld returns once a topic pass is held back by a recording
+// in beginTopicWork. It fails if the pass ends instead (ran receives its
+// result) or is not held within a few seconds.
+func waitForTopicPassHeld(t *testing.T, rt *Runtime, ran <-chan bool) {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	for rt.topicWaiting.Load() == 0 {
+		select {
+		case <-ran:
+			t.Fatal("the pass did not wait for the recording")
+		case <-deadline:
+			t.Fatal("the pass was never held by the recording")
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
 // requireDefaultPolicy fails a test that means to cover the shipped processing
 // policy, under which a build may overlap a recording.
 func requireDefaultPolicy(t *testing.T, rt *Runtime) {
@@ -326,11 +343,7 @@ func TestTopicsWorkerWaitsForARecordingOnTheDefaultPolicy(t *testing.T) {
 	}
 	ran := make(chan bool, 1)
 	go func() { ran <- s.runOnce(context.Background()) }()
-	select {
-	case <-ran:
-		t.Fatal("the worker did not wait for the recording")
-	case <-time.After(300 * time.Millisecond):
-	}
+	waitForTopicPassHeld(t, s.rt, ran)
 	if calls := cli.calls(); len(calls) != 0 {
 		t.Fatalf("the CLI ran during a recording: %v", calls)
 	}
@@ -708,11 +721,7 @@ func TestTopicsSwitchingOffStopsAClaimThatWaitedForARecording(t *testing.T) {
 	go func() { done <- s.runOnce(context.Background()) }()
 	// The pass passes its first switch check at once and then waits for the
 	// recording: switch off only once it is waiting.
-	select {
-	case <-done:
-		t.Fatal("the pass did not wait for the recording")
-	case <-time.After(300 * time.Millisecond):
-	}
+	waitForTopicPassHeld(t, s.rt, done)
 	switchTopicsOff(s)
 	s.rt.releaseRecordSlot()
 	if <-done {

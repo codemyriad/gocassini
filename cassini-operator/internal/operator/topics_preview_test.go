@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // topicsPreviewStore gives rt an annotations store of its own and returns its
@@ -368,11 +367,7 @@ func TestTopicsLockedWhileWaitingForARecordingDoesNothing(t *testing.T) {
 	}
 	ran := make(chan bool, 1)
 	go func() { ran <- s.runOnce(ctx) }()
-	select {
-	case <-ran:
-		t.Fatal("the pass did not wait for the recording")
-	case <-time.After(300 * time.Millisecond):
-	}
+	waitForTopicPassHeld(t, s.rt, ran)
 	lockTopicsPreview(t, s)
 	s.rt.releaseRecordSlot()
 	if <-ran {
