@@ -1,0 +1,83 @@
+package operator
+
+import (
+	"database/sql"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Every route that keeps a topic receipt answers a retried request id with
+// the same bytes, whichever route wrote it, and a reused id with another body
+// with the same refusal.
+func TestTopicReceiptRepliesAreStableAcrossRoutes(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	topics.store.now = func() time.Time { return time.Unix(1_800_000_000, 0) }
+	db := topics.store.db
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_audio", "Audio bugs", "MEETING1.opus")
+	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+ VALUES('tp1','r1','open',x'00','m','r1','natural-1','plans / quarter','["plans"]','{}',3,3,3,1,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+
+	const collision = `{"error":"request-collision"}`
+	cases := []struct {
+		name              string
+		path, body, other string
+		replay            string
+	}{
+		{
+			name: "create", path: "/library",
+			body:   createTopicBody("c1", "Hiring", "Recruiting new people."),
+			other:  createTopicBody("c1", "Hiring", "Something else."),
+			replay: `{"replayed":true,"topic":{"tagId":"tag_hiring","label":"Hiring","definition":"Recruiting new people.","color":null,"icon":null,"status":"active","revision":1,"updatedAt":"2027-01-15T08:00:00Z","preparing":false,"broad":false,"usage":{"meetings":0,"pending":0}}}`,
+		},
+		{
+			name: "edit", path: "/library/tag_hiring",
+			body:   `{"requestId":"e1","expectRevision":1,"definition":"Recruiting and onboarding."}`,
+			other:  `{"requestId":"e1","expectRevision":1,"definition":"Other."}`,
+			replay: `{"replayed":true,"topic":{"tagId":"tag_hiring","label":"Hiring","definition":"Recruiting and onboarding.","color":null,"icon":null,"status":"active","revision":2,"updatedAt":"2027-01-15T08:00:00Z","preparing":false,"broad":false,"usage":{"meetings":0,"pending":0}}}`,
+		},
+		{
+			name: "reject", path: "/meetings/MEETING1/tag_release",
+			body:   `{"requestId":"j1","decision":"reject"}`,
+			other:  `{"requestId":"j1","decision":"reopen"}`,
+			replay: `{"replayed":true,"verdict":{"at":"2027-01-15T08:00:00Z","by":"alice","label":"","source":"review","tagId":"tag_release","verdict":"rejected"}}`,
+		},
+		{
+			name: "proposal", path: "/proposals/tp1",
+			body:   `{"requestId":"p1","action":"dismiss"}`,
+			other:  `{"requestId":"p1","action":"restore"}`,
+			replay: `{"proposal":{"id":"tp1","state":"dismissed"},"replayed":true}`,
+		},
+		{
+			name: "batch", path: "/review/batch",
+			body:   `{"requestId":"b1","tagId":"tag_audio","meetingIds":["MEETING1"],"decision":"reject"}`,
+			other:  `{"requestId":"b1","tagId":"tag_audio","meetingIds":["MEETING1"],"decision":"confirm"}`,
+			replay: `{"replayed":true,"results":[{"meetingId":"MEETING1","status":"rejected"}]}`,
+		},
+	}
+	for _, c := range cases {
+		first := topicCall(h, http.MethodPost, c.path, "alice", c.body)
+		if first.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", c.name, first.Code, first.Body)
+		}
+		again := topicCall(h, http.MethodPost, c.path, "alice", c.body)
+		if got := strings.TrimSpace(again.Body.String()); again.Code != http.StatusOK || got != c.replay {
+			t.Errorf("%s replay: %d\n got %s\nwant %s", c.name, again.Code, got, c.replay)
+		}
+		refused := topicCall(h, http.MethodPost, c.path, "alice", c.other)
+		if got := strings.TrimSpace(refused.Body.String()); refused.Code != http.StatusConflict || got != collision {
+			t.Errorf("%s collision: %d %s", c.name, refused.Code, got)
+		}
+	}
+}
+
+// mustExec runs a statement a test needs, failing the test if it fails.
+func mustExec(t *testing.T, db *sql.DB, query string, args ...any) {
+	t.Helper()
+	if _, err := db.Exec(query, args...); err != nil {
+		t.Fatalf("%s: %v", query, err)
+	}
+}

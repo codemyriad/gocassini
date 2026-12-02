@@ -339,35 +339,24 @@ func checkTopicRequest(in topicRequest) string {
 	return ""
 }
 
-// topicReplay answers a request id that was already used: the topic it
-// wrote, as it stands now (receipts keep no topic text, so a redaction
-// cannot be read back through one), or 409 when the request differs. done is
-// false when the id is new.
-func topicReplay(ctx context.Context, q topicQuerier, caller, requestID, hash string) (body any, status int, done bool, err error) {
-	var stored string
-	var response []byte
-	err = q.QueryRowContext(ctx, `SELECT request_hash,response FROM topic_receipt WHERE caller=? AND request_id=?`, caller, requestID).Scan(&stored, &response)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, 0, false, nil
-	}
-	if err != nil {
-		return nil, 0, false, err
-	}
-	if stored != hash {
-		return map[string]string{"error": "request-collision"}, http.StatusConflict, true, nil
-	}
-	var receipt struct {
-		TagID string `json:"tagId"`
-	}
-	_ = json.Unmarshal(response, &receipt)
-	row, exists, err := topicByID(ctx, q, receipt.TagID)
-	if err != nil {
-		return nil, 0, false, err
-	}
-	if !exists {
-		return map[string]string{"error": "not-found"}, http.StatusNotFound, true, nil
-	}
-	return map[string]any{"topic": topicViewOf(row), "replayed": true}, http.StatusOK, true, nil
+// replayLibraryWrite answers a library write whose request id was used: the
+// topic it wrote, as it stands now (receipts keep no topic text, so a
+// redaction cannot be read back through one). See replayTopicWrite.
+func replayLibraryWrite(ctx context.Context, q topicQuerier, caller, requestID, hash string) error {
+	return replayTopicWrite(ctx, q, caller, requestID, hash, func(r topicReceipt) (*topicReplayed, error) {
+		var receipt struct {
+			TagID string `json:"tagId"`
+		}
+		_ = json.Unmarshal(r.Response, &receipt)
+		row, exists, err := topicByID(ctx, q, receipt.TagID)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			return &topicReplayed{status: http.StatusNotFound, body: map[string]string{"error": "not-found"}}, nil
+		}
+		return &topicReplayed{status: http.StatusOK, body: map[string]any{"topic": topicViewOf(row), "replayed": true}}, nil
+	})
 }
 
 func topicRequestHash(parts ...any) string {
@@ -376,31 +365,10 @@ func topicRequestHash(parts ...any) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// replayed carries a replay out of a transaction.
-type topicReplayed struct {
-	status int
-	body   any
-}
-
-func (r *topicReplayed) Error() string { return "replayed" }
-
-// replayInTx answers a used request id from inside the write transaction,
-// so two identical requests cannot both pass the check.
-func replayInTx(ctx context.Context, tx *sql.Tx, caller, requestID, hash string) error {
-	body, status, done, err := topicReplay(ctx, tx, caller, requestID, hash)
-	if err != nil {
-		return err
-	}
-	if done {
-		return &topicReplayed{status: status, body: body}
-	}
-	return nil
-}
-
-func insertTopicReceipt(ctx context.Context, tx *sql.Tx, caller, requestID, hash, tagID string, now int64) error {
+// insertLibraryReceipt stores a library write's answer: the topic's id.
+func insertLibraryReceipt(ctx context.Context, tx *sql.Tx, caller, requestID, hash, tagID string, now int64) error {
 	response, _ := json.Marshal(map[string]string{"tagId": tagID})
-	_, err := tx.ExecContext(ctx, `INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES(?,?,?,?,?)`, caller, requestID, hash, response, now)
-	return err
+	return insertTopicReceipt(ctx, tx, caller, requestID, hash, "", response, now)
 }
 
 // topicEditsThisHour counts a person's writes of the last hour that change
@@ -484,12 +452,8 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 	t := s.rt.topics
 	label, definition := strings.TrimSpace(*in.Label), strings.TrimSpace(*in.Definition)
 	hash := topicRequestHash("create", label, definition, in.Color, in.Icon, in.FromTagID, in.Separate)
-	if body, status, done, err := topicReplay(ctx, t.store.db, caller, in.RequestID, hash); err != nil || done {
-		if err != nil {
-			s.tagIndexFailed(w, caller, err)
-		} else {
-			writeJSON(w, status, body)
-		}
+	if err := replayLibraryWrite(ctx, t.store.db, caller, in.RequestID, hash); err != nil {
+		s.writeTopicFailure(w, caller, err)
 		return
 	}
 	// The library never adopts an id the caller cannot see: same label, two
@@ -548,7 +512,7 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 	}
 	var view topicView
 	err := t.store.inTx(ctx, func(tx *sql.Tx) error {
-		if err := replayInTx(ctx, tx, caller, in.RequestID, hash); err != nil {
+		if err := replayLibraryWrite(ctx, tx, caller, in.RequestID, hash); err != nil {
 			return err
 		}
 		if !minted {
@@ -575,7 +539,7 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 		}
 		view = topicViewOf(row)
 		view.Preparing = true
-		return insertTopicReceipt(ctx, tx, caller, in.RequestID, hash, tagID, now)
+		return insertLibraryReceipt(ctx, tx, caller, in.RequestID, hash, tagID, now)
 	})
 	if err != nil {
 		s.writeTopicFailure(w, caller, err)
@@ -679,12 +643,8 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 	ctx := r.Context()
 	t := s.rt.topics
 	hash := topicRequestHash("edit", tagID, in)
-	if body, status, done, err := topicReplay(ctx, t.store.db, caller, in.RequestID, hash); err != nil || done {
-		if err != nil {
-			s.tagIndexFailed(w, caller, err)
-		} else {
-			writeJSON(w, status, body)
-		}
+	if err := replayLibraryWrite(ctx, t.store.db, caller, in.RequestID, hash); err != nil {
+		s.writeTopicFailure(w, caller, err)
 		return
 	}
 	// A new name or look is also written into the caller's own files, as
@@ -728,7 +688,7 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 	}
 	var before, after topicLibraryRow
 	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
-		if err := replayInTx(ctx, tx, caller, in.RequestID, hash); err != nil {
+		if err := replayLibraryWrite(ctx, tx, caller, in.RequestID, hash); err != nil {
 			return err
 		}
 		row, exists, err := topicByID(ctx, tx, tagID)
@@ -774,7 +734,7 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 			}
 		}
 		if len(kinds) == 0 {
-			return insertTopicReceipt(ctx, tx, caller, in.RequestID, hash, tagID, now)
+			return insertLibraryReceipt(ctx, tx, caller, in.RequestID, hash, tagID, now)
 		}
 		if rescore || after.Status != row.Status {
 			if edits, err := topicEditsThisHour(ctx, tx, caller, now); err != nil {
@@ -836,7 +796,7 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 				return err
 			}
 		}
-		return insertTopicReceipt(ctx, tx, caller, in.RequestID, hash, tagID, now)
+		return insertLibraryReceipt(ctx, tx, caller, in.RequestID, hash, tagID, now)
 	})
 	if err != nil {
 		s.writeTopicFailure(w, caller, err)

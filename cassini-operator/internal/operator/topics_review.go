@@ -493,7 +493,7 @@ func (s *annotationService) replayConfirm(ctx context.Context, caller, requestID
 		return nil, false, err
 	}
 	if result.OperationID != operationID {
-		return nil, false, refuseTopic(http.StatusConflict, "request-collision")
+		return nil, false, errTopicRequestCollision()
 	}
 	// The verdict this confirm wrote, if it still stands (an undo or a later
 	// decision may have replaced it).
@@ -529,20 +529,26 @@ func (s *annotationService) undoSuggestion(ctx context.Context, caller, meetingI
 	requestID := topicDerivedID(false, "topic-undo", opusName, tagID, caller, clientRequest)
 	// Replays first: a successful undo removed the verdict this looks up.
 	var response []byte
-	if err := t.store.db.QueryRowContext(ctx, `SELECT response FROM annotation_receipt WHERE caller=? AND request_id=?`, caller, requestID).Scan(&response); err == nil {
+	err := t.store.db.QueryRowContext(ctx, `SELECT response FROM annotation_receipt WHERE caller=? AND request_id=?`, caller, requestID).Scan(&response)
+	switch {
+	case err == nil:
 		var result annotateResult
 		if err := json.Unmarshal(response, &result); err != nil {
 			return nil, err
 		}
 		return map[string]any{"annotations": topicAnnotationsResponse(meetingID, result), "replayed": true}, nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return nil, err
 	}
-	var used int
-	if err := t.store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_receipt WHERE caller=? AND request_id=?`, caller, clientRequest).Scan(&used); err == nil && used > 0 {
+	// An undo of a rejection is a reopen, and replays as one.
+	if _, used, err := lookupTopicReceipt(ctx, t.store.db, caller, clientRequest); err != nil {
+		return nil, err
+	} else if used {
 		return s.recordVerdictChange(ctx, caller, meetingID, opusName, relPath, tagID, topicDecisionRequest{RequestID: clientRequest, Decision: topicDecisionReopen})
 	}
 	var verdict, source string
 	var operation sql.NullString
-	err := t.store.db.QueryRowContext(ctx, `SELECT verdict,source,operation_id FROM topic_verdict WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&verdict, &source, &operation)
+	err = t.store.db.QueryRowContext(ctx, `SELECT verdict,source,operation_id FROM topic_verdict WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&verdict, &source, &operation)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, refuseTopic(http.StatusConflict, "not-decided")
 	}
@@ -657,20 +663,7 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, caller, mee
 	var out any
 	rescore := false
 	err := t.store.inTx(ctx, func(tx *sql.Tx) error {
-		var stored string
-		var response []byte
-		err := tx.QueryRowContext(ctx, `SELECT request_hash,response FROM topic_receipt WHERE caller=? AND request_id=?`, caller, in.RequestID).Scan(&stored, &response)
-		if err == nil {
-			if stored != hash {
-				return refuseTopic(http.StatusConflict, "request-collision")
-			}
-			var replay map[string]any
-			_ = json.Unmarshal(response, &replay)
-			replay["replayed"] = true
-			out = replay
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
+		if err := replayTopicWrite(ctx, tx, caller, in.RequestID, hash, replayStoredAnswer); err != nil {
 			return err
 		}
 		if err := t.store.notRetired(ctx, opusName); err != nil {
@@ -734,12 +727,16 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, caller, mee
 			body = map[string]any{"reopened": tagID}
 		}
 		raw, _ := json.Marshal(body)
-		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_receipt(caller,request_id,request_hash,opus_name,response,created_at) VALUES(?,?,?,?,?,?)`, caller, in.RequestID, hash, opusName, raw, now); err != nil {
+		if err := insertTopicReceipt(ctx, tx, caller, in.RequestID, hash, opusName, raw, now); err != nil {
 			return err
 		}
 		out = body
 		return nil
 	})
+	var replay *topicReplayed
+	if errors.As(err, &replay) {
+		return replay.body, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -1214,76 +1211,103 @@ func (s *annotationService) decideSuggestionBatch(w http.ResponseWriter, r *http
 	hash := topicRequestHash("batch", in.TagID, in.Decision, in.MeetingIDs)
 	// Claim the request id before any work: a concurrent request with the same
 	// id waits for this one's answer or is refused, never runs as well.
-	var replay []byte
-	err := t.store.inTx(ctx, func(tx *sql.Tx) error {
-		var stored string
-		var created int64
-		err := tx.QueryRowContext(ctx, `SELECT request_hash,response,created_at FROM topic_receipt WHERE caller=? AND request_id=?`, caller, in.RequestID).Scan(&stored, &replay, &created)
-		if err == nil && string(replay) == `{"pending":true}` && created < t.store.unix()-int64(2*annotateRequestTimeout/time.Second) {
-			// A batch that died before it answered: run it again.
-			if _, err := tx.ExecContext(ctx, `DELETE FROM topic_receipt WHERE caller=? AND request_id=?`, caller, in.RequestID); err != nil {
-				return err
-			}
-			err = sql.ErrNoRows
-		}
-		if err == nil {
-			if stored != hash {
-				return refuseTopic(http.StatusConflict, "request-collision")
-			}
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		replay = nil
-		_, err = tx.ExecContext(ctx, `INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES(?,?,?,?,?)`, caller, in.RequestID, hash, []byte(`{"pending":true}`), t.store.unix())
-		return err
-	})
+	replay, err := t.claimBatchReceipt(ctx, caller, in.RequestID, hash)
 	if err != nil {
 		s.writeTopicFailure(w, caller, err)
 		return
 	}
 	if replay != nil {
-		var stored struct {
-			Pending bool `json:"pending"`
-			Results []struct {
-				topicBatchResult
-				// A meeting retired since is scrubbed to its id and why.
-				Expired bool `json:"expired"`
-				Deleted bool `json:"deleted"`
-			} `json:"results"`
-		}
-		_ = json.Unmarshal(replay, &stored)
-		if stored.Pending {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "in-progress"})
-			return
-		}
-		results := make([]topicBatchResult, len(stored.Results))
-		for i, r := range stored.Results {
-			results[i] = r.topicBatchResult
-			_, visible := byID[r.MeetingID]
-			switch {
-			case r.Expired:
-				results[i] = topicBatchResult{MeetingID: r.MeetingID, Status: "expired"}
-			case r.Deleted:
-				results[i] = topicBatchResult{MeetingID: r.MeetingID, Status: "deleted"}
-			case !visible:
-				// What the caller can no longer read is not reported back.
-				results[i] = topicBatchResult{MeetingID: r.MeetingID, Status: "not-found"}
-			}
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"results": results, "replayed": true})
+		status, body := replayBatch(replay, byID)
+		writeJSON(w, status, body)
 		return
 	}
+	results := s.runBatch(ctx, caller, byID, scope.visible, in)
+	// The receipt is settled even if the caller went away meanwhile.
+	if err := t.settleBatchReceipt(context.WithoutCancel(ctx), caller, in.RequestID, results, byID); err != nil {
+		s.logf("topics: batch receipt: %v", err)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+}
 
+// claimBatchReceipt claims a batch's request id with a pending receipt. It
+// returns the stored answer when the id was used for this same batch (still
+// pending, or settled), and a request-collision refusal when it was used for
+// another request. A pending receipt older than twice the request timeout is
+// a batch that died before it answered: it is claimed again.
+func (t *topicsService) claimBatchReceipt(ctx context.Context, caller, requestID, hash string) (replay []byte, err error) {
+	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
+		r, found, err := lookupTopicReceipt(ctx, tx, caller, requestID)
+		if err != nil {
+			return err
+		}
+		if found && r.pending() && r.CreatedAt < t.store.unix()-int64(2*annotateRequestTimeout/time.Second) {
+			if err := deleteTopicReceipt(ctx, tx, caller, requestID); err != nil {
+				return err
+			}
+			found = false
+		}
+		if found {
+			if r.Hash != hash {
+				return errTopicRequestCollision()
+			}
+			replay = r.Response
+			return nil
+		}
+		return insertTopicReceipt(ctx, tx, caller, requestID, hash, "", []byte(topicReceiptPending), t.store.unix())
+	})
+	if err != nil {
+		return nil, err
+	}
+	return replay, nil
+}
+
+// replayBatch answers a batch from its stored answer. A batch still running
+// is refused; an entry for a meeting retired since says why it is gone, and
+// one for a meeting the caller can no longer read (not in visible) says
+// not-found.
+func replayBatch(stored []byte, visible map[string]catalogHydration) (int, any) {
+	var receipt struct {
+		Pending bool `json:"pending"`
+		Results []struct {
+			topicBatchResult
+			// A meeting retired since is scrubbed to its id and why.
+			Expired bool `json:"expired"`
+			Deleted bool `json:"deleted"`
+		} `json:"results"`
+	}
+	_ = json.Unmarshal(stored, &receipt)
+	if receipt.Pending {
+		return http.StatusConflict, map[string]string{"error": "in-progress"}
+	}
+	results := make([]topicBatchResult, len(receipt.Results))
+	for i, r := range receipt.Results {
+		results[i] = r.topicBatchResult
+		_, readable := visible[r.MeetingID]
+		switch {
+		case r.Expired:
+			results[i] = topicBatchResult{MeetingID: r.MeetingID, Status: "expired"}
+		case r.Deleted:
+			results[i] = topicBatchResult{MeetingID: r.MeetingID, Status: "deleted"}
+		case !readable:
+			// What the caller can no longer read is not reported back.
+			results[i] = topicBatchResult{MeetingID: r.MeetingID, Status: "not-found"}
+		}
+	}
+	return http.StatusOK, map[string]any{"results": results, "replayed": true}
+}
+
+// runBatch decides the batch on each meeting the caller can read, a few at a
+// time, under its own timeout: the caller going away does not stop it half
+// way.
+func (s *annotationService) runBatch(ctx context.Context, caller string, byID map[string]catalogHydration, visible []string, in topicBatchRequest) []topicBatchResult {
 	batchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), annotateRequestTimeout)
 	defer cancel()
 	results := make([]topicBatchResult, len(in.MeetingIDs))
 	sem := make(chan struct{}, topicBatchParallel)
 	var wg sync.WaitGroup
 	for i, id := range in.MeetingIDs {
-		entry, visible := byID[id]
-		if !visible || !isMeetingFile(entry.opusName) {
+		entry, readable := byID[id]
+		if !readable || !isMeetingFile(entry.opusName) {
 			results[i] = topicBatchResult{MeetingID: id, Status: "not-found"}
 			continue
 		}
@@ -1292,25 +1316,27 @@ func (s *annotationService) decideSuggestionBatch(w http.ResponseWriter, r *http
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			results[i] = s.batchResult(batchCtx, caller, entry, scope.visible, in)
+			results[i] = s.batchResult(batchCtx, caller, entry, visible, in)
 		}(i, entry)
 	}
 	wg.Wait()
+	return results
+}
 
+// settleBatchReceipt stores a batch's answer in its receipt, naming the
+// meetings it decided so retiring one scrubs its entry. A batch with a
+// transient failure is not stored: a retry with its id runs the failed
+// meetings again, and replays the decided ones by their derived ids.
+func (t *topicsService) settleBatchReceipt(ctx context.Context, caller, requestID string, results []topicBatchResult, byID map[string]catalogHydration) error {
 	transient := false
 	for _, r := range results {
 		if r.Status == "error" && r.Error != "marks-unresolved" && r.Error != "not-pending" && r.Error != "already-decided" && r.Error != "topic-retired" {
 			transient = true
 		}
 	}
-	// The receipt is settled even if the caller went away meanwhile.
-	base := context.WithoutCancel(ctx)
-	err = t.store.inTx(base, func(tx *sql.Tx) error {
+	return t.store.inTx(ctx, func(tx *sql.Tx) error {
 		if transient {
-			// Not cached: a retry with this id runs the failed meetings
-			// again, and replays the decided ones by their derived ids.
-			_, err := tx.ExecContext(base, `DELETE FROM topic_receipt WHERE caller=? AND request_id=?`, caller, in.RequestID)
-			return err
+			return deleteTopicReceipt(ctx, tx, caller, requestID)
 		}
 		stored := make([]topicBatchResult, len(results))
 		copy(stored, results)
@@ -1321,22 +1347,17 @@ func (s *annotationService) decideSuggestionBatch(w http.ResponseWriter, r *http
 			}
 			// A meeting retired meanwhile was already scrubbed: its entry
 			// is stored expired, with no target left to find.
-			if errors.Is(t.store.notRetired(base, entry.opusName), errMeetingRetired) {
+			if errors.Is(t.store.notRetired(ctx, entry.opusName), errMeetingRetired) {
 				stored[i] = topicBatchResult{MeetingID: r.MeetingID, Status: "expired"}
 				continue
 			}
-			if _, err := tx.ExecContext(base, `INSERT OR IGNORE INTO topic_receipt_target(caller,request_id,opus_name) VALUES(?,?,?)`, caller, in.RequestID, entry.opusName); err != nil {
+			if err := addTopicReceiptTargets(ctx, tx, caller, requestID, entry.opusName); err != nil {
 				return err
 			}
 		}
 		raw, _ := json.Marshal(map[string]any{"results": stored})
-		_, err := tx.ExecContext(base, `UPDATE topic_receipt SET response=? WHERE caller=? AND request_id=?`, raw, caller, in.RequestID)
-		return err
+		return settleTopicReceipt(ctx, tx, caller, requestID, raw)
 	})
-	if err != nil {
-		s.logf("topics: batch receipt: %v", err)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"results": results})
 }
 
 // topicBatchParallel bounds how many meetings of a batch are decided at once.

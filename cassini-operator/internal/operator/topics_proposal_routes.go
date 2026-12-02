@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"sort"
 	"strings"
@@ -363,12 +362,8 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	t := s.rt.topics
 	hash := topicRequestHash("proposal", id, in)
-	if body, status, done, err := proposalReplay(ctx, t.store.db, caller, in.RequestID, hash); err != nil || done {
-		if err != nil {
-			s.tagIndexFailed(w, caller, err)
-		} else {
-			writeJSON(w, status, body)
-		}
+	if err := replayTopicWrite(ctx, t.store.db, caller, in.RequestID, hash, replayStoredAnswer); err != nil {
+		s.writeTopicFailure(w, caller, err)
 		return
 	}
 	// Visible means every member is readable; a proposal the caller cannot
@@ -445,7 +440,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 	}
 	var body map[string]any
 	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
-		if body, err = proposalReplayInTx(ctx, tx, caller, in.RequestID, hash); err != nil || body != nil {
+		if err := replayTopicWrite(ctx, tx, caller, in.RequestID, hash, replayStoredAnswer); err != nil {
 			return err
 		}
 		// Again inside the transaction: a pass since the check may have
@@ -521,17 +516,12 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 			body["topic"] = map[string]string{"tagId": topicID}
 		}
 		raw, _ := json.Marshal(body)
-		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES(?,?,?,?,?)`, caller, in.RequestID, hash, raw, now); err != nil {
+		if err := insertTopicReceipt(ctx, tx, caller, in.RequestID, hash, "", raw, now); err != nil {
 			return err
 		}
 		// The meetings of the proposal as decided, which a pass since the
 		// first read may have changed.
-		for _, name := range memberNames(still[0].Members) {
-			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_receipt_target(caller,request_id,opus_name) VALUES(?,?,?)`, caller, in.RequestID, name); err != nil {
-				return err
-			}
-		}
-		return nil
+		return addTopicReceiptTargets(ctx, tx, caller, in.RequestID, memberNames(still[0].Members)...)
 	})
 	if err != nil {
 		s.writeTopicFailure(w, caller, err)
@@ -547,37 +537,4 @@ func loadProposalsVisible(ctx context.Context, t *topicsService, visible []strin
 		return nil, err
 	}
 	return &found[0], nil
-}
-
-func proposalReplay(ctx context.Context, q topicQuerier, caller, requestID, hash string) (any, int, bool, error) {
-	var stored string
-	var response []byte
-	err := q.QueryRowContext(ctx, `SELECT request_hash,response FROM topic_receipt WHERE caller=? AND request_id=?`, caller, requestID).Scan(&stored, &response)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, 0, false, nil
-	}
-	if err != nil {
-		return nil, 0, false, err
-	}
-	if stored != hash {
-		return map[string]string{"error": "request-collision"}, http.StatusConflict, true, nil
-	}
-	var body map[string]any
-	_ = json.Unmarshal(response, &body)
-	if body == nil {
-		body = map[string]any{}
-	}
-	body["replayed"] = true
-	return body, http.StatusOK, true, nil
-}
-
-func proposalReplayInTx(ctx context.Context, tx *sql.Tx, caller, requestID, hash string) (map[string]any, error) {
-	body, status, done, err := proposalReplay(ctx, tx, caller, requestID, hash)
-	if err != nil || !done {
-		return nil, err
-	}
-	if status != http.StatusOK {
-		return nil, refuseTopic(status, "request-collision")
-	}
-	return body.(map[string]any), nil
 }
