@@ -66,34 +66,44 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 		priority  int
 		attempt   int
 	}
+	type checked struct {
+		name, job, state, key, payload, gen, scorer string
+		attempt                                     int
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0)
  FROM topic_meeting WHERE state IN (?,?,?)`, topicStateDone, topicStateUnavailable, topicStateBlocked)
 	if err != nil {
 		return 0, err
 	}
-	var work []stale
+	var seen []checked
 	for rows.Next() {
-		var name, job, state, key, payload, gen, scorer string
-		var attempt int
-		if err := rows.Scan(&name, &job, &state, &key, &payload, &gen, &scorer, &attempt); err != nil {
+		var c checked
+		if err := rows.Scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		published := publishedAttempt(ctx, jobs, job)
-		switch {
-		case published > attempt:
-			work = append(work, stale{name, job, topicPriorityPublish, published})
-		case state != topicStateDone:
-		case gen != generation:
-			work = append(work, stale{name, job, topicPriorityBackfill, 0})
-		case v.ModelRevision != "" && payload != "" && key != v.embedKey(payload):
-			work = append(work, stale{name, job, topicPriorityBackfill, 0})
-		case scorer != topicsScorerKey():
-			work = append(work, stale{name, job, topicPriorityRescore, 0})
-		}
+		seen = append(seen, c)
 	}
 	if err := rows.Close(); err != nil {
 		return 0, err
+	}
+	// The job database is asked only now: this store has one connection, and
+	// an open scan would keep every other reader and writer waiting for each
+	// of these lookups.
+	var work []stale
+	for _, c := range seen {
+		published := publishedAttempt(ctx, jobs, c.job)
+		switch {
+		case published > c.attempt:
+			work = append(work, stale{c.name, c.job, topicPriorityPublish, published})
+		case c.state != topicStateDone:
+		case c.gen != generation:
+			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
+		case v.ModelRevision != "" && c.payload != "" && c.key != v.embedKey(c.payload):
+			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
+		case c.scorer != topicsScorerKey():
+			work = append(work, stale{c.name, c.job, topicPriorityRescore, 0})
+		}
 	}
 	queued := 0
 	for _, w := range work {
