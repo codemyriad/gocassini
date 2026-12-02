@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { passageDay, coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, roomWarning, sharedTerms, termsNotice, topicRefusal, UNVALIDATED_NOTE, usageLine, whyLine, type Topic, type TopicSuggestion } from "./topics";
+import { get } from "svelte/store";
+import { LL } from "../i18n";
+import en_topics from "../i18n/en/viewer/topics";
+import { passageDay, coverageLine, definitionRoom, meetingNote, newRequestId, previewFailure, queueWhy, roomWarning, sharedTerms, termsNotice, topicRefusal, usageLine, whyLine, type Topic, type TopicSuggestion } from "./topics";
+
+const UNVALIDATED_NOTE = get(LL).viewer.topics.meeting.unvalidated_note();
 
 const topic = (meetings: number, pending: number) => ({ usage: { meetings, pending } }) as Topic;
 
@@ -33,7 +38,7 @@ describe("topic helpers", () => {
     expect(said("", 404)).toContain("no longer in the library");
     expect(said("the tag index is preparing; try again shortly", 503)).toContain("Try again in a moment");
     expect(said("label must be 1-64 characters", 400)).toContain("1 to 64 characters");
-    expect(said("definition must be 1-1000 characters", 400)).toContain("1 to 1000 characters");
+    expect(said("definition must be 1-1000 characters", 400)).toContain("1 to 1,000 characters");
     // None of the named refusals falls back to the line that only says "try again".
     expect(said("current-revision")).toContain("current wording");
     expect(said("not-allowed", 403)).toContain("Only the person who wrote this wording");
@@ -118,6 +123,22 @@ describe("topic helpers", () => {
   it("names the reused words and their room before they are shared", () => {
     expect(termsNotice(["parking", "permits"], "Facilities")).toBe("This wording reuses words from meetings in Facilities: parking, permits. Everyone who can tag will see them. Change the words, or save it as it is.");
     expect(termsNotice([], "")).toBe("This wording reuses words from the meetings. Everyone who can tag will see them. Change the words, or save it as it is.");
+  });
+
+  it("calls one concept by one name across the topic screens", () => {
+    const strings = (node: unknown): string[] => (typeof node === "string" ? [node] : Object.values(node as object).flatMap(strings));
+    const all = strings(en_topics);
+    // Rejecting is always "Not this meeting", the worker's pass "checked" (the
+    // preview "compared"), a recurring subject a "proposed topic", a Talk
+    // room a "room", and a topic is not called a tag.
+    for (const wrong of [/\bNot th(is|ese)\b(?! meetings?\b)/i, /\bindexed\b/i, /\btheme/i, /\bdraft/i, /\bNew topics\b/, /conversation/i, /under this tag/i, /\bDescribe one\b(?! subject)/]) {
+      expect(all.filter((text) => wrong.test(text)), String(wrong)).toEqual([]);
+    }
+    expect(en_topics.panel.new_topic).toBe("New topic");
+    expect(en_topics.editor.create).toBe("Create topic");
+    expect(en_topics.editor.restore).toBe("Restore");
+    expect(en_topics.tag_manager.tab_proposed).toBe("Proposed topics");
+    expect(en_topics.panel.built_in).toBe("Built-in");
   });
 
   it("treats Indic vowel signs as part of a word", () => {

@@ -8949,6 +8949,1494 @@ export type NamespaceViewerTranslation = {
 			downloaded: RequiredParams<'file'>
 		}
 	}
+	topics: {
+		shared: {
+			/**
+			 * P​r​e​v​i​e​w
+			 */
+			preview_badge: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​a​r​e​ ​a​ ​p​r​e​v​i​e​w​.​ ​T​h​e​y​ ​c​a​n​ ​b​e​ ​w​r​o​n​g​ ​o​r​ ​m​i​s​s​ ​t​o​p​i​c​s​,​ ​a​n​d​ ​h​a​v​e​ ​b​e​e​n​ ​t​e​s​t​e​d​ ​o​n​ ​E​n​g​l​i​s​h​ ​m​e​e​t​i​n​g​s​ ​o​n​l​y​.
+			 */
+			preview_note: string
+			/**
+			 * P​e​o​p​l​e​ ​w​h​o​ ​c​a​n​ ​t​a​g​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​s​e​e​ ​t​h​i​s​ ​t​o​p​i​c​’​s​ ​n​a​m​e​ ​a​n​d​ ​d​e​f​i​n​i​t​i​o​n​.
+			 */
+			topic_notice: string
+			/**
+			 * T​o​o​ ​l​o​n​g​ ​f​o​r​ ​C​a​s​s​i​n​i​:​ ​t​h​i​s​ ​d​e​f​i​n​i​t​i​o​n​ ​i​s​ ​l​o​n​g​e​r​ ​t​h​a​n​ ​t​h​e​ ​t​o​p​i​c​ ​m​o​d​e​l​ ​c​a​n​ ​r​e​a​d​,​ ​s​o​ ​t​h​e​ ​t​o​p​i​c​ ​i​s​ ​n​o​t​ ​s​u​g​g​e​s​t​e​d​.​ ​S​h​o​r​t​e​n​ ​i​t​.
+			 */
+			too_long_note: string
+			/**
+			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​C​a​s​s​i​n​i​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​n​e​a​r​ ​t​h​e​ ​s​t​a​r​t​ ​o​f​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
+			 */
+			starter_note_opening: string
+			/**
+			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​C​a​s​s​i​n​i​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​n​e​a​r​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
+			 */
+			starter_note_closing: string
+			/**
+			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​C​a​s​s​i​n​i​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​a​n​y​w​h​e​r​e​ ​i​n​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
+			 */
+			starter_note_anywhere: string
+			/**
+			 * W​i​t​h​ ​y​o​u​r​ ​o​w​n​ ​d​e​f​i​n​i​t​i​o​n​ ​t​h​i​s​ ​b​e​c​o​m​e​s​ ​a​n​ ​o​r​d​i​n​a​r​y​ ​t​o​p​i​c​:​ ​C​a​s​s​i​n​i​ ​s​t​o​p​s​ ​l​o​o​k​i​n​g​ ​f​o​r​ ​t​h​o​s​e​ ​p​h​r​a​s​e​s​ ​a​n​d​ ​s​u​g​g​e​s​t​s​ ​i​t​ ​o​n​l​y​ ​f​o​r​ ​l​o​n​g​e​r​ ​d​i​s​c​u​s​s​i​o​n​s​ ​t​h​a​t​ ​m​a​t​c​h​ ​y​o​u​r​ ​t​e​x​t​.​ ​I​t​s​ ​h​i​s​t​o​r​y​ ​c​a​n​ ​b​r​i​n​g​ ​t​h​e​ ​b​u​i​l​t​-​i​n​ ​w​o​r​d​i​n​g​ ​b​a​c​k​.
+			 */
+			starter_edit_warning: string
+			/**
+			 * T​h​e​s​e​ ​p​a​s​s​a​g​e​s​ ​a​r​e​ ​c​l​o​s​e​ ​t​o​ ​t​h​e​ ​d​e​f​i​n​i​t​i​o​n​,​ ​b​u​t​ ​c​o​n​t​a​i​n​ ​n​o​n​e​ ​o​f​ ​t​h​e​ ​p​h​r​a​s​e​s​ ​t​h​i​s​ ​b​u​i​l​t​-​i​n​ ​t​o​p​i​c​ ​l​o​o​k​s​ ​f​o​r​,​ ​o​r​ ​a​r​e​ ​i​n​ ​a​n​o​t​h​e​r​ ​p​a​r​t​ ​o​f​ ​t​h​e​ ​m​e​e​t​i​n​g​.​ ​C​h​a​n​g​i​n​g​ ​t​h​e​ ​d​e​f​i​n​i​t​i​o​n​ ​w​i​l​l​ ​n​o​t​ ​a​d​d​ ​t​h​e​m​.
+			 */
+			starter_missed_note: string
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​c​h​a​r​a​c​t​e​r​|​c​h​a​r​a​c​t​e​r​s​}​}​ ​l​e​f​t
+			 * @param {number} count
+			 */
+			definition_left: RequiredParams<'count|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​c​h​a​r​a​c​t​e​r​|​c​h​a​r​a​c​t​e​r​s​}​}​ ​o​v​e​r​ ​t​h​e​ ​l​i​m​i​t
+			 * @param {number} count
+			 */
+			definition_over: RequiredParams<'count|num'>
+			/**
+			 * T​h​a​t​ ​d​i​d​ ​n​o​t​ ​w​o​r​k​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			did_not_work: string
+			/**
+			 * S​o​m​e​o​n​e​ ​e​l​s​e​ ​c​h​a​n​g​e​d​ ​t​h​i​s​ ​t​o​p​i​c​ ​w​h​i​l​e​ ​y​o​u​ ​w​e​r​e​ ​e​d​i​t​i​n​g​.​ ​W​h​a​t​ ​y​o​u​ ​t​y​p​e​d​ ​i​s​ ​k​e​p​t​.​ ​C​h​e​c​k​ ​i​t​,​ ​t​h​e​n​ ​s​a​v​e​ ​a​g​a​i​n​.
+			 */
+			edit_conflict: string
+			/**
+			 * C​u​r​r​e​n​t​ ​d​e​f​i​n​i​t​i​o​n​:​ ​{​d​e​f​i​n​i​t​i​o​n​}
+			 * @param {unknown} definition
+			 */
+			current_definition: RequiredParams<'definition'>
+			/**
+			 * “​{​t​e​x​t​}​”
+			 * @param {unknown} text
+			 */
+			quoted: RequiredParams<'text'>
+			/**
+			 *  ​·​ 
+			 */
+			separator: string
+			/**
+			 * ,​ 
+			 */
+			list_separator: string
+			/**
+			 * (​o​p​e​n​s​ ​i​n​ ​a​ ​n​e​w​ ​t​a​b​)
+			 */
+			new_tab: string
+		}
+		refusal: {
+			/**
+			 * “​{​n​a​m​e​}​”​ ​i​s​ ​a​l​r​e​a​d​y​ ​a​ ​t​o​p​i​c​.​ ​C​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​n​a​m​e​.
+			 * @param {unknown} name
+			 */
+			label_taken_named: RequiredParams<'name'>
+			/**
+			 * A​n​o​t​h​e​r​ ​t​o​p​i​c​ ​a​l​r​e​a​d​y​ ​h​a​s​ ​t​h​a​t​ ​n​a​m​e​.​ ​C​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​n​a​m​e​.
+			 */
+			label_taken: string
+			/**
+			 * “​{​n​a​m​e​}​”​ ​w​a​s​ ​a​ ​t​o​p​i​c​ ​t​h​a​t​ ​h​a​s​ ​b​e​e​n​ ​r​e​t​i​r​e​d​.
+			 * @param {unknown} name
+			 */
+			topic_retired_named: RequiredParams<'name'>
+			/**
+			 * T​h​a​t​ ​t​o​p​i​c​ ​h​a​s​ ​b​e​e​n​ ​r​e​t​i​r​e​d​.
+			 */
+			topic_retired: string
+			/**
+			 * A​n​o​t​h​e​r​ ​t​a​g​ ​o​n​ ​y​o​u​r​ ​m​e​e​t​i​n​g​s​ ​i​s​ ​a​l​r​e​a​d​y​ ​c​a​l​l​e​d​ ​“​{​n​a​m​e​}​”​.​ ​C​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​n​a​m​e​,​ ​o​r​ ​m​e​r​g​e​ ​t​h​e​ ​t​w​o​ ​i​n​ ​t​h​e​ ​T​a​g​s​ ​t​a​b​.
+			 * @param {unknown} name
+			 */
+			label_exists_named: RequiredParams<'name'>
+			/**
+			 * A​n​o​t​h​e​r​ ​t​a​g​ ​o​n​ ​y​o​u​r​ ​m​e​e​t​i​n​g​s​ ​i​s​ ​a​l​r​e​a​d​y​ ​c​a​l​l​e​d​ ​t​h​a​t​ ​n​a​m​e​.​ ​C​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​n​a​m​e​,​ ​o​r​ ​m​e​r​g​e​ ​t​h​e​ ​t​w​o​ ​i​n​ ​t​h​e​ ​T​a​g​s​ ​t​a​b​.
+			 */
+			label_exists: string
+			/**
+			 * A​n​o​t​h​e​r​ ​t​a​g​ ​c​h​a​n​g​e​ ​o​f​ ​y​o​u​r​s​ ​i​s​ ​s​t​i​l​l​ ​r​u​n​n​i​n​g​.​ ​W​a​i​t​ ​f​o​r​ ​i​t​ ​t​o​ ​f​i​n​i​s​h​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			busy: string
+			/**
+			 * S​o​m​e​o​n​e​ ​e​l​s​e​ ​c​h​a​n​g​e​d​ ​t​h​i​s​ ​t​o​p​i​c​ ​m​e​a​n​w​h​i​l​e​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			revision_conflict: string
+			/**
+			 * Y​o​u​ ​h​a​v​e​ ​c​h​a​n​g​e​d​ ​m​a​n​y​ ​d​e​f​i​n​i​t​i​o​n​s​ ​i​n​ ​t​h​e​ ​l​a​s​t​ ​h​o​u​r​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​.
+			 */
+			rate_limited: string
+			/**
+			 * T​h​e​ ​l​i​b​r​a​r​y​ ​a​l​r​e​a​d​y​ ​h​a​s​ ​t​h​e​ ​m​o​s​t​ ​t​o​p​i​c​s​ ​i​t​ ​c​a​n​ ​h​o​l​d​.​ ​R​e​t​i​r​e​ ​o​n​e​ ​f​i​r​s​t​.
+			 */
+			library_full: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​w​e​r​e​ ​s​w​i​t​c​h​e​d​ ​o​f​f​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​,​ ​s​o​ ​n​o​t​h​i​n​g​ ​w​a​s​ ​s​a​v​e​d​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​s​w​i​t​c​h​ ​t​h​e​m​ ​o​n​ ​a​g​a​i​n​.
+			 */
+			disabled: string
+			/**
+			 * T​h​i​s​ ​t​o​p​i​c​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​i​n​ ​t​h​e​ ​l​i​b​r​a​r​y​.​ ​C​l​o​s​e​ ​t​h​i​s​ ​a​n​d​ ​c​h​e​c​k​ ​t​h​e​ ​l​i​s​t​.
+			 */
+			not_found: string
+			/**
+			 * T​h​a​t​ ​c​h​a​n​g​e​ ​d​i​d​ ​n​o​t​ ​g​o​ ​t​h​r​o​u​g​h​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			request_collision: string
+			/**
+			 * T​h​i​s​ ​i​s​ ​t​h​e​ ​t​o​p​i​c​'​s​ ​c​u​r​r​e​n​t​ ​w​o​r​d​i​n​g​,​ ​s​o​ ​i​t​ ​c​a​n​n​o​t​ ​b​e​ ​r​e​m​o​v​e​d​ ​f​r​o​m​ ​t​h​e​ ​h​i​s​t​o​r​y​.​ ​E​d​i​t​ ​t​h​e​ ​t​o​p​i​c​ ​t​o​ ​c​h​a​n​g​e​ ​i​t​.
+			 */
+			current_revision: string
+			/**
+			 * O​n​l​y​ ​t​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​w​r​o​t​e​ ​t​h​i​s​ ​w​o​r​d​i​n​g​,​ ​o​r​ ​a​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​,​ ​c​a​n​ ​r​e​m​o​v​e​ ​i​t​ ​f​r​o​m​ ​t​h​e​ ​h​i​s​t​o​r​y​.
+			 */
+			not_allowed: string
+			/**
+			 * T​h​e​ ​n​a​m​e​ ​m​u​s​t​ ​b​e​ ​1​ ​t​o​ ​6​4​ ​c​h​a​r​a​c​t​e​r​s​,​ ​o​n​ ​o​n​e​ ​l​i​n​e​.
+			 */
+			label_invalid: string
+			/**
+			 * T​h​e​ ​d​e​f​i​n​i​t​i​o​n​ ​m​u​s​t​ ​b​e​ ​1​ ​t​o​ ​{​l​i​m​i​t​|​n​u​m​}​ ​c​h​a​r​a​c​t​e​r​s​.
+			 * @param {number} limit
+			 */
+			definition_invalid: RequiredParams<'limit|num'>
+			/**
+			 * C​a​s​s​i​n​i​ ​i​s​ ​s​t​i​l​l​ ​p​r​e​p​a​r​i​n​g​ ​i​t​s​ ​t​a​g​ ​i​n​d​e​x​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
+			 */
+			index_preparing: string
+		}
+		preview_failure: {
+			/**
+			 * Y​o​u​ ​h​a​v​e​ ​p​r​e​v​i​e​w​e​d​ ​m​a​n​y​ ​n​e​w​ ​d​e​f​i​n​i​t​i​o​n​s​ ​i​n​ ​a​ ​s​h​o​r​t​ ​t​i​m​e​.​ ​T​h​e​ ​p​r​e​v​i​e​w​ ​s​t​a​r​t​s​ ​b​y​ ​i​t​s​e​l​f​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
+			 */
+			rate_limited: string
+			/**
+			 * Y​o​u​ ​h​a​v​e​ ​p​r​e​v​i​e​w​e​d​ ​m​a​n​y​ ​n​e​w​ ​d​e​f​i​n​i​t​i​o​n​s​ ​i​n​ ​a​ ​s​h​o​r​t​ ​t​i​m​e​.​ ​T​h​e​ ​p​r​e​v​i​e​w​ ​s​t​a​r​t​s​ ​b​y​ ​i​t​s​e​l​f​ ​i​n​ ​a​b​o​u​t​ ​{​s​e​c​o​n​d​s​|​n​u​m​}​ ​{​{​s​e​c​o​n​d​|​s​e​c​o​n​d​s​}​}​.
+			 * @param {number} seconds
+			 */
+			rate_limited_seconds: RequiredParams<'seconds|num'>
+			/**
+			 * Y​o​u​ ​h​a​v​e​ ​p​r​e​v​i​e​w​e​d​ ​m​a​n​y​ ​n​e​w​ ​d​e​f​i​n​i​t​i​o​n​s​ ​i​n​ ​a​ ​s​h​o​r​t​ ​t​i​m​e​.​ ​T​h​e​ ​p​r​e​v​i​e​w​ ​s​t​a​r​t​s​ ​b​y​ ​i​t​s​e​l​f​ ​i​n​ ​a​b​o​u​t​ ​{​m​i​n​u​t​e​s​|​n​u​m​}​ ​{​{​m​i​n​u​t​e​|​m​i​n​u​t​e​s​}​}​.
+			 * @param {number} minutes
+			 */
+			rate_limited_minutes: RequiredParams<'minutes|num'>
+			/**
+			 * T​h​e​ ​p​a​s​s​a​g​e​ ​p​r​e​v​i​e​w​ ​i​s​ ​n​o​t​ ​a​v​a​i​l​a​b​l​e​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​ ​r​i​g​h​t​ ​n​o​w​.
+			 */
+			unavailable: string
+			/**
+			 * T​h​i​s​ ​d​e​f​i​n​i​t​i​o​n​ ​i​s​ ​l​o​n​g​e​r​ ​t​h​a​n​ ​t​h​e​ ​t​o​p​i​c​ ​m​o​d​e​l​ ​c​a​n​ ​r​e​a​d​.​ ​S​h​o​r​t​e​n​ ​i​t​ ​t​o​ ​p​r​e​v​i​e​w​ ​m​a​t​c​h​e​s​.
+			 */
+			too_long: string
+			/**
+			 * T​h​e​ ​p​r​e​v​i​e​w​ ​o​f​ ​a​ ​n​e​w​ ​d​e​f​i​n​i​t​i​o​n​ ​w​a​i​t​s​ ​w​h​i​l​e​ ​a​ ​m​e​e​t​i​n​g​ ​i​s​ ​b​e​i​n​g​ ​r​e​c​o​r​d​e​d​ ​o​r​ ​t​r​a​n​s​c​r​i​b​e​d​.​ ​I​t​ ​s​t​a​r​t​s​ ​b​y​ ​i​t​s​e​l​f​ ​w​h​e​n​ ​t​h​a​t​ ​h​a​s​ ​f​i​n​i​s​h​e​d​.
+			 */
+			waiting: string
+			/**
+			 * C​a​s​s​i​n​i​ ​i​s​ ​s​t​i​l​l​ ​p​r​e​p​a​r​i​n​g​ ​t​h​e​ ​t​o​p​i​c​s​.​ ​T​h​e​ ​p​r​e​v​i​e​w​ ​s​t​a​r​t​s​ ​b​y​ ​i​t​s​e​l​f​ ​w​h​e​n​ ​t​h​e​y​ ​a​r​e​ ​r​e​a​d​y​.
+			 */
+			preparing: string
+			/**
+			 * O​t​h​e​r​ ​p​r​e​v​i​e​w​s​ ​a​r​e​ ​r​u​n​n​i​n​g​.​ ​T​h​i​s​ ​o​n​e​ ​s​t​a​r​t​s​ ​b​y​ ​i​t​s​e​l​f​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
+			 */
+			busy: string
+			/**
+			 * T​h​e​ ​p​r​e​v​i​e​w​ ​n​e​e​d​s​ ​t​h​e​ ​t​o​p​i​c​ ​m​o​d​e​l​,​ ​w​h​i​c​h​ ​i​s​ ​n​o​t​ ​r​e​a​d​y​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​c​h​e​c​k​ ​i​t​ ​i​n​ ​t​h​e​ ​C​a​s​s​i​n​i​ ​s​e​t​t​i​n​g​s​.
+			 */
+			model: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​w​e​r​e​ ​s​w​i​t​c​h​e​d​ ​o​f​f​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​.
+			 */
+			disabled: string
+			/**
+			 * S​h​o​r​t​e​n​ ​t​h​e​ ​d​e​f​i​n​i​t​i​o​n​ ​t​o​ ​p​r​e​v​i​e​w​ ​m​a​t​c​h​e​s​.
+			 */
+			shorten: string
+			/**
+			 * T​h​i​s​ ​t​o​p​i​c​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​i​n​ ​t​h​e​ ​l​i​b​r​a​r​y​.
+			 */
+			gone: string
+			/**
+			 * T​h​e​ ​p​a​s​s​a​g​e​ ​p​r​e​v​i​e​w​ ​f​a​i​l​e​d​.
+			 */
+			failed: string
+		}
+		/**
+		 * O​n​ ​{​m​e​e​t​i​n​g​s​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}
+		 * @param {number} meetings
+		 */
+		usage: RequiredParams<'meetings|num'>
+		/**
+		 * O​n​ ​{​m​e​e​t​i​n​g​s​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​·​ ​{​p​e​n​d​i​n​g​|​n​u​m​}​ ​t​o​ ​r​e​v​i​e​w
+		 * @param {number} meetings
+		 * @param {number} pending
+		 */
+		usage_pending: RequiredParams<'meetings|num' | 'pending|num'>
+		room_warning: {
+			/**
+			 * T​h​i​s​ ​k​e​e​p​s​ ​a​n​ ​e​x​i​s​t​i​n​g​ ​t​a​g​.​ ​D​e​s​c​r​i​b​i​n​g​ ​i​t​ ​s​h​o​w​s​ ​i​t​s​ ​n​a​m​e​ ​t​o​ ​e​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​t​a​g​.
+			 */
+			general: string
+			/**
+			 * T​h​i​s​ ​t​a​g​ ​i​s​ ​o​n​l​y​ ​o​n​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​{​r​o​o​m​s​}​ ​t​h​a​t​ ​y​o​u​ ​c​a​n​ ​r​e​a​d​.​ ​D​e​s​c​r​i​b​i​n​g​ ​i​t​ ​s​h​o​w​s​ ​i​t​s​ ​n​a​m​e​ ​t​o​ ​e​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​t​a​g​.
+			 * @param {unknown} rooms
+			 */
+			only: RequiredParams<'rooms'>
+			/**
+			 * T​h​i​s​ ​t​a​g​ ​i​s​ ​o​n​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​{​r​o​o​m​s​}​.​ ​D​e​s​c​r​i​b​i​n​g​ ​i​t​ ​s​h​o​w​s​ ​i​t​s​ ​n​a​m​e​ ​t​o​ ​e​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​t​a​g​.
+			 * @param {unknown} rooms
+			 */
+			several: RequiredParams<'rooms'>
+			/**
+			 * o​n​e​ ​r​o​o​m
+			 */
+			one_room: string
+		}
+		meeting: {
+			/**
+			 * S​u​g​g​e​s​t​e​d​ ​f​r​o​m​ ​t​h​e​ ​t​r​a​n​s​c​r​i​p​t​.​ ​N​o​t​ ​s​a​v​e​d​ ​t​o​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​u​n​t​i​l​ ​s​o​m​e​o​n​e​ ​c​o​n​f​i​r​m​s​ ​i​t​.
+			 */
+			suggestion_note: string
+			/**
+			 * S​u​g​g​e​s​t​i​o​n​s​ ​h​a​v​e​ ​n​o​t​ ​b​e​e​n​ ​v​a​l​i​d​a​t​e​d​ ​f​o​r​ ​t​h​i​s​ ​m​e​e​t​i​n​g​'​s​ ​l​a​n​g​u​a​g​e​.
+			 */
+			unvalidated_note: string
+			/**
+			 * T​h​i​s​ ​m​e​e​t​i​n​g​'​s​ ​a​u​d​i​o​ ​c​h​a​n​g​e​d​ ​s​i​n​c​e​ ​i​t​s​ ​t​a​g​s​ ​w​e​r​e​ ​m​a​d​e​.​ ​I​t​s​ ​o​l​d​ ​t​a​g​s​ ​n​e​e​d​ ​a​t​t​e​n​t​i​o​n​ ​f​i​r​s​t​,​ ​i​n​ ​t​h​e​ ​t​r​a​n​s​c​r​i​p​t​,​ ​b​e​f​o​r​e​ ​a​ ​t​o​p​i​c​ ​c​a​n​ ​b​e​ ​c​o​n​f​i​r​m​e​d​.
+			 */
+			unresolved_note: string
+			/**
+			 * {​{​O​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​|​?​?​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​s​}​}
+			 */
+			why_starter: string
+			/**
+			 * O​n​e​ ​s​h​o​r​t​,​ ​f​o​c​u​s​e​d​ ​d​i​s​c​u​s​s​i​o​n
+			 */
+			why_short_strong: string
+			/**
+			 * D​i​s​c​u​s​s​e​d​ ​f​o​r​ ​a​b​o​u​t​ ​{​{​a​ ​m​i​n​u​t​e​|​?​?​ ​m​i​n​u​t​e​s​}​}
+			 */
+			why_discussed: string
+			/**
+			 * D​i​s​c​u​s​s​e​d​ ​f​o​r​ ​a​b​o​u​t​ ​{​{​a​ ​m​i​n​u​t​e​|​?​?​ ​m​i​n​u​t​e​s​}​}​ ​a​c​r​o​s​s​ ​{​p​a​s​s​a​g​e​s​|​n​u​m​}​ ​p​a​s​s​a​g​e​s
+			 * @param {number} passages
+			 */
+			why_discussed_across: RequiredParams<'passages|num'>
+			/**
+			 * D​i​s​c​u​s​s​e​d​ ​f​o​r​ ​a​b​o​u​t​ ​{​{​a​ ​m​i​n​u​t​e​|​?​?​ ​m​i​n​u​t​e​s​}​}​,​ ​a​n​d​ ​m​e​n​t​i​o​n​e​d​ ​b​r​i​e​f​l​y​ ​i​n​ ​{​b​r​i​e​f​|​n​u​m​}​ ​m​o​r​e​ ​{​{​p​a​s​s​a​g​e​|​p​a​s​s​a​g​e​s​}​}
+			 * @param {number} brief
+			 */
+			why_discussed_brief: RequiredParams<'brief|num'>
+			/**
+			 * D​i​s​c​u​s​s​e​d​ ​f​o​r​ ​a​b​o​u​t​ ​{​{​a​ ​m​i​n​u​t​e​|​?​?​ ​m​i​n​u​t​e​s​}​}​ ​a​c​r​o​s​s​ ​{​p​a​s​s​a​g​e​s​|​n​u​m​}​ ​p​a​s​s​a​g​e​s​,​ ​a​n​d​ ​m​e​n​t​i​o​n​e​d​ ​b​r​i​e​f​l​y​ ​i​n​ ​{​b​r​i​e​f​|​n​u​m​}​ ​m​o​r​e​ ​{​{​p​a​s​s​a​g​e​|​p​a​s​s​a​g​e​s​}​}
+			 * @param {number} brief
+			 * @param {number} passages
+			 */
+			why_discussed_across_brief: RequiredParams<'brief|num' | 'passages|num'>
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​:​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​i​s​ ​w​a​i​t​i​n​g​ ​t​o​ ​b​e​ ​c​h​e​c​k​e​d​.
+			 */
+			note_waiting: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​:​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​h​a​s​ ​n​o​t​ ​b​e​e​n​ ​c​h​e​c​k​e​d​ ​y​e​t​.
+			 */
+			note_not_checked: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​:​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​h​e​c​k​e​d​ ​(​{​r​e​a​s​o​n​}​)​.
+			 * @param {unknown} reason
+			 */
+			note_unavailable: RequiredParams<'reason'>
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​:​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​h​e​c​k​e​d​ ​(​c​h​e​c​k​i​n​g​ ​i​t​ ​f​a​i​l​e​d​)​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​r​e​t​r​y​ ​i​t​.
+			 */
+			note_blocked: string
+		}
+		reason: {
+			/**
+			 * n​o​ ​t​r​a​n​s​c​r​i​p​t
+			 */
+			no_transcript: string
+			/**
+			 * t​h​e​ ​t​r​a​n​s​c​r​i​p​t​ ​i​s​ ​e​m​p​t​y
+			 */
+			transcript_has_no_words: string
+			/**
+			 * t​h​e​ ​t​r​a​n​s​c​r​i​p​t​ ​i​s​ ​d​a​m​a​g​e​d
+			 */
+			transcript_integrity: string
+			/**
+			 * i​t​ ​w​a​s​ ​p​u​b​l​i​s​h​e​d​ ​i​n​ ​a​n​ ​o​l​d​e​r​ ​f​i​l​e​ ​f​o​r​m​a​t
+			 */
+			unsupported_format: string
+			/**
+			 * t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​m​i​s​s​i​n​g
+			 */
+			recording_missing: string
+			/**
+			 * t​r​a​n​s​c​r​i​p​t​i​o​n​ ​w​a​s​ ​o​f​f
+			 */
+			transcription_disabled: string
+			/**
+			 * i​t​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​a​d
+			 */
+			unknown: string
+			/**
+			 * c​h​e​c​k​i​n​g​ ​f​a​i​l​e​d
+			 */
+			blocked: string
+		}
+		coverage: {
+			/**
+			 * {​p​a​r​t​s​}​.
+			 * @param {unknown} parts
+			 */
+			line: RequiredParams<'parts'>
+			/**
+			 * C​h​e​c​k​e​d​ ​{​c​h​e​c​k​e​d​|​n​u​m​}​ ​o​f​ ​t​h​e​ ​{​v​i​s​i​b​l​e​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​y​o​u​ ​c​a​n​ ​s​e​e
+			 * @param {number} checked
+			 * @param {number} visible
+			 */
+			checked: RequiredParams<'checked|num' | 'visible|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​w​a​i​t​i​n​g
+			 * @param {number} count
+			 */
+			waiting: RequiredParams<'count|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​h​e​c​k​e​d​ ​(​{​r​e​a​s​o​n​s​}​)
+			 * @param {number} count
+			 * @param {unknown} reasons
+			 */
+			unavailable: RequiredParams<'count|num' | 'reasons'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​n​o​t​ ​c​h​e​c​k​e​d​ ​y​e​t
+			 * @param {number} count
+			 */
+			not_checked: RequiredParams<'count|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​i​n​ ​{​{​a​ ​l​a​n​g​u​a​g​e​|​l​a​n​g​u​a​g​e​s​}​}​ ​n​o​t​ ​y​e​t​ ​v​a​l​i​d​a​t​e​d
+			 * @param {number} count
+			 */
+			unvalidated: RequiredParams<'count|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​i​n​ ​a​n​ ​u​n​k​n​o​w​n​ ​l​a​n​g​u​a​g​e
+			 * @param {number} count
+			 */
+			unknown_language: RequiredParams<'count|num'>
+			/**
+			 * A​ ​m​i​s​s​i​n​g​ ​s​u​g​g​e​s​t​i​o​n​ ​d​o​e​s​ ​n​o​t​ ​m​e​a​n​ ​t​h​e​ ​t​o​p​i​c​ ​w​a​s​ ​a​b​s​e​n​t​:​ ​s​h​o​r​t​ ​m​e​n​t​i​o​n​s​ ​a​r​e​ ​m​i​s​s​e​d​,​ ​a​n​d​ ​s​p​e​e​c​h​-​r​e​c​o​g​n​i​t​i​o​n​ ​e​r​r​o​r​s​ ​c​a​r​r​y​ ​t​h​r​o​u​g​h​.
+			 */
+			limits: string
+		}
+		queue_why: {
+			/**
+			 * o​n​e​ ​s​h​o​r​t​,​ ​f​o​c​u​s​e​d​ ​d​i​s​c​u​s​s​i​o​n
+			 */
+			short_strong: string
+			/**
+			 * {​{​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​|​?​?​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​s​}​}
+			 */
+			starter: string
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​w​o​r​d​|​w​o​r​d​s​}​}​ ​a​b​o​u​t​ ​t​h​i​s​ ​t​o​p​i​c
+			 * @param {number} count
+			 */
+			words: RequiredParams<'count|num'>
+		}
+		/**
+		 * {​c​o​u​n​t​|​n​u​m​}​ ​s​u​g​g​e​s​t​e​d
+		 * @param {number} count
+		 */
+		suggested_badge: RequiredParams<'count|num'>
+		terms_notice: {
+			/**
+			 * T​h​i​s​ ​w​o​r​d​i​n​g​ ​r​e​u​s​e​s​ ​w​o​r​d​s​ ​f​r​o​m​ ​m​e​e​t​i​n​g​s​ ​i​n​ ​{​r​o​o​m​}​:​ ​{​t​e​r​m​s​}​.​ ​E​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​t​a​g​ ​w​i​l​l​ ​s​e​e​ ​t​h​e​m​.​ ​C​h​a​n​g​e​ ​t​h​e​ ​w​o​r​d​s​,​ ​o​r​ ​s​a​v​e​ ​i​t​ ​a​s​ ​i​t​ ​i​s​.
+			 * @param {unknown} room
+			 * @param {unknown} terms
+			 */
+			room_terms: RequiredParams<'room' | 'terms'>
+			/**
+			 * T​h​i​s​ ​w​o​r​d​i​n​g​ ​r​e​u​s​e​s​ ​w​o​r​d​s​ ​f​r​o​m​ ​m​e​e​t​i​n​g​s​ ​i​n​ ​{​r​o​o​m​}​.​ ​E​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​t​a​g​ ​w​i​l​l​ ​s​e​e​ ​t​h​e​m​.​ ​C​h​a​n​g​e​ ​t​h​e​ ​w​o​r​d​s​,​ ​o​r​ ​s​a​v​e​ ​i​t​ ​a​s​ ​i​t​ ​i​s​.
+			 * @param {unknown} room
+			 */
+			room: RequiredParams<'room'>
+			/**
+			 * T​h​i​s​ ​w​o​r​d​i​n​g​ ​r​e​u​s​e​s​ ​w​o​r​d​s​ ​f​r​o​m​ ​t​h​e​ ​m​e​e​t​i​n​g​s​:​ ​{​t​e​r​m​s​}​.​ ​E​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​t​a​g​ ​w​i​l​l​ ​s​e​e​ ​t​h​e​m​.​ ​C​h​a​n​g​e​ ​t​h​e​ ​w​o​r​d​s​,​ ​o​r​ ​s​a​v​e​ ​i​t​ ​a​s​ ​i​t​ ​i​s​.
+			 * @param {unknown} terms
+			 */
+			terms: RequiredParams<'terms'>
+			/**
+			 * T​h​i​s​ ​w​o​r​d​i​n​g​ ​r​e​u​s​e​s​ ​w​o​r​d​s​ ​f​r​o​m​ ​t​h​e​ ​m​e​e​t​i​n​g​s​.​ ​E​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​t​a​g​ ​w​i​l​l​ ​s​e​e​ ​t​h​e​m​.​ ​C​h​a​n​g​e​ ​t​h​e​ ​w​o​r​d​s​,​ ​o​r​ ​s​a​v​e​ ​i​t​ ​a​s​ ​i​t​ ​i​s​.
+			 */
+			plain: string
+		}
+		popover: {
+			/**
+			 * S​u​g​g​e​s​t​e​d​ ​t​o​p​i​c​:​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			label: RequiredParams<'label'>
+			/**
+			 * S​h​o​w​ ​l​e​s​s
+			 */
+			show_less: string
+			/**
+			 * S​h​o​w​ ​t​h​e​ ​w​h​o​l​e​ ​d​e​f​i​n​i​t​i​o​n
+			 */
+			show_whole: string
+			/**
+			 * C​h​o​o​s​e​ ​p​a​s​s​a​g​e​s​ ​t​o​ ​t​a​g
+			 */
+			choose_passages: string
+			/**
+			 * I​n​c​l​u​d​e​ ​p​a​s​s​a​g​e​ ​{​n​u​m​b​e​r​}​ ​a​t​ ​{​t​i​m​e​}
+			 * @param {unknown} number
+			 * @param {unknown} time
+			 */
+			include_passage: RequiredParams<'number' | 'time'>
+			/**
+			 * S​h​o​w​ ​t​r​a​n​s​c​r​i​p​t​ ​a​t​ ​{​t​i​m​e​}
+			 * @param {unknown} time
+			 */
+			show_transcript_at: RequiredParams<'time'>
+			/**
+			 * B​r​i​e​f​ ​m​e​n​t​i​o​n
+			 */
+			brief_mention: string
+			/**
+			 * N​o​t​ ​t​h​i​s​ ​m​e​e​t​i​n​g
+			 */
+			not_this_meeting: string
+			/**
+			 * C​o​n​f​i​r​m
+			 */
+			confirm: string
+			/**
+			 * C​h​o​o​s​e​ ​u​p​ ​t​o​ ​{​m​a​x​|​n​u​m​}​ ​p​a​s​s​a​g​e​s​.
+			 * @param {number} max
+			 */
+			choose_up_to: RequiredParams<'max|num'>
+			/**
+			 * T​a​g​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​p​a​s​s​a​g​e​|​p​a​s​s​a​g​e​s​}​}
+			 * @param {number} count
+			 */
+			tag_passages: RequiredParams<'count|num'>
+		}
+		suggested: {
+			/**
+			 * S​u​g​g​e​s​t​e​d​ ​t​o​p​i​c​s
+			 */
+			group_label: string
+			/**
+			 * S​u​g​g​e​s​t​e​d
+			 */
+			heading: string
+			/**
+			 * S​u​g​g​e​s​t​e​d​ ​t​o​p​i​c​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			chip_label: RequiredParams<'label'>
+			/**
+			 * S​h​o​w​ ​f​e​w​e​r
+			 */
+			show_fewer: string
+			/**
+			 * S​h​o​w​ ​{​c​o​u​n​t​|​n​u​m​}​ ​m​o​r​e​ ​{​{​s​u​g​g​e​s​t​i​o​n​|​s​u​g​g​e​s​t​i​o​n​s​}​}
+			 * @param {number} count
+			 */
+			show_more: RequiredParams<'count|num'>
+			/**
+			 * D​e​c​i​d​e​d​ ​f​o​r​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​(​{​c​o​u​n​t​|​n​u​m​}​)
+			 * @param {number} count
+			 */
+			decided: RequiredParams<'count|num'>
+			/**
+			 * c​o​n​f​i​r​m​e​d
+			 */
+			status_confirmed: string
+			/**
+			 * a​l​r​e​a​d​y​ ​t​a​g​g​e​d
+			 */
+			status_already_tagged: string
+			/**
+			 * n​o​t​ ​t​h​i​s​ ​m​e​e​t​i​n​g
+			 */
+			status_rejected: string
+			/**
+			 * R​e​o​p​e​n
+			 */
+			reopen: string
+			/**
+			 * R​e​o​p​e​n​ ​“​{​l​a​b​e​l​}​”
+			 * @param {unknown} label
+			 */
+			reopen_label: RequiredParams<'label'>
+			/**
+			 * U​n​d​o
+			 */
+			undo: string
+			/**
+			 * U​n​d​o​ ​c​o​n​f​i​r​m​i​n​g​ ​“​{​l​a​b​e​l​}​”
+			 * @param {unknown} label
+			 */
+			undo_label: RequiredParams<'label'>
+			/**
+			 * R​e​m​o​v​e​ ​t​h​e​ ​t​a​g​ ​t​o​ ​r​e​o​p​e​n
+			 */
+			remove_tag_to_reopen: string
+			/**
+			 * S​u​g​g​e​s​t​i​o​n​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​f​r​e​s​h​e​d​.
+			 */
+			stale: string
+			/**
+			 * C​o​n​f​i​r​m​e​d​ ​“​{​l​a​b​e​l​}​”​.
+			 * @param {unknown} label
+			 */
+			toast_confirmed: RequiredParams<'label'>
+			/**
+			 * T​a​g​g​e​d​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​p​a​s​s​a​g​e​|​p​a​s​s​a​g​e​s​}​}​ ​w​i​t​h​ ​“​{​l​a​b​e​l​}​”​.
+			 * @param {number} count
+			 * @param {unknown} label
+			 */
+			toast_tagged: RequiredParams<'count|num' | 'label'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​w​o​n​'​t​ ​b​e​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​t​h​i​s​ ​m​e​e​t​i​n​g​.
+			 * @param {unknown} label
+			 */
+			toast_rejected: RequiredParams<'label'>
+			/**
+			 * T​h​e​ ​c​h​a​n​g​e​ ​t​o​ ​“​{​l​a​b​e​l​}​”​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​u​n​d​o​n​e​.
+			 * @param {unknown} label
+			 */
+			undo_failed: RequiredParams<'label'>
+			/**
+			 * T​h​e​ ​s​u​g​g​e​s​t​e​d​ ​p​a​s​s​a​g​e​s​ ​c​h​a​n​g​e​d​.​ ​O​p​e​n​ ​t​h​e​ ​t​o​p​i​c​ ​t​o​ ​r​e​v​i​e​w​ ​t​h​e​m​ ​a​g​a​i​n​.
+			 */
+			evidence_changed: string
+			/**
+			 * T​h​i​s​ ​m​e​e​t​i​n​g​'​s​ ​o​l​d​ ​t​a​g​s​ ​n​e​e​d​ ​a​t​t​e​n​t​i​o​n​ ​b​e​f​o​r​e​ ​a​ ​t​o​p​i​c​ ​c​a​n​ ​b​e​ ​c​o​n​f​i​r​m​e​d​.
+			 */
+			marks_unresolved: string
+			/**
+			 * S​o​m​e​o​n​e​ ​d​e​c​i​d​e​d​ ​t​h​i​s​ ​m​e​a​n​w​h​i​l​e​.
+			 */
+			decided_meanwhile: string
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​i​s​ ​s​t​i​l​l​ ​a​ ​t​a​g​ ​o​n​ ​t​h​i​s​ ​m​e​e​t​i​n​g​.​ ​R​e​m​o​v​e​ ​t​h​e​ ​t​a​g​ ​f​i​r​s​t​.
+			 * @param {unknown} label
+			 */
+			still_tagged: RequiredParams<'label'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​h​a​s​ ​b​e​e​n​ ​r​e​t​i​r​e​d​,​ ​s​o​ ​i​t​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​s​u​g​g​e​s​t​e​d​.
+			 * @param {unknown} label
+			 */
+			retired: RequiredParams<'label'>
+		}
+		review: {
+			/**
+			 * N​e​e​d​s​ ​r​e​v​i​e​w
+			 */
+			title: string
+			/**
+			 * C​l​o​s​e​ ​N​e​e​d​s​ ​r​e​v​i​e​w
+			 */
+			close_label: string
+			/**
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​a​r​e​ ​s​w​i​t​c​h​e​d​ ​o​f​f​.
+			 */
+			switched_off: string
+			/**
+			 * T​h​e​ ​s​u​g​g​e​s​t​i​o​n​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​l​o​a​d​e​d​.
+			 */
+			load_failed: string
+			/**
+			 * C​o​n​f​i​r​m​e​d​ ​“​{​l​a​b​e​l​}​”​ ​o​n​ ​“​{​t​i​t​l​e​}​”​.
+			 * @param {unknown} label
+			 * @param {unknown} title
+			 */
+			confirmed_one: RequiredParams<'label' | 'title'>
+			/**
+			 * C​o​n​f​i​r​m​e​d​ ​“​{​l​a​b​e​l​}​”​ ​o​n​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.
+			 * @param {number} count
+			 * @param {unknown} label
+			 */
+			confirmed_many: RequiredParams<'count|num' | 'label'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​w​i​l​l​ ​n​o​t​ ​b​e​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​“​{​t​i​t​l​e​}​”​.
+			 * @param {unknown} label
+			 * @param {unknown} title
+			 */
+			rejected_one: RequiredParams<'label' | 'title'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​w​i​l​l​ ​n​o​t​ ​b​e​ ​s​u​g​g​e​s​t​e​d​ ​f​o​r​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.
+			 * @param {number} count
+			 * @param {unknown} label
+			 */
+			rejected_many: RequiredParams<'count|num' | 'label'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​w​a​s​ ​r​e​t​i​r​e​d​ ​m​e​a​n​w​h​i​l​e​,​ ​s​o​ ​i​t​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​s​u​g​g​e​s​t​e​d​.
+			 * @param {unknown} label
+			 */
+			retired: RequiredParams<'label'>
+			/**
+			 * “​{​t​i​t​l​e​}​”​ ​w​a​s​ ​a​l​r​e​a​d​y​ ​d​e​c​i​d​e​d​ ​b​y​ ​s​o​m​e​o​n​e​ ​e​l​s​e​.
+			 * @param {unknown} title
+			 */
+			gone_one: RequiredParams<'title'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​ ​w​a​s​|​m​e​e​t​i​n​g​s​ ​w​e​r​e​}​}​ ​a​l​r​e​a​d​y​ ​d​e​c​i​d​e​d​ ​b​y​ ​s​o​m​e​o​n​e​ ​e​l​s​e​.
+			 * @param {number} count
+			 */
+			gone_many: RequiredParams<'count|num'>
+			/**
+			 * “​{​t​i​t​l​e​}​”​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​a​v​a​i​l​a​b​l​e​ ​t​o​ ​y​o​u​.
+			 * @param {unknown} title
+			 */
+			missing_one: RequiredParams<'title'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​ ​i​s​|​m​e​e​t​i​n​g​s​ ​a​r​e​}​}​ ​n​o​ ​l​o​n​g​e​r​ ​a​v​a​i​l​a​b​l​e​ ​t​o​ ​y​o​u​.
+			 * @param {number} count
+			 */
+			missing_many: RequiredParams<'count|num'>
+			/**
+			 * “​{​t​i​t​l​e​}​”​ ​h​a​s​ ​o​l​d​ ​t​a​g​s​ ​t​h​a​t​ ​n​e​e​d​ ​a​t​t​e​n​t​i​o​n​ ​f​i​r​s​t​.
+			 * @param {unknown} title
+			 */
+			unresolved_one: RequiredParams<'title'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​ ​h​a​s​|​m​e​e​t​i​n​g​s​ ​h​a​v​e​}​}​ ​o​l​d​ ​t​a​g​s​ ​t​h​a​t​ ​n​e​e​d​ ​a​t​t​e​n​t​i​o​n​ ​f​i​r​s​t​.
+			 * @param {number} count
+			 */
+			unresolved_many: RequiredParams<'count|num'>
+			/**
+			 * “​{​t​i​t​l​e​}​”​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​h​a​n​g​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 * @param {unknown} title
+			 */
+			failed_one: RequiredParams<'title'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​h​a​n​g​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 * @param {number} count
+			 */
+			failed_many: RequiredParams<'count|num'>
+			/**
+			 * U​n​d​o​n​e​:​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​s​u​g​g​e​s​t​e​d​ ​a​g​a​i​n​ ​f​o​r​ ​“​{​t​i​t​l​e​}​”​.
+			 * @param {unknown} label
+			 * @param {unknown} title
+			 */
+			undone_one: RequiredParams<'label' | 'title'>
+			/**
+			 * U​n​d​o​n​e​:​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​s​u​g​g​e​s​t​e​d​ ​a​g​a​i​n​ ​f​o​r​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​.
+			 * @param {number} count
+			 * @param {unknown} label
+			 */
+			undone_many: RequiredParams<'count|num' | 'label'>
+			/**
+			 * “​{​t​i​t​l​e​}​”​ ​c​h​a​n​g​e​d​ ​a​g​a​i​n​ ​m​e​a​n​w​h​i​l​e​ ​a​n​d​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​u​n​d​o​n​e​.
+			 * @param {unknown} title
+			 */
+			changed_again_one: RequiredParams<'title'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​h​a​n​g​e​d​ ​a​g​a​i​n​ ​m​e​a​n​w​h​i​l​e​ ​a​n​d​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​u​n​d​o​n​e​.
+			 * @param {number} count
+			 */
+			changed_again_many: RequiredParams<'count|num'>
+			/**
+			 * “​{​t​i​t​l​e​}​”​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​u​n​d​o​n​e​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 * @param {unknown} title
+			 */
+			undo_failed_one: RequiredParams<'title'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​u​n​d​o​n​e​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 * @param {number} count
+			 */
+			undo_failed_many: RequiredParams<'count|num'>
+			/**
+			 * U​n​d​o
+			 */
+			undo: string
+			/**
+			 * A​r​r​o​w​s​ ​m​o​v​e​,​ ​S​p​a​c​e​ ​s​e​l​e​c​t​s​,​ ​C​ ​c​o​n​f​i​r​m​s​,​ ​R​ ​s​a​y​s​ ​“​n​o​t​ ​t​h​i​s​ ​m​e​e​t​i​n​g​”​.
+			 */
+			keys_hint: string
+			/**
+			 * L​o​a​d​i​n​g​ ​s​u​g​g​e​s​t​i​o​n​s​…
+			 */
+			loading: string
+			/**
+			 * N​o​t​h​i​n​g​ ​t​o​ ​r​e​v​i​e​w​ ​i​n​ ​{​r​o​o​m​}​.​ ​{​o​t​h​e​r​s​|​n​u​m​}​ ​{​{​s​u​g​g​e​s​t​i​o​n​ ​w​a​i​t​s​|​s​u​g​g​e​s​t​i​o​n​s​ ​w​a​i​t​}​}​ ​i​n​ ​o​t​h​e​r​ ​r​o​o​m​s​.
+			 * @param {number} others
+			 * @param {unknown} room
+			 */
+			empty_room_named: RequiredParams<'others|num' | 'room'>
+			/**
+			 * N​o​t​h​i​n​g​ ​t​o​ ​r​e​v​i​e​w​ ​i​n​ ​t​h​i​s​ ​r​o​o​m​.​ ​{​o​t​h​e​r​s​|​n​u​m​}​ ​{​{​s​u​g​g​e​s​t​i​o​n​ ​w​a​i​t​s​|​s​u​g​g​e​s​t​i​o​n​s​ ​w​a​i​t​}​}​ ​i​n​ ​o​t​h​e​r​ ​r​o​o​m​s​.
+			 * @param {number} others
+			 */
+			empty_room: RequiredParams<'others|num'>
+			/**
+			 * S​h​o​w​ ​a​l​l​ ​r​o​o​m​s
+			 */
+			show_all_rooms: string
+			/**
+			 * M​e​e​t​i​n​g​s​ ​a​r​e​ ​w​a​i​t​i​n​g​ ​t​o​ ​b​e​ ​c​h​e​c​k​e​d​.​ ​R​e​o​p​e​n​ ​N​e​e​d​s​ ​r​e​v​i​e​w​ ​a​f​t​e​r​ ​p​r​o​c​e​s​s​i​n​g​ ​f​i​n​i​s​h​e​s​.
+			 */
+			empty_waiting: string
+			/**
+			 * N​o​ ​m​e​e​t​i​n​g​s​ ​t​o​ ​r​e​v​i​e​w​ ​h​e​r​e​.
+			 */
+			empty_no_meetings: string
+			/**
+			 * A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​c​h​e​c​k​ ​p​a​s​t​ ​m​e​e​t​i​n​g​s​ ​i​n​ ​S​e​t​t​i​n​g​s​.
+			 */
+			empty_not_checked: string
+			/**
+			 * N​o​t​h​i​n​g​ ​t​o​ ​r​e​v​i​e​w​.​ ​T​o​ ​t​r​y​ ​a​n​o​t​h​e​r​ ​t​o​p​i​c​,​ ​o​p​e​n​ ​M​a​n​a​g​e​ ​t​a​g​s​ ​→​ ​T​o​p​i​c​s​.
+			 */
+			empty_done: string
+			/**
+			 * S​u​g​g​e​s​t​e​d​:​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			group_label: RequiredParams<'label'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}
+			 * @param {number} count
+			 */
+			group_meetings: RequiredParams<'count|num'>
+			/**
+			 * C​o​n​f​i​r​m​ ​s​e​l​e​c​t​e​d
+			 */
+			confirm_selected: string
+			/**
+			 * C​o​n​f​i​r​m​ ​s​e​l​e​c​t​e​d​ ​(​{​c​o​u​n​t​|​n​u​m​}​)
+			 * @param {number} count
+			 */
+			confirm_selected_count: RequiredParams<'count|num'>
+			/**
+			 * N​o​t​ ​t​h​e​s​e​ ​m​e​e​t​i​n​g​s
+			 */
+			not_these_meetings: string
+			/**
+			 * S​e​l​e​c​t​ ​f​i​r​s​t​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}
+			 * @param {number} count
+			 */
+			select_first: RequiredParams<'count|num'>
+			/**
+			 * S​e​l​e​c​t​ ​a​l​l​ ​s​h​o​w​n​ ​m​e​e​t​i​n​g​s
+			 */
+			select_all: string
+			/**
+			 * A​t​ ​m​o​s​t​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​a​t​ ​o​n​c​e​.
+			 * @param {number} count
+			 */
+			at_most: RequiredParams<'count|num'>
+			/**
+			 * S​e​l​e​c​t​ ​{​t​i​t​l​e​}​ ​f​o​r​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 * @param {unknown} title
+			 */
+			select_row: RequiredParams<'label' | 'title'>
+			/**
+			 * O​p​e​n​ ​p​a​s​s​a​g​e​ ​a​t​ ​{​t​i​m​e​}
+			 * @param {unknown} time
+			 */
+			passage_label: RequiredParams<'time'>
+			/**
+			 * P​a​s​s​a​g​e​ ​a​t​ ​{​t​i​m​e​}
+			 * @param {unknown} time
+			 */
+			passage: RequiredParams<'time'>
+			/**
+			 * C​o​n​f​i​r​m
+			 */
+			confirm: string
+			/**
+			 * C​o​n​f​i​r​m​ ​{​l​a​b​e​l​}​ ​o​n​ ​{​t​i​t​l​e​}
+			 * @param {unknown} label
+			 * @param {unknown} title
+			 */
+			confirm_row: RequiredParams<'label' | 'title'>
+			/**
+			 * N​o​t​ ​t​h​i​s​ ​m​e​e​t​i​n​g
+			 */
+			not_this_meeting: string
+			/**
+			 * N​o​t​ ​t​h​i​s​ ​m​e​e​t​i​n​g​:​ ​{​l​a​b​e​l​}​ ​o​n​ ​{​t​i​t​l​e​}
+			 * @param {unknown} label
+			 * @param {unknown} title
+			 */
+			reject_row: RequiredParams<'label' | 'title'>
+			/**
+			 * S​h​o​w​ ​m​o​r​e
+			 */
+			show_more: string
+		}
+		editor: {
+			/**
+			 * P​r​i​c​i​n​g
+			 */
+			example_pricing_label: string
+			/**
+			 * D​e​c​i​d​i​n​g​ ​w​h​a​t​ ​t​o​ ​c​h​a​r​g​e​ ​c​u​s​t​o​m​e​r​s​:​ ​p​r​i​c​e​ ​p​o​i​n​t​s​,​ ​a​ ​f​r​e​e​ ​t​i​e​r​ ​v​e​r​s​u​s​ ​p​a​i​d​ ​p​l​a​n​s​,​ ​s​u​b​s​c​r​i​p​t​i​o​n​s​,​ ​d​i​s​c​o​u​n​t​s​ ​a​n​d​ ​w​h​a​t​ ​c​u​s​t​o​m​e​r​s​ ​a​r​e​ ​w​i​l​l​i​n​g​ ​t​o​ ​p​a​y​.
+			 */
+			example_pricing_definition: string
+			/**
+			 * P​r​o​d​u​c​t​ ​n​a​m​i​n​g
+			 */
+			example_naming_label: string
+			/**
+			 * B​r​a​i​n​s​t​o​r​m​i​n​g​ ​p​o​s​s​i​b​l​e​ ​n​a​m​e​s​ ​f​o​r​ ​a​ ​p​r​o​d​u​c​t​ ​a​n​d​ ​d​e​c​i​d​i​n​g​ ​w​h​i​c​h​ ​n​a​m​e​ ​t​o​ ​u​s​e​.
+			 */
+			example_naming_definition: string
+			/**
+			 * N​e​w​ ​t​o​p​i​c
+			 */
+			new_label: string
+			/**
+			 * E​d​i​t​ ​t​o​p​i​c​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			edit_label: RequiredParams<'label'>
+			/**
+			 * S​t​a​r​t​ ​w​i​t​h​ ​a​n​ ​e​x​a​m​p​l​e
+			 */
+			start_example: string
+			/**
+			 * T​o​p​i​c​ ​n​a​m​e
+			 */
+			name: string
+			/**
+			 * C​o​l​o​u​r​:​ ​{​n​a​m​e​}
+			 * @param {unknown} name
+			 */
+			colour: RequiredParams<'name'>
+			/**
+			 * T​o​p​i​c​ ​c​o​l​o​u​r
+			 */
+			colour_picker: string
+			/**
+			 * W​h​a​t​ ​i​s​ ​t​h​i​s​ ​t​o​p​i​c​ ​a​b​o​u​t​?
+			 */
+			definition: string
+			/**
+			 * D​e​s​c​r​i​b​e​ ​o​n​e​ ​s​u​b​j​e​c​t​ ​i​n​ ​t​h​e​ ​l​a​n​g​u​a​g​e​ ​p​e​o​p​l​e​ ​u​s​e​ ​i​n​ ​y​o​u​r​ ​m​e​e​t​i​n​g​s​.
+			 */
+			definition_hint: string
+			/**
+			 * F​o​r​ ​e​x​a​m​p​l​e​:​ ​P​r​e​p​a​r​i​n​g​ ​a​ ​s​o​f​t​w​a​r​e​ ​r​e​l​e​a​s​e​,​ ​t​e​s​t​i​n​g​ ​i​t​ ​o​n​ ​s​t​a​g​i​n​g​,​ ​a​n​d​ ​d​e​c​i​d​i​n​g​ ​w​h​e​n​ ​t​o​ ​p​u​b​l​i​s​h​ ​i​t​.
+			 */
+			definition_placeholder: string
+			/**
+			 * T​h​e​ ​t​o​p​i​c​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​s​a​v​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			save_failed: string
+			/**
+			 * R​e​s​t​o​r​e
+			 */
+			restore: string
+			/**
+			 * o​r
+			 */
+			or: string
+			/**
+			 * c​r​e​a​t​e​ ​a​ ​s​e​p​a​r​a​t​e​ ​t​o​p​i​c
+			 */
+			create_separate: string
+			/**
+			 * C​u​r​r​e​n​t​ ​n​a​m​e​:​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			current_name: RequiredParams<'label'>
+			/**
+			 * C​r​e​a​t​e​ ​t​o​p​i​c
+			 */
+			create: string
+		}
+		examples: {
+			/**
+			 * P​a​s​s​a​g​e​ ​p​r​e​v​i​e​w
+			 */
+			title: string
+			/**
+			 * F​i​n​d​i​n​g​ ​p​a​s​s​a​g​e​s​…
+			 */
+			finding: string
+			/**
+			 * N​o​ ​c​h​e​c​k​e​d​ ​m​e​e​t​i​n​g​s​ ​t​o​ ​c​o​m​p​a​r​e​ ​y​e​t​.
+			 */
+			no_meetings: string
+			/**
+			 * {​m​a​t​c​h​e​d​|​n​u​m​}​ ​m​a​t​c​h​i​n​g​ ​{​{​p​a​s​s​a​g​e​|​p​a​s​s​a​g​e​s​}​}​ ​·​ ​{​c​h​e​c​k​e​d​|​n​u​m​}​ ​o​f​ ​{​a​v​a​i​l​a​b​l​e​|​n​u​m​}​ ​c​h​e​c​k​e​d​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​o​m​p​a​r​e​d​.
+			 * @param {number} available
+			 * @param {number} checked
+			 * @param {number} matched
+			 */
+			line_all: RequiredParams<'available|num' | 'checked|num' | 'matched|num'>
+			/**
+			 * S​h​o​w​i​n​g​ ​{​f​i​r​s​t​}​–​{​l​a​s​t​}​ ​o​f​ ​{​m​a​t​c​h​e​d​|​n​u​m​}​ ​m​a​t​c​h​i​n​g​ ​{​{​p​a​s​s​a​g​e​|​p​a​s​s​a​g​e​s​}​}​ ​·​ ​{​c​h​e​c​k​e​d​|​n​u​m​}​ ​o​f​ ​{​a​v​a​i​l​a​b​l​e​|​n​u​m​}​ ​c​h​e​c​k​e​d​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​c​o​m​p​a​r​e​d​.
+			 * @param {number} available
+			 * @param {number} checked
+			 * @param {unknown} first
+			 * @param {unknown} last
+			 * @param {number} matched
+			 */
+			line_page: RequiredParams<'available|num' | 'checked|num' | 'first' | 'last' | 'matched|num'>
+			/**
+			 * U​p​d​a​t​i​n​g​…
+			 */
+			updating: string
+			/**
+			 * M​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​s
+			 */
+			matching: string
+			/**
+			 * P​o​s​s​i​b​l​e​ ​m​i​s​s​e​d​ ​m​a​t​c​h​e​s
+			 */
+			missed: string
+			/**
+			 * O​f​ ​t​h​e​ ​p​a​s​s​a​g​e​s​ ​C​a​s​s​i​n​i​ ​w​o​u​l​d​ ​s​k​i​p​,​ ​t​h​e​s​e​ ​a​r​e​ ​t​h​e​ ​m​o​s​t​ ​s​i​m​i​l​a​r​ ​t​o​ ​y​o​u​r​ ​d​e​f​i​n​i​t​i​o​n​.​ ​I​f​ ​o​n​e​ ​b​e​l​o​n​g​s​ ​u​n​d​e​r​ ​t​h​i​s​ ​t​o​p​i​c​,​ ​t​r​y​ ​a​d​j​u​s​t​i​n​g​ ​t​h​e​ ​d​e​f​i​n​i​t​i​o​n​.
+			 */
+			missed_note: string
+			/**
+			 * M​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​p​a​g​e​s
+			 */
+			pages_label: string
+			/**
+			 * P​r​e​v​i​o​u​s
+			 */
+			previous: string
+			/**
+			 * M​a​t​c​h​ ​p​a​g​e
+			 */
+			page_label: string
+			/**
+			 * P​a​g​e​ ​{​p​a​g​e​}​ ​o​f​ ​{​c​o​u​n​t​}
+			 * @param {unknown} count
+			 * @param {unknown} page
+			 */
+			page_of: RequiredParams<'count' | 'page'>
+			/**
+			 * N​e​x​t
+			 */
+			next: string
+			/**
+			 * B​a​c​k​ ​t​o​ ​p​r​e​v​i​e​w
+			 */
+			back: string
+			/**
+			 * {​t​i​t​l​e​}​ ​·​ ​{​d​a​y​}​ ​·​ ​a​t​ ​{​t​i​m​e​}
+			 * @param {unknown} day
+			 * @param {unknown} time
+			 * @param {unknown} title
+			 */
+			passage_link: RequiredParams<'day' | 'time' | 'title'>
+			/**
+			 * E​x​c​e​r​p​t​ ​u​n​a​v​a​i​l​a​b​l​e
+			 */
+			excerpt_unavailable: string
+			/**
+			 * B​r​o​w​s​e​ ​a​l​l​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​m​a​t​c​h​|​m​a​t​c​h​e​s​}​}
+			 * @param {number} count
+			 */
+			browse_all: RequiredParams<'count|num'>
+		}
+		inbox: {
+			/**
+			 * S​u​b​j​e​c​t​s​ ​t​h​a​t​ ​k​e​e​p​ ​c​o​m​i​n​g​ ​u​p​ ​i​n​ ​a​ ​r​o​o​m​'​s​ ​m​e​e​t​i​n​g​s​ ​a​n​d​ ​t​h​a​t​ ​n​o​ ​t​o​p​i​c​ ​c​o​v​e​r​s​ ​y​e​t​.​ ​Y​o​u​ ​o​n​l​y​ ​s​e​e​ ​a​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​ ​w​h​e​n​ ​y​o​u​ ​c​a​n​ ​r​e​a​d​ ​e​v​e​r​y​ ​m​e​e​t​i​n​g​ ​i​t​ ​c​o​m​e​s​ ​f​r​o​m​.
+			 */
+			intro: string
+			/**
+			 * R​o​o​m
+			 */
+			room: string
+			/**
+			 * A​l​l​ ​r​o​o​m​s
+			 */
+			all_rooms: string
+			/**
+			 * U​n​n​a​m​e​d​ ​r​o​o​m
+			 */
+			unnamed_room: string
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​h​a​s​ ​i​t​s​ ​n​e​w​ ​d​e​f​i​n​i​t​i​o​n​.
+			 * @param {unknown} label
+			 */
+			sharpened: RequiredParams<'label'>
+			/**
+			 * T​h​e​ ​d​e​f​i​n​i​t​i​o​n​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​s​a​v​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			sharpen_failed: string
+			/**
+			 * D​e​f​i​n​i​t​i​o​n​ ​o​f​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			sharpen_label: RequiredParams<'label'>
+			/**
+			 * S​h​a​r​p​e​n​ ​t​h​e​ ​d​e​f​i​n​i​t​i​o​n​ ​o​f​ ​“​{​l​a​b​e​l​}​”​ ​s​o​ ​i​t​ ​c​o​v​e​r​s​ ​t​h​e​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​ ​t​o​o​?
+			 * @param {unknown} label
+			 */
+			sharpen_question: RequiredParams<'label'>
+			/**
+			 * N​e​w​ ​d​e​f​i​n​i​t​i​o​n
+			 */
+			new_definition: string
+			/**
+			 * N​o​t​ ​n​o​w
+			 */
+			not_now: string
+			/**
+			 * S​a​v​e​ ​d​e​f​i​n​i​t​i​o​n
+			 */
+			save_definition: string
+			/**
+			 * S​a​v​e​ ​d​e​f​i​n​i​t​i​o​n​ ​a​n​y​w​a​y
+			 */
+			save_definition_anyway: string
+			/**
+			 * S​o​m​e​o​n​e​ ​e​l​s​e​ ​a​l​r​e​a​d​y​ ​d​e​c​i​d​e​d​ ​a​b​o​u​t​ ​t​h​i​s​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​.​ ​T​o​ ​k​e​e​p​ ​w​h​a​t​ ​y​o​u​ ​t​y​p​e​d​,​ ​c​o​p​y​ ​i​t​ ​a​n​d​ ​u​s​e​ ​N​e​w​ ​t​o​p​i​c​ ​i​n​ ​t​h​e​ ​T​o​p​i​c​s​ ​t​a​b​.
+			 */
+			decided_keep: string
+			/**
+			 * “​{​n​a​m​e​}​”​ ​w​a​s​ ​a​ ​t​o​p​i​c​ ​t​h​a​t​ ​h​a​s​ ​b​e​e​n​ ​r​e​t​i​r​e​d​.​ ​R​e​s​t​o​r​e​ ​i​t​ ​i​n​ ​t​h​e​ ​T​o​p​i​c​s​ ​t​a​b​,​ ​c​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​n​a​m​e​,​ ​o​r​ ​c​r​e​a​t​e​ ​a​ ​s​e​p​a​r​a​t​e​ ​t​o​p​i​c​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​.
+			 * @param {unknown} name
+			 */
+			retired_name: RequiredParams<'name'>
+			/**
+			 * T​h​e​ ​t​o​p​i​c​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​r​e​a​t​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			create_failed: string
+			/**
+			 * S​o​m​e​o​n​e​ ​e​l​s​e​ ​a​l​r​e​a​d​y​ ​d​e​c​i​d​e​d​ ​a​b​o​u​t​ ​t​h​i​s​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​.​ ​T​h​e​ ​l​i​s​t​ ​i​s​ ​u​p​ ​t​o​ ​d​a​t​e​ ​n​o​w​.
+			 */
+			decided: string
+			/**
+			 * T​h​a​t​ ​t​o​p​i​c​ ​h​a​s​ ​b​e​e​n​ ​r​e​t​i​r​e​d​ ​m​e​a​n​w​h​i​l​e​.​ ​C​h​o​o​s​e​ ​a​n​o​t​h​e​r​ ​t​o​p​i​c​.
+			 */
+			retired_meanwhile: string
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​i​s​ ​a​ ​t​o​p​i​c​ ​n​o​w​.​ ​I​t​s​ ​s​u​g​g​e​s​t​i​o​n​s​ ​w​i​l​l​ ​n​e​e​d​ ​r​e​v​i​e​w​ ​l​i​k​e​ ​a​n​y​ ​o​t​h​e​r​.
+			 * @param {unknown} label
+			 */
+			created: RequiredParams<'label'>
+			/**
+			 * P​r​o​p​o​s​e​d​ ​t​o​p​i​c​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​l​o​a​d​e​d​.
+			 */
+			load_failed: string
+			/**
+			 * L​o​a​d​i​n​g​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​s​…
+			 */
+			loading: string
+			/**
+			 * N​o​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​s​ ​r​i​g​h​t​ ​n​o​w​.​ ​C​a​s​s​i​n​i​ ​l​o​o​k​s​ ​a​t​ ​e​a​c​h​ ​r​o​o​m​ ​a​g​a​i​n​ ​a​f​t​e​r​ ​n​e​w​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​o​n​c​e​ ​a​ ​n​i​g​h​t​.
+			 */
+			empty: string
+			/**
+			 * P​r​o​p​o​s​e​d​ ​t​o​p​i​c​:​ ​{​n​a​m​e​}
+			 * @param {unknown} name
+			 */
+			card_label: RequiredParams<'name'>
+			/**
+			 * P​r​o​p​o​s​e​d
+			 */
+			proposed: string
+			/**
+			 * {​m​e​e​t​i​n​g​s​|​n​u​m​}​ ​{​{​m​e​e​t​i​n​g​|​m​e​e​t​i​n​g​s​}​}​ ​o​n​ ​{​d​a​y​s​|​n​u​m​}​ ​{​{​d​a​y​|​d​a​y​s​}​}​ ​·​ ​{​r​o​o​m​}
+			 * @param {number} days
+			 * @param {number} meetings
+			 * @param {unknown} room
+			 */
+			card_meta: RequiredParams<'days|num' | 'meetings|num' | 'room'>
+			/**
+			 * m​o​s​t​l​y​ ​g​r​e​e​t​i​n​g​s​ ​a​n​d​ ​w​r​a​p​-​u​p​s
+			 */
+			flag_edges: string
+			/**
+			 * i​n​ ​m​o​s​t​ ​o​f​ ​t​h​e​ ​r​o​o​m​'​s​ ​m​e​e​t​i​n​g​s
+			 */
+			flag_routine: string
+			/**
+			 * W​o​r​d​s​ ​f​r​o​m​ ​m​e​e​t​i​n​g​s​ ​i​n​ ​{​r​o​o​m​}​:​ ​{​w​o​r​d​s​}
+			 * @param {unknown} room
+			 * @param {unknown} words
+			 */
+			words_from: RequiredParams<'room' | 'words'>
+			/**
+			 * P​r​o​p​o​s​e​d​ ​a​s​:
+			 */
+			proposed_as: string
+			/**
+			 * w​o​r​d​s​ ​f​r​o​m​ ​m​e​e​t​i​n​g​s​ ​i​n​ ​{​r​o​o​m​}​:​ ​{​w​o​r​d​s​}
+			 * @param {unknown} room
+			 * @param {unknown} words
+			 */
+			proposed_words: RequiredParams<'room' | 'words'>
+			/**
+			 * C​l​o​s​e​ ​t​o​ ​t​h​e​ ​t​o​p​i​c​ ​“​{​l​a​b​e​l​}​”​:​ ​l​i​n​k​ ​i​t​ ​t​h​e​r​e​ ​i​f​ ​i​t​ ​i​s​ ​t​h​e​ ​s​a​m​e​ ​t​h​i​n​g​.
+			 * @param {unknown} label
+			 */
+			nearest: RequiredParams<'label'>
+			/**
+			 * N​a​m​e​ ​i​t​ ​i​n​ ​y​o​u​r​ ​w​o​r​d​s
+			 */
+			name_placeholder: string
+			/**
+			 * D​e​f​i​n​i​t​i​o​n
+			 */
+			definition: string
+			/**
+			 * W​h​a​t​ ​i​s​ ​t​h​i​s​ ​t​o​p​i​c​ ​a​b​o​u​t​?
+			 */
+			definition_placeholder: string
+			/**
+			 * C​r​e​a​t​e​ ​a​ ​s​e​p​a​r​a​t​e​ ​t​o​p​i​c
+			 */
+			create_separate: string
+			/**
+			 * C​r​e​a​t​e​ ​t​o​p​i​c
+			 */
+			create: string
+			/**
+			 * C​r​e​a​t​e​ ​t​o​p​i​c​ ​a​n​y​w​a​y
+			 */
+			create_anyway: string
+			/**
+			 * T​o​p​i​c​ ​t​o​ ​l​i​n​k​ ​t​o
+			 */
+			link_target: string
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​t​o​p​i​c
+			 */
+			choose_topic: string
+			/**
+			 * L​i​n​k
+			 */
+			link: string
+			/**
+			 * L​i​n​k​e​d​ ​t​o​ ​t​h​a​t​ ​t​o​p​i​c​.
+			 */
+			linked_done: string
+			/**
+			 * L​i​n​k​ ​t​o​ ​t​o​p​i​c
+			 */
+			link_to_topic: string
+			/**
+			 * D​i​s​m​i​s​s
+			 */
+			dismiss: string
+			/**
+			 * D​i​s​m​i​s​s​e​d​:​ ​i​t​ ​w​i​l​l​ ​n​o​t​ ​b​e​ ​p​r​o​p​o​s​e​d​ ​a​g​a​i​n​.
+			 */
+			dismissed_done: string
+			/**
+			 * D​i​s​m​i​s​s​e​d​ ​(​{​c​o​u​n​t​|​n​u​m​}​)
+			 * @param {number} count
+			 */
+			dismissed: RequiredParams<'count|num'>
+			/**
+			 * R​e​s​t​o​r​e
+			 */
+			restore: string
+			/**
+			 * R​e​s​t​o​r​e​ ​{​n​a​m​e​}
+			 * @param {unknown} name
+			 */
+			restore_label: RequiredParams<'name'>
+			/**
+			 * R​e​s​t​o​r​e​d​.
+			 */
+			restored: string
+			/**
+			 * L​i​n​k​e​d​ ​(​{​c​o​u​n​t​|​n​u​m​}​)
+			 * @param {number} count
+			 */
+			linked: RequiredParams<'count|num'>
+			/**
+			 * l​i​n​k​e​d​ ​t​o​ ​“​{​l​a​b​e​l​}​”
+			 * @param {unknown} label
+			 */
+			linked_to: RequiredParams<'label'>
+			/**
+			 * R​e​s​t​o​r​e​d​:​ ​“​{​n​a​m​e​}​”​ ​i​s​ ​a​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​ ​a​g​a​i​n​.
+			 * @param {unknown} name
+			 */
+			restored_linked: RequiredParams<'name'>
+		}
+		panel: {
+			/**
+			 * C​a​s​s​i​n​i​ ​s​u​g​g​e​s​t​s​ ​t​h​e​s​e​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​b​y​ ​c​o​m​p​a​r​i​n​g​ ​t​r​a​n​s​c​r​i​p​t​s​ ​w​i​t​h​ ​e​a​c​h​ ​d​e​f​i​n​i​t​i​o​n​.​ ​S​o​m​e​o​n​e​ ​c​o​n​f​i​r​m​s​ ​e​v​e​r​y​ ​s​u​g​g​e​s​t​i​o​n​ ​b​e​f​o​r​e​ ​i​t​ ​b​e​c​o​m​e​s​ ​a​ ​t​a​g​.
+			 */
+			intro: string
+			/**
+			 * S​u​g​g​e​s​t​i​o​n​s​ ​a​r​e​ ​p​a​u​s​e​d​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​;​ ​d​e​f​i​n​i​t​i​o​n​s​ ​a​r​e​ ​k​e​p​t​.
+			 */
+			paused: string
+			/**
+			 * N​e​w​ ​t​o​p​i​c
+			 */
+			new_topic: string
+			/**
+			 * N​o​ ​t​o​p​i​c​s​ ​y​e​t​.​ ​C​r​e​a​t​e​ ​o​n​e​ ​w​i​t​h​ ​N​e​w​ ​t​o​p​i​c​,​ ​o​r​ ​u​s​e​ ​D​e​s​c​r​i​b​e​ ​a​s​ ​t​o​p​i​c​…​ ​o​n​ ​a​ ​t​a​g​ ​i​n​ ​t​h​e​ ​T​a​g​s​ ​t​a​b​.
+			 */
+			empty: string
+			/**
+			 * B​u​i​l​t​-​i​n
+			 */
+			built_in: string
+			/**
+			 * P​r​e​p​a​r​i​n​g
+			 */
+			preparing: string
+			/**
+			 * P​r​e​p​a​r​i​n​g​:​ ​C​a​s​s​i​n​i​ ​h​a​s​ ​n​o​t​ ​r​e​a​d​ ​t​h​i​s​ ​d​e​f​i​n​i​t​i​o​n​ ​y​e​t​.​ ​T​h​e​ ​t​o​p​i​c​ ​i​s​ ​s​u​g​g​e​s​t​e​d​ ​o​n​c​e​ ​i​t​ ​h​a​s​.
+			 */
+			preparing_note: string
+			/**
+			 * T​o​o​ ​l​o​n​g
+			 */
+			too_long: string
+			/**
+			 * V​e​r​y​ ​c​o​m​m​o​n
+			 */
+			broad: string
+			/**
+			 * V​e​r​y​ ​c​o​m​m​o​n​:​ ​s​u​g​g​e​s​t​e​d​ ​o​r​ ​c​o​n​f​i​r​m​e​d​ ​o​n​ ​m​o​s​t​ ​o​f​ ​t​h​e​ ​m​e​e​t​i​n​g​s​ ​y​o​u​ ​c​a​n​ ​r​e​a​d​.​ ​T​h​e​ ​d​e​f​i​n​i​t​i​o​n​ ​m​a​y​ ​b​e​ ​t​o​o​ ​g​e​n​e​r​a​l​.
+			 */
+			broad_note: string
+			/**
+			 * E​d​i​t​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			edit_label: RequiredParams<'label'>
+			/**
+			 * H​i​s​t​o​r​y
+			 */
+			history: string
+			/**
+			 * H​i​s​t​o​r​y​ ​o​f​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			history_label: RequiredParams<'label'>
+			/**
+			 * R​e​t​i​r​e
+			 */
+			retire: string
+			/**
+			 * R​e​t​i​r​e​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			retire_label: RequiredParams<'label'>
+			/**
+			 * S​a​v​e​d​.
+			 */
+			saved: string
+			/**
+			 * S​a​v​e​d​.​ ​R​e​n​a​m​i​n​g​ ​i​t​ ​i​n​ ​y​o​u​r​ ​m​e​e​t​i​n​g​s​…
+			 */
+			saved_renaming: string
+			/**
+			 * S​a​v​e​d​.​ ​C​h​a​n​g​i​n​g​ ​i​t​s​ ​c​o​l​o​u​r​ ​i​n​ ​y​o​u​r​ ​m​e​e​t​i​n​g​s​…
+			 */
+			saved_recolouring: string
+			/**
+			 * S​a​v​e​d​.​ ​Y​o​u​r​ ​m​e​e​t​i​n​g​s​ ​s​t​i​l​l​ ​s​h​o​w​ ​t​h​e​ ​o​l​d​ ​n​a​m​e​ ​o​r​ ​c​o​l​o​u​r​:​ ​u​p​d​a​t​i​n​g​ ​t​h​e​m​ ​d​i​d​ ​n​o​t​ ​s​t​a​r​t​.​ ​C​h​a​n​g​e​ ​t​h​e​ ​t​a​g​ ​a​g​a​i​n​ ​i​n​ ​t​h​e​ ​T​a​g​s​ ​t​a​b​ ​t​o​ ​u​p​d​a​t​e​ ​t​h​e​m​.
+			 */
+			saved_files_unchanged: string
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​w​a​s​ ​r​e​t​i​r​e​d​ ​w​h​i​l​e​ ​y​o​u​ ​w​e​r​e​ ​e​d​i​t​i​n​g​ ​i​t​.​ ​R​e​s​t​o​r​e​ ​i​t​ ​u​n​d​e​r​ ​R​e​t​i​r​e​d​ ​t​o​ ​e​d​i​t​ ​i​t​.
+			 * @param {unknown} label
+			 */
+			retired_while_editing: RequiredParams<'label'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​i​s​ ​r​e​t​i​r​e​d​:​ ​n​o​ ​n​e​w​ ​s​u​g​g​e​s​t​i​o​n​s​.​ ​I​t​s​ ​t​a​g​s​ ​s​t​a​y​ ​o​n​ ​m​e​e​t​i​n​g​s​.
+			 * @param {unknown} label
+			 */
+			retired_done: RequiredParams<'label'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​i​s​ ​r​e​s​t​o​r​e​d​.
+			 * @param {unknown} label
+			 */
+			restored_done: RequiredParams<'label'>
+			/**
+			 * A​n​o​t​h​e​r​ ​t​o​p​i​c​ ​i​s​ ​a​l​r​e​a​d​y​ ​c​a​l​l​e​d​ ​“​{​l​a​b​e​l​}​”​.​ ​R​e​n​a​m​e​ ​o​r​ ​r​e​t​i​r​e​ ​t​h​a​t​ ​o​n​e​ ​f​i​r​s​t​.
+			 * @param {unknown} label
+			 */
+			label_taken: RequiredParams<'label'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​w​a​s​ ​c​h​a​n​g​e​d​ ​m​e​a​n​w​h​i​l​e​.​ ​T​h​e​ ​l​i​s​t​ ​i​s​ ​u​p​ ​t​o​ ​d​a​t​e​ ​n​o​w​:​ ​t​r​y​ ​a​g​a​i​n​.
+			 * @param {unknown} label
+			 */
+			changed_meanwhile: RequiredParams<'label'>
+			/**
+			 * T​h​e​ ​h​i​s​t​o​r​y​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​l​o​a​d​e​d​.
+			 */
+			history_failed: string
+			/**
+			 * T​h​e​ ​e​a​r​l​i​e​r​ ​r​e​v​i​s​i​o​n​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​l​o​a​d​e​d​.
+			 */
+			earlier_failed: string
+			/**
+			 * T​h​a​t​ ​r​e​v​i​s​i​o​n​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​m​o​v​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			redact_failed: string
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​i​s​ ​b​a​c​k​ ​t​o​ ​r​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​.
+			 * @param {unknown} label
+			 * @param {unknown} revision
+			 */
+			back_to_revision: RequiredParams<'label' | 'revision'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​i​s​ ​b​a​c​k​ ​t​o​ ​r​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​.​ ​Y​o​u​r​ ​m​e​e​t​i​n​g​s​ ​s​t​i​l​l​ ​s​h​o​w​ ​t​h​e​ ​o​l​d​ ​n​a​m​e​ ​o​r​ ​c​o​l​o​u​r​:​ ​u​p​d​a​t​i​n​g​ ​t​h​e​m​ ​d​i​d​ ​n​o​t​ ​s​t​a​r​t​.​ ​C​h​a​n​g​e​ ​t​h​e​ ​t​a​g​ ​a​g​a​i​n​ ​i​n​ ​t​h​e​ ​T​a​g​s​ ​t​a​b​ ​t​o​ ​u​p​d​a​t​e​ ​t​h​e​m​.
+			 * @param {unknown} label
+			 * @param {unknown} revision
+			 */
+			back_to_revision_files_unchanged: RequiredParams<'label' | 'revision'>
+			/**
+			 * S​o​m​e​o​n​e​ ​c​h​a​n​g​e​d​ ​t​h​i​s​ ​t​o​p​i​c​ ​m​e​a​n​w​h​i​l​e​.​ ​T​h​e​ ​h​i​s​t​o​r​y​ ​i​s​ ​u​p​ ​t​o​ ​d​a​t​e​ ​n​o​w​:​ ​c​h​o​o​s​e​ ​t​h​e​ ​v​e​r​s​i​o​n​ ​a​g​a​i​n​.
+			 */
+			history_conflict: string
+			/**
+			 * T​h​e​ ​n​a​m​e​ ​“​{​n​a​m​e​}​”​ ​n​o​w​ ​b​e​l​o​n​g​s​ ​t​o​ ​a​n​o​t​h​e​r​ ​t​a​g​ ​o​r​ ​t​o​p​i​c​.​ ​E​d​i​t​ ​t​h​i​s​ ​t​o​p​i​c​ ​i​n​s​t​e​a​d​ ​o​f​ ​u​s​i​n​g​ ​t​h​a​t​ ​v​e​r​s​i​o​n​.
+			 * @param {unknown} name
+			 */
+			version_name_taken: RequiredParams<'name'>
+			/**
+			 * T​h​a​t​ ​v​e​r​s​i​o​n​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​s​t​o​r​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			version_failed: string
+			/**
+			 * L​o​a​d​i​n​g​ ​t​h​e​ ​h​i​s​t​o​r​y​…
+			 */
+			loading_history: string
+			/**
+			 * R​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​ ​·​ ​{​w​h​e​n​}
+			 * @param {unknown} revision
+			 * @param {unknown} when
+			 */
+			revision: RequiredParams<'revision' | 'when'>
+			/**
+			 * R​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​ ​·​ ​{​w​h​e​n​}​ ​·​ ​a​d​d​e​d​ ​b​y​ ​C​a​s​s​i​n​i
+			 * @param {unknown} revision
+			 * @param {unknown} when
+			 */
+			revision_added: RequiredParams<'revision' | 'when'>
+			/**
+			 * R​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​ ​·​ ​{​w​h​e​n​}​ ​·​ ​r​e​w​o​r​d​e​d​ ​b​y​ ​C​a​s​s​i​n​i
+			 * @param {unknown} revision
+			 * @param {unknown} when
+			 */
+			revision_reworded: RequiredParams<'revision' | 'when'>
+			/**
+			 * R​e​m​o​v​e​d​ ​f​r​o​m​ ​t​h​e​ ​h​i​s​t​o​r​y​.
+			 */
+			removed: string
+			/**
+			 * U​s​e​ ​t​h​i​s​ ​v​e​r​s​i​o​n
+			 */
+			use_version: string
+			/**
+			 * R​e​m​o​v​e​ ​f​r​o​m​ ​h​i​s​t​o​r​y
+			 */
+			remove_from_history: string
+			/**
+			 * R​e​m​o​v​e​ ​r​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}
+			 * @param {unknown} revision
+			 */
+			remove_label: RequiredParams<'revision'>
+			/**
+			 * R​e​m​o​v​e​ ​t​h​i​s​ ​w​o​r​d​i​n​g​ ​f​r​o​m​ ​t​h​e​ ​h​i​s​t​o​r​y​ ​f​o​r​ ​g​o​o​d​?​ ​I​t​ ​c​a​n​n​o​t​ ​b​e​ ​b​r​o​u​g​h​t​ ​b​a​c​k​.
+			 */
+			remove_question: string
+			/**
+			 * K​e​e​p​ ​i​t
+			 */
+			keep: string
+			/**
+			 * S​h​o​w​ ​e​a​r​l​i​e​r​ ​r​e​v​i​s​i​o​n​s
+			 */
+			show_earlier: string
+			/**
+			 * R​e​t​i​r​e​d​ ​(​{​c​o​u​n​t​|​n​u​m​}​)
+			 * @param {number} count
+			 */
+			retired: RequiredParams<'count|num'>
+			/**
+			 * R​e​s​t​o​r​e
+			 */
+			restore: string
+			/**
+			 * R​e​s​t​o​r​e​ ​{​l​a​b​e​l​}
+			 * @param {unknown} label
+			 */
+			restore_label: RequiredParams<'label'>
+		}
+		tag_manager: {
+			/**
+			 * D​e​s​c​r​i​b​e​ ​a​s​ ​t​o​p​i​c​…
+			 */
+			describe: string
+			/**
+			 * M​a​n​a​g​e
+			 */
+			tabs_label: string
+			/**
+			 * T​a​g​s
+			 */
+			tab_tags: string
+			/**
+			 * T​o​p​i​c​s
+			 */
+			tab_topics: string
+			/**
+			 * P​r​o​p​o​s​e​d​ ​t​o​p​i​c​s
+			 */
+			tab_proposed: string
+			/**
+			 * T​o​p​i​c​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​f​r​e​s​h​e​d​,​ ​s​o​ ​t​h​i​s​ ​l​i​s​t​ ​m​a​y​ ​b​e​ ​o​u​t​ ​o​f​ ​d​a​t​e​.
+			 */
+			stale: string
+			/**
+			 * T​o​p​i​c​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​l​o​a​d​e​d​.
+			 */
+			load_failed: string
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​t​i​r​e​d​,​ ​s​o​ ​t​h​e​ ​t​a​g​ ​w​a​s​ ​n​o​t​ ​d​e​l​e​t​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 * @param {unknown} label
+			 */
+			retire_failed: RequiredParams<'label'>
+			/**
+			 * T​h​e​ ​t​a​g​ ​w​a​s​ ​n​o​t​ ​d​e​l​e​t​e​d​,​ ​b​u​t​ ​“​{​l​a​b​e​l​}​”​ ​i​s​ ​n​o​w​ ​r​e​t​i​r​e​d​.​ ​R​e​s​t​o​r​e​ ​i​t​ ​u​n​d​e​r​ ​R​e​t​i​r​e​d​ ​i​n​ ​t​h​e​ ​T​o​p​i​c​s​ ​t​a​b​ ​t​o​ ​h​a​v​e​ ​i​t​ ​s​u​g​g​e​s​t​e​d​ ​a​g​a​i​n​.
+			 * @param {unknown} label
+			 */
+			retired_not_deleted: RequiredParams<'label'>
+			/**
+			 * “​{​l​a​b​e​l​}​”​ ​i​s​ ​a​ ​t​o​p​i​c​:​ ​i​t​ ​i​s​ ​r​e​t​i​r​e​d​ ​i​n​t​o​ ​t​h​e​ ​t​a​g​ ​y​o​u​ ​m​e​r​g​e​ ​i​t​ ​i​n​t​o​,​ ​w​h​i​c​h​ ​t​a​k​e​s​ ​i​t​s​ ​d​e​f​i​n​i​t​i​o​n​ ​i​f​ ​i​t​ ​h​a​s​ ​n​o​n​e​.
+			 * @param {unknown} label
+			 */
+			merge_note: RequiredParams<'label'>
+			/**
+			 * A​l​s​o​ ​r​e​t​i​r​e​ ​t​h​i​s​ ​t​o​p​i​c​,​ ​s​o​ ​i​t​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​s​u​g​g​e​s​t​e​d
+			 */
+			retire_too: string
+		}
+		rail: {
+			/**
+			 * N​e​e​d​s​ ​r​e​v​i​e​w
+			 */
+			needs_review: string
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​s​u​g​g​e​s​t​i​o​n​|​s​u​g​g​e​s​t​i​o​n​s​}​}​ ​i​n​ ​{​r​o​o​m​}
+			 * @param {number} count
+			 * @param {unknown} room
+			 */
+			count_room: RequiredParams<'count|num' | 'room'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​s​u​g​g​e​s​t​i​o​n​|​s​u​g​g​e​s​t​i​o​n​s​}​}​ ​i​n​ ​a​l​l​ ​r​o​o​m​s
+			 * @param {number} count
+			 */
+			count_all: RequiredParams<'count|num'>
+		}
+	}
 	embed: {
 		/**
 		 * R​e​c​o​r​d​e​d​ ​w​i​t​h​ ​C​a​s​s​i​n​i
@@ -17364,6 +18852,1336 @@ export type TranslationFunctions = {
 				 * Downloaded {file}.
 				 */
 				downloaded: (arg: { file: unknown }) => LocalizedString
+			}
+		}
+		topics: {
+			shared: {
+				/**
+				 * Preview
+				 */
+				preview_badge: () => LocalizedString
+				/**
+				 * Topic suggestions are a preview. They can be wrong or miss topics, and have been tested on English meetings only.
+				 */
+				preview_note: () => LocalizedString
+				/**
+				 * People who can tag meetings can see this topic’s name and definition.
+				 */
+				topic_notice: () => LocalizedString
+				/**
+				 * Too long for Cassini: this definition is longer than the topic model can read, so the topic is not suggested. Shorten it.
+				 */
+				too_long_note: () => LocalizedString
+				/**
+				 * Built-in topic. Cassini looks for typical English phrases near the start of the meeting, and one matching passage is enough.
+				 */
+				starter_note_opening: () => LocalizedString
+				/**
+				 * Built-in topic. Cassini looks for typical English phrases near the end of the meeting, and one matching passage is enough.
+				 */
+				starter_note_closing: () => LocalizedString
+				/**
+				 * Built-in topic. Cassini looks for typical English phrases anywhere in the meeting, and one matching passage is enough.
+				 */
+				starter_note_anywhere: () => LocalizedString
+				/**
+				 * With your own definition this becomes an ordinary topic: Cassini stops looking for those phrases and suggests it only for longer discussions that match your text. Its history can bring the built-in wording back.
+				 */
+				starter_edit_warning: () => LocalizedString
+				/**
+				 * These passages are close to the definition, but contain none of the phrases this built-in topic looks for, or are in another part of the meeting. Changing the definition will not add them.
+				 */
+				starter_missed_note: () => LocalizedString
+				/**
+				 * {count|num} {{character|characters}} left
+				 */
+				definition_left: (arg: { count: number }) => LocalizedString
+				/**
+				 * {count|num} {{character|characters}} over the limit
+				 */
+				definition_over: (arg: { count: number }) => LocalizedString
+				/**
+				 * That did not work. Try again.
+				 */
+				did_not_work: () => LocalizedString
+				/**
+				 * Someone else changed this topic while you were editing. What you typed is kept. Check it, then save again.
+				 */
+				edit_conflict: () => LocalizedString
+				/**
+				 * Current definition: {definition}
+				 */
+				current_definition: (arg: { definition: unknown }) => LocalizedString
+				/**
+				 * “{text}”
+				 */
+				quoted: (arg: { text: unknown }) => LocalizedString
+				/**
+				 *  · 
+				 */
+				separator: () => LocalizedString
+				/**
+				 * , 
+				 */
+				list_separator: () => LocalizedString
+				/**
+				 * (opens in a new tab)
+				 */
+				new_tab: () => LocalizedString
+			}
+			refusal: {
+				/**
+				 * “{name}” is already a topic. Choose another name.
+				 */
+				label_taken_named: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * Another topic already has that name. Choose another name.
+				 */
+				label_taken: () => LocalizedString
+				/**
+				 * “{name}” was a topic that has been retired.
+				 */
+				topic_retired_named: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * That topic has been retired.
+				 */
+				topic_retired: () => LocalizedString
+				/**
+				 * Another tag on your meetings is already called “{name}”. Choose another name, or merge the two in the Tags tab.
+				 */
+				label_exists_named: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * Another tag on your meetings is already called that name. Choose another name, or merge the two in the Tags tab.
+				 */
+				label_exists: () => LocalizedString
+				/**
+				 * Another tag change of yours is still running. Wait for it to finish, then try again.
+				 */
+				busy: () => LocalizedString
+				/**
+				 * Someone else changed this topic meanwhile. Try again.
+				 */
+				revision_conflict: () => LocalizedString
+				/**
+				 * You have changed many definitions in the last hour. Try again later.
+				 */
+				rate_limited: () => LocalizedString
+				/**
+				 * The library already has the most topics it can hold. Retire one first.
+				 */
+				library_full: () => LocalizedString
+				/**
+				 * Topic suggestions were switched off on this server, so nothing was saved. An administrator can switch them on again.
+				 */
+				disabled: () => LocalizedString
+				/**
+				 * This topic is no longer in the library. Close this and check the list.
+				 */
+				not_found: () => LocalizedString
+				/**
+				 * That change did not go through. Try again.
+				 */
+				request_collision: () => LocalizedString
+				/**
+				 * This is the topic's current wording, so it cannot be removed from the history. Edit the topic to change it.
+				 */
+				current_revision: () => LocalizedString
+				/**
+				 * Only the person who wrote this wording, or an administrator, can remove it from the history.
+				 */
+				not_allowed: () => LocalizedString
+				/**
+				 * The name must be 1 to 64 characters, on one line.
+				 */
+				label_invalid: () => LocalizedString
+				/**
+				 * The definition must be 1 to {limit|num} characters.
+				 */
+				definition_invalid: (arg: { limit: number }) => LocalizedString
+				/**
+				 * Cassini is still preparing its tag index. Try again in a moment.
+				 */
+				index_preparing: () => LocalizedString
+			}
+			preview_failure: {
+				/**
+				 * You have previewed many new definitions in a short time. The preview starts by itself in a moment.
+				 */
+				rate_limited: () => LocalizedString
+				/**
+				 * You have previewed many new definitions in a short time. The preview starts by itself in about {seconds|num} {{second|seconds}}.
+				 */
+				rate_limited_seconds: (arg: { seconds: number }) => LocalizedString
+				/**
+				 * You have previewed many new definitions in a short time. The preview starts by itself in about {minutes|num} {{minute|minutes}}.
+				 */
+				rate_limited_minutes: (arg: { minutes: number }) => LocalizedString
+				/**
+				 * The passage preview is not available on this server right now.
+				 */
+				unavailable: () => LocalizedString
+				/**
+				 * This definition is longer than the topic model can read. Shorten it to preview matches.
+				 */
+				too_long: () => LocalizedString
+				/**
+				 * The preview of a new definition waits while a meeting is being recorded or transcribed. It starts by itself when that has finished.
+				 */
+				waiting: () => LocalizedString
+				/**
+				 * Cassini is still preparing the topics. The preview starts by itself when they are ready.
+				 */
+				preparing: () => LocalizedString
+				/**
+				 * Other previews are running. This one starts by itself in a moment.
+				 */
+				busy: () => LocalizedString
+				/**
+				 * The preview needs the topic model, which is not ready on this server. An administrator can check it in the Cassini settings.
+				 */
+				model: () => LocalizedString
+				/**
+				 * Topic suggestions were switched off on this server.
+				 */
+				disabled: () => LocalizedString
+				/**
+				 * Shorten the definition to preview matches.
+				 */
+				shorten: () => LocalizedString
+				/**
+				 * This topic is no longer in the library.
+				 */
+				gone: () => LocalizedString
+				/**
+				 * The passage preview failed.
+				 */
+				failed: () => LocalizedString
+			}
+			/**
+			 * On {meetings|num} {{meeting|meetings}}
+			 */
+			usage: (arg: { meetings: number }) => LocalizedString
+			/**
+			 * On {meetings|num} {{meeting|meetings}} · {pending|num} to review
+			 */
+			usage_pending: (arg: { meetings: number, pending: number }) => LocalizedString
+			room_warning: {
+				/**
+				 * This keeps an existing tag. Describing it shows its name to everyone who can tag.
+				 */
+				general: () => LocalizedString
+				/**
+				 * This tag is only on meetings from {rooms} that you can read. Describing it shows its name to everyone who can tag.
+				 */
+				only: (arg: { rooms: unknown }) => LocalizedString
+				/**
+				 * This tag is on meetings from {rooms}. Describing it shows its name to everyone who can tag.
+				 */
+				several: (arg: { rooms: unknown }) => LocalizedString
+				/**
+				 * one room
+				 */
+				one_room: () => LocalizedString
+			}
+			meeting: {
+				/**
+				 * Suggested from the transcript. Not saved to the recording until someone confirms it.
+				 */
+				suggestion_note: () => LocalizedString
+				/**
+				 * Suggestions have not been validated for this meeting's language.
+				 */
+				unvalidated_note: () => LocalizedString
+				/**
+				 * This meeting's audio changed since its tags were made. Its old tags need attention first, in the transcript, before a topic can be confirmed.
+				 */
+				unresolved_note: () => LocalizedString
+				/**
+				 * {{One matching passage|?? matching passages}}
+				 */
+				why_starter: (arg: { count: number | string | boolean }) => LocalizedString
+				/**
+				 * One short, focused discussion
+				 */
+				why_short_strong: () => LocalizedString
+				/**
+				 * Discussed for about {{a minute|?? minutes}}
+				 */
+				why_discussed: (arg: { minutes: number | string | boolean }) => LocalizedString
+				/**
+				 * Discussed for about {{a minute|?? minutes}} across {passages|num} passages
+				 */
+				why_discussed_across: (arg: { minutes: number | string | boolean, passages: number }) => LocalizedString
+				/**
+				 * Discussed for about {{a minute|?? minutes}}, and mentioned briefly in {brief|num} more {{passage|passages}}
+				 */
+				why_discussed_brief: (arg: { brief: number, minutes: number | string | boolean }) => LocalizedString
+				/**
+				 * Discussed for about {{a minute|?? minutes}} across {passages|num} passages, and mentioned briefly in {brief|num} more {{passage|passages}}
+				 */
+				why_discussed_across_brief: (arg: { brief: number, minutes: number | string | boolean, passages: number }) => LocalizedString
+				/**
+				 * Topic suggestions: this meeting is waiting to be checked.
+				 */
+				note_waiting: () => LocalizedString
+				/**
+				 * Topic suggestions: this meeting has not been checked yet.
+				 */
+				note_not_checked: () => LocalizedString
+				/**
+				 * Topic suggestions: this meeting could not be checked ({reason}).
+				 */
+				note_unavailable: (arg: { reason: unknown }) => LocalizedString
+				/**
+				 * Topic suggestions: this meeting could not be checked (checking it failed). An administrator can retry it.
+				 */
+				note_blocked: () => LocalizedString
+			}
+			reason: {
+				/**
+				 * no transcript
+				 */
+				no_transcript: () => LocalizedString
+				/**
+				 * the transcript is empty
+				 */
+				transcript_has_no_words: () => LocalizedString
+				/**
+				 * the transcript is damaged
+				 */
+				transcript_integrity: () => LocalizedString
+				/**
+				 * it was published in an older file format
+				 */
+				unsupported_format: () => LocalizedString
+				/**
+				 * the recording is missing
+				 */
+				recording_missing: () => LocalizedString
+				/**
+				 * transcription was off
+				 */
+				transcription_disabled: () => LocalizedString
+				/**
+				 * it could not be read
+				 */
+				unknown: () => LocalizedString
+				/**
+				 * checking failed
+				 */
+				blocked: () => LocalizedString
+			}
+			coverage: {
+				/**
+				 * {parts}.
+				 */
+				line: (arg: { parts: unknown }) => LocalizedString
+				/**
+				 * Checked {checked|num} of the {visible|num} {{meeting|meetings}} you can see
+				 */
+				checked: (arg: { checked: number, visible: number }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} waiting
+				 */
+				waiting: (arg: { count: number }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} could not be checked ({reasons})
+				 */
+				unavailable: (arg: { count: number, reasons: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} not checked yet
+				 */
+				not_checked: (arg: { count: number }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} in {{a language|languages}} not yet validated
+				 */
+				unvalidated: (arg: { count: number }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} in an unknown language
+				 */
+				unknown_language: (arg: { count: number }) => LocalizedString
+				/**
+				 * A missing suggestion does not mean the topic was absent: short mentions are missed, and speech-recognition errors carry through.
+				 */
+				limits: () => LocalizedString
+			}
+			queue_why: {
+				/**
+				 * one short, focused discussion
+				 */
+				short_strong: () => LocalizedString
+				/**
+				 * {{one matching passage|?? matching passages}}
+				 */
+				starter: (arg: { count: number | string | boolean }) => LocalizedString
+				/**
+				 * {count|num} {{word|words}} about this topic
+				 */
+				words: (arg: { count: number }) => LocalizedString
+			}
+			/**
+			 * {count|num} suggested
+			 */
+			suggested_badge: (arg: { count: number }) => LocalizedString
+			terms_notice: {
+				/**
+				 * This wording reuses words from meetings in {room}: {terms}. Everyone who can tag will see them. Change the words, or save it as it is.
+				 */
+				room_terms: (arg: { room: unknown, terms: unknown }) => LocalizedString
+				/**
+				 * This wording reuses words from meetings in {room}. Everyone who can tag will see them. Change the words, or save it as it is.
+				 */
+				room: (arg: { room: unknown }) => LocalizedString
+				/**
+				 * This wording reuses words from the meetings: {terms}. Everyone who can tag will see them. Change the words, or save it as it is.
+				 */
+				terms: (arg: { terms: unknown }) => LocalizedString
+				/**
+				 * This wording reuses words from the meetings. Everyone who can tag will see them. Change the words, or save it as it is.
+				 */
+				plain: () => LocalizedString
+			}
+			popover: {
+				/**
+				 * Suggested topic: {label}
+				 */
+				label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Show less
+				 */
+				show_less: () => LocalizedString
+				/**
+				 * Show the whole definition
+				 */
+				show_whole: () => LocalizedString
+				/**
+				 * Choose passages to tag
+				 */
+				choose_passages: () => LocalizedString
+				/**
+				 * Include passage {number} at {time}
+				 */
+				include_passage: (arg: { number: unknown, time: unknown }) => LocalizedString
+				/**
+				 * Show transcript at {time}
+				 */
+				show_transcript_at: (arg: { time: unknown }) => LocalizedString
+				/**
+				 * Brief mention
+				 */
+				brief_mention: () => LocalizedString
+				/**
+				 * Not this meeting
+				 */
+				not_this_meeting: () => LocalizedString
+				/**
+				 * Confirm
+				 */
+				confirm: () => LocalizedString
+				/**
+				 * Choose up to {max|num} passages.
+				 */
+				choose_up_to: (arg: { max: number }) => LocalizedString
+				/**
+				 * Tag {count|num} {{passage|passages}}
+				 */
+				tag_passages: (arg: { count: number }) => LocalizedString
+			}
+			suggested: {
+				/**
+				 * Suggested topics
+				 */
+				group_label: () => LocalizedString
+				/**
+				 * Suggested
+				 */
+				heading: () => LocalizedString
+				/**
+				 * Suggested topic {label}
+				 */
+				chip_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Show fewer
+				 */
+				show_fewer: () => LocalizedString
+				/**
+				 * Show {count|num} more {{suggestion|suggestions}}
+				 */
+				show_more: (arg: { count: number }) => LocalizedString
+				/**
+				 * Decided for this meeting ({count|num})
+				 */
+				decided: (arg: { count: number }) => LocalizedString
+				/**
+				 * confirmed
+				 */
+				status_confirmed: () => LocalizedString
+				/**
+				 * already tagged
+				 */
+				status_already_tagged: () => LocalizedString
+				/**
+				 * not this meeting
+				 */
+				status_rejected: () => LocalizedString
+				/**
+				 * Reopen
+				 */
+				reopen: () => LocalizedString
+				/**
+				 * Reopen “{label}”
+				 */
+				reopen_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Undo
+				 */
+				undo: () => LocalizedString
+				/**
+				 * Undo confirming “{label}”
+				 */
+				undo_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Remove the tag to reopen
+				 */
+				remove_tag_to_reopen: () => LocalizedString
+				/**
+				 * Suggestions could not be refreshed.
+				 */
+				stale: () => LocalizedString
+				/**
+				 * Confirmed “{label}”.
+				 */
+				toast_confirmed: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Tagged {count|num} {{passage|passages}} with “{label}”.
+				 */
+				toast_tagged: (arg: { count: number, label: unknown }) => LocalizedString
+				/**
+				 * “{label}” won't be suggested for this meeting.
+				 */
+				toast_rejected: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * The change to “{label}” could not be undone.
+				 */
+				undo_failed: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * The suggested passages changed. Open the topic to review them again.
+				 */
+				evidence_changed: () => LocalizedString
+				/**
+				 * This meeting's old tags need attention before a topic can be confirmed.
+				 */
+				marks_unresolved: () => LocalizedString
+				/**
+				 * Someone decided this meanwhile.
+				 */
+				decided_meanwhile: () => LocalizedString
+				/**
+				 * “{label}” is still a tag on this meeting. Remove the tag first.
+				 */
+				still_tagged: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * “{label}” has been retired, so it is no longer suggested.
+				 */
+				retired: (arg: { label: unknown }) => LocalizedString
+			}
+			review: {
+				/**
+				 * Needs review
+				 */
+				title: () => LocalizedString
+				/**
+				 * Close Needs review
+				 */
+				close_label: () => LocalizedString
+				/**
+				 * Topic suggestions are switched off.
+				 */
+				switched_off: () => LocalizedString
+				/**
+				 * The suggestions could not be loaded.
+				 */
+				load_failed: () => LocalizedString
+				/**
+				 * Confirmed “{label}” on “{title}”.
+				 */
+				confirmed_one: (arg: { label: unknown, title: unknown }) => LocalizedString
+				/**
+				 * Confirmed “{label}” on {count|num} {{meeting|meetings}}.
+				 */
+				confirmed_many: (arg: { count: number, label: unknown }) => LocalizedString
+				/**
+				 * “{label}” will not be suggested for “{title}”.
+				 */
+				rejected_one: (arg: { label: unknown, title: unknown }) => LocalizedString
+				/**
+				 * “{label}” will not be suggested for {count|num} {{meeting|meetings}}.
+				 */
+				rejected_many: (arg: { count: number, label: unknown }) => LocalizedString
+				/**
+				 * “{label}” was retired meanwhile, so it is no longer suggested.
+				 */
+				retired: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * “{title}” was already decided by someone else.
+				 */
+				gone_one: (arg: { title: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting was|meetings were}} already decided by someone else.
+				 */
+				gone_many: (arg: { count: number }) => LocalizedString
+				/**
+				 * “{title}” is no longer available to you.
+				 */
+				missing_one: (arg: { title: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting is|meetings are}} no longer available to you.
+				 */
+				missing_many: (arg: { count: number }) => LocalizedString
+				/**
+				 * “{title}” has old tags that need attention first.
+				 */
+				unresolved_one: (arg: { title: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting has|meetings have}} old tags that need attention first.
+				 */
+				unresolved_many: (arg: { count: number }) => LocalizedString
+				/**
+				 * “{title}” could not be changed. Try again.
+				 */
+				failed_one: (arg: { title: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} could not be changed. Try again.
+				 */
+				failed_many: (arg: { count: number }) => LocalizedString
+				/**
+				 * Undone: “{label}” is suggested again for “{title}”.
+				 */
+				undone_one: (arg: { label: unknown, title: unknown }) => LocalizedString
+				/**
+				 * Undone: “{label}” is suggested again for {count|num} {{meeting|meetings}}.
+				 */
+				undone_many: (arg: { count: number, label: unknown }) => LocalizedString
+				/**
+				 * “{title}” changed again meanwhile and could not be undone.
+				 */
+				changed_again_one: (arg: { title: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} changed again meanwhile and could not be undone.
+				 */
+				changed_again_many: (arg: { count: number }) => LocalizedString
+				/**
+				 * “{title}” could not be undone. Try again.
+				 */
+				undo_failed_one: (arg: { title: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}} could not be undone. Try again.
+				 */
+				undo_failed_many: (arg: { count: number }) => LocalizedString
+				/**
+				 * Undo
+				 */
+				undo: () => LocalizedString
+				/**
+				 * Arrows move, Space selects, C confirms, R says “not this meeting”.
+				 */
+				keys_hint: () => LocalizedString
+				/**
+				 * Loading suggestions…
+				 */
+				loading: () => LocalizedString
+				/**
+				 * Nothing to review in {room}. {others|num} {{suggestion waits|suggestions wait}} in other rooms.
+				 */
+				empty_room_named: (arg: { others: number, room: unknown }) => LocalizedString
+				/**
+				 * Nothing to review in this room. {others|num} {{suggestion waits|suggestions wait}} in other rooms.
+				 */
+				empty_room: (arg: { others: number }) => LocalizedString
+				/**
+				 * Show all rooms
+				 */
+				show_all_rooms: () => LocalizedString
+				/**
+				 * Meetings are waiting to be checked. Reopen Needs review after processing finishes.
+				 */
+				empty_waiting: () => LocalizedString
+				/**
+				 * No meetings to review here.
+				 */
+				empty_no_meetings: () => LocalizedString
+				/**
+				 * An administrator can check past meetings in Settings.
+				 */
+				empty_not_checked: () => LocalizedString
+				/**
+				 * Nothing to review. To try another topic, open Manage tags → Topics.
+				 */
+				empty_done: () => LocalizedString
+				/**
+				 * Suggested: {label}
+				 */
+				group_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{meeting|meetings}}
+				 */
+				group_meetings: (arg: { count: number }) => LocalizedString
+				/**
+				 * Confirm selected
+				 */
+				confirm_selected: () => LocalizedString
+				/**
+				 * Confirm selected ({count|num})
+				 */
+				confirm_selected_count: (arg: { count: number }) => LocalizedString
+				/**
+				 * Not these meetings
+				 */
+				not_these_meetings: () => LocalizedString
+				/**
+				 * Select first {count|num} {{meeting|meetings}}
+				 */
+				select_first: (arg: { count: number }) => LocalizedString
+				/**
+				 * Select all shown meetings
+				 */
+				select_all: () => LocalizedString
+				/**
+				 * At most {count|num} {{meeting|meetings}} at once.
+				 */
+				at_most: (arg: { count: number }) => LocalizedString
+				/**
+				 * Select {title} for {label}
+				 */
+				select_row: (arg: { label: unknown, title: unknown }) => LocalizedString
+				/**
+				 * Open passage at {time}
+				 */
+				passage_label: (arg: { time: unknown }) => LocalizedString
+				/**
+				 * Passage at {time}
+				 */
+				passage: (arg: { time: unknown }) => LocalizedString
+				/**
+				 * Confirm
+				 */
+				confirm: () => LocalizedString
+				/**
+				 * Confirm {label} on {title}
+				 */
+				confirm_row: (arg: { label: unknown, title: unknown }) => LocalizedString
+				/**
+				 * Not this meeting
+				 */
+				not_this_meeting: () => LocalizedString
+				/**
+				 * Not this meeting: {label} on {title}
+				 */
+				reject_row: (arg: { label: unknown, title: unknown }) => LocalizedString
+				/**
+				 * Show more
+				 */
+				show_more: () => LocalizedString
+			}
+			editor: {
+				/**
+				 * Pricing
+				 */
+				example_pricing_label: () => LocalizedString
+				/**
+				 * Deciding what to charge customers: price points, a free tier versus paid plans, subscriptions, discounts and what customers are willing to pay.
+				 */
+				example_pricing_definition: () => LocalizedString
+				/**
+				 * Product naming
+				 */
+				example_naming_label: () => LocalizedString
+				/**
+				 * Brainstorming possible names for a product and deciding which name to use.
+				 */
+				example_naming_definition: () => LocalizedString
+				/**
+				 * New topic
+				 */
+				new_label: () => LocalizedString
+				/**
+				 * Edit topic {label}
+				 */
+				edit_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Start with an example
+				 */
+				start_example: () => LocalizedString
+				/**
+				 * Topic name
+				 */
+				name: () => LocalizedString
+				/**
+				 * Colour: {name}
+				 */
+				colour: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * Topic colour
+				 */
+				colour_picker: () => LocalizedString
+				/**
+				 * What is this topic about?
+				 */
+				definition: () => LocalizedString
+				/**
+				 * Describe one subject in the language people use in your meetings.
+				 */
+				definition_hint: () => LocalizedString
+				/**
+				 * For example: Preparing a software release, testing it on staging, and deciding when to publish it.
+				 */
+				definition_placeholder: () => LocalizedString
+				/**
+				 * The topic could not be saved. Try again.
+				 */
+				save_failed: () => LocalizedString
+				/**
+				 * Restore
+				 */
+				restore: () => LocalizedString
+				/**
+				 * or
+				 */
+				or: () => LocalizedString
+				/**
+				 * create a separate topic
+				 */
+				create_separate: () => LocalizedString
+				/**
+				 * Current name: {label}
+				 */
+				current_name: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Create topic
+				 */
+				create: () => LocalizedString
+			}
+			examples: {
+				/**
+				 * Passage preview
+				 */
+				title: () => LocalizedString
+				/**
+				 * Finding passages…
+				 */
+				finding: () => LocalizedString
+				/**
+				 * No checked meetings to compare yet.
+				 */
+				no_meetings: () => LocalizedString
+				/**
+				 * {matched|num} matching {{passage|passages}} · {checked|num} of {available|num} checked {{meeting|meetings}} compared.
+				 */
+				line_all: (arg: { available: number, checked: number, matched: number }) => LocalizedString
+				/**
+				 * Showing {first}–{last} of {matched|num} matching {{passage|passages}} · {checked|num} of {available|num} checked {{meeting|meetings}} compared.
+				 */
+				line_page: (arg: { available: number, checked: number, first: unknown, last: unknown, matched: number }) => LocalizedString
+				/**
+				 * Updating…
+				 */
+				updating: () => LocalizedString
+				/**
+				 * Matching passages
+				 */
+				matching: () => LocalizedString
+				/**
+				 * Possible missed matches
+				 */
+				missed: () => LocalizedString
+				/**
+				 * Of the passages Cassini would skip, these are the most similar to your definition. If one belongs under this topic, try adjusting the definition.
+				 */
+				missed_note: () => LocalizedString
+				/**
+				 * Matching passage pages
+				 */
+				pages_label: () => LocalizedString
+				/**
+				 * Previous
+				 */
+				previous: () => LocalizedString
+				/**
+				 * Match page
+				 */
+				page_label: () => LocalizedString
+				/**
+				 * Page {page} of {count}
+				 */
+				page_of: (arg: { count: unknown, page: unknown }) => LocalizedString
+				/**
+				 * Next
+				 */
+				next: () => LocalizedString
+				/**
+				 * Back to preview
+				 */
+				back: () => LocalizedString
+				/**
+				 * {title} · {day} · at {time}
+				 */
+				passage_link: (arg: { day: unknown, time: unknown, title: unknown }) => LocalizedString
+				/**
+				 * Excerpt unavailable
+				 */
+				excerpt_unavailable: () => LocalizedString
+				/**
+				 * Browse all {count|num} {{match|matches}}
+				 */
+				browse_all: (arg: { count: number }) => LocalizedString
+			}
+			inbox: {
+				/**
+				 * Subjects that keep coming up in a room's meetings and that no topic covers yet. You only see a proposed topic when you can read every meeting it comes from.
+				 */
+				intro: () => LocalizedString
+				/**
+				 * Room
+				 */
+				room: () => LocalizedString
+				/**
+				 * All rooms
+				 */
+				all_rooms: () => LocalizedString
+				/**
+				 * Unnamed room
+				 */
+				unnamed_room: () => LocalizedString
+				/**
+				 * “{label}” has its new definition.
+				 */
+				sharpened: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * The definition could not be saved. Try again.
+				 */
+				sharpen_failed: () => LocalizedString
+				/**
+				 * Definition of {label}
+				 */
+				sharpen_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Sharpen the definition of “{label}” so it covers the proposed topic too?
+				 */
+				sharpen_question: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * New definition
+				 */
+				new_definition: () => LocalizedString
+				/**
+				 * Not now
+				 */
+				not_now: () => LocalizedString
+				/**
+				 * Save definition
+				 */
+				save_definition: () => LocalizedString
+				/**
+				 * Save definition anyway
+				 */
+				save_definition_anyway: () => LocalizedString
+				/**
+				 * Someone else already decided about this proposed topic. To keep what you typed, copy it and use New topic in the Topics tab.
+				 */
+				decided_keep: () => LocalizedString
+				/**
+				 * “{name}” was a topic that has been retired. Restore it in the Topics tab, choose another name, or create a separate topic with this name.
+				 */
+				retired_name: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * The topic could not be created. Try again.
+				 */
+				create_failed: () => LocalizedString
+				/**
+				 * Someone else already decided about this proposed topic. The list is up to date now.
+				 */
+				decided: () => LocalizedString
+				/**
+				 * That topic has been retired meanwhile. Choose another topic.
+				 */
+				retired_meanwhile: () => LocalizedString
+				/**
+				 * “{label}” is a topic now. Its suggestions will need review like any other.
+				 */
+				created: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Proposed topics could not be loaded.
+				 */
+				load_failed: () => LocalizedString
+				/**
+				 * Loading proposed topics…
+				 */
+				loading: () => LocalizedString
+				/**
+				 * No proposed topics right now. Cassini looks at each room again after new meetings, and once a night.
+				 */
+				empty: () => LocalizedString
+				/**
+				 * Proposed topic: {name}
+				 */
+				card_label: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * Proposed
+				 */
+				proposed: () => LocalizedString
+				/**
+				 * {meetings|num} {{meeting|meetings}} on {days|num} {{day|days}} · {room}
+				 */
+				card_meta: (arg: { days: number, meetings: number, room: unknown }) => LocalizedString
+				/**
+				 * mostly greetings and wrap-ups
+				 */
+				flag_edges: () => LocalizedString
+				/**
+				 * in most of the room's meetings
+				 */
+				flag_routine: () => LocalizedString
+				/**
+				 * Words from meetings in {room}: {words}
+				 */
+				words_from: (arg: { room: unknown, words: unknown }) => LocalizedString
+				/**
+				 * Proposed as:
+				 */
+				proposed_as: () => LocalizedString
+				/**
+				 * words from meetings in {room}: {words}
+				 */
+				proposed_words: (arg: { room: unknown, words: unknown }) => LocalizedString
+				/**
+				 * Close to the topic “{label}”: link it there if it is the same thing.
+				 */
+				nearest: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Name it in your words
+				 */
+				name_placeholder: () => LocalizedString
+				/**
+				 * Definition
+				 */
+				definition: () => LocalizedString
+				/**
+				 * What is this topic about?
+				 */
+				definition_placeholder: () => LocalizedString
+				/**
+				 * Create a separate topic
+				 */
+				create_separate: () => LocalizedString
+				/**
+				 * Create topic
+				 */
+				create: () => LocalizedString
+				/**
+				 * Create topic anyway
+				 */
+				create_anyway: () => LocalizedString
+				/**
+				 * Topic to link to
+				 */
+				link_target: () => LocalizedString
+				/**
+				 * Choose a topic
+				 */
+				choose_topic: () => LocalizedString
+				/**
+				 * Link
+				 */
+				link: () => LocalizedString
+				/**
+				 * Linked to that topic.
+				 */
+				linked_done: () => LocalizedString
+				/**
+				 * Link to topic
+				 */
+				link_to_topic: () => LocalizedString
+				/**
+				 * Dismiss
+				 */
+				dismiss: () => LocalizedString
+				/**
+				 * Dismissed: it will not be proposed again.
+				 */
+				dismissed_done: () => LocalizedString
+				/**
+				 * Dismissed ({count|num})
+				 */
+				dismissed: (arg: { count: number }) => LocalizedString
+				/**
+				 * Restore
+				 */
+				restore: () => LocalizedString
+				/**
+				 * Restore {name}
+				 */
+				restore_label: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * Restored.
+				 */
+				restored: () => LocalizedString
+				/**
+				 * Linked ({count|num})
+				 */
+				linked: (arg: { count: number }) => LocalizedString
+				/**
+				 * linked to “{label}”
+				 */
+				linked_to: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Restored: “{name}” is a proposed topic again.
+				 */
+				restored_linked: (arg: { name: unknown }) => LocalizedString
+			}
+			panel: {
+				/**
+				 * Cassini suggests these topics for meetings by comparing transcripts with each definition. Someone confirms every suggestion before it becomes a tag.
+				 */
+				intro: () => LocalizedString
+				/**
+				 * Suggestions are paused on this server; definitions are kept.
+				 */
+				paused: () => LocalizedString
+				/**
+				 * New topic
+				 */
+				new_topic: () => LocalizedString
+				/**
+				 * No topics yet. Create one with New topic, or use Describe as topic… on a tag in the Tags tab.
+				 */
+				empty: () => LocalizedString
+				/**
+				 * Built-in
+				 */
+				built_in: () => LocalizedString
+				/**
+				 * Preparing
+				 */
+				preparing: () => LocalizedString
+				/**
+				 * Preparing: Cassini has not read this definition yet. The topic is suggested once it has.
+				 */
+				preparing_note: () => LocalizedString
+				/**
+				 * Too long
+				 */
+				too_long: () => LocalizedString
+				/**
+				 * Very common
+				 */
+				broad: () => LocalizedString
+				/**
+				 * Very common: suggested or confirmed on most of the meetings you can read. The definition may be too general.
+				 */
+				broad_note: () => LocalizedString
+				/**
+				 * Edit {label}
+				 */
+				edit_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * History
+				 */
+				history: () => LocalizedString
+				/**
+				 * History of {label}
+				 */
+				history_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Retire
+				 */
+				retire: () => LocalizedString
+				/**
+				 * Retire {label}
+				 */
+				retire_label: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Saved.
+				 */
+				saved: () => LocalizedString
+				/**
+				 * Saved. Renaming it in your meetings…
+				 */
+				saved_renaming: () => LocalizedString
+				/**
+				 * Saved. Changing its colour in your meetings…
+				 */
+				saved_recolouring: () => LocalizedString
+				/**
+				 * Saved. Your meetings still show the old name or colour: updating them did not start. Change the tag again in the Tags tab to update them.
+				 */
+				saved_files_unchanged: () => LocalizedString
+				/**
+				 * “{label}” was retired while you were editing it. Restore it under Retired to edit it.
+				 */
+				retired_while_editing: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * “{label}” is retired: no new suggestions. Its tags stay on meetings.
+				 */
+				retired_done: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * “{label}” is restored.
+				 */
+				restored_done: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Another topic is already called “{label}”. Rename or retire that one first.
+				 */
+				label_taken: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * “{label}” was changed meanwhile. The list is up to date now: try again.
+				 */
+				changed_meanwhile: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * The history could not be loaded.
+				 */
+				history_failed: () => LocalizedString
+				/**
+				 * The earlier revisions could not be loaded.
+				 */
+				earlier_failed: () => LocalizedString
+				/**
+				 * That revision could not be removed. Try again.
+				 */
+				redact_failed: () => LocalizedString
+				/**
+				 * “{label}” is back to revision {revision}.
+				 */
+				back_to_revision: (arg: { label: unknown, revision: unknown }) => LocalizedString
+				/**
+				 * “{label}” is back to revision {revision}. Your meetings still show the old name or colour: updating them did not start. Change the tag again in the Tags tab to update them.
+				 */
+				back_to_revision_files_unchanged: (arg: { label: unknown, revision: unknown }) => LocalizedString
+				/**
+				 * Someone changed this topic meanwhile. The history is up to date now: choose the version again.
+				 */
+				history_conflict: () => LocalizedString
+				/**
+				 * The name “{name}” now belongs to another tag or topic. Edit this topic instead of using that version.
+				 */
+				version_name_taken: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * That version could not be restored. Try again.
+				 */
+				version_failed: () => LocalizedString
+				/**
+				 * Loading the history…
+				 */
+				loading_history: () => LocalizedString
+				/**
+				 * Revision {revision} · {when}
+				 */
+				revision: (arg: { revision: unknown, when: unknown }) => LocalizedString
+				/**
+				 * Revision {revision} · {when} · added by Cassini
+				 */
+				revision_added: (arg: { revision: unknown, when: unknown }) => LocalizedString
+				/**
+				 * Revision {revision} · {when} · reworded by Cassini
+				 */
+				revision_reworded: (arg: { revision: unknown, when: unknown }) => LocalizedString
+				/**
+				 * Removed from the history.
+				 */
+				removed: () => LocalizedString
+				/**
+				 * Use this version
+				 */
+				use_version: () => LocalizedString
+				/**
+				 * Remove from history
+				 */
+				remove_from_history: () => LocalizedString
+				/**
+				 * Remove revision {revision}
+				 */
+				remove_label: (arg: { revision: unknown }) => LocalizedString
+				/**
+				 * Remove this wording from the history for good? It cannot be brought back.
+				 */
+				remove_question: () => LocalizedString
+				/**
+				 * Keep it
+				 */
+				keep: () => LocalizedString
+				/**
+				 * Show earlier revisions
+				 */
+				show_earlier: () => LocalizedString
+				/**
+				 * Retired ({count|num})
+				 */
+				retired: (arg: { count: number }) => LocalizedString
+				/**
+				 * Restore
+				 */
+				restore: () => LocalizedString
+				/**
+				 * Restore {label}
+				 */
+				restore_label: (arg: { label: unknown }) => LocalizedString
+			}
+			tag_manager: {
+				/**
+				 * Describe as topic…
+				 */
+				describe: () => LocalizedString
+				/**
+				 * Manage
+				 */
+				tabs_label: () => LocalizedString
+				/**
+				 * Tags
+				 */
+				tab_tags: () => LocalizedString
+				/**
+				 * Topics
+				 */
+				tab_topics: () => LocalizedString
+				/**
+				 * Proposed topics
+				 */
+				tab_proposed: () => LocalizedString
+				/**
+				 * Topics could not be refreshed, so this list may be out of date.
+				 */
+				stale: () => LocalizedString
+				/**
+				 * Topics could not be loaded.
+				 */
+				load_failed: () => LocalizedString
+				/**
+				 * “{label}” could not be retired, so the tag was not deleted. Try again.
+				 */
+				retire_failed: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * The tag was not deleted, but “{label}” is now retired. Restore it under Retired in the Topics tab to have it suggested again.
+				 */
+				retired_not_deleted: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * “{label}” is a topic: it is retired into the tag you merge it into, which takes its definition if it has none.
+				 */
+				merge_note: (arg: { label: unknown }) => LocalizedString
+				/**
+				 * Also retire this topic, so it is no longer suggested
+				 */
+				retire_too: () => LocalizedString
+			}
+			rail: {
+				/**
+				 * Needs review
+				 */
+				needs_review: () => LocalizedString
+				/**
+				 * {count|num} {{suggestion|suggestions}} in {room}
+				 */
+				count_room: (arg: { count: number, room: unknown }) => LocalizedString
+				/**
+				 * {count|num} {{suggestion|suggestions}} in all rooms
+				 */
+				count_all: (arg: { count: number }) => LocalizedString
 			}
 		}
 		embed: {

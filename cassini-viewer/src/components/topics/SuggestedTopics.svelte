@@ -10,6 +10,7 @@
 
   import { AnnotationError, labelKey, type AnnotationResult } from "../../viewer/annotations";
   import type { DataProvider, MeetingCatalogEntry } from "../../viewer/dataProvider";
+  import { LL } from "../../i18n";
   import { colorFor } from "../../viewer/tagPalette";
   import { meetingNote, newRequestId, topicRefusal, type MeetingSuggestions, type TopicDecided, type TopicDecision, type TopicPassageRange, type TopicSuggestion } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
@@ -54,6 +55,8 @@
   let toastEl: HTMLElement | undefined;
   // One request id per (topic, decision) attempt, kept across a retry.
   const requestIds = new Map<string, string>();
+
+  $: t = $LL.viewer.topics.suggested;
 
   $: if (entry.id !== loadedFor) switchTo(entry);
   // Reload when the meeting's marks change under us. A revision that comes
@@ -168,28 +171,28 @@
       draft = null;
       if (shown?.tagId === tagId) shown = null;
       settle(tagId, label, decision);
-      if (decision === "confirm") said = showToast(`Confirmed “${label}”.`, tagId, label);
-      else if (passages) said = showToast(`Tagged ${passages.length} ${passages.length === 1 ? "passage" : "passages"} with “${label}”.`, tagId, label);
-      else if (decision === "reject") said = showToast(`“${label}” won't be suggested for this meeting.`, tagId, label);
+      if (decision === "confirm") said = showToast(t.toast_confirmed({ label }), tagId, label);
+      else if (passages) said = showToast(t.toast_tagged({ count: passages.length, label }), tagId, label);
+      else if (decision === "reject") said = showToast(t.toast_rejected({ label }), tagId, label);
       // Taken back: its own Undo has nothing left to undo; another topic's stays.
       else if (toast?.tagId === tagId) toast = null;
     } catch (e) {
       if (meeting.id !== entry.id) return;
       const refusal = e instanceof AnnotationError ? e : null;
       const code = refusal?.code ?? "";
-      const text = code === "evidence-changed" ? "The suggested passages changed. Open the topic to review them again." : code === "marks-unresolved"
-        ? "This meeting's old tags need attention before a topic can be confirmed."
+      const text = code === "evidence-changed" ? t.evidence_changed() : code === "marks-unresolved"
+        ? t.marks_unresolved()
         : code === "already-decided" || code === "not-pending"
-          ? "Someone decided this meanwhile."
+          ? t.decided_meanwhile()
           : code === "confirmed"
-            ? `“${label}” is still a tag on this meeting. Remove the tag first.`
+            ? t.still_tagged({ label })
             : code === "topic-retired"
-              ? `“${label}” has been retired, so it is no longer suggested.`
+              ? t.retired({ label })
               : code === "disabled"
                 ? topicRefusal(refusal, label, "")
-                : "That did not work. Try again.";
+                : $LL.viewer.topics.shared.did_not_work();
       error = { tagId, text };
-      if (decision === "undo") said = showToast(`The change to “${label}” could not be undone.`, tagId, label);
+      if (decision === "undo") said = showToast(t.undo_failed({ label }), tagId, label);
       // What was refused for good: the suggestions are read again, and show
       // what changed (a retired topic's chip goes; switched off, they all do).
       if (["evidence-changed", "already-decided", "not-pending", "confirmed", "topic-retired", "disabled"].includes(code)) {
@@ -310,13 +313,13 @@
 </script>
 
 {#if view?.enabled}
-  <div bind:this={group} use:watchEscape class="suggested flex flex-wrap items-center gap-1.5 text-xs" role="group" tabindex="-1" aria-label="Suggested topics">
+  <div bind:this={group} use:watchEscape class="suggested flex flex-wrap items-center gap-1.5 text-xs" role="group" tabindex="-1" aria-label={t.group_label()}>
     {#if suggestions.length}
-      <span class="text-base-content/60">Suggested</span>
+      <span class="text-base-content/60">{t.heading()}</span>
       <PreviewBadge size="xs" />
       {#each chips as suggestion (suggestion.tagId)}
         <button type="button" class="suggested-chip" data-topic={suggestion.tagId} aria-haspopup="dialog" aria-expanded={open?.suggestion.tagId === suggestion.tagId}
-          aria-label={`Suggested topic ${suggestion.label}`}
+          aria-label={t.chip_label({ label: suggestion.label })}
           on:click={(event) => toggle(suggestion, event.currentTarget)}>
           <TagChip suggested label={suggestion.label} color={colorFor({ tagId: suggestion.tagId, color: suggestion.color ?? "" })} icon={suggestion.icon ?? ""} />
         </button>
@@ -338,7 +341,7 @@
       {#if suggestions.length > CHIP_LIMIT}
         <button type="button" class="link text-base-content/60" aria-expanded={every}
           on:click={showMoreOrFewer}>
-          {every ? "Show fewer" : `Show ${hidden} more ${hidden === 1 ? "suggestion" : "suggestions"}`}
+          {every ? t.show_fewer() : t.show_more({ count: hidden })}
         </button>
       {/if}
     {:else if note || decided.length}
@@ -348,19 +351,19 @@
     {#if note}<span class="text-base-content/60" role="note">{note}</span>{/if}
     {#if decided.length}
       <details class="decided">
-        <summary class="inline-flex cursor-pointer items-center gap-0.5 text-base-content/60">Decided for this meeting ({decided.length})<ChevronDown size={12} aria-hidden="true" /></summary>
+        <summary class="inline-flex cursor-pointer items-center gap-0.5 text-base-content/60">{t.decided({ count: decided.length })}<ChevronDown size={12} aria-hidden="true" /></summary>
         <ul class="mt-1 grid gap-1">
           {#each decided as d (d.tagId)}
             {@const back = wayBack(d, carried)}
             <li class="flex flex-wrap items-center gap-x-2">
               <span>{d.label}</span>
-              <span class="text-base-content/60">{d.verdict === "confirmed" ? (d.source === "direct" ? "already tagged" : "confirmed") : "not this meeting"}</span>
+              <span class="text-base-content/60">{d.verdict === "confirmed" ? (d.source === "direct" ? t.status_already_tagged() : t.status_confirmed()) : t.status_rejected()}</span>
               {#if back === "reopen"}
-                <button type="button" class="link" aria-label={`Reopen “${d.label}”`} disabled={busy} on:click={() => decide(entry, d.tagId, d.label, "reopen")}>Reopen</button>
+                <button type="button" class="link" aria-label={t.reopen_label({ label: d.label })} disabled={busy} on:click={() => decide(entry, d.tagId, d.label, "reopen")}>{t.reopen()}</button>
               {:else if back === "undo"}
-                <button type="button" class="link" aria-label={`Undo confirming “${d.label}”`} disabled={busy} on:click={() => decide(entry, d.tagId, d.label, "undo")}>Undo</button>
+                <button type="button" class="link" aria-label={t.undo_label({ label: d.label })} disabled={busy} on:click={() => decide(entry, d.tagId, d.label, "undo")}>{t.undo()}</button>
               {:else}
-                <span class="text-base-content/60">Remove the tag to reopen</span>
+                <span class="text-base-content/60">{t.remove_tag_to_reopen()}</span>
               {/if}
             </li>
           {/each}
@@ -368,13 +371,13 @@
       </details>
     {/if}
     {#if stale}
-      <span class="problem" role="status">Suggestions could not be refreshed. <button type="button" class="link font-medium" on:click={() => load(entry)}>Retry</button></span>
+      <span class="problem" role="status">{t.stale()} <button type="button" class="link font-medium" on:click={() => load(entry)}>{$LL.common.action.retry()}</button></span>
     {/if}
     {#if error && error.tagId !== open?.suggestion.tagId}<span class="problem" role="alert">{error.text}</span>{/if}
     {#if toast}
       {@const said = toast}
       <span bind:this={toastEl} class="toast-inline" role="status" tabindex="-1"
-        on:pointerenter={holdToast} on:pointerleave={releaseToast} on:focusin={holdToast} on:focusout={releaseToast}>{said.text} <button type="button" class="link font-medium" aria-disabled={busy} on:click={undo}>Undo</button></span>
+        on:pointerenter={holdToast} on:pointerleave={releaseToast} on:focusin={holdToast} on:focusout={releaseToast}>{said.text} <button type="button" class="link font-medium" aria-disabled={busy} on:click={undo}>{t.undo()}</button></span>
     {/if}
   </div>
 {:else if view && error}

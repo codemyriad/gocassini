@@ -2,10 +2,11 @@
   import { onDestroy } from "svelte";
   import { ExternalLink } from "@lucide/svelte";
   import { formatClockTime } from "../../core/transcript";
+  import { LL, formatCount } from "../../i18n";
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { buildViewerHash } from "../../viewer/hashRouting";
-  import { DEFINITION_LIMIT, passageDay, previewFailure, STARTER_MISSED_NOTE, type PreviewFailure, type TopicMatchPreview } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, passageDay, previewFailure, quoted, type PreviewFailure, type TopicMatchPreview } from "../../viewer/topics";
 
   export let provider: Pick<DataProvider, "previewTopicMatches">;
   export let definition: string;
@@ -29,6 +30,8 @@
     clearTimeout(timer);
     request?.abort();
   }
+
+  $: t = $LL.viewer.topics.examples;
 
   let requestedPage = 0;
   $: pageCount = result ? Math.ceil(result.matched / result.pageSize) : 0;
@@ -77,63 +80,62 @@
 </script>
 
 {#if loading || failure || result}
-  <section class="grid gap-2 rounded-box border border-base-300 p-2.5 text-xs" aria-label="Passage preview">
-    <h3 class="font-semibold">Passage preview</h3>
+  <section class="grid gap-2 rounded-box border border-base-300 p-2.5 text-xs" aria-label={t.title()}>
+    <h3 class="font-semibold">{t.title()}</h3>
     <p role="status" class="text-base-content/70">
       {#if failure}
         {failure.text}
-        {#if failure.retry === "manual"}<button type="button" class="link" on:click={() => showPage(requestedPage)}>Try again</button>{/if}
-      {:else if loading && !result}Finding passages…
-      {:else if result && !result.checked}No indexed meetings available to preview.
+        {#if failure.retry === "manual"}<button type="button" class="link" on:click={() => showPage(requestedPage)}>{$LL.common.action.try_again()}</button>{/if}
+      {:else if loading && !result}{t.finding()}
+      {:else if result && !result.checked}{t.no_meetings()}
       {:else if result}
         {#if result.matches.length < result.matched}
-          Showing {firstMatch}–{firstMatch + result.matches.length - 1} of {result.matched} matching passages
+          {t.line_page({ first: formatCount(firstMatch), last: formatCount(firstMatch + result.matches.length - 1), matched: result.matched, checked: result.checked, available: result.available })}
         {:else}
-          {result.matched} matching {result.matched === 1 ? "passage" : "passages"}
+          {t.line_all({ matched: result.matched, checked: result.checked, available: result.available })}
         {/if}
-        · {result.checked} of {result.available} indexed {result.available === 1 ? "meeting" : "meetings"} compared.
       {/if}
     </p>
     <!-- Outside the live region: what is announced is each answer, not each
          pause in typing. -->
-    {#if loading && result && !failure}<p class="text-base-content/60">Updating…</p>{/if}
+    {#if loading && result && !failure}<p class="text-base-content/60">{t.updating()}</p>{/if}
     {#if result}
-      {#each [ { title: "Matching passages", rows: result.matches }, { title: "Possible missed matches", rows: result.closest } ] as group, i}
+      {#each [ { title: t.matching(), rows: result.matches }, { title: t.missed(), rows: result.closest } ] as group, i}
         {#if group.rows.length}
           <div class="grid gap-1">
             <h4 class="font-semibold">{group.title}</h4>
             {#if i === 1}
               <p class="text-base-content/70">
-                {#if result.starter}{STARTER_MISSED_NOTE}
-                {:else}Of the passages Cassini would skip, these are the most similar to your definition. If one belongs under this tag, try adjusting the definition.{/if}
+                {#if result.starter}{$LL.viewer.topics.shared.starter_missed_note()}
+                {:else}{t.missed_note()}{/if}
               </p>
             {/if}
             {#if i === 0 && result.page > 0}
-              <nav class="flex flex-wrap items-center gap-2" aria-label="Matching passage pages">
-                <button type="button" class="btn btn-xs" disabled={loading || result.page <= 1} on:click={() => showPage(result!.page - 1)}>Previous</button>
-                <select class="select select-xs w-auto" aria-label="Match page" value={loading && requestedPage > 0 ? requestedPage : result.page} disabled={loading}
+              <nav class="flex flex-wrap items-center gap-2" aria-label={t.pages_label()}>
+                <button type="button" class="btn btn-xs" disabled={loading || result.page <= 1} on:click={() => showPage(result!.page - 1)}>{t.previous()}</button>
+                <select class="select select-xs w-auto" aria-label={t.page_label()} value={loading && requestedPage > 0 ? requestedPage : result.page} disabled={loading}
                   on:change={(event) => showPage(Number(event.currentTarget.value))}>
                   {#each Array.from({ length: pageCount }, (_, index) => index + 1) as page}
-                    <option value={page}>Page {page} of {pageCount}</option>
+                    <option value={page}>{t.page_of({ page: formatCount(page), count: formatCount(pageCount) })}</option>
                   {/each}
                 </select>
-                <button type="button" class="btn btn-xs" disabled={loading || result.page >= pageCount} on:click={() => showPage(result!.page + 1)}>Next</button>
-                <button type="button" class="link" disabled={loading} on:click={() => showPage(0)}>Back to preview</button>
+                <button type="button" class="btn btn-xs" disabled={loading || result.page >= pageCount} on:click={() => showPage(result!.page + 1)}>{t.next()}</button>
+                <button type="button" class="link" disabled={loading} on:click={() => showPage(0)}>{t.back()}</button>
               </nav>
             {/if}
             <ul class="grid gap-2">
               {#each group.rows as p}
                 <li>
                   <a class="link" href={buildViewerHash({ meeting: p.meetingId, timeMs: p.startMs })} target="_blank" rel="noopener">
-                    {p.title} · {passageDay(p)} · at {formatClockTime(p.startMs)}<ExternalLink
-                      size={11} class="ml-0.5 inline align-baseline" aria-hidden="true" /><span class="sr-only"> (opens in a new tab)</span>
+                    {t.passage_link({ title: p.title, day: passageDay(p), time: formatClockTime(p.startMs) })}<ExternalLink
+                      size={11} class="ml-0.5 inline align-baseline" aria-hidden="true" /><span class="sr-only"> {$LL.viewer.topics.shared.new_tab()}</span>
                   </a>
-                  {#if p.quote}<p class="mt-0.5 text-base-content/80">“{p.quote}”</p>{:else}<span class="text-base-content/60">Excerpt unavailable</span>{/if}
+                  {#if p.quote}<p class="mt-0.5 text-base-content/80">{quoted(p.quote)}</p>{:else}<span class="text-base-content/60">{t.excerpt_unavailable()}</span>{/if}
                 </li>
               {/each}
             </ul>
             {#if i === 0 && result.page === 0 && result.matched > result.matches.length}
-              <button type="button" class="link justify-self-start" disabled={loading} on:click={() => showPage(1)}>Browse all {result.matched} matches</button>
+              <button type="button" class="link justify-self-start" disabled={loading} on:click={() => showPage(1)}>{t.browse_all({ count: result.matched })}</button>
             {/if}
           </div>
         {/if}

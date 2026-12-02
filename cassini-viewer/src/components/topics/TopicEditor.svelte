@@ -4,8 +4,9 @@
   // existing tag keeps that tag's id, so its marks count as the topic's.
   import { createEventDispatcher, onMount } from "svelte";
 
+  import { LL } from "../../i18n";
   import { colorFor, styleName, type TagColorId } from "../../viewer/tagPalette";
-  import { definitionRoom, roomWarning, STARTER_EDIT_WARNING, starterNote, TOO_LONG_NOTE, TOPIC_NOTICE, topicRefusal, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { definitionRoom, roomWarning, starterNote, topicRefusal, type Topic, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import type { DataProvider } from "../../viewer/dataProvider";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import ColorSwatchPicker from "../tags/ColorSwatchPicker.svelte";
@@ -25,9 +26,11 @@
   export let tags: readonly { tagId: string; label: string }[] = [];
   export let loadRooms: ((tagId: string) => Promise<TopicTagRooms | null>) | null = null;
 
-  const starters = [
-    { label: "Pricing", definition: "Deciding what to charge customers: price points, a free tier versus paid plans, subscriptions, discounts and what customers are willing to pay." },
-    { label: "Product naming", definition: "Brainstorming possible names for a product and deciding which name to use." },
+  $: t = $LL.viewer.topics.editor;
+  $: shared = $LL.viewer.topics.shared;
+  $: starters = [
+    { label: t.example_pricing_label(), definition: t.example_pricing_definition() },
+    { label: t.example_naming_label(), definition: t.example_naming_definition() },
   ];
 
   const dispatch = createEventDispatcher<{ save: TopicSave; cancel: void; restore: string }>();
@@ -109,14 +112,14 @@
 
   const message = (e: NonNullable<typeof error>): string =>
     e.code === "revision-conflict"
-      ? "Someone else changed this topic while you were editing. What you typed is kept. Check it, then save again."
-      : topicRefusal(e, label.trim(), "The topic could not be saved. Try again.");
+      ? shared.edit_conflict()
+      : topicRefusal(e, label.trim(), t.save_failed());
 </script>
 
-<form class="grid gap-2" aria-label={topic ? `Edit topic ${topic.label}` : "New topic"} on:submit|preventDefault={() => save()}>
+<form class="grid gap-2" aria-label={topic ? t.edit_label({ label: topic.label }) : t.new_label()} on:submit|preventDefault={() => save()}>
   {#if !topic && !fromTag && !label && !definition}
     <fieldset class="flex flex-wrap gap-1">
-      <legend class="mb-1 text-xs">Start with an example</legend>
+      <legend class="mb-1 text-xs">{t.start_example()}</legend>
       {#each starters as starter}
         <button type="button" class="btn btn-xs" on:click={() => {
           label = starter.label;
@@ -126,54 +129,54 @@
       {/each}
     </fieldset>
   {/if}
-  <label for={`${uid}-name`} class="text-xs font-medium text-base-content/80">Topic name</label>
+  <label for={`${uid}-name`} class="text-xs font-medium text-base-content/80">{t.name()}</label>
   <div class="flex items-center gap-1.5" data-tag-color={color}>
     <input bind:this={input} bind:value={label} id={`${uid}-name`} type="text" maxlength="64" autocomplete="off"
       aria-invalid={nameRefused || undefined} aria-describedby={nameRefused ? `${uid}-error` : undefined}
       class="input input-sm min-w-0 flex-1 text-[14px]" disabled={!!fromTag && !topic} on:input={() => (error = null)} />
-    <button bind:this={swatch} type="button" class="btn btn-square btn-ghost btn-sm" aria-label={`Colour: ${styleName(color)}`}
+    <button bind:this={swatch} type="button" class="btn btn-square btn-ghost btn-sm" aria-label={t.colour({ name: styleName(color) })}
       aria-haspopup="true" aria-expanded={choosing} on:click={() => (choosing = !choosing)}>
       <span class="size-3.5 rounded-full bg-(--tag)" aria-hidden="true"></span>
     </button>
   </div>
   {#if builtIn}<p class="text-xs text-base-content/70" role="note">{builtIn}</p>{/if}
   <div class="grid gap-1 text-xs">
-    <label for={`${uid}-definition`} class="font-medium text-base-content/80">What is this topic about?</label>
-    <span id={`${uid}-hint`} class="text-base-content/70">Describe one subject in the language people use in your meetings.</span>
+    <label for={`${uid}-definition`} class="font-medium text-base-content/80">{t.definition()}</label>
+    <span id={`${uid}-hint`} class="text-base-content/70">{t.definition_hint()}</span>
     <textarea bind:this={textarea} bind:value={definition} id={`${uid}-definition`} rows="4" class="textarea textarea-sm w-full text-[13.5px]"
       aria-describedby={`${uid}-hint ${uid}-count${tooLong ? ` ${uid}-too-long` : ""}`} aria-invalid={room.left < 0 || tooLong || undefined}
-      placeholder="For example: Preparing a software release, testing it on staging, and deciding when to publish it."
+      placeholder={t.definition_placeholder()}
       on:input={() => (error = null)}></textarea>
     <span id={`${uid}-count`} class="justify-self-end tabular-nums" class:text-error={room.left < 0} data-testid="definition-count">{room.text}</span>
     <span class="sr-only" aria-live="polite">{nearLimit ? room.text : ""}</span>
-    {#if tooLong}<p id={`${uid}-too-long`} class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{TOO_LONG_NOTE}</p>{/if}
+    {#if tooLong}<p id={`${uid}-too-long`} class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{shared.too_long_note()}</p>{/if}
   </div>
-  {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{STARTER_EDIT_WARNING}</p>{/if}
-  <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
+  {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{shared.starter_edit_warning()}</p>{/if}
+  <p class="text-xs text-base-content/70">{shared.topic_notice()}</p>
   {#if warning}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{warning}</p>{/if}
   {#if error}
     {@const refusal = error}
     <div id={`${uid}-error`} class="text-xs text-error" role="alert">
       {message(refusal)}
       {#if refusal.code === "topic-retired" && refusal.tagId}
-        <button type="button" class="link ml-1 font-medium" on:click={() => dispatch("restore", refusal.tagId ?? "")}>Restore it</button>
-        <span class="text-base-content/60">or</span>
-        <button type="button" class="link font-medium" on:click={() => save(true)}>create a separate topic</button>
+        <button type="button" class="link ml-1 font-medium" on:click={() => dispatch("restore", refusal.tagId ?? "")}>{t.restore()}</button>
+        <span class="text-base-content/60">{t.or()}</span>
+        <button type="button" class="link font-medium" on:click={() => save(true)}>{t.create_separate()}</button>
       {/if}
       {#if refusal.code === "revision-conflict" && topic}
-        {#if topic.label !== label.trim()}<span class="block text-base-content/80">Current name: {topic.label}</span>{/if}
-        {#if topic.definition !== definition.trim()}<span class="block text-base-content/80">Current definition: {topic.definition}</span>{/if}
+        {#if topic.label !== label.trim()}<span class="block text-base-content/80">{t.current_name({ label: topic.label })}</span>{/if}
+        {#if topic.definition !== definition.trim()}<span class="block text-base-content/80">{shared.current_definition({ definition: topic.definition })}</span>{/if}
       {/if}
     </div>
   {/if}
   <div class="flex justify-end gap-2">
-    <button type="button" class="btn btn-ghost btn-sm" on:click={() => dispatch("cancel")}>Cancel</button>
-    <button type="submit" class="btn btn-neutral btn-sm px-4" disabled={!valid || busy}>{topic ? "Save" : "Create topic"}</button>
+    <button type="button" class="btn btn-ghost btn-sm" on:click={() => dispatch("cancel")}>{$LL.common.action.cancel()}</button>
+    <button type="submit" class="btn btn-neutral btn-sm px-4" disabled={!valid || busy}>{topic ? $LL.common.action.save() : t.create()}</button>
   </div>
   <!-- Below the buttons: a long list of passages does not push Save out of view. -->
   <TopicMatchExamples {provider} {definition} tagId={topic?.tagId} />
   {#if choosing}
-    <ColorSwatchPicker value={color} anchor={swatch} label="Topic colour" on:close={() => (choosing = false)}
+    <ColorSwatchPicker value={color} anchor={swatch} label={t.colour_picker()} on:close={() => (choosing = false)}
       on:select={(event) => ((color = event.detail), (picked = true), (choosing = false), swatch.focus())} />
   {/if}
 </form>

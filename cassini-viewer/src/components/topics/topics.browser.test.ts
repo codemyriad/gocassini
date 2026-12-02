@@ -4,9 +4,15 @@ import { page, userEvent } from "vitest/browser";
 import TagManager from "../tags/TagManager.svelte";
 import { AnnotationError, type TagJob, type VocabularyTag } from "../../viewer/annotations";
 import { colorFor, TAG_COLORS } from "../../viewer/tagPalette";
-import { STARTER_EDIT_WARNING, TOO_LONG_NOTE, TOPICS_PREVIEW_NOTE, type Topic, type TopicLibrary, type TopicRevision, type TopicSave } from "../../viewer/topics";
+import { get } from "svelte/store";
+import { LL } from "../../i18n";
+import { type Topic, type TopicLibrary, type TopicRevision, type TopicSave } from "../../viewer/topics";
 import { useFormatLocale } from "../../i18n/format";
 import "../../app.css";
+
+const STARTER_EDIT_WARNING = get(LL).viewer.topics.shared.starter_edit_warning();
+const TOO_LONG_NOTE = get(LL).viewer.topics.shared.too_long_note();
+const TOPICS_PREVIEW_NOTE = get(LL).viewer.topics.shared.preview_note();
 
 const tag = (tagId: string, label: string): VocabularyTag => ({ tagId, namespace: "ns", label, meetings: 3, marks: 3, color: "", icon: "" });
 const topic = (over: Partial<Topic>): Topic => ({
@@ -116,7 +122,7 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "New topic" }).click();
     const definition = page.getByRole("textbox", { name: "What is this topic about?", exact: true });
     await expect.element(page.getByRole("textbox", { name: "Topic name", exact: true })).toBeVisible();
-    await expect.element(definition).toHaveAccessibleDescription(/Describe one subject in the language people use in your meetings\. 1000 characters left/);
+    await expect.element(definition).toHaveAccessibleDescription(/Describe one subject in the language people use in your meetings\. 1,000 characters left/);
     const live = host.querySelector('[aria-live="polite"]')!;
     await definition.fill("Budgets.");
     expect(live.textContent).toBe("");
@@ -170,7 +176,7 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "create a separate topic" }).click();
     await vi.waitFor(() => expect(saves.at(-1)).toMatchObject({ separate: true }));
     saveError = null;
-    await page.getByRole("button", { name: "Restore it" }).click();
+    await page.getByRole("button", { name: "Restore", exact: true }).click();
     await vi.waitFor(() => expect(saves.at(-1)).toEqual({ tagId: "tag_old", expectRevision: 1, status: "active" }));
   });
 

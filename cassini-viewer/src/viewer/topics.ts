@@ -1,7 +1,15 @@
 // Topic suggestions (docs/topic-suggestions.md): the topic library people
 // describe so Cassini can suggest topics for meetings. Every count the
 // operator serves is over the meetings the caller can read.
+//
+// The sentences here come from the viewer.topics dictionary
+// (i18n/en/viewer/topics.ts), read when they are built, as in the viewer's
+// other modules. The words each concept goes by are listed at its top.
 
+import { get } from "svelte/store";
+
+import { LL } from "../i18n";
+import type { TranslationFunctions } from "../i18n/i18n-types";
 import { formatMeetingStartDay } from "./meetingTime";
 import type { TagColorId, TagIconId } from "./tagPalette";
 
@@ -34,8 +42,6 @@ export interface Topic {
   // reads: Cassini cannot suggest the topic until it is shortened.
   definitionTooLong?: boolean;
 }
-
-export const TOO_LONG_NOTE = "Too long for Cassini: this definition is longer than the topic model can read, so the topic is not suggested. Shorten it.";
 
 export interface TopicLibrary {
   enabled: boolean;
@@ -113,25 +119,24 @@ export const DEFINITION_LIMIT = 1000;
 // it is too long, and the counter's words for it.
 export function definitionRoom(definition: string): { left: number; text: string } {
   const left = DEFINITION_LIMIT - [...definition.trim()].length;
-  const n = Math.abs(left);
-  return { left, text: `${n} ${n === 1 ? "character" : "characters"} ${left < 0 ? "over the limit" : "left"}` };
+  const t = get(LL).viewer.topics.shared;
+  const count = Math.abs(left);
+  return { left, text: left < 0 ? t.definition_over({ count }) : t.definition_left({ count }) };
 }
 
-// The one line that says the feature is a preview, wherever it is marked.
-export const TOPICS_PREVIEW_NOTE = "Topic suggestions are a preview. They can be wrong or miss topics, and have been tested on English meetings only.";
-
-export const TOPIC_NOTICE = "People who can tag meetings can see this topic’s name and definition.";
-
-const STARTER_PLACES = { opening: "near the start of the meeting", closing: "near the end of the meeting", anywhere: "anywhere in the meeting" };
+// quoted puts a name or a passage in the reader's language's quotation marks.
+export const quoted = (text: string) => get(LL).viewer.topics.shared.quoted({ text });
 
 // starterNote says how a built-in topic is found, or "" for a described topic.
 export function starterNote(topic: Pick<Topic, "starter"> | null | undefined): string {
   if (!topic?.starter) return "";
-  return `Built-in topic. Cassini looks for typical English phrases ${STARTER_PLACES[topic.starter.position] ?? STARTER_PLACES.anywhere}, and one matching passage is enough.`;
+  const t = get(LL).viewer.topics.shared;
+  switch (topic.starter.position) {
+    case "opening": return t.starter_note_opening();
+    case "closing": return t.starter_note_closing();
+    default: return t.starter_note_anywhere();
+  }
 }
-
-export const STARTER_EDIT_WARNING = "With your own definition this becomes an ordinary topic: Cassini stops looking for those phrases and suggests it only for longer discussions that match your text. Its history can bring the built-in wording back.";
-export const STARTER_MISSED_NOTE = "These passages are close to the definition, but contain none of the phrases this built-in topic looks for, or are in another part of the meeting. Changing the definition will not add them.";
 
 // newRequestId names one write, so a retry replays its first answer.
 export function newRequestId(): string {
@@ -153,27 +158,27 @@ export interface TopicRefusal {
 export function topicRefusal(refusal: TopicRefusal | null | undefined, name: string, fallback: string): string {
   const code = refusal?.code ?? "";
   const status = refusal?.status ?? 0;
-  const called = name ? `“${name}”` : "that name";
+  const t = get(LL).viewer.topics.refusal;
   switch (code) {
-    case "label-taken": return `${name ? `${called} is already a topic` : "Another topic already has that name"}. Choose another name.`;
-    case "topic-retired": return `${name ? `${called} was a topic that has been retired` : "That topic has been retired"}.`;
-    case "label-exists": return `Another tag on your meetings is already called ${called}. Choose another name, or merge the two in the Tags tab.`;
-    case "busy": return "Another tag change of yours is still running. Wait for it to finish, then try again.";
-    case "revision-conflict": return "Someone else changed this topic meanwhile. Try again.";
-    case "rate-limited": return "You have changed many definitions in the last hour. Try again later.";
-    case "library-full": return "The library already has the most topics it can hold. Retire one first.";
-    case "disabled": return "Topic suggestions were switched off on this server, so nothing was saved. An administrator can switch them on again.";
-    case "not-found": return "This topic is no longer in the library. Close this and check the list.";
+    case "label-taken": return name ? t.label_taken_named({ name }) : t.label_taken();
+    case "topic-retired": return name ? t.topic_retired_named({ name }) : t.topic_retired();
+    case "label-exists": return name ? t.label_exists_named({ name }) : t.label_exists();
+    case "busy": return t.busy();
+    case "revision-conflict": return t.revision_conflict();
+    case "rate-limited": return t.rate_limited();
+    case "library-full": return t.library_full();
+    case "disabled": return t.disabled();
+    case "not-found": return t.not_found();
     // A request id reused for another change: a new attempt gets a new id.
-    case "request-collision": return "That change did not go through. Try again.";
+    case "request-collision": return t.request_collision();
     // Removing a wording from a topic's history.
-    case "current-revision": return "This is the topic's current wording, so it cannot be removed from the history. Edit the topic to change it.";
-    case "not-allowed": return "Only the person who wrote this wording, or an administrator, can remove it from the history.";
+    case "current-revision": return t.current_revision();
+    case "not-allowed": return t.not_allowed();
   }
-  if (code.startsWith("label must")) return "The name must be 1 to 64 characters, on one line.";
-  if (code.startsWith("definition must")) return `The definition must be 1 to ${DEFINITION_LIMIT} characters.`;
-  if (status === 404) return "This topic is no longer in the library. Close this and check the list.";
-  if (status === 503) return "Cassini is still preparing its tag index. Try again in a moment.";
+  if (code.startsWith("label must")) return t.label_invalid();
+  if (code.startsWith("definition must")) return t.definition_invalid({ limit: DEFINITION_LIMIT });
+  if (status === 404) return t.not_found();
+  if (status === 503) return t.index_preparing();
   return fallback;
 }
 
@@ -187,43 +192,44 @@ export interface PreviewFailure {
   retryAfterMs?: number;
 }
 
-// A wait in words: "30 seconds", "2 minutes".
-function waitText(ms: number): string {
+// The rate limit's wait in words: seconds under a minute and a half, whole
+// minutes from there.
+function rateLimitedText(ms: number): string {
+  const t = get(LL).viewer.topics.preview_failure;
   const seconds = Math.max(1, Math.ceil(ms / 1000));
-  if (seconds < 90) return `${seconds} ${seconds === 1 ? "second" : "seconds"}`;
-  const minutes = Math.ceil(seconds / 60);
-  return `${minutes} minutes`;
+  if (seconds < 90) return t.rate_limited_seconds({ seconds });
+  return t.rate_limited_minutes({ minutes: Math.ceil(seconds / 60) });
 }
 
 export function previewFailure(refusal: (TopicRefusal & { retryAfterMs?: number }) | null | undefined): PreviewFailure {
   const status = refusal?.status ?? 0;
+  const t = get(LL).viewer.topics.preview_failure;
   switch (refusal?.code ?? "") {
     case "preview-rate-limited": {
       const after = refusal?.retryAfterMs;
       return after !== undefined
-        ? { retry: "auto", retryAfterMs: after, text: `You have previewed many new definitions in a short time. The preview starts by itself in about ${waitText(after)}.` }
-        : { retry: "auto", text: "You have previewed many new definitions in a short time. The preview starts by itself in a moment." };
+        ? { retry: "auto", retryAfterMs: after, text: rateLimitedText(after) }
+        : { retry: "auto", text: t.rate_limited() };
     }
-    case "preview-unavailable": return { retry: "manual", text: "The passage preview is not available on this server right now." };
-    case "definition-too-long": return { retry: "none", text: "This definition is longer than the topic model can read. Shorten it to preview matches." };
-    case "preview-waiting": return { retry: "auto", text: "The preview of a new definition waits while a meeting is being recorded or transcribed. It starts by itself when that has finished." };
-    case "preview-preparing": return { retry: "auto", text: "Cassini is still preparing the topics. The preview starts by itself when they are ready." };
-    case "preview-busy": return { retry: "auto", text: "Other previews are running. This one starts by itself in a moment." };
+    case "preview-unavailable": return { retry: "manual", text: t.unavailable() };
+    case "definition-too-long": return { retry: "none", text: t.too_long() };
+    case "preview-waiting": return { retry: "auto", text: t.waiting() };
+    case "preview-preparing": return { retry: "auto", text: t.preparing() };
+    case "preview-busy": return { retry: "auto", text: t.busy() };
     case "model-unavailable":
-    case "model-fault": return { retry: "none", text: "The preview needs the topic model, which is not ready on this server. An administrator can check it in the Cassini settings." };
-    case "disabled": return { retry: "none", text: "Topic suggestions were switched off on this server." };
+    case "model-fault": return { retry: "none", text: t.model() };
+    case "disabled": return { retry: "none", text: t.disabled() };
   }
-  if (status === 422) return { retry: "none", text: "Shorten the definition to preview matches." };
-  if (status === 404) return { retry: "none", text: "This topic is no longer in the library." };
-  return { retry: "manual", text: "The passage preview failed." };
+  if (status === 422) return { retry: "none", text: t.shorten() };
+  if (status === 404) return { retry: "none", text: t.gone() };
+  return { retry: "manual", text: t.failed() };
 }
 
 // usageLine says how much of the caller's archive a topic touches.
 export function usageLine(topic: Topic): string {
-  const parts: string[] = [];
-  parts.push(topic.usage.meetings === 1 ? "On 1 meeting" : `On ${topic.usage.meetings} meetings`);
-  if (topic.usage.pending > 0) parts.push(`${topic.usage.pending} to review`);
-  return parts.join(" · ");
+  const t = get(LL).viewer.topics;
+  const { meetings, pending } = topic.usage;
+  return pending > 0 ? t.usage_pending({ meetings, pending }) : t.usage({ meetings });
 }
 
 // roomWarning is the editor's line before a tag's name goes to everyone, or
@@ -232,11 +238,12 @@ export function usageLine(topic: Topic): string {
 // rooms are known, an adopted tag gets the general warning.
 export function roomWarning(rooms: TopicTagRooms | null, fromTag: boolean, adopting = fromTag): string {
   if (!adopting) return "";
-  if (!rooms) return "This keeps an existing tag. Describing it shows its name to everyone who can tag.";
+  const t = get(LL).viewer.topics;
+  if (!rooms) return t.room_warning.general();
   if (!fromTag && rooms.roomCount >= 2) return "";
-  const named = rooms.rooms.length ? rooms.rooms.map((r) => `“${r}”`).join(", ") : "one room";
-  if (rooms.roomCount < 2) return `This tag is only on meetings from ${named} that you can read. Describing it shows its name to everyone who can tag.`;
-  return `This tag is on meetings from ${named}. Describing it shows its name to everyone who can tag.`;
+  const named = rooms.rooms.length ? rooms.rooms.map(quoted).join(t.shared.list_separator()) : t.room_warning.one_room();
+  if (rooms.roomCount < 2) return t.room_warning.only({ rooms: named });
+  return t.room_warning.several({ rooms: named });
 }
 
 // Review on the meeting page (S5).
@@ -300,14 +307,11 @@ export interface TopicCoverage {
   unknownLanguage: number;
 }
 
-export const SUGGESTION_NOTE = "Suggested from the transcript. Not saved to the recording until someone confirms it.";
-export const UNVALIDATED_NOTE = "Suggestions have not been validated for this meeting's language.";
-export const UNRESOLVED_NOTE = "This meeting's audio changed since its tags were made. Its old tags need attention first, in the transcript, before a topic can be confirmed.";
-
 // whyLine says, in words, why a topic was suggested.
 export function whyLine(s: TopicSuggestion): string {
-  if (s.rule === "starter-passage") return s.evidence.length === 1 ? "One matching passage" : `${s.evidence.length} matching passages`;
-  if (s.rule === "short-strong") return "One short, focused discussion";
+  const t = get(LL).viewer.topics.meeting;
+  if (s.rule === "starter-passage") return t.why_starter({ count: s.evidence.length });
+  if (s.rule === "short-strong") return t.why_short_strong();
   const counted = s.evidence.filter((e) => e.counted);
   const ms = counted.reduce((sum, e) => sum + Math.max(0, e.endMs - e.startMs), 0);
   const minutes = Math.max(1, Math.round(ms / 60000));
@@ -315,51 +319,56 @@ export function whyLine(s: TopicSuggestion): string {
   // The popover lists every passage; the brief ones the rule did not count
   // are named here, so the count matches the list.
   const brief = s.evidence.length - passages;
-  const more = brief > 0 ? `, and mentioned briefly in ${brief} more ${brief === 1 ? "passage" : "passages"}` : "";
-  return `Discussed for about ${minutes === 1 ? "a minute" : `${minutes} minutes`}${passages > 1 ? ` across ${passages} passages` : ""}${more}`;
+  if (passages > 1) return brief > 0 ? t.why_discussed_across_brief({ minutes, passages, brief }) : t.why_discussed_across({ minutes, passages });
+  return brief > 0 ? t.why_discussed_brief({ minutes, brief }) : t.why_discussed({ minutes });
 }
 
 // meetingNote explains a meeting with no suggestions to review yet, or "".
 export function meetingNote(view: MeetingSuggestions): string {
+  const t = get(LL).viewer.topics.meeting;
   switch (view.state) {
-    case "waiting": return "Topic suggestions: this meeting is waiting to be checked.";
-    case "not-checked": return "Topic suggestions: this meeting has not been checked yet.";
-    case "unavailable": return `Topic suggestions: this meeting could not be checked (${reasonText(view.reason)}).`;
-    case "blocked": return "Topic suggestions: this meeting could not be checked (checking it failed). An administrator can retry it.";
+    case "waiting": return t.note_waiting();
+    case "not-checked": return t.note_not_checked();
+    case "unavailable": return t.note_unavailable({ reason: reasonText(view.reason) });
+    case "blocked": return t.note_blocked();
     default: return "";
   }
 }
 
-const REASONS: Record<string, string> = {
-  "no-transcript": "no transcript",
-  "transcript-has-no-words": "the transcript is empty",
-  "transcript-integrity": "the transcript is damaged",
-  "unsupported-format": "it was published in an older file format",
-  "recording-missing": "the recording is missing",
-  "transcription-disabled": "transcription was off",
+// The reasons the worker sends for a meeting it could not read, and their
+// keys in viewer.topics.reason.
+const REASONS: Record<string, Exclude<keyof TranslationFunctions["viewer"]["topics"]["reason"], "unknown" | "blocked">> = {
+  "no-transcript": "no_transcript",
+  "transcript-has-no-words": "transcript_has_no_words",
+  "transcript-integrity": "transcript_integrity",
+  "unsupported-format": "unsupported_format",
+  "recording-missing": "recording_missing",
+  "transcription-disabled": "transcription_disabled",
 };
-export const reasonText = (reason?: string) => REASONS[reason ?? ""] ?? "it could not be read";
-
-const meetings = (n: number) => `${n} ${n === 1 ? "meeting" : "meetings"}`;
+export function reasonText(reason?: string): string {
+  const t = get(LL).viewer.topics.reason;
+  const key = reason && Object.hasOwn(REASONS, reason) ? REASONS[reason] : undefined;
+  return key ? t[key]() : t.unknown();
+}
 
 // coverageLine is the one line of coverage over the meetings the caller can
 // read, in the words of the Settings card: a meeting Cassini could not read,
 // for whatever reason, "could not be checked".
 export function coverageLine(c: TopicCoverage): string {
-  const parts = [`Checked ${c.checked} of the ${meetings(c.visible)} you can see`];
-  if (c.waiting) parts.push(`${meetings(c.waiting)} waiting`);
+  const t = get(LL).viewer.topics;
+  const line = t.coverage;
+  const parts = [line.checked({ checked: c.checked, visible: c.visible })];
+  if (c.waiting) parts.push(line.waiting({ count: c.waiting }));
   const unavailable = Object.values(c.unavailable).reduce((a, b) => a + b, 0);
   if (unavailable || c.blocked) {
-    const reasons = [...Object.keys(c.unavailable).map(reasonText), ...(c.blocked ? ["checking failed"] : [])];
-    parts.push(`${meetings(unavailable + c.blocked)} could not be checked (${[...new Set(reasons)].join(", ")})`);
+    const reasons = [...Object.keys(c.unavailable).map(reasonText), ...(c.blocked ? [t.reason.blocked()] : [])];
+    parts.push(line.unavailable({ count: unavailable + c.blocked, reasons: [...new Set(reasons)].join(t.shared.list_separator()) }));
   }
-  if (c.notChecked) parts.push(`${meetings(c.notChecked)} not checked yet`);
-  if (c.unvalidatedLanguage) parts.push(`${meetings(c.unvalidatedLanguage)} in ${c.unvalidatedLanguage === 1 ? "a language" : "languages"} not yet validated`);
-  if (c.unknownLanguage) parts.push(`${meetings(c.unknownLanguage)} in an unknown language`);
-  return parts.join(" · ") + ".";
+  if (c.notChecked) parts.push(line.not_checked({ count: c.notChecked }));
+  if (c.unvalidatedLanguage) parts.push(line.unvalidated({ count: c.unvalidatedLanguage }));
+  if (c.unknownLanguage) parts.push(line.unknown_language({ count: c.unknownLanguage }));
+  return line.line({ parts: parts.join(t.shared.separator()) });
 }
-
-export const COVERAGE_LIMITS = "A missing suggestion does not mean the topic was absent: short mentions are missed, and speech-recognition errors carry through.";
 
 // The cross-meeting review queue (S6).
 
@@ -379,9 +388,10 @@ export interface TopicQueueItem {
 
 // queueWhy says, on a review row, what a suggestion rests on.
 export function queueWhy(item: Pick<TopicQueueItem, "rule" | "supportWords" | "passages">): string {
-  if (item.rule === "short-strong") return "one short, focused discussion";
-  if (item.rule === "starter-passage") return (item.passages ?? 1) > 1 ? `${item.passages} matching passages` : "one matching passage";
-  return `${item.supportWords} ${item.supportWords === 1 ? "word" : "words"} about this topic`;
+  const t = get(LL).viewer.topics.queue_why;
+  if (item.rule === "short-strong") return t.short_strong();
+  if (item.rule === "starter-passage") return t.starter({ count: Math.max(1, item.passages ?? 1) });
+  return t.words({ count: item.supportWords });
 }
 
 export interface TopicQueueGroup {
@@ -417,9 +427,6 @@ export interface TopicBatchResult {
 
 export const MAX_BATCH = 100;
 
-// suggestedBadge is a list row's "2 suggested", or "".
-export const suggestedBadge = (n: number | undefined) => (n ? `${n} suggested` : "");
-
 // Proposed topics: recurring subjects of a room, offered for naming (S7).
 
 export interface TopicProposal {
@@ -450,8 +457,10 @@ export type ProposalAction =
 // meetings goes to the shared library: which words, from where, and who will
 // see them.
 export function termsNotice(terms: readonly string[], room: string): string {
-  const from = room ? `meetings in ${room}` : "the meetings";
-  return `This wording reuses words from ${from}${terms.length ? `: ${terms.join(", ")}` : ""}. Everyone who can tag will see them. Change the words, or save it as it is.`;
+  const t = get(LL).viewer.topics;
+  const listed = terms.join(t.shared.list_separator());
+  if (room) return terms.length ? t.terms_notice.room_terms({ room, terms: listed }) : t.terms_notice.room({ room });
+  return terms.length ? t.terms_notice.terms({ terms: listed }) : t.terms_notice.plain();
 }
 
 // sharedTerms are the typed words that also occur in a draft name or its

@@ -2,9 +2,13 @@ import { mount, unmount } from "svelte";
 import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { AnnotationError } from "../../viewer/annotations";
-import { STARTER_MISSED_NOTE, type TopicMatchPreview } from "../../viewer/topics";
+import { get } from "svelte/store";
+import { LL } from "../../i18n";
+import { type TopicMatchPreview } from "../../viewer/topics";
 import TopicEditor from "./TopicEditor.svelte";
 import TopicMatchExamples from "./TopicMatchExamples.svelte";
+
+const STARTER_MISSED_NOTE = get(LL).viewer.topics.shared.starter_missed_note();
 
 it("previews the latest definition, ignores late replies and keeps the unsaved draft", async () => {
   const host = document.createElement("div");

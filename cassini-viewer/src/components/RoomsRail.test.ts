@@ -6,6 +6,7 @@ import { LL } from "../i18n";
 
 import type { VocabularyTag } from "../viewer/annotations";
 import RoomsRail from "./RoomsRail.svelte";
+import { usePseudoLocale } from "../testing/pseudoLocale";
 import roomsRailSource from "./RoomsRail.svelte?raw";
 
 describe("RoomsRail Show filter", () => {
@@ -158,6 +159,18 @@ describe("RoomsRail needs review", () => {
   it("says what the count counts, and over which rooms", () => {
     expect(render(RoomsRail as never, { props: { reviewCount: 4 } } as never).body).toContain("4 suggestions in all rooms");
     expect(render(RoomsRail as never, { props: { reviewCount: 1, reviewRoom: "Design" } } as never).body).toContain("1 suggestion in Design");
+  });
+
+  it("takes its words from the dictionary", () => {
+    const restore = usePseudoLocale();
+    try {
+      const rail = render(RoomsRail as never, { props: { reviewCount: 4, reviewRoom: "Design" } } as never).body;
+      expect(rail).toContain(">⟪Needs review⟫</span>");
+      expect(rail).toContain("⟪Preview⟫");
+      expect(rail).toContain("⟪4 suggestions in Design⟫");
+    } finally {
+      restore();
+    }
   });
 });
 

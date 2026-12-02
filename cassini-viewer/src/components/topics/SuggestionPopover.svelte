@@ -7,7 +7,8 @@
   import { createEventDispatcher, onMount, tick } from "svelte";
 
   import { formatClockTime } from "../../core/transcript";
-  import { SUGGESTION_NOTE, TOPICS_PREVIEW_NOTE, UNRESOLVED_NOTE, UNVALIDATED_NOTE, whyLine, type TopicSuggestion } from "../../viewer/topics";
+  import { LL } from "../../i18n";
+  import { whyLine, type TopicSuggestion } from "../../viewer/topics";
   import { popover } from "../tags/popover";
 
   export let suggestion: TopicSuggestion;
@@ -27,6 +28,10 @@
     select: string[] | null; tag: { startMs: number; endMs: number }[];
   }>();
   const key = (p: { startMs: number; endMs: number }) => `${p.startMs}:${p.endMs}`;
+  // The most passages one decision tags, as the operator bounds it.
+  const MAX_PASSAGES = 200;
+  $: t = $LL.viewer.topics.popover;
+  $: notes = $LL.viewer.topics.meeting;
   $: passages = suggestion.evidence;
   $: selected = passages.filter(p => p.endMs > p.startMs && !omitted?.includes(key(p)));
 
@@ -81,19 +86,19 @@
 </script>
 
 <div bind:this={dialog} use:popover={{ anchor, close: () => dispatch("close"), fitTo: anchor.closest<HTMLElement>(".meeting-viewer") }}
-  role="dialog" tabindex="-1" aria-label={`Suggested topic: ${suggestion.label}`}
+  role="dialog" tabindex="-1" aria-label={t.label({ label: suggestion.label })}
   class="tag-popover suggestion-popover flex w-[min(360px,90vw)] flex-col overflow-hidden text-xs">
   <div class="grid min-h-0 gap-2 overflow-y-auto overscroll-contain p-3">
     <p class="text-sm font-semibold">{suggestion.label}</p>
     <p bind:this={definition} class="text-base-content/80" class:line-clamp-4={!whole}>{suggestion.definition}</p>
     {#if long}
-      <button type="button" class="link justify-self-start" aria-expanded={whole} on:click={() => (whole = !whole)}>{whole ? "Show less" : "Show the whole definition"}</button>
+      <button type="button" class="link justify-self-start" aria-expanded={whole} on:click={() => (whole = !whole)}>{whole ? t.show_less() : t.show_whole()}</button>
     {/if}
     <p class="font-medium">{whyLine(suggestion)}</p>
     {#if passages.some(p => p.endMs > p.startMs)}
       <label class="flex items-center gap-2">
         <input type="checkbox" class="checkbox checkbox-sm" checked={omitted !== null} disabled={busy}
-          on:change={() => dispatch("select", omitted === null ? [] : null)} /> Choose passages to tag
+          on:change={() => dispatch("select", omitted === null ? [] : null)} /> {t.choose_passages()}
       </label>
     {/if}
     <ul class="grid gap-2">
@@ -101,36 +106,36 @@
         {@const text = quote(passage.startMs, passage.endMs)}
         <li class="flex items-start gap-2">
           {#if omitted !== null}
-            <input type="checkbox" class="checkbox checkbox-sm" aria-label={`Include passage ${i + 1} at ${formatClockTime(passage.startMs)}`}
+            <input type="checkbox" class="checkbox checkbox-sm" aria-label={t.include_passage({ number: i + 1, time: formatClockTime(passage.startMs) })}
               checked={passage.endMs > passage.startMs && !omitted.includes(key(passage))}
               disabled={busy || passage.endMs <= passage.startMs} on:change={() => toggle(key(passage))} />
           {/if}
           <div class="grid gap-0.5">
-            <button type="button" class="link justify-self-start tabular-nums" aria-label={`Show transcript at ${formatClockTime(passage.startMs)}`}
+            <button type="button" class="link justify-self-start tabular-nums" aria-label={t.show_transcript_at({ time: formatClockTime(passage.startMs) })}
               on:click={() => dispatch("seek", passage.startMs)}>{formatClockTime(passage.startMs)}</button>
             <!-- The why line's "mentioned briefly": a passage the rule did not count. -->
-            {#if suggestion.rule === "supporting-words" && !passage.counted}<span class="text-base-content/60">Brief mention</span>{/if}
+            {#if suggestion.rule === "supporting-words" && !passage.counted}<span class="text-base-content/60">{t.brief_mention()}</span>{/if}
             {#if text}<q class="text-base-content/75">{text}</q>{/if}
           </div>
         </li>
       {/each}
     </ul>
-    <p class="text-base-content/60">{SUGGESTION_NOTE}</p>
-    <p class="text-base-content/60">{TOPICS_PREVIEW_NOTE}</p>
-    {#if !validatedLanguage}<p class="caution" role="note">{UNVALIDATED_NOTE}</p>{/if}
-    {#if !confirmable}<p class="caution stop" role="note">{UNRESOLVED_NOTE}</p>{/if}
+    <p class="text-base-content/60">{notes.suggestion_note()}</p>
+    <p class="text-base-content/60">{$LL.viewer.topics.shared.preview_note()}</p>
+    {#if !validatedLanguage}<p class="caution" role="note">{notes.unvalidated_note()}</p>{/if}
+    {#if !confirmable}<p class="caution stop" role="note">{notes.unresolved_note()}</p>{/if}
   </div>
   <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-base-300 p-2">
     {#if error}<p class="caution stop basis-full" role="alert">{error}</p>{/if}
     {#if omitted === null}
-      <button type="button" class="btn btn-ghost btn-sm" disabled={busy} on:click={() => dispatch("reject")}>Not this meeting</button>
-      <button type="button" class="btn btn-neutral btn-sm" disabled={busy || !confirmable} on:click={() => dispatch("confirm")}>Confirm</button>
+      <button type="button" class="btn btn-ghost btn-sm" disabled={busy} on:click={() => dispatch("reject")}>{t.not_this_meeting()}</button>
+      <button type="button" class="btn btn-neutral btn-sm" disabled={busy || !confirmable} on:click={() => dispatch("confirm")}>{t.confirm()}</button>
     {:else}
-      {#if selected.length > 200}<span role="status">Choose up to 200 passages.</span>{/if}
-      <button type="button" class="btn btn-ghost btn-sm" disabled={busy} on:click={cancelChoice}>Cancel</button>
-      <button type="button" class="btn btn-neutral btn-sm" disabled={busy || !confirmable || selected.length === 0 || selected.length > 200}
+      {#if selected.length > MAX_PASSAGES}<span role="status">{t.choose_up_to({ max: MAX_PASSAGES })}</span>{/if}
+      <button type="button" class="btn btn-ghost btn-sm" disabled={busy} on:click={cancelChoice}>{$LL.common.action.cancel()}</button>
+      <button type="button" class="btn btn-neutral btn-sm" disabled={busy || !confirmable || selected.length === 0 || selected.length > MAX_PASSAGES}
         on:click={() => dispatch("tag", selected.map(({ startMs, endMs }) => ({ startMs, endMs })))}>
-        Tag {selected.length} {selected.length === 1 ? "passage" : "passages"}
+        {t.tag_passages({ count: selected.length })}
       </button>
     {/if}
   </div>

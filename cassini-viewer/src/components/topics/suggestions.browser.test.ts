@@ -4,9 +4,15 @@ import { page, userEvent } from "vitest/browser";
 import SuggestedTopics from "./SuggestedTopics.svelte";
 import { AnnotationError } from "../../viewer/annotations";
 import { StaticCatalogProvider } from "../../viewer/dataProvider";
-import { COVERAGE_LIMITS, TOPICS_PREVIEW_NOTE, UNVALIDATED_NOTE, type MeetingSuggestions, type TopicDecision, type TopicSuggestion } from "../../viewer/topics";
+import { get } from "svelte/store";
+import { LL } from "../../i18n";
+import { type MeetingSuggestions, type TopicDecision, type TopicSuggestion } from "../../viewer/topics";
 import { reactiveProps } from "./reactiveProps.svelte";
 import "../../app.css";
+
+const COVERAGE_LIMITS = get(LL).viewer.topics.coverage.limits();
+const TOPICS_PREVIEW_NOTE = get(LL).viewer.topics.shared.preview_note();
+const UNVALIDATED_NOTE = get(LL).viewer.topics.meeting.unvalidated_note();
 
 const entry = { id: "m1", title: "Weekly sync", dateLabel: "", audioPath: "m1.opus" };
 let view: MeetingSuggestions;

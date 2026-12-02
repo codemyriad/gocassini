@@ -6,7 +6,8 @@ import TopicSuggestionsSettings from "./TopicSuggestionsSettings.svelte";
 import { OperatorClient } from "./operator/client";
 import type { SpeechModel, SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
 import { TOPIC_SUGGESTIONS_MODEL_ID } from "./speechModels";
-import { TOPICS_PREVIEW_NOTE } from "cassini-viewer/topics";
+import { get } from "svelte/store";
+import { LL } from "cassini-viewer/i18n";
 import "./app.css";
 // For the styles every Settings card takes from the page around it.
 import "./Settings.svelte";
@@ -105,7 +106,7 @@ describe("topic suggestions in Settings", () => {
   it("is marked as a preview, with the note before the switch", async () => {
     mountCard(false);
     await expect.element(page.getByRole("heading", { name: /Topic suggestions/ })).toHaveTextContent("Topic suggestions (optional) Preview");
-    await expect.element(page.getByText(TOPICS_PREVIEW_NOTE)).toBeVisible();
+    await expect.element(page.getByText(get(LL).viewer.topics.shared.preview_note())).toBeVisible();
   });
 
   it("keeps the switch off until the model is ready", async () => {
@@ -474,7 +475,7 @@ describe("topic suggestions while the preview is locked", () => {
     mountCard(true);
     await expect.poll(() => requests.some((r) => r.path === "/settings/topics")).toBe(true);
     await expect.element(page.getByRole("heading", { name: /Topic suggestions/ })).not.toBeInTheDocument();
-    expect(page.getByText(TOPICS_PREVIEW_NOTE).query()).toBeNull();
+    expect(page.getByText(get(LL).viewer.topics.shared.preview_note()).query()).toBeNull();
     await unmount(app!);
     app = undefined;
 

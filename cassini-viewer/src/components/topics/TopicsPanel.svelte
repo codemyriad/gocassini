@@ -6,9 +6,10 @@
 
   import { AnnotationError, type VocabularyTag } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
+  import { LL } from "../../i18n";
   import { dateFormat } from "../../i18n/format";
   import { colorFor } from "../../viewer/tagPalette";
-  import { starterNote, TOO_LONG_NOTE, TOPICS_PREVIEW_NOTE, topicRefusal, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
+  import { starterNote, topicRefusal, usageLine, type Topic, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "../../viewer/topics";
   import TagChip from "../tags/TagChip.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
   import TopicEditor from "./TopicEditor.svelte";
@@ -23,6 +24,7 @@
   export let tags: readonly VocabularyTag[] = [];
 
   const dispatch = createEventDispatcher<{ changed: void; describeDone: void }>();
+  $: t = $LL.viewer.topics.panel;
 
   type Editing = { topic: Topic | null; fromTag: VocabularyTag | null; rooms: TopicTagRooms | null; error: { code: string; status?: number; tagId?: string } | null };
   let editing: Editing | null = null;
@@ -35,17 +37,11 @@
   // The badge whose meaning is shown under its row: "<tagId> <badge>".
   let explained = "";
   const explain = (topic: Topic, badge: string) => (explained = explained === `${topic.tagId} ${badge}` ? "" : `${topic.tagId} ${badge}`);
-  const BROAD_NOTE = "Very common: suggested or confirmed on most of the meetings you can read. The definition may be too general.";
-  // A rename or new look saved in the library whose rewrite of the caller's
-  // recordings did not start: they still show the old one.
-  const FILES_UNCHANGED_AFTER = "Your meetings still show the old name or colour: updating them did not start. Change the tag again in the Tags tab to update them.";
-  const FILES_UNCHANGED = `Saved. ${FILES_UNCHANGED_AFTER}`;
-  const PREPARING_NOTE ="Preparing: Cassini has not read this definition yet. The topic is suggested once it has.";
   function explanation(topic: Topic, shown: string): string {
     if (shown === `${topic.tagId} built-in`) return starterNote(topic);
-    if (shown === `${topic.tagId} preparing`) return PREPARING_NOTE;
-    if (shown === `${topic.tagId} broad`) return BROAD_NOTE;
-    if (shown === `${topic.tagId} too-long`) return TOO_LONG_NOTE;
+    if (shown === `${topic.tagId} preparing`) return t.preparing_note();
+    if (shown === `${topic.tagId} broad`) return t.broad_note();
+    if (shown === `${topic.tagId} too-long`) return $LL.viewer.topics.shared.too_long_note();
     return "";
   }
 
@@ -78,7 +74,7 @@
       editing = { ...editing, topic: now };
     } else {
       editing = null;
-      notice = `“${now.label}” was retired while you were editing it. Restore it under Retired to edit it.`;
+      notice = t.retired_while_editing({ label: now.label });
     }
   }
 
@@ -89,8 +85,10 @@
     try {
       const result = await provider.saveTopic(change);
       // A job rewrites the caller's meetings that carry the tag: say with what.
-      notice = result.filesUnchanged ? FILES_UNCHANGED
-        : !result.job ? "Saved." : change.label !== undefined ? "Saved. Renaming it in your meetings…" : "Saved. Changing its colour in your meetings…";
+      // A rename or new look saved in the library whose rewrite of the
+      // caller's recordings did not start leaves them showing the old one.
+      notice = result.filesUnchanged ? t.saved_files_unchanged()
+        : !result.job ? t.saved() : change.label !== undefined ? t.saved_renaming() : t.saved_recolouring();
       editing = null;
       dispatch("changed");
     } catch (e) {
@@ -108,13 +106,13 @@
     notice = "";
     try {
       await provider.saveTopic({ tagId: topic.tagId, expectRevision: topic.revision, status });
-      notice = status === "retired" ? `“${topic.label}” is retired: no new suggestions. Its tags stay on meetings.` : `“${topic.label}” is restored.`;
+      notice = status === "retired" ? t.retired_done({ label: topic.label }) : t.restored_done({ label: topic.label });
       dispatch("changed");
     } catch (e) {
       const refusal = e instanceof AnnotationError ? e : null;
-      notice = refusal?.code === "label-taken" ? `Another topic is already called “${topic.label}”. Rename or retire that one first.`
-        : refusal?.code === "revision-conflict" ? `“${topic.label}” was changed meanwhile. The list is up to date now: try again.`
-        : topicRefusal(refusal, topic.label, "That did not work. Try again.");
+      notice = refusal?.code === "label-taken" ? t.label_taken({ label: topic.label })
+        : refusal?.code === "revision-conflict" ? t.changed_meanwhile({ label: topic.label })
+        : topicRefusal(refusal, topic.label, $LL.viewer.topics.shared.did_not_work());
       // The list is no longer what the server has.
       if (refusal?.code === "revision-conflict" || refusal?.status === 404) dispatch("changed");
     } finally {
@@ -158,7 +156,7 @@
       }
       if (history?.topic.tagId === topic.tagId) history = { ...history, revisions, earlier: page.earlier, loaded: true };
     } catch {
-      if (history?.topic.tagId === topic.tagId) history = { ...history, error: "The history could not be loaded.", loaded: true };
+      if (history?.topic.tagId === topic.tagId) history = { ...history, error: t.history_failed(), loaded: true };
     }
   }
 
@@ -173,7 +171,7 @@
       const known = new Set(history.revisions.map((r) => r.revision));
       history = { ...history, revisions: [...page.revisions.filter((r) => !known.has(r.revision)), ...history.revisions], earlier: page.earlier, loadingEarlier: false };
     } catch {
-      if (history?.topic.tagId === topic.tagId) history = { ...history, error: "The earlier revisions could not be loaded.", loadingEarlier: false };
+      if (history?.topic.tagId === topic.tagId) history = { ...history, error: t.earlier_failed(), loadingEarlier: false };
     }
   }
 
@@ -190,7 +188,7 @@
       await loadHistory(topic, oldest);
     } catch (e) {
       const refusal = e instanceof AnnotationError ? e : null;
-      if (history) history = { ...history, error: topicRefusal(refusal, "", "That revision could not be removed. Try again."), removing: undefined };
+      if (history) history = { ...history, error: topicRefusal(refusal, "", t.redact_failed()), removing: undefined };
     } finally {
       busy = false;
     }
@@ -201,16 +199,16 @@
     busy = true;
     try {
       const result = await provider.saveTopic({ tagId: topic.tagId, expectRevision: topic.revision, label: revision.label, definition: revision.definition });
-      notice = `“${topic.label}” is back to revision ${revision.revision}.${result.filesUnchanged ? ` ${FILES_UNCHANGED_AFTER}` : ""}`;
+      notice = (result.filesUnchanged ? t.back_to_revision_files_unchanged : t.back_to_revision)({ label: topic.label, revision: revision.revision });
       history = null;
       dispatch("changed");
     } catch (e) {
       const refusal = e instanceof AnnotationError ? e : null;
       const code = refusal?.code ?? "";
       if (history) {
-        history = { ...history, error: code === "revision-conflict" ? "Someone changed this topic meanwhile. The history is up to date now: choose the version again."
-          : code === "label-taken" || code === "label-exists" ? `The name “${revision.label ?? ""}” now belongs to another tag or topic. Edit this topic instead of using that version.`
-          : topicRefusal(refusal, revision.label ?? topic.label, "That version could not be restored. Try again.") };
+        history = { ...history, error: code === "revision-conflict" ? t.history_conflict()
+          : code === "label-taken" || code === "label-exists" ? t.version_name_taken({ name: revision.label ?? "" })
+          : topicRefusal(refusal, revision.label ?? topic.label, t.version_failed()) };
       }
       if (code === "revision-conflict") {
         dispatch("changed");
@@ -228,13 +226,13 @@
 <div class="grid gap-2 px-2.5 py-2">
   <div class="flex items-start gap-2">
     <PreviewBadge />
-    <p class="text-xs text-base-content/70">{TOPICS_PREVIEW_NOTE}</p>
+    <p class="text-xs text-base-content/70">{$LL.viewer.topics.shared.preview_note()}</p>
   </div>
   <p class="text-xs text-base-content/70">
-    Cassini suggests these topics for meetings by comparing transcripts with each definition. Someone confirms every suggestion before it becomes a tag.
+    {t.intro()}
   </p>
   {#if library.ready === false}
-    <p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="status">Suggestions are paused on this server; definitions are kept.</p>
+    <p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="status">{t.paused()}</p>
   {/if}
   <!-- Stays in view while the list scrolls: the row it is about may be far down, or gone. -->
   {#if notice}<p class="sticky top-0 z-10 bg-base-100 py-1 text-xs" role="status">{notice}</p>{/if}
@@ -245,10 +243,10 @@
         on:save={(e) => save(e.detail)} on:cancel={() => (editing = null)} on:restore={(e) => restoreByID(e.detail)} />
     </div>
   {:else}
-    <button type="button" class="btn btn-sm justify-self-start" on:click={() => (editing = { topic: null, fromTag: null, rooms: null, error: null })}>New topic</button>
+    <button type="button" class="btn btn-sm justify-self-start" on:click={() => (editing = { topic: null, fromTag: null, rooms: null, error: null })}>{t.new_topic()}</button>
   {/if}
   {#if active.length === 0 && !editing}
-    <p class="py-4 text-sm text-base-content/60">No topics yet. Describe one, or describe an existing tag from the Tags tab.</p>
+    <p class="py-4 text-sm text-base-content/60">{t.empty()}</p>
   {/if}
   <ul class="grid gap-1">
     {#each active as topic (topic.tagId)}
@@ -262,15 +260,15 @@
             <!-- Each badge is a button that shows what it means under the row,
                  for keyboard and touch as well as the mouse. A definition too
                  long for the model is sent as preparing too: it shows as too long. -->
-            {#if topic.starter}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} built-in`} on:click={() => explain(topic, "built-in")}>Built-in</button>{/if}
-            {#if topic.preparing && !topic.definitionTooLong}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} preparing`} on:click={() => explain(topic, "preparing")}>Preparing</button>{/if}
-            {#if topic.definitionTooLong}<button type="button" class="badge badge-error badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} too-long`} on:click={() => explain(topic, "too-long")}>Too long</button>{/if}
-            {#if topic.broad}<button type="button" class="badge badge-warning badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} broad`} on:click={() => explain(topic, "broad")}>Very common</button>{/if}
+            {#if topic.starter}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} built-in`} on:click={() => explain(topic, "built-in")}>{t.built_in()}</button>{/if}
+            {#if topic.preparing && !topic.definitionTooLong}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} preparing`} on:click={() => explain(topic, "preparing")}>{t.preparing()}</button>{/if}
+            {#if topic.definitionTooLong}<button type="button" class="badge badge-error badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} too-long`} on:click={() => explain(topic, "too-long")}>{t.too_long()}</button>{/if}
+            {#if topic.broad}<button type="button" class="badge badge-warning badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} broad`} on:click={() => explain(topic, "broad")}>{t.broad()}</button>{/if}
             <!-- One group: on a narrow panel the three buttons move to the next line together. -->
             <span class="ml-auto flex gap-2">
-              <button type="button" class="btn btn-ghost btn-xs" aria-label={`Edit ${topic.label}`} on:click={() => (editing = { topic, fromTag: null, rooms: null, error: null })}>Edit</button>
-              <button type="button" class="btn btn-ghost btn-xs" aria-label={`History of ${topic.label}`} aria-expanded={history?.topic.tagId === topic.tagId} on:click={() => openHistory(topic)}>History</button>
-              <button type="button" class="btn btn-ghost btn-xs" aria-label={`Retire ${topic.label}`} disabled={busy} on:click={() => setStatus(topic, "retired")}>Retire</button>
+              <button type="button" class="btn btn-ghost btn-xs" aria-label={t.edit_label({ label: topic.label })} on:click={() => (editing = { topic, fromTag: null, rooms: null, error: null })}>{$LL.common.action.edit()}</button>
+              <button type="button" class="btn btn-ghost btn-xs" aria-label={t.history_label({ label: topic.label })} aria-expanded={history?.topic.tagId === topic.tagId} on:click={() => openHistory(topic)}>{t.history()}</button>
+              <button type="button" class="btn btn-ghost btn-xs" aria-label={t.retire_label({ label: topic.label })} disabled={busy} on:click={() => setStatus(topic, "retired")}>{t.retire()}</button>
             </span>
           </div>
           {#if explanation(topic, explained)}<p class="text-xs text-base-content/70" role="note">{explanation(topic, explained)}</p>{/if}
@@ -278,30 +276,30 @@
         {/if}
         {#if history?.topic.tagId === topic.tagId}
           {@const shown = history}
-          <div class="rounded-box border border-base-300 p-2 text-xs" role="region" aria-label={`History of ${topic.label}`}>
+          <div class="rounded-box border border-base-300 p-2 text-xs" role="region" aria-label={t.history_label({ label: topic.label })}>
             {#if shown.error}<p class="text-error" role="alert">{shown.error}</p>{/if}
-            {#if !shown.loaded}<p class="text-base-content/60" role="status">Loading the history…</p>{/if}
+            {#if !shown.loaded}<p class="text-base-content/60" role="status">{t.loading_history()}</p>{/if}
             <ol class="grid gap-1.5">
               {#each [...shown.revisions].reverse() as revision (revision.revision)}
                 <li class="grid gap-0.5">
-                  <span class="text-base-content/60">Revision {revision.revision} · {when(revision.at)}{revision.byCassini ? (revision.kind === "create" ? " · added by Cassini" : " · reworded by Cassini") : ""}</span>
+                  <span class="text-base-content/60">{(revision.byCassini ? (revision.kind === "create" ? t.revision_added : t.revision_reworded) : t.revision)({ revision: revision.revision, when: when(revision.at) })}</span>
                   {#if revision.redacted}
-                    <span class="italic text-base-content/60">Removed from the history.</span>
+                    <span class="italic text-base-content/60">{t.removed()}</span>
                   {:else}
                     <span><strong>{revision.label}</strong>: {revision.definition}</span>
                     <span class="flex gap-2">
                       {#if revision.revision !== topic.revision}
-                        <button type="button" class="link" on:click={() => restoreRevision(topic, revision)}>Use this version</button>
+                        <button type="button" class="link" on:click={() => restoreRevision(topic, revision)}>{t.use_version()}</button>
                       {/if}
                       {#if revision.canRedact && shown.removing !== revision.revision}
-                        <button type="button" class="link text-error" on:click={() => history && (history = { ...history, removing: revision.revision })}>Remove from history</button>
+                        <button type="button" class="link text-error" on:click={() => history && (history = { ...history, removing: revision.revision })}>{t.remove_from_history()}</button>
                       {/if}
                     </span>
                     {#if shown.removing === revision.revision}
-                      <span class="flex flex-wrap items-center gap-2" role="group" aria-label={`Remove revision ${revision.revision}`}>
-                        <span>Remove this wording from the history for good? It cannot be brought back.</span>
-                        <button type="button" class="btn btn-error btn-xs" disabled={busy} on:click={() => redact(revision)}>Remove</button>
-                        <button type="button" class="btn btn-ghost btn-xs" on:click={() => history && (history = { ...history, removing: undefined })}>Keep it</button>
+                      <span class="flex flex-wrap items-center gap-2" role="group" aria-label={t.remove_label({ revision: revision.revision })}>
+                        <span>{t.remove_question()}</span>
+                        <button type="button" class="btn btn-error btn-xs" disabled={busy} on:click={() => redact(revision)}>{$LL.common.action.remove()}</button>
+                        <button type="button" class="btn btn-ghost btn-xs" on:click={() => history && (history = { ...history, removing: undefined })}>{t.keep()}</button>
                       </span>
                     {/if}
                   {/if}
@@ -309,7 +307,7 @@
               {/each}
             </ol>
             {#if shown.earlier}
-              <button type="button" class="link mt-1.5" disabled={shown.loadingEarlier} on:click={() => loadEarlier(topic)}>Show earlier revisions</button>
+              <button type="button" class="link mt-1.5" disabled={shown.loadingEarlier} on:click={() => loadEarlier(topic)}>{t.show_earlier()}</button>
             {/if}
           </div>
         {/if}
@@ -318,13 +316,13 @@
   </ul>
   {#if retired.length}
     <details class="text-sm">
-      <summary class="cursor-pointer text-xs text-base-content/70">Retired ({retired.length})</summary>
+      <summary class="cursor-pointer text-xs text-base-content/70">{t.retired({ count: retired.length })}</summary>
       <ul class="mt-1 grid gap-1">
         {#each retired as topic (topic.tagId)}
           <li class="flex items-center gap-2 px-1 py-1">
             <TagChip label={topic.label} color={colorFor({ tagId: topic.tagId, color: topic.color ?? "" })} icon={topic.icon ?? ""} />
             <span class="flex-1 truncate text-xs text-base-content/60">{topic.definition}</span>
-            <button type="button" class="btn btn-ghost btn-xs" aria-label={`Restore ${topic.label}`} disabled={busy} on:click={() => setStatus(topic, "active")}>Restore</button>
+            <button type="button" class="btn btn-ghost btn-xs" aria-label={t.restore_label({ label: topic.label })} disabled={busy} on:click={() => setStatus(topic, "active")}>{t.restore()}</button>
           </li>
         {/each}
       </ul>

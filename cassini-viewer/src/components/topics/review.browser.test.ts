@@ -4,11 +4,15 @@ import { page, userEvent } from "vitest/browser";
 import NeedsReview from "./NeedsReview.svelte";
 import { fakeReviewQueue, type FakeSuggestion } from "../../testing/fakeReviewQueue";
 import type { MeetingCatalogEntry } from "../../viewer/catalog";
-import { TOPICS_PREVIEW_NOTE, type TopicQueue } from "../../viewer/topics";
+import { get } from "svelte/store";
+import { LL } from "../../i18n";
+import { type TopicQueue } from "../../viewer/topics";
 import { reactiveProps } from "./reactiveProps.svelte";
 import { escapeClaimed } from "../ui/escapeClaim";
 import { formatMeetingStartShort } from "../../viewer/meetingTime";
 import "../../app.css";
+
+const TOPICS_PREVIEW_NOTE = get(LL).viewer.topics.shared.preview_note();
 
 let app: ReturnType<typeof mount> | undefined;
 let host: HTMLDivElement;
@@ -461,6 +465,7 @@ describe("the Needs review sheet", () => {
     expect(meta.startsWith(formatMeetingStartShort({ dateLabel: sent.date, recordedAtUtc: sent.recordedAtUtc }))).toBe(true);
     expect(meta).not.toContain("2026-11-29");
   });
+
 
   it("says it is loading until the first page arrives, and drops the answer of a room left meanwhile", async () => {
     const answers: ((queue: TopicQueue) => void)[] = [];

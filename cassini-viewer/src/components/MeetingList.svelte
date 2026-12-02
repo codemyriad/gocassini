@@ -6,7 +6,6 @@
   import { filterByTagLabel, wholeTagState, type MeetingTags } from "../viewer/listTags";
   import { colorFor } from "../viewer/tagPalette";
   import TagChip from "./tags/TagChip.svelte";
-  import { suggestedBadge } from "../viewer/topics";
   import TagPicker from "./tags/TagPicker.svelte";
   import {
     filterMeetingCatalogEntries,
@@ -727,7 +726,7 @@
                       </span>
                     {/if}
                     {#if suggestedCounts[meeting.id]}
-                      <span class="row-suggested">{suggestedBadge(suggestedCounts[meeting.id])}</span>
+                      <span class="row-suggested">{$LL.viewer.topics.suggested_badge({ count: suggestedCounts[meeting.id] })}</span>
                     {/if}
                   </span>
                   {#if rowTags.length > 0}

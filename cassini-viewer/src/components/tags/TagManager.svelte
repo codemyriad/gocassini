@@ -24,7 +24,8 @@
   export let open = false;
 
   $: text = $LL.viewer.browse.tags;
-  $: MENU = [["rename", text.menu_rename()], ["color", text.menu_colour()], ["describe", "Describe as topic…"], ["merge", text.menu_merge()], ["delete", text.menu_delete()]] as const;
+  $: topicText = $LL.viewer.topics.tag_manager;
+  $: MENU = [["rename", text.menu_rename()], ["color", text.menu_colour()], ["describe", topicText.describe()], ["merge", text.menu_merge()], ["delete", text.menu_delete()]] as const;
   type MenuId = "rename" | "color" | "describe" | "merge" | "delete";
   // The topic library, when this operator serves one with suggestions on.
   let library: TopicLibrary | null = null;
@@ -118,7 +119,7 @@
           await provider.saveTopic({ tagId: topic.tagId, expectRevision: topic.revision, status: "retired" });
         } catch {
           // Asked to retire it too: nothing is deleted when that fails.
-          retireFailed = `“${topic.label}” could not be retired, so the tag was not deleted. Try again.`;
+          retireFailed = topicText.retire_failed({ label: topic.label });
           void loadLibrary();
           return new AnnotationError(0, "retire-failed");
         }
@@ -129,7 +130,7 @@
     const error = await jobs.run(action);
     // The topic was retired first, so that nothing is deleted when that fails;
     // a refused delete leaves it retired, and says so.
-    if (error && retired) retireFailed = `The tag was not deleted, but “${retired}” is now retired. Restore it under Retired in the Topics tab to have it suggested again.`;
+    if (error && retired) retireFailed = topicText.retired_not_deleted({ label: retired });
     if (!error) {
       editing = null;
       refocus(action.tagId);
@@ -187,9 +188,9 @@
 
   // The tabs, in order. Arrow keys, Home and End move between them, and only
   // the selected one is in the Tab order (the APG tabs pattern).
-  $: TABS = tabsFor(provider, topicsOn);
-  const tabsFor = (p: typeof provider, on: boolean): [typeof tab, string][] =>
-    !on ? [] : [["tags", "Tags"], ["topics", "Topics"], ...(p.loadTopicProposals && p.decideTopicProposal ? [["new", "Proposed topics"] as [typeof tab, string]] : [])];
+  $: TABS = tabsFor(provider, topicsOn, topicText);
+  const tabsFor = (p: typeof provider, on: boolean, words: typeof topicText): [typeof tab, string][] =>
+    !on ? [] : [["tags", words.tab_tags()], ["topics", words.tab_topics()], ...(p.loadTopicProposals && p.decideTopicProposal ? [["new", words.tab_proposed()] as [typeof tab, string]] : [])];
   let tablist: HTMLElement;
   function onTabKeydown(event: KeyboardEvent) {
     const at = TABS.findIndex(([id]) => id === tab);
@@ -241,7 +242,7 @@
 </script>
 
 {#snippet staleLine()}
-  <p role="status" class="mx-2.5 my-1.5 text-xs text-base-content/75">Topics could not be refreshed, so this list may be out of date. <button type="button" class="link font-medium" on:click={loadLibrary}>Try again</button></p>
+  <p role="status" class="mx-2.5 my-1.5 text-xs text-base-content/75">{topicText.stale()} <button type="button" class="link font-medium" on:click={loadLibrary}>{$LL.common.action.try_again()}</button></p>
 {/snippet}
 
 {#if open}
@@ -259,7 +260,7 @@
       <CloseButton label={$LL.common.action.close()} data-close on:click={() => dispatch("close")} />
     </header>
     {#if topicsOn}
-      <div bind:this={tablist} role="tablist" aria-label="Manage" class="tabs tabs-border px-3">
+      <div bind:this={tablist} role="tablist" aria-label={topicText.tabs_label()} class="tabs tabs-border px-3">
         {#each TABS as [id, name] (id)}
           <button type="button" role="tab" id={`tm-tab-${id}`} class="tab" class:tab-active={tab === id} aria-selected={tab === id} aria-controls="tm-panel"
             tabindex={tab === id ? 0 : -1} on:click={() => (tab = id)} on:keydown={onTabKeydown}>{name}</button>
@@ -282,7 +283,7 @@
     <div id={topicsOn ? "tm-panel" : undefined} role={topicsOn ? "tabpanel" : undefined} aria-labelledby={topicsOn ? "tm-tab-tags" : undefined}
       class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
       {#if libraryFailed}
-        <p role="alert" class="my-1.5 text-xs text-base-content/75">Topics could not be loaded. <button type="button" class="link font-medium" on:click={loadLibrary}>Try again</button></p>
+        <p role="alert" class="my-1.5 text-xs text-base-content/75">{topicText.load_failed()} <button type="button" class="link font-medium" on:click={loadLibrary}>{$LL.common.action.try_again()}</button></p>
       {/if}
       {#if retireFailed}<p role="alert" class="alert alert-error alert-soft my-1.5 py-2 text-sm">{retireFailed}</p>{/if}
       {#if $jobs.notice}<p role="alert" class="alert alert-warning alert-soft sticky top-0 z-10 my-1.5 py-2 text-sm text-base-content">{$jobs.notice}</p>{/if}
@@ -331,10 +332,10 @@
                 <p class="font-medium">{pending.title}</p>
                 <p class="text-xs text-base-content/65">{confirmLine(tag.meetings)}</p>
                 {#if pending.action.kind === "merge" && topicIds.has(tag.tagId)}
-                  <p class="text-xs text-base-content/65">“{tag.label}” is a topic: it is retired into the tag you merge it into, which takes its definition if it has none.</p>
+                  <p class="text-xs text-base-content/65">{topicText.merge_note({ label: tag.label })}</p>
                 {/if}
                 {#if pending.action.kind === "delete" && topicIds.has(tag.tagId)}
-                  <label class="flex items-center gap-2 text-xs"><input type="checkbox" class="checkbox checkbox-xs" bind:checked={retireToo} /> Also retire this topic, so it is no longer suggested</label>
+                  <label class="flex items-center gap-2 text-xs"><input type="checkbox" class="checkbox checkbox-xs" bind:checked={retireToo} /> {topicText.retire_too()}</label>
                 {/if}
                 <div class="mt-1 flex justify-end gap-2">
                   <button type="button" class="btn btn-ghost btn-sm" on:click={dismiss}>{$LL.common.action.cancel()}</button>

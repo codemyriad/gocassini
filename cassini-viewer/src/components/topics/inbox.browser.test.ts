@@ -3,8 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import TopicInbox from "./TopicInbox.svelte";
 import { AnnotationError } from "../../viewer/annotations";
-import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, type Topic, type TopicProposal } from "../../viewer/topics";
+import { get } from "svelte/store";
+import { LL } from "../../i18n";
+import { type Topic, type TopicProposal } from "../../viewer/topics";
 import "../../app.css";
+
+const STARTER_EDIT_WARNING = get(LL).viewer.topics.shared.starter_edit_warning();
+const TOPICS_PREVIEW_NOTE = get(LL).viewer.topics.shared.preview_note();
+const TOPIC_NOTICE = get(LL).viewer.topics.shared.topic_notice();
 
 // Mounted through the class API, whose $set stands for the owner passing new props.
 let app: ReturnType<typeof createClassComponent> | undefined;

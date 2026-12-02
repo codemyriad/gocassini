@@ -91,8 +91,8 @@
   const SKELETON_WIDTHS = [62, 48, 70, 54, 40, 66, 58, 44];
 
   function reviewTitle(count: number | null, room: string): string {
-    const what = count === 1 ? "1 suggestion" : `${count ?? 0} suggestions`;
-    return room ? `${what} in ${room}` : `${what} in all rooms`;
+    const t = $LL.viewer.topics.rail;
+    return room ? t.count_room({ count: count ?? 0, room }) : t.count_all({ count: count ?? 0 });
   }
 
   function swapOut(node: HTMLElement) {
@@ -268,7 +268,7 @@
          its unit is said to whoever cannot see the context. -->
     <button type="button" class="room-button needs-review" on:click={() => dispatch("needsReview")}
       title={reviewTitle(reviewCount, reviewRoom)}>
-      <span class="room-name">Needs review</span>
+      <span class="room-name">{$LL.viewer.topics.rail.needs_review()}</span>
       <PreviewBadge size="xs" />
       <span aria-hidden="true" class="room-count">{reviewCount}</span>
       <span class="sr-only">{reviewTitle(reviewCount, reviewRoom)}</span>

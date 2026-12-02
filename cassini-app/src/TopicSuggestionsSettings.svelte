@@ -6,13 +6,13 @@
   // the server (`cassini-operator topics-preview on`) the operator lists no
   // model and answers 404 here, and there is no card at all.
   import { onDestroy } from "svelte";
-  import { dateFormat } from "cassini-viewer/i18n";
+  import { dateFormat, LL } from "cassini-viewer/i18n";
   import { OperatorHttpError } from "./operator/client";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
   import OptionalModelCard from "./OptionalModelCard.svelte";
   import { modelSize, topicSuggestionsModel } from "./speechModels";
-  import { reasonText, TOPICS_PREVIEW_NOTE } from "cassini-viewer/topics";
+  import { reasonText } from "cassini-viewer/topics";
   export let client: OperatorClient | null = null;
   export let inventory: SpeechModelInventory | null = null;
   // How often the counts refresh while the card is open.
@@ -222,7 +222,7 @@
     {#if status && !status.available}
       <p class="set-row-sub">Topic suggestions need Cassini running as a Nextcloud app.</p>
     {:else if status}
-      <p class="set-row-sub">{TOPICS_PREVIEW_NOTE}</p>
+      <p class="set-row-sub">{$LL.viewer.topics.shared.preview_note()}</p>
       <label class="topics-switch">
         <input type="checkbox" class="toggle toggle-sm" checked={status.enabled} disabled={switchDisabled}
           on:change={(e) => toggle(e.currentTarget)} />

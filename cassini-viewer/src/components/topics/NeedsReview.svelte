@@ -10,12 +10,13 @@
   // one status line above the list, with an Undo.
   import { createEventDispatcher, tick } from "svelte";
 
+  import { LL } from "../../i18n";
   import { AnnotationError } from "../../viewer/annotations";
   import type { MeetingCatalogEntry } from "../../viewer/catalog";
   import { formatMeetingStartShort } from "../../viewer/meetingTime";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
-  import { COVERAGE_LIMITS, MAX_BATCH, TOPICS_PREVIEW_NOTE, coverageLine, newRequestId, queueWhy, type TopicQueue, type TopicQueueGroup, type TopicQueueItem } from "../../viewer/topics";
+  import { MAX_BATCH, coverageLine, newRequestId, queueWhy, type TopicQueue, type TopicQueueGroup, type TopicQueueItem } from "../../viewer/topics";
   import { formatClockTime } from "../../core/transcript";
   import TagChip from "../tags/TagChip.svelte";
   import CloseButton from "../ui/CloseButton.svelte";
@@ -81,6 +82,7 @@
   let sheet: HTMLElement;
   let statusLine: HTMLElement;
 
+  $: t = $LL.viewer.topics.review;
   $: meetingById = new Map(meetings.map((meeting) => [meeting.id, meeting]));
   $: shown = (queue?.groups ?? []).filter((group) => group.items.length > 0);
 
@@ -121,12 +123,12 @@
       if (asked !== loads) return;
       if (page.enabled === false) {
         queue = null;
-        error = "Topic suggestions are switched off.";
+        error = t.switched_off();
         return;
       }
       queue = cursor && queue ? merge(queue, page) : page;
     } catch {
-      if (asked === loads) error = "The suggestions could not be loaded.";
+      if (asked === loads) error = t.load_failed();
     } finally {
       if (asked === loads) loading = false;
     }
@@ -152,9 +154,10 @@
     selected = { ...selected, [tagId]: set };
   }
 
-  const quoted = (text: string) => `“${text}”`;
-  // One meeting is named, several are counted.
-  const named = (rows: TopicQueueItem[]) => (rows.length === 1 ? quoted(rows[0].title) : `${rows.length} meetings`);
+  // A sentence about the meetings of a decision: one meeting is named, several
+  // are counted. `one` and `many` are the sentence's two dictionary keys.
+  const about = <P extends object>(rows: TopicQueueItem[], one: (p: P & { title: string }) => string, many: (p: P & { count: number }) => string, params: P) =>
+    rows.length === 1 ? one({ ...params, title: rows[0].title }) : many({ ...params, count: rows.length });
   // The meeting's start as the meeting list shows it, in the reader's zone;
   // what the operator sends (its start as an instant when it has one) only
   // for a meeting the catalog does not know.
@@ -207,15 +210,16 @@
       });
 
       const parts: string[] = [];
+      const label = group.label;
       if (done.length) {
         const rows = done.map((row) => row.item);
-        parts.push(decision === "confirm" ? `Confirmed ${quoted(group.label)} on ${named(rows)}.` : `${quoted(group.label)} will not be suggested for ${named(rows)}.`);
+        parts.push(decision === "confirm" ? about(rows, t.confirmed_one, t.confirmed_many, { label }) : about(rows, t.rejected_one, t.rejected_many, { label }));
       }
-      if (retired) parts.push(`${quoted(group.label)} was retired meanwhile, so it is no longer suggested.`);
-      if (gone.length) parts.push(`${named(gone)} ${gone.length === 1 ? "was" : "were"} already decided by someone else.`);
-      if (missing.length) parts.push(`${named(missing)} ${missing.length === 1 ? "is" : "are"} no longer available to you.`);
-      if (unresolved.length) parts.push(`${named(unresolved)} ${unresolved.length === 1 ? "has" : "have"} old tags that need attention first.`);
-      if (failed.length) parts.push(`${named(failed)} could not be changed. Try again.`);
+      if (retired) parts.push(t.retired({ label }));
+      if (gone.length) parts.push(about(gone, t.gone_one, t.gone_many, {}));
+      if (missing.length) parts.push(about(missing, t.missing_one, t.missing_many, {}));
+      if (unresolved.length) parts.push(about(unresolved, t.unresolved_one, t.unresolved_many, {}));
+      if (failed.length) parts.push(about(failed, t.failed_one, t.failed_many, {}));
       report = { text: parts.join(" "), label: group.label, undo: provider.decideSuggestion ? done : [] };
 
       // Whatever is no longer waiting leaves the list and the selection;
@@ -253,7 +257,7 @@
       if (!queue.groups.some((g) => g.items.length > 0) && queue.next) void load(queue.next);
     } catch {
       if (asked !== generation) return;
-      report = { text: "That did not work. Try again.", label: group.label, undo: [] };
+      report = { text: $LL.viewer.topics.shared.did_not_work(), label: group.label, undo: [] };
       await restoreFocus(held);
     } finally {
       if (asked === generation) busy = false;
@@ -317,9 +321,9 @@
     queue = { ...queue, groups, total: queue.total + back };
     const items = (list: Decided[]) => list.map((row) => row.item);
     const parts: string[] = [];
-    if (restored.length) parts.push(`Undone: ${quoted(label)} is suggested again for ${named(items(restored))}.`);
-    if (changed.length) parts.push(`${named(items(changed))} changed again meanwhile and could not be undone.`);
-    if (failed.length) parts.push(`${named(items(failed))} could not be undone. Try again.`);
+    if (restored.length) parts.push(about(items(restored), t.undone_one, t.undone_many, { label }));
+    if (changed.length) parts.push(about(items(changed), t.changed_again_one, t.changed_again_many, {}));
+    if (failed.length) parts.push(about(items(failed), t.undo_failed_one, t.undo_failed_many, {}));
     report = { text: parts.join(" "), label, undo: failed };
     if (restored.length) dispatch("changed");
     await tick();
@@ -359,15 +363,15 @@
 </script>
 
 {#if open}
-  <button type="button" tabindex="-1" class="absolute inset-0 z-41 cursor-pointer bg-black/55 backdrop-blur-[3px]" aria-label="Close Needs review"
+  <button type="button" tabindex="-1" class="absolute inset-0 z-41 cursor-pointer bg-black/55 backdrop-blur-[3px]" aria-label={t.close_label()}
     on:click={() => dispatch("close")}></button>
   <div bind:this={sheet} use:focusLayer role="dialog" aria-modal="true" aria-labelledby="needs-review-title" tabindex="-1" on:keydown={onKeydown}
     class="absolute inset-y-0 right-0 z-42 flex w-[min(640px,100%)] flex-col border-base-300 bg-base-100 shadow-2xl min-[721px]:border-l max-[720px]:top-auto max-[720px]:h-[92%] max-[720px]:w-full max-[720px]:rounded-t-box max-[720px]:border-t">
     <header class="flex items-center gap-2.5 border-b border-base-300 px-5 pb-3 pt-4">
       <h2 id="needs-review-title" class="flex flex-1 items-center gap-2.5 text-[17px] font-semibold">
-        Needs review{#if roomLabel && !allRooms}<span class="text-base-content/60"> · {roomLabel}</span>{/if} {#if queue}<span class="badge badge-outline badge-sm font-medium">{queue.total}</span>{/if} <PreviewBadge />
+        {t.title()}{#if roomLabel && !allRooms}<span class="text-base-content/60">{$LL.viewer.topics.shared.separator()}{roomLabel}</span>{/if} {#if queue}<span class="badge badge-outline badge-sm font-medium">{queue.total}</span>{/if} <PreviewBadge />
       </h2>
-      <CloseButton label="Close" on:click={() => dispatch("close")} />
+      <CloseButton label={$LL.common.action.close()} on:click={() => dispatch("close")} />
     </header>
     <!-- One line for every decision, outside the topics: a topic decided to
          its end takes its rows away, and what was done must not go with them.
@@ -376,34 +380,34 @@
     <div bind:this={statusLine} tabindex="-1" data-testid="review-status" class="review-status flex items-center gap-3 border-b border-base-300 px-5 py-2 text-sm" class:sr-only={!report}>
       <p role="status" class="min-w-0 flex-1">{report?.text ?? ""}</p>
       {#if report?.undo.length}
-        <button type="button" class="btn btn-xs" disabled={busy} on:click={undo}>Undo</button>
+        <button type="button" class="btn btn-xs" disabled={busy} on:click={undo}>{t.undo()}</button>
       {/if}
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8 pt-2">
-      <p class="mb-1 text-xs text-base-content/70">{TOPICS_PREVIEW_NOTE}</p>
+      <p class="mb-1 text-xs text-base-content/70">{$LL.viewer.topics.shared.preview_note()}</p>
       {#if queue}
         <p class="text-xs text-base-content/70" data-testid="coverage-line">{coverageLine(queue.coverage)}</p>
-        <p class="mt-0.5 text-xs text-base-content/50">{COVERAGE_LIMITS}</p>
+        <p class="mt-0.5 text-xs text-base-content/50">{$LL.viewer.topics.coverage.limits()}</p>
         <!-- Of no use on the phone layout, where it costs two lines. -->
-        <p class="mt-1 text-xs text-base-content/50 max-[720px]:hidden" data-testid="review-keys">Arrows move, Space selects, C confirms, R says “not this meeting”.</p>
+        <p class="mt-1 text-xs text-base-content/50 max-[720px]:hidden" data-testid="review-keys">{t.keys_hint()}</p>
       {/if}
       {#if error}<p class="mt-2 text-sm text-error" role="alert">{error}</p>{/if}
       {#if !queue && loading}
-        <p class="py-6 text-sm text-base-content/60" data-testid="review-loading">Loading suggestions…</p>
+        <p class="py-6 text-sm text-base-content/60" data-testid="review-loading">{t.loading()}</p>
       {/if}
       {#if queue && shown.length === 0 && !queue.next}
         <p class="py-6 text-sm text-base-content/60" data-testid="review-empty">
           {#if room && !allRooms && otherRooms > 0}
-            Nothing to review in {roomLabel || "this room"}. {otherRooms === 1 ? "1 suggestion waits" : `${otherRooms} suggestions wait`} in other rooms.
-            <button type="button" class="btn btn-xs ml-1" on:click={showAllRooms}>Show all rooms</button>
+            {roomLabel ? t.empty_room_named({ room: roomLabel, others: otherRooms }) : t.empty_room({ others: otherRooms })}
+            <button type="button" class="btn btn-xs ml-1" on:click={showAllRooms}>{t.show_all_rooms()}</button>
           {:else if queue.coverage.waiting}
-            Meetings are waiting to be checked. Reopen Needs review after processing finishes.
+            {t.empty_waiting()}
           {:else if queue.coverage.visible === 0}
-            No meetings to review here.
+            {t.empty_no_meetings()}
           {:else if queue.coverage.checked === 0 && queue.coverage.notChecked > 0}
-            An administrator can check past meetings in Settings.
+            {t.empty_not_checked()}
           {:else}
-            Nothing to review. To try another topic, open Manage tags → Topics.
+            {t.empty_done()}
           {/if}
         </p>
       {/if}
@@ -411,17 +415,17 @@
         {@const listed = new Set(group.items.map((item) => item.meetingId))}
         {@const chosen = [...(selected[group.tagId] ?? [])].filter((id) => listed.has(id))}
         {@const full = chosen.length >= MAX_BATCH}
-        <div role="group" class="mt-4 grid gap-1" aria-label={`Suggested: ${group.label}`}>
+        <div role="group" class="mt-4 grid gap-1" aria-label={t.group_label({ label: group.label })}>
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 class="flex items-center gap-2">
               <TagChip suggested label={group.label} color={colorFor({ tagId: group.tagId, color: group.color ?? "" })} icon={group.icon ?? ""} />
-              <span class="text-xs font-normal text-base-content/60">{group.total === 1 ? "1 meeting" : `${group.total} meetings`}</span>
+              <span class="text-xs font-normal text-base-content/60">{t.group_meetings({ count: group.total })}</span>
             </h3>
             <!-- One piece, so that where the two do not fit beside the name
                  they go under it together. -->
             <div class="ml-auto flex gap-1">
-              <button type="button" class="btn btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "confirm", "selection")}>Confirm selected{chosen.length ? ` (${chosen.length})` : ""}</button>
-              <button type="button" class="btn btn-ghost btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "reject", "selection")}>Not these meetings</button>
+              <button type="button" class="btn btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "confirm", "selection")}>{chosen.length ? t.confirm_selected_count({ count: chosen.length }) : t.confirm_selected()}</button>
+              <button type="button" class="btn btn-ghost btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "reject", "selection")}>{t.not_these_meetings()}</button>
             </div>
           </div>
           <label class="inline-flex w-fit items-center gap-2 px-2 text-xs">
@@ -429,9 +433,9 @@
               checked={chosen.length > 0 && chosen.length === Math.min(listed.size, MAX_BATCH)}
               indeterminate={chosen.length > 0 && chosen.length < Math.min(listed.size, MAX_BATCH)}
               on:change={(event) => selected = { ...selected, [group.tagId]: event.currentTarget.checked ? new Set([...listed].slice(0, MAX_BATCH)) : new Set() }} />
-            {listed.size > MAX_BATCH ? `Select first ${MAX_BATCH} meetings` : "Select all shown meetings"}
+            {listed.size > MAX_BATCH ? t.select_first({ count: MAX_BATCH }) : t.select_all()}
           </label>
-          {#if full}<p class="text-xs text-base-content/60">At most {MAX_BATCH} meetings at once.</p>{/if}
+          {#if full}<p class="text-xs text-base-content/60">{t.at_most({ count: MAX_BATCH })}</p>{/if}
           <ul class="grid gap-0.5">
             {#each group.items as item (item.meetingId)}
               {@const picked = chosen.includes(item.meetingId)}
@@ -443,7 +447,7 @@
                      the larger target for a finger. -->
                 <label class="-m-1 flex p-1">
                   <input type="checkbox" data-review-row data-tag={group.tagId} data-meeting={item.meetingId} class="checkbox checkbox-xs mt-0.5"
-                    aria-label={`Select ${item.title} for ${group.label}`} aria-keyshortcuts="C R"
+                    aria-label={t.select_row({ title: item.title, label: group.label })} aria-keyshortcuts="C R"
                     checked={picked} aria-disabled={full && !picked}
                     on:click={(event) => { if (full && !picked) event.preventDefault(); }}
                     on:change={() => toggle(group.tagId, item.meetingId)}
@@ -451,18 +455,18 @@
                 </label>
                 <div class="min-w-0">
                   <button type="button" class="link block max-w-full truncate text-left text-sm font-medium" title={item.title} on:click={() => dispatch("openMeeting", { meetingId: item.meetingId })}>{item.title}</button>
-                  <p class="text-xs text-base-content/60">{[shownDate(item), item.room, queueWhy(item)].filter(Boolean).join(" · ")}</p>
+                  <p class="text-xs text-base-content/60">{[shownDate(item), item.room, queueWhy(item)].filter(Boolean).join($LL.viewer.topics.shared.separator())}</p>
                   {#if item.quote && item.quoteStartMs != null}
-                    <button type="button" class="link text-xs tabular-nums" aria-label={`Open passage at ${formatClockTime(item.quoteStartMs)}`}
-                      on:click={() => dispatch("openMeeting", { meetingId: item.meetingId, startMs: item.quoteStartMs })}>Passage at {formatClockTime(item.quoteStartMs)}</button>
+                    <button type="button" class="link text-xs tabular-nums" aria-label={t.passage_label({ time: formatClockTime(item.quoteStartMs) })}
+                      on:click={() => dispatch("openMeeting", { meetingId: item.meetingId, startMs: item.quoteStartMs })}>{t.passage({ time: formatClockTime(item.quoteStartMs) })}</button>
                   {/if}
                   {#if item.quote}<q class="line-clamp-2 text-xs text-base-content/75">{item.quote}</q>{/if}
                 </div>
                 <!-- Under the text on the phone layout, where beside it they
                      would leave the title a few letters. -->
                 <div class="flex gap-1 max-[720px]:col-start-2">
-                  <button type="button" class="btn btn-xs max-[720px]:btn-sm" disabled={busy} aria-label={`Confirm ${group.label} on ${item.title}`} on:click={() => decide(group, [item.meetingId], "confirm", "row")}>Confirm</button>
-                  <button type="button" class="btn btn-ghost btn-xs max-[720px]:btn-sm" disabled={busy} aria-label={`Not this meeting: ${group.label} on ${item.title}`} on:click={() => decide(group, [item.meetingId], "reject", "row")}>Not this meeting</button>
+                  <button type="button" class="btn btn-xs max-[720px]:btn-sm" disabled={busy} aria-label={t.confirm_row({ label: group.label, title: item.title })} on:click={() => decide(group, [item.meetingId], "confirm", "row")}>{t.confirm()}</button>
+                  <button type="button" class="btn btn-ghost btn-xs max-[720px]:btn-sm" disabled={busy} aria-label={t.reject_row({ label: group.label, title: item.title })} on:click={() => decide(group, [item.meetingId], "reject", "row")}>{t.not_this_meeting()}</button>
                 </div>
               </li>
             {/each}
@@ -470,7 +474,7 @@
         </div>
       {/each}
       {#if queue?.next}
-        <button type="button" class="btn btn-sm mt-4" disabled={loading} on:click={() => load(queue?.next)}>Show more</button>
+        <button type="button" class="btn btn-sm mt-4" disabled={loading} on:click={() => load(queue?.next)}>{t.show_more()}</button>
       {/if}
     </div>
   </div>
