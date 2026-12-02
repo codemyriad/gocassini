@@ -18,7 +18,7 @@ import (
 func startRuntimeIn(t *testing.T, dir string, logger *log.Logger) *Runtime {
 	t.Helper()
 	t.Setenv(envSTTCUDACapable, "1")
-	store, err := OpenStore(filepath.Join(dir, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(dir, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -173,7 +173,7 @@ func TestIndexingADeliveredImportOutlivesACancel(t *testing.T) {
 // can say so in the reader's language; the CLI's words stay as the error. A
 // CLI run that could not do its work is not the file's fault, and has no code.
 func TestAnInvalidFileFailsWithItsCode(t *testing.T) {
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}
