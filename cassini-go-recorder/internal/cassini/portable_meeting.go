@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -344,6 +345,11 @@ func commitPortableMeetingOutput(stagePath, outPath string) error {
 	return nil
 }
 
+// errPortableTranscriptMissing: a meeting bundle has no file where its words
+// transcript should be. Other missing files (the audio, a transcript or
+// display transcript the manifest names) wrap fs.ErrNotExist without it.
+var errPortableTranscriptMissing = errors.New("the bundle has no words transcript")
+
 func loadPortableMeetingSource(meetingDir string) (portableMeetingSource, error) {
 	rootDir, err := filepath.Abs(meetingDir)
 	if err != nil {
@@ -375,6 +381,9 @@ func loadPortableMeetingSource(meetingDir string) (portableMeetingSource, error)
 	}
 	transcriptPath := filepath.Join(rootDir, transcriptName)
 	rawTranscript, err := os.ReadFile(transcriptPath)
+	if os.IsNotExist(err) {
+		return portableMeetingSource{}, fmt.Errorf("read transcript artifact: %w: %w", errPortableTranscriptMissing, err)
+	}
 	if err != nil {
 		return portableMeetingSource{}, fmt.Errorf("read transcript artifact: %w", err)
 	}

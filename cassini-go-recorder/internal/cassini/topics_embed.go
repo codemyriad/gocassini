@@ -22,8 +22,8 @@ import (
 )
 
 // topicsExitTranscript: the meeting has no transcript to embed, or none with
-// words, or one whose bytes do not match their digest, or it was published in
-// a draft of the file format. Stderr starts with the
+// words, or one whose bytes do not match their digest (or a bundle that lacks
+// a file it names), or it was published in a draft of the file format. Stderr starts with the
 // reason: no-transcript, transcript-has-no-words, transcript-integrity or
 // unsupported-format.
 const topicsExitTranscript = 5

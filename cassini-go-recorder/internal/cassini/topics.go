@@ -136,7 +136,8 @@ files instead of the model store, for development.
 Exit codes: 0 ok, 1 runtime, 2 usage or a refused input, 3 no usable
 embedding model or runtime, 4 model fault, 5 no usable transcript (embed;
 stderr names no-transcript, transcript-has-no-words, transcript-integrity or
-unsupported-format).
+unsupported-format; a bundle that lacks its audio or a file its manifest names
+is transcript-integrity).
 `)
 }
 

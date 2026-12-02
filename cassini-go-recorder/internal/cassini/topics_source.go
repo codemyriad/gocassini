@@ -62,10 +62,17 @@ func readTopicsTranscript(path string) (topicsTranscript, error) {
 
 func readTopicsTranscriptFromBundle(dir string) (topicsTranscript, error) {
 	source, err := loadPortableMeetingSource(dir)
-	if errors.Is(err, fs.ErrNotExist) {
-		// A bundle without its transcript or its audio will not grow them
-		// back: report no transcript rather than a failure worth a retry.
+	switch {
+	case errors.Is(err, errPortableTranscriptMissing):
+		// A bundle without its words transcript will not grow one back:
+		// report no transcript rather than a failure worth a retry.
 		return topicsTranscript{}, fmt.Errorf("%w: %w", inspect.ErrNoDefaultTranscript, err)
+	case errors.Is(err, fs.ErrNotExist):
+		// The transcript is there but a file the bundle names is not (its
+		// audio, or a transcript or display transcript in the manifest). That
+		// will not come back either, and the bundle no longer matches its
+		// manifest, so it counts as a transcript integrity failure.
+		return topicsTranscript{}, fmt.Errorf("%w: %w", inspect.ErrTranscriptIntegrity, err)
 	}
 	if err != nil {
 		return topicsTranscript{}, err
