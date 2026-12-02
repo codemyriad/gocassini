@@ -2149,7 +2149,6 @@
         open={tagManagerOpen}
         on:close={() => (tagManagerOpen = false)}
         on:changed={() => refreshTags(true)}
-        on:openMeeting={(event) => openTopicMeeting(event.detail)}
       />
     {/if}
 

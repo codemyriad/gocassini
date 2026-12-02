@@ -4,9 +4,11 @@
   // meetings' own words; turning one into a topic needs a name and a
   // definition written by a person.
   import { createEventDispatcher } from "svelte";
+  import { ExternalLink } from "@lucide/svelte";
 
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
+  import { buildViewerHash } from "../../viewer/hashRouting";
   import { DEFINITION_LIMIT, STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, starterNote, termsNotice, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
@@ -15,7 +17,7 @@
   // Active topics, to link a proposal to.
   export let topics: readonly Topic[] = [];
 
-  const dispatch = createEventDispatcher<{ changed: void; openMeeting: { meetingId: string; startMs: number } }>();
+  const dispatch = createEventDispatcher<{ changed: void }>();
 
   let proposals: TopicProposal[] = [];
   let loaded = false;
@@ -232,7 +234,10 @@
         <ul class="grid gap-1">
           {#each proposal.evidence as e (e.meetingId)}
             <li class="text-xs">
-              <button type="button" class="link font-medium" on:click={() => dispatch("openMeeting", { meetingId: e.meetingId, startMs: e.startMs })}>{e.title}</button>
+              <!-- In another tab: opening the meeting here would close this sheet
+                   and with it a name and a definition being typed. -->
+              <a class="link font-medium" href={buildViewerHash({ meeting: e.meetingId, timeMs: e.startMs })} target="_blank" rel="noopener">{e.title}<ExternalLink
+                  size={11} class="ml-0.5 inline align-baseline" aria-hidden="true" /><span class="sr-only"> (opens in a new tab)</span></a>
               <span class="text-base-content/60">{e.date}</span>
               {#if e.quote}<q class="text-base-content/75">{e.quote}</q>{/if}
             </li>

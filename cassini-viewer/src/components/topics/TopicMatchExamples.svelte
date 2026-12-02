@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { ExternalLink } from "@lucide/svelte";
   import { formatClockTime } from "../../core/transcript";
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
@@ -111,7 +112,8 @@
               {#each group.rows as p}
                 <li>
                   <a class="link" href={buildViewerHash({ meeting: p.meetingId, timeMs: p.startMs })} target="_blank" rel="noopener">
-                    {p.title} · {p.date} · {formatClockTime(p.startMs)}
+                    {p.title} · {p.date} · {formatClockTime(p.startMs)}<ExternalLink
+                      size={11} class="ml-0.5 inline align-baseline" aria-hidden="true" /><span class="sr-only"> (opens in a new tab)</span>
                   </a>
                   {#if p.quote}<p class="mt-0.5 text-base-content/80">“{p.quote}”</p>{:else}<span class="text-base-content/60">Excerpt unavailable</span>{/if}
                 </li>

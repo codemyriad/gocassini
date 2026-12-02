@@ -234,11 +234,16 @@ describe("New topics", () => {
     await expect.element(page.getByText("New topics could not be loaded.")).toBeVisible();
   });
 
-  it("opens a meeting from its title, quote or not", async () => {
+  it("opens a quoted meeting in another tab, so a typed name and definition stay", async () => {
     proposals = [proposal({ evidence: [{ meetingId: "m9", title: "Quiet meeting", date: "2 Oct", startMs: 5000, endMs: 6000, quote: "" }] })];
-    const opened: unknown[] = [];
-    show({ openMeeting: (e) => opened.push(e.detail) });
-    await page.getByRole("button", { name: "Quiet meeting" }).click();
-    expect(opened).toEqual([{ meetingId: "m9", startMs: 5000 }]);
+    show();
+    await page.getByRole("button", { name: "Create topic" }).click();
+    await page.getByRole("textbox", { name: "Topic name" }).fill("Parking");
+    // A link the browser opens beside this page: following it leaves the form alone.
+    const link = page.getByRole("link", { name: "Quiet meeting (opens in a new tab)" });
+    await expect.element(link).toHaveAttribute("href", "#meeting=m9&t=5000ms");
+    await expect.element(link).toHaveAttribute("target", "_blank");
+    expect(page.getByRole("button", { name: "Quiet meeting" }).query()).toBeNull();
+    await expect.element(page.getByRole("textbox", { name: "Topic name" })).toHaveValue("Parking");
   });
 });

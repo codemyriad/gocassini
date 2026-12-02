@@ -24,6 +24,7 @@ it("previews the latest definition, ignores late replies and keeps the unsaved d
     await input.fill("trademark registration");
     const link = page.getByRole("link", { name: /Design review/ });
     await expect.element(link).toHaveAttribute("href", "#meeting=m2&t=12000ms");
+    await expect.element(link).toHaveAccessibleName(/\(opens in a new tab\)$/);
     expect(previewTopicMatches.mock.calls[0][2]?.aborted).toBe(true);
     release(empty);
     await expect.element(page.getByText("“We can register the name.”")).toBeVisible();

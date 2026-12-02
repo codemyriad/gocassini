@@ -47,7 +47,7 @@
       // The last library stays: dropping it would close a topic being edited.
     }
   }
-  const dispatch = createEventDispatcher<{ close: void; changed: void; openMeeting: { meetingId: string; startMs: number } }>();
+  const dispatch = createEventDispatcher<{ close: void; changed: void }>();
   // A rename, a new look or a merge of a tag changes its topic too.
   const jobs = createJobTracker(provider, () => {
     void loadLibrary();
@@ -216,7 +216,6 @@
     {#if topicsOn && tab === "new" && library}
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
         <TopicInbox {provider} topics={(library.library ?? []).filter((t) => t.status === "active")}
-          on:openMeeting={(event) => dispatch("openMeeting", event.detail)}
           on:changed={() => { void loadLibrary(); dispatch("changed"); }} />
       </div>
     {:else if topicsOn && tab === "topics" && library}
