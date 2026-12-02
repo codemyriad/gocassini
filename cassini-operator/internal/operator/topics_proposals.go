@@ -796,42 +796,7 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 		return err
 	}
 	match, partOf := matchProposals(groups, stored, inputs.Versions)
-	type plan struct {
-		group  int
-		stored int // -1: a new proposal
-		open   bool
-	}
-	var plans []plan
-	// Part of a theme someone decided about (a dismissed theme that split in
-	// two, say) is not proposed again under a new id. Its passages are kept
-	// on the decided proposal, beside those of the group that continues it:
-	// the proposal is all that says on a later pass that they were decided.
-	// The proposal then draws on the meetings of both halves, and the rule
-	// that a person sees a proposal only when they can read every meeting it
-	// draws on applies to all of them: someone who cannot read a meeting of
-	// the other half no longer sees it among the dismissed or linked ones,
-	// and cannot restore it. That is the same as for a proposal that grows
-	// by a meeting they cannot read; those who can read it all still can.
-	parts := map[int][]proposalCandidate{}
-	opened := 0
-	for g := range groups {
-		s := match[g]
-		if s >= 0 {
-			if proposalDecided(stored[s].State) {
-				plans = append(plans, plan{g, s, false})
-				continue
-			}
-		} else if partOf[g] >= 0 {
-			parts[partOf[g]] = append(parts[partOf[g]], groups[g].Members...)
-			continue
-		}
-		// The cap counts open proposals only, largest themes first.
-		if opened >= proposalMaxOpen {
-			continue
-		}
-		opened++
-		plans = append(plans, plan{g, s, true})
-	}
+	plans, parts := planRoomProposals(groups, stored, match, partOf, proposalMaxOpen)
 	named := map[int]namedGroup{}
 	for _, p := range plans {
 		g := namedGroup{group: groups[p.group], nearest: nearestTopic(groups[p.group].Centroid, inputs)}
@@ -907,6 +872,51 @@ func (t *topicsService) clusterRoom(ctx context.Context, room string, meetings m
 		_, err = tx.ExecContext(ctx, `INSERT INTO topic_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, "proposals_room:"+room, fmt.Sprint(now))
 		return err
 	})
+}
+
+// roomProposalPlan is what a recluster does with one group: continue the
+// stored proposal at index stored (-1: a new proposal), and whether it is
+// open after the pass.
+type roomProposalPlan struct {
+	group  int
+	stored int
+	open   bool
+}
+
+// planRoomProposals decides, from matchProposals' match and partOf, which
+// groups a recluster writes. A group continuing a decided proposal keeps it
+// decided. A group that is part of a decided proposal is not proposed again
+// under a new id: its passages are kept on that proposal (parts, by stored
+// index), beside those of the group that continues it, since the proposal is
+// all that says on a later pass that they were decided. The proposal then
+// draws on the meetings of both halves, and the rule that a person sees a
+// proposal only when they can read every meeting it draws on applies to all
+// of them: someone who cannot read a meeting of the other half no longer sees
+// it among the dismissed or linked ones, and cannot restore it. That is the
+// same as for a proposal that grows by a meeting they cannot read; those who
+// can read it all still can. Every other group is open, up to maxOpen open
+// proposals, largest themes (the first groups) first.
+func planRoomProposals(groups []proposalGroup, stored []storedProposal, match, partOf []int, maxOpen int) (plans []roomProposalPlan, parts map[int][]proposalCandidate) {
+	parts = map[int][]proposalCandidate{}
+	opened := 0
+	for g := range groups {
+		s := match[g]
+		if s >= 0 {
+			if proposalDecided(stored[s].State) {
+				plans = append(plans, roomProposalPlan{g, s, false})
+				continue
+			}
+		} else if partOf[g] >= 0 {
+			parts[partOf[g]] = append(parts[partOf[g]], groups[g].Members...)
+			continue
+		}
+		if opened >= maxOpen {
+			continue
+		}
+		opened++
+		plans = append(plans, roomProposalPlan{g, s, true})
+	}
+	return plans, parts
 }
 
 // libraryIsScoringInputs says whether the active library is the one inputs
