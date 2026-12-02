@@ -89,6 +89,7 @@ func TestTopicsLockedRoutesAnswerAsSwitchedOff(t *testing.T) {
 		"meetings/MEETING1/tag_release": `{"requestId":"r4","decision":"confirm"}`,
 		"review/batch":                  `{"requestId":"r5","tagId":"tag_release","meetingIds":["MEETING1"],"decision":"reject"}`,
 		"proposals/p1":                  `{"requestId":"r6","action":"dismiss"}`,
+		"matches":                       `{"definition":"Releases."}`,
 	}
 	if rec := reviewCall(h, http.MethodGet, "meetings/MEETING1", "alice", ""); !strings.Contains(rec.Body.String(), "Release planning") {
 		t.Fatalf("unlocked and on, the suggestion is served: %d %s", rec.Code, rec.Body)

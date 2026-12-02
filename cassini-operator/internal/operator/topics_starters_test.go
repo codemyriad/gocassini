@@ -30,6 +30,12 @@ func TestStarterLibraryInstalledOnceAndPreservesExistingTopics(t *testing.T) {
 	if err := s.store.db.QueryRow(`SELECT status FROM topic_library WHERE origin='starter:tech-check'`).Scan(&state); err != nil || state != "retired" {
 		t.Fatalf("retired starter: %q, %v", state, err)
 	}
+	// The renamed starter's own name is free again; a second install still
+	// adds nothing.
+	var again, origins int
+	if err := s.store.db.QueryRow(`SELECT count(*),count(DISTINCT origin) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&again, &origins); err != nil || again != count || origins != count {
+		t.Fatalf("after a second install: %d starters, %d origins, want %d: %v", again, origins, count, err)
+	}
 }
 func TestStarterMatchesShortEvidenceInItsPartOfTheMeeting(t *testing.T) {
 	for i := range startertopics.Catalog {
