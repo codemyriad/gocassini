@@ -113,3 +113,34 @@ func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 		t.Fatalf("the rerun was not found: %s priority %d attempt %d", state, priority, attempt)
 	}
 }
+
+// The backfill command runs beside a serving operator, and every commit of a
+// second process can fail a write the operator is in the middle of. So a
+// batch is one transaction: here the second insert fails, and the first is
+// not left behind as its own commit.
+func TestTopicBackfillQueuesABatchInOneTransaction(t *testing.T) {
+	ctx := context.Background()
+	store := newTopicsStore(newTestAnnotationStore(t))
+	if _, err := store.db.Exec(`CREATE TRIGGER refuse_one BEFORE INSERT ON topic_meeting WHEN NEW.opus_name='b.opus' BEGIN SELECT RAISE(ABORT,'refused'); END`); err != nil {
+		t.Fatal(err)
+	}
+	targets := []searchBackfillTarget{{"a", "a.opus"}, {"b", "b.opus"}, {"c", "c.opus"}}
+	if _, err := queueTopicBackfill(ctx, store, nil, targets, time.Time{}, 0); err == nil {
+		t.Fatal("the refused insert was expected to fail the batch")
+	}
+	var n int
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("%d meetings were committed one by one: %v", n, err)
+	}
+	if _, err := store.db.Exec(`DROP TRIGGER refuse_one`); err != nil {
+		t.Fatal(err)
+	}
+	// A bounded batch stops inside the transaction, and a second one takes
+	// what is left.
+	for _, want := range []int{2, 1, 0} {
+		result, err := queueTopicBackfill(ctx, store, nil, targets, time.Time{}, 2)
+		if err != nil || result.Queued != want {
+			t.Fatalf("queued %d, want %d: %v", result.Queued, want, err)
+		}
+	}
+}

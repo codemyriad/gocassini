@@ -10,8 +10,10 @@ import (
 
 // `cassini-operator backfill-topics`: queue past meetings for topic
 // suggestions, like "Check past meetings" in Settings. It only queues: the
-// running operator's worker does the work, at backfill priority, so it is
-// safe to run while the operator serves.
+// running operator's worker does the work, at backfill priority. It is meant
+// to run while the operator serves, and writes the annotations database in a
+// few short transactions (topicBackfillBatch) because each commit of a second
+// process can fail one write the operator is in the middle of.
 const backfillTopicsCommand = "backfill-topics"
 
 func runBackfillTopics(ctx context.Context, args []string, stdout, stderr io.Writer) int {

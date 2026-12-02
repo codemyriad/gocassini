@@ -181,24 +181,45 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context) (int, error) {
 
 // queueIfMissing queues a meeting that has no row; 1 if it did.
 func (s *topicsStore) queueIfMissing(ctx context.Context, jobs *Store, t searchBackfillTarget, priority int) (int, error) {
-	attempt := publishedAttempt(ctx, jobs, t.JobID)
-	var n int64
+	return s.queueMissing(ctx, jobs, []searchBackfillTarget{t}, priority, 0)
+}
+
+// queueMissing queues, in one transaction, the meetings of targets that have
+// no row, in order, until it has queued limit of them (0: all). A retired
+// meeting is passed over. It returns how many it queued.
+func (s *topicsStore) queueMissing(ctx context.Context, jobs *Store, targets []searchBackfillTarget, priority, limit int) (int, error) {
+	// The job database is asked before the transaction: the store's one
+	// connection is held only for the writes.
+	attempts := make([]int, len(targets))
+	for i, t := range targets {
+		attempts[i] = publishedAttempt(ctx, jobs, t.JobID)
+	}
+	queued := 0
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if err := s.notRetired(ctx, t.OpusName); err != nil {
-			return err
+		queued = 0
+		for i, t := range targets {
+			if limit > 0 && queued >= limit {
+				break
+			}
+			if err := s.notRetired(ctx, t.OpusName); errors.Is(err, errMeetingRetired) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			res, err := tx.ExecContext(ctx, `INSERT INTO topic_meeting(opus_name,job_id,state,priority,published_attempt,queued_at) VALUES(?,?,?,?,NULLIF(?,0),?) ON CONFLICT(opus_name) DO NOTHING`,
+				t.OpusName, t.JobID, topicStateQueued, priority, attempts[i], s.unix())
+			if err != nil {
+				return err
+			}
+			n, _ := res.RowsAffected()
+			queued += int(n)
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO topic_meeting(opus_name,job_id,state,priority,published_attempt,queued_at) VALUES(?,?,?,?,NULLIF(?,0),?) ON CONFLICT(opus_name) DO NOTHING`,
-			t.OpusName, t.JobID, topicStateQueued, priority, attempt, s.unix())
-		if err != nil {
-			return err
-		}
-		n, _ = res.RowsAffected()
 		return nil
 	})
-	if errors.Is(err, errMeetingRetired) {
-		return 0, nil
+	if err != nil {
+		return 0, err
 	}
-	return int(n), err
+	return queued, nil
 }
 
 // forgetRetiredVectors drops vectors of meetings retired while topic
@@ -243,20 +264,39 @@ type topicBackfillResult struct {
 	EstimateSeconds int `json:"estimateSeconds"`
 }
 
+// topicBackfillBatch is how many meetings a backfill queues per transaction.
+// The command runs beside a serving operator, and each of its commits can
+// fail a write the operator has read for but not made yet, so a whole
+// archive is queued in a handful of commits. In the operator itself a batch
+// this size holds the store's one connection only for a moment.
+const topicBackfillBatch = 200
+
 // queueTopicBackfill queues every archived meeting with no row, recorded on
 // or after since (zero: all), at most limit (0: no limit). It takes the most
 // recently recorded first, so a bounded batch is the latest meetings and the
 // next one continues back in time from there.
 func queueTopicBackfill(ctx context.Context, store *topicsStore, jobs *Store, targets []searchBackfillTarget, since time.Time, limit int) (topicBackfillResult, error) {
 	var out topicBackfillResult
-	for _, t := range newestMeetingsFirst(ctx, jobs, targets) {
-		if limit > 0 && out.Queued >= limit {
-			break
+	known, err := store.meetingNames(ctx)
+	if err != nil {
+		return out, err
+	}
+	unseen := make([]searchBackfillTarget, 0, len(targets))
+	for _, t := range targets {
+		if !known[t.OpusName] {
+			unseen = append(unseen, t)
 		}
-		if !since.IsZero() && t.dated && t.recorded.Before(since) {
-			continue
+	}
+	var wanted []searchBackfillTarget
+	for _, t := range newestMeetingsFirst(ctx, jobs, unseen) {
+		if since.IsZero() || !t.dated || !t.recorded.Before(since) {
+			wanted = append(wanted, t.searchBackfillTarget)
 		}
-		n, err := store.queueIfMissing(ctx, jobs, t.searchBackfillTarget, topicPriorityBackfill)
+	}
+	for len(wanted) > 0 && (limit == 0 || out.Queued < limit) {
+		batch := wanted[:min(len(wanted), topicBackfillBatch)]
+		wanted = wanted[len(batch):]
+		n, err := store.queueMissing(ctx, jobs, batch, topicPriorityBackfill, max(limit-out.Queued, 0))
 		if err != nil {
 			return out, err
 		}
@@ -282,6 +322,24 @@ func queueTopicBackfill(ctx context.Context, store *topicsStore, jobs *Store, ta
 		}
 	}
 	return out, nil
+}
+
+// meetingNames are the meetings that have a work row, in any state.
+func (s *topicsStore) meetingNames(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT opus_name FROM topic_meeting`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names[name] = true
+	}
+	return names, rows.Err()
 }
 
 // topicBackfillTarget is an archived meeting with when it was recorded; dated
