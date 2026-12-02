@@ -129,8 +129,12 @@ func TestTopicsLockedRoutesAnswerAsSwitchedOff(t *testing.T) {
 		t.Error("the library shapes tagging while locked")
 	}
 	var verdicts, library int
-	topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`).Scan(&verdicts)
-	topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_library`).Scan(&library)
+	if err := topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict`).Scan(&verdicts); err != nil {
+		t.Fatal(err)
+	}
+	if err := topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_library`).Scan(&library); err != nil {
+		t.Fatal(err)
+	}
 	if verdicts != 0 || library != 1 {
 		t.Fatalf("a locked route wrote: verdicts=%d library=%d", verdicts, library)
 	}
@@ -222,14 +226,18 @@ func TestTopicsLockedWorkerAndHookDoNothing(t *testing.T) {
 	}
 	s.rt.queuePublishedTopics(publishTask{JobID: "job-h", AttemptNumber: 1, OpusSHA256: "digest"}, site)
 	var hooked int
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE opus_name='job-h.opus'`).Scan(&hooked)
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE opus_name='job-h.opus'`).Scan(&hooked); err != nil {
+		t.Fatal(err)
+	}
 	if hooked != 0 {
 		t.Fatal("the publish hook queued a meeting while locked")
 	}
 
 	unlockTopicsPreview(t, s)
 	s.rt.queuePublishedTopics(publishTask{JobID: "job-h", AttemptNumber: 1, OpusSHA256: "digest"}, site)
-	s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE opus_name='job-h.opus'`).Scan(&hooked)
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE opus_name='job-h.opus'`).Scan(&hooked); err != nil {
+		t.Fatal(err)
+	}
 	if hooked != 1 {
 		t.Fatal("unlocked, the publish hook queues")
 	}
