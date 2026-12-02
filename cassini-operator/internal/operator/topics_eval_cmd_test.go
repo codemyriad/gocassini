@@ -22,7 +22,7 @@ func writeTopicsEvalFixture(t *testing.T) (vectors, definitions string) {
 		t.Fatal(err)
 	}
 	header := func(count int) map[string]any {
-		return map[string]any{"format": "cassini.topic-passages.v1", "modelRevision": "m@r", "recipeVersion": "r1", "count": count,
+		return map[string]any{"format": "cassini.topic-passages.v1", "modelRevision": "m@r", "recipeVersion": "r1", "dimensions": 3, "count": count,
 			"language": "en", "detectorVersion": topicsExpectedDetectorVersion}
 	}
 	// At angle a from the x axis, in the x-y plane.

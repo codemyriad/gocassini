@@ -803,11 +803,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 			set.SpeakerTermHashes = run.speakers
 		}
 	} else {
-		set, err = readTopicPassagesFile(out)
-		if err != nil {
-			fail(err)
-			return
-		}
+		set = run.set
 		if err := s.vectors.replaceMeeting(base, row.OpusName, set); err != nil {
 			if errors.Is(err, errMeetingRetired) {
 				s.dropRetired(base, row)
@@ -819,7 +815,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		s.statsMu.Lock()
 		s.stats.Embedded++
 		if seconds := run.embedSeconds; seconds > 0 {
-			s.stats.TokensPerSecond = float64(run.tokens) / seconds
+			s.stats.TokensPerSecond = float64(setTokens(set)) / seconds
 		}
 		s.stats.LockWaitSeconds += run.lockWait.Seconds()
 		s.statsMu.Unlock()
@@ -1033,12 +1029,15 @@ func (e *topicsCLIError) reason() string {
 	return "no-transcript"
 }
 
+// topicsEmbedRun is what one `cassini topics embed` reported.
 type topicsEmbedRun struct {
-	unchanged    bool
-	embedKey     string
-	speakers     []string
-	header       topicPassagesHeader
-	tokens       int
+	// unchanged: the transcript still has the known key, embedKey, and the
+	// stored vectors stand; speakers are its speaker terms now.
+	unchanged bool
+	embedKey  string
+	speakers  []string
+	// set is the passages the CLI wrote, when it embedded the meeting.
+	set          topicPassageSet
 	lockWait     time.Duration
 	embedSeconds float64
 }
@@ -1078,11 +1077,9 @@ func (s *topicsService) runEmbed(ctx context.Context, input, out, knownKey strin
 		run.embedSeconds = time.Since(lockedAt).Seconds()
 	}
 	if !run.unchanged {
-		header, tokens, err := readTopicPassagesHeader(out)
-		if err != nil {
+		if run.set, _, err = readTopicPassages(out); err != nil {
 			return run, err
 		}
-		run.header, run.tokens, run.embedKey = header, tokens, header.EmbedKey
 	}
 	return run, nil
 }
@@ -1357,85 +1354,4 @@ func (s *topicsService) definitionTooLong(sha string) bool {
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
 	return s.tooLongNow[sha]
-}
-
-// topicPassagesHeader is the first line of a `cassini topics embed` output.
-type topicPassagesHeader struct {
-	Format             string   `json:"format"`
-	EmbedKey           string   `json:"embedKey"`
-	PayloadSHA256      string   `json:"payloadSha256"`
-	ModelRevision      string   `json:"modelRevision"`
-	ChunkerVersion     string   `json:"chunkerVersion"`
-	RecipeVersion      string   `json:"recipeVersion"`
-	Dimensions         int      `json:"dimensions"`
-	Count              int      `json:"count"`
-	Language           string   `json:"language"`
-	LanguageConfidence float64  `json:"languageConfidence"`
-	DetectorVersion    string   `json:"detectorVersion"`
-	SpeakerTermHashes  []string `json:"speakerTermHashes"`
-}
-
-func readTopicPassagesHeader(path string) (topicPassagesHeader, int, error) {
-	set, header, err := readTopicPassages(path)
-	return header, setTokens(set), err
-}
-
-func readTopicPassagesFile(path string) (topicPassageSet, error) {
-	set, _, err := readTopicPassages(path)
-	return set, err
-}
-
-func readTopicPassages(path string) (topicPassageSet, topicPassagesHeader, error) {
-	var set topicPassageSet
-	var header topicPassagesHeader
-	f, err := os.Open(path)
-	if err != nil {
-		return set, header, err
-	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 1<<20), 1<<20)
-	for i := 0; scanner.Scan(); i++ {
-		if i == 0 {
-			if err := json.Unmarshal(scanner.Bytes(), &header); err != nil || header.Format != "cassini.topic-passages.v1" {
-				return set, header, fmt.Errorf("%s is not a cassini.topic-passages.v1 file", path)
-			}
-			continue
-		}
-		var line struct {
-			Ordinal     int       `json:"ordinal"`
-			StartMS     int64     `json:"startMs"`
-			EndMS       int64     `json:"endMs"`
-			WordCount   int       `json:"wordCount"`
-			TokenCount  int       `json:"tokenCount"`
-			Boundary    string    `json:"boundary"`
-			StarterCues uint16    `json:"starterCues"`
-			Vector      []float32 `json:"vector"`
-		}
-		if err := json.Unmarshal(scanner.Bytes(), &line); err != nil {
-			return set, header, fmt.Errorf("%s line %d: %w", path, i+1, err)
-		}
-		if len(line.Vector) != header.Dimensions {
-			return set, header, fmt.Errorf("%s line %d: %d dimensions, the header says %d", path, i+1, len(line.Vector), header.Dimensions)
-		}
-		set.Passages = append(set.Passages, topicStoredPassage{
-			topicPassage: topicPassage{StartMS: line.StartMS, EndMS: line.EndMS, WordCount: line.WordCount, Vector: line.Vector, StarterCues: line.StarterCues},
-			Ordinal:      line.Ordinal, TokenCount: line.TokenCount, Boundary: line.Boundary,
-		})
-	}
-	if err := scanner.Err(); err != nil {
-		return set, header, err
-	}
-	if len(set.Passages) != header.Count {
-		return set, header, fmt.Errorf("%s has %d passages, the header says %d", path, len(set.Passages), header.Count)
-	}
-	set.EmbedKey, set.ModelRevision, set.ChunkerVersion, set.RecipeVersion = header.EmbedKey, header.ModelRevision, header.ChunkerVersion, header.RecipeVersion
-	set.PayloadSHA256, set.Language, set.LanguageConfidence, set.DetectorVersion = header.PayloadSHA256, header.Language, header.LanguageConfidence, header.DetectorVersion
-	set.SpeakerTermHashes = header.SpeakerTermHashes
-	return set, header, nil
-}
-
-func readTopicTextVectors(path string) (map[string][]float32, string, string, error) {
-	defs, revision, recipe, err := readTopicsDefinitions(path)
-	return defs, revision, recipe, err
 }

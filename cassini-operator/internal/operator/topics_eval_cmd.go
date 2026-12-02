@@ -1,7 +1,6 @@
 package operator
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -117,7 +116,7 @@ func runTopicsEval(_ context.Context, args []string, stdout, stderr io.Writer) i
 }
 
 func topicsEval(vectorsDir, definitionsPath, referencePath, labelsPath string, sweep bool) (topicsEvalReport, error) {
-	defs, defRevision, defRecipe, err := readTopicsDefinitions(definitionsPath)
+	defs, defRevision, defRecipe, err := readTopicTextVectors(definitionsPath)
 	if err != nil {
 		return topicsEvalReport{}, err
 	}
@@ -157,7 +156,7 @@ func topicsEval(vectorsDir, definitionsPath, referencePath, labelsPath string, s
 	report.Topics, report.ModelRevision, report.RecipeVersion = topicIDs, defRevision, defRecipe
 	var meetings []topicsEvalMeeting
 	for _, path := range paths {
-		m, err := readTopicsPassagesFile(path)
+		m, err := readTopicsEvalMeeting(path)
 		if err != nil {
 			return topicsEvalReport{}, err
 		}
@@ -308,83 +307,17 @@ func compareTopicsEval(result *topicsEvalGateResult, ref *topicsEvalReference, t
 	}
 }
 
-func readTopicsDefinitions(path string) (map[string][]float32, string, string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, "", "", err
-	}
-	defer f.Close()
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 1<<20), 1<<20)
-	var header struct {
-		Format        string `json:"format"`
-		ModelRevision string `json:"modelRevision"`
-		RecipeVersion string `json:"recipeVersion"`
-	}
-	defs := map[string][]float32{}
-	for i := 0; scanner.Scan(); i++ {
-		if i == 0 {
-			if err := json.Unmarshal(scanner.Bytes(), &header); err != nil || header.Format != "cassini.topic-text-vectors.v1" {
-				return nil, "", "", fmt.Errorf("%s is not a cassini.topic-text-vectors.v1 file", path)
-			}
-			continue
-		}
-		var line struct {
-			ID     string    `json:"id"`
-			Vector []float32 `json:"vector"`
-		}
-		if err := json.Unmarshal(scanner.Bytes(), &line); err != nil {
-			return nil, "", "", fmt.Errorf("%s line %d: %v", path, i+1, err)
-		}
-		defs[line.ID] = line.Vector
-	}
-	return defs, header.ModelRevision, header.RecipeVersion, scanner.Err()
-}
-
-func readTopicsPassagesFile(path string) (topicsEvalMeeting, error) {
-	f, err := os.Open(path)
+// readTopicsEvalMeeting reads one `cassini topics embed` output as a meeting
+// named after its file. A language from another detector than the one the
+// scorer was validated with counts as "unknown".
+func readTopicsEvalMeeting(path string) (topicsEvalMeeting, error) {
+	set, _, err := readTopicPassages(path)
 	if err != nil {
 		return topicsEvalMeeting{}, err
 	}
-	defer f.Close()
-	m := topicsEvalMeeting{ID: strings.TrimSuffix(filepath.Base(path), ".jsonl")}
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 1<<20), 1<<20)
-	var header struct {
-		Format          string `json:"format"`
-		ModelRevision   string `json:"modelRevision"`
-		RecipeVersion   string `json:"recipeVersion"`
-		Count           int    `json:"count"`
-		Language        string `json:"language"`
-		DetectorVersion string `json:"detectorVersion"`
-	}
-	for i := 0; scanner.Scan(); i++ {
-		if i == 0 {
-			if err := json.Unmarshal(scanner.Bytes(), &header); err != nil || header.Format != "cassini.topic-passages.v1" {
-				return m, fmt.Errorf("%s is not a cassini.topic-passages.v1 file", path)
-			}
-			continue
-		}
-		var line struct {
-			StartMS   int64     `json:"startMs"`
-			EndMS     int64     `json:"endMs"`
-			WordCount int       `json:"wordCount"`
-			Vector    []float32 `json:"vector"`
-		}
-		if err := json.Unmarshal(scanner.Bytes(), &line); err != nil {
-			return m, fmt.Errorf("%s line %d: %v", path, i+1, err)
-		}
-		m.Passages = append(m.Passages, topicPassage{StartMS: line.StartMS, EndMS: line.EndMS, WordCount: line.WordCount, Vector: line.Vector})
-	}
-	if err := scanner.Err(); err != nil {
-		return m, err
-	}
-	if len(m.Passages) != header.Count {
-		return m, fmt.Errorf("%s: %d passages, the header says %d", path, len(m.Passages), header.Count)
-	}
-	m.revision, m.recipe = header.ModelRevision, header.RecipeVersion
-	m.Language = header.Language
-	if header.DetectorVersion != topicsExpectedDetectorVersion {
+	m := topicsEvalMeeting{ID: strings.TrimSuffix(filepath.Base(path), ".jsonl"), Language: set.Language, Passages: set.passages(),
+		revision: set.ModelRevision, recipe: set.RecipeVersion}
+	if set.DetectorVersion != topicsExpectedDetectorVersion {
 		m.Language = "unknown"
 	}
 	return m, nil
