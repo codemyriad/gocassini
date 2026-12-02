@@ -409,9 +409,9 @@ func (t *topicsService) draftScoringInputs(ctx context.Context, caller, definiti
 // for previewDraftVectorTTL, in memory only: the worker alone stores vectors,
 // and only of saved definitions. It passes the worker's recording gate: under
 // every processing policy it starts only while no recording runs and the
-// idle grace has passed, and stops when a recording starts. It also waits for
-// queued builds. Unlike the worker's embeds it is asked for by a person, so
-// each person gets a budget of new drafts.
+// idle grace has passed, and stops when a recording starts. It is also
+// refused while a build is queued or running. Unlike the worker's embeds it
+// is asked for by a person, so each person gets a budget of new drafts.
 func (t *topicsService) embedDraft(ctx context.Context, caller, definition string, key draftVectorKey, v topicVersions) (draftVector, error) {
 	if t.buildsWaiting(ctx) {
 		return draftVector{}, errPreviewWaiting
