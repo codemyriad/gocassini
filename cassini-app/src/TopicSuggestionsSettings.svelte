@@ -199,7 +199,8 @@
           {#if status.backfillSince === "all"}Past meetings are included.{:else if status.backfillSince}Meetings recorded since {day(status.backfillSince)} are included.{:else}Use Check past meetings to include earlier recordings.{/if}
         </p>
         <div class="topics-backfill">
-          <label>From <input type="date" class="input input-xs" bind:value={since} aria-label="Check meetings recorded on or after" /></label>
+          <!-- Named by its visible words, so voice control finds it by them. -->
+          <label>Recorded from <input type="date" class="input input-xs" bind:value={since} /></label>
           <label>How many <select class="select select-xs" bind:value={limit}>
             <option value={10}>Up to 10 meetings</option>
             <option value={0}>All matching meetings</option>

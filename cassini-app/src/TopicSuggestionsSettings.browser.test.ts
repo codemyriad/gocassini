@@ -125,7 +125,10 @@ describe("topic suggestions in Settings", () => {
     expect(requests.find((r) => r.method === "PUT")?.body).toEqual({ enabled: true });
     await expect.element(page.getByText(/Use Check past meetings to include earlier recordings/)).toBeVisible();
 
-    await page.getByLabelText("Check meetings recorded on or after").fill("2026-06-01");
+    // The field's name is its visible label, not a longer one over it.
+    const from = page.getByLabelText("Recorded from", { exact: true });
+    expect(from.element().getAttribute("aria-label")).toBeNull();
+    await from.fill("2026-06-01");
     await page.getByRole("button", { name: "Check past meetings" }).click();
     await expect.element(page.getByText("Queued 10 past meetings. About 2 minutes of work is waiting.")).toBeVisible();
     expect(requests.find((r) => r.path === "/settings/topics/backfill")?.body).toEqual({ since: "2026-06-01", limit: 10 });
