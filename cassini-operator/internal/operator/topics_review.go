@@ -1130,31 +1130,25 @@ func (t *topicsService) queueQuote(ctx context.Context, search *searchStore, opu
 	if err := t.store.db.QueryRowContext(ctx, `SELECT start_ms,end_ms FROM topic_evidence WHERE opus_name=? AND tag_id=? ORDER BY counted DESC,word_count DESC,ordinal LIMIT 1`, opusName, tagID).Scan(&start, &end); err != nil {
 		return "", nil
 	}
-	rows, err := search.db.QueryContext(ctx, `SELECT start_ms,text FROM segment_ref WHERE opus_name=? AND end_ms>? AND start_ms<? ORDER BY start_ms LIMIT 4`, opusName, start, end)
+	segments, err := search.SegmentsInRange(ctx, opusName, start, end, 4)
 	if err != nil {
 		return "", nil
 	}
-	defer rows.Close()
 	var b strings.Builder
 	var first int64
-	for rows.Next() {
-		var text string
-		var segmentStart int64
-		if rows.Scan(&segmentStart, &text) != nil {
-			return "", nil
-		}
-		text = strings.TrimSpace(text)
+	for _, sg := range segments {
+		text := strings.TrimSpace(sg.Text)
 		if text == "" {
 			continue
 		}
 		if b.Len() == 0 {
-			first = segmentStart
+			first = sg.StartMS
 		} else {
 			b.WriteString(" ")
 		}
 		b.WriteString(text)
 	}
-	if rows.Err() != nil || b.Len() == 0 {
+	if b.Len() == 0 {
 		return "", nil
 	}
 	quote := []rune(b.String())

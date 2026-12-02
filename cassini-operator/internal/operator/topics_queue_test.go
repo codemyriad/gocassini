@@ -193,3 +193,25 @@ func TestReviewQueueItemsCarryTheMeetingStart(t *testing.T) {
 		t.Fatalf("an undated meeting should omit recordedAtUtc: %s", raw)
 	}
 }
+
+// The quote starts at the first segment with words: an empty segment in the
+// evidence range is skipped, and so is its start.
+func TestReviewQueueQuoteSkipsEmptySegments(t *testing.T) {
+	_, _, topics := topicLibraryService(t, "MEETING1.opus")
+	search, err := openSearchStore(filepath.Join(t.TempDir(), "search.sqlite3"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { search.Close() })
+	if err := search.ReplaceMeeting(context.Background(), "MEETING1.opus", "d", searchRowSourceSegments, []searchRow{
+		{SegmentID: "s0", StartMS: 0, EndMS: 1000, Text: "  "},
+		{SegmentID: "s1", StartMS: 1000, EndMS: 30000, Text: "We cut the release on Thursday."},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	quote, at := topics.queueQuote(context.Background(), search, "MEETING1.opus", "tag_release")
+	if quote != "We cut the release on Thursday." || at == nil || *at != 1000 {
+		t.Fatalf("quote %q at %v", quote, at)
+	}
+}
