@@ -4,19 +4,19 @@ shaping: true
 
 # Automatic topic suggestions (D-847)
 
-Date: 2026-10-14 · Status: Proposed
+Date: 2026-10-14 · Status: built, shipped locked as an unannounced preview (see "Rollout")
 
 - [Implementation slices](slices.md)
 - [Evaluation](evaluation.md) (Gate 1: passed; Gate 2: measured on English, Italian thin)
-- Prototype record: `docs/proposals/automatic-tagging-poc.md` on the `feat/automatic-tagging-poc` branch
 
 ## TL;DR
 
 Cassini reads each published transcript with a small local embedding model. It compares the transcript with a library of described topics and suggests topics for the meeting. A person confirms or rejects each suggestion. A confirm writes an ordinary whole-meeting tag into the recording, credited to that person. A rejection is stored and is never undone by the machine. Unreviewed suggestions never reach the file, copies, search or the public viewer.
 
 - **Model.** EmbeddingGemma 2, int8 ONNX export, CPU only. It runs in a `cassini topics` subprocess on the ONNX Runtime library the image already ships. It is an optional download, like the voice separation model.
-- **Storage.** Human decisions (the topic library and the verdicts) and the review queue live in `annotations.sqlite3`, the operator's durable annotations database. A confirm writes the mark and the verdict in one transaction. Passage vectors live in a new disposable file, `topics.sqlite3`. No new table stores transcript text.
+- **Storage.** Human decisions (the topic library and the verdicts) and the review queue live in `annotations.sqlite3`, the operator's durable annotations database. A confirm writes the mark and the verdict in one transaction. Passage vectors live in a new disposable file, `topics.sqlite3`. No new table stores passage text; proposals keep a draft name and a few words from their meetings (see "Data model").
 - **Who.** Anyone who can tag can edit the library and review suggestions. "Can tag" means "can read at least one meeting". Admins install the model, switch the feature on and start the check of past meetings.
+- **Starter topics.** Switching the feature on installs nine editable built-in topics (Agenda, Action items, Wrapping up and others). They are found by English speech cues and a looser rule of their own (see "Starter topics").
 - **New topics.** A per-room inbox proposes recurring themes that no topic covers yet. A person sees a proposal only when they can read every meeting it draws on.
 - **Honesty.** Every list says how many of the meetings you can read were checked, how many were not, and why.
 - **Preview.** It ships marked Preview: quality was measured with model labellers, English is the only validated language, and only amd64 CPU is tested (open question 15).
@@ -45,13 +45,13 @@ Cassini reads each published transcript with a small local embedding model. It c
 | R2 | A rejection is durable. Reruns, model upgrades and definition edits never suggest a rejected (meeting, topic) again. | Must-have |
 | R3 | Anyone who can tag can create, describe, edit, retire and restore topics. These are USER routes, like today's Tag manager. | Must-have |
 | R4 | A per-room inbox proposes recurring new topics. A proposal is shown only to a person who can read all of its evidence meetings. | Must-have |
-| R5 | The model is EmbeddingGemma 2 text, int8 ONNX, run from Go through `yalue/onnxruntime_go` v1.31.0 on the shipped ONNX Runtime 1.27.1, with `eliben/go-sentencepiece`. It is a new optional catalogue model kind, CPU only. | Must-have |
+| R5 | The model is EmbeddingGemma 2 text, int8 ONNX, run from Go through `yalue/onnxruntime_go` v1.31.0 on the ONNX Runtime the image ships (1.28.2), with `eliben/go-sentencepiece`. It is a new optional catalogue model kind, CPU only. | Must-have |
 | R6 | The feature is off until the model is installed and an admin switches it on, through the existing Settings conventions. | Must-have |
 | R7 | Reruns are idempotent. Embedding is keyed on the transcript payload sha256, the model revision and the chunker version. | Must-have |
 | R8 | Every read is limited to the caller's visible set. If the visible set cannot be worked out, the answer is an error, never an empty list. | Must-have |
 | R9 | Coverage is stated honestly: which meetings were checked, which were not and why, and which are in languages nobody has validated. | Must-have |
 | R10 | Thresholds are validated again on int8 vectors before any user sees a suggestion. | Must-have |
-| R11 | Nothing is specific to one team: no built-in stop lists, aliases or names. Non-English transcripts work through the same code. | Must-have |
+| R11 | Nothing is specific to one team: no built-in stop lists, aliases or names. Non-English transcripts work through the same code. Exception: the nine starter topics (see "Starter topics") carry built-in English phrase patterns, chosen on one organisation's meetings. They are editable and retirable, and an edited starter is scored like any other topic. Non-English meetings go through the same code but get no starter suggestions. | Must-have, with the starter exception |
 | R12 | Embedding never delays a recording and stays within CPU and memory limits on a host shared with Nextcloud and Talk. | Must-have |
 | R13 | Retiring a meeting deletes every topic row and vector derived from it. | Must-have |
 | R14 | People can review suggestions across meetings and confirm one topic on many meetings at once. | Nice |
@@ -63,7 +63,7 @@ Cassini reads each published transcript with a small local embedding model. It c
 1. **Suggestions live in a durable review queue in the operator's database, not in the `.opus` file.** Rejections are durable. Confirming writes an ordinary tag (a whole-meeting mark) through the existing write path, credited to the person who confirms. Unreviewed suggestions never reach the file, copies, search or the public viewer. The annotations format does not change.
 2. **The topic library is editable by anyone who can tag.** It uses USER routes, the same level as today's Tag manager. It is not admin-only.
 3. **The recurring-new-topic inbox is in v1.** It clusters within one Talk room only. A proposal is shown only to a person who can see all of its evidence meetings.
-4. **Model:** EmbeddingGemma 2 text, int8 ONNX export (`onnx-community/embeddinggemma-2-ONNX`), run from Go through `yalue/onnxruntime_go` v1.31.0 against the shipped `libonnxruntime.so` 1.27.1, tokenizer through `eliben/go-sentencepiece`. It is a new optional catalogue model kind, like diarization, CPU only. Thresholds must be validated again on int8 vectors.
+4. **Model:** EmbeddingGemma 2 text, int8 ONNX export (`onnx-community/embeddinggemma-2-ONNX`), run from Go through `yalue/onnxruntime_go` v1.31.0 against the shipped `libonnxruntime.so` (1.27.1 when this was decided, 1.28.2 now), tokenizer through `eliben/go-sentencepiece`. It is a new optional catalogue model kind, like diarization, CPU only. Thresholds must be validated again on int8 vectors.
 
 Other constraints: the repository is public; transcripts can be in any language; the feature is off until the model is installed and enabled; coverage is stated honestly; reruns are idempotent; every read is filtered by the visible set and fails closed.
 
@@ -108,7 +108,9 @@ promotion done (:177) ───────────────────�
 
 | Path | Role |
 |---|---|
-| `internal/topics/chunk.go` | Port of the natural-passage chunker (`refine_daily.py:16-47`) with a token cap. Exports `ChunkerVersion = "natural-1"`. |
+| `internal/topics/chunk.go` | Port of the prototype's natural-passage chunker with a token cap. Exports `ChunkerVersion = "natural-3"`. The version also covers what an embed stores beside the vectors: the starter cue bits and the detected language. `TestStoredPassageDataFollowsTheChunkerVersion` fails when the cue patterns or `DetectorVersion` change without a new chunker version. |
+| `cassini-annotations/startertopics` | The starter catalogue: each starter's label, definition, cue bit, position (opening, closing, anywhere), optional similarity floor and earlier wordings, and the English cue patterns. `Cues(text)` gives a passage's cue bits. `LibraryVersion` counts catalogue releases. |
+| `internal/topics/speakers.go` | HMAC-SHA256 of each word of the meeting's speaker labels, under the install's key, so that draft names can leave those words out without storing them. |
 | `internal/topics/tokenizer.go` | `go-sentencepiece` over `tokenizer.model`. Adds BOS=2 and EOS=1. Prepends EmbeddingGemma's retrieval prompts (recipe r2): `title: none \| text: ` before a passage, `task: search result \| query: ` before a definition. The model check keeps the `task: clustering \| query: ` prompt its reference vectors were made with. |
 | `internal/topics/recipe.go` | Exports `EmbedRecipeVersion = "r2"`, `PassagePrefix`, `DefinitionPrefix` and `ProbePrefix`. The version names everything outside the model and the chunker that changes a vector: the passage and definition prompts, the 512-token cap and the batching policy. Any change to one of them bumps it. The probe prompt belongs to the model check, not the recipe. r1 embedded everything behind the clustering prompt. |
 | `internal/topics/embed.go` | `onnxruntime_go` v1.31.0 session over `$CASSINI_LIB_DIR/libonnxruntime.so`. Feeds empty `[0,512]` image, video and audio tensors and reads `sentence_embedding [B,768]`. |
@@ -124,16 +126,22 @@ promotion done (:177) ───────────────────�
 | File | Role |
 |---|---|
 | `topics_store.go` | Durable tables (annotations schema 9) and the state transitions. |
-| `topics_vectors.go` | The disposable `topics.sqlite3` sidecar, opened like `search.sqlite3` (WAL, busy timeout, rebuild on version change). |
-| `topics_worker.go` | Claim, admission, preemption, subprocess, retry and blocked states. |
-| `topics_reconcile.go` | Finds missing or stale work from durable state. |
+| `topics_vectors.go` | The disposable `topics.sqlite3` sidecar, opened like `search.sqlite3` (WAL, busy timeout, rebuild on version change). A damaged file is replaced at start. |
+| `topics_worker.go` | Claim, admission, preemption, subprocess, retry and blocked states, and the whole-worker hold while the archive or the model does not answer. |
+| `topics_threads.go` | The thread count the worker passes as `--threads`. |
+| `topics_reconcile.go` | Finds missing or stale work from durable state, rescores checked meetings in place after a scorer-key change, removes the rows of recordings deleted outside Cassini, and installs starters. |
 | `topics_score.go` | Pure Go: support gate, spans, meeting rule, control margin. `ScorerVersion` and all constants. |
-| `topics_rescore.go` | Per-topic and global rescoring that streams vectors meeting by meeting. |
-| `topics_library.go` | Library routes, audit, caps, rate limit, and the tag-job interplay. |
-| `topics_review.go` | Per-meeting and cross-meeting review routes, confirm and undo. |
-| `topics_proposals.go`, `topics_names.go` | Per-room clustering, identity across passes, draft names. |
-| `topics_coverage.go` | USER coverage (visible set) and ADMIN status. |
-| `topics_settings.go` | Settings block, validation, the ADMIN routes. |
+| `topics_scoring.go` | Scores one meeting against the library (described topics and starters) and stores the outcome. |
+| `topics_starters.go` | Starter installation, rewording and the starter-passage rule. |
+| `topics_rescore.go` | Per-topic rescoring (create, definition edit, restore, merge) that streams vectors meeting by meeting. |
+| `topics_library.go` | Library routes, audit, caps, rate limits, history paging, and the tag-job interplay. |
+| `topics_matches.go` | `POST annotations/topics/matches`: the definition preview over the caller's newest checked meetings. |
+| `topics_review.go` | Per-meeting and cross-meeting review routes, confirm, passage confirm, undo and reopen, and USER coverage. |
+| `topics_proposals.go`, `topics_names.go`, `topics_proposal_routes.go` | Per-room clustering, identity across passes, draft names, and the proposal routes. |
+| `topics_settings.go` | Settings block, validation, the ADMIN routes and the ADMIN status. |
+| `topics_preview.go`, `topics_preview_cmd.go` | The preview lock and `cassini-operator topics-preview`. |
+| `topics_backfill_cmd.go` | `cassini-operator backfill-topics`. |
+| `topics_model.go` | The embedding model's catalogue kind and id. Its startup recheck is in `models.go`. |
 | `topics_eval_cmd.go`, `topics_eval_labels.go` | `cassini-operator topics-eval` (offline gates; `--labels` for Gate 2). |
 | `topics_export_cmd.go` | `cassini-operator topics-export`: verdict rows with scores, no text. |
 | `topics_gates.go` | Per-topic `T` and `M`, fitted from verdicts with leave-one-meeting-out validation. |
@@ -167,17 +175,18 @@ promotion done (:177) ───────────────────�
   - a `running` row whose claim is older than the process start is queued again (crash recovery);
   - a meeting with no row is queued only if it was published after the feature was switched on, or falls inside an admin backfill.
 - **Text vectors** are reconciler work too. At startup, every hour, after a sidecar generation change and after a model change, the reconciler embeds (`cassini topics embed-texts`) every active definition and both controls whose `(sha, model_revision, recipe)` vector is missing. Until both control vectors exist for the current model, no meeting is scored, and meetings count as `waiting`, not checked. A definition over the 512-token cap (possible within its 1,000 characters in a script that tokenizes densely) is left out with `--skip-too-long`, not the whole batch: the worker names its topics in the status's last error and does not send it again until it is edited or the model changes, and those topics are not suggested meanwhile.
-- **Admin backfill:** "Check past meetings" in Settings, or `cassini-operator backfill-topics [--since DATE] [--limit N]`. Priority 2. Enabling the feature does not start it by itself, because it costs about 10 s of CPU per meeting on a shared host. The coverage line shows what is not checked yet.
+- **Admin backfill:** "Check past meetings" in Settings, or `cassini-operator backfill-topics [--since DATE] [--limit N]`. Priority 2. The most recently recorded meetings go first, both for a bounded batch (Settings offers 10 by default; `--limit N`) and for a full one. Both refuse while suggestions are switched off or locked (`backfill-topics` exits 3 and queues nothing). The command queues in transactions of 200 meetings, because each commit from a second process can fail one write the serving operator is making. Enabling the feature does not start a backfill by itself, because each meeting keeps up to 4 CPU threads busy for several seconds on a shared host (about 25 CPU-seconds for a meeting of about 90 passages). The coverage line shows what is not checked yet.
+- **Meetings published while suggestions were off or locked** are queued as past meetings (backfill priority, after builds) when suggestions come back.
 - **Rescore without embedding:** a topic is created, edited or restored, or `ScorerVersion` changes. See "Rescoring".
 
-A meeting missing from the search index is **not** treated as deleted. Only retirement, or its absence from a complete archive listing (the rule `forgetVanishedMeetings` uses, `search_backfill.go:136`), removes topic rows.
+A meeting missing from the search index is **not** treated as deleted. Only retirement, or its absence from the archive, removes topic rows. A recording counts as absent when a complete archive listing lacks it and a lookup of that one recording finds the file gone. The reconciler runs this check (`forgetVanishedMeetings` in `topics_reconcile.go`) at startup, every hour and on enable, only while suggestions are on. It removes the topic rows, receipts and vectors, as retirement does.
 
 ### 2. Claim and admission
 
 The worker processes one meeting at a time. Each "defer" below waits without using up a retry attempt.
 
-1. The feature is on and the embedding model is Ready. Otherwise the worker sleeps.
-2. Recording priority: `waitForRecordingIdle` (`recording_priority.go:67`). Then the worker registers its cancel function in the new cancel set. A recording that starts later cancels the embed. The process group is killed and the row goes back to `queued`.
+1. The feature is on and the embedding model is Ready. Otherwise the worker sleeps. While the archive does not answer (a Nextcloud outage), the model stops loading, or the definitions cannot be embedded, the whole worker waits, 1 minute at first and doubling up to 15, and no meeting uses an attempt. A retry or a settings change ends the wait.
+2. Recording priority: `waitForRecordingIdle` (`recording_priority.go:67`), under every `CASSINI_PROCESSING_POLICY`, the default `concurrent` included. The same holds for definition embeds, rescoring, the nightly proposal pass and the definition preview. Then the worker registers its cancel function in the new cancel set. A recording that starts later cancels the embed. The process group is killed and the row goes back to `queued`.
 3. Backfill-priority work does not start while any build is queued.
 4. Memory: `resourceLimits.waitForMemory(floor + headroom)` (`resource.go:213`), as speaker refine does. On timeout the row gets `retry_at = now + 5 min`.
 5. A conditional `UPDATE … SET state='running', claim=? WHERE opus_name=? AND state='queued'`.
@@ -215,16 +224,17 @@ The `.opus` carries only raw words and the bundle carries the producer's segment
 - `model_revision` is `<model id>@<catalogue source_sha256>`.
 - The worker passes the stored key as `--known-key`. If the CLI computes the same key and the sidecar still holds this meeting's vectors in the current generation, the CLI exits with `{"unchanged": true}` before it takes the inference lock or loads the model. The worker then only rescores.
 
-### 5. Chunking (`natural-1`)
+### 5. Chunking (`natural-3`)
 
-Ported exactly from `refine_daily.py:16-47`:
+Ported exactly from the prototype's chunker:
 
 - Drop empty words. Sort by `(startMs, endMs, index)`.
 - Close the passage at the first matching rule: end of meeting; ≥ 25 words and a gap to the next word of ≥ 2000 ms; ≥ 25 words and the next word has a different speaker; ≥ 40 words and the word ends a sentence (`[.!?]["'’”]*$`); 120 words.
 - **Token cap.** Prefix plus passage must fit 512 tokens. The chunker closes the passage at the word before it would exceed the cap (boundary `token cap`). It splits; it never truncates, because truncation drops content silently. This rarely fires in English (120 words is about 160 to 250 tokens) but matters for some languages. A single word over the cap is split at rune boundaries into pieces that each count as one word (boundary `long word split`), so none can support a topic.
 - **Equal times.** Words with the same start and end keep their transcript order. The prototype broke such ties by word id as a string (`w_10` before `w_2`); on the prototype corpus that reorders words in 3 of 60 meetings, so Gate 1 feeds the Go chunker words pre-sorted the prototype's way.
 - Words are whitespace tokens. This holds for the languages the shipped speech models produce. A script without spaces would need a different counter (open question 3).
-- Passages under 12 words are kept but never support a topic.
+- Passages under 12 words are kept but never support a described topic. A starter passage needs 4 words (see "Starter topics").
+- **Cue bits.** For each passage the CLI also reports which starters' English cues its text contains (`startertopics.Cues`, a bit per starter). Only the bits leave the CLI, never the text. The cue patterns run on the text without hesitation sounds and without a word repeated in a row.
 
 ### 6. Embedding
 
@@ -250,12 +260,14 @@ Ported exactly from `refine_daily.py:16-47`:
 
 `T` = 0.68 and `M` = 0.06 on recipe r2, chosen against labelled meetings by cross-validation over meetings (Gate 2, evaluation.md). The prototype's 0.85 and 0.05 belonged to the clustering prompt of recipe r1. Every constant, the control definitions, the validated-language list and the expected `DetectorVersion` belong to one `ScorerVersion`. Changing any of them changes `scorer_key`, which rescores without embedding. A meeting whose recorded detector version is not the expected one counts as language `unknown`.
 
+A starter topic that still has one of Cassini's wordings is scored by another rule, described in "Starter topics": a cue in the passage, a position in the meeting, one passage, and lower bars. An edited starter is scored by the rule above, like any described topic.
+
 The two built-in control definitions (gardening, astronomy) are written in seven languages: English, Italian, German, French, Spanish, Portuguese and Dutch. Text scores higher against text in its own language, so a margin over English controls alone let Italian definitions match almost any Italian talk (Gate 2). `max(controls)` is the highest of all fourteen, which makes the margin follow the passage's language; adding the languages left every English decision unchanged.
 
 ### 8. Rescoring
 
 - **Per topic** (create, definition edit, restore): embed the definition with `cassini topics embed-texts`, then rescore only that topic. Until its vector exists, the topic shows "preparing" and its old suggestions stay as they are. If the embed fails, the reconciler's text-vector rule retries it.
-- **Global** (a `ScorerVersion` change): every `done` meeting. A model or recipe change is different: the reconciler's `embed_key` rule queues every meeting for a new embed at backfill priority, and it embeds every definition and both controls again. Until a meeting is embedded again, the scorer skips it (its `passage_set.model_revision` is old) and coverage counts it as `waiting`. Old-space passages are never compared with new-space definitions.
+- **Global** (a scorer-key change, for example a new `ScorerVersion` or starter rule): the reconciler rescores every `done` meeting in place from its stored vectors (`rescoreStaleScorer` in `topics_reconcile.go`). A meeting whose stored vectors no longer match its embed key, and any meeting left when a recording starts, goes to the worker at rescore priority. A model or recipe change is different: the reconciler's `embed_key` rule queues every meeting for a new embed at backfill priority, and it embeds every definition and both controls again. Until a meeting is embedded again, the scorer skips it (its `passage_set.model_revision` is old) and coverage counts it as `waiting`. Old-space passages are never compared with new-space definitions.
 - The rescorer reads one meeting's vectors at a time from the sidecar (about 280 KiB), outside any annotations transaction. It then writes one meeting per short annotations transaction, under the "Rescorer check". It never loads the archive's vectors into memory at once. 1,000 meetings take a few seconds of CPU.
 
 ### 9. Reruns
@@ -302,7 +314,7 @@ CREATE TABLE topic_library (
   color TEXT, icon TEXT,
   status         TEXT NOT NULL,           -- active | retired
   merged_into    TEXT,                    -- set when retired by a merge
-  origin         TEXT NOT NULL,           -- manual | tag | proposal
+  origin         TEXT NOT NULL,           -- manual | tag | proposal | starter:<key>
   proposal_id    TEXT,
   revision       INTEGER NOT NULL,        -- optimistic concurrency
   created_by TEXT NOT NULL, created_at INTEGER NOT NULL,
@@ -363,6 +375,7 @@ CREATE TABLE topic_meeting (
   payload_sha256 TEXT, audio_sha256 TEXT,
   language TEXT, language_confidence REAL, detector_version TEXT,  -- detected by the CLI
   embed_key TEXT, vectors_generation TEXT, scorer_key TEXT,
+  model_revision TEXT, chunker_version TEXT, recipe_version TEXT,
   passages INTEGER, tokens INTEGER,
   attempts INTEGER NOT NULL DEFAULT 0, retry_at INTEGER NOT NULL DEFAULT 0,
   last_error TEXT NOT NULL DEFAULT '',
@@ -406,10 +419,14 @@ CREATE TABLE topic_proposal_member (      -- every passage that contributed
 CREATE INDEX topic_proposal_member_by_meeting ON topic_proposal_member(opus_name);
 
 CREATE TABLE topic_room_dirty (room_id TEXT PRIMARY KEY, dirty_at INTEGER NOT NULL);
-CREATE TABLE topic_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- enabled_at, backfill_since
+CREATE TABLE topic_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  -- enabled_at, backfill_since, preview_unlocked, speaker_key (the HMAC key for speaker terms),
+  -- starter_library_v<N>, rescore_topics, proposals_nightly, topic_gate:<tag id>
 ```
 
-**No transcript text is stored in any new table.** Evidence is millisecond ranges. Quotes are read at request time (see "API").
+**No passage text is stored in any new table.** Evidence is millisecond ranges, and quotes are read at request time (see "API"). Two columns do hold words from transcripts: a proposal's `draft_name` and `hints_json` are a few terms taken from its member meetings (see "Recurring-topic proposals"). They are served only to people who can read every member meeting, and cleared when one of those meetings is retired.
+
+**Receipts.** `topic_receipt` and `topic_receipt_target` rows are kept 7 days, like annotation receipts. A retired meeting's own receipts are deleted, and batch and proposal receipts are scrubbed of it.
 
 **Write load.** This database runs in WAL mode (`search_store.go:253-257`) but has a single connection (`annotations_documents.go:29`). So every request on it, reads included (vocabulary, coverage, the USER GET routes), waits behind whatever transaction holds that connection. The worker and the rescorer therefore read vectors from the sidecar and compute scores outside any annotations transaction. Each annotations transaction only writes one meeting's precomputed rows and commits, and they yield between meetings. A person's request then waits at most one very short write.
 
@@ -418,21 +435,30 @@ CREATE TABLE topic_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);  -- enabled
 Opened like `search.sqlite3` (WAL, busy timeout). A `user_version` mismatch deletes and rebuilds it. It holds no titles, rooms, user ids or text.
 
 ```sql
+-- user_version 3
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- 'generation': random per creation
 CREATE TABLE passage_set (
   opus_name TEXT PRIMARY KEY, embed_key TEXT NOT NULL, model_revision TEXT NOT NULL,
-  chunker_version TEXT NOT NULL, recipe_version TEXT NOT NULL, built_at INTEGER NOT NULL);
+  chunker_version TEXT NOT NULL, recipe_version TEXT NOT NULL, built_at INTEGER NOT NULL,
+  payload_sha256 TEXT NOT NULL DEFAULT '', language TEXT NOT NULL DEFAULT '',  -- what the embed reported,
+  language_confidence REAL NOT NULL DEFAULT 0, detector_version TEXT NOT NULL DEFAULT '',  -- so a skipped embed reports it too
+  speaker_terms TEXT NOT NULL DEFAULT '[]');  -- HMAC-SHA256 of each word of the speakers' names, never the names
 CREATE TABLE passage (
   opus_name TEXT NOT NULL REFERENCES passage_set ON DELETE CASCADE,
   ordinal INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL,
   word_count INTEGER NOT NULL, token_count INTEGER NOT NULL, boundary TEXT NOT NULL,
+  starter_cues INTEGER NOT NULL DEFAULT 0, -- one bit per starter whose English cue the passage contains
   vector BLOB NOT NULL,                   -- 768 x float32 LE, L2-normalised
   PRIMARY KEY (opus_name, ordinal));
 ```
 
+The key of the speaker-term hashes is in `topic_meta` in `annotations.sqlite3`, not in this file. A plain hash of a first name could be reversed with a list of names.
+
 Definition and control vectors are not in this file. They are in `topic_text_vector` in `annotations.sqlite3`, so a sidecar rebuild never leaves the library without vectors.
 
-**Size.** About 91 passages per meeting × 3 KiB is about 280 KiB per meeting, so about 280 MiB per 1,000 meetings. The storage usage panel lists this file.
+**Size.** About 91 passages per meeting × 3 KiB is about 280 KiB per meeting, so about 280 MiB per 1,000 meetings. The Topic suggestions card in Settings shows its size (`vectorsBytes` in the ADMIN status); the storage usage panel does not count it, as it counts no database file.
+
+**A damaged file.** At start, a `topics.sqlite3` that is damaged or is not a database is replaced, and every checked meeting is read again. A file that cannot be reached is kept, and Settings says that the vectors file could not be opened.
 
 **Recovery.** When the sidecar is rebuilt, its generation changes. The reconciler queues every `done` meeting again at backfill priority. Suggestions and verdicts stay. Definition and control vectors stay too, because they are in `annotations.sqlite3`; if any are missing, the reconciler's text-vector rule embeds them before any meeting is scored. Passage vectors are gone, so this costs a full re-embed of the archive. Until a meeting is embedded again it counts as `waiting`, not checked.
 
@@ -442,7 +468,7 @@ Definition and control vectors are not in this file. They are in `topic_text_vec
 |---|---|
 | Process | One `cassini topics embed` subprocess per meeting, started with `Setpgid` and killed as a group on timeout or preemption (the pattern at `speaker_refine.go`, `models.go:466`). Timeout 10 min, armed only when the CLI reports `{"locked":true}`. |
 | Lock | The CLI takes `transcribe.LockModelRuntime` (`model_admission.go:19`) only after the key check, and holds it for the embed. Builds, probes and diarization serialise with it. A build waits at most one meeting (10 to 40 s). An embed may wait much longer for a build; that wait uses no attempt (see "Failures"). |
-| Threads | `min(4, governor CPU budget)` (`operator/resource.go:15-34`). `CASSINI_TOPICS_THREADS` overrides it; it is not declared in `info.xml` during the unannounced preview (see "Rollout"). |
+| Threads | `min(4, governor CPU budget)` (`operator/resource.go:15-34`), passed to the CLI as `--threads` (`topics_threads.go`); the CPU budget is the host's cores minus the reserve left for Nextcloud and Talk. The `threads` setting overrides it. When `CASSINI_TOPICS_THREADS` is set, the operator passes nothing and the CLI, which inherits the operator's environment, reads it; the CLI's own default is `min(4, CPUs)`. The variable is not declared in `info.xml` during the unannounced preview (see "Rollout"). |
 | Memory | Probe floor 1536 MiB (measured peak RSS 0.58 GB with batches of at most 1024 padded tokens; 1.78 GB at 4096). Embed runs wait for `floor + headroom` through `waitForMemory`. |
 | Preemption | A recording start cancels a running embed through the generalised cancel set. The row returns to `queued` with no attempt used. |
 | Token cap | 512 tokens including the prefix; split, never truncate. |
@@ -468,11 +494,12 @@ A topic is a `topic_library` row. Its `tag_id` is an annotation tag id, so it ex
 
 **Create** `{label, definition}`:
 
-1. If `fromTagId` is given, the caller must see that tag (`TagVisible(id, visible)`). The topic adopts it (origin `tag`), so existing marks join the topic.
-2. Else, if the folded label matches a tag in the caller's visible vocabulary (`ResolveLabel`, `annotations_store.go:342-369`), adopt that id, unless that id is already a `topic_library` row:
+1. If `fromTagId` is given, the caller must see that tag (`TagVisible(id, visible)`), and the label must be that tag's own name (case may differ; another label answers 400). The topic adopts it (origin `tag`), so existing marks join the topic.
+2. Else, if a retired topic has the folded label, answer 409 `topic-retired` with its id, whether or not the caller's meetings carry its tag, and the UI offers **Restore** or "create a separate topic" (`separate: true`, which mints a new id). Approving a proposal under a retired topic's name answers the same.
+3. Else, if the folded label matches a tag in the caller's visible vocabulary (`ResolveLabel`, `annotations_store.go:342-369`), adopt that id, unless that id is already a `topic_library` row:
    - a `retired` row: answer 409 `topic-retired` with the row's id, and the UI offers **Restore** instead. A retired topic's marks stay on files, so its id stays in the vocabulary, and inserting it again would break the `tag_id` primary key. If the person declines Restore and confirms "create a separate topic", skip adoption and mint a new id;
    - an `active` row: the unique label index already refuses this (409 `label-taken`).
-3. Else mint a new id (`ann.NewAnnotationTagID`).
+4. Else mint a new id (`ann.NewAnnotationTagID`).
 
 It never adopts an id that exists only on meetings the caller cannot see. The cost: the same label can end up under two ids across access groups (open question 9). Existing per-file vocabularies are never imported in bulk, because that would publish labels that only exist on meetings some users cannot read. Creation answers 503 while the tag index is building (`errAnnotationIndexBuilding`).
 
@@ -492,7 +519,9 @@ This leaks nothing: library labels are already visible to every caller who can t
 - Every edit appends a `topic_library_event`. People can view a topic's history and restore an earlier label or definition.
 - **Redact a revision.** An admin, or the person who wrote that revision, can redact a past revision. Redaction replaces its label and definition in `change_json` with a tombstone and keeps the actor and the time. It is for text that should never have been saved, such as words pasted from a meeting or a private-room term. A redacted revision cannot be restored. The current revision cannot be redacted; edit it first.
 - A definition edit changes `definition_sha`, embeds the new definition and rescores that topic.
-- **Caps.** At most 200 active topics (the per-file tag limit). Each user may make at most 30 definition edits or creates per hour; more answers 429. Each edit triggers an archive-wide rescore of one topic, so this stops an easy CPU drain.
+- **Caps.** At most 200 active topics (the per-file tag limit). Each user may make at most 30 creates, definition edits, restores or retirements per hour; more answers 429. Each of these rescores or withdraws one topic across the archive, so this stops an easy CPU drain. Every library write, renames and colour changes included (also when the Tag manager renames a topic's tag), counts toward a second limit of 120 per hour, because each one changes the topic for everyone and adds a history row. Starters that Cassini installs count toward neither.
+- **History** pages: `GET …/history` serves the newest 100 revisions, and `earlier` gives the revision to pass as `?before=` for the previous page.
+- **A rename whose tag job cannot start.** The editor's save answers `filesUnchanged: true`: the topic is saved, but the caller's recordings keep the old name. A Tag manager rename whose job cannot start leaves the library unchanged.
 - **Retire.** No new suggestions; pending ones become `withdrawn`; verdicts and marks stay. **Restore** rescores the topic; rejections still hold.
 
 ### Interplay with the existing tag jobs (`annotations_tag_changes.go`)
@@ -500,7 +529,7 @@ This leaks nothing: library labels are already visible to every caller who can t
 | Change | Library | Files |
 |---|---|---|
 | Rename or restyle a library tag | The job updates the library row first, so later confirms write the new label and colour. | The existing per-caller job rewrites the caller's visible files. Other files keep the old label, as today. The UI shows the library label. |
-| Merge A into B | A is retired with `merged_into = B`. A's pending suggestions are withdrawn. If B has no definition, B is added and takes A's. A's rejections are copied to B where B has no verdict, because a merge says the two tags mean the same thing (open question 4). B is rescored. | Existing merge job. |
+| Merge A into B | A is retired with `merged_into = B`. A's pending suggestions are withdrawn. If B has no definition, B is added and takes A's; when A is a starter still on Cassini's wording, B becomes that starter. B is not described when a retired topic already has B's name, and a retired A merges as a plain tag. A's rejections are copied to B where B has no verdict, only on the merging person's meetings and as theirs, because a merge says the two tags mean the same thing (open question 4). Describing B counts toward the 30-per-hour limit. B is rescored. | Existing merge job. |
 | Delete a library tag | The row stays. The dialog offers "Also retire this topic". | Existing delete job. |
 
 ### Who sees the library
@@ -527,7 +556,7 @@ This leaks nothing: library labels are already visible to every caller who can t
   REJECTED  ──person: undo or reopen──► verdict deleted + decided → pending, one tx
 ```
 
-Upper case marks a verdict. The scorer never changes a verdict, and never touches a `decided` row. A decision keeps the suggestion row and its evidence (state `decided`, never served), so Undo and Reopen bring the same suggestion back at once. No rescore is needed. If the row was never a suggestion (a `direct` verdict), Reopen runs a synchronous rescore of that one (meeting, topic) from the sidecar. A tag that a person removes by hand later stays `confirmed`, so it is not suggested again; Reopen is the way back.
+Upper case marks a verdict. The scorer never changes a verdict, and never touches a `decided` row. A decision keeps the suggestion row and its evidence (state `decided`, never served). Undo and Reopen bring that suggestion back as `pending` only when the topic's definition and the meeting's transcript are the ones it was decided on; otherwise they withdraw it. Either way the pair is scored again at once. Reopening a rejection on a meeting that now carries the tag by hand records a direct confirmation instead. If the row was never a suggestion (a `direct` verdict), Reopen runs a synchronous rescore of that one (meeting, topic) from the sidecar. A tag that a person removes by hand later stays `confirmed`, so it is not suggested again; Reopen is the way back.
 
 ### Confirm
 
@@ -561,14 +590,15 @@ One new USER entry in `info.xml`: `^annotations\/topics(\/.*)?$`, verbs `GET,POS
 | `GET annotations/topics/coverage` | `?room=` | `{visible, checked, waiting, notChecked, unavailable:{reason:n}, blocked, checkedSince, unvalidatedLanguage, unknownLanguage}` |
 | `POST annotations/topics/library` | `{requestId,label,definition,color?,icon?,fromTagId?}` | `{topic}` |
 | `POST annotations/topics/library/<tagId>` | `{requestId,expectRevision,label?,definition?,color?,icon?,status?}` | `{topic, job?}` (a rename starts the existing tag job) |
-| `GET annotations/topics/library/<tagId>/history` | | `{revisions:[{revision,label,definition,at,redacted,canRedact}]}` (a redacted revision has no label or definition) |
+| `GET annotations/topics/library/<tagId>/history` | `?before=` | `{revisions:[{revision,label,definition,at,redacted,canRedact}], earlier?}`: the newest 100 revisions before `before`; a redacted revision has no label or definition |
 | `POST annotations/topics/library/<tagId>/history/<revision>` | `{requestId, action:"redact"}` | `{revision}`; 403 unless the caller is an admin or wrote that revision |
 | `GET annotations/topics/meetings/<meetingId>` | | `{state, reason?, language:"<code>"\|"unknown", validatedLanguage, confirmable, blockedReason?, suggestions:[{tagId,label,definition,color,icon,rule,supportWords,evidence:[{startMs,endMs,wordCount,counted}]}], decided:[{tagId,label,verdict,source,by,at}]}` |
-| `POST annotations/topics/meetings/<meetingId>/<tagId>` | `{requestId, decision:"confirm"\|"reject"\|"undo"\|"reopen", stateToken?}` | `{verdict?, annotations?: annotateResult}` |
+| `POST annotations/topics/meetings/<meetingId>/<tagId>` | `{requestId, decision:"confirm"\|"confirm-passages"\|"reject"\|"undo"\|"reopen", passages?:[{startMs,endMs}]}` | `{verdict?, annotations?: annotateResult}`. `confirm-passages` writes one time-range mark per chosen evidence passage (1 to 200) and the verdict in one transaction; Undo takes back the whole group |
 | `GET annotations/topics/review` | `?tag=&room=&cursor=&limit≤50` | `{groups:[{tagId,label,items:[{meetingId,title,date,rule,supportWords,quote?}]}], next, coverage}` |
 | `POST annotations/topics/review/batch` | `{requestId, tagId, meetingIds[≤100], decision:"confirm"\|"reject"}` | `{results:[{meetingId,status,error?}]}` |
-| `GET annotations/topics/proposals` | `?room=` | `{proposals:[{id,roomId,draftName,hints,flags,nearest?,meetings,days,evidence:[{meetingId,startMs,endMs,quote}]}]}` |
-| `POST annotations/topics/proposals/<id>` | `{requestId, action:"approve"\|"link"\|"dismiss"\|"restore", label?, definition?, color?, tagId?}` | `{proposal, topic?}` |
+| `GET annotations/topics/proposals` | `?room=` | `{proposals:[{id,roomId,state,draftName,hints,flags,nearest?,linked?,meetings,days,evidence:[{meetingId,startMs,endMs,quote}]}]}`: open, dismissed and linked proposals, largest first, flagged ones last; the evidence is the nearest passage of each of the five nearest meetings |
+| `POST annotations/topics/matches` | `{definition, tagId?, page?}` | `{checked, available, matched, matches, closest, page, pageSize, starter?}`: the definition preview (see "Starter topics" and "Definition preview") |
+| `POST annotations/topics/proposals/<id>` | `{requestId, action:"approve"\|"link"\|"dismiss"\|"restore", label?, definition?, color?, tagId?, confirmTerms?, separate?}` | `{proposal, topic?}`; `restore` undoes a dismiss or a link; an unknown or unreadable proposal answers 404 `{error:"not-found"}` |
 
 Rules for every route:
 
@@ -610,7 +640,7 @@ The existing settings wildcard allows only GET and PUT (`info.xml:271-273`), so 
    - tokens are runs of Unicode letters and digits of ≥ 3 runes, case-folded;
    - document frequency is computed over all passages of the **member meetings only**, never the whole room, so no hidden meeting shapes the name;
    - terms in more than 50% of those passages are dropped (a stop list learned from the data);
-   - the members' own speaker labels are dropped;
+   - words of the names of the room's speakers are dropped: every embedded meeting of the room reports keyed hashes of its speaker labels' words (`speaker_terms`), and a term whose hash matches is left out. Only exact spellings match, so another spelling of a name, or the name of someone who never speaks in the room, can still appear;
    - score = in-group frequency × log(N / df), keeping terms seen in ≥ 2 member meetings;
    - the top 5 that are not substrings of each other become hints; the draft name is the top 2 joined by " / ". The UI always labels it a draft.
    - Passage text for naming is read from the search index's `segment_ref` rows of the member meetings by time range. If search does not hold a member, naming waits, and the proposal is not served until it has a name.
@@ -622,8 +652,49 @@ The existing settings wildcard allows only GET and PUT (`info.xml:271-273`), so 
 **Actions** (anyone who can see the proposal):
 
 - **Create topic:** opens the editor with **empty** label and definition fields. The draft name and hints are shown next to the fields, labelled "Words from meetings in <room>". The library is visible to everyone who can tag, while the draft name comes from transcripts that only this proposal's audience can read; it can hold names of people or projects, and the room may be a private 1:1 call (room type is not stored, open question 5). One shared keyword saves directly. When the label and definition together reuse at least two distinct draft terms, the form asks the author to confirm the wording for the shared library. A human-written label and definition are required. The topic gets origin `proposal`. Its suggestions then go through review; nothing is confirmed automatically.
-- **Link to topic:** records `linked_tag_id`, rescores that topic on the member meetings, and offers to edit its definition. The same term-overlap confirmation applies to that edit.
-- **Dismiss:** durable; suppresses future matches. **Restore** undoes it.
+- **Link to topic:** records `linked_tag_id` and offers to edit the topic's definition. Nothing is rescored until the definition changes. The same term-overlap confirmation applies to that edit.
+- **Dismiss:** durable; suppresses future matches. **Restore** undoes a Dismiss or a Link. Create is undone by retiring the topic.
+
+A room whose pass fails is tried again six hours later. A proposal that stays `stale` for more than 90 days is deleted.
+
+## Starter topics
+
+A fresh library is empty, and a topic nobody has described suggests nothing. So switching the feature on installs nine built-in topics for meeting navigation: Agenda, Chitchat, Tech check, Decisions, Action items, Scheduling, Open questions, Concerns and Wrapping up. They are ordinary library rows that anyone who can tag can edit, retire and restore.
+
+**Catalogue.** `cassini-annotations/startertopics` holds each starter's label, definition, cue bit, position and English cue patterns. Agenda and Chitchat look only at the opening of a meeting, Wrapping up only at its close, and the rest anywhere. `LibraryVersion` (2) counts catalogue releases: version 1 added the first six starters and version 2 the last three. A starter's `Earlier` list holds the definitions it shipped with before.
+
+**Cues.** For each passage the CLI reports one bit per starter whose cue patterns match the passage text (see "Chunking"). A cue is a typical English phrase, for example a promise to do something later for Action items, or a goodbye for Wrapping up. The patterns run on the text without hesitation sounds and repeated words. The bits are stored in `passage.starter_cues`; the text is not. The bits are part of the passage data, so a change to the patterns needs a new `ChunkerVersion`, and every checked meeting is read again. `TestStoredPassageDataFollowsTheChunkerVersion` enforces this.
+
+**Installation.** The settings route installs the starters when a request leaves the switch on, and the reconciler installs them while suggestions are on. Each library version is applied once per server (`topic_meta.starter_library_v<N>`), in one transaction:
+
+- a starter is skipped when an active or retired topic already has its name, or when it was installed before (its origin is `starter:<key>`). So a retired or renamed starter is never added again, and a topic people described under the same name takes precedence;
+- a starter takes the id of a tag already in use under its name, the one on the most recordings, so that a confirm never makes a second tag with the same name. To find that tag, installation waits for the first tag index build, and the worker installs within about 30 seconds of the build's end;
+- the 200 active topics cap applies, and the per-person rate limits do not;
+- the revision is recorded as made by "Cassini starter library".
+
+**Rewording.** When a library version rewords a starter, every topic still on one of its earlier wordings moves to the new wording, as a revision by Cassini. A retired starter is reworded too, and stays retired; only an active one is rescored. A topic whose definition a person edited has another hash and is left alone.
+
+**Scoring.** A topic is scored as a starter while its origin is `starter:<key>` and its definition is the current or an earlier wording of that starter (`currentStarter`). Each passage is tested on its own (`starterMatch`, `topics_starters.go`):
+
+1. The passage has the starter's cue bit.
+2. It has at least 4 words.
+3. Its similarity to the definition is at least 0.61, or the starter's own floor where the labelled passages asked for more (Wrapping up 0.64, Scheduling 0.66, Concerns 0.64).
+4. It beats the best control by a margin of at least 0.015.
+5. For an opening starter, the passage starts within the first fifth of the meeting and within its first 5 minutes. For a closing starter, it ends within the last fifth and within the last 2 minutes.
+
+Every passage that passes is evidence, and one is enough for a suggestion. Its rule is `starter-passage`, shown as "One matching passage" or "N matching passages". The policy, the bits, the positions and the floors are in the scorer key, so a change to them rescores from stored vectors. Starters are not given fitted per-topic gates.
+
+These bars are lower than the gate of described topics, because the cue does most of the work: for statements such as decisions and action items, similarity to the definition alone separated right from wrong passages no better than chance. The numbers come from the starters' own measurement (evaluation.md, "Starter topics, second round"), not from Gate 2. On recordings held out from choosing the cues, about 9 in 10 starter suggestions were right. On a fresh sample of later matches, about 7 in 10 were (Action items about 6 in 10). One model labeller judged them, on one organisation's meetings.
+
+**Editing.** A changed definition takes the topic off the starter rule: the editor warns before the save, and the topic is then matched like any described topic. The topic's history can bring the built-in wording back, and the starter rule with it. The library route reports `starter: {position}` for a topic still on the starter rule; the viewer shows it as a **Built-in** badge.
+
+**Language.** The cues are English. A meeting in another language goes through the same code but rarely has a cue bit, so starters seldom fire there; a team that does not meet in English can retire them. This is the exception to R11.
+
+## Definition preview
+
+`POST annotations/topics/matches` scores a draft definition against the caller's 60 most recent checked meetings, from stored vectors, and saves nothing. It answers the number of matching passages, the strongest three, three **Possible missed matches** (the passages the rule skipped that are closest to the draft), and a page of 20 matches for **Browse all matches**. When the draft is a starter's own wording, it is matched by the starter rule and the answer has `starter: true`.
+
+A draft that is not a saved definition needs the model once. Its vector is kept in memory for 10 minutes, so paging and a retry do not run the model again. Each person may have about 30 new drafts embedded in a row, then one more every 5 seconds; more answers 429 `preview-rate-limited` with `Retry-After`. Only a draft the model answers counts: an embed that a recording, the deadline or a model failure stops costs nothing. A draft embed waits for recordings and stops when one starts. Refusals are `preview-waiting` (a recording or a transcription has the machine), `preview-preparing`, `preview-busy`, `preview-unavailable` or the model's pause reason (all 503) and `definition-too-long` (422). The viewer words each one, and retries by itself when the reason passes.
 
 ## UI
 
@@ -642,7 +713,7 @@ New optional methods: `loadTopicStatus`, `loadTopicLibrary`, `saveTopic`, `loadT
   - 1 to 4 evidence quotes from the loaded transcript; a timestamp click calls the existing `seek()` and highlights the stretch;
   - **Confirm** and **Not this meeting** buttons;
   - the line "Suggested from the transcript. Not saved to the recording until someone confirms it.";
-  - when `validatedLanguage` is false: "Suggestions have not been checked for this meeting's language.";
+  - when `validatedLanguage` is false: "Suggestions have not been validated for this meeting's language.";
   - when `confirmable` is false: the `marks-unresolved` explanation, with Confirm disabled.
 - Confirm turns the chip into an ordinary tag credited to the person and shows an **Undo** toast (sends `undo`).
 - A collapsed "Decided for this meeting (n)" list shows rejections and confirmations with **Reopen**.
@@ -658,7 +729,7 @@ New optional methods: `loadTopicStatus`, `loadTopicLibrary`, `saveTopic`, `loadT
 ### Tag manager (`components/tags/TagManager.svelte`)
 
 - A **Topics** tab: the library list with usage and pending counts (visible set), "Describe this tag" on existing tags, `TopicEditor` (name, definition, colour, icon, the visibility warning), retire and restore, history and restore, "preparing" state, and a **Very common** warning when a topic is pending or confirmed on more than 60% of the caller's checked meetings.
-- A **New topics** tab: `TopicInbox.svelte` with a room selector. Each card shows the draft name marked "draft", hints, quotes from 3 or more meetings with links, flags, the nearest-topic hint and the three actions.
+- A **Proposed topics** tab: `TopicInbox.svelte` with a room selector. Each card shows the proposed name, hints, quotes from 3 or more meetings with links, flags, the nearest-topic hint and the three actions.
 - The delete and merge dialogs gain the retire option.
 
 ### Coverage text
@@ -671,7 +742,7 @@ And the limits, in plain words: a missing suggestion does not mean the topic was
 
 ### Admin Settings (`cassini-app`)
 
-Under Settings → *After each meeting* (`SettingsPanel.svelte:623+`), a **Topic suggestions** row, in a new `TopicSuggestionsSettings.svelte` modelled on `VoiceSeparationModel.svelte`:
+Under Settings → *After each meeting* (`SettingsPanel.svelte:623+`), a **Topic suggestions** row, in a new `TopicSuggestionsSettings.svelte` that shares `OptionalModelCard.svelte` with the voice separation model:
 
 - the model card (download size, licence, install, probe state);
 - the enable switch, disabled until the probe passes;
@@ -693,9 +764,10 @@ Under Settings → *After each meeting* (`SettingsPanel.svelte:623+`), a **Topic
 *Decided by the maintainer: a soft release.* The code ships, but the feature stays locked and unannounced until it has been used for a while on the maintainer's own install.
 
 - **The lock.** `topic_meta.preview_unlocked` (`"1"` unlocked), unset on every install. `cassini-operator topics-preview on|off|status` sets and reads it from a shell in the container, beside the serving operator. One gate, `Runtime.topicSuggestionsOn` (`topics_preview.go`), is unlocked AND the Settings switch; every route, the worker loop, the publish hook, the startup model check and backfill ask it. It reads the row on each call, so a flip needs no restart.
-- **Locked** behaves as switched off, and Settings hides the feature: USER topic routes answer as when off; `GET operator/settings/topics` is 404 (the app shows no card), other calls 409; `operator/status` has no `topics` block; `GET operator/settings/models` lists no embedding model or job; `backfill-topics` refuses. Locking keeps every row and the Settings switch. Schema 9 still migrates unconditionally, since the release already moves the schema for D-862; the tables stay empty.
+- **Locked** behaves as switched off, and Settings hides the feature: USER topic routes answer as when off; `GET operator/settings/topics` is 404 (the app shows no card), other calls 409; `operator/status` has no `topics` block; `GET operator/settings/models` lists no embedding model or job; `backfill-topics` refuses. Locking keeps every row and the Settings switch. A locked install still creates an empty `topics.sqlite3` and runs an idle worker that reads the lock every 30 seconds.
+- **Schema 9 migrates on every install, locked or not**, and the topic tables stay empty while locked. This is a one-way step taken for a feature a locked install cannot use: an older image refuses the database. Creating the tables only on unlock would keep a locked install at schema 8, but it buys little: the release this ships in cannot be rolled back to 0.4.x anyway, because main's job database moves to migration 0029, which 0.4.x refuses. The changelog note `changelog.d/d-847.annotations-schema-9.md` tells administrators to back up `annotations.sqlite3` and how to restore it.
 - **Not an AppAPI variable.** An undeclared deploy variable is dropped, a declared one shows in every admin's deploy options, and both are fixed at creation (`docs/exapp-install.md`, "Updating deploy options after install"; `docs/exapp-update-constraints.md`).
-- **Not announced.** The changelog fragments wait in `release-notes-draft.md`; only a neutral schema 9 note ships. `docs/topic-suggestions.md` is not linked from the docs index and the API reference, `CASSINI_TOPICS_THREADS` is not declared in `info.xml`, `docs/privacy.md` has no topic rows (accurate while locked: nothing is read or stored), and `cassini-operator --help` and its unknown-command error do not list the topic commands, which still run. The removed privacy rows and help lines are kept in `release-notes-draft.md`.
+- **Not announced.** The changelog fragments wait in `release-notes-draft.md`; only a neutral schema 9 note ships. `docs/topic-suggestions.md` is not linked from the docs index and the API reference, `CASSINI_TOPICS_THREADS` is not declared in `info.xml`, `docs/privacy.md` has no topic rows (accurate while locked: nothing is read, and nothing is stored beyond empty tables and an empty vectors file), and `cassini-operator --help` and its unknown-command error do not list the topic commands, which still run. The removed privacy rows and help lines are kept in `release-notes-draft.md`.
 - **Announcing** means restoring those fragments, the link, the variable, the API sections, the privacy rows and the help lines, and either unlocking by default or dropping the lock.
 
 ## Privacy
@@ -704,10 +776,10 @@ New rows for `docs/privacy.md:17-26`:
 
 | Step | Data | Leaves the server? | Stored | Who sees it | Deleted |
 |---|---|---|---|---|---|
-| Topic suggestions | Transcript words | No; local CPU model | Passage vectors and time ranges (no text) in `topics.sqlite3` | Nobody directly | With the meeting, on a sidecar rebuild, or on uninstall |
+| Topic suggestions | Transcript words | No; local CPU model | Passage vectors, time ranges and starter cue bits (no text), and keyed hashes of speaker-name words, in `topics.sqlite3`; the hash key in `annotations.sqlite3` | Nobody directly | With the meeting, on a sidecar rebuild, or on uninstall |
 | Review decisions | Who confirmed or rejected which topic on which meeting | No | `annotations.sqlite3` | People who can read that meeting | With the meeting |
 | Topic library | Names and definitions people write | No | `annotations.sqlite3` | Everyone who can read at least one meeting; edit history with user ids for admins only | A past revision can be redacted; whole retired topics: open question |
-| Topic proposals | Clusters of passages within one room | No | Time ranges and a centroid in `annotations.sqlite3` | Only people who can read every source meeting | Hidden at once and recomputed when a source meeting is retired |
+| Topic proposals | Clusters of passages within one room | No | Time ranges, a centroid, a draft name and a few terms from the member meetings in `annotations.sqlite3` | Only people who can read every source meeting | Hidden at once and recomputed when a source meeting is retired; deleted after 90 days stale |
 
 Suggestions never reach the `.opus`, copies, search, the static viewer, or agent and CLI reads in v1.
 
@@ -738,11 +810,11 @@ The plan as written:
 - Verdicts are labels. Each stores the definition sha, the scorer key and the scores.
 - Per-topic confirm and reject counts are not served on any route (see "Why no suggestion or verdict counts on ADMIN routes"). `cassini-operator topics-export` writes verdict rows with scores and no text, for offline analysis by someone with shell access on the server.
 - Recall needs an audit: periodically sample meetings with no suggestion and ask people which topics they see.
-- Per-topic thresholds: once a topic has ≥ 20 review verdicts with ≥ 5 rejections on its current definition, `T` and `M` are fitted with leave-one-meeting-out validation (`topics_gates.go`; evaluation.md, "Per-topic gates").
+- Per-topic thresholds: once a topic has ≥ 20 review verdicts with ≥ 5 rejections on its current definition, `T` and `M` are fitted with leave-one-meeting-out validation (`topics_gates.go`; evaluation.md, "Per-topic gates"). Fits can only tighten either cutoff. A fit is kept only when, on held-out verdicts, it beats the global gate, "suggest every meeting" and "suggest none" by a margin that grows with the number of verdicts (at least 4), and still suggests at least 80% of the confirmed meetings. An accepted gate stays until it no longer beats the global gate or loses that recall, or until another fit is clearly better. Starters are not fitted.
 
 ## Tests
 
-- **Recorder.** Tokenizer ids against HF `tokenizers` output on **public** multilingual text and synthetic edge cases (whitespace runs, emoji, combining marks, numbers); no meeting text is committed. Chunker cases ported from `test_refine_daily.py:6-18`, plus properties: every word exactly once, deterministic, token cap respected. Bundle-rebuilt payload sha equals the packed `payloadRef.sha256`. `--known-key` exits before taking the lock. Padded equals single batch. Non-finite output exits with the model-fault code. Golden vectors behind the model-cache environment variables. `Validate` accepts the embedding kind and still rejects bad URLs. `models list` reports the embedding model Ready from installed files, the runtime check and its probe receipt, still Ready after `boot_id` changes, and not Ready after a failing probe. `models install|probe` for the embedding kind calls the embedder probe, never the speech probe, and refuses a non-CPU device. Language detection on public multilingual text, and `unknown` below the confidence floor.
+- **Recorder.** Tokenizer ids against HF `tokenizers` output on **public** multilingual text and synthetic edge cases (whitespace runs, emoji, combining marks, numbers); no meeting text is committed. Chunker cases ported from the prototype's tests, plus properties: every word exactly once, deterministic, token cap respected. Bundle-rebuilt payload sha equals the packed `payloadRef.sha256`. `--known-key` exits before taking the lock. Padded equals single batch. Non-finite output exits with the model-fault code. Golden vectors behind the model-cache environment variables. `Validate` accepts the embedding kind and still rejects bad URLs. `models list` reports the embedding model Ready from installed files, the runtime check and its probe receipt, still Ready after `boot_id` changes, and not Ready after a failing probe. `models install|probe` for the embedding kind calls the embedder probe, never the speech probe, and refuses a non-CPU device. Language detection on public multilingual text, and `unknown` below the confidence floor.
 - **Operator.** Migration 7 → 9 and 8 → 9 on a copy of a real-shaped database. A table test of every state transition. Same key means no CLI call (a fake `cassini` counts calls). A rejection survives a rerun, a model bump and a definition edit. Confirm and verdict commit together; a crash between them is impossible by construction. A retried confirm, after the first succeeded, returns the first receipt (not 409, not "not pending"), also when the library colour changed in between. Confirm on a file with no annotations writes the deployment namespace. Confirm on a same-label local tag marks that tag and records the alias. Confirm on unresolved marks answers 409 `marks-unresolved`. Undo and Reopen bring the suggestion back as `pending` at once. Preemption, memory deferral and a timeout before the CLI holds the lock use no attempts. Crash recovery requeues `running` rows. The publish hook records the `opus_name` from the attempt catalog before the site is removed; a promotion failure leaves a `queued` row that the worker reads from the archive. A `done` row whose published attempt is behind `artifact_availability` is requeued. A model or recipe change requeues every `done` row, and the scorer skips meetings embedded under the old revision. A publish during a running embed sets `requeue` and the meeting is embedded again. A rescorer write whose `embed_key` no longer matches is dropped. Retire scrubs every table, `topic_receipt` and the sidecar. Retirement racing a running embed leaves no rows in either store. Sidecar rebuild requeues `done` meetings, and the definitions and controls still have vectors (none are lost; a missing one is re-embedded before scoring). After an operator restart with a changed `boot_id`, the feature still runs. A manual TagPicker add of a library label keeps the library id. Merge copies rejections and withdraws pending rows. `/settings/topics` routes are not answered by the LLM settings handler. ADMIN status contains no suggestion or verdict counts.
 - **Permissions.** No suggestion, evidence quote or count from a hidden meeting appears in any response body (copy the search test pattern). A proposal with one hidden member is invisible and not actionable. Retiring a hidden member and killing the recompute leaves the proposal invisible to everyone; a proposal with no members is never served. The `routine` flag does not change with meetings the caller cannot read. "Create topic" with an unedited draft-name term needs the explicit confirmation. Creating a topic with a retired topic's label offers Restore and never violates the primary key. A redacted revision serves no label or definition. Library routes answer 404 for an empty visible set and 502 when resolution fails. Library responses contain no user ids.
 - **Viewer and app.** Browser tests for the suggested chip, the popover (confirm, reject, undo, seek), `NeedsReview` with batch confirm, `TopicEditor`, `TopicInbox`, the coverage text, and the Settings row. A static-provider test proves every topic surface is absent.
@@ -751,7 +823,7 @@ The plan as written:
 ## Open questions
 
 1. **Which database.** The design puts the queue and verdicts in `annotations.sqlite3` so a confirm is one transaction. Does that match "the operator's database"? If that database is lost, the archive seeds a replacement and the library and rejections are gone. Backups must include it.
-2. **Model licence.** Resolved 2026-10-14: the linked licence page is the plain Apache License 2.0. Google's prohibited-use policy is a separate page; the docs should link it as guidance.
+2. **Model licence.** Resolved 2026-10-14: the linked licence page is the plain Apache License 2.0. Google's prohibited-use policy is a separate page. `NOTICE.txt` quotes the model card ("Deployments must adhere to the Gemma Prohibited Use Policy") and links the policy.
 3. **Languages.** The control definitions are in seven languages since Gate 2, and a margin over the other library topics was tried there and gained nothing. The chunker counts whitespace words. Production records no transcript language, so this design detects it in the CLI; S2 chose `whatlanggo` with a per-passage vote and a 0.6 floor (see `language.go`). Should meetings in unvalidated or unknown languages get suggestions with a warning (this design), or only appear in coverage? Should the build record the language too? Should a topic hold a definition per language, for rooms that meet in more than one?
 4. **Merge.** This design copies A's rejections to B on a merge. Confirm, or keep them as A's history only?
 5. **Private 1:1 calls.** The room type is not stored per meeting (`talk_backend.go:132-136`). Should proposals leave them out? That needs a stored room-type field.
