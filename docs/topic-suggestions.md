@@ -87,7 +87,10 @@ Confirm or reject one meeting at a time (**Not this meeting**), or use
 **Select all shown meetings**, uncheck any exceptions, and choose **Confirm
 selected** or **Not these meetings** (up to 100 meetings). Each meeting is
 decided exactly as it would be on its own page. A status line reports each
-decision, with **Undo** (per meeting, also for a batch). From the keyboard,
+decision, with **Undo** (per meeting, also for a batch). After Undo the list
+reads the meeting again and puts the row back only if the topic is still
+suggested; when a changed definition or transcript withdrew it, the status line
+says it is not suggested now. From the keyboard,
 the arrows move between meetings, Space selects, C confirms and R says "not
 this meeting". C and R do nothing while the key is held down.
 
@@ -523,8 +526,13 @@ after new recordings, and never compares vectors from two models.
 Deleting a meeting in Cassini, and retention, delete its vectors and every
 topic row and request answer derived from it, in both databases. A recording
 deleted in Nextcloud Files, outside Cassini, is removed the same way at the
-next hourly check. That check also runs while suggestions are switched off or
-locked, so the data of a deleted meeting does not wait for them to come back.
+next hourly check, the last recording included. Each meeting is looked up
+on its own before its data goes. When the archive lists no recording at all,
+the data goes only if the meetings folder (`CassiniRecordings/meetings`) is
+still there: if the whole folder is missing or cannot be read (a wrong owner,
+unmounted storage, a renamed folder), all topic data is kept. That check also
+runs while suggestions are switched off or locked, so the data of a deleted
+meeting does not wait for them to come back.
 
 ## Configuration
 

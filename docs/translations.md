@@ -166,9 +166,13 @@ before month, 24-hour clock.
 Every date, time and number formatter goes through `cassini-viewer/src/i18n/format.ts`:
 `dateFormat(options)`, `numberFormat(options)` and `relativeTimeFormat(options)`
 return a cached `Intl` formatter for the current locale. On top of them:
-`formatCompactCount(n)` ("7.5K"), `durationFormat({ hours, minutes, seconds }, "short" | "narrow")`
+`formatCompactCount(n)` ("7.5K"), `durationFormat({ hours, minutes, seconds }, "short" | "narrow" | "long")`
 for a length of time, and `relativeNow()` for an age under a minute. Don't
-write a unit or "just now" into a dictionary string.
+write a unit or "just now" into a dictionary string. "short" and "narrow" take
+their unit words from the formatting locale. "long" is for a length of time
+inside a sentence ("about 25 seconds of this server's CPU time"): its unit
+words and plural follow the reader's language (the typesafe-i18n locale), so
+they match the sentence, and its digits follow the formatting locale.
 
 A count in a message formats itself, using typesafe-i18n's
 [formatters](https://github.com/ivanhofer/typesafe-i18n/tree/main/packages/runtime#format-passed-in-arguments)
