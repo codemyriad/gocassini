@@ -35,6 +35,9 @@ const (
 	// new name or colour included: each one changes the topic for everyone
 	// and adds a history row holding a copy of the definition.
 	maxTopicChangesPerHour = 120
+	// topicLimitWindow is the time, in seconds, the per-person limits above
+	// count writes over.
+	topicLimitWindow = 60 * 60
 	// topicHistoryPage is how many revisions one history answer holds.
 	topicHistoryPage = 100
 	// topicBroadShare is the share of checked meetings above which a topic is
@@ -365,7 +368,7 @@ func insertLibraryReceipt(ctx context.Context, tx *sql.Tx, caller, requestID, ha
 func topicEditsThisHour(ctx context.Context, tx *sql.Tx, actor string, now int64) (int, error) {
 	var n int
 	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library_event WHERE actor=? AND at>?
- AND (redacted_at IS NOT NULL OR json_extract(change_json,'$.kind') IN ('create','definition','retire','restore'))`, actor, now-3600).Scan(&n)
+ AND (redacted_at IS NOT NULL OR json_extract(change_json,'$.kind') IN ('create','definition','retire','restore'))`, actor, now-topicLimitWindow).Scan(&n)
 	return n, err
 }
 
@@ -373,7 +376,7 @@ func topicEditsThisHour(ctx context.Context, tx *sql.Tx, actor string, now int64
 // hour.
 func topicChangesThisHour(ctx context.Context, tx *sql.Tx, actor string, now int64) (int, error) {
 	var n int
-	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library_event WHERE actor=? AND at>?`, actor, now-3600).Scan(&n)
+	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library_event WHERE actor=? AND at>?`, actor, now-topicLimitWindow).Scan(&n)
 	return n, err
 }
 
@@ -403,12 +406,15 @@ func (e *topicError) permanent() bool {
 	return false
 }
 
-func refuseTopic(status int, code string, extra ...any) *topicError {
-	body := map[string]any{"error": code}
-	for i := 0; i+1 < len(extra); i += 2 {
-		body[extra[i].(string)] = extra[i+1]
-	}
-	return &topicError{status: status, code: code, body: body}
+func refuseTopic(status int, code string) *topicError {
+	return &topicError{status: status, code: code, body: map[string]any{"error": code}}
+}
+
+// with adds a field the UI needs to act on the refusal, such as the topic
+// that holds a label.
+func (e *topicError) with(key string, value any) *topicError {
+	e.body[key] = value
+	return e
 }
 
 // topicsUnavailableMessage answers a topic route whose own store failed.
@@ -569,18 +575,13 @@ func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int6
 			return refuseTopic(http.StatusTooManyRequests, "rate-limited")
 		}
 	}
-	var active int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library WHERE status='active'`).Scan(&active); err != nil {
+	if err := refuseFullLibrary(ctx, tx); err != nil {
 		return err
 	}
-	if active >= maxActiveTopics {
-		return refuseTopic(http.StatusConflict, "library-full", "limit", maxActiveTopics)
-	}
-	var owner string
-	if err := tx.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND status='active'`, foldTagLabel(in.Label)).Scan(&owner); err == nil {
-		return refuseTopic(http.StatusConflict, "label-taken", "tagId", owner)
-	} else if !errors.Is(err, sql.ErrNoRows) {
+	if owner, taken, err := activeLabelOwner(ctx, tx, in.Label, ""); err != nil {
 		return err
+	} else if taken {
+		return refuseTopic(http.StatusConflict, "label-taken").with("tagId", owner)
 	}
 	if !in.Separate {
 		// A retired topic of this name keeps the rejections people made for
@@ -588,7 +589,7 @@ func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int6
 		// restore it or to say the new topic is a separate one.
 		var retired string
 		if err := tx.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND status='retired' ORDER BY updated_at DESC,tag_id LIMIT 1`, foldTagLabel(in.Label)).Scan(&retired); err == nil {
-			return refuseTopic(http.StatusConflict, "topic-retired", "tagId", retired)
+			return refuseTopic(http.StatusConflict, "topic-retired").with("tagId", retired)
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
@@ -649,9 +650,37 @@ func refuseTopicID(ctx context.Context, q topicQuerier, id string) error {
 // separate topic) once retired.
 func topicIDRefusal(existing topicLibraryRow) *topicError {
 	if existing.Status == topicStatusActive {
-		return refuseTopic(http.StatusConflict, "label-taken", "tagId", existing.TagID)
+		return refuseTopic(http.StatusConflict, "label-taken").with("tagId", existing.TagID)
 	}
-	return refuseTopic(http.StatusConflict, "topic-retired", "tagId", existing.TagID)
+	return refuseTopic(http.StatusConflict, "topic-retired").with("tagId", existing.TagID)
+}
+
+// activeTopicCount is how many library topics are active.
+func activeTopicCount(ctx context.Context, q topicQuerier) (int, error) {
+	var n int
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library WHERE status='active'`).Scan(&n)
+	return n, err
+}
+
+// refuseFullLibrary refuses another active topic once maxActiveTopics are.
+func refuseFullLibrary(ctx context.Context, q topicQuerier) error {
+	active, err := activeTopicCount(ctx, q)
+	if err != nil {
+		return err
+	}
+	if active >= maxActiveTopics {
+		return refuseTopic(http.StatusConflict, "library-full").with("limit", maxActiveTopics)
+	}
+	return nil
+}
+
+// activeLabelOwner is the active topic, other than except, that holds label.
+func activeLabelOwner(ctx context.Context, q topicQuerier, label, except string) (owner string, taken bool, err error) {
+	err = q.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND status='active' AND tag_id!=?`, foldTagLabel(label), except).Scan(&owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return owner, err == nil, err
 }
 
 func topicViewOf(row topicLibraryRow) topicView {
@@ -739,7 +768,7 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 			return refuseTopic(http.StatusNotFound, "not-found")
 		}
 		if row.Revision != *in.ExpectRevision {
-			return refuseTopic(http.StatusConflict, "revision-conflict", "topic", topicViewOf(row))
+			return refuseTopic(http.StatusConflict, "revision-conflict").with("topic", topicViewOf(row))
 		}
 		now := t.store.unix()
 		var kind string
@@ -762,21 +791,14 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 			return refuseTopic(http.StatusTooManyRequests, "rate-limited")
 		}
 		if after.Status == topicStatusActive {
-			var owner string
-			err := tx.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND status='active' AND tag_id!=?`, foldTagLabel(after.Label), tagID).Scan(&owner)
-			if err == nil {
-				return refuseTopic(http.StatusConflict, "label-taken", "tagId", owner)
-			}
-			if !errors.Is(err, sql.ErrNoRows) {
+			if owner, taken, err := activeLabelOwner(ctx, tx, after.Label, tagID); err != nil {
 				return err
+			} else if taken {
+				return refuseTopic(http.StatusConflict, "label-taken").with("tagId", owner)
 			}
 			if row.Status == topicStatusRetired {
-				var active int
-				if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library WHERE status='active'`).Scan(&active); err != nil {
+				if err := refuseFullLibrary(ctx, tx); err != nil {
 					return err
-				}
-				if active >= maxActiveTopics {
-					return refuseTopic(http.StatusConflict, "library-full", "limit", maxActiveTopics)
 				}
 			}
 		}
@@ -1300,13 +1322,10 @@ func (t *topicsService) libraryFollowTagEdit(ctx context.Context, tagID, caller 
 			return nil
 		}
 		if row.Status == topicStatusActive && after.Label != row.Label {
-			var owner string
-			err := tx.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND status='active' AND tag_id!=?`, foldTagLabel(after.Label), tagID).Scan(&owner)
-			if err == nil {
-				return refuseTopic(http.StatusConflict, "label-exists", "tagId", owner)
-			}
-			if !errors.Is(err, sql.ErrNoRows) {
+			if owner, taken, err := activeLabelOwner(ctx, tx, after.Label, tagID); err != nil {
 				return err
+			} else if taken {
+				return refuseTopic(http.StatusConflict, "label-exists").with("tagId", owner)
 			}
 		}
 		now := t.store.unix()
@@ -1403,13 +1422,9 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 			return err
 		}
 		if !targetExists {
-			var active int
-			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library WHERE status='active'`).Scan(&active); err != nil {
+			// The library is full: into stays undescribed.
+			if active, err := activeTopicCount(ctx, tx); err != nil || active >= maxActiveTopics {
 				return err
-			}
-			if active >= maxActiveTopics {
-				// The library is full: into stays undescribed.
-				return nil
 			}
 			// A new topic rescores the archive, so it counts in the caller's
 			// hour as a create does. Past the limit into stays undescribed.

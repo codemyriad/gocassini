@@ -471,7 +471,7 @@ func (t *topicsService) decideProposalTx(ctx context.Context, tx *sql.Tx, caller
 		// pass may have renamed it since.
 		draft := append([]string{still[0].DraftName}, still[0].Hints...)
 		if terms := sharedTopicTerms(*in.Label+" "+*in.Definition, draft); len(terms) > 1 && !in.ConfirmTerms {
-			return nil, refuseTopic(http.StatusConflict, "terms-from-meetings", "terms", terms)
+			return nil, refuseTopic(http.StatusConflict, "terms-from-meetings").with("terms", terms)
 		}
 		// An adopted tag may have become a topic since it was resolved.
 		if err := refuseTopicID(ctx, tx, topicID); err != nil {

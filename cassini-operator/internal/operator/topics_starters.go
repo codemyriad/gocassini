@@ -73,8 +73,8 @@ func (s *topicsStore) startersDue() bool {
 
 // addStarters installs the starters a library version introduced.
 func addStarters(ctx context.Context, tx *sql.Tx, version int, now int64) error {
-	var active int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library WHERE status='active'`).Scan(&active); err != nil {
+	active, err := activeTopicCount(ctx, tx)
+	if err != nil {
 		return err
 	}
 	for _, starter := range startertopics.Catalog {

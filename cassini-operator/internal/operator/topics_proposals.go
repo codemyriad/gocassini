@@ -35,7 +35,10 @@ const (
 	proposalEdgeShare      = 0.05
 	proposalNearestCosine  = 0.78
 	proposalMatchOverlap   = 0.5
-	proposalMatchCentroid  = 0.90
+	// proposalSamePassage is how much of the shorter of two time ranges of
+	// a meeting must overlap the other for them to count as one passage.
+	proposalSamePassage   = 0.5
+	proposalMatchCentroid = 0.90
 )
 
 // Proposal states.
@@ -442,7 +445,7 @@ func proposalOverlap(a, b []proposalCandidate, byTime bool) float64 {
 				}
 				shorter := min(m.EndMS-m.StartMS, s.EndMS-s.StartMS)
 				overlap := min(m.EndMS, s.EndMS) - max(m.StartMS, s.StartMS)
-				if shorter > 0 && float64(overlap) >= 0.5*float64(shorter) {
+				if shorter > 0 && float64(overlap) >= proposalSamePassage*float64(shorter) {
 					common++
 					break
 				}
@@ -1250,7 +1253,7 @@ func (t *topicsService) recomputeProposal(ctx context.Context, p storedProposal,
 		for _, passage := range set.Passages {
 			shorter := min(m.EndMS-m.StartMS, passage.EndMS-passage.StartMS)
 			overlap := min(m.EndMS, passage.EndMS) - max(m.StartMS, passage.StartMS)
-			if passage.StartMS != m.StartMS && (shorter <= 0 || float64(overlap) < 0.5*float64(shorter)) {
+			if passage.StartMS != m.StartMS && (shorter <= 0 || float64(overlap) < proposalSamePassage*float64(shorter)) {
 				continue
 			}
 			key := fmt.Sprintf("%s\x00%d", m.Opus, passage.StartMS)
