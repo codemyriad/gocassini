@@ -825,7 +825,7 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 		}
 		if after.Status == topicStatusRetired && row.Status == topicStatusActive {
 			// Retired: its pending suggestions go; verdicts and marks stay.
-			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE tag_id=? AND state='pending'`, now, tagID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE tag_id=? AND state=?`, topicSuggestionWithdrawn, now, tagID, topicSuggestionPending); err != nil {
 				return err
 			}
 		}
@@ -1414,7 +1414,7 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 		if err := appendTopicEvent(ctx, tx, from, source.Revision+1, caller, now, topicChange{Kind: "merge", Label: source.Label, Definition: source.Definition, Color: source.Color, Icon: source.Icon, Status: topicStatusRetired}); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE tag_id=? AND state='pending'`, now, from); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE tag_id=? AND state=?`, topicSuggestionWithdrawn, now, from, topicSuggestionPending); err != nil {
 			return err
 		}
 		if err := markProposalRoomsDirtyTx(ctx, tx, now); err != nil {
@@ -1464,14 +1464,14 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 			return nil
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- SELECT opus_name,?1,verdict,'merge',?2,?3,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin FROM topic_verdict
- WHERE tag_id=?4 AND verdict='rejected' AND opus_name IN (SELECT value FROM json_each(?5)) ON CONFLICT(opus_name,tag_id) DO NOTHING`,
-			into, caller, now, from, namesJSON(visible)); err != nil {
+ SELECT opus_name,?1,verdict,?6,?2,?3,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin FROM topic_verdict
+ WHERE tag_id=?4 AND verdict=?7 AND opus_name IN (SELECT value FROM json_each(?5)) ON CONFLICT(opus_name,tag_id) DO NOTHING`,
+			into, caller, now, from, namesJSON(visible), topicVerdictSourceMerge, topicVerdictRejected); err != nil {
 			return err
 		}
 		// A copied rejection decides into's suggestion on that meeting.
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='decided',updated_at=? WHERE tag_id=? AND state='pending'
- AND EXISTS(SELECT 1 FROM topic_verdict v WHERE v.opus_name=topic_suggestion.opus_name AND v.tag_id=topic_suggestion.tag_id)`, now, into); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE tag_id=? AND state=?
+ AND EXISTS(SELECT 1 FROM topic_verdict v WHERE v.opus_name=topic_suggestion.opus_name AND v.tag_id=topic_suggestion.tag_id)`, topicSuggestionDecided, now, into, topicSuggestionPending); err != nil {
 			return err
 		}
 		rescore = true

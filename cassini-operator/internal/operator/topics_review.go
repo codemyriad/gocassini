@@ -145,8 +145,8 @@ func (t *topicsService) meetingView(ctx context.Context, opusName string) (topic
 	}
 	rows, err := t.store.db.QueryContext(ctx, `SELECT s.tag_id,l.label,l.definition,l.color,l.icon,s.rule,s.support_words FROM topic_suggestion s
  JOIN topic_library l ON l.tag_id=s.tag_id AND l.status='active'
- WHERE s.opus_name=? AND s.state='pending' AND NOT EXISTS(SELECT 1 FROM topic_verdict v WHERE v.opus_name=s.opus_name AND v.tag_id=s.tag_id)
- ORDER BY s.support_words DESC, l.label_folded`, opusName)
+ WHERE s.opus_name=? AND s.state=? AND NOT EXISTS(SELECT 1 FROM topic_verdict v WHERE v.opus_name=s.opus_name AND v.tag_id=s.tag_id)
+ ORDER BY s.support_words DESC, l.label_folded`, opusName, topicSuggestionPending)
 	if err != nil {
 		return view, err
 	}
@@ -340,7 +340,7 @@ func (s *annotationService) confirmSuggestion(ctx context.Context, target topicD
 	}
 	var state string
 	err = t.store.db.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, target.opusName, target.tagID).Scan(&state)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && state != "pending") {
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && state != topicSuggestionPending) {
 		// The same confirm may have just committed.
 		if body, ok, err := replay(); err != nil || ok {
 			return body, err
@@ -460,7 +460,7 @@ func confirmTagStyles(mark topicMark, topic topicLibraryRow) []annotateTagStyle 
 func (t *topicsService) recordConfirmTx(ctx context.Context, tx *sql.Tx, target topicDecisionTarget, topic topicLibraryRow, mark topicMark, operationID string, passages []topicPassageRange, written annotateResult) (topicDecidedView, error) {
 	opusName, tagID := target.opusName, target.tagID
 	var state string
-	if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != "pending" {
+	if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != topicSuggestionPending {
 		return topicDecidedView{}, refuseTopic(http.StatusConflict, "not-pending")
 	}
 	if len(passages) > 0 {
@@ -493,9 +493,9 @@ func (t *topicsService) recordConfirmTx(ctx context.Context, tx *sql.Tx, target 
 	}
 	local := sql.NullString{String: mark.id, Valid: mark.id != tagID}
 	res, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,operation_id,local_tag_id,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- VALUES(?,?,'confirmed','review',?,?,?,?,(SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?),?,?,?,?,?,?)
+ VALUES(?,?,?,?,?,?,?,?,(SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?),?,?,?,?,?,?)
  ON CONFLICT(opus_name,tag_id) DO NOTHING`,
-		opusName, tagID, target.caller, now, operationID, local, opusName, defSHA, scorer, rule, words, peak, margin)
+		opusName, tagID, topicVerdictConfirmed, topicVerdictSourceReview, target.caller, now, operationID, local, opusName, defSHA, scorer, rule, words, peak, margin)
 	if err != nil {
 		return topicDecidedView{}, err
 	}
@@ -509,10 +509,10 @@ func (t *topicsService) recordConfirmTx(ctx context.Context, tx *sql.Tx, target 
 			return topicDecidedView{}, err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='decided',updated_at=? WHERE opus_name=? AND tag_id=?`, now, opusName, tagID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=?`, topicSuggestionDecided, now, opusName, tagID); err != nil {
 		return topicDecidedView{}, err
 	}
-	return topicDecidedView{TagID: tagID, Label: topic.Label, Verdict: "confirmed", Source: "review", By: target.caller, At: time.Unix(now, 0).UTC().Format(time.RFC3339)}, nil
+	return topicDecidedView{TagID: tagID, Label: topic.Label, Verdict: topicVerdictConfirmed, Source: topicVerdictSourceReview, By: target.caller, At: time.Unix(now, 0).UTC().Format(time.RFC3339)}, nil
 }
 
 // duplicateTagLabel says whether a document has two tags with label.
@@ -609,10 +609,10 @@ func (s *annotationService) undoSuggestion(ctx context.Context, target topicDeci
 	if err != nil {
 		return nil, err
 	}
-	if verdict == "rejected" {
+	if verdict == topicVerdictRejected {
 		return s.recordVerdictChange(ctx, target, topicDecisionRequest{RequestID: clientRequest, Decision: topicDecisionReopen})
 	}
-	if source != "review" || !operation.Valid {
+	if source != topicVerdictSourceReview || !operation.Valid {
 		return nil, refuseTopic(http.StatusConflict, "not-undoable")
 	}
 	op, _ := json.Marshal(map[string]string{"op": "undo-operation", "operationId": operation.String})
@@ -666,7 +666,7 @@ func reviveSuggestion(ctx context.Context, tx *sql.Tx, opusName, tagID string, d
 	res, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET updated_at=?3,state=CASE WHEN
  definition_sha IS (SELECT definition_sha FROM topic_library WHERE tag_id=?2 AND status='active')
  AND ?4 IS (SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?1)
- THEN 'pending' ELSE 'withdrawn' END WHERE opus_name=?1 AND tag_id=?2 AND state='decided'`, opusName, tagID, now, decidedOn)
+ THEN ?5 ELSE ?6 END WHERE opus_name=?1 AND tag_id=?2 AND state=?7`, opusName, tagID, now, decidedOn, topicSuggestionPending, topicSuggestionWithdrawn, topicSuggestionDecided)
 	if err != nil {
 		return false, err
 	}
@@ -736,23 +736,23 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, target topi
 				return refuseTopic(http.StatusConflict, "already-decided")
 			}
 			var state string
-			if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != "pending" {
+			if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != topicSuggestionPending {
 				return refuseTopic(http.StatusConflict, "not-pending")
 			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- SELECT s.opus_name,s.tag_id,'rejected','review',?,?,m.payload_sha256,s.definition_sha,s.scorer_key,s.rule,s.support_words,s.peak,s.min_margin
- FROM topic_suggestion s LEFT JOIN topic_meeting m ON m.opus_name=s.opus_name WHERE s.opus_name=? AND s.tag_id=?`, caller, now, opusName, tagID); err != nil {
+ SELECT s.opus_name,s.tag_id,?,?,?,?,m.payload_sha256,s.definition_sha,s.scorer_key,s.rule,s.support_words,s.peak,s.min_margin
+ FROM topic_suggestion s LEFT JOIN topic_meeting m ON m.opus_name=s.opus_name WHERE s.opus_name=? AND s.tag_id=?`, topicVerdictRejected, topicVerdictSourceReview, caller, now, opusName, tagID); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='decided',updated_at=? WHERE opus_name=? AND tag_id=?`, now, opusName, tagID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=?`, topicSuggestionDecided, now, opusName, tagID); err != nil {
 				return err
 			}
-			body = map[string]any{"verdict": topicDecidedView{TagID: tagID, Verdict: "rejected", Source: "review", By: caller, At: time.Unix(now, 0).UTC().Format(time.RFC3339)}}
+			body = map[string]any{"verdict": topicDecidedView{TagID: tagID, Verdict: topicVerdictRejected, Source: topicVerdictSourceReview, By: caller, At: time.Unix(now, 0).UTC().Format(time.RFC3339)}}
 		case topicDecisionReopen:
 			if !verdict.Valid {
 				return refuseTopic(http.StatusConflict, "not-decided")
 			}
-			if verdict.String == "confirmed" {
+			if verdict.String == topicVerdictConfirmed {
 				// A confirm is reopened only once its tag is off the file:
 				// while the meeting carries it, it would be confirmed again.
 				carried, err := carriedTopicTags(ctx, tx, opusName)
@@ -1380,9 +1380,9 @@ func batchOutcome(meetingID, decision string, err error) topicBatchResult {
 	var failure *annotateFailure
 	switch {
 	case err == nil && decision == topicDecisionConfirm:
-		result.Status = "confirmed"
+		result.Status = topicVerdictConfirmed
 	case err == nil:
-		result.Status = "rejected"
+		result.Status = topicVerdictRejected
 	case errors.As(err, &refusal):
 		result.Status, result.Error, result.transient = "error", refusal.code, !refusal.permanent()
 	case errors.As(err, &failure) && failure.status == http.StatusNotFound:

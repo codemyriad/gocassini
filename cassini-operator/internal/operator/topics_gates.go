@@ -413,7 +413,7 @@ func (t *topicsService) gateVerdicts(ctx context.Context, v topicVersions) (map[
  COALESCE(m.state=? AND m.model_revision=? AND m.recipe_version=?,0)
  FROM topic_verdict v JOIN topic_library l ON l.tag_id=v.tag_id AND l.definition_sha=v.definition_sha AND l.status='active'
  LEFT JOIN topic_meeting m ON m.opus_name=v.opus_name
- WHERE v.source='review' ORDER BY v.tag_id,v.opus_name`, topicStateDone, v.ModelRevision, v.RecipeVersion)
+ WHERE v.source=? ORDER BY v.tag_id,v.opus_name`, topicStateDone, v.ModelRevision, v.RecipeVersion, topicVerdictSourceReview)
 	if err != nil {
 		return nil, err
 	}
@@ -426,7 +426,7 @@ func (t *topicsService) gateVerdicts(ctx context.Context, v topicVersions) (map[
 		if err := rows.Scan(&key.TagID, &key.DefinitionSHA, &verdict.Meeting, &kind, &verdict.Embedded); err != nil {
 			return nil, err
 		}
-		verdict.Positive = kind == "confirmed"
+		verdict.Positive = kind == topicVerdictConfirmed
 		out[key] = append(out[key], verdict)
 	}
 	return out, rows.Err()

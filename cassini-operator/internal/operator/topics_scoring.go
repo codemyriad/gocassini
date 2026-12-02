@@ -269,11 +269,11 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 			return err
 		}
 		if carried.has(ctx, tx, t) {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,'confirmed','direct',?,?,?,?)`,
-				name, t.TagID, now, payload, t.DefinitionSHA, t.scorerKey()); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,?,?,?,?,?,?)`,
+				name, t.TagID, topicVerdictConfirmed, topicVerdictSourceDirect, now, payload, t.DefinitionSHA, t.scorerKey()); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE opus_name=? AND tag_id=? AND state='pending'`, now, name, t.TagID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=? AND state=?`, topicSuggestionWithdrawn, now, name, t.TagID, topicSuggestionPending); err != nil {
 				return err
 			}
 			continue
@@ -284,13 +284,13 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if state == "decided" {
+		if state == topicSuggestionDecided {
 			continue
 		}
 		d := sc.Decision
 		if !d.qualifies() {
-			if exists && state == "pending" {
-				if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE opus_name=? AND tag_id=?`, now, name, t.TagID); err != nil {
+			if exists && state == topicSuggestionPending {
+				if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=?`, topicSuggestionWithdrawn, now, name, t.TagID); err != nil {
 					return err
 				}
 			}
@@ -304,9 +304,9 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 			rule = topicReasonStarter
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,peak,min_margin,definition_sha,scorer_key,created_at,updated_at)
- VALUES(?,?,'pending',?,?,?,?,?,?,?,?) ON CONFLICT(opus_name,tag_id) DO UPDATE SET state='pending',rule=excluded.rule,support_words=excluded.support_words,
+ VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(opus_name,tag_id) DO UPDATE SET state=excluded.state,rule=excluded.rule,support_words=excluded.support_words,
  peak=excluded.peak,min_margin=excluded.min_margin,definition_sha=excluded.definition_sha,scorer_key=excluded.scorer_key,updated_at=excluded.updated_at`,
-			name, t.TagID, rule, words, peak, minMargin, t.DefinitionSHA, t.scorerKey(), now, now); err != nil {
+			name, t.TagID, topicSuggestionPending, rule, words, peak, minMargin, t.DefinitionSHA, t.scorerKey(), now, now); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM topic_evidence WHERE opus_name=? AND tag_id=?`, name, t.TagID); err != nil {
@@ -379,7 +379,7 @@ func settleCarriedSuggestions(ctx context.Context, tx *sql.Tx, name string, now 
 		err := scan(&p.tagID, &p.label, &p.definition, &p.scorer)
 		return p, err
 	}, `SELECT s.tag_id,l.label_folded,s.definition_sha,s.scorer_key FROM topic_suggestion s
- JOIN topic_library l ON l.tag_id=s.tag_id WHERE s.opus_name=? AND s.state='pending'`, name)
+ JOIN topic_library l ON l.tag_id=s.tag_id WHERE s.opus_name=? AND s.state=?`, name, topicSuggestionPending)
 	if err != nil || len(open) == 0 {
 		return err
 	}
@@ -395,11 +395,11 @@ func settleCarriedSuggestions(ctx context.Context, tx *sql.Tx, name string, now 
 		if !carried.has(ctx, tx, topicForScoring{TagID: p.tagID, LabelFolded: p.label}) {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_verdict(opus_name,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,'confirmed','direct',?,?,?,?)`,
-			name, p.tagID, now, payload, p.definition, p.scorer); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_verdict(opus_name,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,?,?,?,?,?,?)`,
+			name, p.tagID, topicVerdictConfirmed, topicVerdictSourceDirect, now, payload, p.definition, p.scorer); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE opus_name=? AND tag_id=? AND state='pending'`, now, name, p.tagID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=? AND state=?`, topicSuggestionWithdrawn, now, name, p.tagID, topicSuggestionPending); err != nil {
 			return err
 		}
 	}

@@ -460,7 +460,7 @@ func (s *topicsStore) markUnavailable(ctx context.Context, row topicMeetingRow, 
 		if err != nil || !ok || requeued {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE opus_name=? AND state='pending'`, s.unix(), row.OpusName); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND state=?`, topicSuggestionWithdrawn, s.unix(), row.OpusName, topicSuggestionPending); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,reason=?,last_error='',attempts=0,finished_at=?,embed_key=NULL,payload_sha256=NULL,passages=NULL,tokens=NULL WHERE opus_name=?`,
