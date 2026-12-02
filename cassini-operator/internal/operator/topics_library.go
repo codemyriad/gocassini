@@ -1207,6 +1207,24 @@ func (s *annotationService) libraryTagAppearance(ctx context.Context, batch *ann
 		if row.Icon != nil {
 			tag.Icon = row.Icon
 		}
+		// A tag new to the caller takes the look the person picked for it,
+		// where the library has none: an initial tag is never restyled by
+		// the batch's styles.
+		if !known {
+			for _, style := range batch.TagStyles {
+				if foldTagLabel(style.Label) != foldTagLabel(row.Label) {
+					continue
+				}
+				if tag.Color == nil && style.Color != "" {
+					color := style.Color
+					tag.Color = &color
+				}
+				if tag.Icon == nil {
+					tag.Icon = style.Icon
+				}
+				break
+			}
+		}
 		if tag.Icon == nil && !known {
 			empty := ""
 			tag.Icon = &empty

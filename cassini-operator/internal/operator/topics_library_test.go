@@ -790,3 +790,17 @@ func TestDescribingATagKeepsItsName(t *testing.T) {
 		t.Fatalf("describing tag_budget: %+v", topic)
 	}
 }
+
+// A person who tags a meeting with a colourless topic for the first time and
+// picks a colour for it keeps that colour.
+func TestLibraryAppearanceKeepsTheColourPickedForANewTag(t *testing.T) {
+	s, h, _ := topicLibraryService(t, "MEETING1.opus")
+	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Roadmap", "Plans.")))
+	batch := ann.Batch{TagStyles: []ann.TagStyle{{Label: "roadmap", Color: "red"}}}
+	if err := s.libraryTagAppearance(context.Background(), &batch); err != nil {
+		t.Fatal(err)
+	}
+	if got := batch.InitialTags[topic.TagID]; got.Color == nil || *got.Color != "red" || got.Label != "Roadmap" {
+		t.Fatalf("appearance %+v", got)
+	}
+}
