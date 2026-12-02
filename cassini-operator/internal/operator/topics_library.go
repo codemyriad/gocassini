@@ -633,6 +633,9 @@ func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int6
 	if err := appendTopicEvent(ctx, tx, in.TagID, 1, caller, now, topicChange{Kind: "create", Label: in.Label, Definition: in.Definition, Color: in.Color, Icon: in.Icon, Status: topicStatusActive}); err != nil {
 		return err
 	}
+	if err := markProposalRoomsDirtyTx(ctx, tx, now); err != nil {
+		return err
+	}
 	return addRescoreTx(ctx, tx, in.TagID)
 }
 
@@ -814,6 +817,11 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 		}
 		if rescore {
 			if err := addRescoreTx(ctx, tx, tagID); err != nil {
+				return err
+			}
+		}
+		if rescore || after.Status != row.Status {
+			if err := markProposalRoomsDirtyTx(ctx, tx, now); err != nil {
 				return err
 			}
 		}
@@ -1343,6 +1351,9 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state='withdrawn',updated_at=? WHERE tag_id=? AND state='pending'`, now, from); err != nil {
+			return err
+		}
+		if err := markProposalRoomsDirtyTx(ctx, tx, now); err != nil {
 			return err
 		}
 		target, targetExists, err := topicByID(ctx, tx, into)

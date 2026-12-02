@@ -630,6 +630,18 @@ func (t *topicsService) markRoomDirty(ctx context.Context, opusName string) {
 	_, _ = t.store.db.ExecContext(ctx, `INSERT INTO topic_room_dirty(room_id,dirty_at) VALUES(?,?) ON CONFLICT(room_id) DO UPDATE SET dirty_at=excluded.dirty_at`, info[opusName].RoomID, t.store.unix())
 }
 
+// markProposalRoomsDirtyTx marks every room that holds a proposal dirty,
+// inside tx. A topic created, given a new definition, restored or retired
+// changes which passages the library covers, so an open proposal a topic now
+// covers leaves the inbox at the room's next pass rather than the nightly one.
+// The worker embeds the definition before it reclusters, so that pass sees
+// the topic.
+func markProposalRoomsDirtyTx(ctx context.Context, tx *sql.Tx, now int64) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO topic_room_dirty(room_id,dirty_at) SELECT DISTINCT room_id,? FROM topic_proposal WHERE room_id<>''
+ ON CONFLICT(room_id) DO UPDATE SET dirty_at=excluded.dirty_at`, now)
+	return err
+}
+
 // retryRoomLater leaves a room whose pass failed dirty, and stamps it as
 // tried now: roomsDue offers it again six hours from now.
 func (t *topicsService) retryRoomLater(ctx context.Context, room string) error {

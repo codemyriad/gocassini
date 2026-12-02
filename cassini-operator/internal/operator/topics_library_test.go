@@ -832,3 +832,55 @@ func TestLibraryAppearanceKeepsTheColourPickedForANewTag(t *testing.T) {
 		t.Fatalf("appearance %+v", got)
 	}
 }
+
+// A library change moves which passages the topics cover, so every room that
+// holds a proposal is reclustered at its next pass, not only at the nightly
+// one. A change of name alone covers nothing new.
+func TestLibraryChangesMarkTheProposalRoomsDirty(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	db := topics.store.db
+	for _, room := range []string{"r1", "r2"} {
+		if _, err := db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
+ VALUES(?,?,'open',x'00','m','r1','natural-1','plans / quarter','["plans"]','{}',3,3,3,1,1)`, "tp_"+room, room); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dirty := func() []string {
+		t.Helper()
+		rows, err := db.Query(`SELECT room_id FROM topic_room_dirty ORDER BY room_id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var out []string
+		for rows.Next() {
+			var room string
+			if err := rows.Scan(&room); err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, room)
+		}
+		return out
+	}
+	want := func(step string) {
+		t.Helper()
+		if got := dirty(); len(got) != 2 || got[0] != "r1" || got[1] != "r2" {
+			t.Fatalf("after %s, dirty rooms %v", step, got)
+		}
+		if _, err := db.Exec(`DELETE FROM topic_room_dirty`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("c1", "Roadmap", "What we plan to build.")))
+	want("a create")
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"e1","expectRevision":1,"label":"Plans"}`))
+	if got := dirty(); len(got) != 0 {
+		t.Fatalf("a rename marked rooms %v", got)
+	}
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"e2","expectRevision":2,"definition":"What we build next quarter."}`))
+	want("a new definition")
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"e3","expectRevision":3,"status":"retired"}`))
+	want("a retirement")
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"e4","expectRevision":4,"status":"active"}`))
+	want("a restore")
+}
