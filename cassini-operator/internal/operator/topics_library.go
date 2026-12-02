@@ -251,38 +251,31 @@ func (t *topicsService) libraryViews(ctx context.Context, visible []string) ([]t
 	if err != nil {
 		return nil, err
 	}
-	names := uniqueNames(visible)
-	set, _ := json.Marshal(names)
-	var checked int
-	if err := t.store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_meeting WHERE state=? AND opus_name IN (SELECT value FROM json_each(?))`, topicStateDone, string(set)).Scan(&checked); err != nil {
+	counts, checked, err := t.store.libraryUsage(ctx, visible, "")
+	if err != nil {
 		return nil, err
 	}
-	versions, _ := t.currentVersions(ctx)
+	// Without the versions no definition is ready: every topic shows as
+	// preparing, as it is while the model is missing.
+	versions, err := t.currentVersions(ctx)
+	if err != nil && ctx.Err() == nil {
+		t.logf("topics: library: %v", err)
+	}
+	ready, err := t.store.readyDefinitions(ctx, versions)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]topicView, 0, len(rows))
 	for _, row := range rows {
 		v := topicViewOf(row)
-		carriers, err := t.store.tagCarriers(ctx, row.TagID, names)
-		if err != nil {
-			return nil, err
-		}
-		v.Usage.Meetings = len(carriers)
-		var confirmed int
-		if err := t.store.db.QueryRowContext(ctx, `SELECT
- (SELECT COUNT(*) FROM topic_suggestion WHERE tag_id=?1 AND state='pending' AND opus_name IN (SELECT value FROM json_each(?2))),
- (SELECT COUNT(*) FROM topic_verdict WHERE tag_id=?1 AND verdict='confirmed' AND opus_name IN (SELECT value FROM json_each(?2)))`,
-			row.TagID, string(set)).Scan(&v.Usage.Pending, &confirmed); err != nil {
-			return nil, err
-		}
+		c := counts[row.TagID]
+		v.Usage = c.usage
 		if row.Status == topicStatusActive {
-			_, ready, err := t.store.textVector(ctx, topicTextDefinition, row.DefinitionSHA, versions)
-			if err != nil {
-				return nil, err
-			}
-			v.DefinitionTooLong = !ready && t.definitionTooLong(row.DefinitionSHA)
-			v.Preparing = !ready
+			v.Preparing = !ready[row.DefinitionSHA]
+			v.DefinitionTooLong = v.Preparing && t.definitionTooLong(row.DefinitionSHA)
 			// "Very common" asks whether a definition is too general. A starter
 			// such as Wrapping up belongs on most meetings.
-			v.Broad = v.Starter == nil && checked > 0 && float64(v.Usage.Pending+confirmed) > topicBroadShare*float64(checked)
+			v.Broad = v.Starter == nil && checked > 0 && float64(c.usage.Pending+c.confirmed) > topicBroadShare*float64(checked)
 		}
 		out = append(out, v)
 	}
@@ -549,7 +542,7 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	t.wakeUp()
-	writeJSON(w, http.StatusOK, map[string]any{"topic": view})
+	writeJSON(w, http.StatusOK, map[string]any{"topic": t.withUsage(ctx, view, scope.visible)})
 }
 
 // libraryInsert is a new library topic.
@@ -824,7 +817,7 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 		job, rewritten = s.restyleLibraryTag(ctx, scope, before, after)
 	}
 	t.wakeUp()
-	body := map[string]any{"topic": topicViewOf(after), "job": anonymousTagJob(job)}
+	body := map[string]any{"topic": t.withUsage(ctx, topicViewOf(after), scope.visible), "job": anonymousTagJob(job)}
 	if !rewritten {
 		// The topic is saved, but the caller's recordings still show the old
 		// name or look: the job that rewrites them did not start. Changing

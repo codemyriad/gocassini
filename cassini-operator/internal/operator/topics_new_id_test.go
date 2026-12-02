@@ -2,10 +2,37 @@ package operator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 )
+
+// A create and an edit answer the topic with the use the library shows for
+// it, not with empty counts.
+func TestALibraryWriteAnswersTheTopicsUsage(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Hiring", "Recruiting new people.")))
+	if hiring.TagID != "tag_hiring" || hiring.Usage.Meetings != 1 {
+		t.Fatalf("create of a tag on one visible meeting: %+v", hiring)
+	}
+	seedSuggestion(t, topics, "tag_hiring", "Hiring", "MEETING1.opus")
+	edited := decodeTopic(t, topicCall(h, http.MethodPost, "/library/tag_hiring", "alice", `{"requestId":"r2","expectRevision":1,"definition":"Recruiting and onboarding."}`))
+	if edited.Usage != (topicUsage{Meetings: 1, Pending: 1}) {
+		t.Fatalf("edit: %+v", edited.Usage)
+	}
+	rec := topicCall(h, http.MethodGet, "", "alice", "")
+	var out struct {
+		Library []topicView `json:"library"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Library) != 1 || out.Library[0].Usage != edited.Usage {
+		t.Fatalf("the library shows %+v", out.Library)
+	}
+}
 
 // A create and a proposal approval take a new topic's id by one rule.
 func TestANewTopicAdoptsAVisibleTagUnlessItIsATopic(t *testing.T) {
