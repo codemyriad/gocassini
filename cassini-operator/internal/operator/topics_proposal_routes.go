@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sort"
 	"strings"
@@ -256,7 +257,7 @@ func (t *topicsService) routineFor(ctx context.Context, p storedProposal, roomID
 		}
 		done = append(done, name)
 	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return false, err
 	}
 	dates, err := t.rt.meetingMetadata.meetingInfo(ctx, done)

@@ -376,7 +376,7 @@ func loadProposals(ctx context.Context, q topicQuerier, where string, args ...an
 		_ = json.Unmarshal([]byte(flags), &p.Flags)
 		out = append(out, p)
 	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, err
 	}
 	for i := range out {
@@ -392,7 +392,7 @@ func loadProposals(ctx context.Context, q topicQuerier, where string, args ...an
 			}
 			out[i].Members = append(out[i].Members, m)
 		}
-		if err := members.Close(); err != nil {
+		if err := errors.Join(members.Err(), members.Close()); err != nil {
 			return nil, err
 		}
 	}
@@ -754,7 +754,7 @@ func (t *topicsService) roomMeetings(ctx context.Context, v topicVersions) (map[
 		}
 		names = append(names, name)
 	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, err
 	}
 	info, err := t.rt.meetingMetadata.meetingInfo(ctx, names)

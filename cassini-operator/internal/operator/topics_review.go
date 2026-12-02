@@ -159,7 +159,7 @@ func (t *topicsService) meetingView(ctx context.Context, opusName string) (topic
 		v.Evidence = []topicEvidenceView{}
 		view.Suggestions = append(view.Suggestions, v)
 	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return view, err
 	}
 	for i := range view.Suggestions {
@@ -175,7 +175,7 @@ func (t *topicsService) meetingView(ctx context.Context, opusName string) (topic
 			}
 			view.Suggestions[i].Evidence = append(view.Suggestions[i].Evidence, e)
 		}
-		if err := ev.Close(); err != nil {
+		if err := errors.Join(ev.Err(), ev.Close()); err != nil {
 			return view, err
 		}
 	}
@@ -897,7 +897,7 @@ func (t *topicsService) coverage(ctx context.Context, names []string) (topicCove
 			c.Blocked++
 		}
 	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return c, err
 	}
 	c.NotChecked = c.Visible - known
@@ -1087,7 +1087,7 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 		byTopic[tagID] += n
 		out.Total += n
 	}
-	if err := counts.Close(); err != nil {
+	if err := errors.Join(counts.Err(), counts.Close()); err != nil {
 		return out, err
 	}
 	var c topicQueueCursor
@@ -1120,7 +1120,7 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 		r.group.Total = byTopic[r.group.TagID]
 		page = append(page, r)
 	}
-	if err := rows.Close(); err != nil {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return out, err
 	}
 	if len(page) > limit {
