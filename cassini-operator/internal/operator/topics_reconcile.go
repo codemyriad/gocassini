@@ -516,9 +516,10 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 // storedMeetingNames are the meetings either topic store holds anything for,
 // in name order. A receipt counts until it has been scrubbed: a batch
 // receipt's target row goes when its meeting is forgotten, and a single
-// receipt goes with it. A single receipt that holds only retiredReceipt, as
-// one scrubbed in place does until it expires, names a meeting that is gone
-// and does not count.
+// receipt goes with it. Nothing writes retiredReceipt into topic_receipt;
+// the filter only skips a single receipt that an older operator scrubbed in
+// place instead of deleting. Such a row names a meeting that is gone, and it
+// goes once it is seven days old (topicReceiptKeepSeconds).
 func (t *topicsService) storedMeetingNames(ctx context.Context) ([]string, error) {
 	seen := map[string]bool{}
 	for _, source := range []struct {

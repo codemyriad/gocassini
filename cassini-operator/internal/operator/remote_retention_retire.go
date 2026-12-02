@@ -8,9 +8,10 @@ import (
 	"fmt"
 )
 
-// retiredReceipt is what a single-meeting receipt holds once its meeting is
-// retired: only the reason it went away, {"expired":true} or
-// {"deleted":true}. The topics vanished pass matches it byte for byte.
+// retiredReceipt is what a single-meeting annotation receipt holds once its
+// meeting is retired: only the reason it went away, {"expired":true} or
+// {"deleted":true}. The topics vanished pass (storedMeetingNames) also skips
+// a topic receipt that holds exactly these bytes.
 func retiredReceipt(reason string) []byte {
 	raw, _ := json.Marshal(map[string]bool{reason: true})
 	return raw
