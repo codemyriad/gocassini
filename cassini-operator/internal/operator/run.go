@@ -211,9 +211,12 @@ type Runtime struct {
 	// buildExecutionMu; an upload's build waits while any are (#505).
 	recordingBuildsWaiting atomic.Int32
 	priorityMu             sync.Mutex
-	// priorityCancels holds the cancel of every running build and topic
-	// embed, so a recording that starts can stop them all.
-	priorityCancels               map[uint64]context.CancelCauseFunc
+	// priorityCancels holds the cancel of every running build, so a recording
+	// that starts can stop them all where the processing policy says so.
+	priorityCancels map[uint64]context.CancelCauseFunc
+	// topicCancels holds the cancel of all running topic work, which a
+	// recording that starts stops under every policy.
+	topicCancels                  map[uint64]context.CancelCauseFunc
 	priorityNext                  uint64
 	lastRecordFinished            time.Time
 	autoSampleAt                  time.Time

@@ -295,9 +295,47 @@ func TestTopicsModelChangeRequeuesAndOldVectorsAreNotScored(t *testing.T) {
 	}
 }
 
+// requireDefaultPolicy fails a test that means to cover the shipped processing
+// policy, under which a build may overlap a recording.
+func requireDefaultPolicy(t *testing.T, rt *Runtime) {
+	t.Helper()
+	if got := rt.processingPolicy(); got != policyConcurrent {
+		t.Fatalf("processing policy = %q, the default is %q", got, policyConcurrent)
+	}
+}
+
+func TestTopicsWorkerWaitsForARecordingOnTheDefaultPolicy(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	requireDefaultPolicy(t, s.rt)
+	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	if !s.rt.reserveRecordSlot() {
+		t.Fatal("no record slot")
+	}
+	ran := make(chan bool, 1)
+	go func() { ran <- s.runOnce(context.Background()) }()
+	select {
+	case <-ran:
+		t.Fatal("the worker did not wait for the recording")
+	case <-time.After(300 * time.Millisecond):
+	}
+	if calls := cli.calls(); len(calls) != 0 {
+		t.Fatalf("the CLI ran during a recording: %v", calls)
+	}
+	if row := topicRow(t, s, name); row.State != topicStateQueued {
+		t.Fatalf("a meeting was claimed during a recording: %+v", row)
+	}
+	s.rt.releaseRecordSlot()
+	if !<-ran {
+		t.Fatal("the worker did not run once the recording ended")
+	}
+	if row := topicRow(t, s, name); row.State != topicStateDone {
+		t.Fatalf("after the recording: %+v", row)
+	}
+}
+
 func TestTopicsRecordingStartCancelsTheEmbedWithoutAnAttempt(t *testing.T) {
 	s, cli := newTopicsTestService(t)
-	s.rt.cfg.RecordingPriority = true
+	requireDefaultPolicy(t, s.rt)
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	cli.write("hang", "")
 	done := make(chan bool)
@@ -319,7 +357,7 @@ func TestTopicsRecordingStartCancelsTheEmbedWithoutAnAttempt(t *testing.T) {
 
 func TestTopicsWaitingForTheInferenceLockIsNotAFailure(t *testing.T) {
 	s, cli := newTopicsTestService(t)
-	s.rt.cfg.RecordingPriority = true
+	requireDefaultPolicy(t, s.rt)
 	ctx := context.Background()
 	embedTopicTestControls(t, s)
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
@@ -849,6 +887,65 @@ func TestRecordingStartCancelsEveryRunningPriorityTask(t *testing.T) {
 		if !errors.Is(context.Cause(ctx), errRecordingPriority) {
 			t.Fatalf("task %d was not cancelled: %v", i, context.Cause(ctx))
 		}
+	}
+}
+
+// On the default policy a recording that starts leaves a running build alone
+// and still stops all topic work.
+func TestRecordingStartCancelsTopicWorkOnEveryPolicy(t *testing.T) {
+	for _, policy := range []string{policyConcurrent, policyRecordingFirst, policyAuto} {
+		t.Run(policy, func(t *testing.T) {
+			rt, cleanup := newTestRuntime(t)
+			defer cleanup()
+			rt.cfg.ProcessingPolicy = policy
+			build, doneBuild, err := rt.beginBackgroundBuild()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer doneBuild()
+			worker, doneWorker, err := rt.beginTopicWork()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer doneWorker()
+			request, cancelRequest := context.WithCancel(context.Background())
+			defer cancelRequest()
+			s := &topicsService{rt: rt}
+			preview, donePreview, ok := s.beginUnlessRecording(request)
+			if !ok {
+				t.Fatal("topic work was refused with no recording")
+			}
+			defer donePreview()
+			if !rt.reserveRecordSlot() {
+				t.Fatal("no record slot")
+			}
+			for name, ctx := range map[string]context.Context{"worker": worker, "preview": preview} {
+				if !errors.Is(context.Cause(ctx), errRecordingPriority) {
+					t.Fatalf("the %s's topic work was not cancelled: %v", name, context.Cause(ctx))
+				}
+			}
+			if policy == policyConcurrent && build.Err() != nil {
+				t.Fatalf("the build was cancelled on the concurrent policy: %v", context.Cause(build))
+			}
+			if _, _, ok := s.beginUnlessRecording(request); ok || s.recordingIdle() {
+				t.Fatal("topic work was admitted during a recording")
+			}
+			rt.cfg.RecordingIdleGrace = time.Hour
+			rt.releaseRecordSlot()
+			if _, _, ok := s.beginUnlessRecording(request); ok {
+				t.Fatal("topic work was admitted inside the idle grace")
+			}
+			rt.cfg.RecordingIdleGrace = 0
+			again, doneAgain, ok := s.beginUnlessRecording(request)
+			if !ok {
+				t.Fatal("topic work was refused after the recording")
+			}
+			defer doneAgain()
+			cancelRequest()
+			if again.Err() == nil {
+				t.Fatal("the work context must end with the request")
+			}
+		})
 	}
 }
 

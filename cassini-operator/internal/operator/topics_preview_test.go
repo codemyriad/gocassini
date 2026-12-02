@@ -354,7 +354,7 @@ func TestTopicsLockedWhileWaitingForARecordingDoesNothing(t *testing.T) {
 	s, cli := newTopicsTestService(t)
 	ctx := context.Background()
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
-	s.rt.cfg.RecordingPriority = true
+	requireDefaultPolicy(t, s.rt)
 	if !s.rt.reserveRecordSlot() {
 		t.Fatal("no record slot")
 	}

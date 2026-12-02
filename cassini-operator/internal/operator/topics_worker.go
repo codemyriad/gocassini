@@ -187,8 +187,8 @@ func (s *topicsService) loop() {
 		}
 		// Nothing to embed: recluster rooms, while no one is recording. A
 		// recording that starts cancels the pass, as it cancels an embed.
-		if s.on(s.rt.ctx) && s.rt.ctx.Err() == nil && s.recordingIdle() {
-			if workCtx, done, err := s.rt.beginBackgroundBuild(); err == nil {
+		if s.on(s.rt.ctx) && s.rt.ctx.Err() == nil {
+			if workCtx, done, ok := s.beginUnlessRecording(s.rt.ctx); ok {
 				if err := s.proposalPass(workCtx); err != nil && workCtx.Err() == nil {
 					s.logf("proposals: %v", err)
 				}
@@ -204,11 +204,21 @@ func (s *topicsService) loop() {
 	}
 }
 
-// recordingIdle says whether recordings leave room for background work.
+// recordingIdle says whether no recording runs or has just ended. Topic work
+// runs only then, whatever the processing policy allows a build.
 func (s *topicsService) recordingIdle() bool {
 	s.rt.priorityMu.Lock()
 	defer s.rt.priorityMu.Unlock()
-	return s.rt.processingPolicy() == policyConcurrent || s.rt.recordingIdleLocked()
+	return s.rt.recordingIdleLocked()
+}
+
+// beginUnlessRecording is the gate for topic work that must not wait, such as
+// an embed a request asked for. ok is false while a recording runs. Otherwise
+// the work runs under workCtx, which derives from ctx and is cancelled when a
+// recording starts (context.Cause is then errRecordingPriority), and the
+// caller calls done when the work ends.
+func (s *topicsService) beginUnlessRecording(ctx context.Context) (workCtx context.Context, done func(), ok bool) {
+	return s.rt.tryBeginTopicWork(ctx)
 }
 
 // paused says why the worker cannot run now, "" when it can. Locked reads
@@ -268,7 +278,7 @@ func (s *topicsService) runOnce(ctx context.Context) bool {
 	}
 	s.seenVersions = versions
 	// Wait for recordings before claiming, so a claimed row is running.
-	workCtx, done, err := s.rt.beginBackgroundBuild()
+	workCtx, done, err := s.rt.beginTopicWork()
 	if err != nil {
 		return false
 	}
