@@ -143,7 +143,9 @@ The public embed bundles English only. Each other language's `common` and
 `viewer` strings are published beside `viewer.js` as `i18n/<lang>.json` (a
 regional variant such as `de-DE` already has its base language merged in), and
 the embed fetches the one it needs before it shows anything. If that fetch
-fails, for example under a page's CSP, it shows English (D-920).
+fails, for example under a page's CSP, it shows English (D-920). The embed has
+no topic suggestions, so its English bundle and the `i18n/<lang>.json` files
+leave out `viewer.topics`.
 
 ## Dates, times and numbers
 
