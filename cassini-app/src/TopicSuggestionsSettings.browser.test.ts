@@ -290,6 +290,18 @@ describe("topic suggestions when a request fails", () => {
     await expect.element(toggleSwitch()).toBeVisible();
     expect(page.getByText(/Cannot refresh/).query()).toBeNull();
   });
+
+  it("marks a failed download in the model's row as a warning", async () => {
+    const model = embedder(false);
+    const job = { id: "j1", model: model.id, revision: model.revision, device: "cpu", state: "failed", error: "disk full", updated_at: "now", progress: { phase: "failed", completed_bytes: 5, total_bytes: 10, reused_bytes: 0 } };
+    mountCard(false, { ...inventory(false), jobs: [job] });
+    const failed = page.getByText("disk full");
+    await expect.element(failed).toBeVisible();
+    const style = getComputedStyle(failed.element());
+    expect(style.color).toBe(themeColor("--color-warning"));
+    expect(style.fontSize).toBe("12.5px");
+    await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
 });
 
 describe("topic suggestions while the panel polls its models", () => {
