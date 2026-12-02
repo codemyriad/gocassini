@@ -7,7 +7,7 @@
 
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
-  import { DEFINITION_LIMIT, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, starterNote, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
 
@@ -177,8 +177,13 @@
     {@const edit = sharpening}
     <div class="grid gap-1.5 rounded-box border border-base-300 p-3" aria-label={`Definition of ${edit.topic.label}`} role="group">
       <p class="text-xs">Sharpen the definition of “{edit.topic.label}” so it covers this theme too?</p>
+      <!-- A built-in topic keeps its phrase rules only on Cassini's own wording. -->
+      {#if edit.topic.starter}<p class="text-xs text-base-content/70" role="note">{starterNote(edit.topic)}</p>{/if}
       <textarea use:focusOnMount class="textarea textarea-sm" rows="3" aria-label="New definition" value={edit.definition}
         on:input={(e) => sharpening && (sharpening = { ...sharpening, definition: e.currentTarget.value, confirm: false })}></textarea>
+      {#if edit.topic.starter && edit.definition.trim() !== edit.topic.definition}
+        <p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{STARTER_EDIT_WARNING}</p>
+      {/if}
       <TopicMatchExamples {provider} definition={edit.definition} tagId={edit.topic.tagId} />
       {#if edit.confirm}
         <p class="text-xs text-base-content/70" role="status">Save this wording to the shared topic library?</p>

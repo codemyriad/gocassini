@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import TopicInbox from "./TopicInbox.svelte";
 import { AnnotationError } from "../../viewer/annotations";
-import { TOPICS_PREVIEW_NOTE, type Topic, type TopicProposal } from "../../viewer/topics";
+import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, type Topic, type TopicProposal } from "../../viewer/topics";
 import "../../app.css";
 
 // Mounted through the class API, whose $set stands for the owner passing new props.
@@ -183,6 +183,22 @@ describe("New topics", () => {
     await expect.element(page.getByRole("textbox", { name: "New definition" })).toHaveValue("Office buildings and car parks.");
     await page.getByRole("button", { name: "Save definition" }).click();
     await vi.waitFor(() => expect(saved.at(-1)).toEqual({ tagId: "tag_fac", expectRevision: 4, definition: "Office buildings and car parks." }));
+  });
+
+  it("warns before sharpening turns a built-in topic into an ordinary one", async () => {
+    const builtIn = { tagId: "tag_act", label: "Action items", status: "active", definition: "Who will do what by when.", revision: 1, starter: { position: "anywhere" } } as Topic;
+    proposals = [proposal({ nearest: { tagId: "tag_act", label: "Action items" } })];
+    show();
+    app!.$set({ topics: [...topics, builtIn] });
+    await page.getByRole("button", { name: "Link to topic" }).click();
+    await page.getByRole("button", { name: "Link", exact: true }).click();
+    const box = page.getByRole("group", { name: "Definition of Action items" });
+    await expect.element(box.getByText(/Built-in topic\. Cassini looks for typical English phrases anywhere in the meeting/)).toBeVisible();
+    expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull();
+    await page.getByRole("textbox", { name: "New definition" }).fill("Who will do what by when, including follow-ups for the release.");
+    await expect.element(box.getByText(STARTER_EDIT_WARNING)).toBeVisible();
+    await page.getByRole("textbox", { name: "New definition" }).fill("Who will do what by when.");
+    await vi.waitFor(() => expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull());
   });
 
   it("keeps every room in the selector while one is chosen", async () => {
