@@ -189,3 +189,34 @@ func TestTopicsStatusAlwaysSendsTheProblemsList(t *testing.T) {
 		t.Fatalf("no problems list where topic suggestions cannot run: %s", unavailable)
 	}
 }
+
+// The hold is read after everything else the status reads: the version
+// check runs the CLI and the counts wait on the database, and a hold that
+// ran out meanwhile would reach the card as Paused until its next refresh.
+// Here the hold is over from the moment the status reads the age of the
+// oldest waiting meeting, the one read of the clock among those reads.
+func TestTopicsStatusReadsTheHoldLast(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	start := time.Now()
+	s.store.now = func() time.Time { return start }
+	publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+	s.holdWorker(topicReasonArchiveUnavailable, context.DeadlineExceeded)
+	var mu sync.Mutex
+	calls := 0
+	s.store.now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		calls++
+		if calls > 1 {
+			return start.Add(topicsHoldMax + time.Minute)
+		}
+		return start
+	}
+	st, body := getTopicsStatusWire(t, s)
+	if calls < 2 {
+		t.Fatalf("the status read the clock %d times; the test needs the waiting meeting's age read before the hold", calls)
+	}
+	if st.Worker.Hold != nil || st.Reason != "" {
+		t.Fatalf("a hold that ran out while the status was read still shows: %s", body)
+	}
+}
