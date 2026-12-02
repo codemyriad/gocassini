@@ -559,9 +559,12 @@ const settings = {
     error_event_unknown: "This version of Cassini does not know one of these events. Tick them again.",
     // The optional reason, nested under summary.completed and shown while it is ticked.
     field_summary_notice: "Why summaries are sent (optional)",
-    summary_notice_placeholder: "e.g. We keep summaries in our team wiki.",
+    // An impersonal example: the reason is posted in Talk from the account of whoever started the recording.
+    summary_notice_placeholder: "e.g. Summaries are kept in the project wiki.",
     // Under the reason. {notice} is the sentence a meeting shows once its summary was sent (viewer.meeting.summary_sent.notice), followed by the reason as typed.
-    summary_notice_preview: "People who can open the meeting will see a notice: “{notice}”",
+    summary_notice_preview: "Shown on every meeting and in each room's chat: “{notice}”",
+    // Under the saved receiver's events while summary.completed is ticked. {notice} is the same sentence as in summary_notice_preview.
+    saved_notice: "Notice: “{notice}”",
     error_summary_notice_invalid: "Write the reason as plain text on one line, without line breaks or invisible characters.",
     // The reason is posted in Talk, where a word starting with @ mentions someone.
     error_summary_notice_mention: "Don't start a word with @: in Talk it would mention someone.",

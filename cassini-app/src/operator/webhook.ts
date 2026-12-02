@@ -84,6 +84,13 @@ export function normalizeSummaryNotice(reason: string): string {
   return reason.trim().split(/\s+/).filter(Boolean).join(" ");
 }
 
+// The reason for the live preview: without the characters the operator
+// refuses (normalizeSummaryNotice in event_webhook.go), so a direction
+// override typed in the field never reorders the preview.
+export function previewSummaryNotice(reason: string): string {
+  return normalizeSummaryNotice(reason.replace(/[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069\u200b\u2060-\u2064\ufeff]/gu, ""));
+}
+
 // The host a meeting will name the receiver at url by, or "" when the
 // operator would refuse it: only a host the browser writes exactly as typed,
 // lowercased (eventNoticeHost in notice_host.go). Never the port, path,

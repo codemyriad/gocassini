@@ -30,7 +30,7 @@ the rest of the operator's settings) read and write the receiver:
 | `secret` | With the URL | HMAC-SHA256 secret used to sign every request, at least 32 characters. Write-only: responses never return it and report `secret_set` instead. Required again whenever `url` changes. |
 | `events` | With the URL | The events to send, e.g. `["summary.completed", "recording.failed"]`. At least one; unknown names and blank entries are rejected. There is no "all events" value: an event added in a later release stays off until it is added here. |
 | `timeout_seconds` | No | How long one request may take, in whole seconds from `1` to `60`. Default `10`. |
-| `summary_notice` | No | Why summaries are sent, shown after the [summary notice](#what-people-see). One line of plain text, at most 200 characters; spaces are trimmed and collapsed. Kept while `summary.completed` is unticked. |
+| `summary_notice` | No | Why summaries are sent, shown after the [summary notice](#what-people-see). One line of plain text, at most 200 characters; spaces are trimmed and collapsed. Kept while `summary.completed` is unticked. Talk shows it as a message from whoever started the recording, so write it impersonally (e.g. "Summaries are kept in the project wiki."). |
 
 A field left out of a `PUT` keeps its stored value, so a client can send back
 what it read without erasing the secret. The exception is a new address: a

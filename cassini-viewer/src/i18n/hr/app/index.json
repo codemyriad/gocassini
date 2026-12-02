@@ -1407,6 +1407,7 @@
       "field_summary_notice": "",
       "summary_notice_placeholder": "",
       "summary_notice_preview": "",
+      "saved_notice": "",
       "error_summary_notice_invalid": "",
       "error_summary_notice_mention": "",
       "error_summary_notice_too_long": "",

@@ -5495,14 +5495,19 @@ export type NamespaceAppTranslation = {
 			 */
 			field_summary_notice: string
 			/**
-			 * e​.​g​.​ ​W​e​ ​k​e​e​p​ ​s​u​m​m​a​r​i​e​s​ ​i​n​ ​o​u​r​ ​t​e​a​m​ ​w​i​k​i​.
+			 * e​.​g​.​ ​S​u​m​m​a​r​i​e​s​ ​a​r​e​ ​k​e​p​t​ ​i​n​ ​t​h​e​ ​p​r​o​j​e​c​t​ ​w​i​k​i​.
 			 */
 			summary_notice_placeholder: string
 			/**
-			 * P​e​o​p​l​e​ ​w​h​o​ ​c​a​n​ ​o​p​e​n​ ​t​h​e​ ​m​e​e​t​i​n​g​ ​w​i​l​l​ ​s​e​e​ ​a​ ​n​o​t​i​c​e​:​ ​“​{​n​o​t​i​c​e​}​”
+			 * S​h​o​w​n​ ​o​n​ ​e​v​e​r​y​ ​m​e​e​t​i​n​g​ ​a​n​d​ ​i​n​ ​e​a​c​h​ ​r​o​o​m​'​s​ ​c​h​a​t​:​ ​“​{​n​o​t​i​c​e​}​”
 			 * @param {unknown} notice
 			 */
 			summary_notice_preview: RequiredParams<'notice'>
+			/**
+			 * N​o​t​i​c​e​:​ ​“​{​n​o​t​i​c​e​}​”
+			 * @param {unknown} notice
+			 */
+			saved_notice: RequiredParams<'notice'>
 			/**
 			 * W​r​i​t​e​ ​t​h​e​ ​r​e​a​s​o​n​ ​a​s​ ​p​l​a​i​n​ ​t​e​x​t​ ​o​n​ ​o​n​e​ ​l​i​n​e​,​ ​w​i​t​h​o​u​t​ ​l​i​n​e​ ​b​r​e​a​k​s​ ​o​r​ ​i​n​v​i​s​i​b​l​e​ ​c​h​a​r​a​c​t​e​r​s​.
 			 */
@@ -14542,13 +14547,17 @@ export type TranslationFunctions = {
 				 */
 				field_summary_notice: () => LocalizedString
 				/**
-				 * e.g. We keep summaries in our team wiki.
+				 * e.g. Summaries are kept in the project wiki.
 				 */
 				summary_notice_placeholder: () => LocalizedString
 				/**
-				 * People who can open the meeting will see a notice: “{notice}”
+				 * Shown on every meeting and in each room's chat: “{notice}”
 				 */
 				summary_notice_preview: (arg: { notice: unknown }) => LocalizedString
+				/**
+				 * Notice: “{notice}”
+				 */
+				saved_notice: (arg: { notice: unknown }) => LocalizedString
 				/**
 				 * Write the reason as plain text on one line, without line breaks or invisible characters.
 				 */

@@ -406,11 +406,15 @@ describe("webhook panel in the browser", () => {
 
     await page.getByLabelText("Receiver address").fill("https://user:pw@Flows.Example.org:8443/webhook/abc?token=secret");
     await expect.element(preview()).toHaveTextContent(
-      "People who can open the meeting will see a notice: “A summary of this meeting was sent to flows.example.org.”",
+      "Shown on every meeting and in each room's chat: “A summary of this meeting was sent to flows.example.org.”",
     );
+    expect(reason().element().getAttribute("maxlength")).toBe("200");
+    // A direction override is left out of the preview; the save refuses it.
+    await reason().fill("Kept in the \u202Eikiw\u202C.");
+    await expect.element(preview()).toHaveTextContent("“A summary of this meeting was sent to flows.example.org. Kept in the ikiw.”");
     await reason().fill("  We keep summaries   in our team wiki. ");
     await expect.element(preview()).toHaveTextContent(
-      "People who can open the meeting will see a notice: “A summary of this meeting was sent to flows.example.org. We keep summaries in our team wiki.”",
+      "Shown on every meeting and in each room's chat: “A summary of this meeting was sent to flows.example.org. We keep summaries in our team wiki.”",
     );
     expect(document.body.textContent).not.toContain("token=secret");
 
@@ -423,6 +427,10 @@ describe("webhook panel in the browser", () => {
   it("keeps the reason stored when summary.completed is unticked", async () => {
     current = { ...working(), summary_notice: "We keep summaries in our team wiki." };
     mountPanel();
+    // The saved view shows the notice as people see it.
+    await expect
+      .element(page.getByTestId("summary-notice-saved"))
+      .toHaveTextContent("Notice: “A summary of this meeting was sent to flows.example.org. We keep summaries in our team wiki.”");
     await page.getByRole("button", { name: "Edit" }).click();
     await expect.element(page.getByLabelText("Why summaries are sent (optional)")).toHaveValue("We keep summaries in our team wiki.");
     await page.getByRole("checkbox", { name: /summary\.completed/ }).click();
@@ -430,6 +438,7 @@ describe("webhook panel in the browser", () => {
     await page.getByRole("button", { name: "Save" }).click();
     await expect.element(page.getByText(/^Saved\./)).toBeVisible();
     expect(puts).toEqual([{ events: ["recording.failed"] }]);
+    await expect.element(page.getByTestId("summary-notice-saved")).not.toBeInTheDocument();
   });
 
   it("puts the operator's refusals of the reason and of the address under their fields", async () => {

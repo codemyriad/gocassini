@@ -21,7 +21,7 @@
     generateSecret,
     isAuthRefusal,
     MAX_SUMMARY_NOTICE_LENGTH,
-    normalizeSummaryNotice,
+    previewSummaryNotice,
     noticeHost,
     SUMMARY_COMPLETED,
     testRefusal,
@@ -252,9 +252,14 @@
   $: summaryCompleted = around(t.event.summary_completed, "emphasis");
   // The sentence a meeting will show (#532), from the address being typed.
   $: previewHost = draft ? noticeHost(draft.url) : "";
-  $: previewReason = draft ? normalizeSummaryNotice(draft.summaryNotice) : "";
+  $: previewReason = draft ? previewSummaryNotice(draft.summaryNotice) : "";
   $: previewNotice = previewHost
     ? $LL.viewer.meeting.summary_sent.notice({ host: previewHost }) + (previewReason ? ` ${previewReason}` : "")
+    : "";
+  // The same sentence for the saved receiver, shown under its events.
+  $: savedHost = settings?.events.includes(SUMMARY_COMPLETED) ? noticeHost(settings.url) : "";
+  $: savedNotice = savedHost
+    ? $LL.viewer.meeting.summary_sent.notice({ host: savedHost }) + (settings?.summary_notice ? ` ${settings.summary_notice}` : "")
     : "";
 
   // An error recorded before Cassini kept its time has none.
@@ -369,6 +374,7 @@
                   class="op-input w-full"
                   class:wh-invalid={errors.summary_notice}
                   type="text"
+                  maxlength={MAX_SUMMARY_NOTICE_LENGTH}
                   placeholder={t.summary_notice_placeholder()}
                   bind:value={draft.summaryNotice}
                   on:input={() => clearError("summary_notice")}
@@ -468,6 +474,7 @@
             <p class="set-row-sub mt-2 gap-x-2.5 gap-y-2">
               {#each settings.events as name (name)}<span class="wh-ev">{name}</span>{/each}
             </p>
+            {#if savedNotice}<p class="set-row-sub mt-2" data-testid="summary-notice-saved">{t.saved_notice({ notice: savedNotice })}</p>{/if}
           </div>
           <span class="set-row-sub font-mono">{t.timeout_fact({ seconds: formatCount(settings.timeout_seconds) })}</span>
         </div>
