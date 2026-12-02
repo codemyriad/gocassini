@@ -1039,18 +1039,22 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 	const pending = `FROM topic_suggestion s JOIN topic_library l ON l.tag_id=s.tag_id AND l.status='active'
  WHERE s.state='pending' AND s.opus_name IN (SELECT value FROM json_each(?1))
  AND NOT EXISTS(SELECT 1 FROM topic_verdict v WHERE v.opus_name=s.opus_name AND v.tag_id=s.tag_id)`
-	counts, err := t.store.db.QueryContext(ctx, `SELECT s.opus_name,COUNT(*) `+pending+` GROUP BY s.opus_name`, string(set))
+	// One pass gives the counts per meeting and per topic; the page below
+	// reads its topics' totals from here.
+	counts, err := t.store.db.QueryContext(ctx, `SELECT s.opus_name,s.tag_id,COUNT(*) `+pending+` GROUP BY s.opus_name,s.tag_id`, string(set))
 	if err != nil {
 		return out, err
 	}
+	byTopic := map[string]int{}
 	for counts.Next() {
-		var name string
+		var name, tagID string
 		var n int
-		if err := counts.Scan(&name, &n); err != nil {
+		if err := counts.Scan(&name, &tagID, &n); err != nil {
 			counts.Close()
 			return out, err
 		}
-		out.ByMeeting[byName[name].id] = n
+		out.ByMeeting[byName[name].id] += n
+		byTopic[tagID] += n
 		out.Total += n
 	}
 	if err := counts.Close(); err != nil {
@@ -1061,9 +1065,7 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 		c = *after
 	}
 	rows, err := t.store.db.QueryContext(ctx, `SELECT s.tag_id,l.label,l.color,l.icon,s.opus_name,s.rule,s.support_words,
- (SELECT COUNT(*) FROM topic_evidence e WHERE e.opus_name=s.opus_name AND e.tag_id=s.tag_id),l.label_folded,
- (SELECT COUNT(*) FROM topic_suggestion s2 WHERE s2.tag_id=s.tag_id AND s2.state='pending' AND s2.opus_name IN (SELECT value FROM json_each(?1))
-   AND NOT EXISTS(SELECT 1 FROM topic_verdict v2 WHERE v2.opus_name=s2.opus_name AND v2.tag_id=s2.tag_id))
+ (SELECT COUNT(*) FROM topic_evidence e WHERE e.opus_name=s.opus_name AND e.tag_id=s.tag_id),l.label_folded
  `+pending+` AND (?2='' OR s.tag_id=?2) AND (?5=0 OR (l.label_folded,s.tag_id,s.opus_name)>(?6,?7,?8))
  ORDER BY l.label_folded,s.tag_id,s.opus_name LIMIT ?3`,
 		string(set), tag, limit+1, 0, after != nil, c.Label, c.TagID, c.Opus)
@@ -1081,10 +1083,11 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 	var page []row
 	for rows.Next() {
 		var r row
-		if err := rows.Scan(&r.group.TagID, &r.group.Label, &r.group.Color, &r.group.Icon, &r.name, &r.item.Rule, &r.item.SupportWords, &r.item.Passages, &r.fold, &r.group.Total); err != nil {
+		if err := rows.Scan(&r.group.TagID, &r.group.Label, &r.group.Color, &r.group.Icon, &r.name, &r.item.Rule, &r.item.SupportWords, &r.item.Passages, &r.fold); err != nil {
 			rows.Close()
 			return out, err
 		}
+		r.group.Total = byTopic[r.group.TagID]
 		page = append(page, r)
 	}
 	if err := rows.Close(); err != nil {
