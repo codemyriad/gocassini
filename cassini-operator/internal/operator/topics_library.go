@@ -512,37 +512,24 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 			tagID, origin = id, "tag"
 		}
 	}
-	minted := false
-	if tagID != "" && in.Separate {
-		if existing, exists, err := topicByID(ctx, t.store.db, tagID); err == nil && exists && existing.Status == topicStatusRetired {
-			tagID = ""
-		}
+	tagID, minted, err := newTopicID(ctx, t.store.db, tagID, in.Separate)
+	if err != nil {
+		s.writeTopicFailure(w, caller, err)
+		return
 	}
-	if tagID == "" {
-		var err error
-		if tagID, err = ann.NewAnnotationTagID(); err != nil {
-			s.topicFailed(w, caller, err)
-			return
-		}
-		origin, minted = "manual", true
+	if minted {
+		origin = "manual"
 	}
 	var view topicView
-	err := t.store.inTx(ctx, func(tx *sql.Tx) error {
+	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
 		if err := replayLibraryWrite(ctx, tx, caller, in.RequestID, hash); err != nil {
 			return err
 		}
 		if !minted {
 			// Re-checked here: a concurrent create or merge may have made
 			// this tag a topic since the lookup above.
-			existing, exists, err := topicByID(ctx, tx, tagID)
-			if err != nil {
+			if err := refuseTopicID(ctx, tx, tagID); err != nil {
 				return err
-			}
-			if exists && existing.Status == topicStatusActive {
-				return refuseTopic(http.StatusConflict, "label-taken", "tagId", tagID)
-			}
-			if exists {
-				return refuseTopic(http.StatusConflict, "topic-retired", "tagId", tagID)
 			}
 		}
 		now := t.store.unix()
@@ -628,6 +615,50 @@ func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int6
 		return err
 	}
 	return addRescoreTx(ctx, tx, in.TagID)
+}
+
+// newTopicID is the id a new topic takes. candidate is a tag the caller can
+// see by the topic's label ("" for none): adopted, so one label keeps one id,
+// unless it is a library topic already. Then the create is refused (see
+// refuseTopicID), except over a retired topic the person chose to keep apart
+// from (separate). Otherwise, and with no candidate, the id is new (minted).
+func newTopicID(ctx context.Context, q topicQuerier, candidate string, separate bool) (id string, minted bool, err error) {
+	if candidate != "" {
+		existing, exists, err := topicByID(ctx, q, candidate)
+		if err != nil {
+			return "", false, err
+		}
+		if !exists {
+			return candidate, false, nil
+		}
+		if !separate || existing.Status != topicStatusRetired {
+			return "", false, topicIDRefusal(existing)
+		}
+	}
+	if id, err = ann.NewAnnotationTagID(); err != nil {
+		return "", false, err
+	}
+	return id, true, nil
+}
+
+// refuseTopicID refuses a new topic under an id that is already a library
+// topic's.
+func refuseTopicID(ctx context.Context, q topicQuerier, id string) error {
+	existing, exists, err := topicByID(ctx, q, id)
+	if err != nil || !exists {
+		return err
+	}
+	return topicIDRefusal(existing)
+}
+
+// topicIDRefusal refuses a new topic under an existing topic's id, naming
+// it: label-taken while it is active, topic-retired (restore it, or make a
+// separate topic) once retired.
+func topicIDRefusal(existing topicLibraryRow) *topicError {
+	if existing.Status == topicStatusActive {
+		return refuseTopic(http.StatusConflict, "label-taken", "tagId", existing.TagID)
+	}
+	return refuseTopic(http.StatusConflict, "topic-retired", "tagId", existing.TagID)
 }
 
 func topicViewOf(row topicLibraryRow) topicView {

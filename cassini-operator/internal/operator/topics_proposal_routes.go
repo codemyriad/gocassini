@@ -1,7 +1,6 @@
 package operator
 
 import (
-	ann "cassini-annotations"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -394,33 +393,14 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		label := strings.TrimSpace(*in.Label)
-		id, found, err := scope.store.ResolveLabel(ctx, label, scope.visible)
+		id, _, err := scope.store.ResolveLabel(ctx, label, scope.visible)
 		if err != nil {
 			s.tagIndexFailed(w, caller, err)
 			return
 		}
-		if found {
-			if existing, exists, err := topicByID(ctx, t.store.db, id); err != nil {
-				s.topicFailed(w, caller, err)
-				return
-			} else if exists && !(in.Separate && existing.Status == topicStatusRetired) {
-				code := "label-taken"
-				if existing.Status != topicStatusActive {
-					code = "topic-retired"
-				}
-				writeJSON(w, http.StatusConflict, map[string]string{"error": code, "tagId": id})
-				return
-			} else if !exists {
-				topicID = id
-			}
-		}
-		if topicID == "" {
-			// A label no visible tag has, or a retired topic's label the
-			// person keeps apart from it: a new id.
-			if topicID, err = ann.NewAnnotationTagID(); err != nil {
-				s.topicFailed(w, caller, err)
-				return
-			}
+		if topicID, _, err = newTopicID(ctx, t.store.db, id, in.Separate); err != nil {
+			s.writeTopicFailure(w, caller, err)
+			return
 		}
 		origin = "proposal"
 	}
@@ -470,14 +450,8 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 				return refuseTopic(http.StatusConflict, "terms-from-meetings", "terms", terms)
 			}
 			// An adopted tag may have become a topic since it was resolved.
-			if existing, exists, err := topicByID(ctx, tx, topicID); err != nil {
+			if err := refuseTopicID(ctx, tx, topicID); err != nil {
 				return err
-			} else if exists {
-				code := "label-taken"
-				if existing.Status != topicStatusActive {
-					code = "topic-retired"
-				}
-				return refuseTopic(http.StatusConflict, code, "tagId", topicID)
 			}
 		}
 		now := t.store.unix()
