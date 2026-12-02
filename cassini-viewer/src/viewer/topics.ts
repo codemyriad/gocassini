@@ -390,6 +390,14 @@ export type ProposalAction =
   | { action: "dismiss" }
   | { action: "restore" };
 
+// termsNotice is the question before wording that reuses words from a room's
+// meetings goes to the shared library: which words, from where, and who will
+// see them.
+export function termsNotice(terms: readonly string[], room: string): string {
+  const from = room ? `meetings in ${room}` : "the meetings";
+  return `This wording reuses words from ${from}${terms.length ? `: ${terms.join(", ")}` : ""}. Everyone who can tag will see them. Change the words, or save it as it is.`;
+}
+
 // sharedTerms are the typed words that also occur in a draft name or its
 // hints: words that came from the meetings (the operator checks the same).
 export function sharedTerms(typed: string, draft: readonly string[]): string[] {

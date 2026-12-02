@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import TopicInbox from "./TopicInbox.svelte";
 import { AnnotationError } from "../../viewer/annotations";
-import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, type Topic, type TopicProposal } from "../../viewer/topics";
+import { STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, type Topic, type TopicProposal } from "../../viewer/topics";
 import "../../app.css";
 
 // Mounted through the class API, whose $set stands for the owner passing new props.
@@ -76,7 +76,7 @@ describe("New topics", () => {
     expect(actions[0].action).toMatchObject({ label: "Trademark", definition: "Registering a trademark.", confirmTerms: false });
   });
 
-  it("confirms multiple shared terms inline and resets confirmation when the wording changes", async () => {
+  it("names the reused meeting words before they go to the shared library, and resets when the wording changes", async () => {
     const provider = show();
     await page.getByRole("button", { name: "Create topic" }).first().click();
     await page.getByRole("textbox", { name: "Topic name" }).fill("Parking permits");
@@ -84,11 +84,16 @@ describe("New topics", () => {
     const confirmTerms = () => provider.decideTopicProposal.mockRejectedValueOnce(new AnnotationError(409, "terms-from-meetings"));
     confirmTerms();
     await page.getByRole("button", { name: "Create topic" }).first().click();
-    await expect.element(page.getByRole("button", { name: "Confirm topic" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Create topic anyway" })).toBeVisible();
+    // The question says which words, from which room, and who will see them.
+    await expect.element(page.getByRole("status")).toHaveTextContent("This wording reuses words from meetings in Facilities: parking, permits. Everyone who can tag will see them.");
+    await expect.element(page.getByText(TOPIC_NOTICE)).toBeVisible();
     await page.getByRole("textbox", { name: "Topic name" }).fill("Parking at work");
+    await expect.element(page.getByRole("button", { name: "Create topic", exact: true }).first()).toBeVisible();
     confirmTerms();
     await page.getByRole("button", { name: "Create topic" }).first().click();
-    await page.getByRole("button", { name: "Confirm topic" }).click();
+    await expect.element(page.getByRole("status")).toHaveTextContent("reuses words from meetings in Facilities: parking, permits.");
+    await page.getByRole("button", { name: "Create topic anyway" }).click();
     await vi.waitFor(() => expect(actions.at(-1)?.action).toMatchObject({ action: "approve", label: "Parking at work", confirmTerms: true }));
   });
 
@@ -115,7 +120,10 @@ describe("New topics", () => {
     await page.getByRole("button", { name: "Link", exact: true }).click();
     await page.getByRole("textbox", { name: "New definition" }).fill(definition);
     await page.getByRole("button", { name: "Save definition" }).click();
-    if (confirmation) await page.getByRole("button", { name: "Confirm changes" }).click();
+    if (confirmation) {
+      await expect.element(page.getByRole("group", { name: "Definition of Facilities" }).getByRole("status")).toHaveTextContent("This wording reuses words from meetings in Facilities: parking, garage. Everyone who can tag will see them.");
+      await page.getByRole("button", { name: "Save definition anyway" }).click();
+    }
     await vi.waitFor(() => expect(saved).toEqual([{ tagId: "tag_fac", expectRevision: 3, definition }]));
   });
 

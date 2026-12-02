@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newRequestId, previewFailure, roomWarning, sharedTerms, topicRefusal, usageLine, type Topic } from "./topics";
+import { newRequestId, previewFailure, roomWarning, sharedTerms, termsNotice, topicRefusal, usageLine, type Topic } from "./topics";
 
 const topic = (meetings: number, pending: number) => ({ usage: { meetings, pending } }) as Topic;
 
@@ -57,6 +57,11 @@ describe("topic helpers", () => {
   it("makes request ids the operator accepts", () => {
     expect(newRequestId()).toMatch(/^req_[0-9a-f]{24}$/);
     expect(newRequestId()).not.toBe(newRequestId());
+  });
+
+  it("names the reused words and their room before they are shared", () => {
+    expect(termsNotice(["parking", "permits"], "Facilities")).toBe("This wording reuses words from meetings in Facilities: parking, permits. Everyone who can tag will see them. Change the words, or save it as it is.");
+    expect(termsNotice([], "")).toBe("This wording reuses words from the meetings. Everyone who can tag will see them. Change the words, or save it as it is.");
   });
 
   it("treats Indic vowel signs as part of a word", () => {

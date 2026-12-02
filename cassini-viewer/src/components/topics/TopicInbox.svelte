@@ -7,7 +7,7 @@
 
   import { AnnotationError } from "../../viewer/annotations";
   import type { DataProvider } from "../../viewer/dataProvider";
-  import { DEFINITION_LIMIT, STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, starterNote, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
+  import { DEFINITION_LIMIT, STARTER_EDIT_WARNING, TOPICS_PREVIEW_NOTE, TOPIC_NOTICE, newRequestId, sharedTerms, starterNote, termsNotice, topicRefusal, type Topic, type TopicProposal } from "../../viewer/topics";
   import TopicMatchExamples from "./TopicMatchExamples.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
 
@@ -46,10 +46,16 @@
     sharpening = { ...sharpening, topic: now, definition: untouched ? now.definition : sharpening.definition, conflict: false };
   }
 
+  // The words a proposed topic shows: they come from its meetings' transcripts.
+  const meetingWords = (proposal: TopicProposal) => [proposal.draftName, ...proposal.hints];
+  // The meeting words a sharpened definition adds to the topic's own.
+  const addedTerms = (edit: NonNullable<typeof sharpening>) =>
+    sharedTerms(edit.definition, meetingWords(edit.proposal)).filter((term) => !sharedTerms(edit.topic.definition, [term]).length);
+
   async function sharpen() {
     if (!sharpening || !provider.saveTopic || busy) return;
-    const { proposal, topic, definition, confirm } = sharpening;
-    const terms = sharedTerms(definition, [proposal.draftName, ...proposal.hints]).filter((term) => !sharedTerms(topic.definition, [term]).length);
+    const { topic, definition, confirm } = sharpening;
+    const terms = addedTerms(sharpening);
     if (terms.length > 1 && !confirm) {
       sharpening = { ...sharpening, confirm: true };
       return;
@@ -186,7 +192,7 @@
       {/if}
       <TopicMatchExamples {provider} definition={edit.definition} tagId={edit.topic.tagId} />
       {#if edit.confirm}
-        <p class="text-xs text-base-content/70" role="status">Save this wording to the shared topic library?</p>
+        <p class="text-xs" role="status">{termsNotice(addedTerms(edit), edit.proposal.room)}</p>
       {/if}
       {#if edit.error}
         <p class="text-xs text-error" role="alert">
@@ -196,7 +202,7 @@
       {/if}
       <div class="flex justify-end gap-2">
         <button type="button" class="btn btn-ghost btn-xs" on:click={() => (sharpening = null)}>Not now</button>
-        <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !edit.definition.trim() || edit.definition.trim() === edit.topic.definition} on:click={sharpen}>{edit.confirm ? "Confirm changes" : "Save definition"}</button>
+        <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !edit.definition.trim() || edit.definition.trim() === edit.topic.definition} on:click={sharpen}>{edit.confirm ? "Save definition anyway" : "Save definition"}</button>
       </div>
     </div>
   {/if}
@@ -241,16 +247,15 @@
             <textarea class="textarea textarea-sm" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
               on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
             <TopicMatchExamples {provider} definition={draft.definition} />
+            <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
             {#if draft.confirm}
-              <p class="text-xs text-base-content/70" role="status">Create this topic in the shared library?</p>
-            {:else}
-              <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
+              <p class="text-xs" role="status">{termsNotice(sharedTerms(`${draft.label} ${draft.definition}`, meetingWords(proposal)), proposal.room)}</p>
             {/if}
             {#if draft.error}<p class="text-xs text-error" role="alert">{draft.error}</p>{/if}
             <div class="flex justify-end gap-2">
               <button type="button" class="btn btn-ghost btn-xs" on:click={() => (creating = null)}>Cancel</button>
               <button type="button" class="btn btn-neutral btn-xs" disabled={busy || !draft.label.trim() || !draft.definition.trim() || [...draft.definition].length > DEFINITION_LIMIT}
-                on:click={() => create(proposal)}>{draft.confirm ? "Confirm topic" : "Create topic"}</button>
+                on:click={() => create(proposal)}>{draft.confirm ? "Create topic anyway" : "Create topic"}</button>
             </div>
           </div>
         {:else if linking?.id === proposal.id}
