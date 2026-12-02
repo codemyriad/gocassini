@@ -44,6 +44,35 @@ async function start(options: Parameters<typeof reviewApp>[0] & { embedded?: boo
   return fixture;
 }
 
+describe("the review counts", () => {
+  it("are asked again only on a return to the tab once suggestions are off", async () => {
+    const { queue } = await start({ embedded: true, enabled: false });
+    expect(queue.queries).toHaveLength(1);
+    expect(host.textContent).not.toContain("Needs review");
+    // Opening and closing a meeting asks nothing.
+    await page.getByRole("button", { name: /^Hiring sync/ }).click();
+    await expect.poll(() => host.querySelector('[aria-label="Meeting view"]')).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => host.querySelector('[aria-label="Meeting view"]')).toBeNull();
+    await settle();
+    expect(queue.queries).toHaveLength(1);
+    // A return to the tab asks once, and finds them switched on.
+    queue.enabled = true;
+    window.dispatchEvent(new Event("focus"));
+    await expect.element(rail()).toBeVisible();
+    await settle();
+    expect(queue.queries).toHaveLength(2);
+  });
+
+  it("are asked once per return to the tab while suggestions are on", async () => {
+    const { queue } = await start({ embedded: true });
+    const before = queue.queries.length;
+    window.dispatchEvent(new Event("focus"));
+    await settle();
+    expect(queue.queries.length - before).toBe(1);
+  });
+});
+
 describe("Needs review and the selected room", () => {
   it("counts on the rail what the sheet shows, and offers the other rooms from an empty room", async () => {
     // Nothing waits in Engineering.

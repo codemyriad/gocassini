@@ -284,13 +284,34 @@
   // caller's meetings; null where the operator offers none.
   let needsReviewOpen = false;
   let reviewCounts: { total: number; byMeeting: Record<string, number> } | null = null;
-  async function refreshReviewCounts() {
-    if (!dataProvider.loadReviewQueue) return;
+  // Whether the operator last said topic suggestions are off (or locked off):
+  // then nothing asks again but a return to the tab (`recheck`).
+  let reviewOff = false;
+  // One count request at a time; a refresh asked for meanwhile runs once after
+  // it, so a decision made during the request is still counted.
+  let reviewCountsRunning = false;
+  let reviewCountsAgain = false;
+  async function refreshReviewCounts(recheck = false) {
+    if (!dataProvider.loadReviewQueue || (reviewOff && !recheck)) return;
+    if (reviewCountsRunning) {
+      reviewCountsAgain = true;
+      return;
+    }
+    reviewCountsRunning = true;
     try {
-      const queue = await dataProvider.loadReviewQueue({ limit: 1 });
-      reviewCounts = queue.enabled === false ? null : { total: queue.total, byMeeting: queue.byMeeting ?? {} };
-    } catch {
-      // A failed refresh keeps the last counts rather than hiding the queue.
+      do {
+        reviewCountsAgain = false;
+        try {
+          const queue = await dataProvider.loadReviewQueue({ limit: 1 });
+          if (destroyed) return;
+          reviewOff = queue.enabled === false;
+          reviewCounts = reviewOff ? null : { total: queue.total, byMeeting: queue.byMeeting ?? {} };
+        } catch {
+          // A failed refresh keeps the last counts rather than hiding the queue.
+        }
+      } while (reviewCountsAgain && !reviewOff);
+    } finally {
+      reviewCountsRunning = false;
     }
   }
   // The rail counts what the sheet shows: with a room selected, that room's
@@ -1447,7 +1468,9 @@
   // caller's searches (annotations/tags shares search's rate budget).
   function refreshOnReturn() {
     refreshCatalogWhenVisible();
-    if (document.visibilityState === "visible") void refreshReviewCounts();
+    // Counts come with each catalog refresh while suggestions are on; when
+    // they are off, this is the one time they are asked about again.
+    if (document.visibilityState === "visible" && reviewOff) void refreshReviewCounts(true);
     if (document.visibilityState === "visible") {
       refreshTags();
     }
