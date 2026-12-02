@@ -27,7 +27,9 @@ type PopoverOptions = { anchor: HTMLElement | null; close: () => void; fitTo?: H
 // inside the viewport, so no screen positions a popover itself. It closes on
 // Esc, on a click outside, and when focus moves to something else; a click on
 // the anchor is left to the anchor, which toggles it. Focus lost with the
-// popover goes back to the anchor.
+// popover goes back to the anchor. The anchor counts as part of the popover
+// for the keyboard: an Esc pressed on it closes the popover and goes no
+// further, and focus that leaves it for something else closes the popover too.
 export function popover(node: HTMLElement, options: PopoverOptions) {
   let { anchor, close, fitTo } = options;
   const place = () => {
@@ -67,12 +69,25 @@ export function popover(node: HTMLElement, options: PopoverOptions) {
       close();
     }
   };
+  // Focus that left the anchor itself is on its way to another control, and
+  // is not called back to the anchor when the popover goes.
+  let movingOn = false;
   // Not when focus leaves for nowhere, as it does when the window loses it.
   const onFocusout = (event: FocusEvent) => {
     const next = event.relatedTarget;
     if (next instanceof Node && !node.contains(next) && !anchor?.contains(next)) {
+      movingOn = event.currentTarget === anchor;
       close();
+      setTimeout(() => (movingOn = false));
     }
+  };
+  const listen = (element: HTMLElement | null) => {
+    element?.addEventListener("keydown", onKeydown);
+    element?.addEventListener("focusout", onFocusout);
+  };
+  const unlisten = (element: HTMLElement | null) => {
+    element?.removeEventListener("keydown", onKeydown);
+    element?.removeEventListener("focusout", onFocusout);
   };
   const observer = new ResizeObserver(place);
   observer.observe(node);
@@ -81,21 +96,30 @@ export function popover(node: HTMLElement, options: PopoverOptions) {
   window.addEventListener("resize", place);
   window.addEventListener("scroll", place, true);
   window.addEventListener("pointerdown", onPointerdown);
-  node.addEventListener("keydown", onKeydown);
-  node.addEventListener("focusout", onFocusout);
+  listen(node);
+  listen(anchor);
   return {
     update(next: PopoverOptions) {
+      if (next.anchor !== anchor) {
+        unlisten(anchor);
+        listen(next.anchor);
+      }
+      if (next.fitTo !== fitTo) {
+        if (fitTo) observer.unobserve(fitTo);
+        if (next.fitTo) observer.observe(next.fitTo);
+      }
       ({ anchor, close, fitTo } = next);
       place();
     },
     destroy() {
       observer.disconnect();
+      unlisten(anchor);
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("pointerdown", onPointerdown);
       const scope = anchor?.getRootNode() as Document | ShadowRoot | undefined;
       const active = scope?.activeElement;
-      if (anchor?.isConnected && (!active || active === document.body || node.contains(active))) {
+      if (!movingOn && anchor?.isConnected && (!active || active === document.body || node.contains(active))) {
         anchor.focus();
       }
     },
