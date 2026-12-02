@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -176,6 +177,9 @@ type topicsStore struct {
 	// lifecycle holds the retirement tombstones; nil in tests of the store
 	// alone.
 	lifecycle *Store
+	// startersDeferred is set while a starter installation waits for the
+	// first build of the tag index.
+	startersDeferred atomic.Bool
 }
 
 func newTopicsStore(store *annotationStore) *topicsStore {

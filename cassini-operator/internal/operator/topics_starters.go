@@ -32,9 +32,10 @@ const starterAuthor = "Cassini starter library"
 // the people using it. A starter nobody edited moves to its current wording.
 func (s *topicsStore) installStarters(ctx context.Context) error {
 	// The first build of the tag index is still running: wait for it, so a
-	// starter finds the tag people already use under its name. The
-	// reconciler calls again.
+	// starter finds the tag people already use under its name. The worker
+	// reconciles again as soon as the build is done (startersDue).
 	if s.rebuildPending.Load() {
+		s.startersDeferred.Store(true)
 		return nil
 	}
 	for version := 1; version <= startertopics.LibraryVersion; version++ {
@@ -60,7 +61,14 @@ func (s *topicsStore) installStarters(ctx context.Context) error {
 			return err
 		}
 	}
+	s.startersDeferred.Store(false)
 	return nil
+}
+
+// startersDue says whether an installation that waited for the first build
+// of the tag index can run now that the build is done.
+func (s *topicsStore) startersDue() bool {
+	return s.startersDeferred.Load() && !s.rebuildPending.Load()
 }
 
 // addStarters installs the starters a library version introduced.

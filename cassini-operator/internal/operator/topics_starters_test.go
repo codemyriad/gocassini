@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	ann "cassini-annotations"
 	"cassini-annotations/startertopics"
@@ -332,5 +333,45 @@ func TestStartersInstallWhateverCassiniChangedThisHour(t *testing.T) {
 	var count int
 	if err := s.store.db.QueryRow(`SELECT count(*) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&count); err != nil || count != len(startertopics.Catalog) {
 		t.Fatalf("installed %d starters: %v", count, err)
+	}
+}
+
+// Suggestions switched on while the first build of the tag index runs: the
+// starters wait for the build, and the worker installs them as soon as it
+// ends rather than at the next hourly reconcile.
+func TestStartersWaitingForTheTagIndexInstallWhenItIsBuilt(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	ctx := context.Background()
+	store := s.store.annotationStore
+	store.rebuildPending.Store(true)
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	starters := func() int {
+		var n int
+		if err := s.store.db.QueryRow(`SELECT count(*) FROM topic_library WHERE origin LIKE 'starter:%'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := starters(); n != 0 {
+		t.Fatalf("%d starters installed before the tag index was built", n)
+	}
+	justReconciled := time.Now()
+	if s.reconcileDue(justReconciled) {
+		t.Fatal("a reconcile is due while the build still runs")
+	}
+	store.rebuildPending.Store(false)
+	if !s.reconcileDue(justReconciled) {
+		t.Fatal("the end of the build does not bring the reconcile forward")
+	}
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := starters(); n != len(startertopics.Catalog) {
+		t.Fatalf("installed %d starters, want %d", n, len(startertopics.Catalog))
+	}
+	if s.reconcileDue(time.Now()) {
+		t.Fatal("a reconcile is still due after the starters are installed")
 	}
 }

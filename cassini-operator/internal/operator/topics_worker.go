@@ -314,7 +314,7 @@ func (s *topicsService) loop() {
 	defer ticker.Stop()
 	var lastReconcile time.Time
 	for {
-		if s.on(s.rt.ctx) && (s.reconcileNow.Swap(false) || time.Since(lastReconcile) >= topicsReconcileEvery) {
+		if s.on(s.rt.ctx) && (s.reconcileNow.Swap(false) || s.reconcileDue(lastReconcile)) {
 			if err := s.reconcile(s.rt.ctx); err != nil && s.rt.ctx.Err() == nil {
 				s.logf("reconcile: %v", err)
 			} else {
@@ -340,6 +340,13 @@ func (s *topicsService) loop() {
 		case <-ticker.C:
 		}
 	}
+}
+
+// reconcileDue says whether the loop reconciles now: once an hour, and as
+// soon as the first build of the tag index ends for a starter installation
+// that waited for it.
+func (s *topicsService) reconcileDue(last time.Time) bool {
+	return time.Since(last) >= topicsReconcileEvery || s.store.startersDue()
 }
 
 // recordingIdle says whether no recording runs or has just ended. Topic work
