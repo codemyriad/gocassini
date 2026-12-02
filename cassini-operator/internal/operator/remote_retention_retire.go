@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 )
 
@@ -127,7 +128,7 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 			}
 			receipts = append(receipts, r)
 		}
-		if err := rows.Close(); err != nil {
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return err
 		}
 		for _, r := range receipts {
@@ -156,7 +157,7 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 			}
 			tagRecords = append(tagRecords, r)
 		}
-		if err := tagRows.Close(); err != nil {
+		if err := errors.Join(tagRows.Err(), tagRows.Close()); err != nil {
 			return err
 		}
 		for _, r := range tagRecords {

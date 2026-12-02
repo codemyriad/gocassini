@@ -761,7 +761,9 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, target topi
 				}
 				topic := topicForScoring{TagID: tagID}
 				_ = tx.QueryRowContext(ctx, `SELECT label_folded FROM topic_library WHERE tag_id=?`, tagID).Scan(&topic.LabelFolded)
-				if carried.has(ctx, tx, topic) {
+				if has, err := carried.has(ctx, tx, topic); err != nil {
+					return err
+				} else if has {
 					return refuseTopic(http.StatusConflict, "confirmed")
 				}
 			}

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -268,7 +269,9 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		if carried.has(ctx, tx, t) {
+		if has, err := carried.has(ctx, tx, t); err != nil {
+			return err
+		} else if has {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,?,?,?,?,?,?)`,
 				name, t.TagID, topicVerdictConfirmed, topicVerdictSourceDirect, now, payload, t.DefinitionSHA, t.scorerKey()); err != nil {
 				return err
@@ -350,22 +353,18 @@ type topicCarried struct {
 	labels map[string]bool
 }
 
-func (c topicCarried) has(ctx context.Context, tx *sql.Tx, t topicForScoring) bool {
+// has says whether the meeting carries the topic: its tag, a tag with its
+// label, or a tag the topic was confirmed under as an alias. A failed read of
+// the aliases is an error, never "not carried".
+func (c topicCarried) has(ctx context.Context, tx *sql.Tx, t topicForScoring) (bool, error) {
 	if c.ids[t.TagID] || c.labels[t.LabelFolded] {
-		return true
+		return true, nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT alias_tag_id FROM topic_tag_alias WHERE tag_id=?`, t.TagID)
+	aliases, err := queryTopicRows(ctx, tx, scanTopicString, `SELECT alias_tag_id FROM topic_tag_alias WHERE tag_id=?`, t.TagID)
 	if err != nil {
-		return false
+		return false, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var alias string
-		if rows.Scan(&alias) == nil && c.ids[alias] {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(aliases, func(alias string) bool { return c.ids[alias] }), nil
 }
 
 // settleCarriedSuggestions applies scoring's first rule to a meeting whose
@@ -392,7 +391,9 @@ func settleCarriedSuggestions(ctx context.Context, tx *sql.Tx, name string, now 
 		return err
 	}
 	for _, p := range open {
-		if !carried.has(ctx, tx, topicForScoring{TagID: p.tagID, LabelFolded: p.label}) {
+		if has, err := carried.has(ctx, tx, topicForScoring{TagID: p.tagID, LabelFolded: p.label}); err != nil {
+			return err
+		} else if !has {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_verdict(opus_name,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,?,?,?,?,?,?)`,
