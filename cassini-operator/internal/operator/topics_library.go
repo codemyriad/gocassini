@@ -491,6 +491,18 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 			http.NotFound(w, r)
 			return
 		}
+		// Describing a tag keeps its name: no job renames the files here,
+		// so another label would give one tag id two names.
+		var named bool
+		if err := scope.store.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM annotation_tag WHERE tag_id=? AND label_folded=? AND opus_name IN (SELECT value FROM json_each(?)))`,
+			in.FromTagID, foldTagLabel(label), namesJSON(scope.visible)).Scan(&named); err != nil {
+			s.tagIndexFailed(w, caller, err)
+			return
+		}
+		if !named {
+			writeJSONError(w, http.StatusBadRequest, "label differs from the tag's")
+			return
+		}
 		tagID, origin = in.FromTagID, "tag"
 	} else {
 		id, found, err := scope.store.ResolveLabel(ctx, label, scope.visible)

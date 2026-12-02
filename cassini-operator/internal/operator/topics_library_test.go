@@ -773,3 +773,20 @@ func TestApprovingAProposalAdoptsAVisibleTagOfThatName(t *testing.T) {
 		t.Fatalf("approve: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// Describing a tag keeps its name: nothing renames the files, so a topic
+// under another label would give the tag two names.
+func TestDescribingATagKeepsItsName(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	rec := topicCall(h, http.MethodPost, "/library", "alice", `{"requestId":"r1","label":"Finance","definition":"Money.","fromTagId":"tag_budget"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("describing tag_budget as Finance: %d %s", rec.Code, rec.Body)
+	}
+	if _, exists, _ := topicByID(context.Background(), topics.store.db, "tag_budget"); exists {
+		t.Fatal("a refused description made a topic")
+	}
+	// The tag's own name in another case is its name.
+	if topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", `{"requestId":"r2","label":"Budget","definition":"Money.","fromTagId":"tag_budget"}`)); topic.TagID != "tag_budget" {
+		t.Fatalf("describing tag_budget: %+v", topic)
+	}
+}
