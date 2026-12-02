@@ -32,14 +32,19 @@ const (
 	// topicGateRule names the acceptance test of fitTopicGate. A stored gate
 	// fitted under another rule is fitted again as a topic's first fit.
 	topicGateRule = 2
+	// The strictest gate a fit may choose, in hundredths: a threshold of
+	// 0.80 and a margin of 0.12.
+	topicGateMaxThreshold = 80
+	topicGateMaxMargin    = 12
 )
 
-// topicGateGrid are the gates a fit chooses from: both cutoffs start at the global gate.
-// Verdicts on surfaced suggestions cannot validate newly admitted meetings.
+// topicGateGrid are the gates a fit chooses from, in steps of 0.01: both
+// cutoffs start at the global gate and only grow stricter, because verdicts
+// on surfaced suggestions cannot validate newly admitted meetings.
 var topicGateGrid = func() [][2]float64 {
 	var grid [][2]float64
-	for t := int(math.Round(topicScorerDefaults.Threshold * 100)); t <= 80; t++ {
-		for m := int(math.Round(topicScorerDefaults.Margin * 100)); m <= 12; m++ {
+	for t := int(math.Round(topicScorerDefaults.Threshold * 100)); t <= topicGateMaxThreshold; t++ {
+		for m := int(math.Round(topicScorerDefaults.Margin * 100)); m <= topicGateMaxMargin; m++ {
 			grid = append(grid, [2]float64{float64(t) / 100, float64(m) / 100})
 		}
 	}

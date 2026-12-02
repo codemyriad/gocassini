@@ -59,7 +59,13 @@ const (
 	topicsArchiveProbeTimeout = 30 * time.Second
 	// topicsReconcileEvery is the reconciler's period.
 	topicsReconcileEvery = time.Hour
-	topicsVersionsTTL    = time.Minute
+	// topicsWorkerTick is how often the idle worker looks for work without
+	// being woken: a hold that ends or a retry that falls due is picked up
+	// within it.
+	topicsWorkerTick = 30 * time.Second
+	// topicsVersionsTTL is how long the worker trusts the versions the CLI
+	// last reported.
+	topicsVersionsTTL = time.Minute
 	// topicsVersionsTimeout bounds `cassini topics versions`, as
 	// modelInventory bounds `models list`.
 	topicsVersionsTimeout = 15 * time.Second
@@ -349,7 +355,7 @@ func (t *topicsService) loop() {
 	} else if n > 0 {
 		t.logf("%d meetings were running when the operator stopped; queued again", n)
 	}
-	ticker := time.NewTicker(30 * time.Second)
+	ticker := time.NewTicker(topicsWorkerTick)
 	defer ticker.Stop()
 	var upkeep topicsUpkeep
 	for {

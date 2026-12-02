@@ -32,6 +32,9 @@ const (
 	// the model again.
 	previewDraftVectorTTL = 10 * time.Minute
 	previewDraftVectors   = 64
+	// previewTimeout bounds one preview request: the wait for the preview
+	// slot, the model check and the matching.
+	previewTimeout = 30 * time.Second
 )
 
 // topicWorkGate admits optional model work now or not at all. ok is false
@@ -191,7 +194,7 @@ func (s *annotationService) previewTopicMatches(w http.ResponseWriter, r *http.R
 		return
 	}
 	t := s.rt.topics
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), previewTimeout)
 	defer cancel()
 	select {
 	case t.previewSlot <- struct{}{}:

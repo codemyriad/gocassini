@@ -141,6 +141,10 @@ const (
 // was blocked, with a fresh set of attempts.
 const topicMaxAttempts = 5
 
+// topicMaxLastError is how many bytes of a failure topic_meeting.last_error
+// keeps, as the blocked list in Settings shows it.
+const topicMaxLastError = 500
+
 // topicBlockedRetryAfter is how long a meeting blocked by its failures waits
 // before the reconciler tries it again: what failed may have been fixed
 // meanwhile, and a meeting that keeps failing costs a few attempts a day.
@@ -388,8 +392,8 @@ func (s *topicsStore) release(ctx context.Context, row topicMeetingRow, retryAt 
 func (s *topicsStore) fail(ctx context.Context, row topicMeetingRow, cause error) (blocked bool, err error) {
 	defer s.settle(row)
 	message := cause.Error()
-	if len(message) > 500 {
-		message = message[:500]
+	if len(message) > topicMaxLastError {
+		message = message[:topicMaxLastError]
 	}
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
 		var attempts, requeue int
