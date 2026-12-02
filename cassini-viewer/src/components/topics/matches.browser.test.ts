@@ -19,7 +19,7 @@ it("previews the latest definition, ignores late replies and keeps the unsaved d
   // so a slow runner cannot make two quick fills look like two pauses.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
-    const input = page.getByRole("textbox", { name: "Definition" });
+    const input = page.getByRole("textbox", { name: "What is this topic about?" });
     await input.fill("partial");
     await input.fill("a finished description");
     expect(previewTopicMatches).not.toHaveBeenCalled();
@@ -59,7 +59,7 @@ it("browses every match and resets to the sample when the definition changes", a
   }));
   const app = mount(TopicEditor, { target: host, props: { provider: { previewTopicMatches } } });
   try {
-    const input = page.getByRole("textbox", { name: "Definition" });
+    const input = page.getByRole("textbox", { name: "What is this topic about?" });
     await input.fill("User experience");
     const browse = page.getByRole("button", { name: "Browse all 43 matches" });
     await expect.element(page.getByText("Showing 1–3 of 43 matching passages", { exact: false })).toBeVisible();
@@ -97,7 +97,7 @@ it("explains missed passages of a built-in topic by its phrases, not its definit
   try {
     await expect.element(page.getByText(STARTER_MISSED_NOTE)).toBeVisible();
     expect(previewTopicMatches.mock.calls[0][1]).toBe("tag_wrap");
-    await page.getByRole("textbox", { name: "Definition" }).fill("How we end our calls.");
+    await page.getByRole("textbox", { name: "What is this topic about?" }).fill("How we end our calls.");
     await expect.element(page.getByText(/try adjusting the definition/)).toBeVisible();
     expect(page.getByText(STARTER_MISSED_NOTE).query()).toBeNull();
   } finally {
@@ -117,6 +117,8 @@ it("says why a new definition cannot be compared yet and asks again by itself", 
   try {
     const preview = page.getByRole("region", { name: "Passage preview" });
     await expect.element(preview).toHaveTextContent("waits while a meeting is being recorded or transcribed");
+    // A heading of its own, above the group headings, under the sheet's.
+    await expect.element(preview.getByRole("heading", { name: "Passage preview", level: 3 })).toBeVisible();
     // Asking again by hand cannot help, so no link offers it.
     expect(preview.getByRole("button").query()).toBeNull();
     await expect.element(page.getByText("“We ship on Friday.”")).toBeVisible();

@@ -67,7 +67,7 @@
 
 {#if loading || failure || result}
   <section class="grid gap-2 rounded-box border border-base-300 p-2.5 text-xs" aria-label="Passage preview">
-    <strong>Passage preview</strong>
+    <h3 class="font-semibold">Passage preview</h3>
     <p role="status" class="text-base-content/70">
       {#if failure}
         {failure.text}

@@ -37,14 +37,21 @@
   $: topicIds = new Set((library?.library ?? []).filter((t) => t.status === "active").map((t) => t.tagId));
 
   let libraryLoads = 0;
+  // Set when the library could not be read and none was read before: the
+  // topic tabs are missing, and the Tags tab says why.
+  let libraryFailed = false;
   async function loadLibrary() {
     if (!provider.loadTopicLibrary) return;
     const load = ++libraryLoads;
     try {
       const loaded = await provider.loadTopicLibrary();
-      if (load === libraryLoads) library = loaded;
+      if (load === libraryLoads) {
+        library = loaded;
+        libraryFailed = false;
+      }
     } catch {
       // The last library stays: dropping it would close a topic being edited.
+      if (load === libraryLoads) libraryFailed = !library;
     }
   }
   const dispatch = createEventDispatcher<{ close: void; changed: void }>();
@@ -79,8 +86,11 @@
     else if (id === "describe") {
       describing = tag;
       tab = "topics";
-    } else if (id === "delete") confirming = { action: { kind: "delete", tagId: tag.tagId }, title: text.delete_title({ name: tag.label }), verb: $LL.common.action.delete() };
-    else editing = { tagId: tag.tagId, choosing: id === "color" ? "color" : null, conflict: null };
+    } else if (id === "delete") {
+      // Each delete asks afresh: unticking the box once is not a setting.
+      retireToo = true;
+      confirming = { action: { kind: "delete", tagId: tag.tagId }, title: text.delete_title({ name: tag.label }), verb: $LL.common.action.delete() };
+    } else editing = { tagId: tag.tagId, choosing: id === "color" ? "color" : null, conflict: null };
   }
 
   function pickInto({ detail }: CustomEvent<TagPick>) {
@@ -92,10 +102,12 @@
 
   async function run(action: TagAction) {
     confirming = null;
+    let retired = "";
     // Deleting a described tag keeps its topic unless asked to retire it.
     if (action.kind === "delete" && retireToo && topicIds.has(action.tagId) && provider.saveTopic) {
       const topic = library?.library?.find((t) => t.tagId === action.tagId);
       if (topic) {
+        retired = topic.label;
         try {
           await provider.saveTopic({ tagId: topic.tagId, expectRevision: topic.revision, status: "retired" });
         } catch {
@@ -109,6 +121,9 @@
     }
     retireFailed = "";
     const error = await jobs.run(action);
+    // The topic was retired first, so that nothing is deleted when that fails;
+    // a refused delete leaves it retired, and says so.
+    if (error && retired) retireFailed = `The tag was not deleted, but “${retired}” is now retired. Restore it under Retired in the Topics tab to have it suggested again.`;
     if (!error) {
       editing = null;
       refocus(action.tagId);
@@ -138,7 +153,10 @@
 
   function onKeydown(event: KeyboardEvent) {
     if (event.key === "Tab") {
-      const items = [...sheet.querySelectorAll<HTMLButtonElement>("button, input")].filter((item) => !item.disabled && item.tabIndex >= 0);
+      // Every control that takes focus and is shown: not one inside a closed
+      // <details>, nor a tab other than the selected one.
+      const items = [...sheet.querySelectorAll<HTMLElement>("button, input, textarea, select, a[href], summary")]
+        .filter((item) => !(item as HTMLButtonElement).disabled && item.tabIndex >= 0 && item.checkVisibility());
       const [edge, next] = event.shiftKey ? [items[0], items.at(-1)] : [items.at(-1), items[0]];
       if ((sheet.getRootNode() as Document | ShadowRoot).activeElement === edge) {
         event.preventDefault();
@@ -149,6 +167,22 @@
       if (editing || confirming) dismiss();
       else dispatch("close");
     }
+  }
+
+  // The tabs, in order. Arrow keys, Home and End move between them, and only
+  // the selected one is in the Tab order (the APG tabs pattern).
+  $: TABS = tabsFor(provider, topicsOn);
+  const tabsFor = (p: typeof provider, on: boolean): [typeof tab, string][] =>
+    !on ? [] : [["tags", "Tags"], ["topics", "Topics"], ...(p.loadTopicProposals && p.decideTopicProposal ? [["new", "Proposed topics"] as [typeof tab, string]] : [])];
+  let tablist: HTMLElement;
+  function onTabKeydown(event: KeyboardEvent) {
+    const at = TABS.findIndex(([id]) => id === tab);
+    const to = event.key === "ArrowRight" ? (at + 1) % TABS.length : event.key === "ArrowLeft" ? (at - 1 + TABS.length) % TABS.length
+      : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : -1;
+    if (to < 0) return;
+    event.preventDefault();
+    tab = TABS[to][0];
+    void tick().then(() => tablist?.querySelector<HTMLElement>(`#tm-tab-${tab}`)?.focus());
   }
 
   function onMenuKeydown(event: KeyboardEvent) {
@@ -205,26 +239,29 @@
       <CloseButton label={$LL.common.action.close()} data-close on:click={() => dispatch("close")} />
     </header>
     {#if topicsOn}
-      <div role="tablist" aria-label="Manage" class="tabs tabs-border px-3">
-        <button type="button" role="tab" class="tab" class:tab-active={tab === "tags"} aria-selected={tab === "tags"} on:click={() => (tab = "tags")}>Tags</button>
-        <button type="button" role="tab" class="tab" class:tab-active={tab === "topics"} aria-selected={tab === "topics"} on:click={() => (tab = "topics")}>Topics</button>
-        {#if provider.loadTopicProposals && provider.decideTopicProposal}
-          <button type="button" role="tab" class="tab" class:tab-active={tab === "new"} aria-selected={tab === "new"} on:click={() => (tab = "new")}>Proposed topics</button>
-        {/if}
+      <div bind:this={tablist} role="tablist" aria-label="Manage" class="tabs tabs-border px-3">
+        {#each TABS as [id, name] (id)}
+          <button type="button" role="tab" id={`tm-tab-${id}`} class="tab" class:tab-active={tab === id} aria-selected={tab === id} aria-controls="tm-panel"
+            tabindex={tab === id ? 0 : -1} on:click={() => (tab = id)} on:keydown={onTabKeydown}>{name}</button>
+        {/each}
       </div>
     {/if}
     {#if topicsOn && tab === "new" && library}
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
+      <div id="tm-panel" role="tabpanel" aria-labelledby="tm-tab-new" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
         <TopicInbox {provider} topics={(library.library ?? []).filter((t) => t.status === "active")}
           on:changed={() => { void loadLibrary(); dispatch("changed"); }} />
       </div>
     {:else if topicsOn && tab === "topics" && library}
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
+      <div id="tm-panel" role="tabpanel" aria-labelledby="tm-tab-topics" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
         <TopicsPanel {library} {provider} {tags} describe={describing} on:describeDone={() => (describing = null)}
           on:changed={() => { void loadLibrary(); dispatch("changed"); }} />
       </div>
     {:else}
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
+    <div id={topicsOn ? "tm-panel" : undefined} role={topicsOn ? "tabpanel" : undefined} aria-labelledby={topicsOn ? "tm-tab-tags" : undefined}
+      class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
+      {#if libraryFailed}
+        <p role="alert" class="my-1.5 text-xs text-base-content/75">Topics could not be loaded. <button type="button" class="link font-medium" on:click={loadLibrary}>Try again</button></p>
+      {/if}
       {#if retireFailed}<p role="alert" class="alert alert-error alert-soft my-1.5 py-2 text-sm">{retireFailed}</p>{/if}
       {#if $jobs.notice}<p role="alert" class="alert alert-warning alert-soft sticky top-0 z-10 my-1.5 py-2 text-sm text-base-content">{$jobs.notice}</p>{/if}
       {#if tags.length === 0}<p class="px-2.5 py-6 text-sm text-base-content/60">{text.none_yet()}</p>{/if}

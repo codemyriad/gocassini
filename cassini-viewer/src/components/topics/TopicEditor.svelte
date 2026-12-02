@@ -52,8 +52,13 @@
   }
   let swatch: HTMLButtonElement;
   let input: HTMLInputElement;
+  let textarea: HTMLTextAreaElement;
+  // Ids that tie the fields to their hint, counter and error; several editors
+  // can be open at once.
+  const uid = `topic-editor-${Math.random().toString(36).slice(2, 10)}`;
 
-  onMount(() => input?.focus());
+  // Describing a tag keeps its name, so the definition is the first field.
+  onMount(() => (fromTag && !topic ? textarea : input)?.focus());
 
   $: room = definitionRoom(definition);
   $: valid = label.trim() !== "" && definition.trim() !== "" && room.left >= 0;
@@ -77,6 +82,10 @@
   $: builtIn = starterNote(topic);
   $: leavingBuiltIn = !!builtIn && definition.trim() !== topic?.definition;
   $: warning = roomWarning(fromTag ? rooms : matchedRooms, !!fromTag, adopting);
+  // A refusal about the name is tied to the name field.
+  $: nameRefused = !!error && ["label-taken", "label-exists", "topic-retired"].includes(error.code);
+  // The counter is read out only near the limit, not at every keystroke.
+  $: nearLimit = room.left < 100;
 
   function save(separate = false) {
     if (!valid || busy) return;
@@ -111,8 +120,10 @@
       {/each}
     </fieldset>
   {/if}
+  <label for={`${uid}-name`} class="text-xs font-medium text-base-content/80">Topic name</label>
   <div class="flex items-center gap-1.5" data-tag-color={color}>
-    <input bind:this={input} bind:value={label} type="text" maxlength="64" autocomplete="off" aria-label="Topic name"
+    <input bind:this={input} bind:value={label} id={`${uid}-name`} type="text" maxlength="64" autocomplete="off"
+      aria-invalid={nameRefused || undefined} aria-describedby={nameRefused ? `${uid}-error` : undefined}
       class="input input-sm min-w-0 flex-1 text-[14px]" disabled={!!fromTag && !topic} on:input={() => (error = null)} />
     <button bind:this={swatch} type="button" class="btn btn-square btn-ghost btn-sm" aria-label={`Colour: ${styleName(color)}`}
       aria-haspopup="true" aria-expanded={choosing} on:click={() => (choosing = !choosing)}>
@@ -120,21 +131,23 @@
     </button>
   </div>
   {#if builtIn}<p class="text-xs text-base-content/70" role="note">{builtIn}</p>{/if}
-  <label class="grid gap-1 text-xs">
-    <span class="font-medium text-base-content/80">What is this topic about?</span>
-    <span class="text-base-content/70">Describe one subject in the language people use in your meetings.</span>
-    <textarea bind:value={definition} rows="4" class="textarea textarea-sm w-full text-[13.5px]" aria-label="Definition"
+  <div class="grid gap-1 text-xs">
+    <label for={`${uid}-definition`} class="font-medium text-base-content/80">What is this topic about?</label>
+    <span id={`${uid}-hint`} class="text-base-content/70">Describe one subject in the language people use in your meetings.</span>
+    <textarea bind:this={textarea} bind:value={definition} id={`${uid}-definition`} rows="4" class="textarea textarea-sm w-full text-[13.5px]"
+      aria-describedby={`${uid}-hint ${uid}-count`} aria-invalid={room.left < 0 || undefined}
       placeholder="For example: Preparing a software release, testing it on staging, and deciding when to publish it."
       on:input={() => (error = null)}></textarea>
-    <span class="justify-self-end tabular-nums" class:text-error={room.left < 0} aria-live="polite" data-testid="definition-count">{room.text}</span>
-  </label>
+    <span id={`${uid}-count`} class="justify-self-end tabular-nums" class:text-error={room.left < 0} data-testid="definition-count">{room.text}</span>
+    <span class="sr-only" aria-live="polite">{nearLimit ? room.text : ""}</span>
+  </div>
   {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{STARTER_EDIT_WARNING}</p>{/if}
   <TopicMatchExamples {provider} {definition} tagId={topic?.tagId} />
   <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
   {#if warning}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{warning}</p>{/if}
   {#if error}
     {@const refusal = error}
-    <div class="text-xs text-error" role="alert">
+    <div id={`${uid}-error`} class="text-xs text-error" role="alert">
       {message(refusal)}
       {#if refusal.code === "topic-retired" && refusal.tagId}
         <button type="button" class="link ml-1 font-medium" on:click={() => dispatch("restore", refusal.tagId ?? "")}>Restore it</button>

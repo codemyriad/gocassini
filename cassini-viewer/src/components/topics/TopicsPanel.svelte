@@ -29,6 +29,17 @@
   let busy = false;
   let history: { topic: Topic; revisions: TopicRevision[]; error: string } | null = null;
   let notice = "";
+  // The badge whose meaning is shown under its row: "<tagId> <badge>".
+  let explained = "";
+  const explain = (topic: Topic, badge: string) => (explained = explained === `${topic.tagId} ${badge}` ? "" : `${topic.tagId} ${badge}`);
+  const BROAD_NOTE = "Very common: suggested or confirmed on most of the meetings you can read. The definition may be too general.";
+  const PREPARING_NOTE = "Preparing: Cassini has not read this definition yet. The topic is suggested once it has.";
+  function explanation(topic: Topic, shown: string): string {
+    if (shown === `${topic.tagId} built-in`) return starterNote(topic);
+    if (shown === `${topic.tagId} preparing`) return PREPARING_NOTE;
+    if (shown === `${topic.tagId} broad`) return BROAD_NOTE;
+    return "";
+  }
 
   $: topics = library.library ?? [];
   $: active = topics.filter((t) => t.status === "active");
@@ -200,9 +211,11 @@
           <div class="flex flex-wrap items-center gap-2">
             <TagChip label={topic.label} color={colorFor({ tagId: topic.tagId, color: topic.color ?? "" })} icon={topic.icon ?? ""} />
             <span class="text-xs tabular-nums text-base-content/65">{usageLine(topic)}</span>
-            {#if topic.starter}<span class="badge badge-ghost badge-sm" title={starterNote(topic)}>Built-in</span>{/if}
-            {#if topic.preparing}<span class="badge badge-ghost badge-sm">Preparing</span>{/if}
-            {#if topic.broad}<span class="badge badge-warning badge-soft badge-sm text-base-content" title="Suggested or confirmed on most of the meetings you can read: the definition may be too general.">Very common</span>{/if}
+            <!-- Each badge is a button that shows what it means under the row,
+                 for keyboard and touch as well as the mouse. -->
+            {#if topic.starter}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} built-in`} on:click={() => explain(topic, "built-in")}>Built-in</button>{/if}
+            {#if topic.preparing}<button type="button" class="badge badge-ghost badge-sm cursor-pointer" aria-expanded={explained === `${topic.tagId} preparing`} on:click={() => explain(topic, "preparing")}>Preparing</button>{/if}
+            {#if topic.broad}<button type="button" class="badge badge-warning badge-soft badge-sm cursor-pointer text-base-content" aria-expanded={explained === `${topic.tagId} broad`} on:click={() => explain(topic, "broad")}>Very common</button>{/if}
             <!-- One group: on a narrow panel the three buttons move to the next line together. -->
             <span class="ml-auto flex gap-2">
               <button type="button" class="btn btn-ghost btn-xs" aria-label={`Edit ${topic.label}`} on:click={() => (editing = { topic, fromTag: null, rooms: null, error: null })}>Edit</button>
@@ -210,6 +223,7 @@
               <button type="button" class="btn btn-ghost btn-xs" aria-label={`Retire ${topic.label}`} disabled={busy} on:click={() => setStatus(topic, "retired")}>Retire</button>
             </span>
           </div>
+          {#if explanation(topic, explained)}<p class="text-xs text-base-content/70" role="note">{explanation(topic, explained)}</p>{/if}
           <p class="line-clamp-3 text-[13px] text-base-content/80">{topic.definition}</p>
         {/if}
         {#if history?.topic.tagId === topic.tagId}

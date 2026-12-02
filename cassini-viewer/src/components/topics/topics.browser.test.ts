@@ -1,6 +1,6 @@
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import TagManager from "../tags/TagManager.svelte";
 import { AnnotationError, type TagJob, type VocabularyTag } from "../../viewer/annotations";
 import { colorFor, TAG_COLORS } from "../../viewer/tagPalette";
@@ -89,7 +89,7 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "New topic" }).click();
     await page.getByLabelText("Topic name").fill("Hiring");
     await expect.element(page.getByRole("button", { name: "Create topic" })).toBeDisabled();
-    await page.getByLabelText("Definition").fill("Recruiting: job descriptions, interviews and offers.");
+    await page.getByLabelText("What is this topic about?").fill("Recruiting: job descriptions, interviews and offers.");
     await expect.element(page.getByText("People who can tag meetings can see this topic’s name and definition.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Create topic" }).click();
     await vi.waitFor(() => expect(saves).toHaveLength(1));
@@ -103,11 +103,46 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "New topic" }).click();
     await page.getByLabelText("Topic name").fill("Hiring");
     const counter = page.getByTestId("definition-count");
-    await page.getByLabelText("Definition").fill("x".repeat(999));
+    await page.getByLabelText("What is this topic about?").fill("x".repeat(999));
     await expect.element(counter).toHaveTextContent(/^1 character left$/);
-    await page.getByLabelText("Definition").fill("x".repeat(1003));
+    await page.getByLabelText("What is this topic about?").fill("x".repeat(1003));
     await expect.element(counter).toHaveTextContent(/^3 characters over the limit$/);
     await expect.element(page.getByRole("button", { name: "Create topic" })).toBeDisabled();
+  });
+
+  it("names the fields by their visible labels and reads the counter out only near the limit", async () => {
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "New topic" }).click();
+    const definition = page.getByRole("textbox", { name: "What is this topic about?", exact: true });
+    await expect.element(page.getByRole("textbox", { name: "Topic name", exact: true })).toBeVisible();
+    await expect.element(definition).toHaveAccessibleDescription(/Describe one subject in the language people use in your meetings\. 1000 characters left/);
+    const live = host.querySelector('[aria-live="polite"]')!;
+    await definition.fill("Budgets.");
+    expect(live.textContent).toBe("");
+    await definition.fill("x".repeat(950));
+    await expect.poll(() => live.textContent).toBe("50 characters left");
+    await definition.fill("x".repeat(1001));
+    await expect.element(definition).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("ties a refusal about the name to the name field", async () => {
+    saveError = new AnnotationError(409, "label-exists", "tag_hiring");
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "Edit budget" }).click();
+    await page.getByLabelText("Topic name").fill("hiring");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const name = page.getByRole("textbox", { name: "Topic name" });
+    await expect.element(name).toHaveAttribute("aria-invalid", "true");
+    await expect.element(name).toHaveAccessibleDescription(/Another tag on your meetings is already called “hiring”/);
+  });
+
+  it("puts the cursor in the definition when a tag is described, its name being fixed", async () => {
+    open();
+    await page.getByRole("button", { name: "Actions for hiring" }).click();
+    await page.getByRole("menuitem", { name: "Describe as topic…" }).click();
+    await expect.element(page.getByRole("textbox", { name: "What is this topic about?" })).toHaveFocus();
   });
 
   it("lets a reviewer edit a starter before adding it", async () => {
@@ -116,7 +151,7 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "New topic" }).click();
     await page.getByRole("button", { name: "Pricing" }).click();
     await expect.element(page.getByLabelText("Topic name")).toHaveValue("Pricing");
-    await expect.element(page.getByLabelText("Definition")).toHaveValue("Deciding what to charge customers: price points, a free tier versus paid plans, subscriptions, discounts and what customers are willing to pay.");
+    await expect.element(page.getByLabelText("What is this topic about?")).toHaveValue("Deciding what to charge customers: price points, a free tier versus paid plans, subscriptions, discounts and what customers are willing to pay.");
     expect(saves).toHaveLength(0);
     await page.getByLabelText("Topic name").fill("Support pricing");
     await page.getByRole("button", { name: "Create topic" }).click();
@@ -129,7 +164,7 @@ describe("the Topics tab", () => {
     await page.getByRole("tab", { name: "Topics" }).click();
     await page.getByRole("button", { name: "New topic" }).click();
     await page.getByLabelText("Topic name").fill("travel");
-    await page.getByLabelText("Definition").fill("Trips.");
+    await page.getByLabelText("What is this topic about?").fill("Trips.");
     await page.getByRole("button", { name: "Create topic" }).click();
     await expect.element(page.getByText("“travel” was a topic that has been retired.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "create a separate topic" }).click();
@@ -173,7 +208,7 @@ describe("the Topics tab", () => {
     await page.getByRole("menuitem", { name: "Describe as topic…" }).click();
     await expect.element(page.getByLabelText("Topic name")).toHaveValue("hiring");
     await expect.element(page.getByText("only on meetings from “Leadership 1:1”", { exact: false })).toBeVisible();
-    await page.getByLabelText("Definition").fill("Recruiting.");
+    await page.getByLabelText("What is this topic about?").fill("Recruiting.");
     await page.getByRole("button", { name: "Create topic" }).click();
     await vi.waitFor(() => expect(saves[0]).toMatchObject({ fromTagId: "tag_hiring", label: "hiring" }));
     // The tag has no stored colour: the topic takes the one the tag is shown in.
@@ -227,10 +262,24 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "Edit Wrapping up" }).click();
     await expect.element(page.getByText(/Built-in topic\. Cassini looks for typical English phrases near the end of the meeting/)).toBeVisible();
     expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull();
-    await page.getByLabelText("Definition").fill("How we end our calls.");
+    await page.getByLabelText("What is this topic about?").fill("How we end our calls.");
     await expect.element(page.getByText(STARTER_EDIT_WARNING)).toBeVisible();
-    await page.getByLabelText("Definition").fill(wording);
+    await page.getByLabelText("What is this topic about?").fill(wording);
     await vi.waitFor(() => expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull());
+  });
+
+  it("says what each badge means to keyboard and touch users too", async () => {
+    library = { enabled: true, ready: true, library: [topic({ preparing: true, broad: true, starter: { position: "anywhere" } })] };
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    for (const [badge, says] of [["Preparing", "Cassini has not read this definition yet"], ["Very common", "The definition may be too general"], ["Built-in", "Built-in topic. Cassini looks for typical English phrases"]]) {
+      const button = page.getByRole("button", { name: badge, exact: true });
+      await button.click();
+      await expect.element(button).toHaveAttribute("aria-expanded", "true");
+      await expect.element(page.getByRole("note").filter({ hasText: says })).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Built-in", exact: true }).click();
+    expect(page.getByRole("note").query()).toBeNull();
   });
 
   it("writes a colour only when the person picks one", async () => {
@@ -247,7 +296,7 @@ describe("the Topics tab", () => {
     expect(saves).toEqual([]);
     // A new definition is sent alone.
     await page.getByRole("button", { name: "Edit budget" }).click();
-    await page.getByLabelText("Definition").fill("Budgets, spending and forecasts.");
+    await page.getByLabelText("What is this topic about?").fill("Budgets, spending and forecasts.");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await vi.waitFor(() => expect(saves).toEqual([{ tagId: "tag_budget", expectRevision: 1, definition: "Budgets, spending and forecasts." }]));
     await expect.element(page.getByRole("status").filter({ hasText: "Saved." })).toHaveTextContent(/^Saved\.$/);
@@ -274,7 +323,7 @@ describe("the Topics tab", () => {
     await vi.waitFor(() => expect(p.updateTag).toHaveBeenCalledWith("tag_budget", { label: "finance" }));
     await page.getByRole("tab", { name: "Topics" }).click();
     await page.getByRole("button", { name: "Edit finance" }).click();
-    await page.getByLabelText("Definition").fill("Budgets, spending and forecasts.");
+    await page.getByLabelText("What is this topic about?").fill("Budgets, spending and forecasts.");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await vi.waitFor(() => expect(saves).toEqual([{ tagId: "tag_budget", expectRevision: 2, definition: "Budgets, spending and forecasts." }]));
   });
@@ -283,7 +332,7 @@ describe("the Topics tab", () => {
     const p = open();
     await page.getByRole("tab", { name: "Topics" }).click();
     await page.getByRole("button", { name: "Edit budget" }).click();
-    await page.getByLabelText("Definition").fill("Budgets, spending and forecasts.");
+    await page.getByLabelText("What is this topic about?").fill("Budgets, spending and forecasts.");
     // Someone else renamed and reworded it meanwhile.
     library = { enabled: true, ready: true, library: [topic({ label: "finance", definition: "Money.", revision: 2 })] };
     saveError = new AnnotationError(409, "revision-conflict");
@@ -295,7 +344,7 @@ describe("the Topics tab", () => {
     expect(refusal.element().textContent).not.toContain("Close it");
     expect(p.loadTopicLibrary.mock.calls.length).toBeGreaterThan(loads);
     // The typed definition stays; the name nobody typed follows the current one.
-    await expect.element(page.getByLabelText("Definition")).toHaveValue("Budgets, spending and forecasts.");
+    await expect.element(page.getByLabelText("What is this topic about?")).toHaveValue("Budgets, spending and forecasts.");
     await expect.element(page.getByLabelText("Topic name")).toHaveValue("finance");
     saveError = null;
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -322,12 +371,12 @@ describe("the Topics tab", () => {
     const p = open();
     await page.getByRole("tab", { name: "Topics" }).click();
     await page.getByRole("button", { name: "Edit budget" }).click();
-    await page.getByLabelText("Definition").fill("Budgets, spending and forecasts.");
+    await page.getByLabelText("What is this topic about?").fill("Budgets, spending and forecasts.");
     p.loadTopicLibrary.mockRejectedValue(new Error("down"));
     saveError = new AnnotationError(409, "revision-conflict");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.element(page.getByRole("alert")).toHaveTextContent("What you typed is kept");
-    await expect.element(page.getByLabelText("Definition")).toHaveValue("Budgets, spending and forecasts.");
+    await expect.element(page.getByLabelText("What is this topic about?")).toHaveValue("Budgets, spending and forecasts.");
   });
 
   it("retires the topic of a deleted tag when asked", async () => {
@@ -357,6 +406,70 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "Delete", exact: true }).click();
     await expect.element(page.getByText("could not be retired, so the tag was not deleted", { exact: false })).toBeVisible();
     expect(p.deleteTag).not.toHaveBeenCalled();
+  });
+
+  it("asks again whether to retire the topic at each delete", async () => {
+    open();
+    await page.getByRole("button", { name: "Actions for budget" }).click();
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    await page.getByRole("checkbox", { name: /Also retire this topic/ }).click();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: "Actions for budget" }).click();
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    await expect.element(page.getByRole("checkbox", { name: /Also retire this topic/ })).toBeChecked();
+  });
+
+  it("says the topic stays retired when the delete after it is refused", async () => {
+    const p = open();
+    p.deleteTag.mockRejectedValueOnce(new AnnotationError(409, "busy"));
+    await page.getByRole("button", { name: "Actions for budget" }).click();
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect.element(page.getByText("The tag was not deleted, but “budget” is now retired.", { exact: false })).toBeVisible();
+  });
+
+  it("says when the topics could not be loaded, and loads them on Try again", async () => {
+    const p = provider();
+    p.loadTopicLibrary.mockRejectedValueOnce(new Error("down"));
+    open(p);
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Topics could not be loaded.");
+    expect(page.getByRole("tab", { name: "Topics" }).query()).toBeNull();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.element(page.getByRole("tab", { name: "Topics" })).toBeVisible();
+    expect(page.getByText("Topics could not be loaded.", { exact: false }).query()).toBeNull();
+  });
+
+  it("moves between the tabs with the arrow keys, and only the chosen tab is in the Tab order", async () => {
+    const p = open();
+    Object.assign(p, { loadTopicProposals: vi.fn(async () => ({ enabled: true, proposals: [] })), decideTopicProposal: vi.fn() });
+    const tags = page.getByRole("tab", { name: "Tags" });
+    await expect.element(tags).toHaveAttribute("tabindex", "0");
+    await expect.element(page.getByRole("tab", { name: "Topics", exact: true })).toHaveAttribute("tabindex", "-1");
+    await expect.element(page.getByRole("tabpanel", { name: "Tags" })).toBeVisible();
+    (tags.element() as HTMLElement).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(page.getByRole("tab", { name: "Topics", exact: true })).toHaveFocus();
+    await expect.element(page.getByRole("tab", { name: "Topics", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect.element(page.getByRole("tabpanel", { name: "Topics" })).toBeVisible();
+    await userEvent.keyboard("{End}");
+    await expect.element(page.getByRole("tab", { name: "Proposed topics" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(page.getByRole("tab", { name: "Tags" })).toHaveFocus();
+  });
+
+  it("keeps Tab inside the sheet when the last control is a link or a text box", async () => {
+    open();
+    await page.getByRole("tab", { name: "Topics" }).click();
+    await page.getByRole("button", { name: "New topic" }).click();
+    const definition = page.getByRole("textbox", { name: "What is this topic about?" });
+    await expect.element(definition).toBeVisible();
+    // The folded Retired list is the last control shown: the Restore buttons
+    // inside it are not, so Tab from it goes back to the top of the sheet.
+    const sheet = host.querySelector<HTMLElement>('[role="dialog"]')!;
+    (page.getByText("Retired (1)").element() as HTMLElement).focus();
+    await userEvent.keyboard("{Tab}");
+    expect(sheet.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(sheet.querySelector("[data-close]"));
   });
 
   it("warns when a typed name is an existing tag's", async () => {
