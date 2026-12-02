@@ -23,8 +23,8 @@ const (
 // not for a web request, so without the reserve checking past meetings would
 // hold every core of a four-core host, meeting after meeting. When the cores
 // cannot be counted the CLI keeps its default.
-func (s *topicsService) embedThreads() int {
-	if n := s.settings().Threads; n > 0 {
+func (t *topicsService) embedThreads() int {
+	if n := t.settings().Threads; n > 0 {
 		return n
 	}
 	if strings.TrimSpace(os.Getenv(envTopicsThreads)) != "" || probeOnlineCPUs() < 1 {

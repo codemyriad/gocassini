@@ -255,11 +255,11 @@ func (rt *Runtime) topicsUnavailableMessage() string {
 }
 
 // pausedWithSettings is paused for settings not saved yet.
-func (s *topicsService) pausedWithSettings(ctx context.Context, settings topicSettings) string {
+func (t *topicsService) pausedWithSettings(ctx context.Context, settings topicSettings) string {
 	if !settings.Enabled {
 		return "disabled"
 	}
-	return s.modelPaused(ctx)
+	return t.modelPaused(ctx)
 }
 
 func (rt *Runtime) postTopicBackfill(w http.ResponseWriter, r *http.Request) {

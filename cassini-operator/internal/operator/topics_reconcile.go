@@ -28,54 +28,54 @@ const (
 // Settings shows it per meeting and the backfill estimate multiplies it.
 const topicSecondsPerMeeting = 25
 
-func (s *topicsService) reconcile(ctx context.Context) error {
+func (t *topicsService) reconcile(ctx context.Context) error {
 	// Starters that cannot be installed now are tried again at the next
 	// reconcile; the rest of the pass does not depend on them.
-	if s.on(ctx) {
-		if err := s.store.installStarters(ctx); err != nil && ctx.Err() == nil {
-			s.logf("reconcile: starter topics: %v", err)
+	if t.on(ctx) {
+		if err := t.store.installStarters(ctx); err != nil && ctx.Err() == nil {
+			t.logf("reconcile: starter topics: %v", err)
 		}
 	}
-	if _, err := s.store.recoverRunning(ctx); err != nil {
+	if _, err := t.store.recoverRunning(ctx); err != nil {
 		return err
 	}
 	// Before anything that needs the model: a deleted meeting's data goes
 	// even when the versions cannot be read.
-	archive := s.archiveListing(ctx)
-	s.forgetGoneMeetings(ctx, archive)
-	versions, err := s.currentVersions(ctx)
+	archive := t.archiveListing(ctx)
+	t.forgetGoneMeetings(ctx, archive)
+	versions, err := t.currentVersions(ctx)
 	if err != nil {
 		return err
 	}
-	stored, err := s.vectors.embedKeys(ctx)
+	stored, err := t.vectors.embedKeys(ctx)
 	if err != nil {
 		return err
 	}
-	queued, rescore, err := s.store.requeueStale(ctx, versions, s.vectors.generation, stored, s.vectors.embedKey)
+	queued, rescore, err := t.store.requeueStale(ctx, versions, t.vectors.generation, stored, t.vectors.embedKey)
 	if err != nil {
 		return err
 	}
-	rescored, handed, err := s.rescoreStaleScorer(ctx, rescore, versions)
+	rescored, handed, err := t.rescoreStaleScorer(ctx, rescore, versions)
 	if err != nil {
 		return err
 	}
 	queued += handed
 	if rescored > 0 {
-		s.statsMu.Lock()
-		s.stats.Rescored += rescored
-		s.statsMu.Unlock()
-		s.logf("reconcile rescored %d meetings from their stored vectors for a changed scorer", rescored)
+		t.statsMu.Lock()
+		t.stats.Rescored += rescored
+		t.statsMu.Unlock()
+		t.logf("reconcile rescored %d meetings from their stored vectors for a changed scorer", rescored)
 	}
-	missing, err := s.queueMissedPublishes(ctx, archive)
+	missing, err := t.queueMissedPublishes(ctx, archive)
 	if err != nil {
-		s.logf("reconcile: missed publishes: %v", err)
+		t.logf("reconcile: missed publishes: %v", err)
 	}
-	s.statsMu.Lock()
-	s.stats.LastReconcileUTC = nowUTCString()
-	s.statsMu.Unlock()
+	t.statsMu.Lock()
+	t.stats.LastReconcileUTC = nowUTCString()
+	t.statsMu.Unlock()
 	if queued+missing > 0 {
-		s.logf("reconcile queued %d stale and %d missed meetings", queued, missing)
-		s.wakeUp()
+		t.logf("reconcile queued %d stale and %d missed meetings", queued, missing)
+		t.wakeUp()
 	}
 	return nil
 }
@@ -199,17 +199,17 @@ func (s *topicsStore) storedKeyNow(ctx context.Context, storedKey func(context.C
 // definitions have no vectors yet. So is the rest of the list once a
 // recording starts, because the worker gives way to recordings and this
 // pass does not. handed counts those.
-func (s *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicStaleScorer, versions topicVersions) (rescored, handed int, err error) {
+func (t *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicStaleScorer, versions topicVersions) (rescored, handed int, err error) {
 	for _, m := range stale {
 		if ctx.Err() != nil {
 			return rescored, handed, ctx.Err()
 		}
 		settled := false
-		if s.recordingIdle() {
+		if t.recordingIdle() {
 			var scored bool
-			settled, scored, err = s.rescoreMeeting(ctx, m.name, versions)
+			settled, scored, err = t.rescoreMeeting(ctx, m.name, versions)
 			if err != nil {
-				s.logf("rescore %s from its stored vectors: %v", m.name, err)
+				t.logf("rescore %s from its stored vectors: %v", m.name, err)
 				settled = false
 			}
 			if scored {
@@ -219,7 +219,7 @@ func (s *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicSta
 		if settled {
 			continue
 		}
-		changed, err := s.store.enqueue(ctx, m.name, m.job, topicPriorityRescore, topicEnqueue{})
+		changed, err := t.store.enqueue(ctx, m.name, m.job, topicPriorityRescore, topicEnqueue{})
 		if errors.Is(err, errMeetingRetired) {
 			continue
 		}
@@ -237,19 +237,19 @@ func (s *topicsService) rescoreStaleScorer(ctx context.Context, stale []topicSta
 // stored vectors and records the scorer that did it. settled is false when
 // the worker must do it instead; scored says whether suggestions were
 // written (a meeting queued, retired or deleted meanwhile is settled without).
-func (s *topicsService) rescoreMeeting(ctx context.Context, name string, versions topicVersions) (settled, scored bool, err error) {
-	set, ok, err := s.vectors.meeting(ctx, name)
+func (t *topicsService) rescoreMeeting(ctx context.Context, name string, versions topicVersions) (settled, scored bool, err error) {
+	set, ok, err := t.vectors.meeting(ctx, name)
 	if err != nil || !ok || set.ModelRevision != versions.ModelRevision || set.RecipeVersion != versions.RecipeVersion || set.ChunkerVersion != versions.ChunkerVersion {
 		return false, false, err
 	}
 	// Read for each meeting, as the worker does: the library can change
 	// during a long pass.
-	inputs, ready, err := s.store.scoringInputs(ctx, versions)
+	inputs, ready, err := t.store.scoringInputs(ctx, versions)
 	if err != nil || !ready {
 		return false, false, err
 	}
 	scores := scoreMeetingTopics(set.passages(), inputs)
-	err = s.store.inTx(ctx, func(tx *sql.Tx) error {
+	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
 		settled, scored = false, false
 		var key, state string
 		err := tx.QueryRowContext(ctx, `SELECT COALESCE(embed_key,''),state FROM topic_meeting WHERE opus_name=?`, name).Scan(&key, &state)
@@ -268,14 +268,14 @@ func (s *topicsService) rescoreMeeting(ctx context.Context, name string, version
 		if key != set.EmbedKey {
 			return nil
 		}
-		if err := s.store.notRetired(ctx, name); err != nil {
+		if err := t.store.notRetired(ctx, name); err != nil {
 			settled = errors.Is(err, errMeetingRetired)
 			if settled {
 				return nil
 			}
 			return err
 		}
-		if err := s.store.applyScores(ctx, tx, name, set.PayloadSHA256, scores); err != nil {
+		if err := t.store.applyScores(ctx, tx, name, set.PayloadSHA256, scores); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET scorer_key=? WHERE opus_name=?`, inputs.ScorerKey, name); err != nil {
@@ -312,13 +312,13 @@ const topicsMissedHookWindow = 2 * topicsReconcileEvery
 // new recording. An older one was published while suggestions were switched
 // off or locked: it is queued as a past meeting, so that "checked since" stays
 // true without a long absence coming back as a burst of work ahead of builds.
-func (s *topicsService) queueMissedPublishes(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
-	enabledAt, err := s.store.meta(ctx, topicMetaEnabledAt)
-	if err != nil || enabledAt == "" || s.targets == nil {
+func (t *topicsService) queueMissedPublishes(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
+	enabledAt, err := t.store.meta(ctx, topicMetaEnabledAt)
+	if err != nil || enabledAt == "" || t.targets == nil {
 		return 0, err
 	}
 	type publish struct{ id, finished string }
-	jobs, err := queryTopicRows(ctx, s.rt.store.db, func(scan func(...any) error) (publish, error) {
+	jobs, err := queryTopicRows(ctx, t.rt.store.db, func(scan func(...any) error) (publish, error) {
 		var p publish
 		err := scan(&p.id, &p.finished)
 		return p, err
@@ -326,7 +326,7 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context, archive func()
 	if err != nil || len(jobs) == 0 {
 		return 0, err
 	}
-	recent := s.store.now().Add(-topicsMissedHookWindow)
+	recent := t.store.now().Add(-topicsMissedHookWindow)
 	published := map[string]int{}
 	for _, p := range jobs {
 		published[p.id] = topicPriorityBackfill
@@ -334,7 +334,7 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context, archive func()
 			published[p.id] = topicPriorityPublish
 		}
 	}
-	known, err := s.store.meetingNames(ctx)
+	known, err := t.store.meetingNames(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -343,12 +343,12 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context, archive func()
 		return 0, err
 	}
 	queued := 0
-	for _, t := range targets {
-		priority, ok := published[t.JobID]
-		if !ok || known[t.OpusName] {
+	for _, target := range targets {
+		priority, ok := published[target.JobID]
+		if !ok || known[target.OpusName] {
 			continue
 		}
-		n, err := s.store.queueIfMissing(ctx, t, priority)
+		n, err := t.store.queueIfMissing(ctx, target, priority)
 		if err != nil {
 			return queued, err
 		}
@@ -409,20 +409,20 @@ func (s *topicsStore) queueMissing(ctx context.Context, targets []searchBackfill
 
 // forgetRetiredVectors drops vectors of meetings retired while topic
 // suggestions could not see it happen (an operator that crashed mid-way).
-func (s *topicsService) forgetRetiredVectors(ctx context.Context) error {
-	names, err := queryTopicRows(ctx, s.vectors.db, scanTopicString, `SELECT opus_name FROM passage_set`)
+func (t *topicsService) forgetRetiredVectors(ctx context.Context) error {
+	names, err := queryTopicRows(ctx, t.vectors.db, scanTopicString, `SELECT opus_name FROM passage_set`)
 	if err != nil {
 		return err
 	}
 	for _, name := range names {
-		if !errors.Is(s.store.notRetired(ctx, name), errMeetingRetired) {
+		if !errors.Is(t.store.notRetired(ctx, name), errMeetingRetired) {
 			continue
 		}
 		release, err := meetingProjectionLocks.acquire(ctx, name)
 		if err != nil {
 			return err
 		}
-		err = s.vectors.forgetMeeting(ctx, name)
+		err = t.vectors.forgetMeeting(ctx, name)
 		release()
 		if err != nil {
 			return err
@@ -433,23 +433,23 @@ func (s *topicsService) forgetRetiredVectors(ctx context.Context) error {
 
 // archiveListing reads the archive's recordings once for a reconcile pass,
 // whichever of its steps ask; nil when the archive cannot be listed here.
-func (s *topicsService) archiveListing(ctx context.Context) func() ([]searchBackfillTarget, error) {
+func (t *topicsService) archiveListing(ctx context.Context) func() ([]searchBackfillTarget, error) {
 	return sync.OnceValues(func() ([]searchBackfillTarget, error) {
-		if s.targets == nil {
+		if t.targets == nil {
 			return nil, nil
 		}
-		return s.targets(ctx)
+		return t.targets(ctx)
 	})
 }
 
 // forgetGoneMeetings removes what meetings that no longer exist left in the
 // two topic stores. It needs no model and reads no transcript.
-func (s *topicsService) forgetGoneMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) {
-	if err := s.forgetRetiredVectors(ctx); err != nil {
-		s.logf("reconcile: retired vectors: %v", err)
+func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) {
+	if err := t.forgetRetiredVectors(ctx); err != nil {
+		t.logf("reconcile: retired vectors: %v", err)
 	}
-	if _, err := s.forgetVanishedMeetings(ctx, archive); err != nil {
-		s.logf("reconcile: vanished meetings: %v", err)
+	if _, err := t.forgetVanishedMeetings(ctx, archive); err != nil {
+		t.logf("reconcile: vanished meetings: %v", err)
 	}
 }
 
@@ -468,11 +468,11 @@ func (s *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 // looked up, and only "not there" removes its data: a lookup that fails keeps
 // it for the next pass. A meeting with a tombstone needs no lookup, because
 // Cassini itself took the recording away.
-func (s *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
-	if s.targets == nil || s.delivered == nil {
+func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
+	if t.targets == nil || t.delivered == nil {
 		return 0, nil
 	}
-	known, err := s.storedMeetingNames(ctx)
+	known, err := t.storedMeetingNames(ctx)
 	if err != nil || len(known) == 0 {
 		return 0, err
 	}
@@ -481,8 +481,8 @@ func (s *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		return 0, err
 	}
 	present := make(map[string]bool, len(targets))
-	for _, t := range targets {
-		present[strings.TrimSpace(t.OpusName)] = true
+	for _, target := range targets {
+		present[strings.TrimSpace(target.OpusName)] = true
 	}
 	forgotten := 0
 	for _, name := range known {
@@ -490,13 +490,13 @@ func (s *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 			continue
 		}
 		reason := ""
-		if s.store.lifecycle != nil {
-			reason = (ExAppConfig{lifecycle: s.store.lifecycle}).retiredMeetingReason(ctx, name)
+		if t.store.lifecycle != nil {
+			reason = (ExAppConfig{lifecycle: t.store.lifecycle}).retiredMeetingReason(ctx, name)
 		}
 		if reason == "" {
-			_, exists, err := s.delivered(ctx, name)
+			_, exists, err := t.delivered(ctx, name)
 			if err != nil {
-				s.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
+				t.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
 				continue
 			}
 			if exists {
@@ -504,10 +504,10 @@ func (s *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 			}
 			reason = meetingRetireReasonDeleted
 		}
-		if err := s.forgetMeeting(ctx, name, reason); err != nil {
+		if err := t.forgetMeeting(ctx, name, reason); err != nil {
 			return forgotten, err
 		}
-		s.logf("%s is no longer in the archive; its topic data was removed", name)
+		t.logf("%s is no longer in the archive; its topic data was removed", name)
 		forgotten++
 	}
 	return forgotten, nil
@@ -517,16 +517,16 @@ func (s *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 // in name order. A receipt counts until it has been scrubbed: a batch
 // receipt's target row goes when its meeting is forgotten, and a single
 // receipt keeps its meeting's name but then only says why it was removed.
-func (s *topicsService) storedMeetingNames(ctx context.Context) ([]string, error) {
+func (t *topicsService) storedMeetingNames(ctx context.Context) ([]string, error) {
 	seen := map[string]bool{}
 	for _, source := range []struct {
 		db    *sql.DB
 		query string
 	}{
-		{s.store.db, `SELECT opus_name FROM topic_meeting UNION SELECT opus_name FROM topic_suggestion UNION SELECT opus_name FROM topic_verdict UNION SELECT opus_name FROM topic_proposal_member
+		{t.store.db, `SELECT opus_name FROM topic_meeting UNION SELECT opus_name FROM topic_suggestion UNION SELECT opus_name FROM topic_verdict UNION SELECT opus_name FROM topic_proposal_member
  UNION SELECT opus_name FROM topic_receipt_target
  UNION SELECT opus_name FROM topic_receipt WHERE opus_name IS NOT NULL AND CAST(response AS TEXT) NOT IN ('{"` + meetingRetireReasonDeleted + `":true}','{"` + meetingRetireReasonExpired + `":true}')`},
-		{s.vectors.db, `SELECT opus_name FROM passage_set`},
+		{t.vectors.db, `SELECT opus_name FROM passage_set`},
 	} {
 		names, err := queryTopicRows(ctx, source.db, scanTopicString, source.query)
 		if err != nil {
@@ -547,22 +547,22 @@ func (s *topicsService) storedMeetingNames(ctx context.Context) ([]string, error
 // forgetMeeting removes one meeting from both topic stores, as retirement
 // does: the vectors under the meeting's projection lock, then the rows and
 // receipts in one annotations transaction.
-func (s *topicsService) forgetMeeting(ctx context.Context, name, reason string) error {
+func (t *topicsService) forgetMeeting(ctx context.Context, name, reason string) error {
 	release, err := meetingProjectionLocks.acquire(ctx, name)
 	if err != nil {
 		return err
 	}
-	err = s.vectors.forgetMeeting(ctx, name)
+	err = t.vectors.forgetMeeting(ctx, name)
 	release()
 	if err != nil {
 		return err
 	}
-	release, err = annotationMutationLocks.acquire(ctx, s.store.path)
+	release, err = annotationMutationLocks.acquire(ctx, t.store.path)
 	if err != nil {
 		return err
 	}
 	defer release()
-	return s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, name, reason) })
+	return t.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, name, reason) })
 }
 
 // topicBackfillResult is what a "Check past meetings" request queued.

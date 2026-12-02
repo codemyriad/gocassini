@@ -188,14 +188,14 @@ type topicsHoldStatus struct {
 
 // workerStatus is a copy of the worker's counters with the hold in force and
 // the standing problems filled in.
-func (s *topicsService) workerStatus() topicsWorkerStats {
-	s.statsMu.Lock()
-	defer s.statsMu.Unlock()
-	st := s.stats
-	if s.holdingLocked() {
-		st.Hold = &topicsHoldStatus{Reason: s.hold.reason, Cause: s.hold.cause}
+func (t *topicsService) workerStatus() topicsWorkerStats {
+	t.statsMu.Lock()
+	defer t.statsMu.Unlock()
+	st := t.stats
+	if t.holdingLocked() {
+		st.Hold = &topicsHoldStatus{Reason: t.hold.reason, Cause: t.hold.cause}
 	}
-	st.Problems = s.standingProblemsLocked()
+	st.Problems = t.standingProblemsLocked()
 	return st
 }
 
@@ -273,32 +273,32 @@ func sqliteFileUnreadable(err error) bool {
 	return false
 }
 
-func (s *topicsService) logf(format string, args ...any) {
-	if s.logger != nil {
-		s.logger.Printf("topics: "+format, args...)
+func (t *topicsService) logf(format string, args ...any) {
+	if t.logger != nil {
+		t.logger.Printf("topics: "+format, args...)
 	}
 }
 
-func (s *topicsService) wakeUp() {
+func (t *topicsService) wakeUp() {
 	select {
-	case s.wake <- struct{}{}:
+	case t.wake <- struct{}{}:
 	default:
 	}
 }
 
-func (s *topicsService) settings() topicSettings { return s.rt.currentSettings().TopicSuggestions }
+func (t *topicsService) settings() topicSettings { return t.rt.currentSettings().TopicSuggestions }
 
 // on is the runtime's gate, asked again at each step of the loop.
-func (s *topicsService) on(ctx context.Context) bool { return s.rt.topicSuggestionsOn(ctx) }
+func (t *topicsService) on(ctx context.Context) bool { return t.rt.topicSuggestionsOn(ctx) }
 
 // startWorker runs the worker and the reconciler until the runtime stops.
 // It must be called before the operator serves requests: it first removes
 // the work directories of an earlier run, and a request may make one.
-func (s *topicsService) startWorker() {
-	s.start.Do(func() {
-		s.removeLeftoverWorkDirs()
-		s.rt.workerWG.Add(1)
-		go s.loop()
+func (t *topicsService) startWorker() {
+	t.start.Do(func() {
+		t.removeLeftoverWorkDirs()
+		t.rt.workerWG.Add(1)
+		go t.loop()
 	})
 }
 
@@ -306,12 +306,12 @@ func (s *topicsService) startWorker() {
 // killed left under the work root. A deferred removal does not run then, and
 // each directory holds a link to or a copy of a whole recording, or draft
 // definitions, that retention and deletion would never reach.
-func (s *topicsService) removeLeftoverWorkDirs() {
-	root := s.rt.cfg.WorkRoot
+func (t *topicsService) removeLeftoverWorkDirs() {
+	root := t.rt.cfg.WorkRoot
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			s.logf("look for leftover work directories: %v", err)
+			t.logf("look for leftover work directories: %v", err)
 		}
 		return
 	}
@@ -321,13 +321,13 @@ func (s *topicsService) removeLeftoverWorkDirs() {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(root, entry.Name())); err != nil {
-			s.logf("remove leftover work directory %s: %v", entry.Name(), err)
+			t.logf("remove leftover work directory %s: %v", entry.Name(), err)
 			continue
 		}
 		removed++
 	}
 	if removed > 0 {
-		s.logf("removed %d work directories an earlier run left behind", removed)
+		t.logf("removed %d work directories an earlier run left behind", removed)
 	}
 }
 
@@ -342,34 +342,34 @@ func isTopicsWorkDir(name string) bool {
 	return false
 }
 
-func (s *topicsService) loop() {
-	defer s.rt.workerWG.Done()
-	if n, err := s.store.recoverRunning(s.rt.ctx); err != nil {
-		s.logf("recover running rows: %v", err)
+func (t *topicsService) loop() {
+	defer t.rt.workerWG.Done()
+	if n, err := t.store.recoverRunning(t.rt.ctx); err != nil {
+		t.logf("recover running rows: %v", err)
 	} else if n > 0 {
-		s.logf("%d meetings were running when the operator stopped; queued again", n)
+		t.logf("%d meetings were running when the operator stopped; queued again", n)
 	}
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	var upkeep topicsUpkeep
 	for {
-		s.upkeep(s.rt.ctx, &upkeep)
-		for s.rt.ctx.Err() == nil && s.runOnce(s.rt.ctx) {
+		t.upkeep(t.rt.ctx, &upkeep)
+		for t.rt.ctx.Err() == nil && t.runOnce(t.rt.ctx) {
 		}
 		// Nothing to embed: recluster rooms, while no one is recording. A
 		// recording that starts cancels the pass, as it cancels an embed.
-		if s.on(s.rt.ctx) && s.rt.ctx.Err() == nil {
-			if workCtx, done, ok := s.beginUnlessRecording(s.rt.ctx); ok {
-				if err := s.proposalPass(workCtx); err != nil && workCtx.Err() == nil {
-					s.logf("proposals: %v", err)
+		if t.on(t.rt.ctx) && t.rt.ctx.Err() == nil {
+			if workCtx, done, ok := t.beginUnlessRecording(t.rt.ctx); ok {
+				if err := t.proposalPass(workCtx); err != nil && workCtx.Err() == nil {
+					t.logf("proposals: %v", err)
 				}
 				done()
 			}
 		}
 		select {
-		case <-s.rt.ctx.Done():
+		case <-t.rt.ctx.Done():
 			return
-		case <-s.wake:
+		case <-t.wake:
 		case <-ticker.C:
 		}
 	}
@@ -383,13 +383,13 @@ type topicsUpkeep struct{ reconciled, forgotten time.Time }
 // still removes, as often, what meetings deleted or retired in the meantime
 // left in the topic stores: removing data does not wait for the feature to
 // come back. That needs no model and reads no transcript.
-func (s *topicsService) upkeep(ctx context.Context, u *topicsUpkeep) {
-	if s.on(ctx) {
-		if !s.reconcileNow.Swap(false) && !s.reconcileDue(u.reconciled) {
+func (t *topicsService) upkeep(ctx context.Context, u *topicsUpkeep) {
+	if t.on(ctx) {
+		if !t.reconcileNow.Swap(false) && !t.reconcileDue(u.reconciled) {
 			return
 		}
-		if err := s.reconcile(ctx); err != nil && ctx.Err() == nil {
-			s.logf("reconcile: %v", err)
+		if err := t.reconcile(ctx); err != nil && ctx.Err() == nil {
+			t.logf("reconcile: %v", err)
 			return
 		}
 		u.reconciled = time.Now()
@@ -399,23 +399,23 @@ func (s *topicsService) upkeep(ctx context.Context, u *topicsUpkeep) {
 	if ctx.Err() != nil || time.Since(u.forgotten) < topicsReconcileEvery {
 		return
 	}
-	s.forgetGoneMeetings(ctx, s.archiveListing(ctx))
+	t.forgetGoneMeetings(ctx, t.archiveListing(ctx))
 	u.forgotten = time.Now()
 }
 
 // reconcileDue says whether the loop reconciles now: once an hour, and as
 // soon as the first build of the tag index ends for a starter installation
 // that waited for it.
-func (s *topicsService) reconcileDue(last time.Time) bool {
-	return time.Since(last) >= topicsReconcileEvery || s.store.startersDue()
+func (t *topicsService) reconcileDue(last time.Time) bool {
+	return time.Since(last) >= topicsReconcileEvery || t.store.startersDue()
 }
 
 // recordingIdle says whether no recording runs or has just ended. Topic work
 // runs only then, whatever the processing policy allows a build.
-func (s *topicsService) recordingIdle() bool {
-	s.rt.priorityMu.Lock()
-	defer s.rt.priorityMu.Unlock()
-	return s.rt.recordingIdleLocked()
+func (t *topicsService) recordingIdle() bool {
+	t.rt.priorityMu.Lock()
+	defer t.rt.priorityMu.Unlock()
+	return t.rt.recordingIdleLocked()
 }
 
 // beginUnlessRecording is the gate for topic work that must not wait, such as
@@ -423,22 +423,22 @@ func (s *topicsService) recordingIdle() bool {
 // the work runs under workCtx, which derives from ctx and is cancelled when a
 // recording starts (context.Cause is then errRecordingPriority), and the
 // caller calls done when the work ends.
-func (s *topicsService) beginUnlessRecording(ctx context.Context) (workCtx context.Context, done func(), ok bool) {
-	return s.rt.tryBeginTopicWork(ctx)
+func (t *topicsService) beginUnlessRecording(ctx context.Context) (workCtx context.Context, done func(), ok bool) {
+	return t.rt.tryBeginTopicWork(ctx)
 }
 
 // paused says why the worker cannot run now, "" when it can. Locked reads
 // as switched off.
-func (s *topicsService) paused(ctx context.Context) string {
-	if !s.rt.topicsUnlocked(ctx) {
+func (t *topicsService) paused(ctx context.Context) string {
+	if !t.rt.topicsUnlocked(ctx) {
 		return "disabled"
 	}
-	return s.pausedWithSettings(ctx, s.settings())
+	return t.pausedWithSettings(ctx, t.settings())
 }
 
 // modelPaused says why the embedding model cannot run, "" when it can.
-func (s *topicsService) modelPaused(ctx context.Context) string {
-	models, err := s.rt.cachedModelInventory(ctx, deviceCPU)
+func (t *topicsService) modelPaused(ctx context.Context) string {
+	models, err := t.rt.cachedModelInventory(ctx, deviceCPU)
 	if err != nil {
 		return topicReasonModelUnavailable
 	}
@@ -457,208 +457,208 @@ func (s *topicsService) modelPaused(ctx context.Context) string {
 	return topicReasonModelUnavailable
 }
 
-func (s *topicsService) setPaused(reason string) {
-	s.statsMu.Lock()
-	s.stats.Paused = reason
-	s.statsMu.Unlock()
+func (t *topicsService) setPaused(reason string) {
+	t.statsMu.Lock()
+	t.stats.Paused = reason
+	t.statsMu.Unlock()
 }
 
 // holdWorker pauses the whole worker for reason: one minute, doubling while
 // the same reason repeats, at most topicsHoldMax. The first hold of a run is
 // recorded as the worker's last error.
-func (s *topicsService) holdWorker(reason string, cause error) {
+func (t *topicsService) holdWorker(reason string, cause error) {
 	err := fmt.Errorf("%s: %w; no meeting is read until this is over, and no attempt is used", reason, cause)
-	s.statsMu.Lock()
-	defer s.statsMu.Unlock()
-	if s.hold.reason != reason {
-		s.endHoldLocked()
-		s.hold = topicsHold{reason: reason}
+	t.statsMu.Lock()
+	defer t.statsMu.Unlock()
+	if t.hold.reason != reason {
+		t.endHoldLocked()
+		t.hold = topicsHold{reason: reason}
 	}
-	s.hold.cause = cause.Error()
-	s.hold.failures++
-	wait := min(topicRetryDelay(s.hold.failures), topicsHoldMax)
-	s.hold.until = s.store.now().Add(wait)
-	if s.hold.failures == 1 {
-		s.logf("%v", err)
-		s.hold.message = err.Error()
-		s.stats.LastError = s.hold.message
+	t.hold.cause = cause.Error()
+	t.hold.failures++
+	wait := min(topicRetryDelay(t.hold.failures), topicsHoldMax)
+	t.hold.until = t.store.now().Add(wait)
+	if t.hold.failures == 1 {
+		t.logf("%v", err)
+		t.hold.message = err.Error()
+		t.stats.LastError = t.hold.message
 	}
 }
 
 // clearHold ends the run of holds for reason: what did not answer has
 // answered.
-func (s *topicsService) clearHold(reason string) {
-	s.statsMu.Lock()
-	defer s.statsMu.Unlock()
-	if s.hold.reason == reason {
-		s.endHoldLocked()
+func (t *topicsService) clearHold(reason string) {
+	t.statsMu.Lock()
+	defer t.statsMu.Unlock()
+	if t.hold.reason == reason {
+		t.endHoldLocked()
 	}
 }
 
 // endHoldLocked ends the current hold. A last error that still shows the
 // hold falls back to what fails apart from it. The caller holds statsMu.
-func (s *topicsService) endHoldLocked() {
-	if s.hold.message != "" && s.stats.LastError == s.hold.message {
-		s.stats.LastError = s.standingErrorLocked()
+func (t *topicsService) endHoldLocked() {
+	if t.hold.message != "" && t.stats.LastError == t.hold.message {
+		t.stats.LastError = t.standingErrorLocked()
 	}
-	s.hold = topicsHold{}
+	t.hold = topicsHold{}
 }
 
 // reconcileSoon has the worker reconcile before its next pass, as it does
 // when suggestions are switched on.
-func (s *topicsService) reconcileSoon() {
-	s.reconcileNow.Store(true)
-	s.wakeUp()
+func (t *topicsService) reconcileSoon() {
+	t.reconcileNow.Store(true)
+	t.wakeUp()
 }
 
 // tryNow ends any hold and wakes the worker: an administrator changed
 // something, so what did not answer may answer now.
-func (s *topicsService) tryNow() {
-	s.statsMu.Lock()
-	s.endHoldLocked()
-	s.statsMu.Unlock()
-	s.wakeUp()
+func (t *topicsService) tryNow() {
+	t.statsMu.Lock()
+	t.endHoldLocked()
+	t.statsMu.Unlock()
+	t.wakeUp()
 }
 
 // held is the reason the whole worker waits now, "" when it does not.
-func (s *topicsService) held() string {
-	s.statsMu.Lock()
-	defer s.statsMu.Unlock()
-	if s.holdingLocked() {
-		return s.hold.reason
+func (t *topicsService) held() string {
+	t.statsMu.Lock()
+	defer t.statsMu.Unlock()
+	if t.holdingLocked() {
+		return t.hold.reason
 	}
 	return ""
 }
 
 // holdingLocked says whether a hold is in force now. The caller holds
 // statsMu.
-func (s *topicsService) holdingLocked() bool {
-	return s.hold.reason != "" && s.store.now().Before(s.hold.until)
+func (t *topicsService) holdingLocked() bool {
+	return t.hold.reason != "" && t.store.now().Before(t.hold.until)
 }
 
 // archiveDown says whether a failed archive read is the archive's failure
 // and not the meeting's: Nextcloud does not answer for its recordings folder
 // either.
-func (s *topicsService) archiveDown(ctx context.Context, err error) bool {
+func (t *topicsService) archiveDown(ctx context.Context, err error) bool {
 	var archiveErr *topicsArchiveError
-	if !errors.As(err, &archiveErr) || errors.Is(err, errMeetingRetired) || s.archiveAnswers == nil {
+	if !errors.As(err, &archiveErr) || errors.Is(err, errMeetingRetired) || t.archiveAnswers == nil {
 		return false
 	}
-	return s.archiveAnswers(ctx) != nil
+	return t.archiveAnswers(ctx) != nil
 }
 
 // runOnce processes at most one meeting; false when there was nothing to do.
-func (s *topicsService) runOnce(ctx context.Context) bool {
-	reason := s.paused(ctx)
+func (t *topicsService) runOnce(ctx context.Context) bool {
+	reason := t.paused(ctx)
 	if reason == "" {
-		reason = s.held()
+		reason = t.held()
 	}
-	s.setPaused(reason)
+	t.setPaused(reason)
 	if reason != "" {
 		return false
 	}
-	versions, err := s.currentVersions(ctx)
+	versions, err := t.currentVersions(ctx)
 	if err != nil || versions.ModelRevision == "" {
-		s.setPaused(topicReasonModelUnavailable)
+		t.setPaused(topicReasonModelUnavailable)
 		return false
 	}
 	// A new model or recipe makes every stored vector stale: queue them now
 	// rather than at the next hourly pass.
-	if s.seenVersions != (topicVersions{}) && s.seenVersions != versions {
-		if err := s.reconcile(ctx); err != nil {
-			s.logf("reconcile after a version change: %v", err)
+	if t.seenVersions != (topicVersions{}) && t.seenVersions != versions {
+		if err := t.reconcile(ctx); err != nil {
+			t.logf("reconcile after a version change: %v", err)
 		}
 	}
-	s.seenVersions = versions
+	t.seenVersions = versions
 	// Wait for recordings before claiming, so a claimed row is running.
-	workCtx, done, err := s.rt.beginTopicWork()
+	workCtx, done, err := t.rt.beginTopicWork()
 	if err != nil {
 		return false
 	}
 	defer done()
 	// The preview may have been locked or switched off while this waited.
-	if !s.on(ctx) {
+	if !t.on(ctx) {
 		return false
 	}
-	if err := s.ensureTextVectors(workCtx, versions); err != nil {
+	if err := t.ensureTextVectors(workCtx, versions); err != nil {
 		if !errors.Is(err, errTopicsLockWait) && workCtx.Err() == nil {
 			// Every pass would start the CLI and load the model again.
-			s.holdWorker(topicReasonDefinitionsFailed, fmt.Errorf("embed definitions: %w", err))
+			t.holdWorker(topicReasonDefinitionsFailed, fmt.Errorf("embed definitions: %w", err))
 		}
 		return false
 	}
-	s.clearHold(topicReasonDefinitionsFailed)
+	t.clearHold(topicReasonDefinitionsFailed)
 	// Switching off stops new claims, even one that waited for a recording.
-	if !s.on(ctx) {
+	if !t.on(ctx) {
 		return false
 	}
 	var problems []string
-	if err := s.fitGates(workCtx, versions); err != nil && workCtx.Err() == nil {
+	if err := t.fitGates(workCtx, versions); err != nil && workCtx.Err() == nil {
 		err = fmt.Errorf("fit topic gates: %w", err)
-		s.recordError(err)
+		t.recordError(err)
 		problems = append(problems, err.Error())
 	}
-	if err := s.rescorePending(workCtx, versions); err != nil && workCtx.Err() == nil {
+	if err := t.rescorePending(workCtx, versions); err != nil && workCtx.Err() == nil {
 		err = fmt.Errorf("rescore: %w", err)
-		s.recordError(err)
+		t.recordError(err)
 		problems = append(problems, err.Error())
 	}
 	// A pass a recording cut short says nothing about these steps.
 	if workCtx.Err() == nil {
-		s.statsMu.Lock()
-		s.passProblems = problems
-		s.statsMu.Unlock()
+		t.statsMu.Lock()
+		t.passProblems = problems
+		t.statsMu.Unlock()
 	}
-	row, ok, err := s.store.claimNext(ctx, !s.buildsWaiting(ctx))
+	row, ok, err := t.store.claimNext(ctx, !t.buildsWaiting(ctx))
 	if err != nil {
-		s.logf("claim: %v", err)
+		t.logf("claim: %v", err)
 		return false
 	}
 	if !ok {
 		return false
 	}
-	s.process(workCtx, row, versions)
+	t.process(workCtx, row, versions)
 	return true
 }
 
 // buildsWaiting says whether a meeting build is queued or running: backfill
 // work waits for it.
-func (s *topicsService) buildsWaiting(ctx context.Context) bool {
+func (t *topicsService) buildsWaiting(ctx context.Context) bool {
 	var n int
-	err := s.rt.store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE stage IN ('build','seal') AND state IN ('queued','running')`).Scan(&n)
+	err := t.rt.store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE stage IN ('build','seal') AND state IN ('queued','running')`).Scan(&n)
 	return err != nil || n > 0
 }
 
 // standingProblemsLocked are what still fail apart from any one meeting: the
 // pass's own steps and definitions that are too long. The caller holds
 // statsMu.
-func (s *topicsService) standingProblemsLocked() []string {
-	problems := slices.Clone(s.passProblems)
-	if s.tooLongNotice != "" {
-		problems = append(problems, s.tooLongNotice)
+func (t *topicsService) standingProblemsLocked() []string {
+	problems := slices.Clone(t.passProblems)
+	if t.tooLongNotice != "" {
+		problems = append(problems, t.tooLongNotice)
 	}
 	return problems
 }
 
 // standingErrorLocked is standingProblemsLocked as one line, for the last
 // error. The caller holds statsMu.
-func (s *topicsService) standingErrorLocked() string {
-	return strings.Join(s.standingProblemsLocked(), "; ")
+func (t *topicsService) standingErrorLocked() string {
+	return strings.Join(t.standingProblemsLocked(), "; ")
 }
 
-func (s *topicsService) recordError(err error) {
-	s.logf("%v", err)
-	s.statsMu.Lock()
-	s.stats.LastError = err.Error()
-	s.statsMu.Unlock()
+func (t *topicsService) recordError(err error) {
+	t.logf("%v", err)
+	t.statsMu.Lock()
+	t.stats.LastError = err.Error()
+	t.statsMu.Unlock()
 }
 
 // process embeds and scores one claimed meeting.
-func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versions topicVersions) {
+func (t *topicsService) process(ctx context.Context, row topicMeetingRow, versions topicVersions) {
 	base := context.WithoutCancel(ctx)
 	deferred := func(retry time.Duration, reason string) {
-		if err := s.store.release(base, row, time.Now().Add(retry), reason); err != nil {
-			s.logf("release %s: %v", row.OpusName, err)
+		if err := t.store.release(base, row, time.Now().Add(retry), reason); err != nil {
+			t.logf("release %s: %v", row.OpusName, err)
 		}
 	}
 	// fail charges the meeting an attempt, unless the work was stopped: a
@@ -667,84 +667,84 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 	fail := func(err error) {
 		if ctx.Err() != nil {
 			if errors.Is(context.Cause(ctx), errRecordingPriority) {
-				s.countPreemption()
+				t.countPreemption()
 			}
 			deferred(0, "")
 			return
 		}
-		s.failRow(base, row, err)
+		t.failRow(base, row, err)
 	}
-	if err := s.memory(ctx); err != nil {
+	if err := t.memory(ctx); err != nil {
 		if ctx.Err() != nil {
-			s.countPreemption()
+			t.countPreemption()
 			deferred(0, "")
 			return
 		}
-		s.statsMu.Lock()
-		s.stats.MemoryDeferrals++
-		s.statsMu.Unlock()
+		t.statsMu.Lock()
+		t.stats.MemoryDeferrals++
+		t.statsMu.Unlock()
 		deferred(topicsMemoryRetry, "waiting for memory")
 		return
 	}
-	tmp, err := os.MkdirTemp(s.rt.cfg.WorkRoot, topicsWorkDirPrefix)
+	tmp, err := os.MkdirTemp(t.rt.cfg.WorkRoot, topicsWorkDirPrefix)
 	if err != nil {
 		fail(err)
 		return
 	}
 	defer os.RemoveAll(tmp)
-	input, local, unavailable, err := s.transcriptSource(ctx, row, tmp)
+	input, local, unavailable, err := t.transcriptSource(ctx, row, tmp)
 	switch {
 	case ctx.Err() != nil:
-		s.countPreemption()
+		t.countPreemption()
 		deferred(0, "")
 		return
 	case unavailable != "":
-		if err := s.store.markUnavailable(base, row, unavailable); err != nil {
-			s.logf("record %s unavailable: %v", row.OpusName, err)
+		if err := t.store.markUnavailable(base, row, unavailable); err != nil {
+			t.logf("record %s unavailable: %v", row.OpusName, err)
 		}
-		s.logf("%s not checked (%s)", row.OpusName, unavailable)
+		t.logf("%s not checked (%s)", row.OpusName, unavailable)
 		return
 	case err != nil:
-		down := s.archiveDown(ctx, err)
+		down := t.archiveDown(ctx, err)
 		switch {
 		case ctx.Err() != nil:
-			s.countPreemption()
+			t.countPreemption()
 			deferred(0, "")
 		case down:
 			// Nextcloud is down or in maintenance: every queued meeting
 			// would fail the same way, so the worker waits instead.
-			s.holdWorker(topicReasonArchiveUnavailable, err)
+			t.holdWorker(topicReasonArchiveUnavailable, err)
 			deferred(0, topicReasonArchiveUnavailable)
 		default:
 			fail(err)
 		}
 		return
 	}
-	knownKey, err := s.vectors.embedKey(ctx, row.OpusName)
+	knownKey, err := t.vectors.embedKey(ctx, row.OpusName)
 	if err != nil {
 		fail(err)
 		return
 	}
 	out := filepath.Join(tmp, "passages.jsonl")
 	started := time.Now()
-	run, err := s.runEmbed(ctx, input, out, knownKey)
+	run, err := t.runEmbed(ctx, input, out, knownKey)
 	if draftFormat(err) && local {
 		// Published in a pre-publication draft of the format, which this
 		// build does not read. The promoted copy is the delivered build, so
 		// the job's bundle beside it is the one that produced it.
-		bundle, ok, linkErr := s.linkBundle(row, tmp)
+		bundle, ok, linkErr := t.linkBundle(row, tmp)
 		if linkErr != nil {
 			fail(linkErr)
 			return
 		}
 		if ok {
-			run, err = s.runEmbed(ctx, bundle, out, knownKey)
+			run, err = t.runEmbed(ctx, bundle, out, knownKey)
 		}
 	}
 	if draftFormat(err) && knownKey != "" {
 		// Read from its bundle before, which retention has removed since:
 		// the stored vectors still hold it, in the current vector space.
-		stored, ok, verr := s.vectors.meeting(ctx, row.OpusName)
+		stored, ok, verr := t.vectors.meeting(ctx, row.OpusName)
 		if verr == nil && ok && stored.EmbedKey == knownKey && stored.ModelRevision == versions.ModelRevision &&
 			stored.RecipeVersion == versions.RecipeVersion && stored.ChunkerVersion == versions.ChunkerVersion {
 			run, err = topicsEmbedRun{unchanged: true, embedKey: knownKey}, nil
@@ -755,39 +755,39 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		switch {
 		case errors.Is(err, errTopicsLockWait) || ctx.Err() != nil:
 			if errors.Is(context.Cause(ctx), errRecordingPriority) {
-				s.countPreemption()
+				t.countPreemption()
 			}
 			deferred(0, "")
 		case errors.As(err, &cliErr) && cliErr.code == topicsCLIExitTranscript:
-			if err := s.store.markUnavailable(base, row, cliErr.reason()); err != nil {
-				s.logf("record %s unavailable: %v", row.OpusName, err)
+			if err := t.store.markUnavailable(base, row, cliErr.reason()); err != nil {
+				t.logf("record %s unavailable: %v", row.OpusName, err)
 			}
-			s.logf("%s not checked (%s)", row.OpusName, cliErr.reason())
+			t.logf("%s not checked (%s)", row.OpusName, cliErr.reason())
 		case errors.As(err, &cliErr) && cliErr.code == topicsCLIExitModelFault:
-			if err := s.store.blockNow(base, row, topicReasonModelFault, cliErr.Error(), versions.ModelRevision); err != nil {
-				s.logf("block %s: %v", row.OpusName, err)
+			if err := t.store.blockNow(base, row, topicReasonModelFault, cliErr.Error(), versions.ModelRevision); err != nil {
+				t.logf("block %s: %v", row.OpusName, err)
 			}
-			s.recordError(err)
+			t.recordError(err)
 		case errors.As(err, &cliErr) && cliErr.code == topicsCLIExitUnavailable:
 			// The model or runtime went away: wait for an admin, no attempt.
 			// The whole worker waits, or every queued meeting would be
 			// fetched and fail the same way in turn.
-			s.invalidateVersions()
-			s.rt.invalidateModelInventory()
-			s.holdWorker(topicReasonModelUnavailable, err)
+			t.invalidateVersions()
+			t.rt.invalidateModelInventory()
+			t.holdWorker(topicReasonModelUnavailable, err)
 			deferred(time.Minute, topicReasonModelUnavailable)
 		default:
 			fail(err)
 		}
 		return
 	}
-	s.clearHold(topicReasonModelUnavailable)
+	t.clearHold(topicReasonModelUnavailable)
 	var set topicPassageSet
 	if run.unchanged {
-		stored, ok, err := s.vectors.meeting(ctx, row.OpusName)
+		stored, ok, err := t.vectors.meeting(ctx, row.OpusName)
 		if err != nil || !ok || stored.EmbedKey != run.embedKey {
 			// The sidecar lost them since the key was read: embed again.
-			if err := s.vectors.forgetMeeting(ctx, row.OpusName); err != nil {
+			if err := t.vectors.forgetMeeting(ctx, row.OpusName); err != nil {
 				fail(err)
 				return
 			}
@@ -796,7 +796,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		}
 		set = stored
 		if run.speakers != nil && !slices.Equal(run.speakers, stored.SpeakerTermHashes) {
-			if err := s.vectors.setSpeakerTerms(base, row.OpusName, stored.EmbedKey, run.speakers); err != nil && !errors.Is(err, errMeetingRetired) {
+			if err := t.vectors.setSpeakerTerms(base, row.OpusName, stored.EmbedKey, run.speakers); err != nil && !errors.Is(err, errMeetingRetired) {
 				fail(err)
 				return
 			}
@@ -804,21 +804,21 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		}
 	} else {
 		set = run.set
-		if err := s.vectors.replaceMeeting(base, row.OpusName, set); err != nil {
+		if err := t.vectors.replaceMeeting(base, row.OpusName, set); err != nil {
 			if errors.Is(err, errMeetingRetired) {
-				s.dropRetired(base, row)
+				t.dropRetired(base, row)
 				return
 			}
 			fail(err)
 			return
 		}
-		s.statsMu.Lock()
-		s.stats.Embedded++
+		t.statsMu.Lock()
+		t.stats.Embedded++
 		if seconds := run.embedSeconds; seconds > 0 {
-			s.stats.TokensPerSecond = float64(setTokens(set)) / seconds
+			t.stats.TokensPerSecond = float64(setTokens(set)) / seconds
 		}
-		s.stats.LockWaitSeconds += run.lockWait.Seconds()
-		s.statsMu.Unlock()
+		t.stats.LockWaitSeconds += run.lockWait.Seconds()
+		t.statsMu.Unlock()
 	}
 	result := topicEmbedResult{
 		EmbedKey: set.EmbedKey, PayloadSHA256: set.PayloadSHA256,
@@ -830,11 +830,11 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 	// model changed since the versions were read. Read them again, and run
 	// this meeting again then, without an attempt.
 	if set.ModelRevision != versions.ModelRevision || set.RecipeVersion != versions.RecipeVersion || set.ChunkerVersion != versions.ChunkerVersion {
-		s.invalidateVersions()
+		t.invalidateVersions()
 		deferred(0, "")
 		return
 	}
-	inputs, ready, err := s.store.scoringInputs(base, versions)
+	inputs, ready, err := t.store.scoringInputs(base, versions)
 	if err != nil || !ready {
 		if err == nil {
 			err = errors.New("the control definitions have no vectors yet")
@@ -843,27 +843,27 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		return
 	}
 	scores := scoreMeetingTopics(set.passages(), inputs)
-	if err := s.store.finishMeeting(base, row, s.vectors.generation, result, scores); err != nil {
+	if err := t.store.finishMeeting(base, row, t.vectors.generation, result, scores); err != nil {
 		if errors.Is(err, errMeetingRetired) {
-			s.dropRetired(base, row)
+			t.dropRetired(base, row)
 			return
 		}
 		fail(err)
 		return
 	}
-	s.markRoomDirty(base, row.OpusName)
+	t.markRoomDirty(base, row.OpusName)
 	// A meeting read to the end: an earlier meeting's error no longer
 	// describes the worker. What still fails outside meetings stays.
-	s.statsMu.Lock()
-	s.stats.LastError = s.standingErrorLocked()
+	t.statsMu.Lock()
+	t.stats.LastError = t.standingErrorLocked()
 	if run.unchanged {
-		s.stats.Rescored++
+		t.stats.Rescored++
 	}
-	s.statsMu.Unlock()
+	t.statsMu.Unlock()
 	// The log reaches administrators through support bundles, and an
 	// administrator gets no extra view of meetings: it says that a meeting
 	// was read, never what it was suggested.
-	s.logf("%s done passages=%d unchanged=%t in %s", row.OpusName, len(set.Passages), run.unchanged, time.Since(started).Round(time.Millisecond))
+	t.logf("%s done passages=%d unchanged=%t in %s", row.OpusName, len(set.Passages), run.unchanged, time.Since(started).Round(time.Millisecond))
 }
 
 func setTokens(set topicPassageSet) int {
@@ -875,27 +875,27 @@ func setTokens(set topicPassageSet) int {
 }
 
 // dropRetired deletes the claimed row of a meeting retired while it ran.
-func (s *topicsService) dropRetired(ctx context.Context, row topicMeetingRow) {
-	if err := s.store.dropRetired(ctx, row); err != nil {
-		s.logf("drop retired %s: %v", row.OpusName, err)
+func (t *topicsService) dropRetired(ctx context.Context, row topicMeetingRow) {
+	if err := t.store.dropRetired(ctx, row); err != nil {
+		t.logf("drop retired %s: %v", row.OpusName, err)
 	}
 }
 
-func (s *topicsService) countPreemption() {
-	s.statsMu.Lock()
-	s.stats.Preemptions++
-	s.statsMu.Unlock()
+func (t *topicsService) countPreemption() {
+	t.statsMu.Lock()
+	t.stats.Preemptions++
+	t.statsMu.Unlock()
 }
 
-func (s *topicsService) failRow(ctx context.Context, row topicMeetingRow, err error) {
-	s.recordError(fmt.Errorf("%s: %w", row.OpusName, err))
-	blocked, e := s.store.fail(ctx, row, err)
+func (t *topicsService) failRow(ctx context.Context, row topicMeetingRow, err error) {
+	t.recordError(fmt.Errorf("%s: %w", row.OpusName, err))
+	blocked, e := t.store.fail(ctx, row, err)
 	if e != nil {
-		s.logf("record failure of %s: %v", row.OpusName, e)
+		t.logf("record failure of %s: %v", row.OpusName, e)
 		return
 	}
 	if blocked {
-		s.logf("%s blocked after %d attempts", row.OpusName, topicMaxAttempts)
+		t.logf("%s blocked after %d attempts", row.OpusName, topicMaxAttempts)
 	}
 }
 
@@ -903,48 +903,48 @@ func (s *topicsService) failRow(ctx context.Context, row topicMeetingRow, err er
 // path under dir: the promoted local copy when it is the delivered build
 // (local), else the archive's own copy. unavailable names a meeting that has
 // no delivered recording to read.
-func (s *topicsService) transcriptSource(ctx context.Context, row topicMeetingRow, dir string) (path string, local bool, unavailable string, err error) {
+func (t *topicsService) transcriptSource(ctx context.Context, row topicMeetingRow, dir string) (path string, local bool, unavailable string, err error) {
 	digest := row.DeliveredDigest
-	if digest == "" && s.delivered != nil {
+	if digest == "" && t.delivered != nil {
 		var exists bool
-		digest, exists, err = s.delivered(ctx, row.OpusName)
+		digest, exists, err = t.delivered(ctx, row.OpusName)
 		if err != nil {
 			return "", false, "", &topicsArchiveError{fmt.Errorf("read delivered state: %w", err)}
 		}
-		s.clearHold(topicReasonArchiveUnavailable)
+		t.clearHold(topicReasonArchiveUnavailable)
 		if !exists {
 			return "", false, "recording-missing", nil
 		}
 	}
 	if digest != "" {
-		if path, ok, err := s.localCopy(row, digest, dir); err != nil || ok {
+		if path, ok, err := t.localCopy(row, digest, dir); err != nil || ok {
 			return path, ok, "", err
 		}
 	}
-	if s.archive == nil {
+	if t.archive == nil {
 		return "", false, "", fmt.Errorf("the local copy is not the delivered build and the archive cannot be read")
 	}
-	path, _, err = s.archive(ctx, row.OpusName, dir)
+	path, _, err = t.archive(ctx, row.OpusName, dir)
 	if err != nil {
 		return "", false, "", &topicsArchiveError{err}
 	}
-	s.clearHold(topicReasonArchiveUnavailable)
+	t.clearHold(topicReasonArchiveUnavailable)
 	return path, false, "", nil
 }
 
 // localCopy links the promoted recording into dir when its digest is the
 // delivered one, holding the archive gates so retention and promotion cannot
 // change it during the check. The link keeps the bytes for the embed.
-func (s *topicsService) localCopy(row topicMeetingRow, digest, dir string) (string, bool, error) {
-	if s.rt.store != nil {
-		s.rt.store.artifactGate.RLock()
-		defer s.rt.store.artifactGate.RUnlock()
-		unlock := s.rt.store.lockArtifacts(row.JobID)
+func (t *topicsService) localCopy(row topicMeetingRow, digest, dir string) (string, bool, error) {
+	if t.rt.store != nil {
+		t.rt.store.artifactGate.RLock()
+		defer t.rt.store.artifactGate.RUnlock()
+		unlock := t.rt.store.lockArtifacts(row.JobID)
 		defer unlock()
 	}
-	local := canonicalOpusPath(s.rt.cfg.WorkRoot, row.JobID)
+	local := canonicalOpusPath(t.rt.cfg.WorkRoot, row.JobID)
 	if meetingExtension(row.OpusName) == ".json" {
-		local = filepath.Join(currentRoot(s.rt.cfg.WorkRoot), row.JobID+".json")
+		local = filepath.Join(currentRoot(t.rt.cfg.WorkRoot), row.JobID+".json")
 	}
 	sum, err := fileSHA256(local)
 	if err != nil || !strings.EqualFold(sum, digest) {
@@ -979,14 +979,14 @@ func draftFormat(err error) bool {
 // linkBundle links the job's current bundle into dir, holding the archive
 // gates while it does, as localCopy does for the recording. ok is false when
 // the job has no bundle (retention removed it).
-func (s *topicsService) linkBundle(row topicMeetingRow, dir string) (string, bool, error) {
-	if s.rt.store != nil {
-		s.rt.store.artifactGate.RLock()
-		defer s.rt.store.artifactGate.RUnlock()
-		unlock := s.rt.store.lockArtifacts(row.JobID)
+func (t *topicsService) linkBundle(row topicMeetingRow, dir string) (string, bool, error) {
+	if t.rt.store != nil {
+		t.rt.store.artifactGate.RLock()
+		defer t.rt.store.artifactGate.RUnlock()
+		unlock := t.rt.store.lockArtifacts(row.JobID)
 		defer unlock()
 	}
-	src := canonicalMeetingPath(s.rt.cfg.WorkRoot, row.JobID)
+	src := canonicalMeetingPath(t.rt.cfg.WorkRoot, row.JobID)
 	if info, err := os.Stat(src); err != nil || !info.IsDir() {
 		return "", false, nil
 	}
@@ -1044,22 +1044,22 @@ type topicsEmbedRun struct {
 
 // runEmbed runs `cassini topics embed`. The timeout starts once the CLI holds
 // the inference lock; a cancel before that is errTopicsLockWait.
-func (s *topicsService) runEmbed(ctx context.Context, input, out, knownKey string) (topicsEmbedRun, error) {
-	args := []string{"topics", "embed", "--input", input, "--out", out, "--cache-root", s.rt.cfg.ModelCacheRoot}
+func (t *topicsService) runEmbed(ctx context.Context, input, out, knownKey string) (topicsEmbedRun, error) {
+	args := []string{"topics", "embed", "--input", input, "--out", out, "--cache-root", t.rt.cfg.ModelCacheRoot}
 	if knownKey != "" {
 		args = append(args, "--known-key", knownKey)
 	}
-	if n := s.embedThreads(); n > 0 {
+	if n := t.embedThreads(); n > 0 {
 		args = append(args, "--threads", strconv.Itoa(n))
 	}
 	var run topicsEmbedRun
 	started := time.Now()
 	var lockedAt time.Time
-	key, err := s.store.speakerKey(ctx)
+	key, err := t.store.speakerKey(ctx)
 	if err != nil {
 		return run, err
 	}
-	err = s.runCLIEnv(ctx, args, []string{"CASSINI_TOPICS_SPEAKER_KEY=" + string(key)}, func(line map[string]json.RawMessage) {
+	err = t.runCLIEnv(ctx, args, []string{"CASSINI_TOPICS_SPEAKER_KEY=" + string(key)}, func(line map[string]json.RawMessage) {
 		if _, ok := line["locked"]; ok {
 			lockedAt = time.Now()
 			run.lockWait = lockedAt.Sub(started)
@@ -1086,15 +1086,15 @@ func (s *topicsService) runEmbed(ctx context.Context, input, out, knownKey strin
 
 // runCLI runs `cassini <args>`, hands each stdout JSON line to onLine and arms
 // topicsEmbedTimeout when the CLI reports {"locked":true}.
-func (s *topicsService) runCLI(ctx context.Context, args []string, onLine func(map[string]json.RawMessage)) error {
-	return s.runCLIEnv(ctx, args, nil, onLine)
+func (t *topicsService) runCLI(ctx context.Context, args []string, onLine func(map[string]json.RawMessage)) error {
+	return t.runCLIEnv(ctx, args, nil, onLine)
 }
 
-func (s *topicsService) runCLIEnv(ctx context.Context, args, extraEnv []string, onLine func(map[string]json.RawMessage)) error {
+func (t *topicsService) runCLIEnv(ctx context.Context, args, extraEnv []string, onLine func(map[string]json.RawMessage)) error {
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	cmd := exec.CommandContext(runCtx, s.rt.cfg.CassiniBin, args...)
-	cmd.Env = append(s.rt.modelEnv(), extraEnv...)
+	cmd := exec.CommandContext(runCtx, t.rt.cfg.CassiniBin, args...)
+	cmd.Env = append(t.rt.modelEnv(), extraEnv...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, err := cmd.StdoutPipe()
@@ -1150,17 +1150,17 @@ func (s *topicsService) runCLIEnv(ctx context.Context, args, extraEnv []string, 
 }
 
 // currentVersions asks the CLI which model, chunker and recipe it would use.
-func (s *topicsService) currentVersions(ctx context.Context) (topicVersions, error) {
-	s.versionsMu.Lock()
-	defer s.versionsMu.Unlock()
-	if !s.versionsAt.IsZero() && time.Since(s.versionsAt) < topicsVersionsTTL {
-		return s.versions, nil
+func (t *topicsService) currentVersions(ctx context.Context) (topicVersions, error) {
+	t.versionsMu.Lock()
+	defer t.versionsMu.Unlock()
+	if !t.versionsAt.IsZero() && time.Since(t.versionsAt) < topicsVersionsTTL {
+		return t.versions, nil
 	}
 	// Bounded: callers hold versionsMu, and a status request waits on it.
-	ctx, cancel := context.WithTimeout(ctx, s.versionsTimeout)
+	ctx, cancel := context.WithTimeout(ctx, t.versionsTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, s.rt.cfg.CassiniBin, "topics", "versions", "--cache-root", s.rt.cfg.ModelCacheRoot)
-	cmd.Env = s.rt.modelEnv()
+	cmd := exec.CommandContext(ctx, t.rt.cfg.CassiniBin, "topics", "versions", "--cache-root", t.rt.cfg.ModelCacheRoot)
+	cmd.Env = t.rt.modelEnv()
 	cmd.WaitDelay = time.Second
 	raw, err := cmd.Output()
 	if err != nil {
@@ -1176,68 +1176,68 @@ func (s *topicsService) currentVersions(ctx context.Context) (topicVersions, err
 	// No revision means no model yet: ask again next time, so the worker
 	// starts as soon as an install finishes.
 	if v.ModelRevision != "" {
-		s.versions, s.versionsAt = v, time.Now()
+		t.versions, t.versionsAt = v, time.Now()
 	}
 	return v, nil
 }
 
-func (s *topicsService) invalidateVersions() {
-	s.versionsMu.Lock()
-	s.versionsAt = time.Time{}
-	s.versionsMu.Unlock()
+func (t *topicsService) invalidateVersions() {
+	t.versionsMu.Lock()
+	t.versionsAt = time.Time{}
+	t.versionsMu.Unlock()
 }
 
 // ensureTextVectors embeds every control and active definition that has no
 // vector for the current versions.
-func (s *topicsService) ensureTextVectors(ctx context.Context, v topicVersions) error {
-	missing, err := s.store.missingTextVectors(ctx, v)
+func (t *topicsService) ensureTextVectors(ctx context.Context, v topicVersions) error {
+	missing, err := t.store.missingTextVectors(ctx, v)
 	if err != nil {
 		return err
 	}
 	var kept, out []topicText
-	s.statsMu.Lock()
-	for _, t := range missing {
-		if s.tooLong[tooLongKey(t, v)] {
-			out = append(out, t)
+	t.statsMu.Lock()
+	for _, text := range missing {
+		if t.tooLong[tooLongKey(text, v)] {
+			out = append(out, text)
 		} else {
-			kept = append(kept, t)
+			kept = append(kept, text)
 		}
 	}
-	s.statsMu.Unlock()
+	t.statsMu.Unlock()
 	// The notice names only what is still kept out: a definition edited or
 	// retired since leaves it.
-	s.setTooLongNotice(ctx, out)
+	t.setTooLongNotice(ctx, out)
 	if len(kept) == 0 {
 		return nil
 	}
-	vectors, tooLong, err := s.embedTopicTexts(ctx, v, kept)
+	vectors, tooLong, err := t.embedTopicTexts(ctx, v, kept)
 	if err != nil {
 		return err
 	}
-	for t, vector := range vectors {
-		if err := s.store.putTextVector(ctx, t.Kind, t.SHA, v, vector); err != nil {
+	for text, vector := range vectors {
+		if err := t.store.putTextVector(ctx, text.Kind, text.SHA, v, vector); err != nil {
 			return err
 		}
 	}
-	s.logf("embedded %d definitions and controls", len(vectors))
+	t.logf("embedded %d definitions and controls", len(vectors))
 	if len(tooLong) > 0 {
-		s.skipTooLong(tooLong, v)
-		s.recordError(errors.New(s.setTooLongNotice(ctx, append(out, tooLong...))))
+		t.skipTooLong(tooLong, v)
+		t.recordError(errors.New(t.setTooLongNotice(ctx, append(out, tooLong...))))
 	}
 	return nil
 }
 
 // embedTopicTexts uses the same query embedding recipe for saved and draft definitions.
 // Only the worker persists vectors for saved definitions.
-func (s *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, texts []topicText) (map[topicText][]float32, []topicText, error) {
+func (t *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, texts []topicText) (map[topicText][]float32, []topicText, error) {
 	// Embedding definitions loads the model like a meeting does.
-	if err := s.memory(ctx); err != nil {
+	if err := t.memory(ctx); err != nil {
 		if ctx.Err() != nil {
 			return nil, nil, errTopicsLockWait
 		}
 		return nil, nil, err
 	}
-	tmp, err := os.MkdirTemp(s.rt.cfg.WorkRoot, topicsTextsDirPrefix)
+	tmp, err := os.MkdirTemp(t.rt.cfg.WorkRoot, topicsTextsDirPrefix)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1246,10 +1246,10 @@ func (s *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, te
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	byID := map[string]topicText{}
-	for i, t := range texts {
+	for i, text := range texts {
 		id := fmt.Sprintf("t%d", i)
-		byID[id] = t
-		if err := enc.Encode(map[string]string{"id": id, "text": t.Text}); err != nil {
+		byID[id] = text
+		if err := enc.Encode(map[string]string{"id": id, "text": text.Text}); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -1259,16 +1259,16 @@ func (s *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, te
 	out := filepath.Join(tmp, "vectors.jsonl")
 	// A definition over the token cap is left out, not the whole batch: one
 	// long definition must not stop every meeting.
-	args := []string{"topics", "embed-texts", "--in", in, "--out", out, "--cache-root", s.rt.cfg.ModelCacheRoot, "--skip-too-long"}
-	if n := s.embedThreads(); n > 0 {
+	args := []string{"topics", "embed-texts", "--in", in, "--out", out, "--cache-root", t.rt.cfg.ModelCacheRoot, "--skip-too-long"}
+	if n := t.embedThreads(); n > 0 {
 		args = append(args, "--threads", strconv.Itoa(n))
 	}
 	var tooLong []topicText
-	if err := s.runCLI(ctx, args, func(line map[string]json.RawMessage) {
+	if err := t.runCLI(ctx, args, func(line map[string]json.RawMessage) {
 		var id string
 		if json.Unmarshal(line["tooLong"], &id) == nil {
-			if t, ok := byID[id]; ok {
-				tooLong = append(tooLong, t)
+			if text, ok := byID[id]; ok {
+				tooLong = append(tooLong, text)
 			}
 		}
 	}); err != nil {
@@ -1280,13 +1280,13 @@ func (s *topicsService) embedTopicTexts(ctx context.Context, v topicVersions, te
 	}
 	if revision != v.ModelRevision || recipe != v.RecipeVersion {
 		// The model changed under us: the next pass sees the new versions.
-		s.invalidateVersions()
+		t.invalidateVersions()
 		return nil, nil, fmt.Errorf("definitions were embedded with %s/%s, expected %s/%s", revision, recipe, v.ModelRevision, v.RecipeVersion)
 	}
 	result := make(map[topicText][]float32, len(vectors))
 	for id, vector := range vectors {
-		if t, ok := byID[id]; ok {
-			result[t] = vector
+		if text, ok := byID[id]; ok {
+			result[text] = vector
 		}
 	}
 	return result, tooLong, nil
@@ -1298,14 +1298,14 @@ func tooLongKey(t topicText, v topicVersions) string {
 
 // skipTooLong remembers definitions over the token cap: they are not sent
 // again until edited or the model changes.
-func (s *topicsService) skipTooLong(texts []topicText, v topicVersions) {
-	s.statsMu.Lock()
-	defer s.statsMu.Unlock()
-	if s.tooLong == nil {
-		s.tooLong = map[string]bool{}
+func (t *topicsService) skipTooLong(texts []topicText, v topicVersions) {
+	t.statsMu.Lock()
+	defer t.statsMu.Unlock()
+	if t.tooLong == nil {
+		t.tooLong = map[string]bool{}
 	}
-	for _, t := range texts {
-		s.tooLong[tooLongKey(t, v)] = true
+	for _, text := range texts {
+		t.tooLong[tooLongKey(text, v)] = true
 	}
 }
 
@@ -1313,14 +1313,14 @@ func (s *topicsService) skipTooLong(texts []topicText, v topicVersions) {
 // definitions kept out now, and returns it; "" when none is. Those topics
 // are not suggested until their definition is shortened. A last error that
 // showed the old notice shows the new one.
-func (s *topicsService) setTooLongNotice(ctx context.Context, texts []topicText) string {
+func (t *topicsService) setTooLongNotice(ctx context.Context, texts []topicText) string {
 	var labels []string
-	for _, t := range texts {
+	for _, text := range texts {
 		// A label that cannot be read leaves the notice shorter, never
 		// the definition back in.
-		found, err := queryTopicRows(ctx, s.store.db, scanTopicString, `SELECT label FROM topic_library WHERE definition_sha=? AND status='active' ORDER BY label`, t.SHA)
+		found, err := queryTopicRows(ctx, t.store.db, scanTopicString, `SELECT label FROM topic_library WHERE definition_sha=? AND status='active' ORDER BY label`, text.SHA)
 		if err != nil {
-			s.logf("name a definition that is too long: %v", err)
+			t.logf("name a definition that is too long: %v", err)
 		}
 		labels = append(labels, found...)
 	}
@@ -1329,29 +1329,29 @@ func (s *topicsService) setTooLongNotice(ctx context.Context, texts []topicText)
 		slices.Sort(labels)
 		notice = "a definition is too long for the model, so these topics are not suggested until it is shortened: " + strings.Join(labels, ", ")
 	}
-	s.statsMu.Lock()
-	defer s.statsMu.Unlock()
-	s.tooLongNow = map[string]bool{}
-	for _, t := range texts {
-		if t.Kind == topicTextDefinition {
-			s.tooLongNow[t.SHA] = true
+	t.statsMu.Lock()
+	defer t.statsMu.Unlock()
+	t.tooLongNow = map[string]bool{}
+	for _, text := range texts {
+		if text.Kind == topicTextDefinition {
+			t.tooLongNow[text.SHA] = true
 		}
 	}
-	if notice == s.tooLongNotice {
+	if notice == t.tooLongNotice {
 		return notice
 	}
-	before := s.standingErrorLocked()
-	s.tooLongNotice = notice
-	if s.stats.LastError == before {
-		s.stats.LastError = s.standingErrorLocked()
+	before := t.standingErrorLocked()
+	t.tooLongNotice = notice
+	if t.stats.LastError == before {
+		t.stats.LastError = t.standingErrorLocked()
 	}
 	return notice
 }
 
 // definitionTooLong says whether the worker's last pass kept the definition
 // with this hash out for being over the model's token limit.
-func (s *topicsService) definitionTooLong(sha string) bool {
-	s.statsMu.Lock()
-	defer s.statsMu.Unlock()
-	return s.tooLongNow[sha]
+func (t *topicsService) definitionTooLong(sha string) bool {
+	t.statsMu.Lock()
+	defer t.statsMu.Unlock()
+	return t.tooLongNow[sha]
 }
