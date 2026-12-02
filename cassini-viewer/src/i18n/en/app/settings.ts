@@ -330,9 +330,9 @@ const settings = {
     check_past: "Check past meetings",
     queued_none: "No additional meetings in this range were queued.",
     // Plural; see the translator guide. {count}: meetings just queued; {time}: a length of time such as
-    // "4 min", for every meeting waiting, these included. CPU time adds up the time of every thread.
+    // "4 minutes", in the language of the sentence, for every meeting waiting, these included. CPU time adds up the time of every thread.
     queued: "Queued {count:number|num} past {{meeting|meetings}}. The meetings waiting now take about {time} of this server's CPU time.",
-    // {time} is a length of time such as "25 sec". CPU time adds up the time of every thread.
+    // {time} is a length of time such as "25 seconds", in the language of the sentence. CPU time adds up the time of every thread.
     cost: "Checking a 30-minute meeting uses about {time} of this server's CPU time.",
     // "Needs review" and "Manage tags › Topics" are names in the meetings view.
     where_to_review: "Open Needs review to find decisions, follow-ups, open questions and meeting phases. You can edit or retire the built-in topics in Manage tags › Topics.",

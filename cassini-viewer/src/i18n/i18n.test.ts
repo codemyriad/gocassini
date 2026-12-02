@@ -1,7 +1,7 @@
 import { get } from "svelte/store";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LL, baseLocale, formatLocale, locales, matchLocale, nextcloudLanguage, nextcloudLocale, useFormatLocale, useLocale } from "./index";
+import { LL, baseLocale, durationFormat, formatLocale, locales, matchLocale, nextcloudLanguage, nextcloudLocale, useFormatLocale, useLocale } from "./index";
 import { formatDateRange } from "../viewer/insightName";
 import { formatMeetingStartShort } from "../viewer/meetingTime";
 import { mergeTranslations } from "./translations";
@@ -111,6 +111,20 @@ describe("counts", () => {
     expect(words({ count: 12405 })).toBe("12,405 words");
     useFormatLocale(["de-DE"]);
     expect(words({ count: 12405 })).toBe("12.405 words");
+  });
+
+  it("spells a length of time in a sentence in the reader's language, with the locale's digits", () => {
+    useFormatLocale(["de-DE"]);
+    expect(durationFormat({ seconds: 25 }, "long")).toBe("25 seconds");
+    expect(durationFormat({ seconds: 1 }, "long")).toBe("1 second");
+    expect(durationFormat({ hours: 1234 }, "long")).toBe("1.234 hours");
+    expect(durationFormat({ hours: 1, minutes: 5 }, "long")).toBe("1 hour 5 minutes");
+    // The short units stay the locale's, as in a list row.
+    expect(durationFormat({ seconds: 25 })).toBe(new Intl.NumberFormat("de-DE", { style: "unit", unit: "second", unitDisplay: "short" }).format(25));
+    useLocale(["de"]);
+    useFormatLocale(["en-GB"]);
+    expect(durationFormat({ seconds: 25 }, "long")).toBe("25 Sekunden");
+    expect(durationFormat({ hours: 1234 }, "long")).toBe("1,234 Stunden");
   });
 
   it("ties each plural to its own number", () => {

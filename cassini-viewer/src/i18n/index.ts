@@ -21,7 +21,12 @@ import { LL, locale, setLocale } from "./i18n-svelte.js";
 import type { Locales } from "./i18n-types.js";
 import { baseLocale, locales } from "./i18n-util.js";
 import { loadAllLocales } from "./i18n-util.sync.js";
+import { useSentenceLanguage } from "./format.js";
 
+// A unit spelled out in a sentence follows the language of the sentence.
+locale.subscribe((tag) => {
+  if (tag) useSentenceLanguage(tag);
+});
 loadAllLocales();
 setLocale(baseLocale);
 

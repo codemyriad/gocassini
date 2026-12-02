@@ -7,7 +7,7 @@ import { OperatorClient } from "./operator/client";
 import type { SpeechModel, SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
 import { TOPIC_SUGGESTIONS_MODEL_ID } from "./speechModels";
 import { get } from "svelte/store";
-import { LL, useLocale } from "cassini-viewer/i18n";
+import { LL, useFormatLocale, useLocale } from "cassini-viewer/i18n";
 // The dictionaries every language is read from, to swap one for a marked copy.
 import { loadedLocales } from "../../cassini-viewer/src/i18n/i18n-util";
 import "./app.css";
@@ -177,6 +177,17 @@ describe("topic suggestions in Settings", () => {
       "Checked 1 meeting · 3 meetings waiting · 4 meetings could not be checked (no transcript, the transcript is empty, checking failed). Past meetings are included.");
     await expect.element(page.getByText("Topic suggestions use 3.0 MiB of this server's storage.")).toBeVisible();
     await expect.element(page.getByText(`Checking a 30-minute meeting uses about 25 seconds of this server's CPU time.`)).toBeVisible();
+  });
+
+  it("words the CPU time in the language of its sentence when dates follow another locale", async () => {
+    useFormatLocale(["de-DE"]);
+    try {
+      current = status({ ready: true, enabled: true });
+      mountCard(true);
+      await expect.element(page.getByText(`Checking a 30-minute meeting uses about 25 seconds of this server's CPU time.`)).toBeVisible();
+    } finally {
+      useFormatLocale([]);
+    }
   });
 
   it("lists blocked meetings and retries them", async () => {
