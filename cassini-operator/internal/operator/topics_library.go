@@ -399,17 +399,29 @@ func appendTopicEvent(ctx context.Context, tx *sql.Tx, tagID string, revision in
 // topicError is a refusal with a code the UI acts on.
 type topicError struct {
 	status int
+	code   string
 	body   map[string]any
 }
 
-func (e *topicError) Error() string { return fmt.Sprint(e.body["error"]) }
+func (e *topicError) Error() string { return e.code }
+
+// permanent says whether a decision refused this way is refused again on a
+// retry: the meeting's marks are unresolved, or the suggestion or topic is no
+// longer open to a decision. Any other refusal may pass on a retry.
+func (e *topicError) permanent() bool {
+	switch e.code {
+	case "marks-unresolved", "not-pending", "already-decided", "topic-retired":
+		return true
+	}
+	return false
+}
 
 func refuseTopic(status int, code string, extra ...any) *topicError {
 	body := map[string]any{"error": code}
 	for i := 0; i+1 < len(extra); i += 2 {
 		body[extra[i].(string)] = extra[i+1]
 	}
-	return &topicError{status: status, body: body}
+	return &topicError{status: status, code: code, body: body}
 }
 
 func (s *annotationService) writeTopicFailure(w http.ResponseWriter, caller string, err error) {

@@ -21,6 +21,10 @@ type annotationSyncStatus struct {
 
 var annotationMutationLocks keyedLocks
 
+// errAnnotateRequestCollision is the cause of a write refused because its
+// request id was already used for another request.
+var errAnnotateRequestCollision = errors.New("request collision")
+
 func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusName, relPath string, visible []string, caller string, request annotateWriteRequest) (annotateResult, error) {
 	store := s.rt.annotationReads()
 	if store == nil {
@@ -61,7 +65,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 		e := store.db.QueryRowContext(ctx, `SELECT request_hash,response FROM annotation_receipt WHERE caller=? AND request_id=?`, caller, request.RequestID).Scan(&hash, &encoded)
 		if e == nil {
 			if hash != requestHash {
-				return annotateResult{}, &annotateFailure{status: 409, public: "requestId was already used for a different request", cause: errors.New("request collision")}
+				return annotateResult{}, &annotateFailure{status: 409, public: "requestId was already used for a different request", cause: errAnnotateRequestCollision}
 			}
 			var replay annotateResult
 			e = json.Unmarshal(encoded, &replay)
@@ -127,7 +131,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 			e := tx.QueryRowContext(ctx, `SELECT request_hash,response FROM annotation_receipt WHERE caller=? AND request_id=?`, caller, request.RequestID).Scan(&previousHash, &receipt)
 			if e == nil {
 				if previousHash != requestHash {
-					return &annotateFailure{status: 409, public: "requestId was already used for a different request", cause: errors.New("request collision")}
+					return &annotateFailure{status: 409, public: "requestId was already used for a different request", cause: errAnnotateRequestCollision}
 				}
 				return json.Unmarshal(receipt, &result)
 			}

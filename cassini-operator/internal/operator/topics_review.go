@@ -1,6 +1,7 @@
 package operator
 
 import (
+	ann "cassini-annotations"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -418,13 +419,17 @@ func (s *annotationService) confirmSuggestion(ctx context.Context, caller, meeti
 				return err
 			}
 			local := sql.NullString{String: markID, Valid: markID != tagID}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,operation_id,local_tag_id,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- VALUES(?,?,'confirmed','review',?,?,?,?,(SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?),?,?,?,?,?,?)`,
-				opusName, tagID, caller, now, operationID, local, opusName, defSHA, scorer, rule, words, peak, margin); err != nil {
-				if strings.Contains(err.Error(), "UNIQUE") || strings.Contains(err.Error(), "constraint") {
-					return refuseTopic(http.StatusConflict, "already-decided")
-				}
+			res, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,operation_id,local_tag_id,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
+ VALUES(?,?,'confirmed','review',?,?,?,?,(SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?),?,?,?,?,?,?)
+ ON CONFLICT(opus_name,tag_id) DO NOTHING`,
+				opusName, tagID, caller, now, operationID, local, opusName, defSHA, scorer, rule, words, peak, margin)
+			if err != nil {
 				return err
+			}
+			if n, err := res.RowsAffected(); err != nil {
+				return err
+			} else if n == 0 {
+				return refuseTopic(http.StatusConflict, "already-decided")
 			}
 			if alias {
 				if _, err := tx.ExecContext(ctx, `INSERT INTO topic_tag_alias(alias_tag_id,tag_id,created_at) VALUES(?,?,?) ON CONFLICT(alias_tag_id) DO NOTHING`, markID, tagID, now); err != nil {
@@ -440,17 +445,15 @@ func (s *annotationService) confirmSuggestion(ctx context.Context, caller, meeti
 	}
 	result, err := s.commitDocument(ctx, meetingID, opusName, relPath, visible, caller, request)
 	if err != nil {
-		var failure *annotateFailure
-		if errors.As(err, &failure) && failure.status == http.StatusConflict {
-			if strings.Contains(failure.public, "different audio") {
-				return nil, refuseTopic(http.StatusConflict, "marks-unresolved")
-			}
-			if strings.Contains(failure.public, "requestId was already used") {
-				// The library's look changed between two tries: the first
-				// confirm stands.
-				if body, ok, err := s.replayConfirm(ctx, caller, requestID, operationID, opusName, tagID); err != nil || ok {
-					return body, err
-				}
+		var unresolved *ann.Failure
+		if errors.As(err, &unresolved) && unresolved.Code == annotateExitUnresolved {
+			return nil, refuseTopic(http.StatusConflict, "marks-unresolved")
+		}
+		if errors.Is(err, errAnnotateRequestCollision) {
+			// The library's look changed between two tries: the first
+			// confirm stands.
+			if body, ok, err := s.replayConfirm(ctx, caller, requestID, operationID, opusName, tagID); err != nil || ok {
+				return body, err
 			}
 		}
 		return nil, err
@@ -1140,6 +1143,8 @@ type topicBatchResult struct {
 	MeetingID string `json:"meetingId"`
 	Status    string `json:"status"`
 	Error     string `json:"error,omitempty"`
+	// transient: the meeting failed in a way a retry may not repeat.
+	transient bool
 }
 
 // decideSuggestionBatch confirms or rejects one topic on many meetings, each
@@ -1302,12 +1307,7 @@ func (s *annotationService) runBatch(ctx context.Context, caller string, byID ma
 // transient failure is not stored: a retry with its id runs the failed
 // meetings again, and replays the decided ones by their derived ids.
 func (t *topicsService) settleBatchReceipt(ctx context.Context, caller, requestID string, results []topicBatchResult, byID map[string]catalogHydration) error {
-	transient := false
-	for _, r := range results {
-		if r.Status == "error" && r.Error != "marks-unresolved" && r.Error != "not-pending" && r.Error != "already-decided" && r.Error != "topic-retired" {
-			transient = true
-		}
-	}
+	transient := slices.ContainsFunc(results, func(r topicBatchResult) bool { return r.transient })
 	return t.store.inTx(ctx, func(tx *sql.Tx) error {
 		if transient {
 			return deleteTopicReceipt(ctx, tx, caller, requestID)
@@ -1338,27 +1338,28 @@ func (t *topicsService) settleBatchReceipt(ctx context.Context, caller, requestI
 const topicBatchParallel = 4
 
 func (s *annotationService) batchResult(ctx context.Context, caller string, entry catalogHydration, visible []string, in topicBatchRequest) topicBatchResult {
-	result := topicBatchResult{MeetingID: entry.id}
-	err := s.batchDecideOne(ctx, caller, entry, visible, in)
+	return batchOutcome(entry.id, in.Decision, s.batchDecideOne(ctx, caller, entry, visible, in))
+}
+
+// batchOutcome is one meeting's entry in a batch's answer, from the error its
+// decision returned.
+func batchOutcome(meetingID, decision string, err error) topicBatchResult {
+	result := topicBatchResult{MeetingID: meetingID}
+	var refusal *topicError
+	var failure *annotateFailure
 	switch {
-	case err == nil && in.Decision == topicDecisionConfirm:
+	case err == nil && decision == topicDecisionConfirm:
 		result.Status = "confirmed"
 	case err == nil:
 		result.Status = "rejected"
+	case errors.As(err, &refusal):
+		result.Status, result.Error, result.transient = "error", refusal.code, !refusal.permanent()
+	case errors.As(err, &failure) && failure.status == http.StatusNotFound:
+		result.Status = "not-found"
+	case errors.As(err, &failure):
+		result.Status, result.Error, result.transient = "error", failure.public, true
 	default:
-		result.Status = "error"
-		var refusal *topicError
-		var failure *annotateFailure
-		switch {
-		case errors.As(err, &refusal):
-			result.Error = fmt.Sprint(refusal.body["error"])
-		case errors.As(err, &failure) && failure.status == http.StatusNotFound:
-			result.Status = "not-found"
-		case errors.As(err, &failure):
-			result.Error = failure.public
-		default:
-			result.Error = "unavailable"
-		}
+		result.Status, result.Error, result.transient = "error", "unavailable", true
 	}
 	return result
 }
