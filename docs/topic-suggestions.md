@@ -562,12 +562,15 @@ meetings by work state (`queued`, `running`, `done`, `unavailable`,
 `audit` is the last 50 library edits (`{tagId, revision, kind, actor, at,
 redacted}`), where `actor` is a user id. `worker` carries `hold`
 (`{reason, cause}`) while the whole worker waits, and `problems`, a list of
-what still fails while meetings are checked. It also keeps `paused`, why the
+what still fails while meetings are checked (always sent, `[]` when nothing
+fails). It also keeps `paused`, why the
 worker cannot run now, and `lastError`, the latest failure as one text (the
 hold, one meeting's error, or the problems joined), for logs and older apps.
 It never carries suggestion or verdict counts.
 
-`PUT` answers 409 when it would switch suggestions on before the topic
+`PUT`, `backfill` and `retry` read their bodies strictly, like the other
+topic writes: an unknown field or trailing data answers 400, and a body over
+64 KiB answers 413. `PUT` answers 409 when it would switch suggestions on before the topic
 suggestions model is installed and its check passed. `threads` is 0 for the
 default (4, or fewer on a smaller host) or 1 to 16. `backfill` queues archived
 meetings not checked yet, the most recent first, optionally only those
