@@ -12,6 +12,7 @@
 
   import { AnnotationError } from "../../viewer/annotations";
   import type { MeetingCatalogEntry } from "../../viewer/catalog";
+  import { formatMeetingStartShort } from "../../viewer/meetingTime";
   import type { DataProvider } from "../../viewer/dataProvider";
   import { colorFor } from "../../viewer/tagPalette";
   import { COVERAGE_LIMITS, MAX_BATCH, TOPICS_PREVIEW_NOTE, coverageLine, newRequestId, queueWhy, type TopicQueue, type TopicQueueGroup, type TopicQueueItem } from "../../viewer/topics";
@@ -19,6 +20,7 @@
   import TagChip from "../tags/TagChip.svelte";
   import CloseButton from "../ui/CloseButton.svelte";
   import PreviewBadge from "../ui/PreviewBadge.svelte";
+  import { claimEscape, escapeClaimed } from "../ui/escapeClaim";
   import { focusLayer } from "../ui/focusLayer";
 
   export let open = false;
@@ -119,6 +121,9 @@
   const quoted = (text: string) => `“${text}”`;
   // One meeting is named, several are counted.
   const named = (rows: TopicQueueItem[]) => (rows.length === 1 ? quoted(rows[0].title) : `${rows.length} meetings`);
+  // The meeting's start as the meeting list shows it, in the reader's zone;
+  // the operator's label only for a meeting the catalog does not know.
+  const shownDate = (item: TopicQueueItem) => formatMeetingStartShort(meetingById.get(item.meetingId) ?? { dateLabel: item.date });
   const entryFor = (item: TopicQueueItem): MeetingCatalogEntry => meetingById.get(item.meetingId) ?? { id: item.meetingId, title: item.title, dateLabel: item.date };
 
   const reviewRows = (tagId?: string) =>
@@ -287,8 +292,10 @@
   }
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape" && !event.defaultPrevented) {
-      event.preventDefault();
+    if (event.key === "Escape" && !escapeClaimed(event)) {
+      // Claimed, so the shell does not also act on it (closing the rail
+      // drawer under the sheet).
+      claimEscape(event);
       dispatch("close");
     } else if (event.target === statusLine && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       // Back into the list, at the place the last decision left.
@@ -386,10 +393,10 @@
                 </label>
                 <div class="min-w-0">
                   <button type="button" class="link block max-w-full truncate text-left text-sm font-medium" title={item.title} on:click={() => dispatch("openMeeting", { meetingId: item.meetingId })}>{item.title}</button>
-                  <p class="text-xs text-base-content/60">{[item.date, item.room, queueWhy(item)].filter(Boolean).join(" · ")}</p>
+                  <p class="text-xs text-base-content/60">{[shownDate(item), item.room, queueWhy(item)].filter(Boolean).join(" · ")}</p>
                   {#if item.quote && item.quoteStartMs != null}
                     <button type="button" class="link text-xs tabular-nums" aria-label={`Open passage at ${formatClockTime(item.quoteStartMs)}`}
-                      on:click={() => dispatch("openMeeting", { meetingId: item.meetingId, startMs: item.quoteStartMs })}>{formatClockTime(item.quoteStartMs)}</button>
+                      on:click={() => dispatch("openMeeting", { meetingId: item.meetingId, startMs: item.quoteStartMs })}>Passage at {formatClockTime(item.quoteStartMs)}</button>
                   {/if}
                   {#if item.quote}<q class="line-clamp-2 text-xs text-base-content/75">{item.quote}</q>{/if}
                 </div>

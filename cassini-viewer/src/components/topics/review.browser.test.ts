@@ -6,6 +6,8 @@ import { fakeReviewQueue, type FakeSuggestion } from "../../testing/fakeReviewQu
 import type { MeetingCatalogEntry } from "../../viewer/catalog";
 import { TOPICS_PREVIEW_NOTE, type TopicQueue } from "../../viewer/topics";
 import { reactiveProps } from "./reactiveProps.svelte";
+import { escapeClaimed } from "../ui/escapeClaim";
+import { formatMeetingStartShort } from "../../viewer/meetingTime";
 import "../../app.css";
 
 let app: ReturnType<typeof mount> | undefined;
@@ -390,6 +392,39 @@ describe("the Needs review sheet", () => {
     // A topic is a group under a heading, not a landmark of its own.
     expect(page.getByRole("region").elements()).toHaveLength(0);
     await expect.element(page.getByRole("group", { name: "Suggested: Alpha" }).getByRole("heading", { level: 3 })).toHaveTextContent(/Alpha\s*2 meetings/);
+  });
+
+  it("shows the meeting's start as the meeting list does, and says the time is a passage", async () => {
+    const meetings: MeetingCatalogEntry[] = [
+      { id: "a1", title: "Weekly", dateLabel: "2026-11-30 10:00", recordedAtUtc: "2026-11-30T10:00:00Z", roomId: "r-team", roomName: "Team" },
+    ];
+    const fake = fakeReviewQueue({ meetings, topics: TOPICS, pending: [{ tagId: "tag_alpha", meetingId: "a1", quote: "the free tier stays", quoteStartMs: 10_000 }] });
+    props = reactiveProps<Record<string, unknown>>({ open: true, provider: fake.provider, room: "", meetings });
+    app = mount(NeedsReview, { target: host, props: props as never });
+    await shownRows(1);
+    const meta = page.getByText(/· Team ·/).element().textContent!;
+    expect(meta).not.toContain("2026-11-30 10:00");
+    expect(meta.startsWith(formatMeetingStartShort(meetings[0]))).toBe(true);
+    await expect.element(page.getByRole("button", { name: "Open passage at 0:10" })).toHaveTextContent("Passage at 0:10");
+  });
+
+  it("closes on Escape when the host page cancels every Escape, and claims it", async () => {
+    const cancel = (event: KeyboardEvent) => event.preventDefault();
+    document.addEventListener("keydown", cancel, true);
+    let seen: KeyboardEvent | undefined;
+    const after = (event: KeyboardEvent) => (seen = event);
+    document.addEventListener("keydown", after);
+    try {
+      const { events } = showQueue(["a1"]);
+      await shownRows(1);
+      rowBox("a1").focus();
+      await userEvent.keyboard("{Escape}");
+      expect(events.closed).toBe(1);
+      expect(seen && escapeClaimed(seen)).toBe(true);
+    } finally {
+      document.removeEventListener("keydown", cancel, true);
+      document.removeEventListener("keydown", after);
+    }
   });
 
   it("leaves a row reachable by keyboard when the selection is full", async () => {
