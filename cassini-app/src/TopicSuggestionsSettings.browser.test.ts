@@ -7,7 +7,7 @@ import { OperatorClient } from "./operator/client";
 import type { SpeechModel, SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
 import { TOPIC_SUGGESTIONS_MODEL_ID } from "./speechModels";
 import { get } from "svelte/store";
-import { durationFormat, LL, useLocale } from "cassini-viewer/i18n";
+import { LL, useLocale } from "cassini-viewer/i18n";
 // The dictionaries every language is read from, to swap one for a marked copy.
 import { loadedLocales } from "../../cassini-viewer/src/i18n/i18n-util";
 import "./app.css";
@@ -135,7 +135,7 @@ describe("topic suggestions in Settings", () => {
     await expect.element(page.getByRole("option", { name: "The 10 most recent meetings not checked yet", exact: true })).toBeInTheDocument();
     await from.fill("2026-06-01");
     await page.getByRole("button", { name: "Check past meetings" }).click();
-    await expect.element(page.getByText(`Queued 10 past meetings. The meetings waiting now take about ${durationFormat({ minutes: 2 })} of this server's CPU time.`)).toBeVisible();
+    await expect.element(page.getByText(`Queued 10 past meetings. The meetings waiting now take about 2 minutes of this server's CPU time.`)).toBeVisible();
     expect(requests.find((r) => r.path === "/settings/topics/backfill")?.body).toEqual({ since: "2026-06-01", limit: 10 });
     await page.getByLabelText("How many").selectOptions("0");
     await page.getByRole("button", { name: "Check past meetings" }).click();
@@ -176,7 +176,7 @@ describe("topic suggestions in Settings", () => {
     await expect.element(page.getByTestId("topic-counts")).toHaveTextContent(
       "Checked 1 meeting · 3 meetings waiting · 4 meetings could not be checked (no transcript, the transcript is empty, checking failed). Past meetings are included.");
     await expect.element(page.getByText("Topic suggestions use 3.0 MiB of this server's storage.")).toBeVisible();
-    await expect.element(page.getByText(`Checking a 30-minute meeting uses about ${durationFormat({ seconds: 25 })} of this server's CPU time.`)).toBeVisible();
+    await expect.element(page.getByText(`Checking a 30-minute meeting uses about 25 seconds of this server's CPU time.`)).toBeVisible();
   });
 
   it("lists blocked meetings and retries them", async () => {

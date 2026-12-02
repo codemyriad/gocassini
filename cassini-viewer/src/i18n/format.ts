@@ -96,14 +96,14 @@ export function relativeNow(): string {
   return relativeTimeFormat({ numeric: "auto" }).format(0, "second");
 }
 
-// A length of time, in the locale's units: "1 hr 5 mins" (short) or "1h 5m"
-// (narrow, for tight rows). Zero parts are left out; all zero shows the
+// A length of time, in the locale's units: "1 hr 5 mins" (short), "1h 5m"
+// (narrow, for tight rows) or "1 hour 5 minutes" (long, inside a sentence). Zero parts are left out; all zero shows the
 // smallest part given as 0. Each part goes through Intl.NumberFormat's units,
 // joined by a space. Not Intl.DurationFormat: only some runtimes have it, and
 // its words differ ("12 min" against "12 mins"), so readers would not all see
 // the same text.
 export type DurationParts = { hours?: number; minutes?: number; seconds?: number };
-export type DurationStyle = "short" | "narrow";
+export type DurationStyle = "short" | "narrow" | "long";
 
 const DURATION_UNITS = [
   ["hours", "hour"],

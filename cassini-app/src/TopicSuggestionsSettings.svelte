@@ -142,11 +142,12 @@
   });
   const retry = () => run((c) => c.retryTopicMeetings());
 
-  // A length of time in the reader's units, as round as an estimate is.
+  // A length of time in the reader's words, as round as an estimate is, in
+  // full ("25 seconds") because it sits inside a sentence.
   function duration(seconds: number): string {
-    if (seconds < 90) return durationFormat({ seconds: Math.round(seconds) });
-    if (seconds < 5400) return durationFormat({ minutes: Math.round(seconds / 60) });
-    return durationFormat({ hours: Math.round(seconds / 3600) });
+    if (seconds < 90) return durationFormat({ seconds: Math.round(seconds) }, "long");
+    if (seconds < 5400) return durationFormat({ minutes: Math.round(seconds / 60) }, "long");
+    return durationFormat({ hours: Math.round(seconds / 3600) }, "long");
   }
   // An operator's free text, trimmed; "" when it sent none or not a string.
   function text(value: unknown): string {
