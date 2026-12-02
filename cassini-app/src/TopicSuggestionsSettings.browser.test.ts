@@ -1,4 +1,5 @@
 import { mount, unmount } from "svelte";
+import { createClassComponent } from "svelte/legacy";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import TopicSuggestionsSettings from "./TopicSuggestionsSettings.svelte";
@@ -25,13 +26,19 @@ function status(over: Partial<TopicSettingsStatus> = {}): TopicSettingsStatus {
 let current = status();
 // The operator's topic suggestions are locked (`topics-preview off`).
 let locked = false;
+// What the operator answers a status read with, when not 200.
+let statusFails = 0;
 let requests: { method: string; path: string; body: unknown }[] = [];
 let app: ReturnType<typeof mount> | undefined;
+let legacy: ReturnType<typeof createClassComponent> | undefined;
 let host: HTMLDivElement;
+
+const statusReads = () => requests.filter((r) => r.method === "GET" && r.path === "/settings/topics").length;
 
 beforeEach(() => {
   current = status();
   locked = false;
+  statusFails = 0;
   requests = [];
   host = document.createElement("div");
   document.body.append(host);
@@ -41,6 +48,7 @@ beforeEach(() => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     requests.push({ method, path, body });
     if (locked && path.startsWith("/settings/topics")) return new Response("404 page not found\n", { status: 404 });
+    if (path === "/settings/topics" && method === "GET" && statusFails) return new Response("", { status: statusFails });
     if (path === "/settings/topics" && method === "PUT") {
       if (!current.ready) return Response.json({ error: "Install the topic suggestions model first." }, { status: 409 });
       current = { ...current, enabled: body.enabled };
@@ -60,13 +68,18 @@ beforeEach(() => {
 afterEach(async () => {
   if (app) await unmount(app);
   app = undefined;
+  legacy?.$destroy();
+  legacy = undefined;
   host.remove();
   vi.unstubAllGlobals();
 });
 
-function mountCard(ready: boolean, inv: SpeechModelInventory = inventory(ready)) {
-  app = mount(TopicSuggestionsSettings, { target: host, props: { client: new OperatorClient("/operator"), inventory: inv, refreshMs: 0 } });
+function mountCard(ready: boolean, inv: SpeechModelInventory = inventory(ready), refreshMs = 0) {
+  app = mount(TopicSuggestionsSettings, { target: host, props: { client: new OperatorClient("/operator"), inventory: inv, refreshMs } });
 }
+
+const toggleSwitch = () => page.getByRole("checkbox", { name: "Suggest topics after each meeting" });
+const settle = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("topic suggestions in Settings", () => {
   it("is marked as a preview, with the note before the switch", async () => {
@@ -116,6 +129,52 @@ describe("topic suggestions in Settings", () => {
     current = status({ ready: false, enabled: true, reason: "model-fault" });
     mountCard(false);
     await expect.element(page.getByText("Paused: the model's check failed. Check it again above.")).toBeVisible();
+  });
+});
+
+describe("topic suggestions while the panel polls its models", () => {
+  function mountPolled(ready: boolean) {
+    legacy = createClassComponent({ component: TopicSuggestionsSettings, target: host, props: { client: new OperatorClient("/operator"), inventory: inventory(ready), refreshMs: 0 } });
+  }
+
+  it("does not ask for the status again for an inventory that says the same", async () => {
+    mountPolled(false);
+    await expect.element(toggleSwitch()).toBeVisible();
+    expect(statusReads()).toBe(1);
+    // The panel replaces the inventory with a new object every two seconds.
+    for (let i = 0; i < 10; i++) {
+      legacy!.$set({ inventory: inventory(false) });
+      await settle(5);
+    }
+    await settle();
+    expect(statusReads()).toBe(1);
+  });
+
+  it("asks again when the model becomes ready", async () => {
+    mountPolled(false);
+    await expect.element(toggleSwitch()).toBeDisabled();
+    current = status({ ready: true });
+    legacy!.$set({ inventory: inventory(true) });
+    await expect.element(toggleSwitch()).toBeEnabled();
+    expect(statusReads()).toBe(2);
+  });
+
+  it("tries again on its own when the first read fails", async () => {
+    statusFails = 502;
+    mountCard(false, inventory(false), 30);
+    await expect.poll(statusReads).toBeGreaterThan(1);
+    statusFails = 0;
+    await expect.element(toggleSwitch()).toBeVisible();
+  });
+
+  it("stops asking once the operator no longer lists the model", async () => {
+    legacy = createClassComponent({ component: TopicSuggestionsSettings, target: host, props: { client: new OperatorClient("/operator"), inventory: inventory(false), refreshMs: 20 } });
+    await expect.poll(statusReads).toBeGreaterThan(1);
+    legacy.$set({ inventory: { models: [], jobs: [], downloads_allowed: true, device: "cpu" } });
+    await settle(30);
+    const asked = statusReads();
+    await settle(100);
+    expect(statusReads()).toBe(asked);
   });
 });
 

@@ -26,18 +26,38 @@
   let limit = 10;
   let queuedNote = "";
   let timer: ReturnType<typeof setInterval> | undefined;
+  // What the status was last asked for: this client, with the model ready or not.
+  let asked: { client: OperatorClient; ready: boolean } | null = null;
 
   $: model = topicSuggestionsModel(inventory);
-  $: modelReady = !!model?.ready;
-  // Load once the model card exists, and again when it becomes ready.
-  $: if (client && model) void load(modelReady);
+  $: watch(client, !!model, !!model?.ready);
 
-  async function load(_ready?: boolean) {
+  // Asks for the status when the model is first listed and again when it
+  // becomes ready, then every refreshMs for as long as it is listed. The
+  // panel replaces the inventory on each of its own polls, far more often,
+  // so this compares the two facts it reads from it and not the object.
+  function watch(current: OperatorClient | null, listed: boolean, ready: boolean) {
+    if (!current || !listed) {
+      stop();
+      return;
+    }
+    if (asked?.client === current && asked.ready === ready) return;
+    asked = { client: current, ready };
+    void load();
+    if (!timer && refreshMs > 0) timer = setInterval(() => void load(), refreshMs);
+  }
+  function stop() {
+    if (timer) clearInterval(timer);
+    timer = undefined;
+    asked = null;
+  }
+  onDestroy(stop);
+
+  async function load() {
     if (!client) return;
     try {
       status = await client.getTopicSettings();
       hidden = false;
-      if (!timer && refreshMs > 0) timer = setInterval(() => void load(), refreshMs);
     } catch (e) {
       if (e instanceof OperatorHttpError && e.status === 404) {
         hidden = true;
@@ -47,7 +67,6 @@
       error = e instanceof Error ? e.message : String(e);
     }
   }
-  onDestroy(() => timer && clearInterval(timer));
 
   async function run(action: () => Promise<unknown>) {
     if (busy) return;
