@@ -80,6 +80,10 @@ type topicView struct {
 	// Cassini's wording: it is found by spoken cues, not by the scorer for
 	// described topics.
 	Starter *topicStarterView `json:"starter,omitempty"`
+	// DefinitionTooLong: the worker last found this definition over the
+	// model's token limit, so the topic is not suggested until it is
+	// shortened. Preparing is then false: waiting will not make it ready.
+	DefinitionTooLong bool `json:"definitionTooLong,omitempty"`
 }
 
 // topicStarterView tells the editor how a starter is found.
@@ -262,7 +266,8 @@ func (t *topicsService) libraryViews(ctx context.Context, visible []string) ([]t
 			if err != nil {
 				return nil, err
 			}
-			v.Preparing = !ready
+			v.DefinitionTooLong = !ready && t.definitionTooLong(row.DefinitionSHA)
+			v.Preparing = !ready && !v.DefinitionTooLong
 			// "Very common" asks whether a definition is too general. A starter
 			// such as Wrapping up belongs on most meetings.
 			v.Broad = v.Starter == nil && checked > 0 && float64(v.Usage.Pending+confirmed) > topicBroadShare*float64(checked)

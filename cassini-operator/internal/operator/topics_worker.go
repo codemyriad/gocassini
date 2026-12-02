@@ -128,6 +128,9 @@ type topicsService struct {
 	// tooLongNotice names the topics tooLong keeps out now. It stays in the
 	// last error while it holds, since a finished meeting does not end it.
 	tooLongNotice string
+	// tooLongNow are the definition hashes the last pass kept out for being
+	// too long: what the library shows as definitionTooLong.
+	tooLongNow map[string]bool
 	// passNotice is what failed in the last pass's own steps (gate fitting,
 	// rescoring), "" when they all succeeded. A finished meeting does not
 	// end it either: those steps fail apart from any one meeting.
@@ -1280,6 +1283,12 @@ func (s *topicsService) setTooLongNotice(ctx context.Context, texts []topicText)
 	}
 	s.statsMu.Lock()
 	defer s.statsMu.Unlock()
+	s.tooLongNow = map[string]bool{}
+	for _, t := range texts {
+		if t.Kind == topicTextDefinition {
+			s.tooLongNow[t.SHA] = true
+		}
+	}
 	if notice == s.tooLongNotice {
 		return notice
 	}
@@ -1289,6 +1298,14 @@ func (s *topicsService) setTooLongNotice(ctx context.Context, texts []topicText)
 		s.stats.LastError = s.standingErrorLocked()
 	}
 	return notice
+}
+
+// definitionTooLong says whether the worker's last pass kept the definition
+// with this hash out for being over the model's token limit.
+func (s *topicsService) definitionTooLong(sha string) bool {
+	s.statsMu.Lock()
+	defer s.statsMu.Unlock()
+	return s.tooLongNow[sha]
 }
 
 // topicPassagesHeader is the first line of a `cassini topics embed` output.

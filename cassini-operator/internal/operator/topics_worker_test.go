@@ -1327,6 +1327,26 @@ func TestTopicsATooLongNoticeNamesOnlyTheDefinitionsStillTooLong(t *testing.T) {
 	if got := lastError(); !strings.Contains(got, "Essays") || strings.Contains(got, "Agendas") {
 		t.Fatalf("after shortening one definition: %q", got)
 	}
+	// The library tells the authors too, topic by topic, and does not call a
+	// topic that waiting will not make ready "preparing".
+	views, err := s.libraryViews(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	flags := map[string]string{}
+	for _, v := range views {
+		flags[v.TagID] = fmt.Sprintf("tooLong=%v preparing=%v", v.DefinitionTooLong, v.Preparing)
+	}
+	if flags["tag_essays"] != "tooLong=true preparing=false" || flags["tag_agendas"] != "tooLong=false preparing=false" {
+		t.Fatalf("library flags: %v", flags)
+	}
+	raw, err := json.Marshal(views)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(raw), `"definitionTooLong":true`); n != 1 || strings.Contains(string(raw), `"definitionTooLong":false`) {
+		t.Fatalf("library JSON: %s", raw)
+	}
 }
 
 // A `cassini topics versions` that does not answer (a stalled model cache)
