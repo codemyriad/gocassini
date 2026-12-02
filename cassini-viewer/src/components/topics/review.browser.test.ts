@@ -139,7 +139,7 @@ describe("Needs review", () => {
     await expect.element(page.getByTestId("coverage-line")).toBeVisible();
     page.getByRole("checkbox", { name: "Select Weekly sync for Audio bugs" }).element().focus();
     await userEvent.keyboard("{Control>}c{/Control}");
-    page.getByRole("button", { name: "Not Audio bugs on Weekly sync" }).element().focus();
+    page.getByRole("button", { name: "Not this meeting: Audio bugs on Weekly sync" }).element().focus();
     await userEvent.keyboard("c");
     expect(batches).toEqual([]);
     await userEvent.keyboard(" ");
@@ -332,6 +332,50 @@ describe("a decision in Needs review", () => {
 });
 
 describe("the Needs review sheet", () => {
+  const LONG = "Customer call: Northwind renewal and onboarding of their second team";
+  const longMeetings = (): MeetingCatalogEntry[] => [
+    { id: "a1", title: LONG, dateLabel: "2026-10-14", roomId: "r-team", roomName: "Team" },
+    { id: "a2", title: "Weekly", dateLabel: "2026-10-15", roomId: "r-team", roomName: "Team" },
+  ];
+  const box = (element: Element) => element.getBoundingClientRect();
+
+  it("cuts a long title short of the row's buttons", async () => {
+    showQueue(["a1", "a2"], { meetings: longMeetings() });
+    await shownRows(2);
+    const title = page.getByRole("button", { name: LONG, exact: true }).element();
+    const confirm = page.getByRole("button", { name: `Confirm Alpha on ${LONG}` }).element();
+    expect(getComputedStyle(title).textOverflow).toBe("ellipsis");
+    expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+    expect(box(title).right).toBeLessThanOrEqual(box(confirm).left);
+    // A short title is as wide as its text, so only the text is the link.
+    expect(box(page.getByRole("button", { name: "Weekly", exact: true }).element()).width).toBeLessThan(80);
+  });
+
+  it("puts the row's buttons under its text on the phone layout", async () => {
+    await page.viewport(380, 760);
+    host.style.height = "760px";
+    showQueue(["a1", "a2"], { meetings: longMeetings() });
+    await shownRows(2);
+    const row = rowBox("a1").closest("li")!;
+    const title = page.getByRole("button", { name: LONG, exact: true }).element();
+    const confirm = page.getByRole("button", { name: `Confirm Alpha on ${LONG}` }).element();
+    const reject = page.getByRole("button", { name: `Not this meeting: Alpha on ${LONG}` }).element();
+    expect(reject.textContent).toBe("Not this meeting");
+    expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+    expect(box(title).right).toBeLessThanOrEqual(box(row).right);
+    expect(box(confirm).top).toBeGreaterThanOrEqual(box(title).bottom);
+    expect(box(reject).right).toBeLessThanOrEqual(box(row).right);
+    // Large enough for a finger.
+    expect(box(confirm).height).toBeGreaterThanOrEqual(32);
+    // The topic's own buttons go under its name together rather than run off the sheet.
+    const batch = page.getByRole("button", { name: "Not these meetings" }).element();
+    expect(box(batch).right).toBeLessThanOrEqual(box(host).right);
+    expect(box(batch).top).toBe(box(page.getByRole("button", { name: "Confirm selected" }).element()).top);
+    expect(box(batch).top).toBeGreaterThanOrEqual(box(page.getByRole("heading", { level: 3 }).element()).bottom);
+    // The keys are of no use here.
+    expect(getComputedStyle(page.getByTestId("review-keys").element()).display).toBe("none");
+  });
+
   it("keeps a row's keys on its checkbox, which says whether the meeting is selected", async () => {
     showQueue(["a1", "a2"]);
     await shownRows(2);

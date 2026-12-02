@@ -325,7 +325,8 @@
       {#if queue}
         <p class="text-xs text-base-content/70" data-testid="coverage-line">{coverageLine(queue.coverage)}</p>
         <p class="mt-0.5 text-xs text-base-content/50">{COVERAGE_LIMITS}</p>
-        <p class="mt-1 text-xs text-base-content/50">Arrows move, Space selects, C confirms, R says “not this meeting”.</p>
+        <!-- Of no use on the phone layout, where it costs two lines. -->
+        <p class="mt-1 text-xs text-base-content/50 max-[720px]:hidden" data-testid="review-keys">Arrows move, Space selects, C confirms, R says “not this meeting”.</p>
       {/if}
       {#if error}<p class="mt-2 text-sm text-error" role="alert">{error}</p>{/if}
       {#if queue && shown.length === 0 && !queue.next}
@@ -346,14 +347,17 @@
         {@const chosen = [...(selected[group.tagId] ?? [])].filter((id) => listed.has(id))}
         {@const full = chosen.length >= MAX_BATCH}
         <div role="group" class="mt-4 grid gap-1" aria-label={`Suggested: ${group.label}`}>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 class="flex items-center gap-2">
               <TagChip suggested label={group.label} color={colorFor({ tagId: group.tagId, color: group.color ?? "" })} icon={group.icon ?? ""} />
               <span class="text-xs font-normal text-base-content/60">{group.total === 1 ? "1 meeting" : `${group.total} meetings`}</span>
             </h3>
-            <span class="flex-1"></span>
-            <button type="button" class="btn btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "confirm", "selection")}>Confirm selected{chosen.length ? ` (${chosen.length})` : ""}</button>
-            <button type="button" class="btn btn-ghost btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "reject", "selection")}>Not these</button>
+            <!-- One piece, so that where the two do not fit beside the name
+                 they go under it together. -->
+            <div class="ml-auto flex gap-1">
+              <button type="button" class="btn btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "confirm", "selection")}>Confirm selected{chosen.length ? ` (${chosen.length})` : ""}</button>
+              <button type="button" class="btn btn-ghost btn-xs" disabled={busy || chosen.length === 0} on:click={() => decide(group, chosen, "reject", "selection")}>Not these meetings</button>
+            </div>
           </div>
           <label class="inline-flex w-fit items-center gap-2 px-2 text-xs">
             <input type="checkbox" class="checkbox checkbox-xs" disabled={busy}
@@ -366,19 +370,22 @@
           <ul class="grid gap-0.5">
             {#each group.items as item (item.meetingId)}
               {@const picked = chosen.includes(item.meetingId)}
-              <li class="review-row grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-box px-2 py-1.5">
+              <li class="review-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 rounded-box px-2 py-1.5 max-[720px]:grid-cols-[auto_minmax(0,1fr)]">
                 <!-- The row's keys are the checkbox's: it is what has focus on
                      a row, and it says whether the meeting is selected. It
                      stays focusable when the selection is full, so the arrows
-                     and C and R still reach its row. -->
-                <input type="checkbox" data-review-row data-tag={group.tagId} data-meeting={item.meetingId} class="checkbox checkbox-xs mt-0.5"
-                  aria-label={`Select ${item.title} for ${group.label}`} aria-keyshortcuts="C R"
-                  checked={picked} aria-disabled={full && !picked}
-                  on:click={(event) => { if (full && !picked) event.preventDefault(); }}
-                  on:change={() => toggle(group.tagId, item.meetingId)}
-                  on:keydown={(event) => onRowKey(event, group, item.meetingId)} />
+                     and C and R still reach its row. The label around it is
+                     the larger target for a finger. -->
+                <label class="-m-1 flex p-1">
+                  <input type="checkbox" data-review-row data-tag={group.tagId} data-meeting={item.meetingId} class="checkbox checkbox-xs mt-0.5"
+                    aria-label={`Select ${item.title} for ${group.label}`} aria-keyshortcuts="C R"
+                    checked={picked} aria-disabled={full && !picked}
+                    on:click={(event) => { if (full && !picked) event.preventDefault(); }}
+                    on:change={() => toggle(group.tagId, item.meetingId)}
+                    on:keydown={(event) => onRowKey(event, group, item.meetingId)} />
+                </label>
                 <div class="min-w-0">
-                  <button type="button" class="link truncate text-left text-sm font-medium" on:click={() => dispatch("openMeeting", { meetingId: item.meetingId })}>{item.title}</button>
+                  <button type="button" class="link block max-w-full truncate text-left text-sm font-medium" title={item.title} on:click={() => dispatch("openMeeting", { meetingId: item.meetingId })}>{item.title}</button>
                   <p class="text-xs text-base-content/60">{[item.date, item.room, queueWhy(item)].filter(Boolean).join(" · ")}</p>
                   {#if item.quote && item.quoteStartMs != null}
                     <button type="button" class="link text-xs tabular-nums" aria-label={`Open passage at ${formatClockTime(item.quoteStartMs)}`}
@@ -386,9 +393,11 @@
                   {/if}
                   {#if item.quote}<q class="line-clamp-2 text-xs text-base-content/75">{item.quote}</q>{/if}
                 </div>
-                <div class="flex gap-1">
-                  <button type="button" class="btn btn-xs" disabled={busy} aria-label={`Confirm ${group.label} on ${item.title}`} on:click={() => decide(group, [item.meetingId], "confirm", "row")}>Confirm</button>
-                  <button type="button" class="btn btn-ghost btn-xs" disabled={busy} aria-label={`Not ${group.label} on ${item.title}`} on:click={() => decide(group, [item.meetingId], "reject", "row")}>Not this</button>
+                <!-- Under the text on the phone layout, where beside it they
+                     would leave the title a few letters. -->
+                <div class="flex gap-1 max-[720px]:col-start-2">
+                  <button type="button" class="btn btn-xs max-[720px]:btn-sm" disabled={busy} aria-label={`Confirm ${group.label} on ${item.title}`} on:click={() => decide(group, [item.meetingId], "confirm", "row")}>Confirm</button>
+                  <button type="button" class="btn btn-ghost btn-xs max-[720px]:btn-sm" disabled={busy} aria-label={`Not this meeting: ${group.label} on ${item.title}`} on:click={() => decide(group, [item.meetingId], "reject", "row")}>Not this meeting</button>
                 </div>
               </li>
             {/each}
