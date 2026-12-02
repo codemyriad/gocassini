@@ -319,3 +319,80 @@ func TestTopicsReconcileStopsOnAnEmptyListingWhenALookupFails(t *testing.T) {
 		t.Fatalf("looked up %v after a lookup on an empty listing failed", asked)
 	}
 }
+
+// The meetings folder can move between the listing and the lookups: every
+// recording in it then looks gone. The folder is asked for again once the
+// lookups are done, and a folder that is no longer there, or does not
+// answer, keeps every meeting the lookups did not find.
+func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(t *testing.T) {
+	empty := func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	stale := func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+	}
+	noAnswer := errors.New("PROPFIND CassiniRecordings/meetings -> 503")
+	for name, tc := range map[string]struct {
+		targets func(context.Context) ([]searchBackfillTarget, error)
+		after   error
+		probes  int
+	}{
+		"the listing is empty and the folder is renamed":            {empty, nil, 2},
+		"the listing is minutes old and the folder is renamed":      {stale, nil, 1},
+		"the listing is empty and the folder then does not answer":  {empty, noAnswer, 2},
+		"the listing is minutes old and the folder does not answer": {stale, noAnswer, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := newTopicsTestService(t)
+			a := topicTestLeftovers(t, s, "job-a")
+			b := topicTestLeftovers(t, s, "job-b")
+			s.targets = tc.targets
+			moved := false
+			probes := 0
+			s.delivered = func(context.Context, string) (string, bool, error) {
+				moved = true
+				return "", false, nil
+			}
+			s.meetingsFolderThere = func(context.Context) (bool, error) {
+				probes++
+				if !moved {
+					return true, nil
+				}
+				return false, tc.after
+			}
+			if err := s.reconcile(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{a, b} {
+				if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
+					t.Fatalf("%s lost topic data while its folder was moved: %s", name, held)
+				}
+			}
+			if probes != tc.probes {
+				t.Fatalf("the meetings folder was asked for %d times", probes)
+			}
+		})
+	}
+}
+
+// A meeting with a tombstone goes whatever the lookups of the others say:
+// Cassini itself took its recording away.
+func TestTopicsReconcileForgetsARetiredMeetingWhenTheLookupsAreNotTrusted(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	there := topicTestLeftovers(t, s, "job-a")
+	retired := topicTestLeftovers(t, s, "job-b")
+	retireTopicTestMeeting(t, s, retired)
+	if _, err := s.rt.store.db.Exec(`UPDATE meeting_lifecycle SET reason=? WHERE name=?`, meetingRetireReasonDeleted, retired); err != nil {
+		t.Fatal(err)
+	}
+	s.targets = func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
+	s.meetingsFolderThere = func(context.Context) (bool, error) { return true, nil }
+	s.delivered = func(_ context.Context, name string) (string, bool, error) { return "digest", name == there, nil }
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, there); held != topicTestAllHoldings {
+		t.Fatalf("a recording that is there lost topic data: %s", held)
+	}
+	if held := topicTestHoldings(t, s, retired); held != "" {
+		t.Fatalf("a retired meeting's topic data is still there: %s", held)
+	}
+}

@@ -489,14 +489,21 @@ func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 // data: a lookup that fails keeps it for the next pass. A meeting with a
 // tombstone needs no lookup, because Cassini itself took the recording away.
 //
+// A lookup's "not there" says nothing when the meetings folder itself has
+// gone: every recording in a folder that is missing (a wrong owner, an
+// unmounted storage, a renamed folder) looks gone too, and the folder can go
+// between the listing and the lookups. So nothing is removed on the lookups
+// until they are all done; the meetings folder is then asked for, and only
+// if it answers as there does the data of the recordings they did not find
+// go. A folder that went before or during the lookups keeps everything.
+//
 // An empty listing is what deleting the last recording leaves, and it is
-// also what a listing that went wrong can look like: the listing reads a
-// missing meetings folder as empty, and every recording in a folder that is
-// missing (a wrong owner, an unmounted storage, a renamed folder) then looks
-// gone too. So an empty listing proposes nothing unless the meetings folder
-// itself answers as there. It then proposes every meeting, and the lookups
-// decide as before; but the first recording a lookup finds, or a lookup that
-// fails, shows the listing cannot be trusted, and the pass stops there.
+// also what a listing of a missing folder looks like. So an empty listing
+// proposes nothing unless the meetings folder answers as there before the
+// lookups too. It then proposes every meeting, and the lookups decide as
+// before; but the first recording a lookup finds, or a lookup that fails,
+// shows the listing cannot be trusted: no meeting is removed on it, and no
+// other is looked up.
 func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func() ([]searchBackfillTarget, error)) (int, error) {
 	if t.targets == nil || t.delivered == nil {
 		return 0, nil
@@ -527,7 +534,9 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 	for _, target := range targets {
 		present[strings.TrimSpace(target.OpusName)] = true
 	}
-	forgotten := 0
+	type vanished struct{ name, reason string }
+	var retired, notFound []vanished
+	trusted := true
 	for _, name := range known {
 		if present[name] {
 			continue
@@ -536,28 +545,50 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		if t.store.lifecycle != nil {
 			reason = (ExAppConfig{lifecycle: t.store.lifecycle}).retiredMeetingReason(ctx, name)
 		}
-		if reason == "" {
-			_, exists, err := t.delivered(ctx, name)
-			if err != nil {
-				t.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
-				if empty {
-					return forgotten, nil
-				}
-				continue
-			}
-			if exists {
-				if empty {
-					t.logf("the archive listing is empty, but %s is there; no topic data is removed on that listing", name)
-					return forgotten, nil
-				}
-				continue
-			}
-			reason = meetingRetireReasonDeleted
+		if reason != "" {
+			retired = append(retired, vanished{name, reason})
+			continue
 		}
-		if err := t.forgetMeeting(ctx, name, reason); err != nil {
+		if !trusted {
+			continue
+		}
+		_, exists, err := t.delivered(ctx, name)
+		if err != nil {
+			t.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
+			if empty {
+				trusted = false
+			}
+			continue
+		}
+		if exists {
+			if empty {
+				t.logf("the archive listing is empty, but %s is there; no topic data is removed on that listing", name)
+				trusted = false
+			}
+			continue
+		}
+		notFound = append(notFound, vanished{name, meetingRetireReasonDeleted})
+	}
+	if !trusted {
+		notFound = nil
+	}
+	if len(notFound) > 0 && t.meetingsFolderThere != nil {
+		there, err := t.meetingsFolderThere(ctx)
+		switch {
+		case err != nil:
+			t.logf("looking up the meetings folder after the recordings failed (%v); no topic data is removed on those lookups", err)
+			notFound = nil
+		case !there:
+			t.logf("the meetings folder is not there after the recordings were looked up; no topic data is removed on those lookups")
+			notFound = nil
+		}
+	}
+	forgotten := 0
+	for _, m := range append(retired, notFound...) {
+		if err := t.forgetMeeting(ctx, m.name, m.reason); err != nil {
 			return forgotten, err
 		}
-		t.logf("%s is no longer in the archive; its topic data was removed", name)
+		t.logf("%s is no longer in the archive; its topic data was removed", m.name)
 		forgotten++
 	}
 	return forgotten, nil
