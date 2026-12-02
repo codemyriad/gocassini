@@ -156,8 +156,9 @@
   // One meeting is named, several are counted.
   const named = (rows: TopicQueueItem[]) => (rows.length === 1 ? quoted(rows[0].title) : `${rows.length} meetings`);
   // The meeting's start as the meeting list shows it, in the reader's zone;
-  // the operator's label only for a meeting the catalog does not know.
-  const shownDate = (item: TopicQueueItem) => formatMeetingStartShort(meetingById.get(item.meetingId) ?? { dateLabel: item.date });
+  // what the operator sends (its start as an instant when it has one) only
+  // for a meeting the catalog does not know.
+  const shownDate = (item: TopicQueueItem) => formatMeetingStartShort(meetingById.get(item.meetingId) ?? { dateLabel: item.date, recordedAtUtc: item.recordedAtUtc });
   const entryFor = (item: TopicQueueItem): MeetingCatalogEntry => meetingById.get(item.meetingId) ?? { id: item.meetingId, title: item.title, dateLabel: item.date };
 
   const reviewRows = (tagId?: string) =>

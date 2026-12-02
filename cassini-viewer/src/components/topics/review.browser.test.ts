@@ -451,6 +451,17 @@ describe("the Needs review sheet", () => {
     await expect.element(page.getByRole("button", { name: "Open passage at 0:10" })).toHaveTextContent("Passage at 0:10");
   });
 
+  it("shows the start the operator sends for a meeting the catalog does not know, in the reader's zone", async () => {
+    // The zone-less label is a day behind the instant in this suite's zone.
+    const sent = { date: "2026-11-29 23:30", recordedAtUtc: "2026-11-30T12:00:00Z" };
+    queue = { ...queue, groups: [{ ...queue.groups[0], items: [{ ...item("m9", "Off-catalog sync"), ...sent }] }] };
+    show();
+    await shownRows(1);
+    const meta = page.getByText(/· Team ·/).element().textContent!;
+    expect(meta.startsWith(formatMeetingStartShort({ dateLabel: sent.date, recordedAtUtc: sent.recordedAtUtc }))).toBe(true);
+    expect(meta).not.toContain("2026-11-29");
+  });
+
   it("says it is loading until the first page arrives, and drops the answer of a room left meanwhile", async () => {
     const answers: ((queue: TopicQueue) => void)[] = [];
     const provider = { loadReviewQueue: vi.fn(() => new Promise<TopicQueue>((resolve) => answers.push(resolve))), decideSuggestionBatch: vi.fn() };
