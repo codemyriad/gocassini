@@ -44,7 +44,11 @@ func (s *topicsService) reconcile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	queued, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation)
+	stored, err := s.vectors.embedKeys(ctx)
+	if err != nil {
+		return err
+	}
+	queued, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, stored)
 	if err != nil {
 		return err
 	}
@@ -64,8 +68,9 @@ func (s *topicsService) reconcile(ctx context.Context) error {
 
 // requeueStale queues done and unavailable rows whose stored result no longer
 // matches: vectors lost or from another model, chunker or recipe, a changed
-// scorer, or a rerun whose publish hook never ran.
-func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVersions, generation string) (int, error) {
+// scorer, or a rerun whose publish hook never ran. stored is the embed key
+// the vectors file holds for each meeting; nil skips that comparison.
+func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVersions, generation string, stored map[string]string) (int, error) {
 	type stale struct {
 		name, job string
 		priority  int
@@ -103,6 +108,10 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 			work = append(work, stale{c.name, c.job, topicPriorityPublish, published})
 		case c.state != topicStateDone:
 		case c.gen != generation:
+			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
+		case stored != nil && stored[c.name] != c.key:
+			// The file has the generation the row was checked under but not
+			// these vectors: it was put back from an older copy.
 			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})
 		case v.ModelRevision != "" && c.payload != "" && c.key != v.embedKey(c.payload):
 			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0})

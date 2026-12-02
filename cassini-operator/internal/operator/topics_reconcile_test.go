@@ -100,7 +100,7 @@ func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	queued, err := store.requeueStale(ctx, &Store{db: store.db}, topicVersions{}, "")
+	queued, err := store.requeueStale(ctx, &Store{db: store.db}, topicVersions{}, "", nil)
 	if err != nil || queued != 1 {
 		t.Fatalf("queued %d: %v", queued, err)
 	}
@@ -178,5 +178,33 @@ func TestTopicBackfillQueuesABatchInOneTransaction(t *testing.T) {
 		if err != nil || result.Queued != want {
 			t.Fatalf("queued %d, want %d: %v", result.Queued, want, err)
 		}
+	}
+}
+
+// A vectors file put back from an older copy keeps its generation, so the
+// generation alone does not say that a checked meeting's vectors are there.
+func TestTopicsACheckedMeetingWhoseVectorsAreGoneIsEmbeddedAgain(t *testing.T) {
+	s, cli := newTopicsTestService(t)
+	ctx := context.Background()
+	lost := publishTopicTestMeeting(t, s, "job-lost", "transcript A", 1)
+	s.runOnce(ctx)
+	held := publishTopicTestMeeting(t, s, "job-held", "transcript B", 1)
+	s.runOnce(ctx)
+	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set WHERE opus_name=?`, lost); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if row := topicRow(t, s, lost); row.State != topicStateQueued || row.Priority != topicPriorityBackfill {
+		t.Fatalf("the meeting without vectors still counts as checked: %+v", row)
+	}
+	if row := topicRow(t, s, held); row.State != topicStateDone {
+		t.Fatalf("a meeting with its vectors was queued: %+v", row)
+	}
+	embeds := cli.count("embeds")
+	s.runOnce(ctx)
+	if _, ok, _ := s.vectors.meeting(ctx, lost); !ok || cli.count("embeds") != embeds+1 || topicRow(t, s, lost).State != topicStateDone {
+		t.Fatalf("the meeting was not embedded again: %+v", topicRow(t, s, lost))
 	}
 }

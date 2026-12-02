@@ -201,6 +201,24 @@ func (s *topicsVectorStore) embedKey(ctx context.Context, name string) (string, 
 	return key, err
 }
 
+// embedKeys are the stored keys of every meeting that has passages.
+func (s *topicsVectorStore) embedKeys(ctx context.Context) (map[string]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,embed_key FROM passage_set`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	keys := map[string]string{}
+	for rows.Next() {
+		var name, key string
+		if err := rows.Scan(&name, &key); err != nil {
+			return nil, err
+		}
+		keys[name] = key
+	}
+	return keys, rows.Err()
+}
+
 // forgetMeeting drops a meeting's passages. The caller holds the meeting's
 // projection lock (retirement takes it once for every projection).
 func (s *topicsVectorStore) forgetMeeting(ctx context.Context, name string) error {
