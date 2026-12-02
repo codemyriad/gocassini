@@ -217,6 +217,8 @@ describe("Proposed topics", () => {
     await page.getByRole("button", { name: "Create topic" }).first().click();
     await expect.element(page.getByRole("alert")).toHaveTextContent(says);
     await expect.element(page.getByRole("textbox", { name: "Definition" })).toHaveValue("Where staff leave their cars.");
+    // The refusal is tied to the fields it is about.
+    await expect.element(page.getByRole("textbox", { name: "Topic name" })).toHaveAccessibleDescription(new RegExp(says.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   });
 
   it("says that a linked topic was retired and asks for the topics again", async () => {

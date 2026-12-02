@@ -258,8 +258,8 @@
           {@const draft = creating}
           <div class="grid gap-1.5 rounded-box bg-base-200 p-2">
             <p class="text-xs text-base-content/70">Proposed as: <strong>{proposal.draftName}</strong>{#if proposal.hints.length} · words from meetings in {proposal.room}: {proposal.hints.join(", ")}{/if}</p>
-            <input class="input input-sm w-full" aria-label="Topic name" maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "", retired: false })} />
-            <textarea class="textarea textarea-sm w-full" rows="3" aria-label="Definition" placeholder="What is this topic about?" disabled={busy} value={draft.definition}
+            <input class="input input-sm w-full" aria-label="Topic name" aria-describedby={draft.error ? `proposal-error-${proposal.id}` : undefined} maxlength="64" placeholder="Name it in your words" disabled={busy} value={draft.label} on:input={(e) => creating && (creating = { ...creating, label: e.currentTarget.value, confirm: false, error: "", retired: false })} />
+            <textarea class="textarea textarea-sm w-full" rows="3" aria-label="Definition" aria-describedby={draft.error ? `proposal-error-${proposal.id}` : undefined} placeholder="What is this topic about?" disabled={busy} value={draft.definition}
               on:input={(e) => creating && (creating = { ...creating, definition: e.currentTarget.value, confirm: false, error: "" })}></textarea>
             {#if definitionRoom(draft.definition).left < 0}
               <p class="justify-self-end text-xs tabular-nums text-error" role="status">{definitionRoom(draft.definition).text}</p>
@@ -270,7 +270,8 @@
               <!-- The words the server objected to; it checks the proposal as it is now, which a pass may have renamed. -->
               <p class="text-xs" role="status">{termsNotice(draft.terms?.length ? draft.terms : sharedTerms(`${draft.label} ${draft.definition}`, meetingWords(proposal)), proposal.room)}</p>
             {/if}
-            {#if draft.error}<p class="text-xs text-error" role="alert">{draft.error}</p>{/if}
+            <!-- Tied to the fields, so a reader on either hears why it was refused. -->
+            {#if draft.error}<p id={`proposal-error-${proposal.id}`} class="text-xs text-error" role="alert">{draft.error}</p>{/if}
             <div class="flex justify-end gap-2">
               <button type="button" class="btn btn-ghost btn-xs" on:click={() => (creating = null)}>Cancel</button>
               {#if draft.retired}
