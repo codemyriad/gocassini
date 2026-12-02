@@ -177,6 +177,14 @@ func (s *annotationService) routeTopics(w http.ResponseWriter, r *http.Request, 
 		}
 		return
 	}
+	// The starter library writes its revisions under starterAuthor, which
+	// is also a valid Nextcloud user id. A person of that id may read and
+	// review, but a library revision of theirs would be shown as Cassini's
+	// and would make the starter revisions theirs to redact.
+	if caller == starterAuthor && r.Method != http.MethodGet && len(parts) > 0 && (parts[0] == "library" || parts[0] == "proposals") {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "not-allowed"})
+		return
+	}
 	switch {
 	case len(parts) == 0 && r.Method == http.MethodGet:
 		s.serveTopicLibrary(w, r, caller)

@@ -833,6 +833,31 @@ func TestLibraryAppearanceKeepsTheColourPickedForANewTag(t *testing.T) {
 	}
 }
 
+// The starter library's author name is a valid user id. A person of that id
+// can read the library, but cannot write revisions that would pass for
+// Cassini's, nor redact the starter revisions as their author.
+func TestTheStarterAuthorsUserIDCannotWriteTheLibrary(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("c1", "Roadmap", "What we plan to build.")))
+	if _, err := topics.store.db.Exec(`UPDATE topic_library_event SET actor=? WHERE tag_id=?`, starterAuthor, topic.TagID); err != nil {
+		t.Fatal(err)
+	}
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"e1","expectRevision":1,"definition":"What we build next."}`))
+	for _, call := range []struct{ path, body string }{
+		{"/library", createTopicBody("c2", "Budget", "Money.")},
+		{"/library/" + topic.TagID, `{"requestId":"e2","expectRevision":2,"definition":"Plans."}`},
+		{"/library/" + topic.TagID + "/history/1", `{"requestId":"x1","action":"redact"}`},
+		{"/proposals/tp1", `{"requestId":"a1","action":"dismiss"}`},
+	} {
+		if rec := topicCall(h, http.MethodPost, call.path, starterAuthor, call.body); rec.Code != http.StatusForbidden {
+			t.Fatalf("%s as the starter author: %d %s", call.path, rec.Code, rec.Body)
+		}
+	}
+	if rec := topicCall(h, http.MethodGet, "", starterAuthor, ""); rec.Code != http.StatusOK {
+		t.Fatalf("reading the library: %d %s", rec.Code, rec.Body)
+	}
+}
+
 // A library change moves which passages the topics cover, so every room that
 // holds a proposal is reclustered at its next pass, not only at the nightly
 // one. A change of name alone covers nothing new.
