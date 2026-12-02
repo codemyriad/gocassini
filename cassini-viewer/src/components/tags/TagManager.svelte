@@ -226,7 +226,7 @@
     {:else}
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
       {#if retireFailed}<p role="alert" class="alert alert-error alert-soft my-1.5 py-2 text-sm">{retireFailed}</p>{/if}
-      {#if $jobs.notice}<p role="alert" class="alert alert-warning alert-soft sticky top-0 z-10 my-1.5 py-2 text-sm">{$jobs.notice}</p>{/if}
+      {#if $jobs.notice}<p role="alert" class="alert alert-warning alert-soft sticky top-0 z-10 my-1.5 py-2 text-sm text-base-content">{$jobs.notice}</p>{/if}
       {#if tags.length === 0}<p class="px-2.5 py-6 text-sm text-base-content/60">{text.none_yet()}</p>{/if}
       <ul>
         {#each tags as tag (tag.tagId)}

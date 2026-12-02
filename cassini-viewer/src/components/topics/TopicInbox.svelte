@@ -190,7 +190,7 @@
       <textarea use:focusOnMount class="textarea textarea-sm" rows="3" aria-label="New definition" value={edit.definition}
         on:input={(e) => sharpening && (sharpening = { ...sharpening, definition: e.currentTarget.value, confirm: false })}></textarea>
       {#if edit.topic.starter && edit.definition.trim() !== edit.topic.definition}
-        <p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{STARTER_EDIT_WARNING}</p>
+        <p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{STARTER_EDIT_WARNING}</p>
       {/if}
       {#if definitionRoom(edit.definition).left < 0}
         <p class="justify-self-end text-xs tabular-nums text-error" role="status">{definitionRoom(edit.definition).text}</p>

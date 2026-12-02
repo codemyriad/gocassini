@@ -128,10 +128,10 @@
       on:input={() => (error = null)}></textarea>
     <span class="justify-self-end tabular-nums" class:text-error={room.left < 0} aria-live="polite" data-testid="definition-count">{room.text}</span>
   </label>
-  {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{STARTER_EDIT_WARNING}</p>{/if}
+  {#if leavingBuiltIn}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{STARTER_EDIT_WARNING}</p>{/if}
   <TopicMatchExamples {provider} {definition} tagId={topic?.tagId} />
   <p class="text-xs text-base-content/70">{TOPIC_NOTICE}</p>
-  {#if warning}<p class="alert alert-warning alert-soft py-1.5 text-xs" role="note">{warning}</p>{/if}
+  {#if warning}<p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="note">{warning}</p>{/if}
   {#if error}
     {@const refusal = error}
     <div class="text-xs text-error" role="alert">

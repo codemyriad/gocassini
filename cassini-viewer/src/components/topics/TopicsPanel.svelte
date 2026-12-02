@@ -176,7 +176,7 @@
     Cassini suggests these topics for meetings by comparing transcripts with each definition. Someone confirms every suggestion before it becomes a tag.
   </p>
   {#if library.ready === false}
-    <p class="alert alert-warning alert-soft py-1.5 text-xs" role="status">Suggestions are paused on this server; definitions are kept.</p>
+    <p class="alert alert-warning alert-soft py-1.5 text-xs text-base-content" role="status">Suggestions are paused on this server; definitions are kept.</p>
   {/if}
   {#if notice}<p class="text-xs" role="status">{notice}</p>{/if}
   {#if editing && !editing.topic}
@@ -202,7 +202,7 @@
             <span class="text-xs tabular-nums text-base-content/65">{usageLine(topic)}</span>
             {#if topic.starter}<span class="badge badge-ghost badge-sm" title={starterNote(topic)}>Built-in</span>{/if}
             {#if topic.preparing}<span class="badge badge-ghost badge-sm">Preparing</span>{/if}
-            {#if topic.broad}<span class="badge badge-warning badge-soft badge-sm" title="Suggested or confirmed on most of the meetings you can read: the definition may be too general.">Very common</span>{/if}
+            {#if topic.broad}<span class="badge badge-warning badge-soft badge-sm text-base-content" title="Suggested or confirmed on most of the meetings you can read: the definition may be too general.">Very common</span>{/if}
             <!-- One group: on a narrow panel the three buttons move to the next line together. -->
             <span class="ml-auto flex gap-2">
               <button type="button" class="btn btn-ghost btn-xs" aria-label={`Edit ${topic.label}`} on:click={() => (editing = { topic, fromTag: null, rooms: null, error: null })}>Edit</button>
