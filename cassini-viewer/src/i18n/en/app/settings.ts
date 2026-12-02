@@ -335,8 +335,8 @@ const settings = {
     queued_seconds: "Queued {count:number|num} past {{meeting|meetings}}. The meetings waiting now take about {seconds:number|num} {{second|seconds}} of this server's CPU time.",
     queued_minutes: "Queued {count:number|num} past {{meeting|meetings}}. The meetings waiting now take about {minutes:number|num} {{minute|minutes}} of this server's CPU time.",
     queued_hours: "Queued {count:number|num} past {{meeting|meetings}}. The meetings waiting now take about {hours:number|num} {{hour|hours}} of this server's CPU time.",
-    // Plural; see the translator guide. {seconds}, {minutes}, {hours}: the CPU time, 25. One of the three
-    // is shown, by how long it is. CPU time adds up the time of every thread.
+    // Plural; see the translator guide. {seconds}, {minutes}, {hours}: the CPU time in that unit, such as
+    // 25. One of the three is shown, by how long it is. CPU time adds up the time of every thread.
     cost_seconds: "Checking a 30-minute meeting uses about {seconds:number|num} {{second|seconds}} of this server's CPU time.",
     cost_minutes: "Checking a 30-minute meeting uses about {minutes:number|num} {{minute|minutes}} of this server's CPU time.",
     cost_hours: "Checking a 30-minute meeting uses about {hours:number|num} {{hour|hours}} of this server's CPU time.",

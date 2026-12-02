@@ -166,13 +166,19 @@ before month, 24-hour clock.
 Every date, time and number formatter goes through `cassini-viewer/src/i18n/format.ts`:
 `dateFormat(options)`, `numberFormat(options)` and `relativeTimeFormat(options)`
 return a cached `Intl` formatter for the current locale. On top of them:
-`formatCompactCount(n)` ("7.5K"), `durationFormat({ hours, minutes, seconds }, "short" | "narrow" | "long")`
-for a length of time, and `relativeNow()` for an age under a minute. Don't
-write a unit or "just now" into a dictionary string. "short" and "narrow" take
-their unit words from the formatting locale. "long" is for a length of time
-inside a sentence ("about 25 seconds of this server's CPU time"): its unit
-words and plural follow the reader's language (the typesafe-i18n locale), so
-they match the sentence, and its digits follow the formatting locale.
+`formatCompactCount(n)` ("7.5K"), `durationFormat({ hours, minutes, seconds }, "short" | "narrow")`
+for a length of time shown on its own ("1 hr 32 mins"), and `relativeNow()`
+for an age under a minute. Both duration styles take their unit words from the
+formatting locale. Don't write "just now", or a unit for a length of time
+shown on its own, into a dictionary string.
+
+A length of time written out inside a sentence ("about 25 seconds of this
+server's CPU time") is the exception: it goes in the dictionary entry, with its
+own plural, and with one entry per unit (`cost_seconds`, `cost_minutes`,
+`cost_hours`). The code picks the entry and passes the raw number. The unit is
+then part of its sentence, so when the sentence is not translated yet, the
+unit falls back to English with it, and the reader never sees a sentence in
+one language with a unit in another.
 
 A count in a message formats itself, using typesafe-i18n's
 [formatters](https://github.com/ivanhofer/typesafe-i18n/tree/main/packages/runtime#format-passed-in-arguments)
