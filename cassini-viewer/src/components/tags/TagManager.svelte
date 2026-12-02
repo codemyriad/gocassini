@@ -40,6 +40,8 @@
   // Set when the library could not be read and none was read before: the
   // topic tabs are missing, and the Tags tab says why.
   let libraryFailed = false;
+  // Set when a reload failed and the topic tabs show the library read before.
+  let libraryStale = false;
   async function loadLibrary() {
     if (!provider.loadTopicLibrary) return;
     const load = ++libraryLoads;
@@ -47,11 +49,15 @@
       const loaded = await provider.loadTopicLibrary();
       if (load === libraryLoads) {
         library = loaded;
-        libraryFailed = false;
+        libraryFailed = libraryStale = false;
       }
     } catch {
-      // The last library stays: dropping it would close a topic being edited.
-      if (load === libraryLoads) libraryFailed = !library;
+      // The last library stays: dropping it would close a topic being edited,
+      // and the notice of what was just saved.
+      if (load === libraryLoads) {
+        libraryFailed = !library;
+        libraryStale = !!library;
+      }
     }
   }
   const dispatch = createEventDispatcher<{ close: void; changed: void }>();
@@ -234,6 +240,10 @@
   };
 </script>
 
+{#snippet staleLine()}
+  <p role="status" class="mx-2.5 my-1.5 text-xs text-base-content/75">Topics could not be refreshed, so this list may be out of date. <button type="button" class="link font-medium" on:click={loadLibrary}>Try again</button></p>
+{/snippet}
+
 {#if open}
   <button type="button" tabindex="-1" class="absolute inset-0 z-41 cursor-pointer bg-black/55 backdrop-blur-[3px]" aria-label={text.manager_close_scrim()}
     transition:fade={scrimFade()} on:click={() => dispatch("close")}></button>
@@ -258,11 +268,13 @@
     {/if}
     {#if topicsOn && tab === "new" && library}
       <div id="tm-panel" role="tabpanel" aria-labelledby="tm-tab-new" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
+        {#if libraryStale}{@render staleLine()}{/if}
         <TopicInbox {provider} topics={(library.library ?? []).filter((t) => t.status === "active")}
           on:changed={() => { void loadLibrary(); dispatch("changed"); }} />
       </div>
     {:else if topicsOn && tab === "topics" && library}
       <div id="tm-panel" role="tabpanel" aria-labelledby="tm-tab-topics" class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-8 pt-1.5 max-[720px]:px-2">
+        {#if libraryStale}{@render staleLine()}{/if}
         <TopicsPanel {library} {provider} {tags} describe={describing} on:describeDone={() => (describing = null)}
           on:changed={() => { void loadLibrary(); dispatch("changed"); }} />
       </div>

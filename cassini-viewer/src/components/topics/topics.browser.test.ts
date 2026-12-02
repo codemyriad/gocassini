@@ -433,6 +433,13 @@ describe("the Topics tab", () => {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect.element(page.getByRole("alert")).toHaveTextContent("What you typed is kept");
     await expect.element(page.getByLabelText("What is this topic about?")).toHaveValue("Budgets, spending and forecasts.");
+    // The list may be out of date, and says so with a way to read it again.
+    const stale = page.getByRole("status").filter({ hasText: "Topics could not be refreshed" });
+    await expect.element(stale).toBeVisible();
+    p.loadTopicLibrary.mockImplementation(async () => library);
+    await stale.getByRole("button", { name: "Try again" }).click();
+    await expect.element(stale).not.toBeInTheDocument();
+    await expect.element(page.getByLabelText("What is this topic about?")).toHaveValue("Budgets, spending and forecasts.");
   });
 
   it("retires the topic of a deleted tag when asked", async () => {
