@@ -293,7 +293,7 @@ func (rt *Runtime) postTopicBackfill(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusBadGateway, fmt.Sprintf("read the recordings archive: %v", err))
 		return
 	}
-	result, err := queueTopicBackfill(r.Context(), s.store, rt.store, targets, since, in.Limit)
+	result, err := queueTopicBackfill(r.Context(), s.store, targets, since, in.Limit)
 	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, err.Error())
 		return

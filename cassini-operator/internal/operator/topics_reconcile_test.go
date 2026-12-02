@@ -60,7 +60,7 @@ func TestBoundedTopicBackfillTakesTheMostRecentMeetings(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := queuedTopicMeetings(t, s)
-		result, err := queueTopicBackfill(ctx, s.store, s.rt.store, targets, from, limit)
+		result, err := queueTopicBackfill(ctx, s.store, targets, from, limit)
 		if err != nil || result.Queued != len(want) {
 			t.Fatalf("queued %d, want %d: %v", result.Queued, len(want), err)
 		}
@@ -89,6 +89,7 @@ func TestBoundedTopicBackfillTakesTheMostRecentMeetings(t *testing.T) {
 // the rerun is never found.
 func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 	store := newTopicsStore(newTestAnnotationStore(t))
+	store.lifecycle = &Store{db: store.db}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	for _, q := range []string{
@@ -100,17 +101,15 @@ func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	queued, _, err := store.requeueStale(ctx, &Store{db: store.db}, topicVersions{}, "", nil, nil)
-	if err != nil || queued != 1 {
-		t.Fatalf("queued %d: %v", queued, err)
+	// The decision alone: queueing it would ask the same connection for the
+	// meeting's tombstone inside its transaction, which only a test that
+	// shares one database between both roles can do.
+	work, _, err := store.staleWork(ctx, topicVersions{}, "", nil, nil)
+	if err != nil || len(work) != 1 {
+		t.Fatalf("stale work %+v: %v", work, err)
 	}
-	var state string
-	var priority, attempt int
-	if err := store.db.QueryRow(`SELECT state,priority,published_attempt FROM topic_meeting WHERE opus_name='job-a.opus'`).Scan(&state, &priority, &attempt); err != nil {
-		t.Fatal(err)
-	}
-	if state != topicStateQueued || priority != topicPriorityPublish || attempt != 2 {
-		t.Fatalf("the rerun was not found: %s priority %d attempt %d", state, priority, attempt)
+	if w := work[0]; w.name != "job-a.opus" || w.priority != topicPriorityPublish || w.attempt != 2 || !w.unblock {
+		t.Fatalf("the rerun was not found: %+v", w)
 	}
 }
 
@@ -161,7 +160,7 @@ func TestTopicBackfillQueuesABatchInOneTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	targets := []searchBackfillTarget{{"a", "a.opus"}, {"b", "b.opus"}, {"c", "c.opus"}}
-	if _, err := queueTopicBackfill(ctx, store, nil, targets, time.Time{}, 0); err == nil {
+	if _, err := queueTopicBackfill(ctx, store, targets, time.Time{}, 0); err == nil {
 		t.Fatal("the refused insert was expected to fail the batch")
 	}
 	var n int
@@ -174,7 +173,7 @@ func TestTopicBackfillQueuesABatchInOneTransaction(t *testing.T) {
 	// A bounded batch stops inside the transaction, and a second one takes
 	// what is left.
 	for _, want := range []int{2, 1, 0} {
-		result, err := queueTopicBackfill(ctx, store, nil, targets, time.Time{}, 2)
+		result, err := queueTopicBackfill(ctx, store, targets, time.Time{}, 2)
 		if err != nil || result.Queued != want {
 			t.Fatalf("queued %d, want %d: %v", result.Queued, want, err)
 		}
@@ -197,7 +196,7 @@ func TestTopicBackfillLooksUpTombstonesBeforeItsTransaction(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	targets := []searchBackfillTarget{{"kept", "kept.opus"}, {"gone", "gone.opus"}}
-	queued, err := store.queueMissing(ctx, nil, targets, topicPriorityBackfill, 0)
+	queued, err := store.queueMissing(ctx, targets, topicPriorityBackfill, 0)
 	if err != nil || queued != 1 {
 		t.Fatalf("queued %d: %v", queued, err)
 	}
@@ -252,7 +251,7 @@ func TestTopicsAMeetingFinishedDuringTheStaleScanStaysChecked(t *testing.T) {
 	}
 	// The snapshot as it was before the worker replaced the vectors.
 	before := map[string]string{name: "key-before-the-worker-finished"}
-	queued, _, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, before, s.vectors.embedKey)
+	queued, _, err := s.store.requeueStale(ctx, versions, s.vectors.generation, before, s.vectors.embedKey)
 	if err != nil || queued != 0 {
 		t.Fatalf("queued %d: %v", queued, err)
 	}
@@ -267,7 +266,7 @@ func TestTopicsAMeetingFinishedDuringTheStaleScanStaysChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	queued, _, err = s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, stored, s.vectors.embedKey)
+	queued, _, err = s.store.requeueStale(ctx, versions, s.vectors.generation, stored, s.vectors.embedKey)
 	if err != nil || queued != 1 || topicRow(t, s, name).State != topicStateQueued {
 		t.Fatalf("queued %d: %v %+v", queued, err, topicRow(t, s, name))
 	}

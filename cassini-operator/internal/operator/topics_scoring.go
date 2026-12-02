@@ -221,7 +221,7 @@ type topicEmbedResult struct {
 // work row, in one transaction. Nothing is written when the claim was lost,
 // when the meeting was retired, or when a publish arrived meanwhile (the row
 // is queued again instead).
-func (s *topicsStore) finishMeeting(ctx context.Context, row topicMeetingRow, lifecycle *Store, generation string, result topicEmbedResult, scores []topicMeetingScore) error {
+func (s *topicsStore) finishMeeting(ctx context.Context, row topicMeetingRow, generation string, result topicEmbedResult, scores []topicMeetingScore) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		ok, requeued, err := s.finishClaim(ctx, tx, row)
 		if err != nil || !ok {
@@ -233,10 +233,8 @@ func (s *topicsStore) finishMeeting(ctx context.Context, row topicMeetingRow, li
 			_, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET embed_key=?,payload_sha256=? WHERE opus_name=?`, result.EmbedKey, result.PayloadSHA256, row.OpusName)
 			return err
 		}
-		if lifecycle != nil {
-			if err := (ExAppConfig{lifecycle: lifecycle}).meetingNotRetired(ctx, row.OpusName); err != nil {
-				return err
-			}
+		if err := s.notRetired(ctx, row.OpusName); err != nil {
+			return err
 		}
 		if err := s.applyScores(ctx, tx, row.OpusName, result.PayloadSHA256, scores); err != nil {
 			return err

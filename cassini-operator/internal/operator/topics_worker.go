@@ -843,7 +843,7 @@ func (s *topicsService) process(ctx context.Context, row topicMeetingRow, versio
 		return
 	}
 	scores := scoreMeetingTopics(set.passages(), inputs)
-	if err := s.store.finishMeeting(base, row, s.rt.store, s.vectors.generation, result, scores); err != nil {
+	if err := s.store.finishMeeting(base, row, s.vectors.generation, result, scores); err != nil {
 		if errors.Is(err, errMeetingRetired) {
 			s.dropRetired(base, row)
 			return

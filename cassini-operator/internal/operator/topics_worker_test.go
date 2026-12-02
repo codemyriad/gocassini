@@ -480,7 +480,7 @@ func TestTopicsPublishDuringARunningEmbedQueuesItAgain(t *testing.T) {
 	publishTopicTestMeeting(t, s, "job-a", "transcript B", 2)
 	inputs := topicScoringInputs{Topics: []topicForScoring{{TagID: "tag_x", Vector: []float32{1, 0, 0, 0}}}, Controls: [][]float32{{0, 0, 0, 1}}}
 	scores := scoreMeetingTopics([]topicPassage{{WordCount: 90, Vector: []float32{1, 0, 0, 0}}}, inputs)
-	if err := s.store.finishMeeting(ctx, row, nil, s.vectors.generation, topicEmbedResult{EmbedKey: "k1", PayloadSHA256: "p1"}, scores); err != nil {
+	if err := s.store.finishMeeting(ctx, row, s.vectors.generation, topicEmbedResult{EmbedKey: "k1", PayloadSHA256: "p1"}, scores); err != nil {
 		t.Fatal(err)
 	}
 	got := topicRow(t, s, name)
@@ -645,7 +645,7 @@ func TestTopicsRetiredMeetingsAreNeverWritten(t *testing.T) {
 	if err := s.store.enqueuePublished(ctx, name, "job-a", "d", 2); !errors.Is(err, errMeetingRetired) {
 		t.Fatalf("publish hook: %v", err)
 	}
-	if n, err := s.store.queueIfMissing(ctx, s.rt.store, searchBackfillTarget{JobID: "job-a", OpusName: name}, topicPriorityBackfill); err != nil || n != 0 {
+	if n, err := s.store.queueIfMissing(ctx, searchBackfillTarget{JobID: "job-a", OpusName: name}, topicPriorityBackfill); err != nil || n != 0 {
 		t.Fatalf("backfill: %d %v", n, err)
 	}
 }
@@ -946,7 +946,7 @@ func TestTopicsBackfillQueuesOnlyMeetingsWithNoRowSinceADate(t *testing.T) {
 	done := publishTopicTestMeeting(t, s, "done", "transcript", 1)
 	targets := []searchBackfillTarget{{"old", "old.opus"}, {"new", "new.opus"}, {"done", done}, {"unknown", "unknown.opus"}}
 	since, _ := parseTopicSince("2026-06-01")
-	result, err := queueTopicBackfill(ctx, s.store, s.rt.store, targets, since, 0)
+	result, err := queueTopicBackfill(ctx, s.store, targets, since, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

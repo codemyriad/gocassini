@@ -102,7 +102,7 @@ Flags:
 		fmt.Fprintf(stderr, "read owner recording inventory: %v\nnothing was queued\n", err)
 		return 3
 	}
-	result, err := queueTopicBackfill(ctx, store, jobs, targets, from, *limit)
+	result, err := queueTopicBackfill(ctx, store, targets, from, *limit)
 	if err != nil {
 		fmt.Fprintf(stderr, "queue: %v\n", err)
 		return 1

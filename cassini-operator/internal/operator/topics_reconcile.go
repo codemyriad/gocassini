@@ -51,7 +51,7 @@ func (s *topicsService) reconcile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	queued, rescore, err := s.store.requeueStale(ctx, s.rt.store, versions, s.vectors.generation, stored, s.vectors.embedKey)
+	queued, rescore, err := s.store.requeueStale(ctx, versions, s.vectors.generation, stored, s.vectors.embedKey)
 	if err != nil {
 		return err
 	}
@@ -95,57 +95,10 @@ type topicStaleScorer struct{ name, job string }
 // before the rows, so a meeting the worker finished in between can differ
 // from it: storedKey reads that one meeting's key again, and the meeting is
 // queued only if the file still disagrees with its row.
-func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVersions, generation string, stored map[string]string, storedKey func(context.Context, string) (string, error)) (int, []topicStaleScorer, error) {
-	type stale struct {
-		name, job string
-		priority  int
-		attempt   int
-		unblock   bool
-	}
-	type checked struct {
-		name, job, state, key, payload, gen, scorer, reason, model string
-		attempt                                                    int
-		finished                                                   int64
-	}
-	retryBlockedBefore := s.now().Add(-topicBlockedRetryAfter).Unix()
-	seen, err := queryTopicRows(ctx, s.db, func(scan func(...any) error) (checked, error) {
-		var c checked
-		err := scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt, &c.reason, &c.model, &c.finished)
-		return c, err
-	}, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0),
- reason,COALESCE(model_revision,''),COALESCE(finished_at,0)
- FROM topic_meeting WHERE state IN (?,?,?)`, topicStateDone, topicStateUnavailable, topicStateBlocked)
+func (s *topicsStore) requeueStale(ctx context.Context, v topicVersions, generation string, stored map[string]string, storedKey func(context.Context, string) (string, error)) (int, []topicStaleScorer, error) {
+	work, rescore, err := s.staleWork(ctx, v, generation, stored, storedKey)
 	if err != nil {
 		return 0, nil, err
-	}
-	// The job database is asked only now: this store has one connection, and
-	// an open scan would keep every other reader and writer waiting for each
-	// of these lookups.
-	var work []stale
-	var rescore []topicStaleScorer
-	for _, c := range seen {
-		published := publishedAttempt(ctx, jobs, c.job)
-		switch {
-		case published > c.attempt:
-			work = append(work, stale{c.name, c.job, topicPriorityPublish, published, true})
-		case c.state == topicStateBlocked && c.reason == topicReasonFailed && c.finished <= retryBlockedBefore:
-			// Blocked by its failures a long time ago: try it again.
-			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, true})
-		case c.state == topicStateBlocked && c.reason == topicReasonModelFault && v.ModelRevision != "" && c.model != v.ModelRevision:
-			// The model it failed under has been replaced.
-			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, true})
-		case c.state != topicStateDone:
-		case c.gen != generation:
-			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, false})
-		case stored != nil && stored[c.name] != c.key && !s.storedKeyNow(ctx, storedKey, c.name, c.key):
-			// The file has the generation the row was checked under but not
-			// these vectors: it was put back from an older copy.
-			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, false})
-		case v.ModelRevision != "" && c.payload != "" && c.key != v.embedKey(c.payload):
-			work = append(work, stale{c.name, c.job, topicPriorityBackfill, 0, false})
-		case c.scorer != topicsScorerKey():
-			rescore = append(rescore, topicStaleScorer{c.name, c.job})
-		}
 	}
 	queued := 0
 	for _, w := range work {
@@ -163,6 +116,66 @@ func (s *topicsStore) requeueStale(ctx context.Context, jobs *Store, v topicVers
 		}
 	}
 	return queued, rescore, nil
+}
+
+// topicStaleWork is a checked meeting requeueStale queues again.
+type topicStaleWork struct {
+	name, job string
+	priority  int
+	// attempt is a newer published attempt, 0 when the delivery is the same.
+	attempt int
+	unblock bool
+}
+
+// staleWork is requeueStale's decision: which checked meetings to queue
+// again and which to rescore, from the topic rows and the job database.
+func (s *topicsStore) staleWork(ctx context.Context, v topicVersions, generation string, stored map[string]string, storedKey func(context.Context, string) (string, error)) ([]topicStaleWork, []topicStaleScorer, error) {
+	type checked struct {
+		name, job, state, key, payload, gen, scorer, reason, model string
+		attempt                                                    int
+		finished                                                   int64
+	}
+	retryBlockedBefore := s.now().Add(-topicBlockedRetryAfter).Unix()
+	seen, err := queryTopicRows(ctx, s.db, func(scan func(...any) error) (checked, error) {
+		var c checked
+		err := scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt, &c.reason, &c.model, &c.finished)
+		return c, err
+	}, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0),
+ reason,COALESCE(model_revision,''),COALESCE(finished_at,0)
+ FROM topic_meeting WHERE state IN (?,?,?)`, topicStateDone, topicStateUnavailable, topicStateBlocked)
+	if err != nil {
+		return nil, nil, err
+	}
+	// The job database is asked only now: this store has one connection, and
+	// an open scan would keep every other reader and writer waiting for each
+	// of these lookups.
+	var work []topicStaleWork
+	var rescore []topicStaleScorer
+	for _, c := range seen {
+		published := publishedAttempt(ctx, s.lifecycle, c.job)
+		switch {
+		case published > c.attempt:
+			work = append(work, topicStaleWork{c.name, c.job, topicPriorityPublish, published, true})
+		case c.state == topicStateBlocked && c.reason == topicReasonFailed && c.finished <= retryBlockedBefore:
+			// Blocked by its failures a long time ago: try it again.
+			work = append(work, topicStaleWork{c.name, c.job, topicPriorityBackfill, 0, true})
+		case c.state == topicStateBlocked && c.reason == topicReasonModelFault && v.ModelRevision != "" && c.model != v.ModelRevision:
+			// The model it failed under has been replaced.
+			work = append(work, topicStaleWork{c.name, c.job, topicPriorityBackfill, 0, true})
+		case c.state != topicStateDone:
+		case c.gen != generation:
+			work = append(work, topicStaleWork{c.name, c.job, topicPriorityBackfill, 0, false})
+		case stored != nil && stored[c.name] != c.key && !s.storedKeyNow(ctx, storedKey, c.name, c.key):
+			// The file has the generation the row was checked under but not
+			// these vectors: it was put back from an older copy.
+			work = append(work, topicStaleWork{c.name, c.job, topicPriorityBackfill, 0, false})
+		case v.ModelRevision != "" && c.payload != "" && c.key != v.embedKey(c.payload):
+			work = append(work, topicStaleWork{c.name, c.job, topicPriorityBackfill, 0, false})
+		case c.scorer != topicsScorerKey():
+			rescore = append(rescore, topicStaleScorer{c.name, c.job})
+		}
+	}
+	return work, rescore, nil
 }
 
 // storedKeyNow says whether the vectors file now holds key for name. Without
@@ -335,7 +348,7 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context, archive func()
 		if !ok || known[t.OpusName] {
 			continue
 		}
-		n, err := s.store.queueIfMissing(ctx, s.rt.store, t, priority)
+		n, err := s.store.queueIfMissing(ctx, t, priority)
 		if err != nil {
 			return queued, err
 		}
@@ -345,14 +358,14 @@ func (s *topicsService) queueMissedPublishes(ctx context.Context, archive func()
 }
 
 // queueIfMissing queues a meeting that has no row; 1 if it did.
-func (s *topicsStore) queueIfMissing(ctx context.Context, jobs *Store, t searchBackfillTarget, priority int) (int, error) {
-	return s.queueMissing(ctx, jobs, []searchBackfillTarget{t}, priority, 0)
+func (s *topicsStore) queueIfMissing(ctx context.Context, t searchBackfillTarget, priority int) (int, error) {
+	return s.queueMissing(ctx, []searchBackfillTarget{t}, priority, 0)
 }
 
 // queueMissing queues, in one transaction, the meetings of targets that have
 // no row, in order, until it has queued limit of them (0: all). A retired
 // meeting is passed over. It returns how many it queued.
-func (s *topicsStore) queueMissing(ctx context.Context, jobs *Store, targets []searchBackfillTarget, priority, limit int) (int, error) {
+func (s *topicsStore) queueMissing(ctx context.Context, targets []searchBackfillTarget, priority, limit int) (int, error) {
 	// The job database (attempts and tombstones) is asked before the
 	// transaction: the store's one connection, and in a second process the
 	// write lock, are held only for the writes. A meeting retired between the
@@ -361,7 +374,7 @@ func (s *topicsStore) queueMissing(ctx context.Context, jobs *Store, targets []s
 	attempts := make([]int, len(targets))
 	retired := make([]bool, len(targets))
 	for i, t := range targets {
-		attempts[i] = publishedAttempt(ctx, jobs, t.JobID)
+		attempts[i] = publishedAttempt(ctx, s.lifecycle, t.JobID)
 		if err := s.notRetired(ctx, t.OpusName); errors.Is(err, errMeetingRetired) {
 			retired[i] = true
 		} else if err != nil {
@@ -569,7 +582,7 @@ const topicBackfillBatch = 200
 // or after since (zero: all), at most limit (0: no limit). It takes the most
 // recently recorded first, so a bounded batch is the latest meetings and the
 // next one continues back in time from there.
-func queueTopicBackfill(ctx context.Context, store *topicsStore, jobs *Store, targets []searchBackfillTarget, since time.Time, limit int) (topicBackfillResult, error) {
+func queueTopicBackfill(ctx context.Context, store *topicsStore, targets []searchBackfillTarget, since time.Time, limit int) (topicBackfillResult, error) {
 	var out topicBackfillResult
 	known, err := store.meetingNames(ctx)
 	if err != nil {
@@ -582,7 +595,7 @@ func queueTopicBackfill(ctx context.Context, store *topicsStore, jobs *Store, ta
 		}
 	}
 	var wanted []searchBackfillTarget
-	for _, t := range newestMeetingsFirst(ctx, jobs, unseen) {
+	for _, t := range newestMeetingsFirst(ctx, store.lifecycle, unseen) {
 		if since.IsZero() || !t.dated || !t.recorded.Before(since) {
 			wanted = append(wanted, t.searchBackfillTarget)
 		}
@@ -590,7 +603,7 @@ func queueTopicBackfill(ctx context.Context, store *topicsStore, jobs *Store, ta
 	for len(wanted) > 0 && (limit == 0 || out.Queued < limit) {
 		batch := wanted[:min(len(wanted), topicBackfillBatch)]
 		wanted = wanted[len(batch):]
-		n, err := store.queueMissing(ctx, jobs, batch, topicPriorityBackfill, max(limit-out.Queued, 0))
+		n, err := store.queueMissing(ctx, batch, topicPriorityBackfill, max(limit-out.Queued, 0))
 		if err != nil {
 			return out, err
 		}

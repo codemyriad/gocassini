@@ -185,8 +185,8 @@ type topicsStore struct {
 	// recovery never sees a claim before inFlight names it.
 	claimMu  sync.Mutex
 	inFlight string
-	// lifecycle holds the retirement tombstones; nil in tests of the store
-	// alone.
+	// lifecycle is the job database: retirement tombstones, published
+	// attempts and recording dates. Nil in tests of the store alone.
 	lifecycle *Store
 	// startersDeferred is set while a starter installation waits for the
 	// first build of the tag index.
