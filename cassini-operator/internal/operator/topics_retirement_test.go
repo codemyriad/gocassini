@@ -42,14 +42,10 @@ func TestTopicsRetirementRemovesTheMeetingFromBothTopicStores(t *testing.T) {
 			if held := topicTestHoldings(t, s, kept); held != topicTestAllHoldings {
 				t.Fatalf("retirement took another meeting's topic data: %s", held)
 			}
-			reason := meetingRetireReasonExpired
-			if action == remoteRetentionActionDelete {
-				reason = meetingRetireReasonDeleted
-			}
-			var single string
-			s.store.db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='single-job-gone'`).Scan(&single)
-			if single != `{"`+reason+`":true}` {
-				t.Fatalf("receipt: %s", single)
+			// The meeting's own receipt goes with it.
+			var single int
+			if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE request_id='single-job-gone'`).Scan(&single); err != nil || single != 0 {
+				t.Fatalf("the meeting's own receipt is kept: %d %v", single, err)
 			}
 			var state string
 			s.store.db.QueryRow(`SELECT state FROM topic_proposal WHERE id='proposal-job-gone'`).Scan(&state)

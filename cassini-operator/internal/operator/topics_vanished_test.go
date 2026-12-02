@@ -89,13 +89,18 @@ func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
 	if fmt.Sprint(asked) != "["+gone+"]" {
 		t.Fatalf("looked up %v: only a recording the listing does not name is looked up", asked)
 	}
-	var single, batch, state string
+	var batch, state string
+	var single int
 	var draft, hints *string
 	db := s.store.db
-	db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='single-job-gone'`).Scan(&single)
-	db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='batch-job-gone'`).Scan(&batch)
-	if single != `{"deleted":true}` || strings.Contains(batch, "confirmed") {
-		t.Fatalf("receipts still answer for the deleted recording: %s / %s", single, batch)
+	if err := db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE request_id='single-job-gone'`).Scan(&single); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='batch-job-gone'`).Scan(&batch); err != nil {
+		t.Fatal(err)
+	}
+	if single != 0 || strings.Contains(batch, "confirmed") {
+		t.Fatalf("receipts still answer for the deleted recording: %d of its own / %s", single, batch)
 	}
 	if err := db.QueryRow(`SELECT state,draft_name,hints_json FROM topic_proposal WHERE id='proposal-job-gone'`).Scan(&state, &draft, &hints); err != nil {
 		t.Fatal(err)
@@ -172,10 +177,9 @@ func TestTopicsReconcileForgetsARowLeftAfterRetirement(t *testing.T) {
 	if held := topicTestHoldings(t, s, name); held != "" {
 		t.Fatalf("a retired meeting's rows are still there: %s", held)
 	}
-	var single string
-	s.store.db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='single-job-a'`).Scan(&single)
-	if single != `{"deleted":true}` {
-		t.Fatalf("receipt: %s", single)
+	var single int
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE request_id='single-job-a'`).Scan(&single); err != nil || single != 0 {
+		t.Fatalf("the meeting's own receipt is kept: %d %v", single, err)
 	}
 }
 
@@ -210,11 +214,16 @@ func TestTopicsReconcileScrubsReceiptsLeftAloneForADeletedMeeting(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	var single, batch string
-	s.store.db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='single-job-r'`).Scan(&single)
-	s.store.db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='batch-job-r'`).Scan(&batch)
-	if single != `{"deleted":true}` || strings.Contains(batch, "confirmed") {
-		t.Fatalf("receipts still answer for the deleted recording: %s / %s", single, batch)
+	var batch string
+	var single int
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE request_id='single-job-r'`).Scan(&single); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='batch-job-r'`).Scan(&batch); err != nil {
+		t.Fatal(err)
+	}
+	if single != 0 || strings.Contains(batch, "confirmed") {
+		t.Fatalf("receipts still answer for the deleted recording: %d of its own / %s", single, batch)
 	}
 	if held := topicTestHoldings(t, s, name); held != "" {
 		t.Fatalf("still held: %s", held)

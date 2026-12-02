@@ -491,7 +491,7 @@ func (s *annotationService) decideProposal(w http.ResponseWriter, r *http.Reques
 		switch in.Action {
 		case "approve":
 			label, definition := strings.TrimSpace(*in.Label), strings.TrimSpace(*in.Definition)
-			if err := insertLibraryTopic(ctx, tx, caller, now, libraryInsert{TagID: topicID, Label: label, Definition: definition, Color: in.Color, Origin: origin, ProposalID: id}); err != nil {
+			if err := insertLibraryTopic(ctx, tx, caller, now, libraryInsert{TagID: topicID, Label: label, Definition: definition, Color: in.Color, Origin: origin, ProposalID: id, Separate: in.Separate}); err != nil {
 				return err
 			}
 			next, linked = proposalApproved, topicID
