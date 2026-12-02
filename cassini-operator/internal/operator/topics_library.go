@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,9 +27,17 @@ import (
 const (
 	maxTopicDefinitionRunes = 1000
 	maxActiveTopics         = 200
-	// maxTopicEditsPerHour bounds definition edits and creates per person:
-	// each one rescores the archive for that topic.
+	// maxTopicEditsPerHour bounds, per person, the writes that change what
+	// is suggested to everyone: a create, a definition edit or a restore
+	// rescores the archive for that topic, and a retirement withdraws its
+	// suggestions on every meeting.
 	maxTopicEditsPerHour = 30
+	// maxTopicChangesPerHour bounds every library write a person makes, a
+	// new name or colour included: each one changes the topic for everyone
+	// and adds a history row holding a copy of the definition.
+	maxTopicChangesPerHour = 120
+	// topicHistoryPage is how many revisions one history answer holds.
+	topicHistoryPage = 100
 	// topicBroadShare is the share of checked meetings above which a topic is
 	// flagged "very common".
 	topicBroadShare = 0.6
@@ -376,13 +385,22 @@ func insertTopicReceipt(ctx context.Context, tx *sql.Tx, caller, requestID, hash
 	return err
 }
 
-// topicEditsThisHour counts a person's writes that rescore the archive in the
-// last hour: creates, definition edits and restores. A redacted event counts
-// too, whatever it was, so redaction cannot reset the count.
+// topicEditsThisHour counts a person's writes of the last hour that change
+// what is suggested: creates, definition edits, retirements and restores. A
+// redacted event counts too, whatever it was, so redaction cannot reset the
+// count.
 func topicEditsThisHour(ctx context.Context, tx *sql.Tx, actor string, now int64) (int, error) {
 	var n int
 	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library_event WHERE actor=? AND at>?
- AND (redacted_at IS NOT NULL OR json_extract(change_json,'$.kind') IN ('create','definition','restore'))`, actor, now-3600).Scan(&n)
+ AND (redacted_at IS NOT NULL OR json_extract(change_json,'$.kind') IN ('create','definition','retire','restore'))`, actor, now-3600).Scan(&n)
+	return n, err
+}
+
+// topicChangesThisHour counts every library write a person made in the last
+// hour.
+func topicChangesThisHour(ctx context.Context, tx *sql.Tx, actor string, now int64) (int, error) {
+	var n int
+	err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM topic_library_event WHERE actor=? AND at>?`, actor, now-3600).Scan(&n)
 	return n, err
 }
 
@@ -721,12 +739,17 @@ func (s *annotationService) editTopic(w http.ResponseWriter, r *http.Request, ca
 		if len(kinds) == 0 {
 			return insertTopicReceipt(ctx, tx, caller, in.RequestID, hash, tagID, now)
 		}
-		if rescore {
+		if rescore || after.Status != row.Status {
 			if edits, err := topicEditsThisHour(ctx, tx, caller, now); err != nil {
 				return err
 			} else if edits >= maxTopicEditsPerHour {
 				return refuseTopic(http.StatusTooManyRequests, "rate-limited")
 			}
+		}
+		if changes, err := topicChangesThisHour(ctx, tx, caller, now); err != nil {
+			return err
+		} else if changes >= maxTopicChangesPerHour {
+			return refuseTopic(http.StatusTooManyRequests, "rate-limited")
 		}
 		if after.Status == topicStatusActive {
 			var owner string
@@ -862,8 +885,15 @@ type topicEventRow struct {
 	redacted bool
 }
 
-func (s *topicsStore) topicEvents(ctx context.Context, tagID string) ([]topicEventRow, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,revision,actor,at,change_json,redacted_at IS NOT NULL FROM topic_library_event WHERE tag_id=? ORDER BY revision,id`, tagID)
+// topicEvents reads a topic's events, oldest first: the newest limit of
+// those before revision before, or all of them when limit is 0 (and every
+// revision when before is 0).
+func (s *topicsStore) topicEvents(ctx context.Context, tagID string, before, limit int) ([]topicEventRow, error) {
+	if limit <= 0 {
+		limit = -1
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id,revision,actor,at,change_json,redacted_at IS NOT NULL FROM topic_library_event
+ WHERE tag_id=?1 AND (?2<=0 OR revision<?2) ORDER BY revision DESC,id DESC LIMIT ?3`, tagID, before, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -878,6 +908,7 @@ func (s *topicsStore) topicEvents(ctx context.Context, tagID string) ([]topicEve
 		_ = json.Unmarshal(raw, &e.change)
 		out = append(out, e)
 	}
+	slices.Reverse(out)
 	return out, rows.Err()
 }
 
@@ -899,10 +930,18 @@ func (s *annotationService) serveTopicHistory(w http.ResponseWriter, r *http.Req
 		}
 		return
 	}
-	events, err := t.store.topicEvents(r.Context(), tagID)
+	// One page, newest revisions first in the asking: ?before=<revision>
+	// reads the page before the one that answered "earlier".
+	before, _ := strconv.Atoi(r.URL.Query().Get("before"))
+	events, err := t.store.topicEvents(r.Context(), tagID, before, topicHistoryPage+1)
 	if err != nil {
 		s.tagIndexFailed(w, caller, err)
 		return
+	}
+	earlier := 0
+	if len(events) > topicHistoryPage {
+		events = events[1:]
+		earlier = events[0].revision
 	}
 	admin := false
 	adminKnown := false
@@ -931,7 +970,11 @@ func (s *annotationService) serveTopicHistory(w http.ResponseWriter, r *http.Req
 		}
 		out = append(out, v)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"revisions": out})
+	body := map[string]any{"revisions": out}
+	if earlier > 0 {
+		body["earlier"] = earlier
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 // isAdmin says whether the caller is a Nextcloud administrator, by the probe
@@ -965,7 +1008,7 @@ func (s *annotationService) redactTopicRevision(w http.ResponseWriter, r *http.R
 	}
 	ctx := r.Context()
 	t := s.rt.topics
-	events, err := t.store.topicEvents(ctx, tagID)
+	events, err := t.store.topicEvents(ctx, tagID, 0, 0)
 	if err != nil {
 		s.tagIndexFailed(w, caller, err)
 		return

@@ -363,7 +363,8 @@ func TestTopicRescoreWritesOneTopicAndDropsStaleVectors(t *testing.T) {
 func TestTopicRestoreCountsTowardTheHourlyLimit(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1.opus")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
-	for i := range maxTopicEditsPerHour - 1 {
+	// With the create and the retirement below, alice's hour is full.
+	for i := range maxTopicEditsPerHour - 2 {
 		topics.store.db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,'alice',?,'{"kind":"restore"}')`, i, topics.store.unix())
 	}
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
@@ -375,6 +376,84 @@ func TestTopicRestoreCountsTowardTheHourlyLimit(t *testing.T) {
 	topics.store.db.Exec(`UPDATE topic_library_event SET change_json='{"kind":"redacted"}',redacted_at=1 WHERE actor='alice' AND tag_id='x'`)
 	if rec := topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"r4","expectRevision":2,"status":"active"}`); rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("after redaction: %d", rec.Code)
+	}
+}
+
+// Retiring withdraws a topic's suggestions for everyone, and a restore is
+// limited: so is the retirement. A new name or colour is cheaper and has a
+// wider limit of its own.
+func TestTopicRetirementsAndRenamesAreLimited(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	db := topics.store.db
+	first := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
+	second := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "visits", "Site visits.")))
+	// Twenty-seven more, and the retirement is alice's thirtieth.
+	for i := range maxTopicEditsPerHour - 3 {
+		if _, err := db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,'alice',?,'{"kind":"retire"}')`, i, topics.store.unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+first.TagID, "alice", `{"requestId":"r3","expectRevision":1,"status":"retired"}`))
+	rec := topicCall(h, http.MethodPost, "/library/"+second.TagID, "alice", `{"requestId":"r4","expectRevision":1,"status":"retired"}`)
+	if rec.Code != http.StatusTooManyRequests || !strings.Contains(rec.Body.String(), "rate-limited") {
+		t.Fatalf("the 31st retirement in an hour: %d %s", rec.Code, rec.Body)
+	}
+	if row, _, _ := topicByID(context.Background(), db, second.TagID); row.Status != topicStatusActive {
+		t.Fatalf("a refused retirement retired the topic: %+v", row)
+	}
+	// Another person's hour is their own.
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+second.TagID, "bob", `{"requestId":"b1","expectRevision":1,"status":"retired"}`))
+
+	// A rename is not one of the thirty, but every write is one of the
+	// hundred and twenty.
+	third := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "carol", createTopicBody("c1", "audits", "Checks.")))
+	renamed := decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+third.TagID, "alice", `{"requestId":"r5","expectRevision":1,"label":"Audit"}`))
+	var events int
+	db.QueryRow(`SELECT COUNT(*) FROM topic_library_event WHERE actor='alice' AND at>?`, topics.store.unix()-3600).Scan(&events)
+	for i := events; i < maxTopicChangesPerHour; i++ {
+		if _, err := db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('y',?,'alice',?,'{"kind":"edit"}')`, i, topics.store.unix()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rec = topicCall(h, http.MethodPost, "/library/"+third.TagID, "alice", fmt.Sprintf(`{"requestId":"r6","expectRevision":%d,"label":"Audits again"}`, renamed.Revision))
+	if rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("the 121st library write in an hour: %d %s", rec.Code, rec.Body)
+	}
+	if row, _, _ := topicByID(context.Background(), db, third.TagID); row.Label != "Audit" || row.Revision != renamed.Revision {
+		t.Fatalf("a refused rename changed the topic: %+v", row)
+	}
+}
+
+// A topic's history is served a page at a time, newest first.
+func TestTopicHistoryIsPaged(t *testing.T) {
+	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s.isAdminFn = func(context.Context, string) bool { return false }
+	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
+	last := topicHistoryPage + 20
+	for revision := 2; revision <= last; revision++ {
+		if _, err := topics.store.db.Exec(`INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES(?,?,'bob',1,'{"kind":"edit","label":"budget"}')`, topic.TagID, revision); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page := func(query string) (revisions []topicRevisionView, earlier int) {
+		t.Helper()
+		rec := topicCall(h, http.MethodGet, "/library/"+topic.TagID+"/history"+query, "alice", "")
+		var out struct {
+			Revisions []topicRevisionView `json:"revisions"`
+			Earlier   int                 `json:"earlier"`
+		}
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+			t.Fatalf("history%s: %d %s", query, rec.Code, rec.Body)
+		}
+		return out.Revisions, out.Earlier
+	}
+	newest, earlier := page("")
+	if len(newest) != topicHistoryPage || newest[len(newest)-1].Revision != last || earlier != newest[0].Revision || earlier != 21 {
+		t.Fatalf("the first page: %d revisions from %d to %d, earlier %d", len(newest), newest[0].Revision, newest[len(newest)-1].Revision, earlier)
+	}
+	oldest, earlier := page(fmt.Sprintf("?before=%d", earlier))
+	if len(oldest) != 20 || oldest[0].Revision != 1 || oldest[0].Kind != "create" || oldest[19].Revision != 20 || earlier != 0 {
+		t.Fatalf("the second page: %d revisions from %d, earlier %d", len(oldest), oldest[0].Revision, earlier)
 	}
 }
 
