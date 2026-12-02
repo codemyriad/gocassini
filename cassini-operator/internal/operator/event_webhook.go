@@ -296,6 +296,9 @@ type eventWebhook struct {
 	// Touched only by the worker's goroutine.
 	failStreak  int
 	pausedUntil time.Time
+	// summaryAccepted runs after a receiver accepted a job's
+	// summary.completed (#532), on the worker's goroutine.
+	summaryAccepted func(jobID string)
 }
 
 // outboundEventPayload is the envelope every receiver sees. Data carries the
@@ -320,6 +323,7 @@ func newOutboundEvent(eventType, version string, data map[string]any) outboundEv
 
 type outboxEvent struct {
 	ID        string
+	JobID     string
 	Type      string
 	Payload   string
 	Attempts  int
@@ -588,6 +592,9 @@ func (e *eventWebhook) deliver(ctx context.Context, event outboxEvent) bool {
 			return e.fail(event, fmt.Sprintf("delivered, but not recorded: %v", err), true, 0)
 		}
 		e.failStreak = 0
+		if event.Type == eventSummaryCompleted && event.JobID != "" && e.summaryAccepted != nil {
+			e.summaryAccepted(event.JobID)
+		}
 		return true
 	}
 	// Every other status is retried. A 5xx, 429 or redirect says the receiver
@@ -687,11 +694,11 @@ func (s *Store) nextDueEvent(ctx context.Context, at, receiverID string, events 
 	var event outboxEvent
 	wanted, args := eventWanted(receiverID, events)
 	err := s.db.QueryRowContext(ctx, `
-SELECT id, type, payload, attempts, created_at
+SELECT id, job_id, type, payload, attempts, created_at
 FROM event_outbox
 WHERE `+eventWaiting+` AND `+wanted+` AND next_attempt_at <= ?
 ORDER BY next_attempt_at ASC, created_at ASC
-LIMIT 1`, append(args, at)...).Scan(&event.ID, &event.Type, &event.Payload, &event.Attempts, &event.CreatedAt)
+LIMIT 1`, append(args, at)...).Scan(&event.ID, &event.JobID, &event.Type, &event.Payload, &event.Attempts, &event.CreatedAt)
 	if err == sql.ErrNoRows {
 		return outboxEvent{}, false, nil
 	}
@@ -985,6 +992,9 @@ func (rt *Runtime) applyEventWebhook(settings EventWebhookSettings) {
 	if rt.eventWebhookStopped || rt.ctx.Err() != nil {
 		// Shutdown may already be waiting on the workers: none is added.
 		hook = nil
+	}
+	if hook != nil {
+		hook.summaryAccepted = rt.postSummaryNotice
 	}
 	rt.eventWebhook.Store(hook)
 	if dropped, err := rt.store.settleEventOutbox(context.Background(), settings); err != nil {

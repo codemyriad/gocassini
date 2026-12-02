@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // summaryNotice is where a meeting's summary was sent (#532).
@@ -58,23 +59,71 @@ func (s *Store) projectSummaryNotices(ctx context.Context, entries []json.RawMes
 	return out, nil
 }
 
-// pendingSummaryNotice is what the Talk post says a meeting's summary will be
-// sent to: the newest summary.completed row for jobID queued for receiverKey
-// (the receiver in effect) that is waiting or delivered. ok is false when
-// there is none, or no receiver ("").
-func (s *Store) pendingSummaryNotice(ctx context.Context, jobID, receiverKey string) (summaryNotice, bool, error) {
-	if receiverKey == "" {
-		return summaryNotice{}, false, nil
-	}
+// claimSummaryNoticePost reports what to tell jobID's room about its
+// summary (#532) and marks it told, once: when a receiver accepted its
+// summary, it was published, its audience is the room (the others get no chat
+// post) and its room is known. ok is false otherwise, or once told.
+func (s *Store) claimSummaryNoticePost(ctx context.Context, jobID, at string) (summaryNotice, talkJobBinding, bool, error) {
 	var notice summaryNotice
-	err := s.db.QueryRowContext(ctx, `SELECT notice_host, COALESCE(notice_reason, '') FROM event_outbox
-WHERE job_id = ? AND type = ? AND receiver_id = ? AND failed_at IS NULL AND COALESCE(notice_host, '') <> ''
-ORDER BY created_at DESC LIMIT 1`, jobID, eventSummaryCompleted, receiverKey).Scan(&notice.Host, &notice.Reason)
+	var binding sql.NullString
+	var audience string
+	var published, posted bool
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(summary_sent_host, ''), COALESCE(summary_sent_reason, ''), talk_binding, audience_mode,
+ EXISTS(SELECT 1 FROM job_attempts WHERE job_id = jobs.id AND state = 'succeeded' AND stage = 'done'),
+ summary_notice_posted_at IS NOT NULL
+ FROM jobs WHERE id = ?`, jobID).Scan(&notice.Host, &notice.Reason, &binding, &audience, &published, &posted)
 	if err == sql.ErrNoRows {
-		return summaryNotice{}, false, nil
+		return summaryNotice{}, talkJobBinding{}, false, nil
 	}
 	if err != nil {
-		return summaryNotice{}, false, fmt.Errorf("read pending summary notice: %w", err)
+		return summaryNotice{}, talkJobBinding{}, false, fmt.Errorf("read summary notice: %w", err)
 	}
-	return notice, true, nil
+	var b talkJobBinding
+	if notice.Host == "" || !published || posted || normalizeSavedAudience(audience) != shareAudienceRoom ||
+		!binding.Valid || json.Unmarshal([]byte(binding.String), &b) != nil || strings.TrimSpace(b.Owner) == "" || strings.TrimSpace(b.RoomToken) == "" {
+		return summaryNotice{}, talkJobBinding{}, false, nil
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE jobs SET summary_notice_posted_at = ? WHERE id = ? AND summary_notice_posted_at IS NULL`, at, jobID)
+	if err != nil {
+		return summaryNotice{}, talkJobBinding{}, false, fmt.Errorf("mark summary notice posted: %w", err)
+	}
+	if n, err := result.RowsAffected(); err != nil || n != 1 {
+		return summaryNotice{}, talkJobBinding{}, false, err
+	}
+	b.Owner, b.RoomToken = strings.TrimSpace(b.Owner), strings.TrimSpace(b.RoomToken)
+	return notice, b, true, nil
+}
+
+// postSummaryNotice tells a meeting's room, once, that its summary was sent
+// (#532). The delivery worker calls it when a receiver accepts a
+// summary.completed. Best effort: a failure is logged and never retried.
+func (rt *Runtime) postSummaryNotice(jobID string) {
+	rt.summaryNoticeMu.Lock()
+	defer rt.summaryNoticeMu.Unlock()
+	rt.postSummaryNoticeLocked(jobID)
+}
+
+// postSummaryNoticeLocked is postSummaryNotice for a caller holding
+// summaryNoticeMu.
+func (rt *Runtime) postSummaryNoticeLocked(jobID string) {
+	sink, ok := rt.sink().(interface {
+		talkNotificationClient() *talkNotificationClient
+	})
+	if !ok {
+		return
+	}
+	client := sink.talkNotificationClient()
+	if client == nil {
+		return
+	}
+	notice, binding, ok, err := rt.store.claimSummaryNoticePost(rt.ctx, jobID, nowUTCString())
+	if err != nil {
+		rt.logger.Printf("Talk summary notice skipped id=%s: %v", jobID, err)
+	}
+	if !ok {
+		return
+	}
+	if _, err := client.sendSummaryNotice(rt.ctx, binding, jobID, notice); err != nil {
+		rt.logger.Printf("Talk summary notice failed id=%s: %v", jobID, err)
+	}
 }

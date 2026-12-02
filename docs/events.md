@@ -342,12 +342,13 @@ people who can open a meeting are told where they went:
   followed by `summary_notice`. The host and reason are the ones saved when
   the summary was queued. A refused, given-up or deleted event shows no chip;
   a summary rewritten later and not sent leaves the chip as it was.
-- **Talk** gets a second, silent message right after the "Meeting recording
-  available" post, when the summary is queued for the current receiver:
-  "This meeting's summary will also be sent to flows.example.org." and the
-  reason, in English. It goes out once, with the first post, so a summary
-  requested later is sent and shows the chip but is not announced. Meetings
-  shared only with attendees or moderators get no chat posts.
+- **Talk** gets a second, silent message from the account that started the
+  recording, once the receiver has accepted the meeting's first
+  `summary.completed`: the popover's sentence and the reason, in English,
+  the reason shown as plain text. It always follows the "Meeting recording
+  available" post, and goes out once per meeting: a rewritten summary
+  accepted again is not announced. Meetings shared only with attendees or
+  moderators get no chat posts.
 - **The host** is the URL's host only, never its port, path, query or
   credentials. Cassini names only plain hosts, written as a browser writes
   them: ASCII names (an international name in its `xn--` form), dotted

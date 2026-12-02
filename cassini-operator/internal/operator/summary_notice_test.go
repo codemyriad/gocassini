@@ -82,9 +82,6 @@ func TestASummaryMarksItsJobOnlyWhenAccepted(t *testing.T) {
 	if host, _ := jobSummarySent(t, store, "job-1"); host != "" {
 		t.Fatalf("a refused summary marked the job: %q", host)
 	}
-	if notice, ok, _ := store.pendingSummaryNotice(ctx, "job-1", hook.cfg.receiver()); !ok || notice != (summaryNotice{Host: "127.0.0.1", Reason: "We keep summaries."}) {
-		t.Fatalf("pending notice = %+v %v, want the waiting row's", notice, ok)
-	}
 
 	// A save changes the reason; the queued row keeps what it was queued with.
 	settings.SummaryNotice = "Something else."
@@ -119,9 +116,6 @@ func TestAGivenUpSummaryNeverMarksItsJob(t *testing.T) {
 	}
 	if host, _ := jobSummarySent(t, store, "job-1"); host != "" {
 		t.Fatalf("a given-up summary marked the job: %q", host)
-	}
-	if _, ok, _ := store.pendingSummaryNotice(ctx, "job-1", hook.cfg.receiver()); ok {
-		t.Fatal("a given-up summary is still announced")
 	}
 }
 

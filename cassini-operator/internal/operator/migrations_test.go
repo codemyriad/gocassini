@@ -515,6 +515,7 @@ func TestNewestMigrationHasARollbackTest(t *testing.T) {
 		"import_audio":             true,
 		"event_outbox_receiver":    true,
 		"summary_webhook_notice":   true,
+		"summary_notice_posted":    true,
 	}
 	newest := migrations[len(migrations)-1].Name
 	if !covered[newest] {
@@ -947,5 +948,37 @@ func TestMigrateDownDropsSummaryWebhookNotice(t *testing.T) {
 	projected, err := store.projectSummaryNotices(ctx, []json.RawMessage{json.RawMessage(`{"id":"NOTICE1"}`)})
 	if err != nil || strings.Contains(string(projected[0]), "summarySentTo") {
 		t.Fatalf("after re-upgrade = %s, %v; want no notice", projected, err)
+	}
+}
+
+// A rollback past 0032 forgets which rooms were told; the job survives, and
+// the re-upgrade brings the column back empty.
+func TestMigrateDownDropsSummaryNoticePosted(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := migrationIndex(migrations, "summary_notice_posted")
+	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	insertJob(t, store.db, "POSTED1", nowUTCString())
+	if _, err := store.db.Exec(`UPDATE jobs SET summary_notice_posted_at = ?`, nowUTCString()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.migrateDownTo(migrations[at].Version - 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`SELECT summary_notice_posted_at FROM jobs`); err == nil {
+		t.Fatal("the column survived the down migration")
+	}
+	if err := store.ensureSchema(); err != nil {
+		t.Fatal(err)
+	}
+	var posted sql.NullString
+	if err := store.db.QueryRow(`SELECT summary_notice_posted_at FROM jobs WHERE id = 'POSTED1'`).Scan(&posted); err != nil || posted.Valid {
+		t.Fatalf("after re-upgrade = %v, %v; want the job, not yet told", posted, err)
 	}
 }

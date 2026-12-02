@@ -177,6 +177,10 @@ type Runtime struct {
 	recordJobs    map[string]*recordProcessState
 	recordWG      sync.WaitGroup
 
+	// summaryNoticeMu orders a summary's Talk notice after the recording
+	// post (#532).
+	summaryNoticeMu sync.Mutex
+
 	// eventWebhook is the delivery worker, nil while delivery is off.
 	// eventWebhookMu serialises settings changes and guards the fields below.
 	eventWebhook   atomic.Pointer[eventWebhook]
