@@ -237,7 +237,29 @@ func (s *topicsStore) finishMeeting(ctx context.Context, row topicMeetingRow, ge
 		if err := s.notRetired(ctx, row.OpusName); err != nil {
 			return err
 		}
-		if err := s.applyScores(ctx, tx, row.OpusName, result.PayloadSHA256, scores); err != nil {
+		// A topic edited, retired or given a new gate while this meeting was
+		// scored keeps nothing from this run. Its own rescore may already have
+		// passed this meeting, which was not done yet, so it is queued again:
+		// once this commits the meeting is done and the rescore covers it.
+		current, err := currentScoresTx(ctx, tx, scores, result.Versions)
+		if err != nil {
+			return err
+		}
+		if len(current) < len(scores) {
+			kept := make(map[string]bool, len(current))
+			for _, sc := range current {
+				kept[sc.Topic.TagID] = true
+			}
+			for _, sc := range scores {
+				if kept[sc.Topic.TagID] {
+					continue
+				}
+				if err := addRescoreTx(ctx, tx, sc.Topic.TagID); err != nil {
+					return err
+				}
+			}
+		}
+		if err := s.applyScores(ctx, tx, row.OpusName, result.PayloadSHA256, current); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,reason='',last_error='',attempts=0,retry_at=0,finished_at=?,

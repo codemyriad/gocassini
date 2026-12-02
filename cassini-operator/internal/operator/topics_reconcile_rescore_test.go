@@ -103,3 +103,60 @@ func TestTopicsTheInPlaceRescoreSkipsATopicThatChangedDuringIt(t *testing.T) {
 		})
 	}
 }
+
+// The worker scores a meeting from the library it read before the embed. A
+// topic edited while that ran must not get scores from its older definition,
+// and since its own rescore may already have passed this meeting (not done
+// yet then), the topic is queued for a rescore again.
+func TestTopicsTheWorkerSkipsATopicThatChangedWhileTheMeetingWasScored(t *testing.T) {
+	for _, edited := range []bool{false, true} {
+		t.Run(map[bool]string{false: "unchanged", true: "edited"}[edited], func(t *testing.T) {
+			s, _ := newTopicsTestService(t)
+			ctx := context.Background()
+			name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
+			sha := topicTextSHA("Exes.")
+			if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','X','x','Exes.',?,'active','manual',1,'a',1,'a',1)`, sha); err != nil {
+				t.Fatal(err)
+			}
+			versions, err := s.currentVersions(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			row, ok, err := s.store.claimNext(ctx, true)
+			if err != nil || !ok {
+				t.Fatal(ok, err)
+			}
+			inputs := topicScoringInputs{Topics: []topicForScoring{{TagID: "tag_x", DefinitionSHA: sha, Vector: []float32{1, 0, 0, 0}}}, Controls: [][]float32{{0, 0, 0, 1}}}
+			scores := scoreMeetingTopics([]topicPassage{{WordCount: 90, Vector: []float32{1, 0, 0, 0}}}, inputs)
+			if !scores[0].Decision.qualifies() {
+				t.Fatal("setup: the topic must be suggested")
+			}
+			if edited {
+				if _, err := s.store.db.Exec(`UPDATE topic_library SET definition='Wyes.',definition_sha=?,revision=2 WHERE tag_id='tag_x'`, topicTextSHA("Wyes.")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.store.finishMeeting(ctx, row, s.vectors.generation, topicEmbedResult{EmbedKey: "k1", PayloadSHA256: "p1", Versions: versions}, scores); err != nil {
+				t.Fatal(err)
+			}
+			if got := topicRow(t, s, name); got.State != topicStateDone {
+				t.Fatalf("the meeting must be done: %+v", got)
+			}
+			var n int
+			if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=? AND tag_id='tag_x'`, name).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			queue, err := s.store.rescoreQueue(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, queued := queue["tag_x"]
+			if edited && (n != 0 || !queued) {
+				t.Fatalf("an edited topic: %d suggestions written, rescore queued %v", n, queued)
+			}
+			if !edited && (n != 1 || queued) {
+				t.Fatalf("an unchanged topic: %d suggestions written, rescore queued %v", n, queued)
+			}
+		})
+	}
+}
