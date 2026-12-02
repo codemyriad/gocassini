@@ -337,11 +337,20 @@ func (s *topicsStore) queueIfMissing(ctx context.Context, jobs *Store, t searchB
 // no row, in order, until it has queued limit of them (0: all). A retired
 // meeting is passed over. It returns how many it queued.
 func (s *topicsStore) queueMissing(ctx context.Context, jobs *Store, targets []searchBackfillTarget, priority, limit int) (int, error) {
-	// The job database is asked before the transaction: the store's one
-	// connection is held only for the writes.
+	// The job database (attempts and tombstones) is asked before the
+	// transaction: the store's one connection, and in a second process the
+	// write lock, are held only for the writes. A meeting retired between the
+	// lookup and the insert leaves a row with a tombstone, which the worker
+	// drops and the reconciler's vanished pass removes.
 	attempts := make([]int, len(targets))
+	retired := make([]bool, len(targets))
 	for i, t := range targets {
 		attempts[i] = publishedAttempt(ctx, jobs, t.JobID)
+		if err := s.notRetired(ctx, t.OpusName); errors.Is(err, errMeetingRetired) {
+			retired[i] = true
+		} else if err != nil {
+			return 0, err
+		}
 	}
 	queued := 0
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
@@ -350,10 +359,8 @@ func (s *topicsStore) queueMissing(ctx context.Context, jobs *Store, targets []s
 			if limit > 0 && queued >= limit {
 				break
 			}
-			if err := s.notRetired(ctx, t.OpusName); errors.Is(err, errMeetingRetired) {
+			if retired[i] {
 				continue
-			} else if err != nil {
-				return err
 			}
 			res, err := tx.ExecContext(ctx, `INSERT INTO topic_meeting(opus_name,job_id,state,priority,published_attempt,queued_at) VALUES(?,?,?,?,NULLIF(?,0),?) ON CONFLICT(opus_name) DO NOTHING`,
 				t.OpusName, t.JobID, topicStateQueued, priority, attempts[i], s.unix())

@@ -181,6 +181,32 @@ func TestTopicBackfillQueuesABatchInOneTransaction(t *testing.T) {
 	}
 }
 
+// A backfill batch looks the tombstones up before its transaction. Here the
+// job database is the one-connection store itself, so a lookup made inside
+// the transaction would wait for the connection that transaction holds.
+func TestTopicBackfillLooksUpTombstonesBeforeItsTransaction(t *testing.T) {
+	store := newTopicsStore(newTestAnnotationStore(t))
+	jobs := &Store{db: store.db}
+	if err := jobs.ensureMeetingLifecycleSchema(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('gone.opus',1,'meetings/gone.opus','retired','2026-01-01T00:00:00Z','test')`); err != nil {
+		t.Fatal(err)
+	}
+	store.lifecycle = jobs
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	targets := []searchBackfillTarget{{"kept", "kept.opus"}, {"gone", "gone.opus"}}
+	queued, err := store.queueMissing(ctx, nil, targets, topicPriorityBackfill, 0)
+	if err != nil || queued != 1 {
+		t.Fatalf("queued %d: %v", queued, err)
+	}
+	names, err := store.meetingNames(context.Background())
+	if err != nil || len(names) != 1 || !names["kept.opus"] {
+		t.Fatalf("queued %v: %v", names, err)
+	}
+}
+
 // A vectors file put back from an older copy keeps its generation, so the
 // generation alone does not say that a checked meeting's vectors are there.
 func TestTopicsACheckedMeetingWhoseVectorsAreGoneIsEmbeddedAgain(t *testing.T) {
