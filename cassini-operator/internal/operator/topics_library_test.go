@@ -653,6 +653,34 @@ func TestMergingARetiredTopicsTagLeavesTheLibraryAlone(t *testing.T) {
 	}
 }
 
+// A merge into a plain tag named like a retired topic leaves the tag
+// undescribed: a second topic of that name would block the retired one's
+// restore. Merging into a plain tag of the source's own name still describes
+// it.
+func TestTopicMergeDoesNotDescribeATagNamedLikeARetiredTopic(t *testing.T) {
+	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	ctx := context.Background()
+	travel := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
+	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+travel.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
+	visits := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r3", "visits", "Site visits.")))
+	if err := topics.libraryFollowMerge(ctx, visits.TagID, "tag_plain", "Travel", "alice", []string{"MEETING1.opus"}); err != nil {
+		t.Fatal(err)
+	}
+	if row, exists, _ := topicByID(ctx, topics.store.db, "tag_plain"); exists {
+		t.Fatalf("the target became a second topic named travel: %+v", row)
+	}
+	if rec := topicCall(h, http.MethodPost, "/library/"+travel.TagID, "alice", `{"requestId":"r4","expectRevision":2,"status":"active"}`); rec.Code != http.StatusOK {
+		t.Fatalf("restore of the retired topic: %d %s", rec.Code, rec.Body)
+	}
+	budget := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r5", "budget", "Money.")))
+	if err := topics.libraryFollowMerge(ctx, budget.TagID, "tag_budget2", "Budget", "alice", []string{"MEETING1.opus"}); err != nil {
+		t.Fatal(err)
+	}
+	if row, exists, _ := topicByID(ctx, topics.store.db, "tag_budget2"); !exists || row.Status != topicStatusActive || row.Definition != "Money." {
+		t.Fatalf("a duplicate tag of the source's name: %+v", row)
+	}
+}
+
 // A merge that describes the target makes a topic, which rescores the
 // archive: it counts in the caller's hour like any other new topic.
 func TestTopicMergeThatDescribesATagCountsInTheCallersHour(t *testing.T) {

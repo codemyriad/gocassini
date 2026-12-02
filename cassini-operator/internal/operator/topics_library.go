@@ -1360,8 +1360,11 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 			}
 			label := strings.TrimSpace(intoLabel)
 			var owner string
-			if err := tx.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND status='active'`, foldTagLabel(label)).Scan(&owner); err == nil {
-				// Another topic holds the label; into stays undescribed.
+			if err := tx.QueryRowContext(ctx, `SELECT tag_id FROM topic_library WHERE label_folded=? AND tag_id<>? LIMIT 1`, foldTagLabel(label), from).Scan(&owner); err == nil {
+				// Another topic holds the label, active or retired; into stays
+				// undescribed, so a later restore of the retired one is not
+				// refused for a second topic of its name. The source just
+				// retired may share the label: it gives into its definition.
 				return nil
 			} else if !errors.Is(err, sql.ErrNoRows) {
 				return err
