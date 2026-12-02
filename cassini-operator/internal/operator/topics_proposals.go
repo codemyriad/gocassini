@@ -535,9 +535,10 @@ func withParts(members, parts []proposalCandidate) []proposalCandidate {
 
 // proposalPass reclusters the rooms that need it: dirty ones at most every
 // six hours, every room once a night. Proposals left by a retirement are
-// recomputed first. ctx is cancelled when a recording starts; one room's
-// failure is logged and the others go on, and the nightly marker is written
-// only once the nightly pass completed.
+// recomputed first. ctx is cancelled when a recording starts, and the pass
+// starts again later. One room's failure is logged and the others go on: the
+// room is tried again six hours later, as a dirty room, so a room that keeps
+// failing does not make every pass a nightly one.
 func (t *topicsService) proposalPass(ctx context.Context) error {
 	versions, err := t.currentVersions(ctx)
 	if err != nil || versions.ModelRevision == "" {
@@ -565,7 +566,6 @@ func (t *topicsService) proposalPass(ctx context.Context) error {
 		}
 		sort.Strings(rooms)
 	}
-	failed := false
 	for _, room := range rooms {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -574,11 +574,13 @@ func (t *topicsService) proposalPass(ctx context.Context) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			failed = true
 			t.logf("proposals: room %s: %v", room, err)
+			if err := t.retryRoomLater(ctx, room); err != nil {
+				return err
+			}
 		}
 	}
-	if !nightly || failed {
+	if !nightly {
 		return nil
 	}
 	// Rooms with no meeting left in the window propose nothing any more.
@@ -600,6 +602,19 @@ func (t *topicsService) markRoomDirty(ctx context.Context, opusName string) {
 		return
 	}
 	_, _ = t.store.db.ExecContext(ctx, `INSERT INTO topic_room_dirty(room_id,dirty_at) VALUES(?,?) ON CONFLICT(room_id) DO UPDATE SET dirty_at=excluded.dirty_at`, info[opusName].RoomID, t.store.unix())
+}
+
+// retryRoomLater leaves a room whose pass failed dirty, and stamps it as
+// tried now: roomsDue offers it again six hours from now.
+func (t *topicsService) retryRoomLater(ctx context.Context, room string) error {
+	now := t.store.unix()
+	return t.store.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_room_dirty(room_id,dirty_at) VALUES(?,?) ON CONFLICT(room_id) DO NOTHING`, room, now); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO topic_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, "proposals_room:"+room, fmt.Sprint(now))
+		return err
+	})
 }
 
 // roomsDue lists the dirty rooms to recluster now, and says whether the

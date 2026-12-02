@@ -530,6 +530,59 @@ func TestADecidedThemeThatSplitsStaysDecidedOnLaterPasses(t *testing.T) {
 	}
 }
 
+// A room whose vectors cannot be read does not hold back the nightly marker:
+// the other rooms are not clustered again on every pass, and the failing
+// room waits six hours for its next try.
+func TestARoomThatFailsIsTriedAgainLaterAndTheNightlyPassCompletes(t *testing.T) {
+	s, v, id := proposalFixture(t, 3, "garage parking permits")
+	ctx := context.Background()
+	now := time.Now()
+	s.store.now = func() time.Time { return now }
+	for i := range 3 {
+		seedRoomMeeting(t, s, fmt.Sprintf("b%d.opus", i), "room-b", i+1, int64(30+i), v, uvec(0, 1, 0, 0), "canteen menu vegetarian options")
+	}
+	if _, err := s.vectors.db.Exec(`UPDATE passage SET vector=x'00' WHERE opus_name='b0.opus' AND ordinal=0`); err != nil {
+		t.Fatal(err)
+	}
+	s.store.setMeta(ctx, topicMetaNightly, "0")
+	due := func() ([]string, bool) {
+		t.Helper()
+		rooms, nightly, err := s.roomsDue(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rooms, nightly
+	}
+	clusteredAt := func() (at int64) {
+		s.store.db.QueryRow(`SELECT updated_at FROM topic_proposal WHERE id=?`, id).Scan(&at)
+		return at
+	}
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	first := clusteredAt()
+	if rooms, nightly := due(); nightly || len(rooms) != 0 {
+		t.Fatalf("after a nightly pass in which room-b failed: rooms %v due, nightly due %v", rooms, nightly)
+	}
+	now = now.Add(time.Minute)
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if clusteredAt() != first {
+		t.Fatal("room-a was clustered again a minute later")
+	}
+	now = now.Add(proposalRoomEvery)
+	if rooms, nightly := due(); nightly || !reflect.DeepEqual(rooms, []string{"room-b"}) {
+		t.Fatalf("six hours later: rooms %v due, nightly due %v; want room-b alone", rooms, nightly)
+	}
+	if err := s.proposalPass(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if rooms, _ := due(); len(rooms) != 0 || clusteredAt() != first {
+		t.Fatalf("room-b failed again: rooms %v due at once, room-a clustered at %d (first %d)", rooms, clusteredAt(), first)
+	}
+}
+
 func TestRecomputeMapsMovedPassagesAndKeepsStale(t *testing.T) {
 	s, v, id := proposalFixture(t, 4, "garage parking permits")
 	ctx := context.Background()
