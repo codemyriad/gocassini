@@ -14,6 +14,10 @@ import (
 	"time"
 )
 
+// ownerInventoryCacheFor is how long one reading of the owner inventory
+// answers for the next ones.
+const ownerInventoryCacheFor = 5 * time.Minute
+
 // ownerRecordingNames is a recovery and archive-membership lookup. It is used
 // only for file IDs missing from the disposable metadata index; normal lists
 // need one caller OCS request and local SQLite reads, with no owner DAV call.
@@ -125,7 +129,7 @@ func (c ExAppConfig) ownerRecordingInventory(ctx context.Context, client *http.C
 		c.sharePaths.mu.Lock()
 		c.sharePaths.ownerNames = names
 		c.sharePaths.ownerFolderID = folder
-		c.sharePaths.ownerExpires = time.Now().Add(5 * time.Minute)
+		c.sharePaths.ownerExpires = time.Now().Add(ownerInventoryCacheFor)
 		c.sharePaths.mu.Unlock()
 	}
 	return names, folder, nil

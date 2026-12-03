@@ -505,24 +505,31 @@ func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 // forgetVanishedMeetings does for the search index and
 // forgetVanishedAnnotations for the annotations index.
 //
-// Two readings must agree before anything is removed. The listing of the
-// archive only proposes: it must have been read and must not name the
-// meeting. It can still be minutes old, without a recording published since,
-// so the recording itself is then looked up, and only "not there" removes its
-// data: a lookup that fails keeps it for the next pass. A meeting with a
-// tombstone needs no lookup, because Cassini itself took the recording away.
+// A meeting with a tombstone goes at once, because Cassini itself took the
+// recording away. Any other meeting goes only when its recording is gone
+// from the meetings folder it was last listed in, and stays gone:
 //
-// A lookup's "not there" says nothing unless it was asked of the folder the
-// listing came from: every recording in a folder that is missing (a wrong
-// owner, an unmounted storage, a renamed folder) looks gone too, and a
-// folder renamed after the listing is replaced by a new, empty one at the
-// next publish, while the listing still lacks what was published into the
-// old one since. So the listing carries the file id of the meetings folder
-// it was read from (the same PROPFIND answers for both), the folder is read
-// again once the lookups are all done, and the data of the recordings they
-// did not find goes only if both name the same folder. A listing of no
-// folder, a folder that does not answer, or another folder by the end keeps
-// everything.
+//   - Every listing that names a meeting records the file id of the folder
+//     it was listed from (meeting_folder in topics.sqlite3). A listing of
+//     another folder says nothing about the meeting: a renamed folder is
+//     replaced by a new one at the next publish, and every recording still
+//     in the old folder is missing from the new one. Such a meeting is kept
+//     until a listing names it again or its own folder is listed without it.
+//     A meeting no listing has named yet (one checked since the last listing,
+//     or one that was already gone when this table was added) is kept too.
+//   - A listing of the meeting's folder that does not name it only proposes.
+//     The listing can be minutes old (the owner inventory is cached), so the
+//     recording itself is looked up, and once the lookups are done the folder
+//     is read again: a "not there" counts only if the folder is still the
+//     one the listing came from. A lookup that fails, or a folder that is
+//     gone, does not answer or is another folder, keeps everything.
+//   - A "not there" that counts is recorded; the data goes at a later pass
+//     that finds the recording gone in the same way, at least
+//     topicsVanishedConfirmAfter after the first. A listing that names the
+//     recording, or a lookup that finds it, in between starts this over. A
+//     folder moved away during one pass's lookups and back before its
+//     probe would have to be away again, at the same moment, in a pass
+//     minutes or an hour later for that to remove anything.
 //
 // An empty listing is what deleting the last recording leaves, and it is
 // also what a listing of a missing folder looks like. So an empty listing
@@ -535,7 +542,14 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		return 0, nil
 	}
 	known, err := t.storedMeetingNames(ctx)
-	if err != nil || len(known) == 0 {
+	if err != nil {
+		return 0, err
+	}
+	folders, err := t.vectors.meetingFolders(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if err := t.forgetStaleMeetingFolders(ctx, known, folders); err != nil || len(known) == 0 {
 		return 0, err
 	}
 	listing, err := archive()
@@ -563,8 +577,13 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 	}
 	type vanished struct{ name, reason string }
 	var retired, notFound []vanished
+	var listed, found []string
+	unseen := 0
 	for _, name := range known {
 		if present[name] {
+			if last, ok := folders[name]; !ok || last != (topicMeetingFolder{folder: folder}) {
+				listed = append(listed, name)
+			}
 			continue
 		}
 		reason := ""
@@ -578,6 +597,14 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		if !trusted {
 			continue
 		}
+		last, ok := folders[name]
+		if !ok {
+			unseen++
+			continue
+		}
+		if last.folder != folder {
+			continue
+		}
 		_, exists, err := t.delivered(ctx, name)
 		if err != nil {
 			t.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
@@ -587,6 +614,9 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 			continue
 		}
 		if exists {
+			if last.missingSince != 0 {
+				found = append(found, name)
+			}
 			if empty {
 				t.logf("the archive listing is empty, but %s is there; no topic data is removed on that listing", name)
 				trusted = false
@@ -594,6 +624,17 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 			continue
 		}
 		notFound = append(notFound, vanished{name, meetingRetireReasonDeleted})
+	}
+	if trusted {
+		if err := t.vectors.markMeetingsListed(ctx, listed, folder); err != nil {
+			return 0, err
+		}
+	}
+	if err := t.vectors.markMeetingsFound(ctx, found); err != nil {
+		return 0, err
+	}
+	if unseen > 0 {
+		t.logf("%d meetings with topic data are not in the archive listing and no listing has named them yet; their topic data is kept", unseen)
 	}
 	if !trusted {
 		notFound = nil
@@ -609,8 +650,26 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 			notFound = nil
 		}
 	}
+	now := t.store.now()
+	var confirmed []vanished
+	var first []string
+	for _, m := range notFound {
+		since := folders[m.name].missingSince
+		switch {
+		case since == 0:
+			first = append(first, m.name)
+		case now.Sub(time.Unix(since, 0)) >= topicsVanishedConfirmAfter:
+			confirmed = append(confirmed, m)
+		}
+	}
+	if err := t.vectors.markMeetingsMissing(ctx, first, now); err != nil {
+		return 0, err
+	}
+	for _, name := range first {
+		t.logf("%s is no longer in the archive; its topic data goes if it is still gone at a later check", name)
+	}
 	forgotten := 0
-	for _, m := range append(retired, notFound...) {
+	for _, m := range append(retired, confirmed...) {
 		if err := t.forgetMeeting(ctx, m.name, m.reason); err != nil {
 			return forgotten, err
 		}
@@ -618,6 +677,22 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		forgotten++
 	}
 	return forgotten, nil
+}
+
+// forgetStaleMeetingFolders drops the meeting_folder rows of meetings that
+// no longer have topic data, whatever removed it.
+func (t *topicsService) forgetStaleMeetingFolders(ctx context.Context, known []string, folders map[string]topicMeetingFolder) error {
+	keep := make(map[string]bool, len(known))
+	for _, name := range known {
+		keep[name] = true
+	}
+	var stale []string
+	for name := range folders {
+		if !keep[name] {
+			stale = append(stale, name)
+		}
+	}
+	return t.vectors.forgetMeetingFolders(ctx, stale)
 }
 
 // storedMeetingNames are the meetings either topic store holds anything for,
@@ -665,6 +740,9 @@ func (t *topicsService) forgetMeeting(ctx context.Context, name, reason string) 
 		return err
 	}
 	err = t.vectors.forgetMeeting(ctx, name)
+	if err == nil {
+		err = t.vectors.forgetMeetingFolders(ctx, []string{name})
+	}
 	release()
 	if err != nil {
 		return err

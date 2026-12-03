@@ -61,6 +61,9 @@ func openTopicsVectorStore(path string, logger *log.Logger) (*topicsVectorStore,
 	}
 	s := &topicsVectorStore{sidecarDB: db}
 	err = db.inTx(context.Background(), func(tx *sql.Tx) error {
+		if _, err := tx.Exec(topicsMeetingFolderSQL); err != nil {
+			return err
+		}
 		err := tx.QueryRow(`SELECT value FROM meta WHERE key='generation'`).Scan(&s.generation)
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err

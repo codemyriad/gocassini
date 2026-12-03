@@ -2,10 +2,12 @@ package operator
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 // topicTestLeftovers checks a meeting, then gives it one of everything the
@@ -76,17 +78,55 @@ func listedFrom(folder int64, targets func(context.Context) ([]searchBackfillTar
 	}
 }
 
+// seenInTopicTestFolder records that a listing of the meetings folder with
+// file id folder named the meetings, as an earlier pass does.
+func seenInTopicTestFolder(t *testing.T, s *topicsService, folder int64, names ...string) {
+	t.Helper()
+	if err := s.vectors.markMeetingsListed(context.Background(), names, folder); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// reconcileTopicTestTwice runs two reconcile passes topicsVanishedConfirmAfter
+// apart: a recording must be found gone at both before its data goes.
+func reconcileTopicTestTwice(t *testing.T, s *topicsService) {
+	t.Helper()
+	now := time.Now()
+	s.store.now = func() time.Time { return now }
+	for range 2 {
+		if err := s.reconcile(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(topicsVanishedConfirmAfter)
+	}
+}
+
+// topicTestMissingSince is when the vanished pass first found the meeting's
+// recording gone, 0 when it has not; -1 when no listing has named it.
+func topicTestMissingSince(t *testing.T, s *topicsService, name string) int64 {
+	t.Helper()
+	var since sql.NullInt64
+	err := s.vectors.db.QueryRow(`SELECT missing_since FROM meeting_folder WHERE opus_name=?`, name).Scan(&since)
+	if errors.Is(err, sql.ErrNoRows) {
+		return -1
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return since.Int64
+}
+
 // A recording deleted in Nextcloud Files leaves no tombstone, so retirement
-// never runs for it. The reconciler removes its topic data once the archive
-// listing has stopped naming it and a lookup of the recording agrees.
+// never runs for it. The reconciler removes its topic data once a listing of
+// the folder it was last listed in has stopped naming it and a lookup of the
+// recording agrees, at two passes some minutes apart.
 func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
 	gone := topicTestLeftovers(t, s, "job-gone")
 	kept := topicTestLeftovers(t, s, "job-kept")
-	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"job-kept", kept}}, nil
-	})
+	listing := []searchBackfillTarget{{"job-gone", gone}, {"job-kept", kept}}
+	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return listing, nil })
 	var asked []string
 	s.delivered = func(_ context.Context, name string) (string, bool, error) {
 		asked = append(asked, name)
@@ -97,19 +137,48 @@ func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
 		probes++
 		return 7, nil
 	}
+	now := time.Now()
+	s.store.now = func() time.Time { return now }
 	if err := s.reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if probes != 1 {
-		t.Fatalf("the meetings folder was asked for %d times, want once after the lookups", probes)
+	if topicTestMissingSince(t, s, gone) != 0 || topicTestMissingSince(t, s, kept) != 0 {
+		t.Fatal("a listing that names the meetings did not record their folder")
+	}
+	listing = listing[1:]
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, gone); held != topicTestAllHoldings {
+		t.Fatalf("the recording's topic data went at the first pass that found it gone: %s", held)
+	}
+	if topicTestMissingSince(t, s, gone) != now.Unix() {
+		t.Fatal("the first pass that found the recording gone did not record it")
+	}
+	now = now.Add(topicsVanishedConfirmAfter - time.Second)
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, gone); held != topicTestAllHoldings {
+		t.Fatalf("the recording's topic data went before it had been gone for %v: %s", topicsVanishedConfirmAfter, held)
+	}
+	now = now.Add(time.Second)
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if probes != 3 {
+		t.Fatalf("the meetings folder was asked for %d times, want once after the lookups of each pass", probes)
 	}
 	if held := topicTestHoldings(t, s, gone); held != "" {
 		t.Fatalf("the deleted recording's topic data is still there: %s", held)
 	}
+	if topicTestMissingSince(t, s, gone) != -1 {
+		t.Fatal("the deleted recording's folder row is still there")
+	}
 	if held := topicTestHoldings(t, s, kept); held != topicTestAllHoldings {
 		t.Fatalf("a recording the archive still holds lost topic data: %s", held)
 	}
-	if fmt.Sprint(asked) != "["+gone+"]" {
+	if fmt.Sprint(asked) != fmt.Sprint([]string{gone, gone, gone}) {
 		t.Fatalf("looked up %v: only a recording the listing does not name is looked up", asked)
 	}
 	var batch, state string
@@ -188,10 +257,9 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 					listed = id
 				}
 			}
+			seenInTopicTestFolder(t, s, listed, meeting)
 			s.listing, s.delivered, s.meetingsFolderID = listedFrom(listed, tc.targets), tc.delivered, tc.folder
-			if err := s.reconcile(context.Background()); err != nil {
-				t.Fatal(err)
-			}
+			reconcileTopicTestTwice(t, s)
 			if held := topicTestHoldings(t, s, meeting); held != topicTestAllHoldings {
 				t.Fatalf("topic data was removed: %s", held)
 			}
@@ -257,10 +325,10 @@ func TestTopicsReconcileScrubsReceiptsLeftAloneForADeletedMeeting(t *testing.T) 
 		asked = append(asked, name)
 		return "", false, nil
 	}
-	for range 2 {
-		if err := s.reconcile(ctx); err != nil {
-			t.Fatal(err)
-		}
+	seenInTopicTestFolder(t, s, 0, name)
+	reconcileTopicTestTwice(t, s)
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
 	}
 	var batch string
 	var single int
@@ -276,23 +344,22 @@ func TestTopicsReconcileScrubsReceiptsLeftAloneForADeletedMeeting(t *testing.T) 
 	if held := topicTestHoldings(t, s, name); held != "" {
 		t.Fatalf("still held: %s", held)
 	}
-	if fmt.Sprint(asked) != "["+name+"]" {
+	if fmt.Sprint(asked) != fmt.Sprint([]string{name, name}) {
 		t.Fatalf("looked up %v: a scrubbed receipt is not looked up again", asked)
 	}
 }
 
 // Deleting the last recording in Nextcloud Files leaves an empty listing.
 // The recording is then looked up like any other the listing does not name,
-// and its topic data goes at the next hourly check.
+// and its topic data goes once a later check finds it gone too.
 func TestTopicsReconcileForgetsTheLastRecordingDeletedOutsideCassini(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	gone := topicTestLeftovers(t, s, "job-gone")
+	seenInTopicTestFolder(t, s, 7, gone)
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
-	if err := s.reconcile(context.Background()); err != nil {
-		t.Fatal(err)
-	}
+	reconcileTopicTestTwice(t, s)
 	if held := topicTestHoldings(t, s, gone); held != "" {
 		t.Fatalf("the deleted recording's topic data is still there: %s", held)
 	}
@@ -305,6 +372,7 @@ func TestTopicsReconcileStopsOnAnEmptyListingALookupContradicts(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	there := topicTestLeftovers(t, s, "job-a")
 	notLookedUp := topicTestLeftovers(t, s, "job-b")
+	seenInTopicTestFolder(t, s, 7, there, notLookedUp)
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
@@ -332,6 +400,7 @@ func TestTopicsReconcileKeepsEarlierMeetingsWhenALaterLookupContradictsAnEmptyLi
 	s, _ := newTopicsTestService(t)
 	notFound := topicTestLeftovers(t, s, "job-a")
 	there := topicTestLeftovers(t, s, "job-b")
+	seenInTopicTestFolder(t, s, 7, notFound, there)
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
@@ -359,6 +428,7 @@ func TestTopicsReconcileStopsOnAnEmptyListingWhenALookupFails(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	failed := topicTestLeftovers(t, s, "job-a")
 	notLookedUp := topicTestLeftovers(t, s, "job-b")
+	seenInTopicTestFolder(t, s, 7, failed, notLookedUp)
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
@@ -413,6 +483,7 @@ func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(
 			s, _ := newTopicsTestService(t)
 			a := topicTestLeftovers(t, s, "job-a")
 			b := topicTestLeftovers(t, s, "job-b")
+			seenInTopicTestFolder(t, s, 7, a, b)
 			s.listing = listedFrom(7, tc.targets)
 			moved := false
 			probes := 0
@@ -433,6 +504,9 @@ func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(
 			for _, name := range []string{a, b} {
 				if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
 					t.Fatalf("%s lost topic data while its folder was moved: %s", name, held)
+				}
+				if topicTestMissingSince(t, s, name) != 0 {
+					t.Fatalf("%s was recorded as gone on lookups in a moved folder", name)
 				}
 			}
 			if probes != 1 {
@@ -481,12 +555,11 @@ func TestTopicsReconcileKeepsTopicDataWhenTheListingCameFromAnotherFolder(t *tes
 		t.Run(name, func(t *testing.T) {
 			s, _ := newTopicsTestService(t)
 			moved := topicTestLeftovers(t, s, "job-a")
+			seenInTopicTestFolder(t, s, 7, moved)
 			s.listing = listedFrom(7, targets)
 			s.meetingsFolderID = func(context.Context) (int64, error) { return 8, nil }
 			s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
-			if err := s.reconcile(context.Background()); err != nil {
-				t.Fatal(err)
-			}
+			reconcileTopicTestTwice(t, s)
 			if held := topicTestHoldings(t, s, moved); held != topicTestAllHoldings {
 				t.Fatalf("a recording in the renamed folder lost topic data: %s", held)
 			}
@@ -503,12 +576,142 @@ func TestTopicsReconcileKeepsTopicDataOnAListingOfNoFolder(t *testing.T) {
 		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
 	}
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
+	seenInTopicTestFolder(t, s, 0, name)
+	asked := 0
+	s.delivered = func(context.Context, string) (string, bool, error) { asked++; return "", false, nil }
+	reconcileTopicTestTwice(t, s)
+	if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings || asked != 0 {
+		t.Fatalf("lookups=%d, held: %s", asked, held)
+	}
+}
+
+// Renaming the meetings folder leaves its recordings where they are, under
+// another path, and the next publish creates a new meetings folder. Once the
+// cached listing expires, a fresh listing and the folder probe both name the
+// new folder, and every lookup of an older recording says "not there". The
+// older meetings were last listed in the old folder, so a listing of the new
+// one says nothing about them: they keep their topic data and are not even
+// looked up, while the new folder's meetings are recorded as seen in it.
+func TestTopicsReconcileKeepsMeetingsLastListedInAReplacedFolder(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	old := topicTestLeftovers(t, s, "job-old")
+	fresh := topicTestLeftovers(t, s, "job-new")
+	folder := int64(7)
+	listing := []searchBackfillTarget{{"job-old", old}}
+	s.listing = func(context.Context) (topicsArchiveListing, error) {
+		return topicsArchiveListing{targets: listing, folderID: folder}, nil
+	}
+	s.meetingsFolderID = func(context.Context) (int64, error) { return folder, nil }
 	asked := 0
 	s.delivered = func(context.Context, string) (string, bool, error) { asked++; return "", false, nil }
 	if err := s.reconcile(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings || asked != 0 {
+	folder, listing = 8, []searchBackfillTarget{{"job-new", fresh}}
+	for range 3 {
+		reconcileTopicTestTwice(t, s)
+	}
+	if held := topicTestHoldings(t, s, old); held != topicTestAllHoldings {
+		t.Fatalf("a recording in the renamed folder lost topic data: %s", held)
+	}
+	if asked != 0 {
+		t.Fatalf("looked up %d recordings in a folder they were never listed in", asked)
+	}
+	var last int64
+	if err := s.vectors.db.QueryRow(`SELECT folder_id FROM meeting_folder WHERE opus_name=?`, fresh).Scan(&last); err != nil || last != 8 {
+		t.Fatalf("the new folder's meeting was not recorded as seen in it: %d %v", last, err)
+	}
+}
+
+// Archive maintenance can move the meetings folder away and back. A cached
+// listing from before the move proposes a recording the listing lacks; its
+// lookup runs while the folder is away and says "not there"; the folder is
+// back for the probe, with the id the listing has. That pass only records
+// the "not there". At the next pass the folder is back, the lookup finds the
+// recording and the record goes, so nothing is ever removed on it.
+func TestTopicsReconcileKeepsTopicDataWhenTheFolderIsAwayOnlyDuringTheLookups(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	name := topicTestLeftovers(t, s, "job-a")
+	seenInTopicTestFolder(t, s, 7, name)
+	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+	})
+	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
+	away := true
+	s.delivered = func(context.Context, string) (string, bool, error) { return "digest", !away, nil }
+	now := time.Now()
+	s.store.now = func() time.Time { return now }
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
+		t.Fatalf("one lookup while the folder was away removed topic data: %s", held)
+	}
+	away = false
+	now = now.Add(topicsVanishedConfirmAfter)
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if since := topicTestMissingSince(t, s, name); since != 0 {
+		t.Fatalf("a lookup that found the recording kept the earlier \"not there\": %d", since)
+	}
+	away = true
+	now = now.Add(topicsVanishedConfirmAfter)
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
+		t.Fatalf("two \"not there\" with the recording found in between removed topic data: %s", held)
+	}
+}
+
+// A meeting no listing has named yet is kept, whatever its lookup says: it
+// was checked since the last listing, or it was already gone when the
+// folder of each meeting began to be recorded, and nothing says which folder
+// it was in. A folder row of a meeting that no longer has topic data goes.
+func TestTopicsReconcileKeepsAMeetingNoListingHasNamed(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	unseen := topicTestLeftovers(t, s, "job-a")
+	seenInTopicTestFolder(t, s, 7, "job-forgotten.opus")
+	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) {
+		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+	})
+	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
+	asked := 0
+	s.delivered = func(context.Context, string) (string, bool, error) { asked++; return "", false, nil }
+	reconcileTopicTestTwice(t, s)
+	if held := topicTestHoldings(t, s, unseen); held != topicTestAllHoldings || asked != 0 {
 		t.Fatalf("lookups=%d, held: %s", asked, held)
+	}
+	if topicTestMissingSince(t, s, unseen) != -1 {
+		t.Fatal("a meeting the listing does not name was recorded as seen")
+	}
+	if topicTestMissingSince(t, s, "job-forgotten.opus") != -1 {
+		t.Fatal("the folder row of a meeting with no topic data is still there")
+	}
+}
+
+// topics.sqlite3 files written before meeting_folder existed gain it when
+// opened, keeping their vectors.
+func TestTopicsVectorStoreAddsTheMeetingFolderTable(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	name := topicTestLeftovers(t, s, "job-a")
+	if _, err := s.vectors.db.Exec(`DROP TABLE meeting_folder`); err != nil {
+		t.Fatal(err)
+	}
+	path := s.vectors.path
+	s.vectors.Close()
+	vectors, err := openTopicsVectorStore(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { vectors.Close() })
+	s.vectors = vectors
+	seenInTopicTestFolder(t, s, 7, name)
+	if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
+		t.Fatalf("reopening lost data: %s", held)
+	}
+	if topicTestMissingSince(t, s, name) != 0 {
+		t.Fatal("meeting_folder was not added")
 	}
 }

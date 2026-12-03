@@ -36,6 +36,11 @@ func TestTopicsUpkeepForgetsGoneMeetingsWhileOffOrLocked(t *testing.T) {
 				return []searchBackfillTarget{{"job-kept", kept}, {"job-retired", retired}}, nil
 			}
 			s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
+			// An earlier pass listed it and a later one found it gone.
+			seenInTopicTestFolder(t, s, 0, gone, kept)
+			if err := s.vectors.markMeetingsMissing(ctx, []string{gone}, time.Now().Add(-topicsVanishedConfirmAfter)); err != nil {
+				t.Fatal(err)
+			}
 			stop(t, s)
 			if s.on(ctx) {
 				t.Fatal("suggestions are still on")
