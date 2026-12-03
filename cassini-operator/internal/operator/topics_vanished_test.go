@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"testing"
 	"time"
@@ -665,12 +666,62 @@ func TestTopicsReconcileKeepsTopicDataWhenTheFolderIsAwayOnlyDuringTheLookups(t 
 	}
 }
 
-// A meeting no listing has named yet is kept, whatever its lookup says: it
-// was checked since the last listing, or it was already gone when the
-// folder of each meeting began to be recorded, and nothing says which folder
-// it was in. A folder row of a meeting that no longer has topic data goes.
+// A listing that names a recording clears an earlier "not there" without a
+// lookup. A folder away during the lookups of two passes, with a listing
+// that names the recording in between, therefore removes nothing: each
+// "not there" starts the wait over.
+func TestTopicsReconcileKeepsTopicDataWhenAListingNamesItBetweenTwoAwayLookups(t *testing.T) {
+	s, _ := newTopicsTestService(t)
+	name := topicTestLeftovers(t, s, "job-a")
+	seenInTopicTestFolder(t, s, 7, name)
+	listed := false
+	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) {
+		out := []searchBackfillTarget{{"job-other", "job-other.opus"}}
+		if listed {
+			out = append(out, searchBackfillTarget{"job-a", name})
+		}
+		return out, nil
+	})
+	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
+	asked := 0
+	s.delivered = func(context.Context, string) (string, bool, error) { asked++; return "", false, nil }
+	now := time.Now()
+	s.store.now = func() time.Time { return now }
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if since := topicTestMissingSince(t, s, name); since != now.Unix() {
+		t.Fatalf("a lookup while the folder was away did not record the \"not there\": %d", since)
+	}
+	listed, asked = true, 0
+	now = now.Add(topicsVanishedConfirmAfter)
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if asked != 0 {
+		t.Fatalf("looked up a recording the listing names: %d lookups", asked)
+	}
+	if since := topicTestMissingSince(t, s, name); since != 0 {
+		t.Fatalf("a listing that names the recording kept the earlier \"not there\": %d", since)
+	}
+	listed = false
+	now = now.Add(topicsVanishedConfirmAfter)
+	if err := s.reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings {
+		t.Fatalf("two \"not there\" with a listing naming the recording in between removed topic data: %s", held)
+	}
+}
+
+// A meeting with no meeting_folder row is kept, whatever its lookup says:
+// nothing says which folder it was in. The pass logs how many such meetings
+// there are only when that number changes. A folder row of a meeting that no
+// longer has topic data goes.
 func TestTopicsReconcileKeepsAMeetingNoListingHasNamed(t *testing.T) {
 	s, _ := newTopicsTestService(t)
+	var logged strings.Builder
+	s.logger = log.New(&logged, "", 0)
 	unseen := topicTestLeftovers(t, s, "job-a")
 	seenInTopicTestFolder(t, s, 7, "job-forgotten.opus")
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) {
@@ -688,6 +739,9 @@ func TestTopicsReconcileKeepsAMeetingNoListingHasNamed(t *testing.T) {
 	}
 	if topicTestMissingSince(t, s, "job-forgotten.opus") != -1 {
 		t.Fatal("the folder row of a meeting with no topic data is still there")
+	}
+	if n := strings.Count(logged.String(), "no listing has named them yet"); n != 1 {
+		t.Fatalf("two passes with the same unnamed meeting logged it %d times:\n%s", n, logged.String())
 	}
 }
 

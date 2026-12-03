@@ -150,6 +150,9 @@ type topicsService struct {
 	hold topicsHold
 	// reconcileNow asks the loop for a reconcile before its next pass.
 	reconcileNow atomic.Bool
+	// unseenLogged is how many meetings with topic data no listing had
+	// named at the last vanished-meeting pass that logged them.
+	unseenLogged atomic.Int64
 
 	// recomputeWaited says when each proposal that waits in recompute was
 	// last tried (recomputeProposals; the worker's goroutine only).

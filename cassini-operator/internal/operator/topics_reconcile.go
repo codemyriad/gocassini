@@ -515,8 +515,9 @@ func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 //     replaced by a new one at the next publish, and every recording still
 //     in the old folder is missing from the new one. Such a meeting is kept
 //     until a listing names it again or its own folder is listed without it.
-//     A meeting no listing has named yet (one checked since the last listing,
-//     or one that was already gone when this table was added) is kept too.
+//     A meeting with no meeting_folder row (one checked since the last
+//     listing, or one whose recording was gone at every listing since the
+//     row could be recorded) is kept too.
 //   - A listing of the meeting's folder that does not name it only proposes.
 //     The listing can be minutes old (the owner inventory is cached), so the
 //     recording itself is looked up, and once the lookups are done the folder
@@ -579,6 +580,8 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 	var retired, notFound []vanished
 	var listed, found []string
 	unseen := 0
+	// An untrusted listing counts no unseen meeting.
+	countsUnseen := trusted
 	for _, name := range known {
 		if present[name] {
 			if last, ok := folders[name]; !ok || last != (topicMeetingFolder{folder: folder}) {
@@ -633,7 +636,9 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 	if err := t.vectors.markMeetingsFound(ctx, found); err != nil {
 		return 0, err
 	}
-	if unseen > 0 {
+	// Those meetings stay until a listing names them, so the line is logged
+	// only when their number changes, not at every pass.
+	if countsUnseen && t.unseenLogged.Swap(int64(unseen)) != int64(unseen) && unseen > 0 {
 		t.logf("%d meetings with topic data are not in the archive listing and no listing has named them yet; their topic data is kept", unseen)
 	}
 	if !trusted {
