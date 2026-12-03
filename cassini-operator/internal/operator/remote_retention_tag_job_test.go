@@ -182,3 +182,26 @@ func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) 
 		t.Fatalf("the job in memory names the retired meeting: %s", last)
 	}
 }
+
+// The retired titles a tag job drops are looked up for the job's own
+// meetings only, under either file name a lifecycle row may carry.
+func TestRetiredAmongReadsOnlyTheGivenMeetings(t *testing.T) {
+	jobs, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer jobs.Close()
+	for name, state := range map[string]string{"a.json": "retired", "b.opus": "retiring", "c.opus": "active", "z.opus": "retired"} {
+		if _, err := jobs.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
+VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','','')`, name, testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name, state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := jobs.retiredAmong(context.Background(), []string{"a.opus", "b.opus", "c.opus"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || !got["a"] || !got["b"] {
+		t.Fatalf("retired among a, b and c: %v", got)
+	}
+}

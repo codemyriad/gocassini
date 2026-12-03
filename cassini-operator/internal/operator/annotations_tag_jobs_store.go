@@ -34,7 +34,11 @@ func (s *annotationService) dropRetiredTitles(ctx context.Context, titles map[st
 	if s.rt.store == nil || len(titles) == 0 {
 		return nil
 	}
-	retired, err := s.rt.store.retiredMeetingJobs(ctx)
+	names := make([]string, 0, len(titles))
+	for name := range titles {
+		names = append(names, name)
+	}
+	retired, err := s.rt.store.retiredAmong(ctx, names)
 	if err != nil {
 		return err
 	}
@@ -44,6 +48,37 @@ func (s *annotationService) dropRetiredTitles(ctx context.Context, titles map[st
 		}
 	}
 	return nil
+}
+
+// retiredAmong is the stems of the given meetings that retention is retiring
+// or has retired. A meeting's lifecycle row may be named for its .opus or its
+// .json file, so both are looked up. Only these names are read: the save that
+// calls it holds the annotations write lock, and the lifecycle table keeps
+// every meeting ever retired.
+func (s *Store) retiredAmong(ctx context.Context, names []string) (map[string]bool, error) {
+	candidates := make([]string, 0, 2*len(names))
+	for _, name := range names {
+		stem := meetingStem(name)
+		candidates = append(candidates, stem+".opus", stem+".json")
+	}
+	encoded, err := json.Marshal(candidates)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT name FROM meeting_lifecycle WHERE name IN (SELECT value FROM json_each(?)) AND state IN ('retiring','retired')`, string(encoded))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	retired := map[string]bool{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		retired[meetingStem(name)] = true
+	}
+	return retired, rows.Err()
 }
 
 func (s *annotationService) updateTagJob(job *tagJob) error {
