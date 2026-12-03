@@ -81,7 +81,7 @@ download and slower on a CPU.
 
 An install that used an earlier model (v3, or an earlier
 `parakeet-ultra-0.6b-int8` build on a CPU) moves to the current model for its
-tier when it is upgraded (about 465 MB on a CPU, 1.5 GB on a GPU), and
+tier when it is upgraded (about 467 MB on a CPU, 1.5 GB on a GPU), and
 recordings made meanwhile are transcribed with the previous model, whose files
 stay until the new one has passed its check; a host without them waits for the
 download. Such a transcript says which model stood in for the new one. Meetings
