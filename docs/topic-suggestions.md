@@ -525,15 +525,23 @@ after new recordings, and never compares vectors from two models.
 
 Deleting a meeting in Cassini, and retention, delete its vectors and every
 topic row and request answer derived from it, in both databases. A recording
-deleted in Nextcloud Files, outside Cassini, is removed the same way at the
-next hourly check, the last recording included. Each meeting is looked up
-on its own before its data goes. The listing of the meetings folder
-(`CassiniRecordings/meetings`), which can be up to five minutes old, records
-the folder's file id. After the lookups the folder is read again, and the data
-goes only if both name the same folder (the same file id). A folder that is
-missing, does not answer, or was renamed or replaced since the listing (a
-wrong owner, unmounted storage, a renamed folder) keeps all topic data. The
-data of meetings Cassini itself deleted still goes. That check also
+deleted in Nextcloud Files, outside Cassini, is removed the same way, the last
+recording included, once two checks agree that it is gone. Each listing of
+the meetings folder (`CassiniRecordings/meetings`) records, for every meeting
+it names, the folder's file id. A meeting is looked up only when it is missing
+from a listing of the same folder it was last listed in. The listing can be up
+to five minutes old, so after the lookups the folder is read again, and a "not
+there" counts only if the folder still has the same file id. The first check
+that counts only notes it; the data goes at a later check, at least ten
+minutes later and normally the next hourly one, that finds the recording gone
+the same way. A listing or lookup that finds the recording in between starts
+over. A folder that is missing, does not answer, or was renamed or replaced (a
+wrong owner, unmounted storage, a renamed folder) keeps the topic data of the
+meetings last listed in it. A meeting no listing has named since it was
+checked (one deleted in Files before any listing, or every meeting after
+`topics.sqlite3` is rebuilt) keeps its topic data until a listing names it or
+it is deleted in Cassini; the operator logs how many there are when the number
+changes. The data of meetings Cassini itself deleted still goes. That check also
 runs while suggestions are switched off or locked, so the data of a deleted
 meeting does not wait for them to come back.
 
