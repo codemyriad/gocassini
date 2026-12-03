@@ -272,13 +272,16 @@ func (rt *Runtime) doProbeSpeechRuntime(bin, model string) (known bool, ok bool)
 
 // speechRuntimeWarning says what a runtime that cannot run the selected model
 // means: the recorder refuses to load it, so builds fail to transcribe. A
-// model with markers (Parakeet Ultra) needs the Cassini runtime; any other
+// model with markers (Parakeet Ultra, Fluid Speech Pro) needs the Cassini
+// runtime; any other
 // needs only the 2.0.1 C API, which a stock 2.0.1 library has too.
 func speechRuntimeWarning(model string) string {
 	if modelNeedsRuntimeMarkers(model) {
 		name := model
 		if strings.Contains(model, "ultra") {
 			name = "Parakeet Ultra"
+		} else if model == modelFluidSpeechProInt8 {
+			name = "Fluid Speech Pro"
 		}
 		return name + " needs the Cassini sherpa runtime 2.0.1 (sherpa-onnx-go-*/v2 v2.0.1-cassini.1) or later (a stock or older runtime was found); builds with this model will fail to transcribe"
 	}

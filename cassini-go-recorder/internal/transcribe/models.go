@@ -33,17 +33,27 @@ const (
 	// dynamic-int8 ops back to the CPU.
 	ModelParakeetUltra ModelID = "parakeet-ultra-0.6b"
 
+	// ModelFluidSpeechProInt8 is FluidVoice Labs' Fluid Speech Pro, a fine-tune
+	// of Parakeet Ultra (same tokenizer and feature dim, plus a small
+	// subsampling block), in Cassini's conv-fp32 dynamic int8 quantization of
+	// FluidVoice's fp32 export (D-1092; the parakeet-ultra-0.6b-int8-v2
+	// recipe): the balanced CPU tier and the default. It is published without
+	// bpe.vocab, so it decodes greedily.
+	ModelFluidSpeechProInt8 ModelID = "fluid-speech-pro-0.6b-int8"
+
 	// ModelParakeetUltraInt8 is Cassini's conv-fp32 dynamic int8 quantization
-	// (v2, D-924; codemyriad/systems cassini-dist D86) of the same export: the
-	// balanced CPU tier and the default. It keeps depthwise and subsampling
-	// convolutions in fp32 and is published without bpe.vocab, so it decodes
-	// greedily.
+	// (v2, D-924; codemyriad/systems cassini-dist D86) of the Parakeet Ultra
+	// export, which Fluid Speech Pro replaced as the balanced CPU tier
+	// (D-1092). Retired: a stand-in only, loaded from the files an upgraded
+	// install still has while Fluid Speech Pro is not ready (see
+	// modelSpec.Retired).
 	ModelParakeetUltraInt8 ModelID = "parakeet-ultra-0.6b-int8-v2"
 
 	// ModelParakeetUltraInt8V1 is the initial int8 quantization of Parakeet
 	// Ultra, which v2 replaced once folded-BatchNorm depthwise convs were kept
 	// in fp32 (D-924). Retired: a stand-in only, loaded from the files an
-	// upgraded install still has while v2 is not ready (see modelSpec.Retired).
+	// upgraded install still has while the model replacing it is not ready
+	// (see modelSpec.Retired).
 	ModelParakeetUltraInt8V1 ModelID = "parakeet-ultra-0.6b-int8"
 
 	// ModelParakeetV3Int8 and ModelParakeetV3 are NVIDIA's Parakeet TDT 0.6B
@@ -53,7 +63,7 @@ const (
 	ModelParakeetV3Int8 ModelID = "parakeet-tdt-0.6b-v3-int8"
 	ModelParakeetV3     ModelID = "parakeet-tdt-0.6b-v3"
 
-	defaultModelID = ModelParakeetUltraInt8
+	defaultModelID = ModelFluidSpeechProInt8
 )
 
 type modelSpec struct {
@@ -126,10 +136,31 @@ var knownModels = map[ModelID]modelSpec{
 		FeatureDim:    80,
 		ProbeMemoryMB: 1536,
 	},
-	// Same files and treatment as the v1 and v3 int8 bundles it replaces,
-	// published without bpe.vocab: on Ultra int8 v1 greedy search omitted less
-	// speech than the unbiased beam decoder, at less CPU and half the peak
-	// memory.
+	// Same files and treatment as the Ultra int8 bundles it replaces, published
+	// without bpe.vocab: on Ultra int8 v1 greedy search omitted less speech
+	// than the unbiased beam decoder, at less CPU and half the peak memory.
+	// Its encoder carries FluidVoice's url, which names parakeet-tdt, so any
+	// 2.0.1 runtime detects the TDT joiner. It still requires a Cassini runtime:
+	// the only stock one is Linux arm32, where a 0.6B model has never been run
+	// and may not fit a 32-bit address space, so arm32 keeps refusing the
+	// balanced tier as it did Ultra int8.
+	ModelFluidSpeechProInt8: {
+		EncoderFile: "encoder.int8.onnx",
+		DecoderFile: "decoder.int8.onnx",
+		JoinerFile:  "joiner.int8.onnx",
+		TokensFile:  "tokens.txt",
+		ModelType:   "nemo_transducer",
+		SampleRate:  16000,
+		FeatureDim:  128,
+
+		RuntimeMarkers:         []string{cassiniRuntimeMarker},
+		ParakeetBoundaryPolicy: true,
+		GreedyWithoutBpeVocab:  true,
+		ProbeMemoryMB:          2816,
+	},
+	// Retired Ultra int8 v2 (replaced by Fluid Speech Pro int8, D-1092). Its
+	// encoder carries the plain Moondream url, so it still requires the TDT
+	// joiner runtime marker when standing in.
 	ModelParakeetUltraInt8: {
 		EncoderFile: "encoder.int8.onnx",
 		DecoderFile: "decoder.int8.onnx",
@@ -143,6 +174,7 @@ var knownModels = map[ModelID]modelSpec{
 		ParakeetBoundaryPolicy: true,
 		GreedyWithoutBpeVocab:  true,
 		ProbeMemoryMB:          2816,
+		Retired:                true,
 	},
 	ModelParakeetUltra: {
 		EncoderFile:  "encoder.onnx",
@@ -160,9 +192,9 @@ var knownModels = map[ModelID]modelSpec{
 		CUDA:                   true,
 		ProbeMemoryMB:          4608,
 	},
-	// Retired Ultra int8 v1 (replaced by v2, D-924). Unlike v3, its encoder
-	// carries the plain Moondream url, so it still requires the TDT joiner
-	// runtime marker when standing in.
+	// Retired Ultra int8 v1 (replaced by v2, D-924, then by Fluid Speech Pro
+	// int8, D-1092). Unlike v3, its encoder carries the plain Moondream url, so
+	// it still requires the TDT joiner runtime marker when standing in.
 	ModelParakeetUltraInt8V1: {
 		EncoderFile: "encoder.int8.onnx",
 		DecoderFile: "decoder.int8.onnx",
