@@ -469,6 +469,47 @@ func TestAcquireResumesAfterAStalledTransfer(t *testing.T) {
 	}
 }
 
+// An HTTP/2 connection that stops answering must not take the retries down
+// with it. The server here answers the first request on a connection and
+// never answers a later one on the same connection, as a wedged connection
+// behind a CDN does; a new connection is served at once.
+func TestAcquireRetriesOnANewConnection(t *testing.T) {
+	fastDownloadRetries(t, 200*time.Millisecond)
+	s, m, data := fixture(t)
+	var mu sync.Mutex
+	served := map[string]bool{}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 2 {
+			t.Errorf("request over %s, want HTTP/2", r.Proto)
+		}
+		mu.Lock()
+		again := served[r.RemoteAddr]
+		served[r.RemoteAddr] = true
+		mu.Unlock()
+		if again {
+			<-r.Context().Done()
+			return
+		}
+		w.Header().Set("ETag", `"fixture"`)
+		http.ServeContent(w, r, "model", timeZero, bytes.NewReader(data[strings.TrimPrefix(r.URL.Path, "/")]))
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	t.Cleanup(server.Close)
+	prev := newDownloadClient
+	newDownloadClient = func() *http.Client {
+		return &http.Client{Transport: server.Client().Transport.(*http.Transport).Clone()}
+	}
+	t.Cleanup(func() { newDownloadClient = prev })
+	s.URL = func(a Artifact) string { return server.URL + "/" + a.Key }
+	if err := s.Acquire(context.Background(), m); err != nil {
+		t.Fatalf("Acquire() with a connection that stops answering = %v", err)
+	}
+	if err := s.Complete(m); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A missing file will not appear on retry.
 func TestAcquireDoesNotRetryAClientError(t *testing.T) {
 	fastDownloadRetries(t, 5*time.Second)
