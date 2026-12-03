@@ -86,6 +86,10 @@ type speechModelSpec struct {
 // to load at all (sherpa-onnx-go-*/v2 v2.0.1-cassini.1).
 const parakeetTDTJoinerMarker = ".parakeet-tdt-joiner-v1"
 
+// cassiniRuntimeMarker is in the version of every Cassini sherpa build and no
+// stock one; it mirrors cassiniRuntimeMarker in the recorder.
+const cassiniRuntimeMarker = "+cassini."
+
 // minRuntimeBase is the oldest sherpa-onnx release whose C API the recorder's
 // Go wrapper matches; it mirrors minRuntimeBase in the recorder.
 var minRuntimeBase = [3]int{2, 0, 1}
@@ -93,8 +97,9 @@ var minRuntimeBase = [3]int{2, 0, 1}
 var speechModelSpecs = map[string]speechModelSpec{
 	modelParakeet110M: {buildPeakMB: 512, downloadMB: 100},
 	// Fluid Speech Pro's encoder carries FluidVoice's url, which names
-	// parakeet-tdt, so any 2.0.1 runtime detects the TDT joiner: no marker.
-	modelFluidSpeechProInt8: {buildPeakMB: 2048, downloadMB: 467},
+	// parakeet-tdt, so any 2.0.1 runtime detects the TDT joiner. It still needs
+	// a Cassini build: stock arm32 has never run a 0.6B model.
+	modelFluidSpeechProInt8: {runtimeMarkers: []string{cassiniRuntimeMarker}, buildPeakMB: 2048, downloadMB: 467},
 	// Ultra fp32 loads only where the joiner-size TDT detection is.
 	modelParakeetUltraFp32: {cuda: true, runtimeMarkers: []string{parakeetTDTJoinerMarker}, buildPeakMB: 3584, downloadMB: 1485},
 	// Retired Ultra int8 v2 and v1 and v3 models are never selected or
@@ -122,8 +127,8 @@ func isSpeechModel(model string) bool {
 }
 
 // modelNeedsRuntimeMarkers reports whether a model loads only on a runtime
-// carrying specific markers beyond the 2.0.1 base (Parakeet Ultra), so a stock
-// 2.0.1 runtime cannot run it either.
+// carrying specific markers beyond the 2.0.1 base (Parakeet Ultra, Fluid
+// Speech Pro), so a stock 2.0.1 runtime cannot run it either.
 func modelNeedsRuntimeMarkers(model string) bool {
 	return len(speechModelSpecs[strings.TrimSpace(model)].runtimeMarkers) > 0
 }

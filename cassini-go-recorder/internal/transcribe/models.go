@@ -140,7 +140,10 @@ var knownModels = map[ModelID]modelSpec{
 	// without bpe.vocab: on Ultra int8 v1 greedy search omitted less speech
 	// than the unbiased beam decoder, at less CPU and half the peak memory.
 	// Its encoder carries FluidVoice's url, which names parakeet-tdt, so any
-	// 2.0.1 runtime detects the TDT joiner: it needs no runtime marker.
+	// 2.0.1 runtime detects the TDT joiner. It still requires a Cassini runtime:
+	// the only stock one is Linux arm32, where a 0.6B model has never been run
+	// and may not fit a 32-bit address space, so arm32 keeps refusing the
+	// balanced tier as it did Ultra int8.
 	ModelFluidSpeechProInt8: {
 		EncoderFile: "encoder.int8.onnx",
 		DecoderFile: "decoder.int8.onnx",
@@ -150,6 +153,7 @@ var knownModels = map[ModelID]modelSpec{
 		SampleRate:  16000,
 		FeatureDim:  128,
 
+		RuntimeMarkers:         []string{cassiniRuntimeMarker},
 		ParakeetBoundaryPolicy: true,
 		GreedyWithoutBpeVocab:  true,
 		ProbeMemoryMB:          2816,

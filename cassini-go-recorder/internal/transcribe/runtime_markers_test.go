@@ -66,7 +66,8 @@ func TestRuntimeBase(t *testing.T) {
 }
 
 // Ultra loads only where the joiner-size TDT detection is; Fluid Speech Pro,
-// whose encoder url names parakeet-tdt, does not need it. Every model needs
+// whose encoder url names parakeet-tdt, does not need it but still needs a
+// Cassini build, so stock arm32 refuses it untested. Every model needs
 // the 2.0.1 C API. The boundary policy and its frontend come with the runtime.
 func TestNativeRuntimeGates(t *testing.T) {
 	cases := []struct {
@@ -80,7 +81,7 @@ func TestNativeRuntimeGates(t *testing.T) {
 		{ModelParakeet110M, cassiniRuntimeVersion, ""},
 		{ModelParakeetUltra, stockRuntimeVersion, parakeetTDTJoinerRuntimeMarker},
 		{ModelParakeetUltraInt8, stockRuntimeVersion, parakeetTDTJoinerRuntimeMarker},
-		{ModelFluidSpeechProInt8, stockRuntimeVersion, ""},
+		{ModelFluidSpeechProInt8, stockRuntimeVersion, cassiniRuntimeMarker},
 		{ModelParakeet110M, stockRuntimeVersion, ""},
 		{ModelParakeetUltra, legacyCassiniRuntimeVersion, "1.13.7 Cassini runtime"},
 		{ModelParakeetUltraInt8, legacyCassiniRuntimeVersion, "older than the sherpa-onnx 2.0.1 C API"},

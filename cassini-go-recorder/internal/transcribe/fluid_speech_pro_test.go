@@ -40,13 +40,15 @@ func TestFluidSpeechProSpecs(t *testing.T) {
 	if SupportsCUDA(id) {
 		t.Fatalf("%s must not run on CUDA", id)
 	}
-	if len(spec.RuntimeMarkers) != 0 {
+	// It needs no joiner marker, only a Cassini build: stock arm32 refuses it.
+	if !reflect.DeepEqual(spec.RuntimeMarkers, []string{cassiniRuntimeMarker}) {
 		t.Fatalf("%s markers %v", id, spec.RuntimeMarkers)
 	}
-	for _, version := range []string{cassiniRuntimeVersion, stockRuntimeVersion} {
-		if err := CheckNativeRuntime(id, version); err != nil {
-			t.Fatalf("%s on %q: %v", id, version, err)
-		}
+	if err := CheckNativeRuntime(id, cassiniRuntimeVersion); err != nil {
+		t.Fatalf("%s on %q: %v", id, cassiniRuntimeVersion, err)
+	}
+	if CheckNativeRuntime(id, stockRuntimeVersion) == nil {
+		t.Fatalf("%s loads on the stock arm32 runtime, where it was never run", id)
 	}
 	if CheckNativeRuntime(id, legacyCassiniRuntimeVersion) == nil {
 		t.Fatalf("%s loads on a runtime older than the 2.0.1 C API", id)

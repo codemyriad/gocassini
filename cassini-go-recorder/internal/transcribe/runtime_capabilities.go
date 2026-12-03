@@ -34,6 +34,12 @@ var minRuntimeBase = [3]int{2, 0, 1}
 // 8198"); the marker is what lets them load at all.
 const parakeetTDTJoinerRuntimeMarker = ".parakeet-tdt-joiner-v1"
 
+// cassiniRuntimeMarker is in the version of every Cassini sherpa build and in
+// no stock one. A model that loads on stock 2.0.1 but has only been run on
+// Cassini's builds requires it, so the stock Linux arm32 library refuses to
+// load that model instead of trying it untested.
+const cassiniRuntimeMarker = "+cassini."
+
 // nemotronDiarizationRuntimeMarker is in the version of a runtime that runs
 // the Nemotron-3-Diarization v2 ONNX interface. On a 2.0.1 runtime that means
 // the Sortformer segmentation member of k2-fsa/sherpa-onnx#4032; the 1.13.7
@@ -104,7 +110,8 @@ func NativeFrontend(version string) string {
 // runtime older than the wrapper's C API is refused for every model; a model
 // that needs runtime markers (Parakeet Ultra: the joiner-size TDT detection)
 // is refused where they are missing, because the fallback is not a slower
-// decode but a process exit at load.
+// decode but a process exit at load, or (Fluid Speech Pro on stock arm32) an
+// untested 0.6B load in a 32-bit address space.
 func CheckNativeRuntime(id ModelID, version string) error {
 	if !runtimeABICompatible(version) {
 		hint := ""
@@ -121,7 +128,7 @@ func CheckNativeRuntime(id ModelID, version string) error {
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("model %s needs a Cassini sherpa runtime with %s (sherpa-onnx-go-*/v2 v2.0.1-cassini.1 or later); runtime %q would exit while loading it",
+		return fmt.Errorf("model %s needs a Cassini sherpa runtime with %s (sherpa-onnx-go-*/v2 v2.0.1-cassini.1 or later); runtime %q cannot run it",
 			id, strings.Join(missing, ", "), version)
 	}
 	return nil

@@ -38,8 +38,8 @@ func TestModelForQualityUsesUltraEverywhere(t *testing.T) {
 }
 
 // Ultra fp32 and both retired Ultra int8 quantizations need the TDT joiner
-// marker; Fluid Speech Pro, whose encoder url names parakeet-tdt, needs only
-// the 2.0.1 base. Only fp32 runs on CUDA. The int8 builds are sized from Ultra
+// marker; Fluid Speech Pro, whose encoder url names parakeet-tdt, needs only a
+// Cassini build, so stock arm32 refuses it. Only fp32 runs on CUDA. The int8 builds are sized from Ultra
 // int8 v1's measured 1,893 MiB peak.
 func TestParakeetUltraTreatment(t *testing.T) {
 	for _, m := range []string{modelFluidSpeechProInt8, modelParakeetUltraInt8, modelParakeetUltraInt8V1} {
@@ -58,8 +58,8 @@ func TestParakeetUltraTreatment(t *testing.T) {
 	if !modelNeedsRuntimeMarkers(modelParakeetUltraFp32) {
 		t.Fatalf("%s does not check the runtime", modelParakeetUltraFp32)
 	}
-	if modelNeedsRuntimeMarkers(modelFluidSpeechProInt8) {
-		t.Fatal("Fluid Speech Pro needs runtime markers")
+	if !modelNeedsRuntimeMarkers(modelFluidSpeechProInt8) {
+		t.Fatal("Fluid Speech Pro runs on the stock arm32 runtime")
 	}
 	if !modelSupportsCUDA(modelParakeetUltraFp32) || modelSupportsCUDA(modelFluidSpeechProInt8) || modelSupportsCUDA(modelParakeetUltraInt8) || modelSupportsCUDA(modelParakeetUltraInt8V1) || modelSupportsCUDA(modelParakeet110M) || modelSupportsCUDA(modelParakeetV3Int8) {
 		t.Fatal("only fp32 runs on CUDA")
@@ -77,7 +77,7 @@ func TestParakeetUltraTreatment(t *testing.T) {
 		want           bool
 	}{
 		{modelFluidSpeechProInt8, cassiniRuntime, true},
-		{modelFluidSpeechProInt8, stock201Runtime, true},
+		{modelFluidSpeechProInt8, stock201Runtime, false},
 		{modelFluidSpeechProInt8, cassini8Runtime, false},
 		{modelFluidSpeechProInt8, "sherpa=1.13.7", false},
 		{modelParakeetUltraInt8, cassiniRuntime, true},
@@ -380,7 +380,7 @@ func TestStatusReportsRuntimeForModelsWithoutMarkers(t *testing.T) {
 	rt.speechRuntimeProbe = nil
 	t.Setenv(envSTTCUDACapable, "0")
 	stubNVIDIADevice(t, false)
-	for _, model := range []string{modelParakeet110M, modelParakeetV3Int8, modelFluidSpeechProInt8} {
+	for _, model := range []string{modelParakeet110M, modelParakeetV3Int8} {
 		rt.setSettings(STTSettings{TranscriptionEnabled: true, ActiveModel: model, Quality: sttQualityBalanced, Source: sttSourceUser})
 		for _, c := range []struct {
 			version string
@@ -415,6 +415,45 @@ func TestStatusReportsRuntimeForModelsWithoutMarkers(t *testing.T) {
 				strings.Contains(resp.STT.Warning, "Parakeet Ultra") || strings.Contains(resp.STT.Warning, "Cassini sherpa runtime") {
 				t.Errorf("%s on %q: warning %q, want one naming the model and the 2.0.1 base only", model, c.version, resp.STT.Warning)
 			}
+		}
+	}
+}
+
+// Fluid Speech Pro needs no joiner marker but a Cassini build: on the stock
+// arm32 runtime /status says it cannot run, and names the Cassini runtime.
+func TestStatusRefusesFluidSpeechProOnStockRuntime(t *testing.T) {
+	rt, cleanup := newTestRuntime(t)
+	defer cleanup()
+	rt.cancel()
+	rt.workerWG.Wait()
+	rt.cfg.ModelCacheRoot = t.TempDir()
+	rt.cfg.CassiniBin = ""
+	rt.speechRuntimeProbe = nil
+	t.Setenv(envSTTCUDACapable, "0")
+	stubNVIDIADevice(t, false)
+	rt.setSettings(STTSettings{TranscriptionEnabled: true, ActiveModel: modelFluidSpeechProInt8, Quality: sttQualityBalanced, Source: sttSourceUser})
+	for _, c := range []struct {
+		version string
+		want    bool
+	}{{stock201Runtime, false}, {cassini8Runtime, false}, {cassiniRuntime, true}} {
+		info := filepath.Join(t.TempDir(), "buildinfo.txt")
+		if err := os.WriteFile(info, []byte("sherpa="+c.version+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(envNativeBuildInfo, info)
+		rt.speechRuntimeChecked = rt.speechRuntimeChecked.AddDate(-1, 0, 0)
+		rec := httptest.NewRecorder()
+		rt.statusHandler(rec, httptest.NewRequest(http.MethodGet, "/status", nil))
+		var resp statusResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		if resp.STT.RuntimeSupportsModel == nil || *resp.STT.RuntimeSupportsModel != c.want {
+			t.Errorf("on %q: runtime_supports_model = %v, want %v", c.version, resp.STT.RuntimeSupportsModel, c.want)
+			continue
+		}
+		if c.want != (resp.STT.Warning == "") || (!c.want && !strings.Contains(resp.STT.Warning, "Fluid Speech Pro needs the Cassini sherpa runtime")) {
+			t.Errorf("on %q: warning %q", c.version, resp.STT.Warning)
 		}
 	}
 }

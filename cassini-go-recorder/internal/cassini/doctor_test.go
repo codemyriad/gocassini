@@ -60,7 +60,7 @@ func TestNativeRuntimeCheck(t *testing.T) {
 	}{
 		{"110M on stock 2.0.1 passes", transcribe.ModelParakeet110M, stock201, doctorOK, "speech engine runtime 2.0.1", ""},
 		{"Fluid Speech Pro on the Cassini runtime names its frontend", transcribe.ModelFluidSpeechProInt8, cassini, doctorOK, SpeechEngineFrontendMarker, ""},
-		{"Fluid Speech Pro on stock 2.0.1 needs no joiner marker", transcribe.ModelFluidSpeechProInt8, stock201, doctorOK, SpeechEngineFrontendMarker, ""},
+		{"Fluid Speech Pro on stock 2.0.1 warns that it needs a Cassini build", transcribe.ModelFluidSpeechProInt8, stock201, doctorWarn, "+cassini.", "LD_LIBRARY_PATH"},
 		{"Ultra fp32 on the Cassini runtime", transcribe.ModelParakeetUltra, cassini, doctorOK, SpeechEngineFrontendMarker, ""},
 		{"Ultra on stock 2.0.1 warns about the joiner marker", transcribe.ModelParakeetUltra, stock201, doctorWarn, ".parakeet-tdt-joiner-v1", "LD_LIBRARY_PATH"},
 		{"Ultra int8 v2 stand-in on stock 2.0.1 warns about the joiner marker", transcribe.ModelParakeetUltraInt8, stock201, doctorWarn, ".parakeet-tdt-joiner-v1", "LD_LIBRARY_PATH"},

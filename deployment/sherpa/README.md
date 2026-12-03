@@ -23,9 +23,10 @@ Nemotron diarization through Sortformer. The macOS arm64 library is cross-built 
 fork's CASSINI.md). Standard `go build`, `go run` and
 `go test` work without compiling sherpa-onnx. Linux arm32 uses the stock 2.0.1
 library: it has upstream's quiet-audio fix, but cannot load Parakeet Ultra or
-diarize. The version check does not refuse Fluid Speech Pro there (its encoder
-url names `tdt`, see patch 2), but it has not been tested on arm32; the fast
-tier's 110M model is the one known to transcribe there.
+diarize. Stock 2.0.1 could load Fluid Speech Pro (its encoder url names `tdt`,
+see patch 2), but a 0.6B model has never been run on arm32, so the recorder
+refuses it there without a Cassini build; only the fast tier's 110M model
+transcribes.
 
 The native source is the
 [`v2.0.1-cassini-2` tag](https://github.com/codemyriad/sherpa-onnx/tree/v2.0.1-cassini-2)
@@ -90,7 +91,7 @@ What the recorder reads from the version string:
 |---|---|---|
 | Any model | base version 2.0.1 or later: the C API this build links (VAD segment start is `int64`; the diarization config gained the Sortformer member) | the recognizer refuses to start; a 1.13.7 library on the library path would be handed structures it lays out differently |
 | Parakeet Ultra (fp32, and the retired int8 stand-ins) | `.parakeet-tdt-joiner-v1` | refused before loading (stock sherpa would exit) |
-| Fluid Speech Pro int8 (the CPU balanced tier) | nothing beyond 2.0.1 | — |
+| Fluid Speech Pro int8 (the CPU balanced tier) | `+cassini.`: any Cassini build, no joiner marker | refused before loading (it has never been run on the stock arm32 library) |
 | Nemotron diarization | `.nemotron-diarization-v2` on 2.0.1 or later | `runtime_supported: false`, diarize exits 3 |
 
 CUDA still requires native compilation. `build.sh` downloads the immutable
