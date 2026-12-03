@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -322,21 +323,56 @@ func syncDir(path string) error {
 // the ids it removed. With none of them on disk it takes no lock, so checking
 // a model that replaces nothing installed never waits for a download.
 func (s *Store) RemoveReplaced(ctx context.Context, m Model) ([]string, error) {
-	if !s.HasReplaced(m) {
+	return s.removeModelDirs(ctx, m.Replaces)
+}
+
+// HasReplaced reports whether files of a retired model m replaces are still
+// on disk, in either layout RemoveReplaced deletes.
+func (s *Store) HasReplaced(m Model) bool {
+	return s.hasModelDirs(m.Replaces)
+}
+
+// StaleRetired lists the retired models whose files are on disk and that can
+// never stand in for m: a model other than m replaces them. An install whose
+// settings moved to m (another tier, or CUDA) keeps them otherwise, because
+// only their own replacement's runtime check removes them (RemoveReplaced).
+func (s *Store) StaleRetired(m Model) []string {
+	var stale []string
+	for _, r := range s.Catalogue.Retired {
+		if slices.Contains(m.Replaces, r.ID) || !s.hasModelDirs([]string{r.ID}) {
+			continue
+		}
+		stale = append(stale, r.ID)
+	}
+	return stale
+}
+
+// RemoveStaleRetired deletes the files of StaleRetired(m). Like RemoveReplaced,
+// callers run it only after m has passed its runtime check and while they hold
+// the inference lock (transcribe.RemoveStaleRetiredModels).
+func (s *Store) RemoveStaleRetired(ctx context.Context, m Model) ([]string, error) {
+	return s.removeModelDirs(ctx, s.StaleRetired(m))
+}
+
+// removeModelDirs deletes the files of the models ids, in both layouts, under
+// the store lock, and returns the ids it removed. With none of them on disk
+// it takes no lock.
+func (s *Store) removeModelDirs(ctx context.Context, ids []string) ([]string, error) {
+	if !s.hasModelDirs(ids) {
 		return nil, nil
 	}
 	var removed []string
 	err := s.locked(ctx, func() error {
-		for _, id := range m.Replaces {
+		for _, id := range ids {
 			if !safeName(id) {
-				return fmt.Errorf("invalid replaced model %q", id)
+				return fmt.Errorf("invalid retired model %q", id)
 			}
 			dir := filepath.Join(s.Root, "models", id)
 			if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
 			if err := os.RemoveAll(dir); err != nil {
-				return fmt.Errorf("remove replaced model %s: %w", id, err)
+				return fmt.Errorf("remove retired model %s: %w", id, err)
 			}
 			removed = append(removed, id)
 		}
@@ -348,12 +384,10 @@ func (s *Store) RemoveReplaced(ctx context.Context, m Model) ([]string, error) {
 	return removed, err
 }
 
-// HasReplaced reports whether files of a retired model m replaces are still
-// on disk, in either layout RemoveReplaced deletes.
-func (s *Store) HasReplaced(m Model) bool {
-	for _, id := range m.Replaces {
+func (s *Store) hasModelDirs(ids []string) bool {
+	for _, id := range ids {
 		if !safeName(id) {
-			return true // RemoveReplaced reports it
+			return true // removeModelDirs reports it
 		}
 		if _, err := os.Lstat(filepath.Join(s.Root, "models", id)); !errors.Is(err, fs.ErrNotExist) {
 			return true

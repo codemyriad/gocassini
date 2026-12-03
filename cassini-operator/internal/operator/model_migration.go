@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -99,7 +100,8 @@ func (rt *Runtime) ensureModelInstall(ctx context.Context, m modelInfo, device s
 // they are still installed, and otherwise wait for the new model rather than
 // publish without a transcript (see admitTranscription). Those files are
 // removed by `cassini models probe` once the new model has passed its runtime
-// check.
+// check, or, when the new model is not the retired one's replacement (another
+// tier, or CUDA), by pruneRetiredSpeechModels once it is ready.
 //
 // The install is queued before the new pin is saved. A crash or a failed
 // enqueue in between leaves the old pin, so the next attempt migrates again
@@ -186,6 +188,7 @@ func (rt *Runtime) recoverActiveSpeechModel(ctx context.Context) error {
 		return nil
 	}
 	if m.Installed && m.Ready {
+		rt.pruneRetiredSpeechModels(ctx, m.ID, m.Revision, device, false)
 		return nil
 	}
 	if _, running := rt.runningModelJob(ctx, m.ID, m.Revision, device); running {
@@ -205,6 +208,45 @@ func (rt *Runtime) recoverActiveSpeechModel(ctx context.Context) error {
 	}
 	rt.logger.Printf("stt_settings: active speech model %s (%s) on %s queued for %s (job %s)", m.ID, m.Revision, device, step, job.ID)
 	return nil
+}
+
+// pruneRetiredSpeechModels removes the files of the retired speech models that
+// can never stand in for the active model (`cassini models prune-retired`).
+// Only a retired model's own replacement removes it when that one passes its
+// runtime check, so an install whose settings moved to another tier or to
+// CUDA would otherwise keep a retired model's ~640 MiB forever. The recorder
+// refuses unless the model has passed its runtime check, and removes the files
+// under the inference lock. A build admitted to stand in with a retired model
+// starts before it takes that lock, so this also runs only while no build
+// holds the admission gate: gateHeld says the caller holds it, otherwise a
+// busy gate skips this until the next check. It runs only for the active
+// model, and a failure only leaves the files and is logged.
+func (rt *Runtime) pruneRetiredSpeechModels(ctx context.Context, model, revision, device string, gateHeld bool) {
+	if strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+		return
+	}
+	s := rt.currentSettings()
+	if s.ActiveModel != model || (s.ActiveRevision != "" && s.ActiveRevision != revision) || settingsDevice(s) != device {
+		return
+	}
+	if !gateHeld {
+		if !rt.buildExecutionMu.TryLock() {
+			rt.logger.Printf("stt_settings: a build is running; retired speech models are pruned at the next check")
+			return
+		}
+		defer rt.buildExecutionMu.Unlock()
+	}
+	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, "models", "prune-retired", model, "--revision", revision, "--cache-root", rt.cfg.ModelCacheRoot, "--device", device)
+	cmd.Env = rt.modelEnv()
+	out, err := cmd.CombinedOutput()
+	if msg := strings.TrimSpace(string(out)); msg != "" {
+		rt.logger.Printf("stt_settings: prune retired speech models for %s: %s", model, msg)
+	}
+	if err != nil {
+		rt.logger.Printf("stt_settings: prune retired speech models for %s: %v", model, err)
+		return
+	}
+	rt.invalidateModelInventory()
 }
 
 // modelJobRunning reports whether an install job is still queued or working.
