@@ -40,7 +40,6 @@ case "$2" in
   printf '%s\n' '{"version":1,"phase":"checking"}'
   if [ -e "$CASSINI_CACHE_ROOT/fail-probe" ]; then echo 'probe refused' >&2; exit 1; fi
   printf '%s\n' '{"version":1,"phase":"ready"}' ;;
- prune-retired) shift 2; echo "$*" >> "$CASSINI_CACHE_ROOT/pruned" ;;
  *) exit 2 ;;
 esac
 `
@@ -202,77 +201,6 @@ func TestModelProbeFailureIsNotReady(t *testing.T) {
 	failed := awaitModelState(t, rt, "failed")
 	if !strings.Contains(failed.Error, "probe refused") {
 		t.Fatalf("lost error: %+v", failed)
-	}
-}
-
-// An install whose settings moved off a retired model to a tier its replacement
-// does not serve keeps that model's files until the model it uses now prunes
-// them: after that model's runtime check passes, or at the startup check once
-// it is ready. Only the active model prunes, never a failed check, and never
-// while a build holds the admission gate.
-func TestActiveSpeechModelPrunesRetiredModels(t *testing.T) {
-	rt := modelTestRuntime(t)
-	pruned := filepath.Join(rt.cfg.ModelCacheRoot, "pruned")
-	prunes := func() string {
-		b, err := os.ReadFile(pruned)
-		if err != nil && !os.IsNotExist(err) {
-			t.Fatal(err)
-		}
-		_ = os.Remove(pruned)
-		return string(b)
-	}
-	m := writeModelInventory(t, rt, true, false)
-	want := m.ID + " --revision " + m.Revision + " --cache-root " + rt.cfg.ModelCacheRoot + " --device cpu\n"
-
-	// Not the active model: its check prunes nothing.
-	j, err := rt.enqueueModel(rt.ctx, m, "cpu")
-	if err != nil {
-		t.Fatal(err)
-	}
-	rt.runModelJob(j)
-	awaitModelState(t, rt, "ready")
-	if got := prunes(); got != "" {
-		t.Fatalf("pruned for a model the settings do not use: %q", got)
-	}
-
-	rt.setSettings(STTSettings{TranscriptionEnabled: true, ActiveModel: m.ID, ActiveRevision: m.Revision, Quality: sttQualityFast, DeviceOverride: deviceCPU, Source: sttSourceUser})
-	if err := os.WriteFile(filepath.Join(rt.cfg.ModelCacheRoot, "fail-probe"), nil, 0644); err != nil {
-		t.Fatal(err)
-	}
-	if j, err = rt.ensureModelInstall(rt.ctx, m, "cpu", true); err != nil {
-		t.Fatal(err)
-	}
-	rt.runModelJob(j)
-	awaitModelState(t, rt, "failed")
-	if got := prunes(); got != "" {
-		t.Fatalf("a failed check pruned: %q", got)
-	}
-
-	_ = os.Remove(filepath.Join(rt.cfg.ModelCacheRoot, "fail-probe"))
-	if j, err = rt.ensureModelInstall(rt.ctx, m, "cpu", true); err != nil {
-		t.Fatal(err)
-	}
-	rt.runModelJob(j)
-	awaitModelState(t, rt, "ready")
-	if got := prunes(); got != want {
-		t.Fatalf("after the active model's check pruned %q, want %q", got, want)
-	}
-
-	writeModelInventory(t, rt, true, true)
-	rt.invalidateModelInventory()
-	rt.buildExecutionMu.Lock()
-	if err := rt.recoverActiveSpeechModel(rt.ctx); err != nil {
-		t.Fatal(err)
-	}
-	rt.buildExecutionMu.Unlock()
-	if got := prunes(); got != "" {
-		t.Fatalf("pruned while a build held the gate: %q", got)
-	}
-	if err := rt.recoverActiveSpeechModel(rt.ctx); err != nil {
-		t.Fatal(err)
-	}
-	if got := prunes(); got != want {
-		t.Fatalf("startup check pruned %q, want %q", got, want)
 	}
 }
 

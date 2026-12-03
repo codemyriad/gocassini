@@ -484,9 +484,6 @@ func (rt *Runtime) runModelJob(job modelJob) {
 		}
 		err := rt.modelCommand(ctx, &job, "probe", false)
 		rt.noteModelCheck(ctx, job.Model, job.Revision, job.Device, err)
-		if err == nil {
-			rt.pruneRetiredSpeechModels(ctx, job.Model, job.Revision, job.Device, true)
-		}
 		return err
 	}
 	err = run()

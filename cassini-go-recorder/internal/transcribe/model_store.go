@@ -102,21 +102,6 @@ func RemoveReplacedModels(ctx context.Context, s *modelstore.Store, m modelstore
 	return s.RemoveReplaced(ctx, m)
 }
 
-// RemoveStaleRetiredModels deletes the retired models that can never stand in
-// for m (store.StaleRetired) under the inference lock, as RemoveReplacedModels
-// does for the ones m replaces.
-func RemoveStaleRetiredModels(ctx context.Context, s *modelstore.Store, m modelstore.Model) ([]string, error) {
-	if len(s.StaleRetired(m)) == 0 {
-		return nil, nil
-	}
-	unlock, err := lockModelRuntime(ctx, s.Root)
-	if err != nil {
-		return nil, err
-	}
-	defer unlock()
-	return s.RemoveStaleRetired(ctx, m)
-}
-
 // InstalledDiarizer describes an installed catalogue diarization model. Like
 // InstalledVAD it never acquires files, and it trusts the store's receipt: the
 // SHA-256 is the catalogue's, which the bytes were verified against when they
