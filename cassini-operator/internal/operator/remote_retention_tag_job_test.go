@@ -3,7 +3,9 @@ package operator
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -81,13 +83,26 @@ func TestATagJobThatCannotBeSavedLeavesTheRetiredTitleScrubbed(t *testing.T) {
 }
 
 // A new tag job captures the titles of the caller's meetings and waits to be
-// saved while retention retires one of them and commits its scrub. The
-// retired meeting is not a target of the job; its title is in the captured
-// scope all the same. The save must not write that title back, and the job
-// that runs must not carry it either.
+// saved while retention retires one of them and commits its scrub. Both
+// meetings carry the tag, so both are targets, and the change fails on each.
+// The save must not write the retired title back, and the job that runs must
+// not carry it either: its failure line names the file, never the title.
 func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	s, _ := tagChangeService(t, untouchedUpstream(t).URL, fakeCassini(t, "exit 9"), store)
+	for i, name := range []string{"kept.opus", "gone.opus"} {
+		recordMarks(t, store, name, annotatedFile(t, fmt.Sprintf("c%d", i), testTagNamespaceA,
+			[]testTag{{"tag_budget", "budget"}}, meetingMark("m1", "tag_budget")))
+	}
+	// Nextcloud cannot find either recording, so the change fails on each.
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(down.Close)
+	s, _ := tagChangeService(t, down.URL, fakeCassini(t, "exit 9"), store)
+	// The ExApp here reads no meeting lifecycle, so a failure line falls back
+	// on the titles the running job carries instead of a retirement reason.
+	// That is what lets this test see those titles.
+	s.exapp.lifecycle = nil
 	jobs, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +128,7 @@ func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) 
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		scope := tagScope{store: store, caller: "alice", entries: []catalogHydration{
+		scope := tagScope{store: store, caller: "alice", visible: []string{"kept.opus", "gone.opus"}, entries: []catalogHydration{
 			{opusName: "kept.opus", title: "Weekly sync"},
 			{opusName: "gone.opus", title: "Quarterly planning"},
 		}}
@@ -150,6 +165,17 @@ func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) 
 	}
 	if _, ok := titles["gone.opus"]; ok || titles["kept.opus"] != "Weekly sync" {
 		t.Fatalf("the saved titles carry the retired meeting or lost the live one: %v", titles)
+	}
+	if got.job.Total != 2 {
+		t.Fatalf("both meetings are targets of the job: %+v", got.job)
+	}
+	finished := waitTagJob(t, s, "alice")
+	labels := map[string]bool{}
+	for _, failure := range finished.Failed {
+		labels[failure.Meeting] = true
+	}
+	if len(finished.Failed) != 2 || !labels["Weekly sync"] || !labels["gone.opus"] {
+		t.Fatalf("the running job carries the retired meeting's title or lost the live one: %+v", finished.Failed)
 	}
 	last, _ := json.Marshal(s.jobs.snapshot("alice"))
 	if strings.Contains(string(last), "Quarterly planning") {
