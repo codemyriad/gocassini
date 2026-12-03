@@ -239,6 +239,72 @@ func TestModelsProbeRemovesTheReplacedModelOnlyAfterItRuns(t *testing.T) {
 	}
 }
 
+// An install whose settings moved off a retired model to a tier its
+// replacement does not serve (Best, or CUDA: Ultra fp32) never checks that
+// replacement, so the model it uses now reclaims the retired files once it is
+// ready. It keeps the retired models it can stand in with, and removes
+// nothing before it has passed its own check.
+func TestModelsPruneRetiredRemovesOnlyThoseThatCannotStandIn(t *testing.T) {
+	stubModelRuntime(t, true)
+	root := t.TempDir()
+	for _, id := range []string{"silero-vad", "parakeet-ultra-0.6b"} {
+		fakeInstallShipped(t, root, id)
+	}
+	for _, id := range []string{"parakeet-ultra-0.6b-int8-v2", "parakeet-ultra-0.6b-int8", "parakeet-tdt-0.6b-v3"} {
+		fakeInstallRetired(t, root, id)
+	}
+	dir := func(id string) string { return filepath.Join(root, "models", id) }
+
+	var stdout, stderr bytes.Buffer
+	if code := runModels(context.Background(), []string{"prune-retired", "parakeet-ultra-0.6b", "--cache-root", root}, &stdout, &stderr); code == 0 ||
+		!strings.Contains(stderr.String(), "has not passed its runtime check") {
+		t.Fatalf("prune before the check = %d: %s", code, stderr.String())
+	}
+	if _, err := os.Stat(dir("parakeet-ultra-0.6b-int8-v2")); err != nil {
+		t.Fatalf("pruned before the model was ready: %v", err)
+	}
+
+	if code := runModels(context.Background(), []string{"probe", "parakeet-ultra-0.6b", "--cache-root", root}, &stdout, &stderr); code != 0 {
+		t.Fatalf("probe = %d: %s", code, stderr.String())
+	}
+	// The probe removed v3 fp32, which Ultra fp32 replaces; the int8 models
+	// Fluid replaces are still there.
+	for _, id := range []string{"parakeet-ultra-0.6b-int8-v2", "parakeet-ultra-0.6b-int8"} {
+		if _, err := os.Stat(dir(id)); err != nil {
+			t.Fatalf("the probe removed %s: %v", id, err)
+		}
+	}
+	fakeInstallRetired(t, root, "parakeet-tdt-0.6b-v3")
+	// The stubbed check writes no readiness receipt; the real one does.
+	s := modelstore.New(root)
+	ultra, err := s.Catalogue.Model("parakeet-ultra-0.6b", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkReady(ultra, "cpu", transcribe.ModelRuntimeFingerprint()); err != nil {
+		t.Fatal(err)
+	}
+
+	stderr.Reset()
+	if code := runModels(context.Background(), []string{"prune-retired", "parakeet-ultra-0.6b", "--cache-root", root}, &stdout, &stderr); code != 0 {
+		t.Fatalf("prune = %d: %s", code, stderr.String())
+	}
+	for _, id := range []string{"parakeet-ultra-0.6b-int8-v2", "parakeet-ultra-0.6b-int8"} {
+		if _, err := os.Stat(dir(id)); !os.IsNotExist(err) {
+			t.Fatalf("%s still present: %v", id, err)
+		}
+		if !strings.Contains(stderr.String(), "removed retired "+id+", which cannot stand in for parakeet-ultra-0.6b") {
+			t.Fatalf("stderr: %s", stderr.String())
+		}
+	}
+	if _, err := os.Stat(dir("parakeet-tdt-0.6b-v3")); err != nil {
+		t.Fatalf("pruned v3 fp32, which stands in for Ultra fp32: %v", err)
+	}
+	if code := runModels(context.Background(), []string{"prune-retired", transcribe.DefaultDiarizationModelID, "--cache-root", root}, &stdout, &stderr); code == 0 {
+		t.Fatal("pruned for a diarizer")
+	}
+}
+
 // An install upgraded from a version that shipped Parakeet Ultra int8 v2 or v1,
 // or v3, still has its files until the model replacing it passes its runtime
 // check. The inventory lists such a model as its own row, marked with the model
