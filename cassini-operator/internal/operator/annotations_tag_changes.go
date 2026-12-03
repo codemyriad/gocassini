@@ -445,18 +445,21 @@ func (s *annotationService) startTagJobWith(ctx context.Context, scope tagScope,
 		titles[entry.opusName] = entry.title
 	}
 	var followErr error
-	if follow == nil {
-		err = s.persistTagJob(&job, targets, raw, titles)
-	} else {
-		// The topics and the jobs share the annotations database, so one
-		// transaction holds both writes.
-		err = s.rt.annotationReads().inTx(s.rt.ctx, func(tx *sql.Tx) error {
+	// The topics and the jobs share the annotations database, so one
+	// transaction holds both writes. The job is always saved in a transaction,
+	// so that the titles of meetings retired since they were captured are
+	// dropped under the same write lock as the retention scrub takes.
+	err = s.rt.annotationReads().inTx(s.rt.ctx, func(tx *sql.Tx) error {
+		if follow != nil {
 			if followErr = follow(s.rt.ctx, tx); followErr != nil {
 				return followErr
 			}
-			return persistTagJobIn(s.rt.ctx, tx, &job, targets, raw, titles)
-		})
-	}
+		}
+		if err := s.dropRetiredTitles(s.rt.ctx, titles); err != nil {
+			return err
+		}
+		return persistTagJobIn(s.rt.ctx, tx, &job, targets, raw, titles)
+	})
 	if err != nil {
 		// Never saved and never run: the caller's last job is still the one
 		// before it, not one that looks interrupted but has nothing to resume.

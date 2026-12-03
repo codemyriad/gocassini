@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -75,5 +77,82 @@ func TestATagJobThatCannotBeSavedLeavesTheRetiredTitleScrubbed(t *testing.T) {
 	}
 	if s.jobs.running("alice") {
 		t.Fatal("the job that was never saved still holds alice's slot")
+	}
+}
+
+// A new tag job captures the titles of the caller's meetings and waits to be
+// saved while retention retires one of them and commits its scrub. The
+// retired meeting is not a target of the job; its title is in the captured
+// scope all the same. The save must not write that title back, and the job
+// that runs must not carry it either.
+func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) {
+	store := newTestAnnotationStore(t)
+	s, _ := tagChangeService(t, untouchedUpstream(t).URL, fakeCassini(t, "exit 9"), store)
+	jobs, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer jobs.Close()
+	s.rt.store = jobs
+	ctx := context.Background()
+
+	other, err := openSidecarAt(store.path, "annotations", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	tx, err := other.db.BeginTx(ctx, nil) // immediate: holds the write lock
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+
+	type outcome struct {
+		job    *tagJob
+		status int
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		scope := tagScope{store: store, caller: "alice", entries: []catalogHydration{
+			{opusName: "kept.opus", title: "Weekly sync"},
+			{opusName: "gone.opus", title: "Quarterly planning"},
+		}}
+		job, status, _ := s.startTagJobFor(ctx, scope, tagJob{Kind: tagJobDelete, TagID: "tag_budget"}, map[string]any{"ops": []any{}})
+		done <- outcome{job, status}
+	}()
+	for deadline := time.Now().Add(3 * time.Second); !s.jobs.running("alice"); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the new job was never reserved")
+		}
+	}
+
+	// Retention's order: the tombstone in the job database, then the scrub
+	// of the annotations database.
+	retireMeeting(t, s.rt, "gone.opus")
+	if err := s.scrubRetiredTagJobs(ctx, tx, "gone.opus", meetingRetireReasonExpired); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	got := <-done
+	if got.job == nil {
+		t.Fatalf("the job starts: %d", got.status)
+	}
+
+	var raw []byte
+	if err := store.db.QueryRow(`SELECT titles FROM annotation_tag_job WHERE caller='alice'`).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	var titles map[string]string
+	if err := json.Unmarshal(raw, &titles); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := titles["gone.opus"]; ok || titles["kept.opus"] != "Weekly sync" {
+		t.Fatalf("the saved titles carry the retired meeting or lost the live one: %v", titles)
+	}
+	last, _ := json.Marshal(s.jobs.snapshot("alice"))
+	if strings.Contains(string(last), "Quarterly planning") {
+		t.Fatalf("the job in memory names the retired meeting: %s", last)
 	}
 }

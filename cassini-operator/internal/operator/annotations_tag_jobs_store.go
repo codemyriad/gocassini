@@ -20,6 +20,32 @@ func persistTagJobIn(ctx context.Context, q interface {
 	_, err := q.ExecContext(ctx, `INSERT INTO annotation_tag_job(caller,job_json,targets,op,titles) VALUES(?,?,?,?,?) ON CONFLICT(caller) DO UPDATE SET job_json=excluded.job_json,targets=excluded.targets,op=excluded.op,titles=excluded.titles`, job.Actor, data, names, []byte(op), labels)
 	return err
 }
+
+// dropRetiredTitles takes out of titles every meeting that retention is
+// retiring or has retired. The titles are captured before the job is saved,
+// and retention may scrub a meeting in between; a save that wrote them as
+// captured would put the scrubbed title back. Called inside the transaction
+// that saves the job, which holds the annotations write lock from its start:
+// a retention scrub that committed earlier marked the meeting retired in the
+// job database before it began, so this read sees it, and a scrub that runs
+// later finds the saved row and scrubs it. Either way no retired title stays
+// saved, and the job runs with the same titles it saved.
+func (s *annotationService) dropRetiredTitles(ctx context.Context, titles map[string]string) error {
+	if s.rt.store == nil || len(titles) == 0 {
+		return nil
+	}
+	retired, err := s.rt.store.retiredMeetingJobs(ctx)
+	if err != nil {
+		return err
+	}
+	for name := range titles {
+		if retired[meetingStem(name)] {
+			delete(titles, name)
+		}
+	}
+	return nil
+}
+
 func (s *annotationService) updateTagJob(job *tagJob) error {
 	data, err := json.Marshal(s.jobs.snapshot(job.Actor))
 	if err != nil {
