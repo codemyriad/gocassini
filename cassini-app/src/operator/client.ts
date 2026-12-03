@@ -610,6 +610,7 @@ export function normalizeWebhookSettings(raw: unknown): WebhookSettings {
     timeout_seconds: asNonNegativeNumber(value.timeout_seconds),
     catalog: asStringArray(value.catalog),
     summary_notice: asString(value.summary_notice),
+    summary_notice_unnamed: value.summary_notice_unnamed === true,
     delivery: normalizedDelivery,
     error: asString(value.error),
   };

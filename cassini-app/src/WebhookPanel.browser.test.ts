@@ -18,7 +18,7 @@ const CATALOG = [
 const SECRET = "s3cret-0123456789abcdef0123456789";
 
 const delivery = () => ({ last_delivered_at: "", delivered: 0, waiting: 0, failed: 0, last_error: "", last_error_at: "", last_failed_at: "" });
-const off = () => ({ url: "", secret_set: false, events: [] as string[], timeout_seconds: 10, catalog: CATALOG, summary_notice: "", delivery: delivery(), error: "" });
+const off = () => ({ url: "", secret_set: false, events: [] as string[], timeout_seconds: 10, catalog: CATALOG, summary_notice: "", summary_notice_unnamed: false, delivery: delivery(), error: "" });
 const working = () => ({
   ...off(),
   url: "https://flows.example.org/hook",
@@ -463,6 +463,13 @@ describe("webhook panel in the browser", () => {
     await page.getByLabelText("Signing secret").fill(SECRET);
     await page.getByRole("button", { name: "Save" }).click();
     await expect.element(page.getByText("Enter the receiver's plain address, starting with https:// or http:// (an international name in its xn-- form).")).toBeVisible();
+  });
+
+  it("warns when summaries go to an address meetings cannot name", async () => {
+    current = { ...working(), url: "https://bücher.example/hook", summary_notice_unnamed: true };
+    mountPanel();
+    await expect.element(page.getByTestId("summary-notice-unnamed")).toHaveTextContent(/meetings can't show where to/);
+    await expect.element(page.getByTestId("summary-notice-saved")).not.toBeInTheDocument();
   });
 
 });

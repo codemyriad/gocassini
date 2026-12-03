@@ -565,6 +565,8 @@ const settings = {
     summary_notice_preview: "Shown on each meeting, and in the room's chat when the whole room gets the recording: “{notice}”",
     // Under the saved receiver's events while summary.completed is ticked. {notice} is the same sentence as in summary_notice_preview.
     saved_notice: "Notice: “{notice}”",
+    // Under the saved receiver's events when summaries are sent to an address saved by an earlier version that meetings cannot name (an international name not in its xn-- form, an unusual IP spelling).
+    summary_notice_unnamed: "Summaries are being sent, but meetings can't show where to, because of how this address is written. Edit the receiver and save its plain address (an international name in its xn-- form).",
     error_summary_notice_invalid: "Write the reason as plain text on one line, without line breaks, invisible characters or Markdown links.",
     // The reason is posted in Talk, where a word starting with @ mentions someone.
     error_summary_notice_mention: "Don't start a word with @: in Talk it would mention someone.",

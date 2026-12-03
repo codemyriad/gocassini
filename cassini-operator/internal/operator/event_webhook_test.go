@@ -652,6 +652,35 @@ func TestEventWebhookSecretRules(t *testing.T) {
 	if rt.eventWebhookSettings.URL != "http://127.0.0.1:1/b" {
 		t.Fatalf("receiver = %q, want the new address with its own secret", rt.eventWebhookSettings.URL)
 	}
+	// Sending the old secret again is not a new one.
+	for _, secret := range []string{strings.Repeat("é", 32), "  " + strings.Repeat("é", 32) + " "} {
+		code, out := putEventWebhookSettings(t, rt, `{"url":"http://127.0.0.1:1/c","secret":"`+secret+`"}`)
+		if code != http.StatusBadRequest || out["error_code"] != "webhook_secret_required_for_new_url" || rt.eventWebhookSettings.URL != "http://127.0.0.1:1/b" {
+			t.Fatalf("new URL with the old secret %q = %d %v, want webhook_secret_required_for_new_url and nothing saved", secret, code, out)
+		}
+	}
+}
+
+// A 0.4.0 file can hold an address meetings cannot name (#532): it keeps
+// delivering, and GET flags it while summary.completed is ticked, so the panel
+// can ask for the address to be saved again.
+func TestStoredUnnamedReceiverIsFlagged(t *testing.T) {
+	rt := eventWebhookRuntimeForTest(t)
+	if err := os.WriteFile(rt.eventWebhookSettingsPath, []byte(`{"url":"https://bücher.example/hook","secret":"`+testSecret+`","events":["summary.completed","recording.failed"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rt.startEventWebhook()
+	_, out := putEventWebhookSettings(t, rt, "")
+	if out["summary_notice_unnamed"] != true || !rt.eventEnabled(eventSummaryCompleted) {
+		t.Fatalf("GET = %v, worker on=%v; want delivery on and the address flagged", out, rt.eventEnabled(eventSummaryCompleted))
+	}
+	if out = mustPutEventWebhookSettings(t, rt, `{"events":["recording.failed"]}`); out["summary_notice_unnamed"] != false {
+		t.Fatalf("summary.completed unticked = %v, want no flag: nothing needs a notice", out)
+	}
+	out = mustPutEventWebhookSettings(t, rt, `{"url":"https://xn--bcher-kva.example/hook","secret":"`+strings.Repeat("n", 32)+`","events":["summary.completed"]}`)
+	if out["summary_notice_unnamed"] != false {
+		t.Fatalf("plain address saved = %v, want no flag", out)
+	}
 }
 
 // Turning delivery off keeps nothing of the receiver: its secret, its events
