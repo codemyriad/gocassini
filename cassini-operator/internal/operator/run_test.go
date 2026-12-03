@@ -604,7 +604,7 @@ func TestLoadConfigKeepsStandaloneModelsOnStateVolume(t *testing.T) {
 func TestStartupMarksIncompleteJobsInterruptedAndPreservesStage(t *testing.T) {
 	// Startup recovery runs before NewRuntime starts the requeue dispatcher.
 	// A live runtime can publish the queued fixture before we inspect it.
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -2056,7 +2056,7 @@ func TestRerunRejectsUnknownAndActiveJobs(t *testing.T) {
 
 func TestRerunBlockedBuildCreatesFreshAttempt(t *testing.T) {
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2826,7 +2826,7 @@ esac
 `), 0o755); err != nil {
 		t.Fatalf("write fake cassini bin: %v", err)
 	}
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -2841,7 +2841,7 @@ esac
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
-	}, logger, ioDiscard{}, ioDiscard{})
+	}, newSupportJournal(filepath.Join(tmp, "jobs")), logger, ioDiscard{}, ioDiscard{})
 	rt.buildJobFn = func(ctx context.Context, task buildTask) (string, error) {
 		meetingPath := attemptMeetingPath(rt.cfg.WorkRoot, task.JobID, task.AttemptNumber)
 		if err := writeReadyMeetingBundleFixture(meetingPath, task.ArtifactRunPath); err != nil {
@@ -2879,7 +2879,7 @@ func newTestRuntimeWithLogger(t *testing.T, logger *log.Logger) (*Runtime, func(
 	t.Setenv(envSTTCUDACapable, "1")
 
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -2893,7 +2893,7 @@ func newTestRuntimeWithLogger(t *testing.T, logger *log.Logger) (*Runtime, func(
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
-	}, logger, ioDiscard{}, ioDiscard{})
+	}, newSupportJournal(filepath.Join(tmp, "jobs")), logger, ioDiscard{}, ioDiscard{})
 	rt.recordJobFn = func(ctx context.Context, job Job, req TriggerRequest) (recordResult, error) {
 		runPath := attemptRunPath(rt.cfg.WorkRoot, job.ID, job.CurrentAttemptNumber)
 		bundle, err := PrepareRunBundle(runPath, false)

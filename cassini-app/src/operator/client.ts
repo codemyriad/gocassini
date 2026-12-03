@@ -1,6 +1,18 @@
 import type { RecordingReadiness, RecordingSetupUpdate } from "./readiness";
 import type { LogStage } from "./attemptModels";
 import type { RetentionSettings } from "./retention";
+
+// GET/PUT operator/settings/imports. A 404 means the server does not serve
+// imports.
+export interface ImportSettings {
+  max_concurrent_imports: number;
+  default: number;
+  max: number;
+  // The largest file one import may be, in MiB (#508); the default and the
+  // highest allowed are both max_file_mib_limit, 4096.
+  max_file_mib: number;
+  max_file_mib_limit: number;
+}
 import { normalizeRecordedAtMigration, type RecordedAtMigration } from "./recordedAtMigration";
 import type {
   InsightTemplateDraft,
@@ -22,6 +34,10 @@ import type {
   SettingsQuality,
   SettingsUpdate,
   StorageServiceAccount,
+  WebhookDelivery,
+  WebhookSettings,
+  WebhookSettingsUpdate,
+  WebhookTestResult,
   StorageSetupStep,
   StorageStatus,
   StorageUsageCategory,
@@ -271,6 +287,35 @@ export class OperatorClient {
     );
   }
 
+  async getWebhookSettings(): Promise<WebhookSettings> {
+    return normalizeWebhookSettings(await this.#request<unknown>("/settings/webhook"));
+  }
+
+  async putWebhookSettings(payload: WebhookSettingsUpdate): Promise<WebhookSettings> {
+    return normalizeWebhookSettings(
+      await this.#request<unknown>("/settings/webhook", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    );
+  }
+
+  // Sends one webhook.test event to the SAVED receiver. A receiver's 4xx/5xx
+  // is a result here, not a failed call; only a refusal by the operator (409
+  // webhook_not_configured) throws.
+  async testWebhook(): Promise<WebhookTestResult> {
+    const raw = (await this.#request<unknown>("/settings/webhook/test", { method: "POST" })) ?? {};
+    const value = raw as Record<string, unknown>;
+    const status = typeof value.status === "number" && Number.isInteger(value.status) && value.status > 0 ? value.status : null;
+    return {
+      status,
+      error: status === null ? asString(value.error) : "",
+      error_code: status === null ? asString(value.error_code) : "",
+      duration_ms: asNonNegativeNumber(value.duration_ms),
+    };
+  }
+
   async listProviderModels(providerId: string): Promise<LLMModel[]> {
     const raw = await this.#request<{ models?: unknown }>(
       `/settings/llm/providers/${encodeURIComponent(providerId)}/models`,
@@ -328,6 +373,19 @@ export class OperatorClient {
     return this.#request<RetentionSettings>("/storage/retention", {
       method: "PUT", headers: { "Content-Type": "application/json", "If-Match": `"${settings.revision}"` },
       body: JSON.stringify(settings),
+    });
+  }
+
+  // How many imports run at once and how large one may be: the
+  // administrator's values, saved on the operator's volume, applied without a
+  // restart and kept across redeploys.
+  getImportSettings(): Promise<ImportSettings> {
+    return this.#request<ImportSettings>("/settings/imports", { cache: "no-store" });
+  }
+  putImportSettings(update: { max_concurrent_imports?: number; max_file_mib?: number }): Promise<ImportSettings> {
+    return this.#request<ImportSettings>("/settings/imports", {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(update),
     });
   }
 
@@ -449,6 +507,8 @@ function normalizeSettings(raw: unknown): Settings {
     // save, of any setting, would send that and widen later recordings.
     share_audience:
       value.share_audience === "attendees" || value.share_audience === "moderators" ? value.share_audience : "room",
+    // Likewise: only an explicit false leaves the starter out.
+    share_with_starter: value.share_with_starter !== false,
     active_model: asString(value.active_model),
     active_revision: asString(value.active_revision),
     quality: normalizeQuality(value.quality),
@@ -526,6 +586,33 @@ function normalizeLLMSettings(raw: unknown): LLMSettings {
       summary: normalizeLLMEffectiveStep(effective.summary),
       insight: normalizeLLMEffectiveStep(effective.insight),
     },
+  };
+}
+
+// normalizeWebhookSettings: a renderable shape whatever the operator sends,
+// and never a secret, even from a buggy server.
+export function normalizeWebhookSettings(raw: unknown): WebhookSettings {
+  const value = (raw ?? {}) as Record<string, unknown>;
+  const delivery = (value.delivery != null && typeof value.delivery === "object" ? value.delivery : {}) as Record<string, unknown>;
+  const normalizedDelivery: WebhookDelivery = {
+    last_delivered_at: asString(delivery.last_delivered_at),
+    last_failed_at: asString(delivery.last_failed_at),
+    delivered: asNonNegativeNumber(delivery.delivered),
+    waiting: asNonNegativeNumber(delivery.waiting),
+    failed: asNonNegativeNumber(delivery.failed),
+    last_error: asString(delivery.last_error),
+    last_error_at: asString(delivery.last_error_at),
+  };
+  return {
+    url: asString(value.url),
+    secret_set: value.secret_set === true,
+    events: asStringArray(value.events),
+    timeout_seconds: asNonNegativeNumber(value.timeout_seconds),
+    catalog: asStringArray(value.catalog),
+    summary_notice: asString(value.summary_notice),
+    summary_notice_unnamed: value.summary_notice_unnamed === true,
+    delivery: normalizedDelivery,
+    error: asString(value.error),
   };
 }
 

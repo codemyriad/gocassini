@@ -63,6 +63,14 @@ cleanup() {
   docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+# A cancelled job sends SIGINT, then SIGTERM; without handlers bash skips the
+# EXIT trap and the container outlives the job (D-1227).
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# shellcheck source=./lib/stale-sweep.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/stale-sweep.sh"
+harness_sweep_stale cassini-short-clip
 
 log() { printf '[short-clip] %s\n' "$*"; }
 
@@ -84,8 +92,10 @@ if [[ "$DEVICE" == "cuda" || "${DOCKER_RUN_GPU:-0}" == "1" ]]; then
 fi
 
 log "starting container $CONTAINER_NAME from $IMAGE_REF (device=$DEVICE)"
+# CASSINI_MODEL_MIRROR passes through when set (see ci-model-mirror.sh).
 docker run -d --rm \
   --name "$CONTAINER_NAME" \
+  -e CASSINI_MODEL_MIRROR \
   "${GPU_FLAGS[@]}" \
   --entrypoint /bin/sh \
   "$IMAGE_REF" -c 'tail -f /dev/null' >/dev/null

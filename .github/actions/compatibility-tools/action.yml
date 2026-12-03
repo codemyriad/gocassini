@@ -3,17 +3,22 @@ description: Shared host tools and known audible fixture for baseline and canary
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@v5
+    - uses: actions/setup-go@v7
       with:
         go-version-file: cassini-go-recorder/go.mod
         cache-dependency-path: |
           cassini-go-recorder/go.sum
           harness/go-talk-rotator/go.sum
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version: 22
         cache: npm
         cache-dependency-path: package-lock.json
+    # Covers Playwright's own apt-get for --with-deps too (D-1228).
+    - name: Cache apt downloads
+      uses: ./.github/actions/apt-cache
+      with:
+        key: jq libxml2-utils ffmpeg playwright-${{ hashFiles('package-lock.json') }}
     - name: Install host validation tools
       shell: bash
       run: |

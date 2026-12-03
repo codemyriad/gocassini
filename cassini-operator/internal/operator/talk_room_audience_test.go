@@ -20,7 +20,7 @@ func jobAudienceColumns(t *testing.T, db *sql.DB, id string) (audience, audience
 func openAudienceStore(t *testing.T) *Store {
 	t.Helper()
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}

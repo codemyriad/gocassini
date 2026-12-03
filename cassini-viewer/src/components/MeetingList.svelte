@@ -41,6 +41,16 @@
     return day ? text.imported_on({ date: day }) : text.imported_here();
   }
 
+  // The same for a meeting built here from an uploaded recording (#505).
+  function uploadedTitle(uploaded: { by?: string; atUtc?: string }): string {
+    const by = uploaded.by?.trim() ?? "";
+    const at = uploaded.atUtc ? new Date(uploaded.atUtc) : null;
+    const day = at && !Number.isNaN(at.getTime()) ? dateFormat({ dateStyle: "medium" }).format(at) : "";
+    if (by && day) return text.uploaded_by_on({ name: by, date: day });
+    if (by) return text.uploaded_by({ name: by });
+    return day ? text.uploaded_on({ date: day }) : text.uploaded_here();
+  }
+
   // Already narrowed to the selected room by the shell. The room filter is NOT
   // applied here, because the rail and the result-line chip both need to agree
   // with it and neither is inside this component.
@@ -113,6 +123,8 @@
   // shell against the WHOLE catalog — not against this room's meetings, which
   // would undercount an insight that spans rooms, which most of them do.
   export let insightSourceCounts: ReadonlyMap<string, number> = new Map();
+  // How many of each insight's sources are gone, for the card's pill (#499).
+  export let insightMissingSourceCounts: ReadonlyMap<string, number> = new Map();
   // Retry from the card (D-749): offered where the shell's provider can, and
   // the shell says which run is mid-retry and what the last retry answered.
   export let insightsRetryable = false;
@@ -637,6 +649,7 @@
             <InsightCard
               insight={item.insight}
               sourceCount={insightSourceCounts.get(item.insight.id) ?? 0}
+              missingSourceCount={insightMissingSourceCounts.get(item.insight.id) ?? 0}
               selected={item.insight.id === selectedInsightId}
               canRetry={insightsRetryable}
               retrying={retryingInsightId === item.insight.id}
@@ -685,7 +698,12 @@
                   <span class="row-meta">
                     <span>{formatMeetingStartWithDay(meeting)}</span>
                     <span class="badge badge-ghost badge-xs">{meeting.meetingPath ? text.transcription_only() : text.audio_included()}</span>
-                    {#if meeting.imported}
+                    {#if meeting.uploaded}
+                      <span
+                        class="badge badge-ghost badge-xs"
+                        title={uploadedTitle(meeting.uploaded)}
+                      >{text.uploaded_badge()}</span>
+                    {:else if meeting.imported}
                       <span
                         class="badge badge-ghost badge-xs"
                         title={importedTitle(meeting.imported)}

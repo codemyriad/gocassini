@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -32,6 +33,45 @@ const (
 	importStateCanceled     = "canceled"
 )
 
+// setImportQueuePositions fills QueuePosition on one caller's queued web
+// imports. running is the set of jobs a worker is on right now — not the rows
+// in a processing state, which a failed write can leave behind with no worker.
+// The caller's worker runs one job at a time, so whatever it is on comes
+// first (position 0 if that job is itself still queued, waiting for a slot),
+// then the rest of their queue, oldest first.
+func setImportQueuePositions(jobs []ImportJob, running map[string]bool) {
+	order := make([]int, len(jobs))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		ja, jb := jobs[order[a]], jobs[order[b]]
+		if ja.CreatedAt != jb.CreatedAt {
+			return ja.CreatedAt < jb.CreatedAt
+		}
+		return ja.ID < jb.ID
+	})
+	ahead := 0
+	for _, i := range order {
+		if !running[jobs[i].ID] {
+			continue
+		}
+		if jobs[i].State == importStateQueued {
+			position := 0
+			jobs[i].QueuePosition = &position
+		}
+		ahead++
+	}
+	for _, i := range order {
+		if jobs[i].State != importStateQueued || jobs[i].isCLI() || running[jobs[i].ID] {
+			continue
+		}
+		position := ahead
+		jobs[i].QueuePosition = &position
+		ahead++
+	}
+}
+
 func importStateTerminal(state string) bool {
 	return state == importStateUploadFailed || state == importStateDone || state == importStateFailed || state == importStateCanceled
 }
@@ -41,6 +81,20 @@ func importStateTerminal(state string) bool {
 type importAudience struct {
 	Share    bool              `json:"share"`
 	Audience []importPrincipal `json:"audience,omitempty"`
+	// Waiting is who Nextcloud's limit on new shares held back when the
+	// meeting was shared — the importer too, possibly. Cassini's completion
+	// pass shares with them, and only them, once the limit allows (#484).
+	Waiting []importPrincipal `json:"waiting,omitempty"`
+	// NotShared is who Nextcloud refused, with its reason; nobody retries
+	// them.
+	NotShared []importRefusal `json:"notShared,omitempty"`
+}
+
+// importRefusal is one recipient Nextcloud refused a share for.
+type importRefusal struct {
+	Type   string `json:"type"`
+	ID     string `json:"id"`
+	Reason string `json:"reason,omitempty"`
 }
 
 // importPrincipal is one recipient. Label is the display name the importer saw
@@ -57,20 +111,30 @@ type importPrincipal struct {
 const importCLIRecovery = "This import uses a local CLI file. Run import-meeting again with the source file, or upload it as a new import."
 
 type ImportJob struct {
-	Origin        string         `json:"origin"`
-	ExpectedBytes int64          `json:"expectedBytes,omitempty"`
-	StagingState  string         `json:"stagingState,omitempty"`
-	ClearedAt     string         `json:"clearedAt,omitempty"`
-	ID            string         `json:"id"`
-	BatchID       string         `json:"batchId"`
-	CreatedBy     string         `json:"createdBy"`
-	SourceName    string         `json:"sourceName"`
-	StagedPath    string         `json:"stagedPath"`
-	Format        string         `json:"format,omitempty"`
-	State         string         `json:"state"`
-	Phase         string         `json:"phase,omitempty"`
-	Error         string         `json:"error,omitempty"`
-	Sharing       importAudience `json:"sharing"`
+	Origin        string `json:"origin"`
+	ExpectedBytes int64  `json:"expectedBytes,omitempty"`
+	StagingState  string `json:"stagingState,omitempty"`
+	ClearedAt     string `json:"clearedAt,omitempty"`
+	ID            string `json:"id"`
+	BatchID       string `json:"batchId"`
+	CreatedBy     string `json:"createdBy"`
+	SourceName    string `json:"sourceName"`
+	StagedPath    string `json:"stagedPath"`
+	Format        string `json:"format,omitempty"`
+	State         string `json:"state"`
+	Phase         string `json:"phase,omitempty"`
+	Error         string `json:"error,omitempty"`
+	// ErrorCode says what kind of failure Error describes, so the sheet can
+	// say it in the reader's language. Not stored: read from Error, which the
+	// operator writes from fixed wording (importFailureCode).
+	ErrorCode string         `json:"errorCode,omitempty"`
+	Sharing   importAudience `json:"sharing"`
+	// Kind is importKindMeeting (a portable Cassini file) or importKindAudio
+	// (a recording Cassini builds into a meeting, #505). For audio, the title
+	// and start the person entered; the start is RFC 3339 UTC, or empty.
+	Kind               string `json:"kind"`
+	AudioTitle         string `json:"audioTitle,omitempty"`
+	AudioRecordedAtUTC string `json:"audioRecordedAtUtc,omitempty"`
 	// Provenance read from the file at validation.
 	ContentID              string `json:"contentId,omitempty"`
 	SourceRoomID           string `json:"sourceRoomId,omitempty"`
@@ -81,6 +145,10 @@ type ImportJob struct {
 	ImportedAt             string `json:"importedAt,omitempty"`
 	CreatedAt              string `json:"createdAt"`
 	UpdatedAt              string `json:"updatedAt"`
+	// QueuePosition is set on queued web imports in the caller's listing: how
+	// many of the caller's own imports will run before this one. Imports from
+	// other people never count; each person's queue runs on its own.
+	QueuePosition *int `json:"queuePosition,omitempty"`
 }
 
 // The persisted local: marker already distinguishes CLI sources, including
@@ -88,19 +156,29 @@ type ImportJob struct {
 // database field that could disagree with the source path.
 func (j ImportJob) isCLI() bool { return strings.HasPrefix(j.StagedPath, "local:") }
 
-const importJobColumns = `id,batch_id,created_by,source_name,staged_path,format,state,phase,error,audience_json,content_id,source_room_id,meeting_created_at_utc,meeting_recorded_at_local,delivered_name,file_id,imported_at,created_at,updated_at,expected_bytes,staging_state,cleared_at`
+// The kinds of import (ImportJob.Kind).
+const (
+	importKindMeeting = "meeting"
+	importKindAudio   = "audio"
+)
+
+const importJobColumns = `id,batch_id,created_by,source_name,staged_path,format,state,phase,error,audience_json,content_id,source_room_id,meeting_created_at_utc,meeting_recorded_at_local,delivered_name,file_id,imported_at,created_at,updated_at,expected_bytes,staging_state,cleared_at,kind,audio_title,audio_recorded_at_utc`
 
 func scanImportJob(scan func(dest ...any) error) (ImportJob, error) {
 	var j ImportJob
 	var audience string
 	err := scan(&j.ID, &j.BatchID, &j.CreatedBy, &j.SourceName, &j.StagedPath, &j.Format, &j.State, &j.Phase, &j.Error, &audience,
 		&j.ContentID, &j.SourceRoomID, &j.MeetingCreatedAtUTC, &j.MeetingRecordedAtLocal,
-		&j.DeliveredName, &j.FileID, &j.ImportedAt, &j.CreatedAt, &j.UpdatedAt, &j.ExpectedBytes, &j.StagingState, &j.ClearedAt)
+		&j.DeliveredName, &j.FileID, &j.ImportedAt, &j.CreatedAt, &j.UpdatedAt, &j.ExpectedBytes, &j.StagingState, &j.ClearedAt,
+		&j.Kind, &j.AudioTitle, &j.AudioRecordedAtUTC)
 	if err != nil {
 		return ImportJob{}, err
 	}
 	if err := json.Unmarshal([]byte(audience), &j.Sharing); err != nil {
 		return ImportJob{}, fmt.Errorf("import job %s: decode sharing: %w", j.ID, err)
+	}
+	if j.State == importStateFailed {
+		j.ErrorCode = importFailureCode(j.Error)
 	}
 	j.Origin = "upload"
 	if j.isCLI() {
@@ -134,10 +212,17 @@ func (s *Store) CreateImportJobs(ctx context.Context, jobs []ImportJob) error {
 		if err != nil {
 			return err
 		}
+		kind := j.Kind
+		if kind == "" {
+			kind = importKindMeeting
+		}
+		if kind != importKindMeeting && kind != importKindAudio {
+			return fmt.Errorf("invalid import kind %q", kind)
+		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO import_jobs(id,batch_id,created_by,source_name,staged_path,state,audience_json,created_at,updated_at,expected_bytes,staging_state)
-			 VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-			j.ID, j.BatchID, j.CreatedBy, j.SourceName, j.StagedPath, state, string(audience), now, now, j.ExpectedBytes, j.StagingState); err != nil {
+			`INSERT INTO import_jobs(id,batch_id,created_by,source_name,staged_path,state,audience_json,created_at,updated_at,expected_bytes,staging_state,kind,audio_title,audio_recorded_at_utc)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			j.ID, j.BatchID, j.CreatedBy, j.SourceName, j.StagedPath, state, string(audience), now, now, j.ExpectedBytes, j.StagingState, kind, j.AudioTitle, j.AudioRecordedAtUTC); err != nil {
 			return err
 		}
 	}
@@ -209,11 +294,31 @@ func (s *Store) ImportJob(ctx context.Context, id string) (ImportJob, bool, erro
 	return j, true, nil
 }
 
-// nextQueuedImport claims nothing; it reports the oldest queued row for the
-// single worker to run. Claiming happens by moving the state off `queued`.
-func (s *Store) nextQueuedImport(ctx context.Context) (ImportJob, bool, error) {
+// queuedImportCreators lists the callers with web imports waiting to run.
+func (s *Store) queuedImportCreators(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT DISTINCT created_by FROM import_jobs WHERE state=? AND staged_path NOT GLOB 'local:*'`, importStateQueued)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var users []string
+	for rows.Next() {
+		var user string
+		if err := rows.Scan(&user); err != nil {
+			return nil, err
+		}
+		users = append(users, user)
+	}
+	return users, rows.Err()
+}
+
+// nextQueuedImportFor claims nothing; it reports one caller's oldest queued
+// row for that caller's worker to run. Claiming happens by moving the state
+// off `queued`, and only that caller's worker reads their queue.
+func (s *Store) nextQueuedImportFor(ctx context.Context, user string) (ImportJob, bool, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT `+importJobColumns+` FROM import_jobs WHERE state=? AND staged_path NOT GLOB 'local:*' ORDER BY created_at, id LIMIT 1`, importStateQueued)
+		`SELECT `+importJobColumns+` FROM import_jobs WHERE created_by=? AND state=? AND staged_path NOT GLOB 'local:*' ORDER BY created_at, id LIMIT 1`, user, importStateQueued)
 	j, err := scanImportJob(row.Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ImportJob{}, false, nil
@@ -243,11 +348,86 @@ func (s *Store) SetImportJobProvenance(ctx context.Context, id, format, contentI
 }
 
 // SetImportJobOutcome records a successful delivery and moves the job done.
+// Unlike a state update it overrides a cancel: the meeting is in Nextcloud,
+// and the done row is what tells retention that this installation put it
+// there (doneImportDeliveries).
 func (s *Store) SetImportJobOutcome(ctx context.Context, id, deliveredName string, fileID int64, importedAt string) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE import_jobs SET state=?,phase='',error='',delivered_name=?,file_id=?,imported_at=?,updated_at=? WHERE id=? AND state!=?`,
-		importStateDone, deliveredName, fileID, importedAt, nowUTCString(), id, importStateCanceled)
+		`UPDATE import_jobs SET state=?,phase='',error='',delivered_name=?,file_id=?,imported_at=?,updated_at=? WHERE id=?`,
+		importStateDone, deliveredName, fileID, importedAt, nowUTCString(), id)
 	return err
+}
+
+// RecordImportShares records who a done import's meeting is still waiting
+// to be shared with, and who Nextcloud refused (#484). Refusals add up over
+// the completion passes; Waiting is replaced, so a pass that reaches everyone
+// clears it.
+func (s *Store) RecordImportShares(ctx context.Context, id string, waiting []skippedShare, refused []skippedShare) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var raw string
+	if err := tx.QueryRowContext(ctx, `SELECT audience_json FROM import_jobs WHERE id=?`, id).Scan(&raw); err != nil {
+		return err
+	}
+	var audience importAudience
+	if err := json.Unmarshal([]byte(raw), &audience); err != nil {
+		return fmt.Errorf("import job %s: decode sharing: %w", id, err)
+	}
+	audience.Waiting = nil
+	for _, entry := range waiting {
+		audience.Waiting = append(audience.Waiting, importPrincipal{Type: entry.Type, ID: entry.ID, Label: audience.labelFor(entry.Type, entry.ID)})
+	}
+	for _, entry := range refused {
+		known := false
+		for _, have := range audience.NotShared {
+			known = known || (have.Type == entry.Type && have.ID == entry.ID)
+		}
+		if !known {
+			audience.NotShared = append(audience.NotShared, importRefusal{Type: entry.Type, ID: entry.ID, Reason: entry.Reason})
+		}
+	}
+	encoded, err := json.Marshal(audience)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE import_jobs SET audience_json=?,updated_at=? WHERE id=?`, string(encoded), nowUTCString(), id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// labelFor is the display name the importer saw for a recipient, if any.
+func (a importAudience) labelFor(kind, id string) string {
+	for _, principal := range a.Audience {
+		if principal.Type == kind && principal.ID == id {
+			return principal.Label
+		}
+	}
+	return ""
+}
+
+// ImportsWaitingToShare lists done imports whose meeting still waits for
+// shares Nextcloud's limit held back, oldest first.
+func (s *Store) ImportsWaitingToShare(ctx context.Context) ([]ImportJob, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+importJobColumns+` FROM import_jobs WHERE state=? AND audience_json LIKE '%"waiting":[%' ORDER BY created_at, id`, importStateDone)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var jobs []ImportJob
+	for rows.Next() {
+		job, err := scanImportJob(rows.Scan)
+		if err != nil {
+			return nil, err
+		}
+		if len(job.Sharing.Waiting) > 0 {
+			jobs = append(jobs, job)
+		}
+	}
+	return jobs, rows.Err()
 }
 
 // RequeueUnfinishedImports returns interrupted work to the queue at startup.
@@ -281,12 +461,14 @@ func (s *Store) RequeueUnfinishedImports(ctx context.Context) (int64, error) {
 	return count, nil
 }
 
-// CancelImportJob marks a non-terminal job canceled. The worker's context is
-// the service's business; this only settles the durable state.
+// CancelImportJob marks a non-terminal job canceled, unless it is indexing:
+// by then its meeting is added and shared, and the run ends done. The
+// worker's context is the service's business; this only settles the durable
+// state.
 func (s *Store) CancelImportJob(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE import_jobs SET state=?,phase='',updated_at=? WHERE id=? AND state NOT IN (?,?,?)`,
-		importStateCanceled, nowUTCString(), id, importStateDone, importStateFailed, importStateCanceled)
+		`UPDATE import_jobs SET state=?,phase='',updated_at=? WHERE id=? AND state NOT IN (?,?,?,?)`,
+		importStateCanceled, nowUTCString(), id, importStateDone, importStateFailed, importStateCanceled, importStateIndexing)
 	return err
 }
 

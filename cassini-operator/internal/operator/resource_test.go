@@ -193,7 +193,7 @@ func TestExecuteBuildCLIPreservesAudioWithoutCUDARuntime(t *testing.T) {
 		t.Fatalf("write marker binary: %v", err)
 	}
 
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -271,7 +271,7 @@ func TestWaitForMemory(t *testing.T) {
 
 func TestRunBuildJobDefersTransientResourceError(t *testing.T) {
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -388,7 +388,7 @@ func TestRunBuildJobBlocksPermanentAndRetryCeiling(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tmp := t.TempDir()
-			store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+			store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -484,7 +484,7 @@ func TestExponentialBuildRetryDelayCapsAtFifteenMinutes(t *testing.T) {
 
 func TestRunBuildJobSerializesConcurrentWorkers(t *testing.T) {
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -639,7 +639,7 @@ WHERE job_id = 'restart-deferred' AND attempt_number = 1;`); err != nil {
 }
 
 func TestBuildRetryEligibilityUsesFixedWidthTextTime(t *testing.T) {
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -800,7 +800,7 @@ func TestExecuteBuildCLIRunsOnCPUWithoutCUDARuntime(t *testing.T) {
 		t.Fatalf("write marker binary: %v", err)
 	}
 
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -900,7 +900,7 @@ func newAdmissionTestRuntime(t *testing.T, cassiniBin, jobID string) (*Runtime, 
 	probeAvailableMem = func() int { return 64000 }
 	probeOnlineCPUs = func() int { return 4 }
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}

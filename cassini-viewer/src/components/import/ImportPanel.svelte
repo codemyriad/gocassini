@@ -15,11 +15,21 @@
   import { LL } from "../../i18n";
   import type { DataProvider } from "../../viewer/dataProvider";
   import {
+    ImportFileError,
+    formatImportFileLimit,
+    maxImportFileBytes,
     describeImportSharing,
     formatImportDate,
     formatImportDuration,
     importJobTerminal,
+    importRunningStage,
     parseImportPreview,
+    audioTitleProblem,
+    cleanAudioTitle,
+    audioRecordedAtUTC,
+    importAcceptTypes,
+    localDateTimeValue,
+    type ImportFileProblem,
     type ImportJobRecord,
     type ImportPreview,
     type ImportSharee,
@@ -48,9 +58,18 @@
     file: File;
     status: PendingStatus;
     reason?: string;
+    // Set on an invalid file: why it was skipped, and the parser's own words.
+    problem?: ImportFileProblem;
+    detail?: string;
+    // For "too_large": the limit it was over, which the sentence names.
+    limitBytes?: number;
     preview?: ImportPreview;
     audience: ImportSharee[];
     sentBytes: number;
+    // An audio upload's meeting, as the person edits it before uploading
+    // (#505): its title, and when it started as a datetime-local value.
+    audioTitle?: string;
+    audioStart?: string;
   }
 
   let pending: PendingItem[] = [];
@@ -93,6 +112,8 @@
   // --- the jobs poll -------------------------------------------------------
 
   let pollTimer: ReturnType<typeof setInterval> | null = null;
+  // The largest file this server imports (#508), from the last list.
+  let maxFileBytes = maxImportFileBytes;
   let previousStates = new Map<string, string>();
   // How many imports finished since the last "N imported" went quiet.
   let justImported = 0;
@@ -103,6 +124,11 @@
     if (!dataProvider.listImports) return;
     try {
       const listed = await dataProvider.listImports();
+      const limit = dataProvider.importMaxFileBytes?.() ?? maxImportFileBytes;
+      if (limit !== maxFileBytes) {
+        maxFileBytes = limit;
+        recheckSizes();
+      }
       let landed = 0;
       for (const job of listed) {
         const before = previousStates.get(job.id);
@@ -135,7 +161,11 @@
     // fresh jobs directly so retrying an idle job immediately restarts polling.
     const wanted = jobs.some((job) => !importJobTerminal(job.state)) || submitting;
     if (wanted && pollTimer === null) {
-      pollTimer = setInterval(() => void refreshJobs(), 2500);
+      // A hidden tab skips the poll: the server counts a recent poll as the
+      // person watching, and does not send them a notification (#523).
+      pollTimer = setInterval(() => {
+        if (typeof document === "undefined" || !document.hidden) void refreshJobs();
+      }, 2500);
     } else if (!wanted && pollTimer !== null) {
       clearInterval(pollTimer);
       pollTimer = null;
@@ -147,8 +177,17 @@
     void refreshJobs();
   }
 
-  onMount(() => void refreshJobs());
+  // Coming back to the tab catches up at once.
+  function onVisibility() {
+    if (!document.hidden && pollTimer !== null) void refreshJobs();
+  }
+
+  onMount(() => {
+    void refreshJobs();
+    document.addEventListener("visibilitychange", onVisibility);
+  });
   onDestroy(() => {
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
     if (pollTimer !== null) clearInterval(pollTimer);
     if (justImportedTimer !== null) clearTimeout(justImportedTimer);
   });
@@ -206,16 +245,39 @@
       pending = [...pending, item];
       void parseOne(item);
     }
+    // The size limit may have changed since the last list: ask again, and a
+    // change rechecks these files.
+    void refreshJobs();
+  }
+
+  // An administrator changed the size limit (#508): files waiting here are
+  // checked against the new one, either way.
+  function recheckSizes() {
+    for (const item of pending) {
+      if (item.status === "ready" && item.file.size > maxFileBytes) {
+        patch(item.key, { status: "invalid", problem: "too_large", detail: "", limitBytes: maxFileBytes, preview: undefined });
+      } else if (item.status === "invalid" && item.problem === "too_large" && item.file.size <= maxFileBytes) {
+        patch(item.key, { status: "parsing", problem: undefined, limitBytes: undefined });
+        void parseOne(item);
+      }
+    }
   }
 
   async function parseOne(item: PendingItem) {
     try {
-      const preview = await parseImportPreview(item.file);
-      patch(item.key, { status: "ready", preview });
+      const preview = await parseImportPreview(item.file, maxFileBytes);
+      // An audio file starts with its name for a title and its last change
+      // for a date, both editable before it is uploaded.
+      const audio = preview.format === "audio"
+        ? { audioTitle: preview.title, audioStart: localDateTimeValue(new Date(item.file.lastModified || Date.now())) }
+        : {};
+      patch(item.key, { status: "ready", preview, ...audio });
     } catch (error) {
       patch(item.key, {
         status: "invalid",
-        reason: error instanceof Error ? error.message : String(error),
+        limitBytes: maxFileBytes,
+        problem: error instanceof ImportFileError ? error.problem : "unreadable",
+        detail: error instanceof ImportFileError ? error.detail : error instanceof Error ? error.message : String(error),
       });
     }
   }
@@ -261,6 +323,14 @@
   }
 
   $: text = $LL.viewer.browse.import;
+  $: fileProblemText = {
+    empty: text.file_empty,
+    too_large: (limitBytes = maxFileBytes) => text.file_too_large({ limit: formatImportFileLimit(limitBytes) }),
+    unreadable: text.file_unreadable,
+    not_cassini: text.not_a_meeting,
+    newer: text.file_newer,
+    damaged: text.file_damaged,
+  } satisfies Record<ImportFileProblem, (limitBytes?: number) => string>;
 
   $: shareeGroups = [
     { type: "user", heading: text.group_people() },
@@ -271,10 +341,21 @@
   // --- submit ---------------------------------------------------------------
 
   $: readyCount = pending.filter((item) => item.status === "ready").length;
+  // What is wrong with an audio row's title or date, if anything; such a row
+  // holds the import back until it is fixed.
+  function audioProblem(item: PendingItem): string {
+    if (item.preview?.format !== "audio") return "";
+    const title = audioTitleProblem(item.audioTitle ?? "");
+    if (title === "empty") return text.audio_title_empty();
+    if (title === "too_long") return text.audio_title_too_long();
+    if (audioRecordedAtUTC(item.audioStart ?? "") === null) return text.audio_start_invalid();
+    return "";
+  }
+  $: blocked = pending.some((item) => item.status === "ready" && audioProblem(item) !== "");
   $: skippedCount = pending.filter((item) => item.status === "invalid").length;
 
   async function submit() {
-    if (submitting || readyCount === 0) return;
+    if (submitting || readyCount === 0 || blocked) return;
     if (!dataProvider.stageImportUpload || !dataProvider.startImports) return;
     submitting = true;
     expandedKey = "";
@@ -290,9 +371,14 @@
             share: item.audience.length > 0,
             audience: item.audience.map(({ type, id, label }) => ({ type, id, label })),
           };
+          // An audio file is built into a meeting with the title and start
+          // entered above; the server checks them again.
+          const audio = item.preview?.format === "audio"
+            ? { title: cleanAudioTitle(item.audioTitle ?? ""), recordedAt: audioRecordedAtUTC(item.audioStart ?? "") || undefined }
+            : undefined;
           const stagedPath = await dataProvider.stageImportUpload(item.file, (sent) => {
             patch(item.key, { sentBytes: sent });
-          }, sharing);
+          }, sharing, audio);
           // This upload is already durable. Queue it independently so a large
           // selection cannot upload fully and then hit the 50-file batch cap.
           removePending(item.key);
@@ -365,8 +451,10 @@
   }
 
   const isCLI = (job: ImportJobRecord) => job.origin === "cli" || job.stagedPath.startsWith("local:");
+  // A file the server found invalid would fail the same way again.
   const canRetry = (job: ImportJobRecord) =>
-    !isCLI(job) && (job.state === "failed" || job.state === "canceled" || job.state === "staged") && job.stagingState !== "removed";
+    !isCLI(job) && (job.state === "failed" || job.state === "canceled" || job.state === "staged") && job.stagingState !== "removed" &&
+    !(job.state === "failed" && job.errorCode === "invalid_file");
   const canRemove = (job: ImportJobRecord) =>
     !!dataProvider.removeImport &&
     (job.state === "upload_failed" || job.state === "failed" || job.state === "canceled" || job.state === "staged") &&
@@ -390,10 +478,31 @@
     persistSet(CLEARED_KEY, cleared);
   }
 
-  // What a running row says. The operator's stages after the upload are one
-  // step to the person importing: their meeting is being added.
-  function runningLabel(state: ImportJobRecord["state"]): string {
-    return state === "uploading" ? text.running_uploading() : text.running_adding();
+  // What a running row says: where it waits, then fetching and checking, and
+  // the operator's later stages as one step, the meeting being added.
+  function runningLabel(job: ImportJobRecord): string {
+    switch (importRunningStage(job)) {
+      case "uploading":
+        return text.running_uploading();
+      case "waiting":
+        return text.running_waiting();
+      case "queued":
+        return text.running_queued({ count: job.queuePosition ?? 0 });
+      case "fetching":
+        return text.running_fetching();
+      case "checking":
+        return text.running_checking();
+      case "preparing":
+        return text.running_preparing_audio();
+      case "waiting_for_recording":
+        return text.running_waiting_for_recording();
+      case "waiting_for_transcription":
+        return text.running_waiting_for_transcription();
+      case "transcribing":
+        return text.running_transcribing();
+      default:
+        return text.running_adding();
+    }
   }
 
   // One plain line per settled row. The operator's own error text is for
@@ -403,13 +512,23 @@
       case "upload_failed":
         return text.settled_upload_failed();
       case "failed":
+        switch (job.errorCode) {
+          case "disk_short":
+            return text.failed_disk_short();
+          case "stalled":
+            return text.failed_stalled();
+          case "timed_out":
+            return text.failed_timed_out();
+          case "invalid_file":
+            return job.kind === "audio" ? text.failed_invalid_audio() : text.failed_invalid_file();
+        }
         return isCLI(job) ? text.settled_server_failed() : text.settled_failed();
       case "staged":
         return text.settled_staged();
       case "canceled":
         return text.settled_canceled();
       default:
-        return text.settled_imported();
+        return job.kind === "audio" ? text.settled_created() : text.settled_imported();
     }
   }
 
@@ -419,6 +538,7 @@
   }
 
   function previewLine(preview: ImportPreview): string {
+    if (preview.format === "audio") return text.preview_audio();
     const parts = [
       preview.hasAudio ? "" : text.preview_transcript_only(),
       formatImportDate(preview.dateLabel),
@@ -469,7 +589,7 @@
       id="import-file-input"
       type="file"
       multiple
-      accept=".opus,.ogg,.oga,.ogx,.json,audio/ogg,application/ogg,application/json"
+      accept={importAcceptTypes}
       class="hidden"
       on:change={(event) => {
         acceptFiles(event.currentTarget.files);
@@ -511,7 +631,7 @@
                 {#if item.status === "invalid"}
                   <!-- The parser's sentence is precise but technical; it stays
                        on hover for whoever needs it. -->
-                  <span class="import-meta import-meta-error" title={item.reason}>{text.not_a_meeting()}</span>
+                  <span class="import-meta import-meta-error" title={item.detail || undefined}>{fileProblemText[item.problem ?? "damaged"](item.limitBytes)}</span>
                 {:else if bad}
                   <span class="import-meta import-meta-error">{item.reason}</span>
                 {:else if item.status === "parsing"}
@@ -521,6 +641,32 @@
                   <progress class="progress progress-primary import-bar" value={stagingPercent(item)} max="100"></progress>
                 {:else if item.preview}
                   <span class="import-meta">{previewLine(item.preview)}</span>
+                {/if}
+                {#if item.status === "ready" && item.preview?.format === "audio"}
+                  {@const problem = audioProblem(item)}
+                  <div class="import-audio">
+                    <label class="import-audio-field">
+                      <span>{text.audio_title_label()}</span>
+                      <input
+                        class="input input-bordered input-sm"
+                        type="text"
+                        value={item.audioTitle ?? ""}
+                        aria-invalid={problem !== "" && audioTitleProblem(item.audioTitle ?? "") !== ""}
+                        on:input={(event) => patch(item.key, { audioTitle: event.currentTarget.value })}
+                      />
+                    </label>
+                    <label class="import-audio-field">
+                      <span>{text.audio_start_label()}</span>
+                      <input
+                        class="input input-bordered input-sm"
+                        type="datetime-local"
+                        value={item.audioStart ?? ""}
+                        max={localDateTimeValue(new Date())}
+                        on:input={(event) => patch(item.key, { audioStart: event.currentTarget.value })}
+                      />
+                    </label>
+                    {#if problem}<span class="import-meta import-meta-error" role="alert">{problem}</span>{/if}
+                  </div>
                 {/if}
               </div>
               {#if item.status === "ready"}
@@ -603,10 +749,13 @@
                   <Check size={15} class="text-success flex-none" aria-hidden="true" />
                 {/if}
                 <div class="import-text">
-                  <span class="import-title">{job.sourceName}</span>
+                  <span class="import-title">{job.audioTitle || job.sourceName}</span>
                   {#if running}
-                    <span class="import-meta">{runningLabel(job.state)}</span>
-                    <progress class="progress progress-primary import-bar"></progress>
+                    <span class="import-meta">{runningLabel(job)}</span>
+                    <!-- Only work in progress gets a bar: a queued row is waiting. -->
+                    {#if job.state !== "queued"}
+                      <progress class="progress progress-primary import-bar"></progress>
+                    {/if}
                   {:else if isFailure(job)}
                     <span class="import-meta">
                       <span class="text-error">{settledLine(job)}</span>
@@ -626,7 +775,8 @@
                   {/if}
                 </div>
                 <span class="import-actions">
-                  {#if running && !fromCLI && job.state !== "uploading"}
+                  <!-- Indexing comes after the meeting is added and shared: too late to cancel. -->
+                  {#if running && !fromCLI && job.state !== "uploading" && job.state !== "indexing"}
                     <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={text.cancel_named({ name: job.sourceName })} on:click={() => void cancelJob(job)}>
                       <X size={14} aria-hidden="true" />
                     </button>
@@ -658,7 +808,7 @@
   {#if readyCount > 0}
     <footer class="import-foot">
       <span>{skippedCount > 0 ? text.ready_skipped({ count: readyCount, skipped: skippedCount }) : text.ready({ count: readyCount })}</span>
-      <button type="button" class="btn btn-primary" disabled={submitting} on:click={() => void submit()}>
+      <button type="button" class="btn btn-primary" disabled={submitting || blocked} on:click={() => void submit()}>
         {submitting ? text.importing() : text.import_meetings({ count: readyCount })}
       </button>
     </footer>
@@ -756,6 +906,23 @@
     align-items: center;
     gap: 10px;
     padding: 9px 8px 9px 12px;
+  }
+  .import-audio {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-top: 6px;
+  }
+  .import-audio-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.75rem;
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+  .import-audio-field input {
+    width: 100%;
   }
   .import-text {
     flex: 1;

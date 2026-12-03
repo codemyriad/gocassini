@@ -17,7 +17,7 @@ import (
 // no worker behind it, so handler behavior is asserted without running imports.
 func importHandlerService(t *testing.T) *importService {
 	t.Helper()
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,6 +65,13 @@ func TestCreateImportRefusesABadRequest(t *testing.T) {
 		{"sharing on submit", `{"files":[{"stagedPath":".CassiniImports/a.opus","share":true,"audience":[{"type":"user","id":"bob"}]}]}`, 400},
 		{"source name on submit", `{"files":[{"stagedPath":".CassiniImports/a.opus","sourceName":"a.opus"}]}`, 400},
 		{"submit of an unregistered path", `{"files":[{"stagedPath":".CassiniImports/never-prepared.opus"}]}`, 409},
+		{"over 4 GiB", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/big.opus","expectedBytes":4294967297}]}`, 400},
+	}
+	// #510: the refusals a person can meet carry a code the sheet words in
+	// the reader's language.
+	codes := map[string]string{
+		"submit of an unregistered path": importRefusalAddAgain,
+		"over 4 GiB":                     importRefusalTooLarge,
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,12 +79,33 @@ func TestCreateImportRefusesABadRequest(t *testing.T) {
 			if w.Code != tc.want {
 				t.Fatalf("%s: %d %s", tc.name, w.Code, w.Body.String())
 			}
+			if code := codes[tc.name]; code != "" && !strings.Contains(w.Body.String(), `"error_code":"`+code+`"`) {
+				t.Fatalf("%s: no error_code %s in %s", tc.name, code, w.Body.String())
+			}
 		})
 	}
 	// Nothing was enqueued by any refusal.
 	jobs, err := s.rt.store.ImportJobsFor(context.Background(), "alice")
 	if err != nil || len(jobs) != 0 {
 		t.Fatalf("refusals enqueued work: %v %v", jobs, err)
+	}
+}
+
+// #508: a file over the administrator's size limit is refused when it is
+// asked for, before any upload, and the refusal says what the limit is.
+func TestCreateImportRefusesAFileOverTheSizeSetting(t *testing.T) {
+	s := importHandlerService(t)
+	s.rt.importMaxFileMiB.Store(1)
+	w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/big.opus","sourceName":"big.opus","expectedBytes":1048577}]}`)
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"error_code":"import_too_large"`) || !strings.Contains(w.Body.String(), `"max_file_bytes":1048576`) {
+		t.Fatalf("over 1 MiB: %d %s", w.Code, w.Body.String())
+	}
+	if w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/ok.opus","sourceName":"ok.opus","expectedBytes":1048576}]}`); w.Code != http.StatusAccepted {
+		t.Fatalf("at 1 MiB: %d %s", w.Code, w.Body.String())
+	}
+	list := importDo(t, s, http.MethodGet, importsURLPath, "alice", "")
+	if !strings.Contains(list.Body.String(), `"max_file_bytes":1048576`) {
+		t.Fatalf("the list does not carry the limit: %s", list.Body.String())
 	}
 }
 

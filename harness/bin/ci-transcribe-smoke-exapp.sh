@@ -78,6 +78,15 @@ cleanup() {
   docker volume rm "${MODEL_VOLUME}" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+# A cancelled job sends SIGINT, then SIGTERM. Without these handlers bash
+# dies on the signal without running the EXIT trap, and the container and
+# its models volume outlive the job (D-1227). `exit` here runs it once.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# shellcheck source=./lib/stale-sweep.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/stale-sweep.sh"
+harness_sweep_stale cassini-transcribe-smoke
 
 # Select an explicit model for the native device supported by this image.
 read_env() {
@@ -121,9 +130,13 @@ fi
 # Start the container with the entrypoint overridden so we have a quiet host
 # to docker-exec into (no operator startup, no frpc dial-out, no listener).
 log "starting container ${CONTAINER_NAME} ${GPU_FLAGS[*]:-(cpu)}"
+# CASSINI_MODEL_MIRROR passes through when set (the GPU runner's local
+# model cache, harness/bin/ci-model-mirror.sh); unset, docker leaves it out
+# and installs download from dist.gocassini.com as before.
 docker run -d --rm \
   --name "${CONTAINER_NAME}" \
   -v "${MODEL_VOLUME}:/var/lib/cassini-operator" \
+  -e CASSINI_MODEL_MIRROR \
   "${GPU_FLAGS[@]}" \
   --entrypoint /bin/sh \
   "${IMAGE_REF}" \

@@ -52,6 +52,13 @@ const browse = {
     imported_on: "Imported on {date}",
     imported_here: "Imported into this archive",
     imported_badge: "Imported",
+    // Tooltip on a row's Uploaded badge: the meeting was built here from an
+    // uploaded audio recording. {name} is who uploaded it, {date} the day.
+    uploaded_by_on: "Uploaded by {name} on {date}",
+    uploaded_by: "Uploaded by {name}",
+    uploaded_on: "Uploaded on {date}",
+    uploaded_here: "Uploaded into this archive",
+    uploaded_badge: "Uploaded",
     // The search field's placeholder, by what the list is showing and what search can find.
     search_label: {
       meetings: {
@@ -320,16 +327,25 @@ const browse = {
     title: "Import meetings",
     close: "Close import",
     intro:
-      "Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json).",
+      "Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json). Or add an audio recording made anywhere, and Cassini makes it a meeting.",
     drop_label: "Drop files to import",
     drop_here: "Drop files here",
     drop_more: "Drop more files",
     choose_files: "Choose files",
-    note: "Speaker names, tags and the summary come with the file. You choose who can see each meeting before it is added.",
+    note: "Speaker names, tags and the summary come with a Cassini file. An audio recording is transcribed and summarised here, with one speaker for the whole recording. You choose who can see each meeting before it is added.",
     share_all_with: "Share all with",
     share_all_placeholder: "A person, group or team",
     files_label: "Files to import",
-    not_a_meeting: "Not a meeting file from Cassini, so it was skipped.",
+    // Why a dropped file was skipped: it is not a meeting file from Cassini.
+    // The other reasons are the file_* strings below.
+    not_a_meeting: "Not a meeting file from Cassini or an audio recording, so it was skipped.",
+    // An audio recording, before it is uploaded: the meeting's title and
+    // when it started, both editable (#505).
+    audio_title_label: "Title",
+    audio_start_label: "Started",
+    audio_title_empty: "Give the meeting a title.",
+    audio_title_too_long: "This title is too long.",
+    audio_start_invalid: "Choose a date and time that is not in the future.",
     reading: "Reading…",
     // {percent} is a number from 0 to 100.
     uploading_percent: "Uploading {percent}%",
@@ -364,16 +380,46 @@ const browse = {
     import_meetings: "Import {count:number|num} {{meeting|meetings}}",
     // What a running import says.
     running_uploading: "Uploading…",
+    // Queued and next in the person's own queue. It starts when the server has
+    // room: the server runs a few imports at a time, across everyone.
+    running_waiting: "Waiting for the server…",
+    // Plural; see the translator guide. {count}: the person's own imports that run before this one.
+    running_queued: "Queued · {count:number|num} {{import|imports}} ahead",
+    // The server is reading the uploaded file from the person's Files.
+    running_fetching: "Fetching…",
+    // The server is checking the file is a meeting it can import.
+    running_checking: "Checking…",
     running_adding: "Adding…",
+    // An audio recording's own steps (#505): converted, waiting while a call
+    // is being recorded (recordings come first), then transcribed and
+    // summarised. Transcribing can take a while.
+    running_preparing_audio: "Preparing the audio…",
+    running_waiting_for_recording: "Waiting for a recording to finish…",
+    // Transcription cannot run yet: the speech model is being installed, or
+    // the memory it needs is in use.
+    running_waiting_for_transcription: "Waiting until it can be transcribed…",
+    running_transcribing: "Transcribing…",
     // What a finished import says.
     settled_upload_failed: "Upload didn't finish",
     settled_server_failed: "Import on the server didn't finish",
     settled_failed: "Couldn't import this file",
+    // Why the server could not import a file, when it knows (#510). Shown on
+    // the row, beside Retry where retrying can help.
+    failed_disk_short: "Too big to import right now. Ask your administrator.",
+    failed_stalled: "The download from your Files stopped. Try again.",
+    failed_timed_out: "The import took too long. Try again.",
+    failed_invalid_file: "Not a valid meeting file from Cassini",
+    // The same for an audio recording: unreadable, or longer than allowed.
+    failed_invalid_audio: "This audio can't be used: it can't be read, or it is longer than 12 hours",
     settled_staged: "Uploaded, not started",
     settled_canceled: "Canceled",
     settled_imported: "Imported",
+    // An audio recording that has become a meeting.
+    settled_created: "Meeting created",
     // Parts of a dropped file's summary line, joined with " · ".
     preview_transcript_only: "Transcript only",
+    // A dropped audio recording, to be transcribed here.
+    preview_audio: "Audio recording · transcribed here",
     // Plural; see the translator guide. {count}: speakers in the file.
     preview_speakers: "{count:number|num} {{speaker|speakers}}",
     // Plural; see the translator guide. {count}: tags in the file.
@@ -385,6 +431,17 @@ const browse = {
     sharing_only_you_title: "Only you can open this meeting.",
     // Plural; see the translator guide. {count}: people or groups, the importer included.
     sharing_shared_with: "Shared with {count:number|num} {{recipient|recipients}}",
+    // Nobody can open it yet: Cassini is still waiting to share it.
+    sharing_not_yet: "Not shared yet",
+    // After the sharing line, when Nextcloud's limit on new shares held some
+    // recipients back (#484). Plural; see the translator guide.
+    sharing_waiting: "{count:number|num} waiting",
+    // On hover. {names} is a list of people and groups.
+    sharing_waiting_title: "Nextcloud lets Cassini create only 20 shares every 10 minutes. Cassini will share this meeting with {names} as soon as it can; nobody needs to do anything.",
+    // After the sharing line, when Nextcloud refused some recipients. Plural; see the translator guide.
+    sharing_not_shared: "{count:number|num} not shared",
+    // On hover. {names}: people or groups, each with Nextcloud's reason in brackets.
+    sharing_not_shared_title: "Nextcloud refused to share it with {names}.",
     // The first name in the list of who can open it.
     sharing_you: "you",
     // {name} is a Nextcloud group's name.
@@ -397,8 +454,13 @@ const browse = {
     sharee_search_failed: "Could not search people right now.",
     sharee_searching: "Searching…",
     sharee_none: "Nobody matches that.",
-    file_empty: "The file is empty.",
-    not_portable: "Not a portable meeting: neither an Ogg/Opus recording nor a transcription document.",
+    // Why a dropped file was skipped, on its row in the list.
+    file_empty: "This file is empty, so it was skipped.",
+    // {limit}: the largest file this server imports, such as "4 GiB" or "500 MiB".
+    file_too_large: "This file is larger than {limit}, so it was skipped.",
+    file_unreadable: "This file couldn't be read, so it was skipped. Try adding it again.",
+    file_damaged: "This file is damaged or incomplete, so it was skipped. If it came from Cassini, download it again and retry.",
+    file_newer: "This file was made by a newer version of Cassini, so it was skipped. Ask your administrator to update Cassini.",
     untitled: "Untitled meeting",
   },
 

@@ -102,7 +102,7 @@ func TestNewRuntimeReconcilesPromotionLeftoversAtStartup(t *testing.T) {
 	siteBackup := filepath.Join(siteStagingRoot(siteRoot), filepath.Base(siteRoot)+promotionBackupSuffix)
 	writePromotionFixtureDir(t, siteBackup, "index.html", "previous-site")
 
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -113,7 +113,7 @@ func TestNewRuntimeReconcilesPromotionLeftoversAtStartup(t *testing.T) {
 		SiteRoot:         siteRoot,
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
-	}, log.New(io.Discard, "", 0), io.Discard, io.Discard)
+	}, newSupportJournal(workRoot), log.New(io.Discard, "", 0), io.Discard, io.Discard)
 	defer rt.Shutdown()
 
 	raw, err := os.ReadFile(filepath.Join(canonicalMeetingPath(workRoot, "job1"), "cassini.json"))

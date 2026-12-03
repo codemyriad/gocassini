@@ -49,7 +49,7 @@ import {
   type MeetingSearchOptions,
   type MeetingSearchOutcome,
 } from "./meetingSearch";
-import type { ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "./imports";
+import type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "./imports";
 
 // Re-exported so a provider implemented outside this package (cassini-app's,
 // which has an operator behind it) can type its methods without reaching past
@@ -57,7 +57,7 @@ import type { ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingReq
 export type { MeetingCatalogEntry, InsightRecord, MeetingSearchOptions, MeetingSearchOutcome };
 // The import types, for the same reason: cassini-app's provider implements the
 // optional import methods below.
-export type { ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest };
+export type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest };
 // The speaker-edit types and their error, for the same reason: a provider with
 // an operator behind it implements the two optional methods below.
 export { SpeakerEditsError } from "./speakerEdits";
@@ -190,6 +190,14 @@ export interface DataProvider {
   // fails.
   renameInsight?(id: string, name: string): Promise<InsightRecord>;
 
+  // OPTIONAL (#499): delete a finished run and its document — `POST
+  // insights/<id>/delete`. The operator deletes the document from the caller's
+  // Files as them, so it lands in their trash bin, and refuses a queued or
+  // running run (409). Only the run's creator may. Optional for the reason
+  // rename is: a build with no operator offers no Delete rather than one that
+  // fails.
+  deleteInsight?(id: string): Promise<void>;
+
   // OPTIONAL (D-792): where an insight's document opens in Nextcloud Files —
   // its folder, scrolled to the file — or "" when it has no document.
   //
@@ -253,16 +261,21 @@ export interface DataProvider {
   // file into the CALLER'S OWN Files (the operator later pulls it as the
   // caller and removes it after a successful import) and resolves to the
   // staged path startImports is given. Progress is byte-level, for the
-  // per-file bar.
+  // per-file bar. With audio, the file is a recording the server builds into
+  // a meeting with that title and start (#505), also final from then on.
   stageImportUpload?(
     file: File,
     onProgress?: (sentBytes: number, totalBytes: number) => void,
     sharing?: ImportSharingRequest,
+    audio?: ImportAudioDetails,
   ): Promise<string>;
   // startImports queues registered uploads whose bytes have landed. A file is
   // named by its staged path only; sharing was decided at registration.
   startImports?(files: ImportFileRequest[]): Promise<ImportJobRecord[]>;
   listImports?(): Promise<ImportJobRecord[]>;
+  // The largest file this server imports, as the last listImports said; until
+  // then, undefined (the panel assumes the most any server takes).
+  importMaxFileBytes?(): number | undefined;
   // Where an agent outside Cassini connects to read meetings as this person
   // (D-813), for the "Connect an agent" panel. Optional like every capability
   // here: only an operator behind Nextcloud serves the MCP endpoint, so a

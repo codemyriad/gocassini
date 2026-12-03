@@ -154,7 +154,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 		// The note on each share names the meeting for its recipient; the
 		// facts are read now, after the entry was indexed above.
 		note := s.rt.meetingFactsFor(ctx, d.JobID).shareNote(false)
-		skipped, err := s.cfg.reconcileRecordingShares(ctx, s.client, remote, audience, public, sharePublish, note)
+		skipped, err := s.cfg.reconcileRecordingSharesFor(ctx, s.client, remote, audience, public, sharePublish, note, s.sharesWithStarter(d.JobID, audience))
 		var starterRefused *starterShareRefusedError
 		switch {
 		case errors.As(err, &starterRefused):
@@ -208,6 +208,17 @@ func overlayMeetingEntry(entry json.RawMessage, roomName, audience string) (json
 		fields["audience"] = mode
 	}
 	return json.Marshal(fields)
+}
+
+// sharesWithStarter is whether a recording's starter, audience[0], is shared
+// with whatever the audience: the option frozen when it started (an older
+// recording always), and always when the audience names nobody else.
+func (s *directSharesPublishSink) sharesWithStarter(jobID string, audience []sharePrincipal) bool {
+	if len(audience) <= 1 {
+		return true
+	}
+	binding, ok := s.rt.talkBindingForJob(jobID)
+	return !ok || binding.ShareWithStarter == nil || *binding.ShareWithStarter
 }
 
 func (s *directSharesPublishSink) audienceForJob(ctx context.Context, jobID string) ([]sharePrincipal, bool, error) {

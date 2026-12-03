@@ -178,6 +178,10 @@ type RootTranslation = {
 			 */
 			storage: string
 			/**
+			 * W​e​b​h​o​o​k​s
+			 */
+			webhooks: string
+			/**
 			 * H​e​l​p
 			 */
 			help: string
@@ -323,6 +327,27 @@ export type NamespaceAppTranslation = {
 			 * @param {unknown} status
 			 */
 			people_search_failed: RequiredParams<'status'>
+			/**
+			 * C​a​s​s​i​n​i​ ​i​s​ ​b​u​s​y​ ​r​i​g​h​t​ ​n​o​w​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
+			 */
+			refused_busy: string
+			/**
+			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​l​a​r​g​e​r​ ​t​h​a​n​ ​{​l​i​m​i​t​}​ ​a​n​d​ ​c​a​n​'​t​ ​b​e​ ​i​m​p​o​r​t​e​d​.
+			 * @param {unknown} limit
+			 */
+			refused_too_large: RequiredParams<'limit'>
+			/**
+			 * T​h​i​s​ ​u​p​l​o​a​d​ ​c​a​n​'​t​ ​b​e​ ​u​s​e​d​ ​a​n​y​ ​m​o​r​e​.​ ​A​d​d​ ​t​h​e​ ​f​i​l​e​ ​a​g​a​i​n​.
+			 */
+			refused_add_again: string
+			/**
+			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​s​t​i​l​l​ ​u​p​l​o​a​d​i​n​g​ ​o​r​ ​i​m​p​o​r​t​i​n​g​.​ ​T​r​y​ ​a​g​a​i​n​ ​w​h​e​n​ ​i​t​ ​h​a​s​ ​f​i​n​i​s​h​e​d​.
+			 */
+			refused_uploading: string
+			/**
+			 * T​h​e​ ​m​e​e​t​i​n​g​ ​h​a​s​ ​a​l​r​e​a​d​y​ ​b​e​e​n​ ​a​d​d​e​d​ ​a​n​d​ ​s​h​a​r​e​d​,​ ​s​o​ ​i​t​ ​c​a​n​ ​n​o​ ​l​o​n​g​e​r​ ​b​e​ ​c​a​n​c​e​l​e​d​.
+			 */
+			refused_cancel_too_late: string
 		}
 		data_provider: {
 			/**
@@ -2186,7 +2211,7 @@ export type NamespaceAppTranslation = {
 				 */
 				title: string
 				/**
-				 * T​a​l​k​ ​n​e​e​d​s​ ​C​a​s​s​i​n​i​'​s​ ​r​e​c​o​r​d​i​n​g​-​s​e​r​v​e​r​ ​U​R​L​ ​a​n​d​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​.​ ​C​a​s​s​i​n​i​ ​g​e​n​e​r​a​t​e​s​ ​t​h​e​ ​s​e​c​r​e​t​ ​i​t​s​e​l​f​ ​b​u​t​ ​c​a​n​n​o​t​ ​w​r​i​t​e​ ​T​a​l​k​'​s​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​,​ ​s​o​ ​t​h​e​ ​v​a​l​u​e​s​ ​h​a​v​e​ ​t​o​ ​b​e​ ​g​i​v​e​n​ ​t​o​ ​T​a​l​k​.
+				 * T​a​l​k​ ​n​e​e​d​s​ ​C​a​s​s​i​n​i​'​s​ ​r​e​c​o​r​d​i​n​g​-​s​e​r​v​e​r​ ​U​R​L​ ​a​n​d​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​.​ ​C​a​s​s​i​n​i​ ​g​e​n​e​r​a​t​e​s​ ​t​h​e​ ​s​e​c​r​e​t​ ​i​t​s​e​l​f​ ​b​u​t​ ​c​a​n​n​o​t​ ​w​r​i​t​e​ ​T​a​l​k​'​s​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​,​ ​s​o​ ​t​h​e​ ​v​a​l​u​e​s​ ​h​a​v​e​ ​t​o​ ​b​e​ ​g​i​v​e​n​ ​t​o​ ​T​a​l​k​.​ ​O​n​ ​N​e​x​t​c​l​o​u​d​ ​A​l​l​-​i​n​-​O​n​e​,​ ​a​l​s​o​ ​t​u​r​n​ ​o​f​f​ ​A​I​O​'​s​ ​T​a​l​k​ ​R​e​c​o​r​d​i​n​g​-​s​e​r​v​e​r​ ​a​n​d​ ​s​e​t​ ​N​E​X​T​C​L​O​U​D​_​K​E​E​P​_​D​I​S​A​B​L​E​D​_​A​P​P​S​=​t​r​u​e​,​ ​o​r​ ​A​I​O​ ​r​e​m​o​v​e​s​ ​t​h​e​s​e​ ​v​a​l​u​e​s​ ​e​v​e​r​y​ ​t​i​m​e​ ​N​e​x​t​c​l​o​u​d​ ​s​t​a​r​t​s​.​ ​T​h​a​t​ ​s​e​t​t​i​n​g​ ​a​l​s​o​ ​s​t​o​p​s​ ​A​I​O​ ​r​e​m​o​v​i​n​g​ ​o​t​h​e​r​ ​a​p​p​s​ ​y​o​u​ ​d​i​s​a​b​l​e​ ​l​a​t​e​r​;​ ​s​e​e​ ​A​I​O​ ​r​e​s​t​a​r​t​ ​p​e​r​s​i​s​t​e​n​c​e​ ​i​n​ ​C​a​s​s​i​n​i​'​s​ ​i​n​s​t​a​l​l​ ​g​u​i​d​e​.
 				 */
 				intro: string
 				/**
@@ -3188,7 +3213,7 @@ export type NamespaceAppTranslation = {
 			 */
 			probe_failed: string
 			/**
-			 * T​a​l​k​ ​r​e​f​u​s​e​d​ ​C​a​s​s​i​n​i​.​ ​C​a​s​s​i​n​i​ ​i​s​ ​n​o​t​ ​s​e​t​ ​u​p​ ​a​s​ ​T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d​ ​y​e​t​,​ ​o​r​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​ ​T​a​l​k​ ​h​a​s​ ​d​o​e​s​ ​n​o​t​ ​m​a​t​c​h​ ​C​a​s​s​i​n​i​'​s​.
+			 * T​a​l​k​ ​r​e​f​u​s​e​d​ ​C​a​s​s​i​n​i​.​ ​C​a​s​s​i​n​i​ ​i​s​ ​n​o​t​ ​s​e​t​ ​u​p​ ​a​s​ ​T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d​ ​y​e​t​,​ ​o​r​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​ ​T​a​l​k​ ​h​a​s​ ​d​o​e​s​ ​n​o​t​ ​m​a​t​c​h​ ​C​a​s​s​i​n​i​'​s​.​ ​I​f​ ​t​h​i​s​ ​c​o​m​e​s​ ​b​a​c​k​ ​a​f​t​e​r​ ​e​v​e​r​y​ ​N​e​x​t​c​l​o​u​d​ ​r​e​s​t​a​r​t​,​ ​u​p​d​a​t​e​ ​o​r​ ​b​a​c​k​u​p​,​ ​s​o​m​e​t​h​i​n​g​ ​i​n​ ​N​e​x​t​c​l​o​u​d​'​s​ ​s​t​a​r​t​u​p​ ​i​s​ ​r​e​s​e​t​t​i​n​g​ ​T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d​.​ ​N​e​x​t​c​l​o​u​d​ ​A​l​l​-​i​n​-​O​n​e​ ​d​o​e​s​ ​t​h​i​s​ ​b​y​ ​d​e​f​a​u​l​t​.
 			 */
 			recording_auth_rejected: string
 			/**
@@ -4391,6 +4416,75 @@ export type NamespaceAppTranslation = {
 			 */
 			save_in_progress: string
 		}
+		imports: {
+			/**
+			 * I​m​p​o​r​t​s
+			 */
+			heading: string
+			/**
+			 * H​o​w​ ​m​a​n​y​ ​m​e​e​t​i​n​g​ ​i​m​p​o​r​t​s​ ​r​u​n​ ​a​t​ ​t​h​e​ ​s​a​m​e​ ​t​i​m​e​,​ ​a​c​r​o​s​s​ ​e​v​e​r​y​o​n​e​,​ ​a​n​d​ ​h​o​w​ ​l​a​r​g​e​ ​a​n​ ​i​m​p​o​r​t​e​d​ ​f​i​l​e​ ​m​a​y​ ​b​e​.​ ​E​a​c​h​ ​p​e​r​s​o​n​'​s​ ​o​w​n​ ​i​m​p​o​r​t​s​ ​s​t​i​l​l​ ​r​u​n​ ​o​n​e​ ​a​t​ ​a​ ​t​i​m​e​.
+			 */
+			intro: string
+			/**
+			 * I​m​p​o​r​t​s​ ​a​t​ ​o​n​c​e
+			 */
+			limit_label: string
+			/**
+			 * 1​ ​t​o​ ​{​m​a​x​}
+			 * @param {unknown} max
+			 */
+			range: RequiredParams<'max'>
+			/**
+			 * S​a​v​e​ ​i​m​p​o​r​t​ ​s​e​t​t​i​n​g​s
+			 */
+			save_label: string
+			/**
+			 * E​a​c​h​ ​r​u​n​n​i​n​g​ ​i​m​p​o​r​t​ ​k​e​e​p​s​ ​i​t​s​ ​f​i​l​e​ ​a​n​d​ ​a​ ​w​o​r​k​i​n​g​ ​c​o​p​y​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​d​i​s​k​,​ ​w​h​i​c​h​ ​r​e​c​o​r​d​i​n​g​s​ ​a​l​s​o​ ​u​s​e​.​ ​A​n​ ​i​m​p​o​r​t​ ​s​t​a​r​t​s​ ​o​n​l​y​ ​w​h​e​n​ ​i​t​ ​f​i​t​s​ ​w​h​i​l​e​ ​5​ ​G​i​B​ ​s​t​a​y​ ​f​r​e​e​ ​f​o​r​ ​r​e​c​o​r​d​i​n​g​s​.
+			 */
+			help: string
+			/**
+			 * T​h​e​ ​d​e​f​a​u​l​t​ ​i​s​ ​{​v​a​l​u​e​}​.​ ​A​ ​v​a​l​u​e​ ​s​a​v​e​d​ ​h​e​r​e​ ​a​p​p​l​i​e​s​ ​a​t​ ​o​n​c​e​ ​a​n​d​ ​i​s​ ​k​e​p​t​ ​w​h​e​n​ ​t​h​e​ ​a​p​p​ ​i​s​ ​r​e​d​e​p​l​o​y​e​d​.
+			 * @param {unknown} value
+			 */
+			default_hint: RequiredParams<'value'>
+			/**
+			 * S​a​v​e​d​.​ ​R​u​n​n​i​n​g​ ​i​m​p​o​r​t​s​ ​f​i​n​i​s​h​;​ ​n​e​w​ ​o​n​e​s​ ​s​t​a​r​t​ ​w​i​t​h​i​n​ ​t​h​e​ ​n​e​w​ ​l​i​m​i​t​s​.
+			 */
+			saved: string
+			/**
+			 * L​a​r​g​e​s​t​ ​f​i​l​e​ ​(​M​i​B​)
+			 */
+			size_label: string
+			/**
+			 * 1​ ​t​o​ ​{​m​a​x​}
+			 * @param {unknown} max
+			 */
+			size_range: RequiredParams<'max'>
+			/**
+			 * A​ ​l​a​r​g​e​r​ ​f​i​l​e​ ​i​s​ ​r​e​f​u​s​e​d​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​u​p​l​o​a​d​e​d​.​ ​T​h​e​ ​d​e​f​a​u​l​t​ ​a​n​d​ ​t​h​e​ ​m​o​s​t​ ​a​l​l​o​w​e​d​ ​i​s​ ​{​m​a​x​}​ ​M​i​B​ ​(​4​ ​G​i​B​)​.​ ​I​m​p​o​r​t​s​ ​a​l​r​e​a​d​y​ ​a​c​c​e​p​t​e​d​ ​a​r​e​ ​n​o​t​ ​a​f​f​e​c​t​e​d​ ​b​y​ ​a​ ​l​o​w​e​r​ ​v​a​l​u​e​.
+			 * @param {unknown} max
+			 */
+			size_help: RequiredParams<'max'>
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​w​h​o​l​e​ ​n​u​m​b​e​r​ ​o​f​ ​M​i​B​ ​f​r​o​m​ ​1​ ​t​o​ ​{​m​a​x​}​.​ ​{​m​a​x​}​ ​i​s​ ​t​h​e​ ​m​o​s​t​ ​t​h​e​ ​s​e​r​v​e​r​ ​a​l​l​o​w​s​.
+			 * @param {unknown} max
+			 */
+			size_out_of_range: RequiredParams<'max' | 'max'>
+			/**
+			 * L​o​a​d​i​n​g​ ​i​m​p​o​r​t​ ​s​e​t​t​i​n​g​s​…
+			 */
+			loading: string
+			/**
+			 * I​m​p​o​r​t​ ​s​e​t​t​i​n​g​s​ ​c​o​u​l​d​n​'​t​ ​b​e​ ​l​o​a​d​e​d​:​ ​{​d​e​t​a​i​l​}
+			 * @param {unknown} detail
+			 */
+			load_failed: RequiredParams<'detail'>
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​w​h​o​l​e​ ​n​u​m​b​e​r​ ​f​r​o​m​ ​1​ ​t​o​ ​{​m​a​x​}​.​ ​{​m​a​x​}​ ​i​s​ ​t​h​e​ ​m​o​s​t​ ​t​h​e​ ​s​e​r​v​e​r​ ​a​l​l​o​w​s​.
+			 * @param {unknown} max
+			 */
+			out_of_range: RequiredParams<'max' | 'max'>
+		}
 		retention_policy: {
 			/**
 			 * K​e​e​p​ ​f​o​r​e​v​e​r
@@ -4671,6 +4765,18 @@ export type NamespaceAppTranslation = {
 			 * T​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​s​t​a​r​t​e​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​a​l​w​a​y​s​ ​r​e​c​e​i​v​e​s​ ​i​t​.
 			 */
 			audience_moderators_starter: string
+			/**
+			 * A​l​w​a​y​s​ ​i​n​c​l​u​d​e​ ​t​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​s​t​a​r​t​e​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g
+			 */
+			starter_label: string
+			/**
+			 * O​n​ ​b​y​ ​d​e​f​a​u​l​t​.​ ​T​u​r​n​ ​i​t​ ​o​f​f​ ​s​o​ ​t​h​a​t​ ​s​o​m​e​o​n​e​ ​w​h​o​ ​s​t​a​r​t​s​ ​a​ ​r​e​c​o​r​d​i​n​g​,​ ​o​r​ ​o​w​n​s​ ​a​ ​r​o​o​m​ ​t​h​a​t​ ​r​e​c​o​r​d​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​,​ ​r​e​c​e​i​v​e​s​ ​i​t​ ​o​n​l​y​ ​i​f​ ​t​h​e​y​ ​a​r​e​ ​i​n​ ​t​h​e​ ​a​u​d​i​e​n​c​e​ ​c​h​o​s​e​n​ ​a​b​o​v​e​.
+			 */
+			starter_description: string
+			/**
+			 * T​h​e​ ​p​e​r​s​o​n​ ​w​h​o​ ​s​t​a​r​t​e​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​r​e​c​e​i​v​e​s​ ​i​t​ ​o​n​l​y​ ​i​f​ ​t​h​e​y​ ​a​r​e​ ​i​n​ ​t​h​i​s​ ​a​u​d​i​e​n​c​e​,​ ​o​r​ ​i​f​ ​n​o​b​o​d​y​ ​e​l​s​e​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​i​t​.
+			 */
+			starter_left_out: string
 			/**
 			 * I​n​ ​a​ ​o​n​e​-​t​o​-​o​n​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​,​ ​b​o​t​h​ ​p​e​o​p​l​e​ ​r​e​c​e​i​v​e​ ​i​t​.
 			 */
@@ -5071,6 +5177,386 @@ export type NamespaceAppTranslation = {
 			 */
 			remove_all_turns_off: string
 		}
+		webhook: {
+			/**
+			 * W​e​b​h​o​o​k​s
+			 */
+			heading: string
+			/**
+			 * S​e​n​d​ ​r​e​c​o​r​d​i​n​g​ ​a​n​d​ ​s​u​m​m​a​r​y​ ​e​v​e​n​t​s​ ​t​o​ ​W​i​n​d​m​i​l​l​,​ ​n​8​n​ ​o​r​ ​y​o​u​r​ ​o​w​n​ ​s​e​r​v​i​c​e​.​ ​U​s​e​ ​t​h​e​m​ ​t​o​ ​a​c​t​ ​w​h​e​n​ ​a​ ​m​e​e​t​i​n​g​ ​i​s​ ​r​e​c​o​r​d​e​d​,​ ​p​u​b​l​i​s​h​e​d​ ​o​r​ ​s​u​m​m​a​r​i​s​e​d​.​ ​E​v​e​r​y​ ​m​e​s​s​a​g​e​ ​i​s​ ​s​i​g​n​e​d​,​ ​s​o​ ​y​o​u​r​ ​s​e​r​v​i​c​e​ ​c​a​n​ ​c​h​e​c​k​ ​i​t​ ​c​a​m​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​.​ ​E​v​e​n​t​s​ ​c​o​m​e​ ​f​r​o​m​ ​e​v​e​r​y​ ​r​e​c​o​r​d​e​d​ ​m​e​e​t​i​n​g​ ​o​n​ ​t​h​i​s​ ​N​e​x​t​c​l​o​u​d​,​ ​i​n​ ​e​v​e​r​y​ ​r​o​o​m​,​ ​i​n​c​l​u​d​i​n​g​ ​o​n​e​-​t​o​-​o​n​e​ ​c​a​l​l​s​.
+			 */
+			intro: string
+			/**
+			 * E​v​e​n​t​ ​r​e​f​e​r​e​n​c​e
+			 */
+			reference: string
+			/**
+			 * L​o​a​d​i​n​g​ ​w​e​b​h​o​o​k​ ​s​e​t​t​i​n​g​s​…
+			 */
+			loading: string
+			/**
+			 * N​o​ ​o​p​e​r​a​t​o​r​ ​c​l​i​e​n​t​ ​i​s​ ​a​v​a​i​l​a​b​l​e​.
+			 */
+			no_client: string
+			/**
+			 * N​o​ ​r​e​c​e​i​v​e​r​ ​y​e​t
+			 */
+			empty_title: string
+			/**
+			 * C​o​n​f​i​g​u​r​e​ ​t​h​e​ ​a​d​d​r​e​s​s​ ​o​f​ ​a​ ​s​e​r​v​i​c​e​ ​t​h​a​t​ ​a​c​c​e​p​t​s​ ​a​ ​{​p​o​s​t​}​,​ ​a​n​d​ ​a​ ​s​e​c​r​e​t​ ​t​o​ ​s​i​g​n​ ​e​a​c​h​ ​m​e​s​s​a​g​e​ ​w​i​t​h​.
+			 * @param {unknown} post
+			 */
+			empty_text: RequiredParams<'post'>
+			/**
+			 * S​e​t​ ​u​p​ ​a​ ​r​e​c​e​i​v​e​r
+			 */
+			set_up: string
+			/**
+			 * Y​o​u​r​ ​r​e​c​e​i​v​e​r​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​l​o​a​d​e​d
+			 */
+			load_failed_title: string
+			/**
+			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​u​s​e​ ​i​t​s​ ​s​a​v​e​d​ ​w​e​b​h​o​o​k​ ​s​e​t​t​i​n​g​s​ ​w​h​e​n​ ​i​t​ ​s​t​a​r​t​e​d​.​ ​I​t​ ​i​s​ ​n​o​t​ ​s​e​n​d​i​n​g​ ​e​v​e​n​t​s​ ​u​n​t​i​l​ ​y​o​u​ ​s​e​t​ ​u​p​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​a​g​a​i​n​.
+			 */
+			load_failed_text: string
+			/**
+			 * R​e​a​s​o​n​:​ ​{​r​e​a​s​o​n​}
+			 * @param {unknown} reason
+			 */
+			load_failed_reason: RequiredParams<'reason'>
+			/**
+			 * R​e​c​e​i​v​e​r
+			 */
+			section_receiver: string
+			/**
+			 * D​e​l​i​v​e​r​y
+			 */
+			section_delivery: string
+			/**
+			 * A​d​d​r​e​s​s
+			 */
+			address: string
+			/**
+			 * S​i​g​n​i​n​g​ ​s​e​c​r​e​t
+			 */
+			secret: string
+			/**
+			 * S​e​t
+			 */
+			secret_set: string
+			/**
+			 * H​i​d​d​e​n​ ​o​n​c​e​ ​s​a​v​e​d​.​ ​Y​o​u​r​ ​r​e​c​e​i​v​e​r​ ​u​s​e​s​ ​i​t​ ​t​o​ ​c​h​e​c​k​ ​t​h​a​t​ ​e​a​c​h​ ​m​e​s​s​a​g​e​ ​c​a​m​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​.
+			 */
+			secret_hidden: string
+			/**
+			 * R​e​p​l​a​c​e
+			 */
+			replace: string
+			/**
+			 * N​e​w​ ​s​e​c​r​e​t
+			 */
+			new_secret_placeholder: string
+			/**
+			 * S​a​v​e​ ​s​e​c​r​e​t
+			 */
+			save_secret: string
+			/**
+			 * E​v​e​n​t​s
+			 */
+			events: string
+			/**
+			 * t​i​m​e​o​u​t​ ​{​s​e​c​o​n​d​s​}​ ​s
+			 * @param {unknown} seconds
+			 */
+			timeout_fact: RequiredParams<'seconds'>
+			/**
+			 * D​e​l​i​v​e​r​i​n​g
+			 */
+			status_delivering: string
+			/**
+			 * R​e​c​e​i​v​e​r​ ​i​s​ ​n​o​t​ ​a​c​c​e​p​t​i​n​g​ ​m​e​s​s​a​g​e​s
+			 */
+			status_failing: string
+			/**
+			 * N​o​ ​m​e​e​t​i​n​g​ ​e​v​e​n​t​s​ ​y​e​t
+			 */
+			status_idle: string
+			/**
+			 * L​a​s​t​ ​m​e​s​s​a​g​e​ ​d​e​l​i​v​e​r​e​d​ ​{​w​h​e​n​}
+			 * @param {unknown} when
+			 */
+			last_delivered: RequiredParams<'when'>
+			/**
+			 * N​o​ ​m​e​e​t​i​n​g​ ​e​v​e​n​t​ ​d​e​l​i​v​e​r​e​d​ ​y​e​t
+			 */
+			never_delivered: string
+			/**
+			 * D​e​l​i​v​e​r​e​d
+			 */
+			fact_delivered: string
+			/**
+			 * W​a​i​t​i​n​g​ ​t​o​ ​b​e​ ​s​e​n​t
+			 */
+			fact_waiting: string
+			/**
+			 * G​a​v​e​ ​u​p​ ​a​f​t​e​r​ ​2​4​ ​h​o​u​r​s
+			 */
+			fact_failed: string
+			/**
+			 * l​a​s​t​ ​7​ ​d​a​y​s
+			 */
+			last_7_days: string
+			/**
+			 * r​e​t​r​y​i​n​g​,​ ​a​t​ ​m​o​s​t​ ​5​ ​m​i​n​ ​a​p​a​r​t
+			 */
+			retrying: string
+			/**
+			 * L​a​t​e​s​t​ ​e​r​r​o​r​,​ ​{​w​h​e​n​}​:​ ​{​e​r​r​o​r​}
+			 * @param {unknown} error
+			 * @param {unknown} when
+			 */
+			latest_error: RequiredParams<'error' | 'when'>
+			/**
+			 * L​a​t​e​s​t​ ​e​r​r​o​r​:​ ​{​e​r​r​o​r​}
+			 * @param {unknown} error
+			 */
+			latest_error_untimed: RequiredParams<'error'>
+			/**
+			 * A​ ​4​0​1​ ​o​r​ ​4​0​3​ ​u​s​u​a​l​l​y​ ​m​e​a​n​s​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​i​s​ ​c​h​e​c​k​i​n​g​ ​w​i​t​h​ ​a​ ​d​i​f​f​e​r​e​n​t​ ​s​e​c​r​e​t​.​ ​R​e​p​l​a​c​e​ ​t​h​e​ ​s​e​c​r​e​t​ ​h​e​r​e​ ​o​r​ ​o​n​ ​t​h​e​ ​r​e​c​e​i​v​e​r​.​ ​M​e​s​s​a​g​e​s​ ​s​t​i​l​l​ ​w​a​i​t​i​n​g​ ​a​r​e​ ​s​e​n​t​ ​o​n​c​e​ ​i​t​ ​a​c​c​e​p​t​s​ ​t​h​e​m​.
+			 */
+			auth_hint: string
+			/**
+			 * S​e​n​d​ ​t​e​s​t​ ​e​v​e​n​t
+			 */
+			send_test: string
+			/**
+			 * S​e​n​d​i​n​g​…
+			 */
+			sending_test: string
+			/**
+			 * S​a​v​e​d​.​ ​S​e​n​d​ ​a​ ​t​e​s​t​ ​e​v​e​n​t​ ​t​o​ ​c​h​e​c​k​ ​t​h​a​t​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​ ​a​c​c​e​p​t​s​ ​i​t​.
+			 */
+			saved_hint: string
+			/**
+			 * R​e​c​e​i​v​e​r​ ​a​n​s​w​e​r​e​d​ ​H​T​T​P​ ​{​s​t​a​t​u​s​}​ ​i​n​ ​{​m​s​}​ ​m​s​.
+			 * @param {unknown} ms
+			 * @param {unknown} status
+			 */
+			test_answered: RequiredParams<'ms' | 'status'>
+			/**
+			 * I​t​ ​d​i​d​ ​n​o​t​ ​a​c​c​e​p​t​ ​t​h​e​ ​s​i​g​n​a​t​u​r​e​.
+			 */
+			test_auth_refused: string
+			/**
+			 * N​o​ ​a​n​s​w​e​r​ ​f​r​o​m​ ​t​h​e​ ​r​e​c​e​i​v​e​r​:​ ​{​e​r​r​o​r​}
+			 * @param {unknown} error
+			 */
+			test_no_answer: RequiredParams<'error'>
+			/**
+			 * N​o​t​ ​s​e​n​t​.​ ​T​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​l​i​n​k​-​l​o​c​a​l​ ​o​r​ ​a​ ​c​l​o​u​d​ ​m​e​t​a​d​a​t​a​ ​s​e​r​v​i​c​e​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​n​e​v​e​r​ ​c​o​n​n​e​c​t​s​ ​t​o​ ​t​h​o​s​e​.​ ​U​s​e​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​'​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​y​o​u​r​ ​n​e​t​w​o​r​k​ ​o​r​ ​t​h​e​ ​i​n​t​e​r​n​e​t​.
+			 */
+			test_address_not_allowed: string
+			/**
+			 * N​o​ ​r​e​c​e​i​v​e​r​ ​i​s​ ​s​a​v​e​d​.​ ​S​e​t​ ​o​n​e​ ​u​p​ ​b​e​f​o​r​e​ ​s​e​n​d​i​n​g​ ​a​ ​t​e​s​t​ ​e​v​e​n​t​.
+			 */
+			test_not_configured: string
+			/**
+			 * N​o​ ​a​n​s​w​e​r​ ​i​n​ ​t​i​m​e​.​ ​E​i​t​h​e​r​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​i​s​ ​s​l​o​w​ ​o​r​ ​C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​a​c​h​e​d​.
+			 */
+			test_gateway_timeout: string
+			/**
+			 * R​e​m​o​v​e​ ​r​e​c​e​i​v​e​r
+			 */
+			remove: string
+			/**
+			 * S​t​o​p​ ​s​e​n​d​i​n​g​ ​e​v​e​n​t​s​ ​a​n​d​ ​d​e​l​e​t​e​ ​t​h​e​ ​a​d​d​r​e​s​s​ ​a​n​d​ ​s​e​c​r​e​t​?
+			 */
+			remove_confirm_text: string
+			/**
+			 * R​e​m​o​v​e
+			 */
+			remove_confirm: string
+			/**
+			 * K​e​e​p​ ​i​t
+			 */
+			keep: string
+			/**
+			 * S​e​t​ ​u​p​ ​a​ ​r​e​c​e​i​v​e​r
+			 */
+			form_new: string
+			/**
+			 * E​d​i​t​ ​r​e​c​e​i​v​e​r
+			 */
+			form_edit: string
+			/**
+			 * R​e​c​e​i​v​e​r​ ​a​d​d​r​e​s​s
+			 */
+			field_url: string
+			/**
+			 * h​t​t​p​s​:​/​/​…
+			 */
+			url_placeholder: string
+			/**
+			 * C​a​s​s​i​n​i​ ​s​e​n​d​s​ ​a​ ​{​p​o​s​t​}​ ​w​i​t​h​ ​a​ ​J​S​O​N​ ​b​o​d​y​.​ ​R​e​d​i​r​e​c​t​s​ ​a​r​e​ ​n​o​t​ ​f​o​l​l​o​w​e​d​.
+			 * @param {unknown} post
+			 */
+			url_help: RequiredParams<'post'>
+			/**
+			 * W​a​i​t​ ​f​o​r​ ​a​n​ ​a​n​s​w​e​r
+			 */
+			field_timeout: string
+			/**
+			 * s​e​c​o​n​d​s
+			 */
+			seconds: string
+			/**
+			 * S​i​g​n​i​n​g​ ​s​e​c​r​e​t
+			 */
+			field_secret: string
+			/**
+			 * P​a​s​t​e​ ​o​r​ ​g​e​n​e​r​a​t​e
+			 */
+			secret_placeholder_new: string
+			/**
+			 * L​e​a​v​e​ ​e​m​p​t​y​ ​t​o​ ​k​e​e​p​ ​t​h​e​ ​s​a​v​e​d​ ​s​e​c​r​e​t
+			 */
+			secret_placeholder_keep: string
+			/**
+			 * G​e​n​e​r​a​t​e
+			 */
+			generate: string
+			/**
+			 * C​o​p​y​ ​i​t​ ​n​o​w​ ​a​n​d​ ​g​i​v​e​ ​i​t​ ​t​o​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​;​ ​i​t​ ​i​s​ ​n​o​t​ ​s​h​o​w​n​ ​a​f​t​e​r​ ​s​a​v​i​n​g​.
+			 */
+			generated_new: string
+			/**
+			 * G​e​n​e​r​a​t​e​d​ ​s​e​c​r​e​t
+			 */
+			generated_label: string
+			/**
+			 * C​o​p​y
+			 */
+			copy: string
+			/**
+			 * Y​o​u​r​ ​b​r​o​w​s​e​r​ ​b​l​o​c​k​e​d​ ​c​o​p​y​i​n​g​.​ ​T​h​e​ ​s​e​c​r​e​t​ ​i​s​ ​s​e​l​e​c​t​e​d​,​ ​s​o​ ​c​o​p​y​ ​i​t​ ​w​i​t​h​ ​y​o​u​r​ ​k​e​y​b​o​a​r​d​.
+			 */
+			copy_blocked: string
+			/**
+			 * E​v​e​n​t​s​ ​t​o​ ​s​e​n​d
+			 */
+			field_events: string
+			/**
+			 * S​e​l​e​c​t​ ​a​l​l
+			 */
+			select_all: string
+			/**
+			 * C​a​s​s​i​n​i​ ​s​e​n​d​s​ ​o​n​l​y​ ​t​h​e​ ​e​v​e​n​t​s​ ​y​o​u​ ​t​i​c​k​.​ ​E​v​e​n​t​s​ ​a​d​d​e​d​ ​i​n​ ​l​a​t​e​r​ ​v​e​r​s​i​o​n​s​ ​s​t​a​y​ ​o​f​f​ ​u​n​t​i​l​ ​y​o​u​ ​t​i​c​k​ ​t​h​e​m​ ​h​e​r​e​.
+			 */
+			events_help: string
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​e​v​e​n​t​|​e​v​e​n​t​s​}​}​ ​w​a​i​t​i​n​g​ ​f​o​r​ ​t​h​e​ ​o​l​d​ ​a​d​d​r​e​s​s​ ​w​i​l​l​ ​b​e​ ​d​e​l​e​t​e​d​ ​w​h​e​n​ ​y​o​u​ ​s​a​v​e​.
+			 * @param {number} count
+			 */
+			address_change_drops_waiting: RequiredParams<'count|num'>
+			/**
+			 * E​n​t​e​r​ ​t​h​e​ ​r​e​c​e​i​v​e​r​'​s​ ​p​l​a​i​n​ ​a​d​d​r​e​s​s​,​ ​s​t​a​r​t​i​n​g​ ​w​i​t​h​ ​h​t​t​p​s​:​/​/​ ​o​r​ ​h​t​t​p​:​/​/​ ​(​a​n​ ​i​n​t​e​r​n​a​t​i​o​n​a​l​ ​n​a​m​e​ ​i​n​ ​i​t​s​ ​x​n​-​-​ ​f​o​r​m​)​.
+			 */
+			error_url: string
+			/**
+			 * T​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​l​i​n​k​-​l​o​c​a​l​ ​o​r​ ​a​ ​c​l​o​u​d​ ​m​e​t​a​d​a​t​a​ ​s​e​r​v​i​c​e​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​n​e​v​e​r​ ​c​o​n​n​e​c​t​s​ ​t​o​ ​t​h​o​s​e​.​ ​U​s​e​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​'​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​y​o​u​r​ ​n​e​t​w​o​r​k​ ​o​r​ ​t​h​e​ ​i​n​t​e​r​n​e​t​.
+			 */
+			error_address_not_allowed: string
+			/**
+			 * E​n​t​e​r​ ​a​ ​w​h​o​l​e​ ​n​u​m​b​e​r​ ​o​f​ ​s​e​c​o​n​d​s​,​ ​f​r​o​m​ ​1​ ​t​o​ ​6​0​.
+			 */
+			error_timeout: string
+			/**
+			 * A​ ​r​e​c​e​i​v​e​r​ ​n​e​e​d​s​ ​a​ ​s​i​g​n​i​n​g​ ​s​e​c​r​e​t​.​ ​G​e​n​e​r​a​t​e​ ​o​n​e​,​ ​o​r​ ​p​a​s​t​e​ ​t​h​e​ ​o​n​e​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​ ​e​x​p​e​c​t​s​.
+			 */
+			error_secret: string
+			/**
+			 * A​ ​n​e​w​ ​a​d​d​r​e​s​s​ ​n​e​e​d​s​ ​i​t​s​ ​o​w​n​ ​s​e​c​r​e​t​.​ ​G​e​n​e​r​a​t​e​ ​o​n​e​,​ ​o​r​ ​p​a​s​t​e​ ​t​h​e​ ​o​n​e​ ​t​h​e​ ​n​e​w​ ​r​e​c​e​i​v​e​r​ ​e​x​p​e​c​t​s​.
+			 */
+			error_secret_new_url: string
+			/**
+			 * U​s​e​ ​a​t​ ​l​e​a​s​t​ ​3​2​ ​c​h​a​r​a​c​t​e​r​s​.​ ​G​e​n​e​r​a​t​e​ ​o​n​e​ ​t​o​ ​g​e​t​ ​a​ ​s​t​r​o​n​g​ ​s​e​c​r​e​t​.
+			 */
+			error_secret_short: string
+			/**
+			 * P​i​c​k​ ​a​t​ ​l​e​a​s​t​ ​o​n​e​ ​e​v​e​n​t​.
+			 */
+			error_events: string
+			/**
+			 * T​h​i​s​ ​v​e​r​s​i​o​n​ ​o​f​ ​C​a​s​s​i​n​i​ ​d​o​e​s​ ​n​o​t​ ​k​n​o​w​ ​o​n​e​ ​o​f​ ​t​h​e​s​e​ ​e​v​e​n​t​s​.​ ​T​i​c​k​ ​t​h​e​m​ ​a​g​a​i​n​.
+			 */
+			error_event_unknown: string
+			/**
+			 * W​h​y​ ​s​u​m​m​a​r​i​e​s​ ​a​r​e​ ​s​e​n​t​ ​(​o​p​t​i​o​n​a​l​)
+			 */
+			field_summary_notice: string
+			/**
+			 * e​.​g​.​ ​S​u​m​m​a​r​i​e​s​ ​a​r​e​ ​k​e​p​t​ ​i​n​ ​t​h​e​ ​p​r​o​j​e​c​t​ ​w​i​k​i​.
+			 */
+			summary_notice_placeholder: string
+			/**
+			 * S​h​o​w​n​ ​o​n​ ​e​a​c​h​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​i​n​ ​t​h​e​ ​r​o​o​m​'​s​ ​c​h​a​t​ ​w​h​e​n​ ​t​h​e​ ​w​h​o​l​e​ ​r​o​o​m​ ​g​e​t​s​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​:​ ​“​{​n​o​t​i​c​e​}​”
+			 * @param {unknown} notice
+			 */
+			summary_notice_preview: RequiredParams<'notice'>
+			/**
+			 * N​o​t​i​c​e​:​ ​“​{​n​o​t​i​c​e​}​”
+			 * @param {unknown} notice
+			 */
+			saved_notice: RequiredParams<'notice'>
+			/**
+			 * S​u​m​m​a​r​i​e​s​ ​a​r​e​ ​b​e​i​n​g​ ​s​e​n​t​,​ ​b​u​t​ ​m​e​e​t​i​n​g​s​ ​c​a​n​'​t​ ​s​h​o​w​ ​w​h​e​r​e​ ​t​o​,​ ​b​e​c​a​u​s​e​ ​o​f​ ​h​o​w​ ​t​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​w​r​i​t​t​e​n​.​ ​E​d​i​t​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​a​n​d​ ​s​a​v​e​ ​i​t​s​ ​p​l​a​i​n​ ​a​d​d​r​e​s​s​ ​(​a​n​ ​i​n​t​e​r​n​a​t​i​o​n​a​l​ ​n​a​m​e​ ​i​n​ ​i​t​s​ ​x​n​-​-​ ​f​o​r​m​)​.
+			 */
+			summary_notice_unnamed: string
+			/**
+			 * W​r​i​t​e​ ​t​h​e​ ​r​e​a​s​o​n​ ​a​s​ ​p​l​a​i​n​ ​t​e​x​t​ ​o​n​ ​o​n​e​ ​l​i​n​e​,​ ​w​i​t​h​o​u​t​ ​l​i​n​e​ ​b​r​e​a​k​s​,​ ​i​n​v​i​s​i​b​l​e​ ​c​h​a​r​a​c​t​e​r​s​ ​o​r​ ​M​a​r​k​d​o​w​n​ ​l​i​n​k​s​.
+			 */
+			error_summary_notice_invalid: string
+			/**
+			 * D​o​n​'​t​ ​s​t​a​r​t​ ​a​ ​w​o​r​d​ ​w​i​t​h​ ​@​:​ ​i​n​ ​T​a​l​k​ ​i​t​ ​w​o​u​l​d​ ​m​e​n​t​i​o​n​ ​s​o​m​e​o​n​e​.
+			 */
+			error_summary_notice_mention: string
+			/**
+			 * U​s​e​ ​a​t​ ​m​o​s​t​ ​{​m​a​x​|​n​u​m​}​ ​c​h​a​r​a​c​t​e​r​s​.
+			 * @param {number} max
+			 */
+			error_summary_notice_too_long: RequiredParams<'max|num'>
+			event: {
+				/**
+				 * T​h​e​ ​r​e​c​o​r​d​e​r​ ​s​t​a​r​t​e​d
+				 */
+				recording_started: string
+				/**
+				 * T​h​e​ ​r​e​c​o​r​d​i​n​g​ ​w​a​s​ ​s​t​o​r​e​d
+				 */
+				recording_stopped: string
+				/**
+				 * T​h​e​ ​m​e​e​t​i​n​g​ ​w​a​s​ ​d​e​l​i​v​e​r​e​d​ ​t​o​ ​t​h​e​ ​r​o​o​m
+				 */
+				recording_published: string
+				/**
+				 * R​e​c​o​r​d​i​n​g​,​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​o​r​ ​p​u​b​l​i​s​h​i​n​g​ ​f​a​i​l​e​d
+				 */
+				recording_failed: string
+				/**
+				 * A​ ​s​u​m​m​a​r​y​ ​w​a​s​ ​w​r​i​t​t​e​n​;​ ​{​e​m​p​h​a​s​i​s​}
+				 * @param {unknown} emphasis
+				 */
+				summary_completed: RequiredParams<'emphasis'>
+				/**
+				 * i​n​c​l​u​d​e​s​ ​i​t​s​ ​f​u​l​l​ ​t​e​x​t​,​ ​f​o​r​ ​e​v​e​r​y​ ​r​e​c​o​r​d​e​d​ ​m​e​e​t​i​n​g
+				 */
+				summary_completed_emphasis: string
+				/**
+				 * A​ ​s​u​m​m​a​r​y​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​w​r​i​t​t​e​n
+				 */
+				summary_failed: string
+			}
+		}
 	}
 	insights: {
 		generate_card: {
@@ -5396,6 +5882,10 @@ export type NamespaceAppTranslation = {
 			 */
 			rename_unavailable: string
 			/**
+			 * T​h​a​t​ ​i​n​s​i​g​h​t​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​t​h​e​r​e​,​ ​o​r​ ​t​h​i​s​ ​d​e​p​l​o​y​m​e​n​t​ ​c​a​n​n​o​t​ ​d​e​l​e​t​e​ ​i​n​s​i​g​h​t​s​.
+			 */
+			delete_unavailable: string
+			/**
 			 * T​h​a​t​ ​i​n​s​i​g​h​t​ ​i​s​ ​n​o​t​ ​a​v​a​i​l​a​b​l​e​ ​t​o​ ​y​o​u​,​ ​o​r​ ​t​h​i​s​ ​d​e​p​l​o​y​m​e​n​t​ ​c​a​n​n​o​t​ ​c​r​e​a​t​e​ ​i​n​s​i​g​h​t​s​.
 			 */
 			insight_unavailable: string
@@ -5403,6 +5893,10 @@ export type NamespaceAppTranslation = {
 			 * T​h​i​s​ ​i​n​s​i​g​h​t​ ​i​s​ ​a​l​r​e​a​d​y​ ​r​u​n​n​i​n​g​.
 			 */
 			already_running: string
+			/**
+			 * T​h​i​s​ ​i​n​s​i​g​h​t​ ​i​s​ ​s​t​i​l​l​ ​r​u​n​n​i​n​g​.​ ​D​e​l​e​t​e​ ​i​t​ ​o​n​c​e​ ​i​t​ ​h​a​s​ ​f​i​n​i​s​h​e​d​.
+			 */
+			delete_running: string
 			unreachable: {
 				/**
 				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​ ​t​o​ ​s​t​a​r​t​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
@@ -5429,6 +5923,11 @@ export type NamespaceAppTranslation = {
 				 * @param {unknown} detail
 				 */
 				rename: RequiredParams<'detail'>
+				/**
+				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​ ​t​o​ ​d​e​l​e​t​e​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
+				 * @param {unknown} detail
+				 */
+				'delete': RequiredParams<'detail'>
 			}
 			cassini_failed: {
 				/**
@@ -5451,6 +5950,10 @@ export type NamespaceAppTranslation = {
 				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​n​a​m​e​ ​t​h​e​ ​i​n​s​i​g​h​t​.
 				 */
 				rename: string
+				/**
+				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​d​e​l​e​t​e​ ​t​h​e​ ​i​n​s​i​g​h​t​.​ ​I​t​s​ ​d​o​c​u​m​e​n​t​ ​m​a​y​ ​s​t​i​l​l​ ​b​e​ ​i​n​ ​y​o​u​r​ ​F​i​l​e​s​.
+				 */
+				'delete': string
 			}
 			failed_status: {
 				/**
@@ -5478,6 +5981,11 @@ export type NamespaceAppTranslation = {
 				 * @param {unknown} status
 				 */
 				rename: RequiredParams<'status'>
+				/**
+				 * C​o​u​l​d​ ​n​o​t​ ​d​e​l​e​t​e​ ​t​h​e​ ​i​n​s​i​g​h​t​ ​(​H​T​T​P​ ​{​s​t​a​t​u​s​}​)​.
+				 * @param {unknown} status
+				 */
+				'delete': RequiredParams<'status'>
 			}
 		}
 		summary_action: {
@@ -5706,6 +6214,30 @@ export type NamespaceViewerTranslation = {
 			 * I​m​p​o​r​t​e​d
 			 */
 			imported_badge: string
+			/**
+			 * U​p​l​o​a​d​e​d​ ​b​y​ ​{​n​a​m​e​}​ ​o​n​ ​{​d​a​t​e​}
+			 * @param {unknown} date
+			 * @param {unknown} name
+			 */
+			uploaded_by_on: RequiredParams<'date' | 'name'>
+			/**
+			 * U​p​l​o​a​d​e​d​ ​b​y​ ​{​n​a​m​e​}
+			 * @param {unknown} name
+			 */
+			uploaded_by: RequiredParams<'name'>
+			/**
+			 * U​p​l​o​a​d​e​d​ ​o​n​ ​{​d​a​t​e​}
+			 * @param {unknown} date
+			 */
+			uploaded_on: RequiredParams<'date'>
+			/**
+			 * U​p​l​o​a​d​e​d​ ​i​n​t​o​ ​t​h​i​s​ ​a​r​c​h​i​v​e
+			 */
+			uploaded_here: string
+			/**
+			 * U​p​l​o​a​d​e​d
+			 */
+			uploaded_badge: string
 			search_label: {
 				meetings: {
 					/**
@@ -6443,7 +6975,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			close: string
 			/**
-			 * A​d​d​ ​m​e​e​t​i​n​g​s​ ​d​o​w​n​l​o​a​d​e​d​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​h​e​r​e​ ​o​r​ ​o​n​ ​a​n​o​t​h​e​r​ ​N​e​x​t​c​l​o​u​d​:​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​(​.​o​p​u​s​)​,​ ​o​r​ ​j​u​s​t​ ​i​t​s​ ​t​r​a​n​s​c​r​i​p​t​ ​(​.​j​s​o​n​)​.
+			 * A​d​d​ ​m​e​e​t​i​n​g​s​ ​d​o​w​n​l​o​a​d​e​d​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​h​e​r​e​ ​o​r​ ​o​n​ ​a​n​o​t​h​e​r​ ​N​e​x​t​c​l​o​u​d​:​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​(​.​o​p​u​s​)​,​ ​o​r​ ​j​u​s​t​ ​i​t​s​ ​t​r​a​n​s​c​r​i​p​t​ ​(​.​j​s​o​n​)​.​ ​O​r​ ​a​d​d​ ​a​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​m​a​d​e​ ​a​n​y​w​h​e​r​e​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​m​a​k​e​s​ ​i​t​ ​a​ ​m​e​e​t​i​n​g​.
 			 */
 			intro: string
 			/**
@@ -6463,7 +6995,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			choose_files: string
 			/**
-			 * S​p​e​a​k​e​r​ ​n​a​m​e​s​,​ ​t​a​g​s​ ​a​n​d​ ​t​h​e​ ​s​u​m​m​a​r​y​ ​c​o​m​e​ ​w​i​t​h​ ​t​h​e​ ​f​i​l​e​.​ ​Y​o​u​ ​c​h​o​o​s​e​ ​w​h​o​ ​c​a​n​ ​s​e​e​ ​e​a​c​h​ ​m​e​e​t​i​n​g​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​a​d​d​e​d​.
+			 * S​p​e​a​k​e​r​ ​n​a​m​e​s​,​ ​t​a​g​s​ ​a​n​d​ ​t​h​e​ ​s​u​m​m​a​r​y​ ​c​o​m​e​ ​w​i​t​h​ ​a​ ​C​a​s​s​i​n​i​ ​f​i​l​e​.​ ​A​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​t​r​a​n​s​c​r​i​b​e​d​ ​a​n​d​ ​s​u​m​m​a​r​i​s​e​d​ ​h​e​r​e​,​ ​w​i​t​h​ ​o​n​e​ ​s​p​e​a​k​e​r​ ​f​o​r​ ​t​h​e​ ​w​h​o​l​e​ ​r​e​c​o​r​d​i​n​g​.​ ​Y​o​u​ ​c​h​o​o​s​e​ ​w​h​o​ ​c​a​n​ ​s​e​e​ ​e​a​c​h​ ​m​e​e​t​i​n​g​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​a​d​d​e​d​.
 			 */
 			note: string
 			/**
@@ -6479,9 +7011,29 @@ export type NamespaceViewerTranslation = {
 			 */
 			files_label: string
 			/**
-			 * N​o​t​ ​a​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 * N​o​t​ ​a​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​ ​o​r​ ​a​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
 			 */
 			not_a_meeting: string
+			/**
+			 * T​i​t​l​e
+			 */
+			audio_title_label: string
+			/**
+			 * S​t​a​r​t​e​d
+			 */
+			audio_start_label: string
+			/**
+			 * G​i​v​e​ ​t​h​e​ ​m​e​e​t​i​n​g​ ​a​ ​t​i​t​l​e​.
+			 */
+			audio_title_empty: string
+			/**
+			 * T​h​i​s​ ​t​i​t​l​e​ ​i​s​ ​t​o​o​ ​l​o​n​g​.
+			 */
+			audio_title_too_long: string
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​d​a​t​e​ ​a​n​d​ ​t​i​m​e​ ​t​h​a​t​ ​i​s​ ​n​o​t​ ​i​n​ ​t​h​e​ ​f​u​t​u​r​e​.
+			 */
+			audio_start_invalid: string
 			/**
 			 * R​e​a​d​i​n​g​…
 			 */
@@ -6586,9 +7138,42 @@ export type NamespaceViewerTranslation = {
 			 */
 			running_uploading: string
 			/**
+			 * W​a​i​t​i​n​g​ ​f​o​r​ ​t​h​e​ ​s​e​r​v​e​r​…
+			 */
+			running_waiting: string
+			/**
+			 * Q​u​e​u​e​d​ ​·​ ​{​c​o​u​n​t​|​n​u​m​}​ ​{​{​i​m​p​o​r​t​|​i​m​p​o​r​t​s​}​}​ ​a​h​e​a​d
+			 * @param {number} count
+			 */
+			running_queued: RequiredParams<'count|num'>
+			/**
+			 * F​e​t​c​h​i​n​g​…
+			 */
+			running_fetching: string
+			/**
+			 * C​h​e​c​k​i​n​g​…
+			 */
+			running_checking: string
+			/**
 			 * A​d​d​i​n​g​…
 			 */
 			running_adding: string
+			/**
+			 * P​r​e​p​a​r​i​n​g​ ​t​h​e​ ​a​u​d​i​o​…
+			 */
+			running_preparing_audio: string
+			/**
+			 * W​a​i​t​i​n​g​ ​f​o​r​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​t​o​ ​f​i​n​i​s​h​…
+			 */
+			running_waiting_for_recording: string
+			/**
+			 * W​a​i​t​i​n​g​ ​u​n​t​i​l​ ​i​t​ ​c​a​n​ ​b​e​ ​t​r​a​n​s​c​r​i​b​e​d​…
+			 */
+			running_waiting_for_transcription: string
+			/**
+			 * T​r​a​n​s​c​r​i​b​i​n​g​…
+			 */
+			running_transcribing: string
 			/**
 			 * U​p​l​o​a​d​ ​d​i​d​n​'​t​ ​f​i​n​i​s​h
 			 */
@@ -6602,6 +7187,26 @@ export type NamespaceViewerTranslation = {
 			 */
 			settled_failed: string
 			/**
+			 * T​o​o​ ​b​i​g​ ​t​o​ ​i​m​p​o​r​t​ ​r​i​g​h​t​ ​n​o​w​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
+			 */
+			failed_disk_short: string
+			/**
+			 * T​h​e​ ​d​o​w​n​l​o​a​d​ ​f​r​o​m​ ​y​o​u​r​ ​F​i​l​e​s​ ​s​t​o​p​p​e​d​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			failed_stalled: string
+			/**
+			 * T​h​e​ ​i​m​p​o​r​t​ ​t​o​o​k​ ​t​o​o​ ​l​o​n​g​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			failed_timed_out: string
+			/**
+			 * N​o​t​ ​a​ ​v​a​l​i​d​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i
+			 */
+			failed_invalid_file: string
+			/**
+			 * T​h​i​s​ ​a​u​d​i​o​ ​c​a​n​'​t​ ​b​e​ ​u​s​e​d​:​ ​i​t​ ​c​a​n​'​t​ ​b​e​ ​r​e​a​d​,​ ​o​r​ ​i​t​ ​i​s​ ​l​o​n​g​e​r​ ​t​h​a​n​ ​1​2​ ​h​o​u​r​s
+			 */
+			failed_invalid_audio: string
+			/**
 			 * U​p​l​o​a​d​e​d​,​ ​n​o​t​ ​s​t​a​r​t​e​d
 			 */
 			settled_staged: string
@@ -6614,9 +7219,17 @@ export type NamespaceViewerTranslation = {
 			 */
 			settled_imported: string
 			/**
+			 * M​e​e​t​i​n​g​ ​c​r​e​a​t​e​d
+			 */
+			settled_created: string
+			/**
 			 * T​r​a​n​s​c​r​i​p​t​ ​o​n​l​y
 			 */
 			preview_transcript_only: string
+			/**
+			 * A​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​·​ ​t​r​a​n​s​c​r​i​b​e​d​ ​h​e​r​e
+			 */
+			preview_audio: string
 			/**
 			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​s​p​e​a​k​e​r​|​s​p​e​a​k​e​r​s​}​}
 			 * @param {number} count
@@ -6648,6 +7261,30 @@ export type NamespaceViewerTranslation = {
 			 * @param {number} count
 			 */
 			sharing_shared_with: RequiredParams<'count|num'>
+			/**
+			 * N​o​t​ ​s​h​a​r​e​d​ ​y​e​t
+			 */
+			sharing_not_yet: string
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​w​a​i​t​i​n​g
+			 * @param {number} count
+			 */
+			sharing_waiting: RequiredParams<'count|num'>
+			/**
+			 * N​e​x​t​c​l​o​u​d​ ​l​e​t​s​ ​C​a​s​s​i​n​i​ ​c​r​e​a​t​e​ ​o​n​l​y​ ​2​0​ ​s​h​a​r​e​s​ ​e​v​e​r​y​ ​1​0​ ​m​i​n​u​t​e​s​.​ ​C​a​s​s​i​n​i​ ​w​i​l​l​ ​s​h​a​r​e​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​w​i​t​h​ ​{​n​a​m​e​s​}​ ​a​s​ ​s​o​o​n​ ​a​s​ ​i​t​ ​c​a​n​;​ ​n​o​b​o​d​y​ ​n​e​e​d​s​ ​t​o​ ​d​o​ ​a​n​y​t​h​i​n​g​.
+			 * @param {unknown} names
+			 */
+			sharing_waiting_title: RequiredParams<'names'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​n​o​t​ ​s​h​a​r​e​d
+			 * @param {number} count
+			 */
+			sharing_not_shared: RequiredParams<'count|num'>
+			/**
+			 * N​e​x​t​c​l​o​u​d​ ​r​e​f​u​s​e​d​ ​t​o​ ​s​h​a​r​e​ ​i​t​ ​w​i​t​h​ ​{​n​a​m​e​s​}​.
+			 * @param {unknown} names
+			 */
+			sharing_not_shared_title: RequiredParams<'names'>
 			/**
 			 * y​o​u
 			 */
@@ -6687,13 +7324,26 @@ export type NamespaceViewerTranslation = {
 			 */
 			sharee_none: string
 			/**
-			 * T​h​e​ ​f​i​l​e​ ​i​s​ ​e​m​p​t​y​.
+			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​e​m​p​t​y​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
 			 */
 			file_empty: string
 			/**
-			 * N​o​t​ ​a​ ​p​o​r​t​a​b​l​e​ ​m​e​e​t​i​n​g​:​ ​n​e​i​t​h​e​r​ ​a​n​ ​O​g​g​/​O​p​u​s​ ​r​e​c​o​r​d​i​n​g​ ​n​o​r​ ​a​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​d​o​c​u​m​e​n​t​.
+			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​l​a​r​g​e​r​ ​t​h​a​n​ ​{​l​i​m​i​t​}​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 * @param {unknown} limit
 			 */
-			not_portable: string
+			file_too_large: RequiredParams<'limit'>
+			/**
+			 * T​h​i​s​ ​f​i​l​e​ ​c​o​u​l​d​n​'​t​ ​b​e​ ​r​e​a​d​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​T​r​y​ ​a​d​d​i​n​g​ ​i​t​ ​a​g​a​i​n​.
+			 */
+			file_unreadable: string
+			/**
+			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​d​a​m​a​g​e​d​ ​o​r​ ​i​n​c​o​m​p​l​e​t​e​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​I​f​ ​i​t​ ​c​a​m​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​d​o​w​n​l​o​a​d​ ​i​t​ ​a​g​a​i​n​ ​a​n​d​ ​r​e​t​r​y​.
+			 */
+			file_damaged: string
+			/**
+			 * T​h​i​s​ ​f​i​l​e​ ​w​a​s​ ​m​a​d​e​ ​b​y​ ​a​ ​n​e​w​e​r​ ​v​e​r​s​i​o​n​ ​o​f​ ​C​a​s​s​i​n​i​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​t​o​ ​u​p​d​a​t​e​ ​C​a​s​s​i​n​i​.
+			 */
+			file_newer: string
 			/**
 			 * U​n​t​i​t​l​e​d​ ​m​e​e​t​i​n​g
 			 */
@@ -7557,6 +8207,22 @@ export type NamespaceViewerTranslation = {
 			 */
 			audio_channels: RequiredParams<'count|num'>
 		}
+		summary_sent: {
+			/**
+			 * S​e​n​t​ ​t​o​ ​{​h​o​s​t​}
+			 * @param {unknown} host
+			 */
+			chip: RequiredParams<'host'>
+			/**
+			 * W​h​e​r​e​ ​t​h​i​s​ ​s​u​m​m​a​r​y​ ​w​a​s​ ​s​e​n​t
+			 */
+			panel_label: string
+			/**
+			 * A​ ​s​u​m​m​a​r​y​ ​o​f​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​w​a​s​ ​s​e​n​t​ ​t​o​ ​{​h​o​s​t​}​.
+			 * @param {unknown} host
+			 */
+			notice: RequiredParams<'host'>
+		}
 		timing: {
 			/**
 			 * P​a​s​s​a​g​e​-​t​i​m​e​d
@@ -8344,6 +9010,11 @@ export type NamespaceViewerTranslation = {
 			 * @param {number} count
 			 */
 			meetings: RequiredParams<'count|num'>
+			/**
+			 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​s​o​u​r​c​e​|​s​o​u​r​c​e​s​}​}​ ​u​n​a​v​a​i​l​a​b​l​e
+			 * @param {number} count
+			 */
+			sources_unavailable: RequiredParams<'count|num'>
 		}
 		document: {
 			/**
@@ -8362,6 +9033,14 @@ export type NamespaceViewerTranslation = {
 			 * R​e​n​a​m​e
 			 */
 			rename_tooltip: string
+			/**
+			 * D​e​l​e​t​e​ ​t​h​e​ ​i​n​s​i​g​h​t
+			 */
+			delete_button_label: string
+			/**
+			 * D​e​l​e​t​e
+			 */
+			delete_tooltip: string
 			/**
 			 * C​l​o​s​e​ ​t​h​e​ ​i​n​s​i​g​h​t
 			 */
@@ -8469,6 +9148,25 @@ export type NamespaceViewerTranslation = {
 			 * A​t​t​e​m​p​t
 			 */
 			attempt_label: string
+		}
+		'delete': {
+			/**
+			 * D​e​l​e​t​e​ ​“​{​n​a​m​e​}​”​?
+			 * @param {unknown} name
+			 */
+			confirm_title: RequiredParams<'name'>
+			/**
+			 * R​e​m​o​v​e​s​ ​t​h​i​s​ ​i​n​s​i​g​h​t​ ​f​r​o​m​ ​y​o​u​r​ ​l​i​s​t​ ​a​n​d​ ​m​o​v​e​s​ ​i​t​s​ ​d​o​c​u​m​e​n​t​ ​t​o​ ​y​o​u​r​ ​N​e​x​t​c​l​o​u​d​ ​t​r​a​s​h​ ​b​i​n​.​ ​T​h​e​ ​m​e​e​t​i​n​g​s​ ​i​t​ ​w​a​s​ ​m​a​d​e​ ​f​r​o​m​ ​a​r​e​ ​n​o​t​ ​a​f​f​e​c​t​e​d​.
+			 */
+			confirm_body: string
+			/**
+			 * R​e​m​o​v​e​s​ ​t​h​i​s​ ​i​n​s​i​g​h​t​ ​f​r​o​m​ ​y​o​u​r​ ​l​i​s​t​.​ ​T​h​e​ ​m​e​e​t​i​n​g​s​ ​i​t​ ​w​a​s​ ​m​a​d​e​ ​f​r​o​m​ ​a​r​e​ ​n​o​t​ ​a​f​f​e​c​t​e​d​.
+			 */
+			confirm_body_no_document: string
+			/**
+			 * D​e​l​e​t​e​ ​i​n​s​i​g​h​t
+			 */
+			confirm_button: string
 		}
 		'export': {
 			/**
@@ -8865,6 +9563,10 @@ export type TranslationFunctions = {
 			 */
 			storage: () => LocalizedString
 			/**
+			 * Webhooks
+			 */
+			webhooks: () => LocalizedString
+			/**
 			 * Help
 			 */
 			help: () => LocalizedString
@@ -9003,6 +9705,26 @@ export type TranslationFunctions = {
 				 * People search failed (HTTP {status}).
 				 */
 				people_search_failed: (arg: { status: unknown }) => LocalizedString
+				/**
+				 * Cassini is busy right now. Try again in a moment.
+				 */
+				refused_busy: () => LocalizedString
+				/**
+				 * This file is larger than {limit} and can't be imported.
+				 */
+				refused_too_large: (arg: { limit: unknown }) => LocalizedString
+				/**
+				 * This upload can't be used any more. Add the file again.
+				 */
+				refused_add_again: () => LocalizedString
+				/**
+				 * This file is still uploading or importing. Try again when it has finished.
+				 */
+				refused_uploading: () => LocalizedString
+				/**
+				 * The meeting has already been added and shared, so it can no longer be canceled.
+				 */
+				refused_cancel_too_late: () => LocalizedString
 			}
 			data_provider: {
 				/**
@@ -10741,7 +11463,7 @@ export type TranslationFunctions = {
 					 */
 					title: () => LocalizedString
 					/**
-					 * Talk needs Cassini's recording-server URL and its recording secret. Cassini generates the secret itself but cannot write Talk's configuration, so the values have to be given to Talk.
+					 * Talk needs Cassini's recording-server URL and its recording secret. Cassini generates the secret itself but cannot write Talk's configuration, so the values have to be given to Talk. On Nextcloud All-in-One, also turn off AIO's Talk Recording-server and set NEXTCLOUD_KEEP_DISABLED_APPS=true, or AIO removes these values every time Nextcloud starts. That setting also stops AIO removing other apps you disable later; see AIO restart persistence in Cassini's install guide.
 					 */
 					intro: () => LocalizedString
 					/**
@@ -11718,7 +12440,7 @@ export type TranslationFunctions = {
 				 */
 				probe_failed: () => LocalizedString
 				/**
-				 * Talk refused Cassini. Cassini is not set up as Talk's recording backend yet, or the recording secret Talk has does not match Cassini's.
+				 * Talk refused Cassini. Cassini is not set up as Talk's recording backend yet, or the recording secret Talk has does not match Cassini's. If this comes back after every Nextcloud restart, update or backup, something in Nextcloud's startup is resetting Talk's recording backend. Nextcloud All-in-One does this by default.
 				 */
 				recording_auth_rejected: () => LocalizedString
 				/**
@@ -12805,6 +13527,68 @@ export type TranslationFunctions = {
 				 */
 				save_in_progress: () => LocalizedString
 			}
+			imports: {
+				/**
+				 * Imports
+				 */
+				heading: () => LocalizedString
+				/**
+				 * How many meeting imports run at the same time, across everyone, and how large an imported file may be. Each person's own imports still run one at a time.
+				 */
+				intro: () => LocalizedString
+				/**
+				 * Imports at once
+				 */
+				limit_label: () => LocalizedString
+				/**
+				 * 1 to {max}
+				 */
+				range: (arg: { max: unknown }) => LocalizedString
+				/**
+				 * Save import settings
+				 */
+				save_label: () => LocalizedString
+				/**
+				 * Each running import keeps its file and a working copy on this server's disk, which recordings also use. An import starts only when it fits while 5 GiB stay free for recordings.
+				 */
+				help: () => LocalizedString
+				/**
+				 * The default is {value}. A value saved here applies at once and is kept when the app is redeployed.
+				 */
+				default_hint: (arg: { value: unknown }) => LocalizedString
+				/**
+				 * Saved. Running imports finish; new ones start within the new limits.
+				 */
+				saved: () => LocalizedString
+				/**
+				 * Largest file (MiB)
+				 */
+				size_label: () => LocalizedString
+				/**
+				 * 1 to {max}
+				 */
+				size_range: (arg: { max: unknown }) => LocalizedString
+				/**
+				 * A larger file is refused before it is uploaded. The default and the most allowed is {max} MiB (4 GiB). Imports already accepted are not affected by a lower value.
+				 */
+				size_help: (arg: { max: unknown }) => LocalizedString
+				/**
+				 * Choose a whole number of MiB from 1 to {max}. {max} is the most the server allows.
+				 */
+				size_out_of_range: (arg: { max: unknown }) => LocalizedString
+				/**
+				 * Loading import settings…
+				 */
+				loading: () => LocalizedString
+				/**
+				 * Import settings couldn't be loaded: {detail}
+				 */
+				load_failed: (arg: { detail: unknown }) => LocalizedString
+				/**
+				 * Choose a whole number from 1 to {max}. {max} is the most the server allows.
+				 */
+				out_of_range: (arg: { max: unknown }) => LocalizedString
+			}
 			retention_policy: {
 				/**
 				 * Keep forever
@@ -13074,6 +13858,18 @@ export type TranslationFunctions = {
 				 * The person who started the recording always receives it.
 				 */
 				audience_moderators_starter: () => LocalizedString
+				/**
+				 * Always include the person who started the recording
+				 */
+				starter_label: () => LocalizedString
+				/**
+				 * On by default. Turn it off so that someone who starts a recording, or owns a room that records automatically, receives it only if they are in the audience chosen above.
+				 */
+				starter_description: () => LocalizedString
+				/**
+				 * The person who started the recording receives it only if they are in this audience, or if nobody else can receive it.
+				 */
+				starter_left_out: () => LocalizedString
 				/**
 				 * In a one-to-one conversation, both people receive it.
 				 */
@@ -13449,6 +14245,370 @@ export type TranslationFunctions = {
 				 */
 				remove_all_turns_off: () => LocalizedString
 			}
+			webhook: {
+				/**
+				 * Webhooks
+				 */
+				heading: () => LocalizedString
+				/**
+				 * Send recording and summary events to Windmill, n8n or your own service. Use them to act when a meeting is recorded, published or summarised. Every message is signed, so your service can check it came from Cassini. Events come from every recorded meeting on this Nextcloud, in every room, including one-to-one calls.
+				 */
+				intro: () => LocalizedString
+				/**
+				 * Event reference
+				 */
+				reference: () => LocalizedString
+				/**
+				 * Loading webhook settings…
+				 */
+				loading: () => LocalizedString
+				/**
+				 * No operator client is available.
+				 */
+				no_client: () => LocalizedString
+				/**
+				 * No receiver yet
+				 */
+				empty_title: () => LocalizedString
+				/**
+				 * Configure the address of a service that accepts a {post}, and a secret to sign each message with.
+				 */
+				empty_text: (arg: { post: unknown }) => LocalizedString
+				/**
+				 * Set up a receiver
+				 */
+				set_up: () => LocalizedString
+				/**
+				 * Your receiver could not be loaded
+				 */
+				load_failed_title: () => LocalizedString
+				/**
+				 * Cassini could not use its saved webhook settings when it started. It is not sending events until you set up the receiver again.
+				 */
+				load_failed_text: () => LocalizedString
+				/**
+				 * Reason: {reason}
+				 */
+				load_failed_reason: (arg: { reason: unknown }) => LocalizedString
+				/**
+				 * Receiver
+				 */
+				section_receiver: () => LocalizedString
+				/**
+				 * Delivery
+				 */
+				section_delivery: () => LocalizedString
+				/**
+				 * Address
+				 */
+				address: () => LocalizedString
+				/**
+				 * Signing secret
+				 */
+				secret: () => LocalizedString
+				/**
+				 * Set
+				 */
+				secret_set: () => LocalizedString
+				/**
+				 * Hidden once saved. Your receiver uses it to check that each message came from Cassini.
+				 */
+				secret_hidden: () => LocalizedString
+				/**
+				 * Replace
+				 */
+				replace: () => LocalizedString
+				/**
+				 * New secret
+				 */
+				new_secret_placeholder: () => LocalizedString
+				/**
+				 * Save secret
+				 */
+				save_secret: () => LocalizedString
+				/**
+				 * Events
+				 */
+				events: () => LocalizedString
+				/**
+				 * timeout {seconds} s
+				 */
+				timeout_fact: (arg: { seconds: unknown }) => LocalizedString
+				/**
+				 * Delivering
+				 */
+				status_delivering: () => LocalizedString
+				/**
+				 * Receiver is not accepting messages
+				 */
+				status_failing: () => LocalizedString
+				/**
+				 * No meeting events yet
+				 */
+				status_idle: () => LocalizedString
+				/**
+				 * Last message delivered {when}
+				 */
+				last_delivered: (arg: { when: unknown }) => LocalizedString
+				/**
+				 * No meeting event delivered yet
+				 */
+				never_delivered: () => LocalizedString
+				/**
+				 * Delivered
+				 */
+				fact_delivered: () => LocalizedString
+				/**
+				 * Waiting to be sent
+				 */
+				fact_waiting: () => LocalizedString
+				/**
+				 * Gave up after 24 hours
+				 */
+				fact_failed: () => LocalizedString
+				/**
+				 * last 7 days
+				 */
+				last_7_days: () => LocalizedString
+				/**
+				 * retrying, at most 5 min apart
+				 */
+				retrying: () => LocalizedString
+				/**
+				 * Latest error, {when}: {error}
+				 */
+				latest_error: (arg: { error: unknown, when: unknown }) => LocalizedString
+				/**
+				 * Latest error: {error}
+				 */
+				latest_error_untimed: (arg: { error: unknown }) => LocalizedString
+				/**
+				 * A 401 or 403 usually means the receiver is checking with a different secret. Replace the secret here or on the receiver. Messages still waiting are sent once it accepts them.
+				 */
+				auth_hint: () => LocalizedString
+				/**
+				 * Send test event
+				 */
+				send_test: () => LocalizedString
+				/**
+				 * Sending…
+				 */
+				sending_test: () => LocalizedString
+				/**
+				 * Saved. Send a test event to check that your receiver accepts it.
+				 */
+				saved_hint: () => LocalizedString
+				/**
+				 * Receiver answered HTTP {status} in {ms} ms.
+				 */
+				test_answered: (arg: { ms: unknown, status: unknown }) => LocalizedString
+				/**
+				 * It did not accept the signature.
+				 */
+				test_auth_refused: () => LocalizedString
+				/**
+				 * No answer from the receiver: {error}
+				 */
+				test_no_answer: (arg: { error: unknown }) => LocalizedString
+				/**
+				 * Not sent. This address is link-local or a cloud metadata service, and Cassini never connects to those. Use your receiver's address on your network or the internet.
+				 */
+				test_address_not_allowed: () => LocalizedString
+				/**
+				 * No receiver is saved. Set one up before sending a test event.
+				 */
+				test_not_configured: () => LocalizedString
+				/**
+				 * No answer in time. Either the receiver is slow or Cassini could not be reached.
+				 */
+				test_gateway_timeout: () => LocalizedString
+				/**
+				 * Remove receiver
+				 */
+				remove: () => LocalizedString
+				/**
+				 * Stop sending events and delete the address and secret?
+				 */
+				remove_confirm_text: () => LocalizedString
+				/**
+				 * Remove
+				 */
+				remove_confirm: () => LocalizedString
+				/**
+				 * Keep it
+				 */
+				keep: () => LocalizedString
+				/**
+				 * Set up a receiver
+				 */
+				form_new: () => LocalizedString
+				/**
+				 * Edit receiver
+				 */
+				form_edit: () => LocalizedString
+				/**
+				 * Receiver address
+				 */
+				field_url: () => LocalizedString
+				/**
+				 * https://…
+				 */
+				url_placeholder: () => LocalizedString
+				/**
+				 * Cassini sends a {post} with a JSON body. Redirects are not followed.
+				 */
+				url_help: (arg: { post: unknown }) => LocalizedString
+				/**
+				 * Wait for an answer
+				 */
+				field_timeout: () => LocalizedString
+				/**
+				 * seconds
+				 */
+				seconds: () => LocalizedString
+				/**
+				 * Signing secret
+				 */
+				field_secret: () => LocalizedString
+				/**
+				 * Paste or generate
+				 */
+				secret_placeholder_new: () => LocalizedString
+				/**
+				 * Leave empty to keep the saved secret
+				 */
+				secret_placeholder_keep: () => LocalizedString
+				/**
+				 * Generate
+				 */
+				generate: () => LocalizedString
+				/**
+				 * Copy it now and give it to your receiver; it is not shown after saving.
+				 */
+				generated_new: () => LocalizedString
+				/**
+				 * Generated secret
+				 */
+				generated_label: () => LocalizedString
+				/**
+				 * Copy
+				 */
+				copy: () => LocalizedString
+				/**
+				 * Your browser blocked copying. The secret is selected, so copy it with your keyboard.
+				 */
+				copy_blocked: () => LocalizedString
+				/**
+				 * Events to send
+				 */
+				field_events: () => LocalizedString
+				/**
+				 * Select all
+				 */
+				select_all: () => LocalizedString
+				/**
+				 * Cassini sends only the events you tick. Events added in later versions stay off until you tick them here.
+				 */
+				events_help: () => LocalizedString
+				/**
+				 * {count|num} {{event|events}} waiting for the old address will be deleted when you save.
+				 */
+				address_change_drops_waiting: (arg: { count: number }) => LocalizedString
+				/**
+				 * Enter the receiver's plain address, starting with https:// or http:// (an international name in its xn-- form).
+				 */
+				error_url: () => LocalizedString
+				/**
+				 * This address is link-local or a cloud metadata service, and Cassini never connects to those. Use your receiver's address on your network or the internet.
+				 */
+				error_address_not_allowed: () => LocalizedString
+				/**
+				 * Enter a whole number of seconds, from 1 to 60.
+				 */
+				error_timeout: () => LocalizedString
+				/**
+				 * A receiver needs a signing secret. Generate one, or paste the one your receiver expects.
+				 */
+				error_secret: () => LocalizedString
+				/**
+				 * A new address needs its own secret. Generate one, or paste the one the new receiver expects.
+				 */
+				error_secret_new_url: () => LocalizedString
+				/**
+				 * Use at least 32 characters. Generate one to get a strong secret.
+				 */
+				error_secret_short: () => LocalizedString
+				/**
+				 * Pick at least one event.
+				 */
+				error_events: () => LocalizedString
+				/**
+				 * This version of Cassini does not know one of these events. Tick them again.
+				 */
+				error_event_unknown: () => LocalizedString
+				/**
+				 * Why summaries are sent (optional)
+				 */
+				field_summary_notice: () => LocalizedString
+				/**
+				 * e.g. Summaries are kept in the project wiki.
+				 */
+				summary_notice_placeholder: () => LocalizedString
+				/**
+				 * Shown on each meeting, and in the room's chat when the whole room gets the recording: “{notice}”
+				 */
+				summary_notice_preview: (arg: { notice: unknown }) => LocalizedString
+				/**
+				 * Notice: “{notice}”
+				 */
+				saved_notice: (arg: { notice: unknown }) => LocalizedString
+				/**
+				 * Summaries are being sent, but meetings can't show where to, because of how this address is written. Edit the receiver and save its plain address (an international name in its xn-- form).
+				 */
+				summary_notice_unnamed: () => LocalizedString
+				/**
+				 * Write the reason as plain text on one line, without line breaks, invisible characters or Markdown links.
+				 */
+				error_summary_notice_invalid: () => LocalizedString
+				/**
+				 * Don't start a word with @: in Talk it would mention someone.
+				 */
+				error_summary_notice_mention: () => LocalizedString
+				/**
+				 * Use at most {max|num} characters.
+				 */
+				error_summary_notice_too_long: (arg: { max: number }) => LocalizedString
+				event: {
+					/**
+					 * The recorder started
+					 */
+					recording_started: () => LocalizedString
+					/**
+					 * The recording was stored
+					 */
+					recording_stopped: () => LocalizedString
+					/**
+					 * The meeting was delivered to the room
+					 */
+					recording_published: () => LocalizedString
+					/**
+					 * Recording, transcription or publishing failed
+					 */
+					recording_failed: () => LocalizedString
+					/**
+					 * A summary was written; {emphasis}
+					 */
+					summary_completed: (arg: { emphasis: unknown }) => LocalizedString
+					/**
+					 * includes its full text, for every recorded meeting
+					 */
+					summary_completed_emphasis: () => LocalizedString
+					/**
+					 * A summary could not be written
+					 */
+					summary_failed: () => LocalizedString
+				}
+			}
 		}
 		insights: {
 			generate_card: {
@@ -13755,6 +14915,10 @@ export type TranslationFunctions = {
 				 */
 				rename_unavailable: () => LocalizedString
 				/**
+				 * That insight is no longer there, or this deployment cannot delete insights.
+				 */
+				delete_unavailable: () => LocalizedString
+				/**
 				 * That insight is not available to you, or this deployment cannot create insights.
 				 */
 				insight_unavailable: () => LocalizedString
@@ -13762,6 +14926,10 @@ export type TranslationFunctions = {
 				 * This insight is already running.
 				 */
 				already_running: () => LocalizedString
+				/**
+				 * This insight is still running. Delete it once it has finished.
+				 */
+				delete_running: () => LocalizedString
 				unreachable: {
 					/**
 					 * Could not reach Cassini to start the insight{detail}.
@@ -13783,6 +14951,10 @@ export type TranslationFunctions = {
 					 * Could not reach Cassini to rename the insight{detail}.
 					 */
 					rename: (arg: { detail: unknown }) => LocalizedString
+					/**
+					 * Could not reach Cassini to delete the insight{detail}.
+					 */
+					'delete': (arg: { detail: unknown }) => LocalizedString
 				}
 				cassini_failed: {
 					/**
@@ -13805,6 +14977,10 @@ export type TranslationFunctions = {
 					 * Cassini could not rename the insight.
 					 */
 					rename: () => LocalizedString
+					/**
+					 * Cassini could not delete the insight. Its document may still be in your Files.
+					 */
+					'delete': () => LocalizedString
 				}
 				failed_status: {
 					/**
@@ -13827,6 +15003,10 @@ export type TranslationFunctions = {
 					 * Could not rename the insight (HTTP {status}).
 					 */
 					rename: (arg: { status: unknown }) => LocalizedString
+					/**
+					 * Could not delete the insight (HTTP {status}).
+					 */
+					'delete': (arg: { status: unknown }) => LocalizedString
 				}
 			}
 			summary_action: {
@@ -14040,6 +15220,26 @@ export type TranslationFunctions = {
 				 * Imported
 				 */
 				imported_badge: () => LocalizedString
+				/**
+				 * Uploaded by {name} on {date}
+				 */
+				uploaded_by_on: (arg: { date: unknown, name: unknown }) => LocalizedString
+				/**
+				 * Uploaded by {name}
+				 */
+				uploaded_by: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * Uploaded on {date}
+				 */
+				uploaded_on: (arg: { date: unknown }) => LocalizedString
+				/**
+				 * Uploaded into this archive
+				 */
+				uploaded_here: () => LocalizedString
+				/**
+				 * Uploaded
+				 */
+				uploaded_badge: () => LocalizedString
 				search_label: {
 					meetings: {
 						/**
@@ -14725,7 +15925,7 @@ export type TranslationFunctions = {
 				 */
 				close: () => LocalizedString
 				/**
-				 * Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json).
+				 * Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json). Or add an audio recording made anywhere, and Cassini makes it a meeting.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -14745,7 +15945,7 @@ export type TranslationFunctions = {
 				 */
 				choose_files: () => LocalizedString
 				/**
-				 * Speaker names, tags and the summary come with the file. You choose who can see each meeting before it is added.
+				 * Speaker names, tags and the summary come with a Cassini file. An audio recording is transcribed and summarised here, with one speaker for the whole recording. You choose who can see each meeting before it is added.
 				 */
 				note: () => LocalizedString
 				/**
@@ -14761,9 +15961,29 @@ export type TranslationFunctions = {
 				 */
 				files_label: () => LocalizedString
 				/**
-				 * Not a meeting file from Cassini, so it was skipped.
+				 * Not a meeting file from Cassini or an audio recording, so it was skipped.
 				 */
 				not_a_meeting: () => LocalizedString
+				/**
+				 * Title
+				 */
+				audio_title_label: () => LocalizedString
+				/**
+				 * Started
+				 */
+				audio_start_label: () => LocalizedString
+				/**
+				 * Give the meeting a title.
+				 */
+				audio_title_empty: () => LocalizedString
+				/**
+				 * This title is too long.
+				 */
+				audio_title_too_long: () => LocalizedString
+				/**
+				 * Choose a date and time that is not in the future.
+				 */
+				audio_start_invalid: () => LocalizedString
 				/**
 				 * Reading…
 				 */
@@ -14861,9 +16081,41 @@ export type TranslationFunctions = {
 				 */
 				running_uploading: () => LocalizedString
 				/**
+				 * Waiting for the server…
+				 */
+				running_waiting: () => LocalizedString
+				/**
+				 * Queued · {count|num} {{import|imports}} ahead
+				 */
+				running_queued: (arg: { count: number }) => LocalizedString
+				/**
+				 * Fetching…
+				 */
+				running_fetching: () => LocalizedString
+				/**
+				 * Checking…
+				 */
+				running_checking: () => LocalizedString
+				/**
 				 * Adding…
 				 */
 				running_adding: () => LocalizedString
+				/**
+				 * Preparing the audio…
+				 */
+				running_preparing_audio: () => LocalizedString
+				/**
+				 * Waiting for a recording to finish…
+				 */
+				running_waiting_for_recording: () => LocalizedString
+				/**
+				 * Waiting until it can be transcribed…
+				 */
+				running_waiting_for_transcription: () => LocalizedString
+				/**
+				 * Transcribing…
+				 */
+				running_transcribing: () => LocalizedString
 				/**
 				 * Upload didn't finish
 				 */
@@ -14877,6 +16129,26 @@ export type TranslationFunctions = {
 				 */
 				settled_failed: () => LocalizedString
 				/**
+				 * Too big to import right now. Ask your administrator.
+				 */
+				failed_disk_short: () => LocalizedString
+				/**
+				 * The download from your Files stopped. Try again.
+				 */
+				failed_stalled: () => LocalizedString
+				/**
+				 * The import took too long. Try again.
+				 */
+				failed_timed_out: () => LocalizedString
+				/**
+				 * Not a valid meeting file from Cassini
+				 */
+				failed_invalid_file: () => LocalizedString
+				/**
+				 * This audio can't be used: it can't be read, or it is longer than 12 hours
+				 */
+				failed_invalid_audio: () => LocalizedString
+				/**
 				 * Uploaded, not started
 				 */
 				settled_staged: () => LocalizedString
@@ -14889,9 +16161,17 @@ export type TranslationFunctions = {
 				 */
 				settled_imported: () => LocalizedString
 				/**
+				 * Meeting created
+				 */
+				settled_created: () => LocalizedString
+				/**
 				 * Transcript only
 				 */
 				preview_transcript_only: () => LocalizedString
+				/**
+				 * Audio recording · transcribed here
+				 */
+				preview_audio: () => LocalizedString
 				/**
 				 * {count|num} {{speaker|speakers}}
 				 */
@@ -14920,6 +16200,26 @@ export type TranslationFunctions = {
 				 * Shared with {count|num} {{recipient|recipients}}
 				 */
 				sharing_shared_with: (arg: { count: number }) => LocalizedString
+				/**
+				 * Not shared yet
+				 */
+				sharing_not_yet: () => LocalizedString
+				/**
+				 * {count|num} waiting
+				 */
+				sharing_waiting: (arg: { count: number }) => LocalizedString
+				/**
+				 * Nextcloud lets Cassini create only 20 shares every 10 minutes. Cassini will share this meeting with {names} as soon as it can; nobody needs to do anything.
+				 */
+				sharing_waiting_title: (arg: { names: unknown }) => LocalizedString
+				/**
+				 * {count|num} not shared
+				 */
+				sharing_not_shared: (arg: { count: number }) => LocalizedString
+				/**
+				 * Nextcloud refused to share it with {names}.
+				 */
+				sharing_not_shared_title: (arg: { names: unknown }) => LocalizedString
 				/**
 				 * you
 				 */
@@ -14957,13 +16257,25 @@ export type TranslationFunctions = {
 				 */
 				sharee_none: () => LocalizedString
 				/**
-				 * The file is empty.
+				 * This file is empty, so it was skipped.
 				 */
 				file_empty: () => LocalizedString
 				/**
-				 * Not a portable meeting: neither an Ogg/Opus recording nor a transcription document.
+				 * This file is larger than {limit}, so it was skipped.
 				 */
-				not_portable: () => LocalizedString
+				file_too_large: (arg: { limit: unknown }) => LocalizedString
+				/**
+				 * This file couldn't be read, so it was skipped. Try adding it again.
+				 */
+				file_unreadable: () => LocalizedString
+				/**
+				 * This file is damaged or incomplete, so it was skipped. If it came from Cassini, download it again and retry.
+				 */
+				file_damaged: () => LocalizedString
+				/**
+				 * This file was made by a newer version of Cassini, so it was skipped. Ask your administrator to update Cassini.
+				 */
+				file_newer: () => LocalizedString
 				/**
 				 * Untitled meeting
 				 */
@@ -15757,6 +17069,20 @@ export type TranslationFunctions = {
 				 */
 				audio_channels: (arg: { count: number }) => LocalizedString
 			}
+			summary_sent: {
+				/**
+				 * Sent to {host}
+				 */
+				chip: (arg: { host: unknown }) => LocalizedString
+				/**
+				 * Where this summary was sent
+				 */
+				panel_label: () => LocalizedString
+				/**
+				 * A summary of this meeting was sent to {host}.
+				 */
+				notice: (arg: { host: unknown }) => LocalizedString
+			}
 			timing: {
 				/**
 				 * Passage-timed
@@ -16500,6 +17826,10 @@ export type TranslationFunctions = {
 				 * {count|num} {{meeting|meetings}}
 				 */
 				meetings: (arg: { count: number }) => LocalizedString
+				/**
+				 * {count|num} {{source|sources}} unavailable
+				 */
+				sources_unavailable: (arg: { count: number }) => LocalizedString
 			}
 			document: {
 				/**
@@ -16518,6 +17848,14 @@ export type TranslationFunctions = {
 				 * Rename
 				 */
 				rename_tooltip: () => LocalizedString
+				/**
+				 * Delete the insight
+				 */
+				delete_button_label: () => LocalizedString
+				/**
+				 * Delete
+				 */
+				delete_tooltip: () => LocalizedString
 				/**
 				 * Close the insight
 				 */
@@ -16618,6 +17956,24 @@ export type TranslationFunctions = {
 				 * Attempt
 				 */
 				attempt_label: () => LocalizedString
+			}
+			'delete': {
+				/**
+				 * Delete “{name}”?
+				 */
+				confirm_title: (arg: { name: unknown }) => LocalizedString
+				/**
+				 * Removes this insight from your list and moves its document to your Nextcloud trash bin. The meetings it was made from are not affected.
+				 */
+				confirm_body: () => LocalizedString
+				/**
+				 * Removes this insight from your list. The meetings it was made from are not affected.
+				 */
+				confirm_body_no_document: () => LocalizedString
+				/**
+				 * Delete insight
+				 */
+				confirm_button: () => LocalizedString
 			}
 			'export': {
 				/**

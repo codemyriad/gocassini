@@ -118,8 +118,9 @@ Flags:
 	failures := 0
 	for _, file := range fs.Args() {
 		local, err := filepath.Abs(file)
+		var info os.FileInfo
 		if err == nil {
-			_, err = os.Stat(local)
+			info, err = os.Stat(local)
 		}
 		if err != nil {
 			fmt.Fprintf(stderr, "%s: %v\n", file, err)
@@ -134,11 +135,15 @@ Flags:
 		if err := store.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
 			return fail(err)
 		}
-		result, err := importer.run(ctx, meetingImportRequest{
+		// The same size-scaled time limit as an uploaded import: the
+		// importer's client has no whole-request timeout of its own.
+		runCtx, cancelRun := context.WithTimeout(ctx, importTimeLimit(ImportJob{ExpectedBytes: info.Size()}))
+		result, err := importer.run(runCtx, meetingImportRequest{
 			ImportID: job.ID, CreatedBy: job.CreatedBy, LocalPath: local, Audience: audience,
 		}, func(state, phase string) {
 			_ = store.SetImportJobState(ctx, job.ID, state, phase, "")
 		})
+		cancelRun()
 		if err != nil {
 			_ = store.SetImportJobState(ctx, job.ID, importStateFailed, "", err.Error())
 			fmt.Fprintf(stderr, "%s: %v\n", file, err)
@@ -146,8 +151,18 @@ Flags:
 			continue
 		}
 		_ = store.SetImportJobProvenance(ctx, job.ID, result.Format, result.ContentID, result.SourceRoomID, result.CreatedAtUTC, result.RecordedAtLocal)
+		// Who Nextcloud's limit on new shares held back is recorded before the
+		// row is done, as for an uploaded import: the operator's completion pass,
+		// once it is started again, reads them and shares with them (#484).
+		waiting := deferredShares(result.NotSharedWith)
+		if err := store.RecordImportShares(ctx, job.ID, waiting, refusedShares(result.NotSharedWith)); err != nil {
+			return fail(err)
+		}
 		if err := store.SetImportJobOutcome(ctx, job.ID, result.DeliveredName, result.FileID, result.ImportedAtUTC); err != nil {
 			return fail(err)
+		}
+		if len(waiting) > 0 {
+			fmt.Fprintf(stderr, "%s: Nextcloud's limit on new shares held back %d recipient(s); the operator shares with them once it is running again and the limit allows\n", filepath.Base(file), len(waiting))
 		}
 		line, _ := json.Marshal(result)
 		fmt.Fprintf(stdout, "%s -> %s\n", filepath.Base(file), string(line))

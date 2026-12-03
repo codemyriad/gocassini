@@ -278,7 +278,7 @@ func TestRecordSlotFreedBeforeTalkDeliveryCompletes(t *testing.T) {
 func TestPublishTimeoutKillsHungPublish(t *testing.T) {
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -343,7 +343,7 @@ func TestPublishTimeoutKillsHungPublish(t *testing.T) {
 
 func TestClaimBuildRunningClaimsOnlyQueuedRows(t *testing.T) {
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -373,7 +373,7 @@ func TestClaimBuildRunningClaimsOnlyQueuedRows(t *testing.T) {
 
 func TestClaimBuildRunningRejectsStaleAttemptAndSource(t *testing.T) {
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -436,7 +436,7 @@ WHERE id = 'rerun-claim';`); err != nil {
 
 func TestMarkPublishRunningClaimsOnlyQueuedRows(t *testing.T) {
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
-	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}

@@ -132,7 +132,7 @@ func newBarePublishRuntime(t *testing.T, logger *log.Logger) (*Runtime, func()) 
 	t.Helper()
 	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore() error = %v", err)
 	}
@@ -758,7 +758,7 @@ func TestPublishRefusesASealedArtifactThatChanged(t *testing.T) {
 // sent a reader looking for a storage problem that did not exist.
 func TestNewRuntimeDoesNotGuessAPublishSink(t *testing.T) {
 	tmp := t.TempDir()
-	store, err := OpenStore(filepath.Join(tmp, "jobs.sqlite3"))
+	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
 		t.Fatalf("OpenStore: %v", err)
 	}
@@ -771,7 +771,7 @@ func TestNewRuntimeDoesNotGuessAPublishSink(t *testing.T) {
 		WorkRoot:    filepath.Join(tmp, "jobs"),
 		SiteRoot:    filepath.Join(tmp, "site"),
 		PublishSink: publishSinkNextcloudFiles,
-	}, logger, ioDiscard{}, ioDiscard{})
+	}, newSupportJournal(filepath.Join(tmp, "jobs")), logger, ioDiscard{}, ioDiscard{})
 	// Join the workers before reading their log buffer or removing their
 	// persistent diagnostic directory at the end of the test.
 	rt.Shutdown()

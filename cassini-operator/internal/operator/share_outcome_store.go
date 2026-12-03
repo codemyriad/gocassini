@@ -130,8 +130,10 @@ func capturedAudience(job Job) (audience []sharePrincipal, captured bool) {
 		seen[kind+"\x00"+id] = true
 		audience = append(audience, sharePrincipal{Type: kind, ID: id})
 	}
+	// The starter, unless the recording left them out (#505) and had
+	// someone else to give it to.
 	if job.TalkBinding != nil {
-		if state, err := decodeTalkBinding(*job.TalkBinding); err == nil {
+		if state, err := decodeTalkBinding(*job.TalkBinding); err == nil && (state.ShareWithStarter == nil || *state.ShareWithStarter || len(roster) == 0) {
 			add("user", state.Owner)
 		}
 	}
