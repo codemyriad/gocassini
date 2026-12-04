@@ -15,6 +15,7 @@
     "./ui/richText": "./src/components/ui/richText.ts",
     "./ui/*": "./src/components/ui/*",
     "./insights": "./src/viewer/insights.ts",
+    "./topics": "./src/viewer/topics.ts",
     "./insightName": "./src/viewer/insightName.ts",
     "./imports": "./src/viewer/imports.ts",
     "./meetingSummary": "./src/viewer/meetingSummary.ts",

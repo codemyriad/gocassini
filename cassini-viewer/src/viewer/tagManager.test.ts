@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { get } from "svelte/store";
 
 import { AnnotationError, type TagJob, type VocabularyTag } from "./annotations";
@@ -126,13 +126,13 @@ describe("jobStatus", () => {
 
 describe("createJobTracker", () => {
   let provider: ReturnType<typeof fakeProvider>;
-  let changed: ReturnType<typeof vi.fn>;
+  let changed: Mock<() => void>;
   let tracker: ReturnType<typeof createJobTracker>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     provider = fakeProvider();
-    changed = vi.fn();
+    changed = vi.fn<() => void>();
     tracker = createJobTracker(provider, changed);
   });
 

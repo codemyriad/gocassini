@@ -4,4 +4,4 @@ import de from "../../de/app/index.js";
 import json from "./index.json";
 
 // Formal German: falls back to the informal German, then English.
-export default mergeTranslations<NamespaceAppTranslation>(de, json);
+export default mergeTranslations<NamespaceAppTranslation>(de, json, "de");

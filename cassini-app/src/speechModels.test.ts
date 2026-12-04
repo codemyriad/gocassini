@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { render } from "svelte/server";
+import { useLocale } from "cassini-viewer/i18n";
 
 import SpeechModelCellSource from "./SpeechModelCell.svelte?raw";
 import VoiceSeparationModel from "./VoiceSeparationModel.svelte";
+import TopicSuggestionsSettings from "./TopicSuggestionsSettings.svelte";
 import type { SpeechModel, SpeechModelInventory, SpeechModelJob } from "./operator/types";
-import { jobStepText, modelJob, transcriptionModelId, VOICE_SEPARATION_MODEL_ID, voiceSeparationModel } from "./speechModels";
+import { jobStepText, modelJob, TOPIC_SUGGESTIONS_MODEL_ID, topicSuggestionsModel, transcriptionModelId, VOICE_SEPARATION_MODEL_ID, voiceSeparationModel } from "./speechModels";
 
 const diarizer: SpeechModel = {
   id: VOICE_SEPARATION_MODEL_ID, kind: "diarization", name: "Nemotron 3 Diarization — int8", description: "Speaker diarization",
@@ -60,6 +62,8 @@ describe("voice separation in the speech models", () => {
   it("offers the download with its size, and nothing that selects it for transcription", () => {
     const html = card({ model: diarizer, downloadsAllowed: true });
     expect(html).toContain("Voice separation");
+    // Only topic suggestions is a preview.
+    expect(html).not.toContain("Preview");
     expect(html).toContain("61.9 MiB");
     expect(html).toContain(">Download<");
     expect(html).toContain("Not installed");
@@ -95,3 +99,88 @@ describe("model job steps", () => {
   });
 });
 
+
+const embedder: SpeechModel = {
+  id: TOPIC_SUGGESTIONS_MODEL_ID, kind: "embedding", name: "EmbeddingGemma 2 (text) — int8", description: "Multilingual text embeddings",
+  revision: "e".repeat(64), download_bytes: 288733465, installed_bytes: 318909106, installed: false, ready: false, device: "cpu", runtime_supported: true,
+};
+function topicCard(model: SpeechModel, jobs: SpeechModelJob[] = [], downloadsAllowed = true) {
+  const inv = { ...inventory([speech, diarizer, model], jobs), downloads_allowed: downloadsAllowed };
+  return render(TopicSuggestionsSettings, { props: { inventory: inv } }).body;
+}
+
+describe("the topic suggestions model card", () => {
+  it("renders nothing without the embedding model", () => {
+    expect(render(TopicSuggestionsSettings, { props: { inventory: inventory([speech, diarizer]) } }).body).not.toContain("Topic suggestions");
+  });
+
+  it("is found by its kind, never as voice separation or the transcription model", () => {
+    const inv = inventory([speech, diarizer, embedder]);
+    expect(topicSuggestionsModel(inv)).toEqual(embedder);
+    expect(voiceSeparationModel(inv)).toEqual(diarizer);
+    expect(topicSuggestionsModel(inventory([speech, { ...embedder, kind: undefined }]))).toBeUndefined();
+    expect(SpeechModelCellSource).not.toContain("TopicSuggestionsSettings");
+  });
+
+  it("offers the download with its size and says it does not switch suggestions on", () => {
+    const html = topicCard(embedder);
+    expect(html).toContain("Topic suggestions");
+    expect(html).toContain("275.4 MiB");
+    expect(html).toContain(">Download<");
+    expect(html).toContain("Not installed");
+    expect(html).toContain("does not switch suggestions on");
+    expect(html).not.toContain("Voice separation");
+  });
+
+  it("follows its own CPU job: progress, check, ready, unsupported", () => {
+    const own = { ...job("downloading"), model: embedder.id, revision: embedder.revision };
+    // A voice separation download is not this card's.
+    expect(topicCard(embedder, [job("downloading")])).not.toContain("download progress");
+    expect(topicCard(embedder, [own])).toContain("Topic suggestions download progress");
+    expect(topicCard(embedder, [{ ...own, state: "checking" }])).toContain("Checking it runs on this server");
+    const ready = topicCard({ ...embedder, installed: true, ready: true });
+    expect(ready).toContain("Ready");
+    expect(ready).not.toContain("<button");
+    const unsupported = topicCard({ ...embedder, installed: true, runtime_supported: false });
+    expect(unsupported).toContain("Not available in this server's Cassini build");
+    expect(unsupported).not.toContain("<button");
+    expect(topicCard(embedder, [], false)).not.toContain("<button");
+  });
+});
+
+describe("the two optional model cards", () => {
+  afterEach(() => void useLocale(["en"]));
+
+  // The model row of each card, without the words around it.
+  const row = (html: string) => html.slice(html.indexOf('class="model-row'), html.indexOf("</div>", html.indexOf("model-action")));
+
+  it("say a model's state and buttons in the reader's language, both alike", () => {
+    useLocale(["it"]);
+    const own = { ...job("downloading"), model: embedder.id, revision: embedder.revision };
+    const cases: [SpeechModel, SpeechModelJob[], string[]][] = [
+      [{ ...embedder }, [], ["Non installato", ">Scarica<"]],
+      [{ ...embedder, installed: true }, [], ["Installato: serve un controllo di esecuzione", ">Controlla<"]],
+      [{ ...embedder, installed: true, ready: true }, [], ["Pronto"]],
+      [{ ...embedder, runtime_supported: false }, [], ["Non disponibile nella build di Cassini di questo server"]],
+      [{ ...embedder }, [{ ...own, state: "cancelled" }], ["Download annullato. Riprova per riprenderlo.", ">Riprova<"]],
+      [{ ...embedder }, [own], [">Annulla<"]],
+    ];
+    for (const [model, jobs, words] of cases) {
+      const topics = row(topicCard(model, jobs));
+      const voices = row(card({ model: { ...diarizer, installed: model.installed, ready: model.ready, runtime_supported: model.runtime_supported }, job: jobs[0] && { ...jobs[0], model: diarizer.id, revision: diarizer.revision }, downloadsAllowed: true }));
+      for (const word of words) {
+        expect(topics).toContain(word);
+        expect(voices).toContain(word);
+      }
+    }
+    expect(topicCard(embedder)).toContain("(facoltativo)");
+    expect(card({ model: diarizer })).toContain("Separazione delle voci");
+  });
+
+  it("show a failed download the same way", () => {
+    const failed = { ...job("failed"), error: "disk full" };
+    for (const html of [card({ model: diarizer, job: failed, downloadsAllowed: true }), topicCard(embedder, [{ ...failed, model: embedder.id, revision: embedder.revision }])]) {
+      expect(html).toMatch(/<p class="model-error[^"]*" role="status">disk full<\/p>/);
+    }
+  });
+});

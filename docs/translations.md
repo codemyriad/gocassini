@@ -143,7 +143,9 @@ The public embed bundles English only. Each other language's `common` and
 `viewer` strings are published beside `viewer.js` as `i18n/<lang>.json` (a
 regional variant such as `de-DE` already has its base language merged in), and
 the embed fetches the one it needs before it shows anything. If that fetch
-fails, for example under a page's CSP, it shows English (D-920).
+fails, for example under a page's CSP, it shows English (D-920). The embed has
+no topic suggestions, so its English bundle and the `i18n/<lang>.json` files
+leave out `viewer.topics`.
 
 ## Dates, times and numbers
 
@@ -165,8 +167,18 @@ Every date, time and number formatter goes through `cassini-viewer/src/i18n/form
 `dateFormat(options)`, `numberFormat(options)` and `relativeTimeFormat(options)`
 return a cached `Intl` formatter for the current locale. On top of them:
 `formatCompactCount(n)` ("7.5K"), `durationFormat({ hours, minutes, seconds }, "short" | "narrow")`
-for a length of time, and `relativeNow()` for an age under a minute. Don't
-write a unit or "just now" into a dictionary string.
+for a length of time shown on its own ("1 hr 32 mins"), and `relativeNow()`
+for an age under a minute. Both duration styles take their unit words from the
+formatting locale. Don't write "just now", or a unit for a length of time
+shown on its own, into a dictionary string.
+
+A length of time written out inside a sentence ("about 25 seconds of this
+server's CPU time") is the exception: it goes in the dictionary entry, with its
+own plural, and with one entry per unit (`cost_seconds`, `cost_minutes`,
+`cost_hours`). The code picks the entry and passes the raw number. The unit is
+then part of its sentence, so when the sentence is not translated yet, the
+unit falls back to English with it, and the reader never sees a sentence in
+one language with a unit in another.
 
 A count in a message formats itself, using typesafe-i18n's
 [formatters](https://github.com/ivanhofer/typesafe-i18n/tree/main/packages/runtime#format-passed-in-arguments)
@@ -223,7 +235,10 @@ Writing strings that translate well:
 Plurals use [typesafe-i18n's plural syntax](https://github.com/ivanhofer/typesafe-i18n/tree/main/packages/runtime#plural).
 typesafe-i18n picks the form from the number and the language's plural rules
 (`Intl.PluralRules`), so Polish and Croatian translators write their few and
-many forms without a code change. Write the English with two forms, the plural
+many forms without a code change. A string not translated yet falls back to
+English and keeps the English plural rules, so in Croatian 51 meetings reads
+"51 meetings", not a Croatian form (for de-DE the fallback is informal German,
+with the German rules). Write the English with two forms, the plural
 next to the noun, and pass the raw number:
 
 ```ts

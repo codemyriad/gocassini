@@ -10,6 +10,7 @@
   import type { TagMatch } from "../viewer/listTags";
   import { colorFor } from "../viewer/tagPalette";
   import TagChip from "./tags/TagChip.svelte";
+  import PreviewBadge from "./ui/PreviewBadge.svelte";
 
   // The rooms nav (D-654), and under it the two kinds the list holds.
   //
@@ -52,6 +53,11 @@
   export let insightsLoading = false;
   export let selectedTagIds: readonly string[] = [];
   export let tagMatch: TagMatch = "any";
+  // Topic suggestions waiting for review over the caller's meetings, or over
+  // the selected room's when reviewRoom names one (the sheet then opens on that
+  // room); null where there are none to offer.
+  export let reviewCount: number | null = null;
+  export let reviewRoom = "";
 
   // Whether this build serves an MCP endpoint (D-813), and whether its panel is
   // open. The footer is the way in: setting up an agent is done once, so it
@@ -71,6 +77,7 @@
     toggleTag: string;
     tagMatch: TagMatch;
     manageTags: void;
+    needsReview: void;
     connectAgent: void;
     openSupport: void;
   }>();
@@ -82,6 +89,11 @@
   const ROOMS_KEY = "cassini:rail:rooms";
   const TAGS_KEY = "cassini:rail:tags";
   const SKELETON_WIDTHS = [62, 48, 70, 54, 40, 66, 58, 44];
+
+  function reviewTitle(count: number | null, room: string): string {
+    const t = $LL.viewer.topics.rail;
+    return room ? t.count_room({ count: count ?? 0, room }) : t.count_all({ count: count ?? 0 });
+  }
 
   function swapOut(node: HTMLElement) {
     const { offsetTop, offsetLeft } = node;
@@ -251,6 +263,17 @@
     {/each}
   </div>
 
+  {#if reviewCount !== null}
+    <!-- The count is of suggestions, not of meetings as beside the rooms:
+         its unit is said to whoever cannot see the context. -->
+    <button type="button" class="room-button needs-review" on:click={() => dispatch("needsReview")}
+      title={reviewTitle(reviewCount, reviewRoom)}>
+      <span class="room-name">{$LL.viewer.topics.rail.needs_review()}</span>
+      <PreviewBadge size="xs" />
+      <span aria-hidden="true" class="room-count">{reviewCount}</span>
+      <span class="sr-only">{reviewTitle(reviewCount, reviewRoom)}</span>
+    </button>
+  {/if}
   {#if tagsOffered}
     <div class="rail-head rail-head-sub rail-head-row">
       <h2>{text.tags_heading()}</h2>

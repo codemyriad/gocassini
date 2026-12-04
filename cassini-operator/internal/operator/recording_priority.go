@@ -16,8 +16,9 @@ func (rt *Runtime) reserveRecordSlot() bool {
 	defer rt.priorityMu.Unlock()
 	select {
 	case rt.recordSlots <- struct{}{}:
-		if rt.priorityBuildCancel != nil && (rt.processingPolicy() == policyRecordingFirst || (rt.processingPolicy() == policyAuto && (!rt.autoFreshLocked() || !rt.autoCanContinue))) {
-			rt.priorityBuildCancel(errRecordingPriority)
+		rt.cancelTopicWorkLocked()
+		if rt.processingPolicy() == policyRecordingFirst || (rt.processingPolicy() == policyAuto && (!rt.autoFreshLocked() || !rt.autoCanContinue)) {
+			rt.cancelPriorityWorkLocked()
 		}
 		return true
 	default:
@@ -58,11 +59,16 @@ func (rt *Runtime) beginBackgroundBuildFor(waitCtx context.Context) (context.Con
 		rt.priorityMu.Lock()
 		if rt.processingPolicy() == policyConcurrent || rt.recordingIdleLocked() || (rt.processingPolicy() == policyAuto && rt.autoFreshLocked() && rt.autoCanStart) {
 			ctx, cancel := context.WithCancelCause(rt.ctx)
-			rt.priorityBuildCancel = cancel
+			if rt.priorityCancels == nil {
+				rt.priorityCancels = map[uint64]context.CancelCauseFunc{}
+			}
+			rt.priorityNext++
+			id := rt.priorityNext
+			rt.priorityCancels[id] = cancel
 			rt.priorityMu.Unlock()
 			return ctx, func() {
 				rt.priorityMu.Lock()
-				rt.priorityBuildCancel = nil
+				delete(rt.priorityCancels, id)
 				cancel(nil)
 				rt.priorityMu.Unlock()
 			}, nil
@@ -75,6 +81,80 @@ func (rt *Runtime) beginBackgroundBuildFor(waitCtx context.Context) (context.Con
 			return nil, nil, waitCtx.Err()
 		case <-time.After(100 * time.Millisecond):
 		}
+	}
+}
+
+// cancelPriorityWorkLocked cancels every running build that yields to
+// recordings, and topic work with it. The caller holds priorityMu.
+func (rt *Runtime) cancelPriorityWorkLocked() {
+	for _, cancel := range rt.priorityCancels {
+		cancel(errRecordingPriority)
+	}
+	rt.cancelTopicWorkLocked()
+}
+
+// Topic work (meeting embeds, definition embeds, rescoring, proposal
+// clustering) is optional background work. Unlike a build it yields to
+// recordings under every processing policy: it starts only while no recording
+// runs and the idle grace has passed, and a recording that starts cancels it.
+
+// tryBeginTopicWork admits topic work now, or not at all. The context it
+// returns derives from parent and is cancelled with errRecordingPriority when
+// a recording starts; done releases it.
+func (rt *Runtime) tryBeginTopicWork(parent context.Context) (context.Context, func(), bool) {
+	rt.priorityMu.Lock()
+	defer rt.priorityMu.Unlock()
+	if !rt.recordingIdleLocked() {
+		return nil, nil, false
+	}
+	ctx, cancel := context.WithCancelCause(parent)
+	if rt.topicCancels == nil {
+		rt.topicCancels = map[uint64]context.CancelCauseFunc{}
+	}
+	rt.priorityNext++
+	id := rt.priorityNext
+	rt.topicCancels[id] = cancel
+	return ctx, func() {
+		rt.priorityMu.Lock()
+		delete(rt.topicCancels, id)
+		cancel(nil)
+		rt.priorityMu.Unlock()
+	}, true
+}
+
+// beginTopicWork waits until tryBeginTopicWork admits the work. Waiting is
+// not a failure and uses no attempt.
+func (rt *Runtime) beginTopicWork() (context.Context, func(), error) {
+	waiting := false
+	defer func() {
+		if waiting {
+			rt.topicWaiting.Add(-1)
+		}
+	}()
+	for {
+		if rt.ctx.Err() != nil {
+			return nil, nil, rt.ctx.Err()
+		}
+		if ctx, done, ok := rt.tryBeginTopicWork(rt.ctx); ok {
+			return ctx, done, nil
+		}
+		if !waiting {
+			waiting = true
+			rt.topicWaiting.Add(1)
+		}
+		select {
+		case <-rt.ctx.Done():
+			return nil, nil, rt.ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+// cancelTopicWorkLocked cancels all running topic work. The caller holds
+// priorityMu.
+func (rt *Runtime) cancelTopicWorkLocked() {
+	for _, cancel := range rt.topicCancels {
+		cancel(errRecordingPriority)
 	}
 }
 

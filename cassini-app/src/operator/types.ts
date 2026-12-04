@@ -452,9 +452,10 @@ export interface SpeechModel {
   id: string; name: string; description: string; revision: string;
   download_bytes: number; installed_bytes: number; installed: boolean; ready: boolean; device: string;
   // "speech" transcribes; "diarization" separates the voices on a shared
-  // device and is never the transcription model. Absent from older operators.
-  kind?: "speech" | "diarization";
-  // Diarization only: whether this server's runtime can run it at all.
+  // device and "embedding" reads transcripts for topic suggestions; neither
+  // is ever the transcription model. Absent from older operators.
+  kind?: "speech" | "diarization" | "embedding";
+  // Diarization and embedding only: whether this server's runtime can run it.
   runtime_supported?: boolean;
   // Set while this model is not installed, or is installed but failed its
   // runtime check (not while that check is still to run): the retired model
@@ -469,6 +470,55 @@ export interface SpeechModelJob {
 export interface SpeechModelInventory {
   models: SpeechModel[]; jobs: SpeechModelJob[]; downloads_allowed: boolean; device: string;
 }
+
+// TopicSettingsStatus is ADMIN `GET operator/settings/topics`
+// (docs/proposals/automatic-tagging): the switch, work counts that say
+// nothing of what was suggested, and who last edited the topic library. It
+// never carries suggestion or verdict counts.
+export interface TopicSettingsStatus {
+  enabled: boolean;
+  threads: number;
+  available: boolean;
+  ready: boolean;
+  reason?: string;
+  modelRevision?: string;
+  scorerVersion: number;
+  enabledAt?: string;
+  backfillSince?: string;
+  counts: Record<string, number>;
+  unavailable: Record<string, number>;
+  oldestWaitingSeconds: number;
+  blocked: { meeting: string; reason: string; error?: string }[];
+  vectorsBytes: number;
+  estimateSecondsPerMeeting: number;
+  worker: TopicWorkerStatus;
+  // The library's newest edits, at most 50: which tag, and the user id of
+  // who made each. Administrators only.
+  audit: { tagId: string; revision: number; kind: string; actor: string; at: string; redacted: boolean }[];
+}
+
+// A wait of the whole topics worker: something every meeting needs did not
+// answer, so no meeting is read and none uses an attempt until it does.
+export type TopicWorkerHoldReason = "archive-unavailable" | "definitions-failed" | "model-unavailable";
+
+export interface TopicWorkerStatus {
+  // Why the worker last did not run, such as a wait of the whole worker.
+  paused?: string;
+  // The wait in force now, with the error that started it; absent when the
+  // worker is not waiting. An older operator never sends it.
+  // A reason this app does not know yet still comes through; `string & {}`
+  // keeps the known ones offered by the editor.
+  hold?: { reason: TopicWorkerHoldReason | (string & {}); cause?: string };
+  // What still fails now outside any one meeting, one English sentence each
+  // (a failing gate fit or rescore, definitions too long for the model);
+  // absent when nothing does. An older operator never sends it.
+  problems?: string[];
+  // The worker's last error, for logs and older apps: a newer operator also
+  // sends it, beside hold and problems.
+  lastError?: string;
+}
+
+export interface TopicBackfillResult { queued: number; estimateSeconds: number }
 
 // StorageUsage is the first-pass accounting view (D-804): apparent file bytes
 // in the folders that hold a recording or its build artifacts. It deliberately

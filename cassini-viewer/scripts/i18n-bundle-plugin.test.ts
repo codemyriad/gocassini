@@ -14,6 +14,8 @@ write("en/index.ts", "");
 write("de/index.json", { common: { action: { save: "Speichern", cancel: "Abbrechen" } } });
 write("de/viewer/index.json", { embed: { badge: "Mit Cassini", other: "Du" } });
 write("de/app/index.json", { operator: { title: "Betreiber" } });
+write("it/index.json", {});
+write("it/viewer/index.json", { embed: { badge: "Con Cassini" }, topics: { panel: { new_topic: "Nuovo argomento" } } });
 write("de-DE/index.json", { common: { action: { save: "", cancel: "Abbrechen (Sie)" } } });
 write("de-DE/viewer/index.json", { embed: { badge: "", other: "Sie" } });
 write("fr/index.json", { common: { action: { save: "" } } });
@@ -22,12 +24,13 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 type Hooks = {
   load: (id: string) => string | null;
+  transform: (code: string, id: string) => { code: string } | null;
   generateBundle: (this: { emitFile: (file: unknown) => void }) => void;
 };
 
 describe("languageFiles", () => {
   it("lists every language but the English source", () => {
-    expect(fileLanguages(dir)).toEqual(["de", "de-DE", "fr"]);
+    expect(fileLanguages(dir)).toEqual(["de", "de-DE", "fr", "it"]);
   });
 
   it("merges common and viewer, drops empty strings and leaves app out", () => {
@@ -59,8 +62,26 @@ describe("languageFiles", () => {
     const plugin = i18nBundle({ languageFiles: true, dir }) as unknown as Hooks;
     const files: { fileName: string; source: string }[] = [];
     plugin.generateBundle.call({ emitFile: (file) => files.push(file as { fileName: string; source: string }) });
-    expect(files.map((f) => f.fileName)).toEqual(["i18n/de.json", "i18n/de-DE.json", "i18n/fr.json"]);
+    expect(files.map((f) => f.fileName)).toEqual(["i18n/de.json", "i18n/de-DE.json", "i18n/fr.json", "i18n/it.json"]);
     expect(JSON.parse(files[1].source).viewer.embed.other).toBe("Sie");
+  });
+
+  it("leaves the topic strings out when asked, and only then", () => {
+    expect(languageDictionary("it", dir, { withoutTopics: true })).toEqual({ viewer: { embed: { badge: "Con Cassini" } } });
+    expect(languageDictionary("it", dir).viewer.topics.panel.new_topic).toBe("Nuovo argomento");
+
+    const plugin = i18nBundle({ withoutTopics: true, languageFiles: true, dir }) as unknown as Hooks;
+    expect(plugin.load("/r/src/i18n/en/viewer/topics.ts")).toBe("export default {};");
+    expect(plugin.load("/r/src/i18n/en/viewer/meeting.ts")).toBeNull();
+    const json = JSON.stringify({ embed: { badge: "Con Cassini" }, topics: { panel: { new_topic: "Nuovo" } } });
+    expect(JSON.parse(plugin.transform(json, "/r/src/i18n/it/viewer/index.json")!.code)).toEqual({ embed: { badge: "Con Cassini" } });
+    const files: { fileName: string; source: string }[] = [];
+    plugin.generateBundle.call({ emitFile: (file) => files.push(file as { fileName: string; source: string }) });
+    expect(JSON.parse(files.find((f) => f.fileName === "i18n/it.json")!.source).viewer).toEqual({ embed: { badge: "Con Cassini" } });
+
+    const full = i18nBundle({ languageFiles: true, dir }) as unknown as Hooks;
+    expect(full.load("/r/src/i18n/en/viewer/topics.ts")).toBeNull();
+    expect(JSON.parse(full.transform(json, "/r/src/i18n/it/viewer/index.json")!.code).topics.panel.new_topic).toBe("Nuovo");
   });
 
   it("leaves the other builds bundling every language", () => {

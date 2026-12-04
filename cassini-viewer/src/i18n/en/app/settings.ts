@@ -246,15 +246,11 @@ const settings = {
   // The optional voice separation model's card in Settings.
   voice_separation: {
     heading: "Voice separation",
-    // Next to the heading.
-    optional: "(optional)",
     description: "For Cassini to tell apart several people talking on one device in a call, download this model. Anyone who can read the meeting can then split that device's audio into separate voices from its participant list. It runs on this server's CPU, only when someone asks.",
-    state_unsupported: "Not available in this server's Cassini build",
-    state_installed: "Installed — runtime check needed",
     progress_label: "Voice separation download progress",
   },
-  // A downloadable model's state and buttons: the speech models and the voice
-  // separation model.
+  // A downloadable model's state and buttons: the speech models and the
+  // optional models (voice separation, topic suggestions).
   model_download: {
     ready: "Ready",
     cancelled: "Download cancelled. Retry resumes it.",
@@ -262,6 +258,108 @@ const settings = {
     // Small buttons.
     check: "Check",
     download: "Download",
+    // The optional models' cards: next to the card's heading.
+    optional: "(optional)",
+    // The optional models' cards: the model's state.
+    state_unsupported: "Not available in this server's Cassini build",
+    state_installed: "Installed — runtime check needed",
+  },
+  // The optional topic suggestions model's card in Settings: the model, the
+  // switch that runs it after each meeting, checking past meetings, and what
+  // could not be checked. "Topic", "proposed topic" and "Needs review" are
+  // product terms (see the glossary).
+  topic_suggestions: {
+    heading: "Topic suggestions",
+    progress_label: "Topic suggestions download progress",
+    description: "For Cassini to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.",
+    // The same, when this server cannot run the model, so there is nothing to download.
+    description_unsupported: "Cassini suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.",
+    preview_note: "Topic suggestions are a preview. They can be wrong or miss topics, and have been tested on English meetings only.",
+    needs_nextcloud: "Topic suggestions need Cassini running as a Nextcloud app.",
+    // Label of the on/off switch.
+    switch_label: "Suggest topics after each meeting",
+    unsupported: "This server's Cassini build cannot run this model, so topic suggestions cannot work here. Only Cassini's amd64 (x86-64) build can run it.",
+    not_ready: "Download the model and let its check pass first.",
+    // Why no meeting is checked now. The last two are waits of the whole
+    // worker: no meeting counts as failed while one lasts.
+    paused_unsupported: "Paused: this server's Cassini build cannot run the model.",
+    paused_model_fault: "Paused: the model's check failed. Check it again above.",
+    paused_model_unavailable: "Paused until the model is installed and checked.",
+    paused_archive_unavailable: "Paused: Nextcloud does not answer for the recordings folder. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
+    paused_definitions_failed: "Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
+    // Under a Paused line. {cause} is the error as the server wrote it, in English.
+    hold_cause: "What failed: {cause}",
+    // Plural; see the translator guide. {count}: problems, listed below it one per line, in English.
+    problems: "{{count:A problem|?? problems}} while checking meetings:",
+    // Shown when an older server sends only its last error. {error} is that error, in English.
+    last_error: "Last error while checking meetings: {error}",
+    // The work counts, joined by " · " into counts_line.
+    // Plural; see the translator guide. {count}: meetings.
+    count_checked: "Checked {count:number|num} {{meeting|meetings}}",
+    // Plural; see the translator guide. {count}: meetings.
+    count_waiting: "{count:number|num} {{meeting|meetings}} waiting",
+    // Plural; see the translator guide. {count}: meetings.
+    count_not_checked: "{count:number|num} {{meeting|meetings}} could not be checked",
+    // Plural; see the translator guide. {count}: meetings; {reasons}: the reasons below, joined by commas.
+    count_not_checked_why: "{count:number|num} {{meeting|meetings}} could not be checked ({reasons})",
+    // {parts}: the counts above, joined by " · ".
+    counts_line: "{parts}.",
+    // Why a meeting could not be checked, inside count_not_checked_why.
+    reason: {
+      no_transcript: "no transcript",
+      transcript_has_no_words: "the transcript is empty",
+      transcript_integrity: "the transcript is damaged",
+      unsupported_format: "it was published in an older file format",
+      recording_missing: "the recording is missing",
+      transcription_disabled: "transcription was off",
+      // A reason this app does not know (a newer server).
+      other: "it could not be read",
+      checking_failed: "checking failed",
+    },
+    // After the counts: which past meetings are included.
+    past_all: "Past meetings are included.",
+    // {date} is a date such as "1 Jun 2026".
+    past_since: "Meetings recorded since {date} are included.",
+    past_none: "Use Check past meetings to include earlier meetings.",
+    // The fields and button that check past meetings.
+    since_label: "Recorded on or after",
+    limit_label: "How many",
+    // Plural; see the translator guide. {count}: meetings, 10.
+    limit_recent: "The {count:number|num} most recent {{meeting|meetings}} not checked yet",
+    limit_all: "All matching meetings",
+    check_past: "Check past meetings",
+    queued_none: "No additional meetings in this range were queued.",
+    // Plural; see the translator guide. {count}: meetings just queued; {seconds}, {minutes}, {hours}: the
+    // CPU time of every meeting waiting, these included. One of the three is shown, by how long it is. CPU
+    // time adds up the time of every thread.
+    queued_seconds: "Queued {count:number|num} past {{meeting|meetings}}. The meetings waiting now take about {seconds:number|num} {{second|seconds}} of this server's CPU time.",
+    queued_minutes: "Queued {count:number|num} past {{meeting|meetings}}. The meetings waiting now take about {minutes:number|num} {{minute|minutes}} of this server's CPU time.",
+    queued_hours: "Queued {count:number|num} past {{meeting|meetings}}. The meetings waiting now take about {hours:number|num} {{hour|hours}} of this server's CPU time.",
+    // Plural; see the translator guide. {seconds}, {minutes}, {hours}: the CPU time in that unit, such as
+    // 25. One of the three is shown, by how long it is. CPU time adds up the time of every thread.
+    cost_seconds: "Checking a 30-minute meeting uses about {seconds:number|num} {{second|seconds}} of this server's CPU time.",
+    cost_minutes: "Checking a 30-minute meeting uses about {minutes:number|num} {{minute|minutes}} of this server's CPU time.",
+    cost_hours: "Checking a 30-minute meeting uses about {hours:number|num} {{hour|hours}} of this server's CPU time.",
+    // "Needs review" and "Manage tags › Topics" are names in the meetings view.
+    where_to_review: "Open Needs review to find decisions, follow-ups, open questions and meeting phases. You can edit or retire the built-in topics in Manage tags › Topics.",
+    // {size} is a size such as "3.0 MiB".
+    storage: "Topic suggestions use {size} of this server's storage.",
+    // Plural; see the translator guide. {count}: meetings, listed below it.
+    blocked: "{count:number|num} {{meeting|meetings}} could not be checked after several tries:",
+    // Plural; see the translator guide. {count}: meetings the list above leaves out.
+    blocked_more: "and {count:number|num} more {{meeting|meetings}}",
+    // Plural; see the translator guide. {count}: meetings, 2 or more. With one, the button is common Retry.
+    retry_all: "Retry all {count:number|num} {{meeting|meetings}}",
+    loading: "Loading the topic suggestions status…",
+    // {error} is the server's error, in English.
+    cannot_read: "Cannot read the topic suggestions status: {error}",
+    // {status} is an HTTP status such as "502" or "502 Bad Gateway".
+    cannot_read_http: "Cannot read the topic suggestions status: the server answered {status}.",
+    // {error} is the server's error, in English. The card still shows what it read before.
+    cannot_refresh: "Cannot refresh the topic suggestions status: {error}",
+    // {status} is an HTTP status such as "502" or "502 Bad Gateway".
+    cannot_refresh_http: "Cannot refresh the topic suggestions status: the server answered {status}.",
+    request_failed: "The request failed.",
   },
   // One speech model inside a quality row of the Transcript step.
   speech_model_cell: {

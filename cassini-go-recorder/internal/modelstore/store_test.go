@@ -86,6 +86,7 @@ func TestShippedCatalogue(t *testing.T) {
 		"silero-vad":                    KindVAD,
 		"nemotron-3-diarization-int8":   KindDiarization,
 		"nemotron-3-diarization":        KindDiarization,
+		"embeddinggemma-2-text-int8":    KindEmbedding,
 	}
 	for id, kind := range want {
 		if kinds[id] != kind {
@@ -129,7 +130,7 @@ func TestShippedCatalogue(t *testing.T) {
 	}
 	// Every installed model directory gets the embedded notice; each licence
 	// in the catalogue must be in it.
-	for licence, needle := range map[string]string{"CC-BY-4.0": "CC BY 4.0", "MIT": "MIT License", "OpenMDW-1.1": "OpenMDW License Agreement, version 1.1"} {
+	for licence, needle := range map[string]string{"CC-BY-4.0": "CC BY 4.0", "MIT": "MIT License", "OpenMDW-1.1": "OpenMDW License Agreement, version 1.1", "Apache-2.0": "Apache License\n                           Version 2.0, January 2004"} {
 		for _, m := range c.Models {
 			if m.License == licence && !strings.Contains(Notices, needle) {
 				t.Errorf("NOTICE.txt lacks the %s licence of %s", licence, m.ID)
@@ -138,7 +139,7 @@ func TestShippedCatalogue(t *testing.T) {
 	}
 	for _, m := range c.Models {
 		switch m.License {
-		case "CC-BY-4.0", "MIT", "OpenMDW-1.1":
+		case "CC-BY-4.0", "MIT", "OpenMDW-1.1", "Apache-2.0":
 		default:
 			t.Errorf("%s has licence %q, which this test does not know", m.ID, m.License)
 		}
@@ -161,7 +162,7 @@ func TestValidateChecksEachKindsDependencies(t *testing.T) {
 		"speech model without VAD": func(c *Catalogue) { c.Models[0].VADRevision = "" },
 		"diarizer pinning a VAD":   func(c *Catalogue) { c.Models[2].VADRevision = c.Models[1].Revision },
 		"model without a kind":     func(c *Catalogue) { c.Models[2].Kind = "" },
-		"unknown kind":             func(c *Catalogue) { c.Models[2].Kind = "embedding" },
+		"unknown kind":             func(c *Catalogue) { c.Models[2].Kind = "reranker" },
 		"VAD under another id":     func(c *Catalogue) { c.Models[2].Kind = KindVAD },
 	}
 	for name, breakIt := range cases {
@@ -462,6 +463,47 @@ func TestAcquireResumesAfterAStalledTransfer(t *testing.T) {
 	flakyServer(t, s, data, false, &calls)
 	if err := s.Acquire(context.Background(), m); err != nil {
 		t.Fatalf("Acquire() after a stalled transfer = %v", err)
+	}
+	if err := s.Complete(m); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// An HTTP/2 connection that stops answering must not take the retries down
+// with it. The server here answers the first request on a connection and
+// never answers a later one on the same connection, as a wedged connection
+// behind a CDN does; a new connection is served at once.
+func TestAcquireRetriesOnANewConnection(t *testing.T) {
+	fastDownloadRetries(t, 200*time.Millisecond)
+	s, m, data := fixture(t)
+	var mu sync.Mutex
+	served := map[string]bool{}
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ProtoMajor != 2 {
+			t.Errorf("request over %s, want HTTP/2", r.Proto)
+		}
+		mu.Lock()
+		again := served[r.RemoteAddr]
+		served[r.RemoteAddr] = true
+		mu.Unlock()
+		if again {
+			<-r.Context().Done()
+			return
+		}
+		w.Header().Set("ETag", `"fixture"`)
+		http.ServeContent(w, r, "model", timeZero, bytes.NewReader(data[strings.TrimPrefix(r.URL.Path, "/")]))
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	t.Cleanup(server.Close)
+	prev := newDownloadClient
+	newDownloadClient = func() *http.Client {
+		return &http.Client{Transport: server.Client().Transport.(*http.Transport).Clone()}
+	}
+	t.Cleanup(func() { newDownloadClient = prev })
+	s.URL = func(a Artifact) string { return server.URL + "/" + a.Key }
+	if err := s.Acquire(context.Background(), m); err != nil {
+		t.Fatalf("Acquire() with a connection that stops answering = %v", err)
 	}
 	if err := s.Complete(m); err != nil {
 		t.Fatal(err)

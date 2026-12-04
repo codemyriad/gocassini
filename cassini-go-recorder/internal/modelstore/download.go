@@ -139,10 +139,24 @@ type retryableError struct{ err error }
 func (e retryableError) Error() string { return e.err.Error() }
 func (e retryableError) Unwrap() error { return e.err }
 
+// newDownloadClient gives each download attempt its own connections. A
+// retry must not reuse the connection of the attempt that failed: one HTTP/2
+// connection carries every request to the same host, and a connection that
+// stopped answering would take every later attempt down with it while a new
+// connection is served at once. The pings close such a connection within
+// half a minute even inside one attempt.
+var newDownloadClient = func() *http.Client {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.HTTP2 = &http.HTTP2Config{SendPingTimeout: 15 * time.Second, PingTimeout: 15 * time.Second}
+	return &http.Client{Transport: t}
+}
+
 func (s *Store) download(ctx context.Context, a Artifact, path string, progress func(int64)) error {
 	var err error
 	for attempt := 1; attempt <= downloadAttempts; attempt++ {
-		err = s.downloadOnce(ctx, a, path, progress)
+		client := newDownloadClient()
+		err = s.downloadOnce(ctx, client, a, path, progress)
+		client.CloseIdleConnections()
 		var retry retryableError
 		if err == nil || ctx.Err() != nil || !errors.As(err, &retry) || attempt == downloadAttempts {
 			break
@@ -156,7 +170,7 @@ func (s *Store) download(ctx context.Context, a Artifact, path string, progress 
 	return err
 }
 
-func (s *Store) downloadOnce(ctx context.Context, a Artifact, path string, progress func(int64)) error {
+func (s *Store) downloadOnce(ctx context.Context, client *http.Client, a Artifact, path string, progress func(int64)) error {
 	if verifyFile(ctx, path, a.Size, a.SHA256) == nil {
 		progress(a.Size)
 		return nil
@@ -200,7 +214,7 @@ func (s *Store) downloadOnce(ctx context.Context, a Artifact, path string, progr
 			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
 			req.Header.Set("If-Range", cp.ETag)
 		}
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			release()
 			if ctx.Err() != nil {

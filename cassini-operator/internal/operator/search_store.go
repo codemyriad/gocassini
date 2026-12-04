@@ -247,14 +247,21 @@ func openSidecarDB(path, what, schema string, version int, logger *log.Logger) (
 // The pool stays at the driver default; WAL makes concurrent reads safe.
 func openSidecarAt(path, what string, durable ...bool) (sidecarDB, error) {
 	syncMode := "NORMAL"
+	// A durable store is written by commands run beside the operator too. A
+	// write transaction there takes the write lock when it begins, waiting
+	// for the other process under busy_timeout, so a commit from that process
+	// between its read and its write cannot fail it (SQLITE_BUSY_SNAPSHOT).
+	// Read-only transactions still begin deferred.
+	txLock := ""
 	if len(durable) > 0 && durable[0] {
 		syncMode = "FULL"
+		txLock = "&_txlock=immediate"
 	}
 	dsn := "file:" + path +
 		"?_pragma=journal_mode(WAL)" +
 		"&_pragma=busy_timeout(5000)" +
 		"&_pragma=foreign_keys(1)" +
-		"&_pragma=synchronous(" + syncMode + ")"
+		"&_pragma=synchronous(" + syncMode + ")" + txLock
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return sidecarDB{}, fmt.Errorf("open %s: %w", what, err)
@@ -567,6 +574,32 @@ func (s *searchStore) CoverageForArchive(ctx context.Context, names []string) (s
 	}
 	coverage.Untracked = len(missing)
 	return coverage, nil
+}
+
+// SegmentsInRange reads the indexed rows of a meeting that overlap a time
+// range, in time order; limit 0 reads them all. A meeting search does not
+// hold gives no rows.
+func (s *searchStore) SegmentsInRange(ctx context.Context, opusName string, startMS, endMS int64, limit int) ([]searchRow, error) {
+	if limit <= 0 {
+		limit = -1
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT segment_id,start_ms,end_ms,speaker_id,text FROM segment_ref WHERE opus_name=? AND end_ms>? AND start_ms<? ORDER BY start_ms LIMIT ?`, opusName, startMS, endMS, limit)
+	if err != nil {
+		return nil, fmt.Errorf("read segments of %s: %w", opusName, err)
+	}
+	defer rows.Close()
+	var out []searchRow
+	for rows.Next() {
+		var row searchRow
+		if err := rows.Scan(&row.SegmentID, &row.StartMS, &row.EndMS, &row.SpeakerID, &row.Text); err != nil {
+			return nil, fmt.Errorf("scan segments of %s: %w", opusName, err)
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read segments of %s: %w", opusName, err)
+	}
+	return out, nil
 }
 
 func (c *searchCoverage) add(state, reason string, count int) {

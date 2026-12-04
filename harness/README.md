@@ -497,6 +497,7 @@ These scripts validate the ExApp image or transcription behavior without using
 IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-smoke-exapp.sh
 IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-e2e-exapp.sh
 IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-transcribe-smoke-exapp.sh
+IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-topics-smoke-exapp.sh
 IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-transcribe-short-clip-regression.sh
 ```
 
@@ -508,6 +509,11 @@ voices (`mira.ogg`, `leo.ogg`) mixed onto one participant's track, expecting two
 voices. Those two files are in Git LFS: run
 `git lfs pull --include="harness/media/processed/showcase-lantern-festival-v1/mira.ogg,harness/media/processed/showcase-lantern-festival-v1/leo.ogg"`
 first, or set `CASSINI_SMOKE_DIARIZATION=0` to skip that part.
+
+`ci-topics-smoke-exapp.sh` installs the topic suggestions model
+(`embeddinggemma-2-text-int8`, about 290 MB) in the image, so its probe runs on
+the image's own ONNX Runtime, then embeds a synthetic meeting, two topic definitions and an unrelated
+control text, and checks the files `cassini topics` writes.
 
 Use the stack-backed install/roundtrip tests above when you need Nextcloud,
 AppAPI, Talk recording-backend, or WebRTC media coverage.

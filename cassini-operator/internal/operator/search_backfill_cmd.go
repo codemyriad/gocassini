@@ -186,6 +186,12 @@ func (c ExAppConfig) archiveBackfillTargets(ctx context.Context) ([]searchBackfi
 	if err != nil {
 		return nil, err
 	}
+	return backfillTargetsFromNames(names), nil
+}
+
+// backfillTargetsFromNames turns an owner listing into targets, in name
+// order, leaving out names that make no job id.
+func backfillTargetsFromNames(names map[int64]string) []searchBackfillTarget {
 	targets := make([]searchBackfillTarget, 0, len(names))
 	for _, name := range names {
 		jobID := meetingStem(name)
@@ -195,5 +201,5 @@ func (c ExAppConfig) archiveBackfillTargets(ctx context.Context) ([]searchBackfi
 		targets = append(targets, searchBackfillTarget{JobID: jobID, OpusName: name})
 	}
 	sort.Slice(targets, func(i, j int) bool { return targets[i].OpusName < targets[j].OpusName })
-	return targets, nil
+	return targets
 }

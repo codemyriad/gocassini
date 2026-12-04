@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
@@ -18,8 +19,11 @@ import { i18nBundle } from "./scripts/i18n-bundle-plugin.mjs";
 // embed by allowing one URL. scripts/assert-single-bundle.mjs fails the build
 // if that ever stops being true.
 export default defineConfig({
-  plugins: [i18nBundle({ withoutApp: true, languageFiles: true }), tailwindcss(), svelte()],
+  plugins: [i18nBundle({ withoutApp: true, withoutTopics: true, languageFiles: true }), tailwindcss(), svelte()],
   base: "./",
+  // The public provider has no topic suggestions, so their UI is left out of
+  // the embed: the meeting page gets an empty component in its place.
+  resolve: { alias: [{ find: /^.*\/topics\/SuggestedTopics\.svelte$/, replacement: fileURLToPath(new URL("./src/components/topics/NoSuggestedTopics.svelte", import.meta.url)) }] },
   build: {
     // External maps keep production code minified and make installed builds debuggable.
     sourcemap: true,

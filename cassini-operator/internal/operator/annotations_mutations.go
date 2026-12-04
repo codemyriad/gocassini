@@ -21,6 +21,10 @@ type annotationSyncStatus struct {
 
 var annotationMutationLocks keyedLocks
 
+// errAnnotateRequestCollision is the cause of a write refused because its
+// request id was already used for another request.
+var errAnnotateRequestCollision = errors.New("request collision")
+
 func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusName, relPath string, visible []string, caller string, request annotateWriteRequest) (annotateResult, error) {
 	store := s.rt.annotationReads()
 	if store == nil {
@@ -61,7 +65,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 		e := store.db.QueryRowContext(ctx, `SELECT request_hash,response FROM annotation_receipt WHERE caller=? AND request_id=?`, caller, request.RequestID).Scan(&hash, &encoded)
 		if e == nil {
 			if hash != requestHash {
-				return annotateResult{}, &annotateFailure{status: 409, public: "requestId was already used for a different request", cause: errors.New("request collision")}
+				return annotateResult{}, &annotateFailure{status: 409, public: "requestId was already used for a different request", cause: errAnnotateRequestCollision}
 			}
 			var replay annotateResult
 			e = json.Unmarshal(encoded, &replay)
@@ -75,6 +79,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 	var raw []byte
 	var namespace string
 	if request.Accepted {
+		namespace = request.Namespace
 		raw, err = json.Marshal(struct {
 			Ops       []json.RawMessage  `json:"ops"`
 			TagStyles []annotateTagStyle `json:"tagStyles,omitempty"`
@@ -108,7 +113,12 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 		if err := store.prepareInitialTagAppearance(ctx, &batch, visible); err != nil {
 			return annotateResult{}, err
 		}
+		if err := s.libraryTagAppearance(ctx, &batch); err != nil {
+			return annotateResult{}, err
+		}
 	}
+	// Read before the transaction: the store has one connection.
+	settle := request.InTx == nil && s.libraryOn(ctx)
 	var result annotateResult
 	err = store.inTx(ctx, func(tx *sql.Tx) error {
 		name := opusName
@@ -121,7 +131,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 			e := tx.QueryRowContext(ctx, `SELECT request_hash,response FROM annotation_receipt WHERE caller=? AND request_id=?`, caller, request.RequestID).Scan(&previousHash, &receipt)
 			if e == nil {
 				if previousHash != requestHash {
-					return &annotateFailure{status: 409, public: "requestId was already used for a different request", cause: errors.New("request collision")}
+					return &annotateFailure{status: 409, public: "requestId was already used for a different request", cause: errAnnotateRequestCollision}
 				}
 				return json.Unmarshal(receipt, &result)
 			}
@@ -131,6 +141,16 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 		}
 		if err := mutateAnnotationDocument(ctx, tx, name, relPath, caller, namespace, request, batch, &result); err != nil {
 			return err
+		}
+		if request.InTx != nil {
+			if err := request.InTx(ctx, tx, result); err != nil {
+				return err
+			}
+		}
+		if settle {
+			if err := settleCarriedSuggestions(ctx, tx, name, s.rt.topics.store.unix()); err != nil {
+				return err
+			}
 		}
 		if request.RequestID != "" {
 			receipt, err := json.Marshal(result)

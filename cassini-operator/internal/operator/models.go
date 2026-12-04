@@ -27,11 +27,12 @@ type modelInfo struct {
 	Installed      bool   `json:"installed"`
 	Ready          bool   `json:"ready"`
 	Device         string `json:"device"`
-	// Kind is speech or diarization (the CLI never lists the VAD). Settings
-	// shows a diarizer as an optional download, never as a transcription
-	// model.
+	// Kind is speech, diarization or embedding (the CLI never lists the
+	// VAD). Settings shows a diarizer and an embedding model as optional
+	// downloads, never as a transcription model.
 	Kind string `json:"kind"`
-	// RuntimeSupported is set for diarizers: whether the runtime can run one.
+	// RuntimeSupported is set for diarizers and embedding models: whether the
+	// runtime can run one.
 	RuntimeSupported *bool `json:"runtime_supported,omitempty"`
 	// Replaces lists retired model ids this model supersedes (Parakeet Ultra
 	// int8 v1 and Parakeet v3). Settings pinned to one of them move to the
@@ -145,6 +146,40 @@ func (rt *Runtime) modelInventory(ctx context.Context, device string) ([]modelIn
 	return models, nil
 }
 
+// recheckEmbeddingModel queues the installed topics model for its runtime
+// check again. The model stays ready while the check waits: runModelJob puts
+// the job back to ready, and does not check, while memory or the build gate
+// is taken.
+func (rt *Runtime) recheckEmbeddingModel() {
+	models, err := rt.modelInventory(rt.ctx, deviceCPU)
+	if err != nil {
+		return
+	}
+	for _, m := range models {
+		if m.Kind == modelKindEmbedding && m.Installed {
+			j, e := rt.enqueueModel(rt.ctx, m, deviceCPU)
+			if e != nil || j.State != "ready" {
+				continue
+			}
+			rt.modelMu.Lock()
+			res, e := rt.store.db.ExecContext(rt.ctx, `UPDATE model_install_jobs SET state='queued' WHERE id=? AND state='ready'`, j.ID)
+			if e == nil {
+				if n, _ := res.RowsAffected(); n == 1 {
+					rt.recheckJobID = j.ID
+				}
+			}
+			rt.modelMu.Unlock()
+		}
+	}
+}
+
+// errModelRecheckDeferred is a recheck that found memory or the build gate
+// taken: it is tried again later, and the model stays ready meanwhile.
+var errModelRecheckDeferred = errors.New("model recheck deferred")
+
+// modelRecheckRetry is how long a deferred recheck waits.
+const modelRecheckRetry = 5 * time.Minute
+
 // findModel returns a model that can be selected, installed or checked for
 // a setting. A retired model is never one of them: only admitStandIn looks at
 // those rows.
@@ -242,6 +277,9 @@ func (rt *Runtime) modelsHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, 500, err.Error())
 			return
 		}
+		if !rt.topicsUnlocked(r.Context()) {
+			models, jobs = withoutTopicsModels(models, jobs)
+		}
 		writeJSON(w, 200, map[string]any{"models": models, "jobs": jobs, "downloads_allowed": !rt.cfg.DisallowModelDownload, "device": device})
 		return
 	}
@@ -265,12 +303,20 @@ func (rt *Runtime) modelsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		m, err := findModel(models, in.Model, in.Revision)
+		if err == nil && m.Kind == modelKindEmbedding && !rt.topicsUnlocked(r.Context()) {
+			// The locked preview offers no topics model (topics_preview.go).
+			err = fmt.Errorf("unsupported model/revision %s/%s", in.Model, in.Revision)
+		}
 		if err != nil {
 			writeJSONError(w, 400, err.Error())
 			return
 		}
 		if m.Kind == modelKindDiarization && in.Device != "cpu" {
 			writeJSONError(w, 400, "Speaker separation runs on the CPU; install it with device cpu")
+			return
+		}
+		if m.Kind == modelKindEmbedding && in.Device != "cpu" {
+			writeJSONError(w, 400, "Topic suggestions run on the CPU; install the model with device cpu")
 			return
 		}
 		if in.Device == "cuda" && !modelSupportsCUDA(in.Model) {
@@ -308,7 +354,9 @@ func (rt *Runtime) modelsHandler(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 		}
-		if job == nil {
+		// The locked preview hides the topics model's jobs; one can still be
+		// cancelled, so locking mid-download can stop it.
+		if job == nil || job.Model == defaultEmbeddingModel && !rt.topicsUnlocked(r.Context()) && !(len(parts) == 2 && parts[1] == "cancel") {
 			http.NotFound(w, r)
 			return
 		}
@@ -397,6 +445,11 @@ func (rt *Runtime) startModelWorker() {
 			rt.logger.Printf("stt_settings: %v", checkErr)
 		}
 		lastCheck := time.Now()
+		// The embedding model's readiness survives restarts, so it is
+		// checked again in the background, once no other job waits: it never
+		// delays the transcription model. A failure pauses suggestions.
+		recheckEmbedding := rt.topicSuggestionsOn(rt.ctx)
+		var recheckAt time.Time
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
 		for {
@@ -412,11 +465,21 @@ func (rt *Runtime) startModelWorker() {
 			}
 			jobs, err := rt.modelJobs(rt.ctx)
 			if err == nil {
+				ran := false
 				for _, j := range jobs {
-					if j.State == "queued" {
-						rt.runModelJob(j)
+					// The locked preview runs no topics model job, even one
+					// queued before it was locked.
+					if j.State == "queued" && (j.Model != defaultEmbeddingModel || rt.topicsUnlocked(rt.ctx)) {
+						if rt.runModelJob(j) {
+							recheckEmbedding, recheckAt = true, time.Now().Add(modelRecheckRetry)
+						}
+						ran = true
 						break
 					}
+				}
+				if !ran && recheckEmbedding && checkErr == nil && !time.Now().Before(recheckAt) {
+					recheckEmbedding = false
+					rt.recheckEmbeddingModel()
 				}
 			}
 			select {
@@ -427,7 +490,11 @@ func (rt *Runtime) startModelWorker() {
 		}
 	}()
 }
-func (rt *Runtime) runModelJob(job modelJob) {
+
+// runModelJob installs and checks one queued model. It reports whether the
+// job was a recheck of a ready model that was put off: the caller asks again
+// later.
+func (rt *Runtime) runModelJob(job modelJob) (recheckDeferred bool) {
 	rt.modelMu.Lock()
 	ctx, cancel := context.WithCancel(rt.ctx)
 	// Recheck cancellation after selecting a queued snapshot.
@@ -436,8 +503,13 @@ func (rt *Runtime) runModelJob(job modelJob) {
 	if err != nil || state != "queued" {
 		cancel()
 		rt.modelMu.Unlock()
-		return
+		return false
 	}
+	// A recheck of a model that is ready already is optional: it neither
+	// waits for memory nor holds the build gate while it waits.
+	recheck := job.ID == rt.recheckJobID
+	rt.recheckJobID = ""
+	readyProgress := job.Progress
 	rt.modelCancel = cancel
 	rt.modelJobID = job.ID
 	rt.modelMu.Unlock()
@@ -452,25 +524,37 @@ func (rt *Runtime) runModelJob(job modelJob) {
 		// Cancel can interrupt. The probe removes the files of the model this
 		// one replaces, so holding the gate is also what keeps it from
 		// removing them under a build standing in with them.
-		for !rt.buildExecutionMu.TryLock() {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(250 * time.Millisecond):
+		limits := resourceLimitsFromEnv()
+		needMB := limits.minFreeMemForBuild(job.Device, job.Model)
+		if recheck {
+			if probeAvailableMem() < needMB || !rt.buildExecutionMu.TryLock() {
+				return errModelRecheckDeferred
+			}
+		} else {
+			for !rt.buildExecutionMu.TryLock() {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(250 * time.Millisecond):
+				}
 			}
 		}
 		defer rt.buildExecutionMu.Unlock()
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		limits := resourceLimitsFromEnv()
+		if recheck && probeAvailableMem() < needMB {
+			return errModelRecheckDeferred
+		}
 		job.State = "checking"
 		job.Progress.Phase = "checking"
 		if err := rt.updateModelJob(job); err != nil {
 			return err
 		}
-		if err := limits.waitForMemory(ctx, limits.minFreeMemForBuild(job.Device, job.Model), rt.logger.Printf); err != nil {
-			return err
+		if !recheck {
+			if err := limits.waitForMemory(ctx, needMB, rt.logger.Printf); err != nil {
+				return err
+			}
 		}
 		err := rt.modelCommand(ctx, &job, "probe", false)
 		rt.noteModelCheck(ctx, job.Model, job.Revision, job.Device, err)
@@ -479,11 +563,22 @@ func (rt *Runtime) runModelJob(job modelJob) {
 	err = run()
 	if ctx.Err() != nil {
 		if rt.ctx.Err() != nil {
-			job.State = "queued"
-			job.Error = ""
+			// A recheck that shutdown stopped leaves the model ready, as it
+			// was; the next start checks it again.
+			job.State, job.Error = "queued", ""
+			if recheck {
+				job.State, job.Progress = "ready", readyProgress
+			}
 			_ = rt.updateModelJob(job)
 		}
-		return
+		return false
+	}
+	if errors.Is(err, errModelRecheckDeferred) {
+		job.State, job.Error, job.Progress = "ready", "", readyProgress
+		if err := rt.updateModelJob(job); err != nil {
+			rt.logger.Printf("persist model result: %v", err)
+		}
+		return true
 	}
 	if err != nil {
 		job.State = "failed"
@@ -496,6 +591,7 @@ func (rt *Runtime) runModelJob(job modelJob) {
 	if err := rt.updateModelJob(job); err != nil {
 		rt.logger.Printf("persist model result: %v", err)
 	}
+	return false
 }
 func (rt *Runtime) modelCommand(ctx context.Context, job *modelJob, action string, noProbe bool) error {
 	args := []string{"models", action, job.Model, "--revision", job.Revision, "--cache-root", rt.cfg.ModelCacheRoot, "--device", job.Device, "--progress-json"}
@@ -559,7 +655,7 @@ func (rt *Runtime) modelCommand(ctx context.Context, job *modelJob, action strin
 		var exitErr *exec.ExitError
 		if errors.As(waitErr, &exitErr) && exitErr.ExitCode() == modelExitTempFail {
 			// The recorder refused for lack of RAM or VRAM. Waiting can fix that.
-			return &resourceUnavailableError{resource: "memory for the speech model check", detail: detail}
+			return &resourceUnavailableError{resource: "memory for the model check", detail: detail}
 		}
 		return fmt.Errorf("%s: %w: %s", action, waitErr, detail)
 	}
