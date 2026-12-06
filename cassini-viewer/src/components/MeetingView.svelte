@@ -1464,6 +1464,9 @@
   // or editing the box stays the reader's own — a plain `$:` assignment here
   // would fight every keystroke by resetting to the incoming prop.
   export let initialQuery = "";
+  // The operator said topic suggestions are off (or locked): the suggested
+  // topics are not asked for. Not knowing yet is not off.
+  export let topicsOff = false;
   let seededQueryFor = "";
   $: if (meeting && seededQueryFor !== meeting.id) {
     seededQueryFor = meeting.id;
@@ -1778,7 +1781,7 @@
         </span>
         <SummarySentChip sentTo={meeting.summarySentTo} />
         <MeetingTags session={marks} vocabulary={tagVocabulary} preview={previewTags} />
-        {#if !bundled && dataProvider.loadMeetingSuggestions && dataProvider.decideSuggestion}
+        {#if !bundled && !topicsOff && dataProvider.loadMeetingSuggestions && dataProvider.decideSuggestion}
           <SuggestedTopics entry={meeting} provider={dataProvider} quote={quoteRange} seek={showTranscriptAt} marksRevision={$marks.annotations?.revision ?? null}
             carried={carriedTags}
             on:evidence={(event) => (topicEvidence = event.detail)} on:annotations={(event) => marks.accept(event.detail)} />

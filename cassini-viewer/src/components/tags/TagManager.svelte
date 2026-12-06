@@ -22,6 +22,9 @@
   export let tags: VocabularyTag[] = [];
   export let provider: TagProvider & Partial<Pick<DataProvider, "previewTopicMatches" | "loadTopicLibrary" | "saveTopic" | "loadTopicHistory" | "redactTopicRevision" | "loadTopicTagRooms" | "loadTopicProposals" | "decideTopicProposal">>;
   export let open = false;
+  // The operator said topic suggestions are off (or locked): the library is
+  // not asked for, and no topic tab or library error is shown.
+  export let topicsOff = false;
 
   $: text = $LL.viewer.browse.tags;
   $: topicText = $LL.viewer.topics.tag_manager;
@@ -45,6 +48,12 @@
   let libraryStale = false;
   async function loadLibrary() {
     if (!provider.loadTopicLibrary) return;
+    if (topicsOff) {
+      ++libraryLoads;
+      library = null;
+      libraryFailed = libraryStale = false;
+      return;
+    }
     const load = ++libraryLoads;
     try {
       const loaded = await provider.loadTopicLibrary();

@@ -35,13 +35,20 @@ async function start(options: Parameters<typeof reviewApp>[0] & { embedded?: boo
   if (options.embedded) window.__CASSINI_VIEWER_BASE__ = location.origin + "/";
   const fixture = reviewApp(options);
   if (options.enabled === false) fixture.queue.enabled = false;
+  // Count the suggested-topics reads a meeting view makes.
+  const suggestionReads: string[] = [];
+  const loadMeetingSuggestions = fixture.provider.loadMeetingSuggestions;
+  fixture.provider.loadMeetingSuggestions = (entry) => {
+    suggestionReads.push(entry.id);
+    return loadMeetingSuggestions(entry);
+  };
   await page.viewport(1440, 900);
   // Focus the page first: its first focus is a return to the tab.
   await userEvent.click(host);
   app = mount(App, { target: host, props: { dataProvider: fixture.provider } });
   await expect.poll(() => host.querySelectorAll(".meeting-row").length).toBe(8);
   await settle();
-  return fixture;
+  return { ...fixture, suggestionReads };
 }
 
 describe("the review counts", () => {
@@ -62,6 +69,20 @@ describe("the review counts", () => {
     await expect.element(rail()).toBeVisible();
     await settle();
     expect(queue.queries).toHaveLength(2);
+  });
+
+  it("leave a meeting's suggested topics unasked once suggestions are off", async () => {
+    const { suggestionReads } = await start({ enabled: false });
+    await page.getByRole("button", { name: /^Hiring sync/ }).click();
+    await expect.poll(() => host.querySelector('[aria-label="Meeting view"]')).not.toBeNull();
+    await settle();
+    expect(suggestionReads).toEqual([]);
+  });
+
+  it("ask for a meeting's suggested topics while suggestions are on", async () => {
+    const { suggestionReads } = await start();
+    await page.getByRole("button", { name: /^Hiring sync/ }).click();
+    await expect.poll(() => suggestionReads).toContain("m5");
   });
 
   it("are asked once per return to the tab while suggestions are on", async () => {

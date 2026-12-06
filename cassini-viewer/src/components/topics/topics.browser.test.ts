@@ -60,12 +60,31 @@ afterEach(async () => {
   host.remove();
 });
 
-function open(p = provider(), tags = [tag("tag_budget", "budget"), tag("tag_hiring", "hiring")]) {
-  app = mount(TagManager, { target: host, props: { tags, provider: p, open: true } });
+function open(p = provider(), tags = [tag("tag_budget", "budget"), tag("tag_hiring", "hiring")], topicsOff = false) {
+  app = mount(TagManager, { target: host, props: { tags, provider: p, open: true, topicsOff } });
   return p;
 }
 
 describe("the Topics tab", () => {
+  it("leaves the library unasked, and says nothing of it, once the server said topics are off", async () => {
+    const p = provider();
+    p.loadTopicLibrary.mockRejectedValue(new Error("502"));
+    open(p, undefined, true);
+    await expect.element(page.getByRole("heading", { name: /Manage tags/ })).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(p.loadTopicLibrary).not.toHaveBeenCalled();
+    expect(page.getByRole("tab", { name: "Topics" }).query()).toBeNull();
+    expect(host.textContent).not.toMatch(/Topics could not/);
+  });
+
+  it("says the library could not be read while topics are not known to be off", async () => {
+    const p = provider();
+    p.loadTopicLibrary.mockRejectedValue(new Error("502"));
+    open(p);
+    await vi.waitFor(() => expect(p.loadTopicLibrary).toHaveBeenCalled());
+    await expect.poll(() => host.textContent).toMatch(/Topics could not/);
+  });
+
   it("is absent while topic suggestions are off", async () => {
     library = { enabled: false };
     const p = open();

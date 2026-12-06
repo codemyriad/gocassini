@@ -1801,6 +1801,7 @@
   <div class="grid grid-cols-1 grid-rows-1 h-full bg-base-200 overflow-x-clip">
     <MeetingView
       initialQuery={transcriptQueryForMeeting}
+      topicsOff={reviewOff}
       {dataProvider}
       meeting={selectedMeeting}
       previewTags={meetingTags.get(selectedMeeting?.id ?? "") ?? []}
@@ -2058,6 +2059,7 @@
           <MeetingView
             bind:this={meetingSheetView}
             initialQuery={transcriptQueryForMeeting}
+            topicsOff={reviewOff}
             {dataProvider}
             meeting={selectedMeeting}
             previewTags={meetingTags.get(selectedMeeting?.id ?? "") ?? []}
@@ -2186,6 +2188,7 @@
         tags={vocabularyTags}
         provider={dataProvider}
         open={tagManagerOpen}
+        topicsOff={reviewOff}
         on:close={() => (tagManagerOpen = false)}
         on:changed={() => refreshTags(true)}
       />
