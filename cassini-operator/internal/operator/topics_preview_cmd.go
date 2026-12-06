@@ -74,7 +74,12 @@ Usage:
 	switch action {
 	case "status":
 		state, onOff := "locked", "off"
-		if annotations.topicsPreviewUnlocked(ctx) {
+		unlocked, err := annotations.topicsPreviewUnlocked(ctx)
+		if err != nil {
+			fmt.Fprintf(stderr, "%s status: read the lock: %v\n", topicsPreviewCommand, err)
+			return 1
+		}
+		if unlocked {
 			state = "unlocked"
 		}
 		if settings.Enabled {

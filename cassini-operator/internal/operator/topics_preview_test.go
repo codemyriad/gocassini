@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -73,6 +74,30 @@ func TestTopicsPreviewIsLockedOnANewInstall(t *testing.T) {
 	}
 	if !rt.topicSuggestionsOn(context.Background()) {
 		t.Fatal("unlocked and switched on is off")
+	}
+}
+
+// A lock that cannot be read counts as locked, and says why in the log: an
+// unlocked install would otherwise stop its topic work with no word.
+func TestTopicsPreviewUnreadableLockIsLockedAndLogged(t *testing.T) {
+	var logged bytes.Buffer
+	rt := &Runtime{logger: log.New(&logged, "", 0)}
+	store := topicsPreviewStore(t, rt)
+	if err := store.setTopicsPreviewUnlocked(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	if !rt.topicsUnlocked(context.Background()) || logged.Len() != 0 {
+		t.Fatalf("unlocked read: %q", logged.String())
+	}
+	rt.annotationReads().Close()
+	if _, err := rt.annotationReads().topicsPreviewUnlocked(context.Background()); err == nil {
+		t.Fatal("a failed read reports no error")
+	}
+	if rt.topicsUnlocked(context.Background()) {
+		t.Fatal("a failed read is unlocked")
+	}
+	if !strings.Contains(logged.String(), "topics: read preview lock") {
+		t.Fatalf("a failed read is not logged: %q", logged.String())
 	}
 }
 
