@@ -196,8 +196,7 @@ func TestRunBuildJobRecordsStepOutcomes(t *testing.T) {
 // its bundle, a speaker-edit rewrite's from its report, and never, for a
 // refine, the bundle's, which an earlier attempt wrote.
 func TestRecordAttemptStepOutcomesKeepsTheSummaryThisAttemptWrote(t *testing.T) {
-	rt, cleanup := newTestRuntime(t)
-	defer cleanup()
+	rt := newBuildlessTestRuntime(t)
 	ctx := context.Background()
 	const jobID = "job-summary-times"
 	insertJob(t, rt.store.db, jobID, nowUTCString())
@@ -373,12 +372,26 @@ func TestFillPublishedStepOutcomesAddsModels(t *testing.T) {
 	}
 }
 
+// newBuildlessTestRuntime gives a runtime with only a job store. Tests that
+// queue a build and then change its attempt use it instead of newTestRuntime,
+// whose build worker races the test for the queued build: under load it
+// claims the build first and resets the attempt's summary.
+func newBuildlessTestRuntime(t *testing.T) *Runtime {
+	t.Helper()
+	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatalf("OpenStore() error = %v", err)
+	}
+	t.Cleanup(func() { store.Close() })
+	return &Runtime{store: store}
+}
+
 // A speaker-edit replay whose rewrite the built-in template wrote marks the
 // attempt's summary as a template fallback, and recording the bundle's own
 // outcomes afterwards keeps it: summary.md is the rewrite (D-819).
 func TestRecordAttemptStepOutcomesKeepsAReplaysTemplateFallback(t *testing.T) {
-	rt, cleanup := newTestRuntime(t)
-	defer cleanup()
+	rt := newBuildlessTestRuntime(t)
 	ctx := context.Background()
 	const jobID = "job-summary-fallback"
 	insertJob(t, rt.store.db, jobID, nowUTCString())
@@ -404,8 +417,7 @@ func TestRecordAttemptStepOutcomesKeepsAReplaysTemplateFallback(t *testing.T) {
 // built-in wrote its summary. When the refine rewrote the summary with the
 // configured template, that stale fallback is not the meeting's any more.
 func TestRecordAttemptStepOutcomesClearsAFallbackTheRewriteDidNotHave(t *testing.T) {
-	rt, cleanup := newTestRuntime(t)
-	defer cleanup()
+	rt := newBuildlessTestRuntime(t)
 	ctx := context.Background()
 	const jobID = "job-summary-fallback-cleared"
 	insertJob(t, rt.store.db, jobID, nowUTCString())
@@ -436,15 +448,7 @@ func TestRecordAttemptStepOutcomesClearsAFallbackTheRewriteDidNotHave(t *testing
 // this pass that rewrote the summary with the configured template must not
 // inherit the earlier pass's template_fallback.
 func TestABuildClaimedAgainForgetsTheEarlierPassesSummaryReason(t *testing.T) {
-	// A bare store, not newTestRuntime: a runtime starts its own build worker,
-	// which races this test for the queued build and sometimes claims it first.
-	t.Setenv("CASSINI_REPO_ROOT", filepath.Clean(filepath.Join("..", "..", "..")))
-	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
-	if err != nil {
-		t.Fatalf("OpenStore() error = %v", err)
-	}
-	defer store.Close()
-	rt := &Runtime{store: store}
+	rt := newBuildlessTestRuntime(t)
 	ctx := context.Background()
 	const jobID = "job-summary-reclaimed"
 	insertJob(t, rt.store.db, jobID, nowUTCString())

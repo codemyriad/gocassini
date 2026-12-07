@@ -1,11 +1,12 @@
 import { get } from "svelte/store";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LL, baseLocale, formatLocale, locales, matchLocale, nextcloudLanguage, nextcloudLocale, useFormatLocale, useLocale } from "./index";
+import { LL, baseLocale, durationFormat, formatLocale, locales, matchLocale, nextcloudLanguage, nextcloudLocale, useFormatLocale, useLocale } from "./index";
 import { formatDateRange } from "../viewer/insightName";
 import { formatMeetingStartShort } from "../viewer/meetingTime";
 import { mergeTranslations } from "./translations";
 import { i18nString } from "./i18n-util";
+import en_app from "./en/app/index";
 import en_viewer from "./en/viewer/index";
 
 afterEach(() => {
@@ -111,6 +112,58 @@ describe("counts", () => {
     expect(words({ count: 12405 })).toBe("12,405 words");
     useFormatLocale(["de-DE"]);
     expect(words({ count: 12405 })).toBe("12.405 words");
+  });
+
+  it("writes a length of time in a sentence with the sentence's own units, and the locale's digits", () => {
+    const t = () => get(LL).app.settings.topic_suggestions;
+    useFormatLocale(["de-DE"]);
+    expect(t().cost_seconds({ seconds: 25 })).toBe("Checking a 30-minute meeting uses about 25 seconds of this server's CPU time.");
+    expect(t().cost_minutes({ minutes: 1 })).toBe("Checking a 30-minute meeting uses about 1 minute of this server's CPU time.");
+    expect(t().queued_hours({ count: 1, hours: 1234 })).toBe("Queued 1 past meeting. The meetings waiting now take about 1.234 hours of this server's CPU time.");
+    // The short units stay the locale's, as in a list row.
+    expect(durationFormat({ seconds: 25 })).toBe(new Intl.NumberFormat("de-DE", { style: "unit", unit: "second", unitDisplay: "short" }).format(25));
+  });
+
+  it("picks the English plural form by English rules, whatever the language", () => {
+    // Croatian's "one" covers 21, 31, 51…; French's covers 0. An English
+    // string has only English forms, so it counts as English does.
+    const hr = mergeTranslations<typeof en_app>(en_app, {});
+    const queued = (count: number, minutes: number) =>
+      i18nString("hr")(hr.settings.topic_suggestions.queued_minutes, { count, minutes });
+    expect(queued(51, 21)).toBe(
+      "Queued 51 past meetings. The meetings waiting now take about 21 minutes of this server's CPU time.",
+    );
+    expect(queued(1, 1)).toBe("Queued 1 past meeting. The meetings waiting now take about 1 minute of this server's CPU time.");
+    const fr = mergeTranslations<typeof en_viewer>(en_viewer, {});
+    expect(i18nString("fr")(fr.meeting.facts.words, { count: 0 })).toBe("0 words");
+    expect(i18nString("fr")(fr.meeting.facts.words, { count: 1 })).toBe("1 word");
+  });
+
+  it("keeps a translated plural on its own language's rules", () => {
+    const croatian = mergeTranslations<typeof en_viewer>(en_viewer, {
+      meeting: { facts: { words: "{count:number|num} {{|riječ||riječi|riječi|riječi}}" } },
+    });
+    const say = (count: number) => i18nString("hr")(croatian.meeting.facts.words, { count });
+    expect(say(1)).toBe("1 riječ");
+    expect(say(51)).toBe("51 riječ");
+    expect(say(22)).toBe("22 riječi");
+  });
+
+  it("keeps every shape of English plural when it falls back", () => {
+    const say = (text: string, args: Record<string, unknown>) =>
+      i18nString("hr")(mergeTranslations<{ s: string }>({ s: text }, { s: "" }).s, args);
+    // Bound to the argument before it, to a named one, to one not shown.
+    expect(say("{count} {{file|files}}, {n} {{n:day|days}}", { count: 21, n: 51 })).toBe("21 files, 51 days");
+    expect(say("{{count:meeting|meetings}} left", { count: 21 })).toBe("meetings left");
+    // ?? stands for the number; a zero form wins at 0; a lone form is the plural.
+    expect(say("{minutes} in {{minutes:a minute|?? minutes}}", { minutes: 21 })).toBe("21 in 21 minutes");
+    expect(say("{minutes} in {{minutes:a minute|?? minutes}}", { minutes: 1 })).toBe("1 in a minute");
+    expect(say("{n} {{none|one|?? many}}", { n: 0 })).toBe("0 none");
+    expect(say("{n} {{none|one|?? many}}", { n: 21 })).toBe("21 21 many");
+    expect(say("{n} item{{s}}", { n: 1 })).toBe("1 item");
+    expect(say("{n} item{{s}}", { n: 21 })).toBe("21 items");
+    // A plural with no argument before it binds to the first one after it.
+    expect(say("{{was|were}} {count} done", { count: 21 })).toBe("were 21 done");
   });
 
   it("ties each plural to its own number", () => {

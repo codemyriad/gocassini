@@ -126,6 +126,15 @@ CREATE TABLE annotation_batch_target (
 		if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS annotation_tag_by_id ON annotation_tag(tag_id, opus_name)`); err != nil {
 			return err
 		}
+		// Schema 9: topic suggestions (docs/proposals/automatic-tagging).
+		// One-way: an older image refuses schema 9, whether or not the
+		// feature is on. Every statement is IF NOT EXISTS, so a database a
+		// pre-release build of this branch left at 8 upgrades too.
+		if version < 9 {
+			if _, err := tx.Exec(topicsSchemaSQL); err != nil {
+				return err
+			}
+		}
 		_, err := tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", annotationsSchemaVersion))
 		return err
 	})
@@ -238,6 +247,10 @@ func (s *annotationStore) collectSnapshots(ctx context.Context) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM annotation_batch_receipt AS b WHERE created_at<unixepoch()-604800
  AND NOT EXISTS(SELECT 1 FROM annotation_batch_target t JOIN annotation_head h ON h.opus_name=t.opus_name
  WHERE t.caller=b.caller AND t.request_id=b.request_id AND (h.desired!=h.confirmed OR h.republish_json IS NOT NULL))`); err != nil {
+			return err
+		}
+		// Topic receipts wait for no upload, so their age alone decides.
+		if err := pruneTopicReceipts(ctx, tx); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM annotation_snapshot WHERE id NOT IN (

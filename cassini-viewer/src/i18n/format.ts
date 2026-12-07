@@ -101,7 +101,11 @@ export function relativeNow(): string {
 // smallest part given as 0. Each part goes through Intl.NumberFormat's units,
 // joined by a space. Not Intl.DurationFormat: only some runtimes have it, and
 // its words differ ("12 min" against "12 mins"), so readers would not all see
-// the same text.
+// the same text. A length of time written out in full inside a sentence
+// ("about 25 seconds of CPU time") is not made here: the dictionary entry
+// writes the unit with its own plural, so the unit is always in the
+// sentence's language, also when an untranslated sentence falls back to
+// English.
 export type DurationParts = { hours?: number; minutes?: number; seconds?: number };
 export type DurationStyle = "short" | "narrow";
 

@@ -57,11 +57,14 @@ type STTSettings struct {
 	// recogniser so it gets the name RIGHT next time (D-726), while these find
 	// the recordings where it already got it wrong. An operator needs both, and
 	// only ever learns the variants by reading a transcript.
-	SearchAliases       [][]string `json:"search_aliases,omitempty"`
-	Source              string     `json:"source"` // "auto" | "user"
-	HardwareFingerprint string     `json:"hardware_fingerprint"`
-	DetectedGPU         bool       `json:"detected_gpu"`
-	Cores               int        `json:"cores"`
+	SearchAliases [][]string `json:"search_aliases,omitempty"`
+	// TopicSuggestions is saved through ADMIN /settings/topics only, so a
+	// PUT /settings never changes it (docs/proposals/automatic-tagging).
+	TopicSuggestions    topicSettings `json:"topic_suggestions"`
+	Source              string        `json:"source"` // "auto" | "user"
+	HardwareFingerprint string        `json:"hardware_fingerprint"`
+	DetectedGPU         bool          `json:"detected_gpu"`
+	Cores               int           `json:"cores"`
 
 	// A CUDA pin under automatic quality falls back to CPU for this boot.
 	deferCUDAPin bool

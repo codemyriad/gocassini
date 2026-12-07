@@ -30,6 +30,7 @@ import {
   type SpeakerSummaryChoice,
   type SummaryRequestState,
 } from "cassini-viewer/meetingSummary";
+import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicDecision, type TopicPassageRange, type TopicQueue, type TopicQueueQuery, type TopicMatchPreview, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "cassini-viewer/topics";
 
 import {
   listInsights as fetchInsightRuns,
@@ -201,6 +202,64 @@ export class AppDataProvider extends StaticCatalogProvider {
     return (await requestAnnotations<{ job: TagJob | null }>("tags/job")).job;
   }
 
+  // The topic library (docs/topic-suggestions.md), under the same caller
+  // check as the tag routes.
+  loadTopicLibrary(): Promise<TopicLibrary> {
+    return requestAnnotations("topics");
+  }
+
+  previewTopicMatches(definition: string, tagId?: string, signal?: AbortSignal, page?: number): Promise<TopicMatchPreview> {
+    return requestAnnotations("topics/matches", { definition, tagId, page }, readAnnotationError, signal);
+  }
+
+  saveTopic(save: TopicSave): Promise<{ topic: Topic; job?: TagJob | null; filesUnchanged?: boolean }> {
+    const { tagId, ...body } = save;
+    const path = tagId ? `topics/library/${encodeURIComponent(tagId)}` : "topics/library";
+    return requestAnnotations(path, { requestId: newRequestId(), ...body });
+  }
+
+  async loadTopicHistory(tagId: string, before?: number): Promise<{ revisions: TopicRevision[]; earlier?: number }> {
+    const { revisions, earlier } = await requestAnnotations<{ revisions: TopicRevision[]; earlier?: number }>(
+      `topics/library/${encodeURIComponent(tagId)}/history${before ? `?before=${before}` : ""}`);
+    // A server with topic suggestions off answers {enabled: false}: no revisions.
+    return earlier ? { revisions: revisions ?? [], earlier } : { revisions: revisions ?? [] };
+  }
+
+  async redactTopicRevision(tagId: string, revision: number): Promise<void> {
+    await requestAnnotations(`topics/library/${encodeURIComponent(tagId)}/history/${revision}`, { requestId: newRequestId(), action: "redact" });
+  }
+
+  loadTopicTagRooms(tagId: string): Promise<TopicTagRooms> {
+    return requestAnnotations(`topics/library/${encodeURIComponent(tagId)}/rooms`);
+  }
+
+  loadMeetingSuggestions(entry: MeetingCatalogEntry): Promise<MeetingSuggestions> {
+    return requestAnnotations(`topics/meetings/${encodeURIComponent(entry.id)}`);
+  }
+
+  decideSuggestion(entry: MeetingCatalogEntry, tagId: string, decision: TopicDecision, requestId: string, passages?: TopicPassageRange[]): Promise<{ annotations?: AnnotationResult; replayed?: boolean }> {
+    return requestAnnotations(`topics/meetings/${encodeURIComponent(entry.id)}/${encodeURIComponent(tagId)}`, { requestId, decision, passages });
+  }
+
+  loadReviewQueue(query: TopicQueueQuery = {}): Promise<TopicQueue> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
+    const search = params.toString();
+    return requestAnnotations(search ? `topics/review?${search}` : "topics/review");
+  }
+
+  decideSuggestionBatch(request: { requestId: string; tagId: string; meetingIds: string[]; decision: "confirm" | "reject" }): Promise<{ results: TopicBatchResult[] }> {
+    return requestAnnotations("topics/review/batch", request);
+  }
+
+  loadTopicProposals(room?: string): Promise<{ enabled: boolean; proposals?: TopicProposal[] }> {
+    return requestAnnotations(room ? `topics/proposals?room=${encodeURIComponent(room)}` : "topics/proposals");
+  }
+
+  decideTopicProposal(id: string, action: ProposalAction & { requestId: string }): Promise<{ proposal: { id: string; state: string }; topic?: { tagId: string } }> {
+    return requestAnnotations(`topics/proposals/${encodeURIComponent(id)}`, action);
+  }
+
   // The speakers route: people's edits to one meeting's speakers, beside its
   // marks and under the same caller check. A save answers the state it left
   // the meeting in, which is `applying` until the operator has republished it.
@@ -308,6 +367,7 @@ async function requestAnnotations<T>(
   path: string,
   body?: object,
   readError: (response: Response) => Promise<Error> = readAnnotationError,
+  signal?: AbortSignal,
 ): Promise<T> {
   const url = new URL(`../annotations/${path}`, resolvePublishedUrl("")).toString();
   const init: RequestInit =
@@ -319,7 +379,7 @@ async function requestAnnotations<T>(
           body: JSON.stringify(body),
         };
   // no-store: AppAPI caches a proxied GET for an hour.
-  const response = await fetch(url, { ...init, cache: "no-store" });
+  const response = await fetch(url, { ...init, cache: "no-store", signal });
   if (!response.ok) {
     throw await readError(response);
   }
@@ -390,11 +450,14 @@ async function readSummaryRequestError(response: Response): Promise<SummaryReque
 
 async function readAnnotationError(response: Response): Promise<AnnotationError> {
   const body = await readErrorBody(response);
-  return new AnnotationError(
+  const error = new AnnotationError(
     response.status,
     typeof body.error === "string" ? body.error : "",
     typeof body.tagId === "string" ? body.tagId : undefined,
   );
+  if (Array.isArray(body.terms)) error.terms = body.terms.filter((term): term is string => typeof term === "string");
+  error.retryAfterMs = readRetryAfterMs(body, response);
+  return error;
 }
 
 // describeBundleFailure turns a refusal into something a reader can act on.

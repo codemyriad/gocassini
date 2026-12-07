@@ -212,6 +212,55 @@ describe("AppDataProvider annotations", () => {
       cache: init.cache,
     }));
 
+  it("reads and writes the topic library with a fresh request id per write", async () => {
+    const fetchMock = respondWith(JSON.stringify({ topic: {}, revisions: [], rooms: [] }));
+    const provider = new AppDataProvider();
+    await provider.loadTopicLibrary();
+    await provider.saveTopic({ label: "hiring", definition: "Recruiting." });
+    await provider.saveTopic({ tagId: "tag_h", expectRevision: 2, status: "retired" });
+    await expect(provider.loadTopicHistory("tag_h")).resolves.toEqual({ revisions: [] });
+    await provider.loadTopicHistory("tag_h", 21);
+    await provider.redactTopicRevision("tag_h", 1);
+    await provider.loadTopicTagRooms("tag_h");
+    const got = calls(fetchMock).map(({ path, method, body, cache }) => ({ path, method, body: body ? JSON.parse(String(body)) : undefined, cache }));
+    expect(got.map((c) => [c.path, c.method])).toEqual([
+      ["annotations/topics", "GET"],
+      ["annotations/topics/library", "POST"],
+      ["annotations/topics/library/tag_h", "POST"],
+      ["annotations/topics/library/tag_h/history", "GET"],
+      ["annotations/topics/library/tag_h/history?before=21", "GET"],
+      ["annotations/topics/library/tag_h/history/1", "POST"],
+      ["annotations/topics/library/tag_h/rooms", "GET"],
+    ]);
+    expect(got.every((c) => c.cache === "no-store")).toBe(true);
+    expect(got[1].body).toMatchObject({ label: "hiring", definition: "Recruiting.", requestId: expect.stringMatching(/^req_/) });
+    expect(got[2].body).toEqual({ requestId: expect.stringMatching(/^req_/), expectRevision: 2, status: "retired" });
+    expect(got[2].body.requestId).not.toBe(got[1].body.requestId);
+    expect(got[5].body).toEqual({ requestId: expect.stringMatching(/^req_/), action: "redact" });
+  });
+
+  it("reads a topic history from a server with topic suggestions off as no revisions", async () => {
+    respondWith(JSON.stringify({ enabled: false }));
+    await expect(new AppDataProvider().loadTopicHistory("tag_h")).resolves.toEqual({ revisions: [] });
+  });
+
+  it("reads the review queue with its filters and sends a batch decision", async () => {
+    const fetchMock = respondWith(JSON.stringify({ groups: [], results: [] }));
+    const provider = new AppDataProvider();
+    await provider.loadReviewQueue();
+    await provider.loadReviewQueue({ room: "r 1", cursor: "50", limit: 10 });
+    await provider.decideSuggestionBatch({ requestId: "req_1", tagId: "tag_a", meetingIds: ["m1", "m2"], decision: "confirm" });
+    await provider.loadMeetingSuggestions(entry("m 1"));
+    await provider.decideSuggestion(entry("m 1"), "tag_a", "reject", "req_2");
+    expect(calls(fetchMock).map(({ path, method, body }) => [path, method, body])).toEqual([
+      ["annotations/topics/review", "GET", undefined],
+      ["annotations/topics/review?room=r+1&cursor=50&limit=10", "GET", undefined],
+      ["annotations/topics/review/batch", "POST", JSON.stringify({ requestId: "req_1", tagId: "tag_a", meetingIds: ["m1", "m2"], decision: "confirm" })],
+      ["annotations/topics/meetings/m%201", "GET", undefined],
+      ["annotations/topics/meetings/m%201/tag_a", "POST", JSON.stringify({ requestId: "req_2", decision: "reject" })],
+    ]);
+  });
+
   it("reads the vocabulary beside the published archive, past the proxy's cache", async () => {
     const fetchMock = respondWith(JSON.stringify({ tags: [], meetings: [], coverage: { visible: 0, indexed: 0 } }));
 
@@ -286,6 +335,20 @@ describe("AppDataProvider annotations", () => {
       code: "label-exists",
       tagId: "tag_b",
     });
+  });
+
+  it("carries the words a proposed topic's wording reuses", async () => {
+    respondWith(JSON.stringify({ error: "terms-from-meetings", terms: ["parking", "kerbside"] }), { status: 409 });
+
+    await expect(new AppDataProvider().decideTopicProposal("p1", { requestId: "r1", action: "approve", label: "Parking", definition: "Kerbside parking." }))
+      .rejects.toMatchObject({ name: "AnnotationError", status: 409, code: "terms-from-meetings", terms: ["parking", "kerbside"] });
+  });
+
+  it("carries how long a rate-limited passage preview waits", async () => {
+    respondWith(JSON.stringify({ error: "preview-rate-limited" }), { status: 429, headers: { "Retry-After": "42" } });
+
+    await expect(new AppDataProvider().previewTopicMatches("Parking."))
+      .rejects.toMatchObject({ name: "AnnotationError", status: 429, code: "preview-rate-limited", retryAfterMs: 42_000 });
   });
 
   it("keeps the status when the refusal is not JSON", async () => {

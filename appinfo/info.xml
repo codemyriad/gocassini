@@ -308,6 +308,13 @@ Summaries and questions use whichever language model you connect, so their ratin
         <verb>POST</verb>
         <access_level>ADMIN</access_level>
       </route>
+      <!-- ADMIN: queue past meetings and retry blocked ones (D-847). The
+           settings wildcard below allows only GET and PUT. -->
+      <route>
+        <url>^operator\/settings\/topics\/(backfill|retry)$</url>
+        <verb>POST</verb>
+        <access_level>ADMIN</access_level>
+      </route>
       <!-- ADMIN: write or remove one custom insight template (D-819). The
            operator writes <id>.md on the app's volume and checks it against
            the recorder's registry before answering. Declared ahead of the
@@ -601,6 +608,13 @@ Summaries and questions use whichever language model you connect, so their ratin
            can read (annotations/tags/…, D-746). -->
       <route>
         <url>^annotations\/tags(\/.*)?$</url>
+        <verb>GET,POST</verb>
+        <access_level>USER</access_level>
+      </route>
+      <!-- USER: D-847, beside the tag routes. Every answer is limited to the
+           meetings the caller can read. -->
+      <route>
+        <url>^annotations\/topics(\/.*)?$</url>
         <verb>GET,POST</verb>
         <access_level>USER</access_level>
       </route>

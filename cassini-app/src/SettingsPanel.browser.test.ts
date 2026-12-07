@@ -500,3 +500,39 @@ it("says why the configured summary template cannot run, in the registry's words
   app = mount(SettingsPanel, { target: host, props: { operatorClient: new OperatorClient("/operator") } });
   await expect.element(page.getByRole("option", { name: "gone — not in this build" })).toBeInTheDocument();
 });
+
+it("reads the models again as soon as an optional model's download starts", async () => {
+  const separation = { id: "nemotron-3-diarization-int8", kind: "diarization", name: "Voice separation model", description: "", revision: "r1",
+    download_bytes: 1024 * 1024, installed_bytes: 0, installed: false, ready: false, device: "cpu" };
+  let installed = false;
+  // When the panel last read the models, and whether it did after the install.
+  let lastRead = 0;
+  let readAfterInstall = false;
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), location.href).pathname;
+    if (path === "/operator/settings/models/install" && init?.method === "POST") {
+      installed = true;
+      return Response.json({ id: "j1", model: separation.id, revision: "r1", device: "cpu", state: "queued", updated_at: "",
+        progress: { phase: "", completed_bytes: 0, total_bytes: 0, reused_bytes: 0 } });
+    }
+    if (path === "/operator/settings/models") {
+      lastRead = performance.now();
+      if (installed) readAfterInstall = true;
+      return Response.json({ models: [separation], jobs: [], downloads_allowed: true, device: "cpu" });
+    }
+    if (path === "/operator/settings") return Response.json({ quality: "balanced", meeting_format: "opus", transcription_enabled: false });
+    if (path === "/operator/settings/llm") return Response.json({ providers: [], summary: { enabled: false }, insights: { enabled: false } });
+    return Response.json({});
+  }));
+  host = document.createElement("div"); document.body.append(host);
+  app = mount(SettingsPanel, { target: host, props: { operatorClient: new OperatorClient("/operator") } });
+  const card = page.getByRole("region", { name: /Voice separation/ });
+  const download = card.getByRole("button", { name: "Download" });
+  await expect.element(download).toBeVisible();
+  // Click just after one of the panel's two-second reads, so the next one
+  // is far off: a read within a second is the card asking for it.
+  const seen = lastRead;
+  await expect.poll(() => lastRead, { timeout: 3000 }).toBeGreaterThan(seen);
+  await download.click();
+  await expect.poll(() => readAfterInstall, { timeout: 1000 }).toBe(true);
+});

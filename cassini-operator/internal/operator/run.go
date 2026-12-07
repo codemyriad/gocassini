@@ -104,6 +104,9 @@ type Runtime struct {
 	modelMu           sync.Mutex
 	modelCancel       context.CancelFunc
 	modelJobID        string
+	// recheckJobID is the job recheckEmbeddingModel queued, guarded by
+	// modelMu. Its check never waits for memory or for the build gate.
+	recheckJobID string
 	// modelInventoryCache holds `cassini models list` results per device;
 	// see cachedModelInventory.
 	modelInventoryMu    sync.Mutex
@@ -130,7 +133,15 @@ type Runtime struct {
 	store    *Store
 	// searchStore is the disposable full-text index (D-623). Nil when it could
 	// not be opened: search degrades, the pipeline does not.
-	searchStore     *searchStore
+	searchStore *searchStore
+	// topics runs topic suggestions; nil where they cannot run. startTopics
+	// writes it once, before the operator serves requests. The workers
+	// NewRuntime starts run earlier and read it through startedTopics.
+	topics   *topicsService
+	topicsMu sync.Mutex
+	// topicsOpenErr is why topics is nil although topic suggestions could run
+	// here: the vectors file did not open.
+	topicsOpenErr   error
 	searchRepair    searchRepairState
 	archiveCoverage archiveCoverageState
 	// meetingMetadata is a disposable description index. Visibility always
@@ -213,9 +224,18 @@ type Runtime struct {
 	buildExecutionMu sync.Mutex
 	// recordingBuildsWaiting counts recording builds blocked on
 	// buildExecutionMu; an upload's build waits while any are (#505).
-	recordingBuildsWaiting        atomic.Int32
-	priorityMu                    sync.Mutex
-	priorityBuildCancel           context.CancelCauseFunc
+	recordingBuildsWaiting atomic.Int32
+	priorityMu             sync.Mutex
+	// priorityCancels holds the cancel of every running build, so a recording
+	// that starts can stop them all where the processing policy says so.
+	priorityCancels map[uint64]context.CancelCauseFunc
+	// topicCancels holds the cancel of all running topic work, which a
+	// recording that starts stops under every policy.
+	topicCancels map[uint64]context.CancelCauseFunc
+	// topicWaiting counts the topic passes beginTopicWork holds back for a
+	// recording; tests wait on it.
+	topicWaiting                  atomic.Int32
+	priorityNext                  uint64
 	lastRecordFinished            time.Time
 	autoSampleAt                  time.Time
 	autoCanStart, autoCanContinue bool
@@ -314,7 +334,7 @@ type Runtime struct {
 	settings     STTSettings
 	settingsPath string
 	// settingsWriteMu serializes every read-modify-write of the STT policy
-	// (PUT /settings, the retired-model migration), so a writer never saves a
+	// (PUT /settings, the retired-model migration, PUT /settings/topics), so a writer never saves a
 	// copy older than another writer's. settingsMu only guards the in-memory
 	// copy.
 	settingsWriteMu sync.Mutex
@@ -399,7 +419,17 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return runBackfillSearch(ctx, args[1:], stdout, stderr)
 		case backfillAnnotationsCommand:
 			return runBackfillAnnotations(ctx, args[1:], stdout, stderr)
+		case topicsEvalCommand:
+			return runTopicsEval(ctx, args[1:], stdout, stderr)
+		case backfillTopicsCommand:
+			return runBackfillTopics(ctx, args[1:], stdout, stderr)
+		case topicsExportCommand:
+			return runTopicsExport(ctx, args[1:], stdout, stderr)
+		case topicsPreviewCommand:
+			return runTopicsPreview(ctx, args[1:], stdout, stderr)
 		}
+		// The topic commands work but are not listed here or in --help while
+		// topic suggestions are an unannounced preview (README "Rollout").
 		fmt.Fprintf(stderr, "unknown command %q (known commands: import-meeting-metadata, %s, %s, %s)\n",
 			args[0], importMeetingCommand, backfillSearchCommand, backfillAnnotationsCommand)
 		return 2
@@ -549,6 +579,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	siteEphemeral := warnIfEphemeral(logger, cfg.SiteRoot)
 	runtime.dataOnEphemeralStorage = dataEphemeral || (siteEphemeral && sink.Name() == publishSinkLocal)
 
+	runtime.startTopics(exappCfg, logger)
 	server := &http.Server{
 		Handler:           newHTTPHandler(logger, runtime, exappCfg),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -1115,6 +1146,40 @@ func (rt *Runtime) searchDeps() searchDeps {
 	}
 }
 
+// startTopics opens topic suggestions and starts their worker. Run calls it
+// once the ExApp configuration is complete and before it builds the handler:
+// the handler starts retirement recovery, which forgets a retired meeting's
+// vectors through this service, and a request may use the worker's
+// directories.
+func (rt *Runtime) startTopics(exappCfg ExAppConfig, logger *log.Logger) {
+	if rt.annotationReads() == nil || rt.ctx == nil {
+		return
+	}
+	rt.topicsMu.Lock()
+	defer rt.topicsMu.Unlock()
+	if rt.topics != nil {
+		return
+	}
+	exappCfg.lifecycle = rt.store
+	exappCfg.meetingMetadata = rt.meetingMetadata
+	service, err := openTopicsService(rt, exappCfg, logger)
+	if err != nil {
+		logger.Printf("topic vectors unavailable (%v); topic suggestions are off", err)
+	}
+	rt.topics, rt.topicsOpenErr = service, err
+	if service != nil {
+		service.startWorker()
+	}
+}
+
+// startedTopics is rt.topics for a worker that NewRuntime started, which may
+// run while startTopics writes the field.
+func (rt *Runtime) startedTopics() *topicsService {
+	rt.topicsMu.Lock()
+	defer rt.topicsMu.Unlock()
+	return rt.topics
+}
+
 func (rt *Runtime) Shutdown() {
 	rt.cancel()
 	rt.stopEventWebhook()
@@ -1128,6 +1193,11 @@ func (rt *Runtime) Shutdown() {
 	if rt.meetingMetadata != nil {
 		if err := rt.meetingMetadata.Close(); err != nil {
 			rt.logger.Printf("meeting metadata index close failed: %v", err)
+		}
+	}
+	if rt.topics != nil {
+		if err := rt.topics.vectors.Close(); err != nil {
+			rt.logger.Printf("topic vectors close failed: %v", err)
 		}
 	}
 	if store := rt.annotationReads(); store != nil {
@@ -1175,6 +1245,10 @@ func operatorAPIRoutes(rt *Runtime, exappCfg ExAppConfig) []struct {
 		// is what the recorder ships, and an exact pattern wins over the prefix
 		// (D-718).
 		{"/settings/workflows", http.HandlerFunc(rt.settingsWorkflowsHandler)},
+		// Before the /settings/ prefix, which would hand them to the LLM
+		// settings handler (docs/proposals/automatic-tagging).
+		{"/settings/topics", http.HandlerFunc(rt.topicsSettingsHandler)},
+		{"/settings/topics/", http.HandlerFunc(rt.topicsSettingsHandler)},
 		// One custom template, written or removed from the panel (D-819).
 		{"/settings/workflows/", http.HandlerFunc(rt.settingsWorkflowHandler)},
 		// The lifecycle event receiver (docs/events.md); exact, so it wins

@@ -79,6 +79,15 @@ type statusResponse struct {
 	// rewrite has got, and what a rewrite does in Nextcloud
 	// (recorded_at_migration.go). Informational: it never affects OK.
 	RecordedAtMigration recordedAtMigrationStatus `json:"recorded_at_migration"`
+	// Topics is topic suggestions' work state, content-free; absent where
+	// they cannot run.
+	Topics *statusTopics `json:"topics,omitempty"`
+}
+
+type statusTopics struct {
+	Enabled bool           `json:"enabled"`
+	Paused  string         `json:"paused,omitempty"`
+	Counts  map[string]int `json:"counts"`
 }
 
 // statusRecordingsAccess answers "can this deployment actually restrict a
@@ -310,6 +319,7 @@ func (rt *Runtime) statusHandler(w http.ResponseWriter, r *http.Request) {
 	effective := rt.effectiveFor(settings)
 	usable, detail := rt.effectiveComputeStatus(settings, effective.Device)
 	resp := statusResponse{
+		Topics:      rt.topicsStatusBlock(r.Context(), settings.TopicSuggestions.Enabled),
 		Scheduling:  rt.schedulingStatus(),
 		Version:     strings.TrimSpace(os.Getenv(envAppVersion)),
 		VCSRevision: buildVCSRevision(),

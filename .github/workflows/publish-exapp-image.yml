@@ -764,6 +764,16 @@ jobs:
           CASSINI_SMOKE_MODELS_ONLY: '1'
         run: ./harness/bin/ci-transcribe-smoke-exapp.sh
 
+      # The image's own ONNX Runtime loads the topic suggestions model, passes
+      # its install probe and embeds a synthetic meeting. About 290 MB of
+      # download and under a minute.
+      - name: Install and run the topic suggestions model
+        if: ${{ !cancelled() && steps.load.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          IMAGE_REF: ${{ steps.load.outputs.ref }}
+        run: ./harness/bin/ci-topics-smoke-exapp.sh
+
       - name: Run container-level e2e
         if: ${{ !cancelled() && steps.load.outcome == 'success' }}
         timeout-minutes: 15
@@ -839,6 +849,13 @@ jobs:
         env:
           IMAGE_REF: gocassini:arm64-smoke
         run: ./harness/bin/ci-transcribe-smoke-exapp.sh
+
+      # The arm64 ONNX Runtime has other kernels: its vectors must pass the
+      # same install probe. About 290 MB of download and under a minute.
+      - name: Install and run the topic suggestions model on ARM64
+        env:
+          IMAGE_REF: gocassini:arm64-smoke
+        run: ./harness/bin/ci-topics-smoke-exapp.sh
 
       # Same inputs as the smoke build, so every layer comes from this
       # builder's local cache; only the push is new work.

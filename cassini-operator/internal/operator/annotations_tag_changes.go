@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -64,9 +65,15 @@ type tagJob struct {
 // tagJobs is each caller's current or last job, one running per caller.
 // Different callers' jobs run side by side; the meeting lock serialises their
 // writes to one recording.
+//
+// A job being saved is held in pending and becomes its caller's last job only
+// once the save commits. Until then the last job stays where everything else
+// finds it: the job endpoint, and retention scrubbing a retired meeting's
+// title out of it. A save that fails therefore has nothing to put back.
 type tagJobs struct {
-	mu   sync.Mutex
-	last map[string]*tagJob
+	mu      sync.Mutex
+	last    map[string]*tagJob
+	pending map[string]*tagJob
 }
 
 func (j *tagJobs) snapshot(caller string) *tagJob {
@@ -81,25 +88,61 @@ func (j *tagJobs) snapshot(caller string) *tagJob {
 	return &copied
 }
 
+// running says whether the caller has a job running or one being saved.
 func (j *tagJobs) running(caller string) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	job := j.last[caller]
-	return job != nil && job.State == tagJobRunning
+	return j.pending[caller] != nil || (job != nil && job.State == tagJobRunning)
 }
 
 // start makes job its actor's current one, unless theirs is still running.
 func (j *tagJobs) start(job *tagJob) bool {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	if current := j.last[job.Actor]; current != nil && current.State == tagJobRunning {
+	if !j.reserve(job) {
 		return false
 	}
+	j.install(job)
+	return true
+}
+
+// reserve holds the actor's one job slot for job while it is saved, unless
+// the actor already has a job running or being saved. The actor's last job
+// stays in place; install or release ends the reservation.
+func (j *tagJobs) reserve(job *tagJob) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if current := j.last[job.Actor]; j.pending[job.Actor] != nil || (current != nil && current.State == tagJobRunning) {
+		return false
+	}
+	if j.pending == nil {
+		j.pending = map[string]*tagJob{}
+	}
+	j.pending[job.Actor] = job
+	return true
+}
+
+// install makes a reserved job, now saved, its actor's last job.
+func (j *tagJobs) install(job *tagJob) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.pending[job.Actor] != job {
+		return
+	}
+	delete(j.pending, job.Actor)
 	if j.last == nil {
 		j.last = map[string]*tagJob{}
 	}
 	j.last[job.Actor] = job
-	return true
+}
+
+// release gives up a reserved job that was never saved or run: the actor's
+// last job is still the one before it.
+func (j *tagJobs) release(job *tagJob) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.pending[job.Actor] == job {
+		delete(j.pending, job.Actor)
+	}
 }
 
 func (j *tagJobs) progress(job *tagJob, failure *tagJobFailure) {
@@ -123,6 +166,26 @@ type tagScope struct {
 	caller  string
 	entries []catalogHydration
 	visible []string
+}
+
+// resolveTagScope checks the Nextcloud readership used by both tag management
+// and the shared topic library. Each operation then checks its target in that scope.
+func (s *annotationService) resolveTagScope(w http.ResponseWriter, r *http.Request, caller string) (tagScope, bool) {
+	store := s.rt.annotationReads()
+	if store == nil {
+		writeJSONError(w, http.StatusServiceUnavailable, tagIndexUnavailableMessage)
+		return tagScope{}, false
+	}
+	entries, ok := s.exapp.resolveVisibleMeetings(r.Context(), w, s.client, caller, s.logger, "annotations")
+	if !ok {
+		return tagScope{}, false
+	}
+	visible := visibleOpusNames(entries)
+	if len(visible) == 0 {
+		http.NotFound(w, r)
+		return tagScope{}, false
+	}
+	return tagScope{store: store, caller: caller, entries: entries, visible: visible}, true
 }
 
 // tagEdit is the body of POST annotations/tags/<id>.
@@ -172,7 +235,7 @@ func (s *annotationService) changeTag(w http.ResponseWriter, r *http.Request, ca
 		http.NotFound(w, r)
 		return
 	}
-	if !readTagChangeBody(w, r, body) {
+	if !readStrictJSONBody(w, r, maxTagChangeBodyBytes, body) {
 		return
 	}
 	if action == "merge" && merge.Into == "" {
@@ -183,17 +246,11 @@ func (s *annotationService) changeTag(w http.ResponseWriter, r *http.Request, ca
 		writeJSONError(w, http.StatusBadRequest, refusal)
 		return
 	}
-	store := s.rt.annotationReads()
-	if store == nil {
-		writeJSONError(w, http.StatusServiceUnavailable, tagIndexUnavailableMessage)
-		return
-	}
-	entries, ok := s.exapp.resolveVisibleMeetings(r.Context(), w, s.client, caller, s.logger, "annotations tags")
+	scope, ok := s.resolveTagScope(w, r, caller)
 	if !ok {
 		return
 	}
-	scope := tagScope{store: store, caller: caller, entries: entries, visible: visibleOpusNames(entries)}
-	tags, err := store.Vocabulary(r.Context(), scope.visible)
+	tags, err := scope.store.Vocabulary(r.Context(), scope.visible)
 	if err != nil {
 		s.tagIndexFailed(w, caller, err)
 		return
@@ -218,8 +275,24 @@ func (s *annotationService) changeTag(w http.ResponseWriter, r *http.Request, ca
 			writeJSONError(w, http.StatusBadRequest, "a tag cannot be merged into itself")
 			return
 		}
+		if s.rt.topics != nil {
+			if err := s.rt.topics.libraryMergeRefusal(r.Context(), tag.TagID, scope.caller); err != nil {
+				var refusal *topicError
+				if errors.As(err, &refusal) {
+					writeJSON(w, refusal.status, refusal.body)
+				} else {
+					s.tagIndexFailed(w, scope.caller, err)
+				}
+				return
+			}
+		}
 		job = s.startTagJob(w, r, scope, tagJob{Kind: tagJobMerge, TagID: tag.TagID, Into: into.TagID},
 			map[string]any{"op": "merge-tag", "tagId": tag.TagID, "into": map[string]string{"id": into.TagID, "label": into.Label}})
+		if job != nil && s.rt.topics != nil {
+			if err := s.rt.topics.libraryFollowMerge(r.Context(), tag.TagID, into.TagID, into.Label, scope.caller, scope.visible); err != nil {
+				s.logf("topics: library merge of %s into %s: %v", tag.TagID, into.TagID, err)
+			}
+		}
 	case "delete":
 		job = s.startTagJob(w, r, scope, tagJob{Kind: tagJobDelete, TagID: tag.TagID},
 			map[string]any{"op": "unmark-tag", "tagId": tag.TagID})
@@ -272,6 +345,24 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 		writeJSONError(w, http.StatusConflict, "busy")
 		return
 	}
+	// A library topic follows in the transaction that saves the job, before
+	// the job runs, so later confirms write the new label and colour. The
+	// library and the job are saved together or not at all: a job that does
+	// not start leaves the library exactly as it was.
+	var followLibrary func(context.Context, *sql.Tx) error
+	if (rename != "" || restyle) && s.rt.topics != nil {
+		var label *string
+		if rename != "" {
+			label = &rename
+		}
+		var color, icon *string
+		if restyle {
+			color, icon = edit.Color, edit.Icon
+		}
+		followLibrary = func(ctx context.Context, tx *sql.Tx) error {
+			return s.rt.topics.libraryFollowTagEdit(ctx, tx, tag.TagID, scope.caller, label, color, icon)
+		}
+	}
 	var job *tagJob
 	if rename != "" || restyle {
 		ops := make([]any, 0, 2)
@@ -293,9 +384,20 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 			}
 			ops = append(ops, op)
 		}
-		if job = s.startTagJob(w, r, scope, tagJob{Kind: kind, TagID: tag.TagID}, map[string]any{"ops": ops}); job == nil {
+		started, status, message, err := s.startTagJobWith(r.Context(), scope, tagJob{Kind: kind, TagID: tag.TagID}, map[string]any{"ops": ops}, followLibrary)
+		if started == nil {
+			var refusal *topicError
+			switch {
+			case errors.As(err, &refusal):
+				writeJSON(w, refusal.status, refusal.body)
+			case err != nil:
+				s.tagIndexFailed(w, scope.caller, err)
+			default:
+				writeJSONError(w, status, message)
+			}
 			return
 		}
+		job = started
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"tag": tag, "job": job})
 }
@@ -303,10 +405,27 @@ func (s *annotationService) editTag(w http.ResponseWriter, r *http.Request, scop
 // startTagJob starts op over each of the caller's recordings carrying the tag,
 // or answers why not and returns nil.
 func (s *annotationService) startTagJob(w http.ResponseWriter, r *http.Request, scope tagScope, job tagJob, op any) *tagJob {
-	targets, err := scope.store.tagCarriers(r.Context(), job.TagID, scope.visible)
+	started, status, message := s.startTagJobFor(r.Context(), scope, job, op)
+	if started == nil {
+		writeJSONError(w, status, message)
+	}
+	return started
+}
+
+// startTagJobFor starts the job, or says why not with a status and message.
+func (s *annotationService) startTagJobFor(ctx context.Context, scope tagScope, job tagJob, op any) (*tagJob, int, string) {
+	started, status, message, _ := s.startTagJobWith(ctx, scope, job, op, nil)
+	return started, status, message
+}
+
+// startTagJobWith is startTagJobFor that also runs follow, when not nil, in
+// the transaction that saves the job. When follow fails nothing is saved, the
+// job does not start, and its error is returned.
+func (s *annotationService) startTagJobWith(ctx context.Context, scope tagScope, job tagJob, op any, follow func(context.Context, *sql.Tx) error) (*tagJob, int, string, error) {
+	targets, err := scope.store.tagCarriers(ctx, job.TagID, scope.visible)
 	if err != nil {
-		s.tagIndexFailed(w, scope.caller, err)
-		return nil
+		s.logf("annotations: tag index failed for %s: %v", scope.caller, err)
+		return nil, http.StatusBadGateway, tagIndexUnreadableMessage, nil
 	}
 	raw, err := json.Marshal(op)
 	if err == nil {
@@ -314,26 +433,46 @@ func (s *annotationService) startTagJob(w http.ResponseWriter, r *http.Request, 
 	}
 	if err != nil {
 		s.logf("annotations: start a %s job: %v", job.Kind, err)
-		writeJSONError(w, http.StatusInternalServerError, "the job could not be started")
-		return nil
+		return nil, http.StatusInternalServerError, "the job could not be started", nil
 	}
 	job.Actor, job.State, job.Total, job.Failed = scope.caller, tagJobRunning, len(targets), []tagJobFailure{}
 	job.StartedAtUTC = time.Now().UTC().Format(time.RFC3339)
-	if !s.jobs.start(&job) {
-		writeJSONError(w, http.StatusConflict, "busy")
-		return nil
+	if !s.jobs.reserve(&job) {
+		return nil, http.StatusConflict, "busy", nil
 	}
 	titles := make(map[string]string, len(scope.entries))
 	for _, entry := range scope.entries {
 		titles[entry.opusName] = entry.title
 	}
-	if err := s.persistTagJob(&job, targets, raw, titles); err != nil {
-		s.jobs.finish(&job, tagJobInterrupted)
-		writeJSONError(w, 503, "could not save tag job")
-		return nil
+	var followErr error
+	// The topics and the jobs share the annotations database, so one
+	// transaction holds both writes. The job is always saved in a transaction,
+	// so that the titles of meetings retired since they were captured are
+	// dropped under the same write lock as the retention scrub takes.
+	err = s.rt.annotationReads().inTx(s.rt.ctx, func(tx *sql.Tx) error {
+		if follow != nil {
+			if followErr = follow(s.rt.ctx, tx); followErr != nil {
+				return followErr
+			}
+		}
+		if err := s.dropRetiredTitles(s.rt.ctx, titles); err != nil {
+			return err
+		}
+		return persistTagJobIn(s.rt.ctx, tx, &job, targets, raw, titles)
+	})
+	if err != nil {
+		// Never saved and never run: the caller's last job is still the one
+		// before it, not one that looks interrupted but has nothing to resume.
+		s.jobs.release(&job)
+		if followErr != nil {
+			return nil, 0, "", followErr
+		}
+		s.logf("annotations: save a %s job: %v", job.Kind, err)
+		return nil, 503, "could not save tag job", nil
 	}
+	s.jobs.install(&job)
 	s.background(func() { s.runTagJob(&job, targets, raw, titles) })
-	return s.jobs.snapshot(scope.caller)
+	return s.jobs.snapshot(scope.caller), 0, "", nil
 }
 
 // runTagJob applies op to each recording in turn, as the job's actor. A
@@ -431,10 +570,11 @@ func findTag(tags []tagVocabularyEntry, tagID string) (tagVocabularyEntry, bool)
 	return tagVocabularyEntry{}, false
 }
 
-// readTagChangeBody decodes one JSON object strictly: a field a route does not
-// know, or anything after the object, is refused. No body is an empty object.
-func readTagChangeBody(w http.ResponseWriter, r *http.Request, into any) bool {
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxTagChangeBodyBytes))
+// readStrictJSONBody decodes one JSON object of at most limit bytes
+// strictly: a field a route does not know, or anything after the object, is
+// refused. No body is an empty object.
+func readStrictJSONBody(w http.ResponseWriter, r *http.Request, limit int64, into any) bool {
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):

@@ -85,6 +85,7 @@
   import RoomNameDialog from "./components/RoomNameDialog.svelte";
   import type { RoomNameState } from "./viewer/roomNames";
   import ConfirmDialog from "./components/ui/ConfirmDialog.svelte";
+  import NeedsReview from "./components/topics/NeedsReview.svelte";
   import RoomsRail from "./components/RoomsRail.svelte";
   import SupportPanel from "./components/SupportPanel.svelte";
   import SelectionBar from "./components/SelectionBar.svelte";
@@ -138,6 +139,7 @@
 
   let catalogMeetings: MeetingCatalogEntry[] = [];
   let selectedMeetingId = "";
+  let meetingSheetView: { showTranscriptAt: (ms: number) => Promise<void> } | undefined;
   let bundledMode = false;
   // Shell-level errors: listError = catalog load failure (shown in the list
   // footer); notFoundMessage = a selected meeting id that isn't in the catalog
@@ -203,14 +205,14 @@
   // else, so an overlay covers the app rather than most of it.
   // The rooms drawer is not one of them: it is a part of this surface sliding
   // into view, not a thing over it, and the tabs stay usable while it is open.
-  $: overlayOpen = prepareOpen || tagManagerOpen || Boolean(selectedInsight || selectedMeetingId);
+  $: overlayOpen = prepareOpen || tagManagerOpen || needsReviewOpen || Boolean(selectedInsight || selectedMeetingId);
   // Which layer is on top, in the order they stack: the meeting sheet, then
   // Prepare or Connect an agent, then the rooms drawer (only ever open on a
   // phone), then Manage tags. Everything under it is inert, so neither Tab nor
   // a screen reader wanders into a page the reader cannot see for the drawer
   // over it. Prepare and Connect an agent share a level: each is opened from a
   // control the other makes inert, so they are never open together.
-  $: topLayer = deleteConfirm || insightDeleteConfirm ? 5 : tagManagerOpen ? 4 : railOpen ? 3 : prepareOpen || agentOpen || supportOpen ? 2 : selectedInsight || selectedMeetingId ? 1 : 0;
+  $: topLayer = deleteConfirm || insightDeleteConfirm ? 5 : tagManagerOpen || needsReviewOpen ? 4 : railOpen ? 3 : prepareOpen || agentOpen || supportOpen ? 2 : selectedInsight || selectedMeetingId ? 1 : 0;
   $: dispatch("overlay", overlayOpen);
   $: if (prepareOpen) {
     dispatch("prepareOpen");
@@ -278,6 +280,62 @@
   let tagNotice = "";
   let tagRetryable = false;
   let tagManagerOpen = false;
+  // Topic suggestions waiting for review: total and per meeting, over the
+  // caller's meetings; null where the operator offers none.
+  let needsReviewOpen = false;
+  let reviewCounts: { total: number; byMeeting: Record<string, number> } | null = null;
+  // Whether the operator last said topic suggestions are off (or locked off):
+  // then nothing asks again but a return to the tab (`recheck`).
+  let reviewOff = false;
+  // One count request at a time; a refresh asked for meanwhile runs once after
+  // it, so a decision made during the request is still counted.
+  let reviewCountsRunning = false;
+  let reviewCountsAgain = false;
+  async function refreshReviewCounts(recheck = false) {
+    if (!dataProvider.loadReviewQueue || (reviewOff && !recheck)) return;
+    if (reviewCountsRunning) {
+      reviewCountsAgain = true;
+      return;
+    }
+    reviewCountsRunning = true;
+    try {
+      do {
+        reviewCountsAgain = false;
+        try {
+          const queue = await dataProvider.loadReviewQueue({ limit: 1 });
+          if (destroyed) return;
+          reviewOff = queue.enabled === false;
+          reviewCounts = reviewOff ? null : { total: queue.total, byMeeting: queue.byMeeting ?? {} };
+        } catch {
+          // A failed refresh keeps the last counts rather than hiding the queue.
+        }
+      } while (reviewCountsAgain && !reviewOff);
+    } finally {
+      reviewCountsRunning = false;
+    }
+  }
+  // The rail counts what the sheet shows: with a room selected, that room's
+  // suggestions; the rest are offered from the sheet's empty state.
+  $: reviewRoomCount = reviewCounts === null
+    ? null
+    : selectedRoomKey === null
+      ? reviewCounts.total
+      : filterMeetingsByRoom(catalogMeetings, selectedRoomKey).reduce((sum, meeting) => sum + (reviewCounts?.byMeeting[meeting.id] ?? 0), 0);
+  // A meeting opened from Needs review returns to it when it closes.
+  let returnToReview = false;
+  function openTopicMeeting({ meetingId, startMs }: { meetingId: string; startMs?: number }) {
+    const found = catalogMeetings.find((meeting) => meeting.id === meetingId);
+    if (!found) return;
+    returnToReview = needsReviewOpen;
+    needsReviewOpen = false;
+    tagManagerOpen = false;
+    if (startMs == null) loadCatalogMeeting(found);
+    else {
+      const current = meetingId === selectedMeetingId ? meetingSheetView : undefined;
+      openSearchMoment({ entry: found, startMs, query: "" });
+      if (current) void current.showTranscriptAt(startMs);
+    }
+  }
 
   // Delete a meeting (D-861). The ids already deleted keep the catalog's
   // refresh poll from flashing a deleted row back before the next listing
@@ -578,6 +636,10 @@
       tagManagerOpen = false;
       return;
     }
+    if (needsReviewOpen) {
+      needsReviewOpen = false;
+      return;
+    }
     if (prepareOpen) {
       prepareOpen = false;
       return;
@@ -612,6 +674,11 @@
     // out, so Escape lands here; closing the sheet under it would also drop a
     // refusal that arrives afterwards.
     if (deleteConfirm || insightDeleteConfirm) {
+      return;
+    }
+    if (needsReviewOpen) {
+      needsReviewOpen = false;
+      void refreshReviewCounts();
       return;
     }
     if (railOpen) {
@@ -1078,6 +1145,7 @@
       catalogMeetings = listedMeetings;
       catalogPending = false;
       listError = "";
+      void refreshReviewCounts();
       void hydrateCatalogMeetingMetadata(listedMeetings);
       // A deep link that could not be satisfied at mount is satisfied here, the
       // first time a catalog actually arrives.
@@ -1400,6 +1468,9 @@
   // caller's searches (annotations/tags shares search's rate budget).
   function refreshOnReturn() {
     refreshCatalogWhenVisible();
+    // Counts come with each catalog refresh while suggestions are on; when
+    // they are off, this is the one time they are asked about again.
+    if (document.visibilityState === "visible" && reviewOff) void refreshReviewCounts(true);
     if (document.visibilityState === "visible") {
       refreshTags();
     }
@@ -1581,6 +1652,17 @@
       ? appText.document_title_list()
       : appText.document_title_default();
 
+  onMount(() => void refreshReviewCounts());
+  // A meeting's decisions change the counts: refresh when its sheet closes.
+  // A meeting opened from Needs review goes back to it on close; opening
+  // another meeting instead ends that.
+  let reviewedMeeting: string | null = null;
+  $: if (selectedMeetingId !== reviewedMeeting) {
+    if (reviewedMeeting) void refreshReviewCounts();
+    if (reviewedMeeting && !selectedMeetingId && returnToReview) needsReviewOpen = true;
+    if (reviewedMeeting) returnToReview = false;
+    reviewedMeeting = selectedMeetingId;
+  }
   onMount(async () => {
     window.addEventListener("popstate", handlePopState);
     // Back/forward across hash-only history entries fires popstate; some paths
@@ -1719,6 +1801,7 @@
   <div class="grid grid-cols-1 grid-rows-1 h-full bg-base-200 overflow-x-clip">
     <MeetingView
       initialQuery={transcriptQueryForMeeting}
+      topicsOff={reviewOff}
       {dataProvider}
       meeting={selectedMeeting}
       previewTags={meetingTags.get(selectedMeeting?.id ?? "") ?? []}
@@ -1760,6 +1843,9 @@
       on:toggleTag={(event) => toggleTagFilter(event.detail)}
       on:tagMatch={(event) => (tagMatch = event.detail)}
       on:manageTags={() => (tagManagerOpen = true)}
+      reviewCount={reviewRoomCount}
+      reviewRoom={selectedRoomName ?? ""}
+      on:needsReview={() => (needsReviewOpen = true)}
       agentOffered={agentConnection !== null}
       {agentOpen}
       on:connectAgent={() => (agentOpen = true)}
@@ -1771,6 +1857,7 @@
 
     <div class="contents" inert={topLayer > 0}>
     <MeetingList
+      suggestedCounts={reviewCounts?.byMeeting ?? {}}
       meetings={roomMeetings}
       types={browseTypes}
       totalCount={catalogMeetings.length}
@@ -1970,7 +2057,9 @@
                than the artifact's — what a meeting was used FOR is not part of
                the recording — so it is handed down rather than looked up. -->
           <MeetingView
+            bind:this={meetingSheetView}
             initialQuery={transcriptQueryForMeeting}
+            topicsOff={reviewOff}
             {dataProvider}
             meeting={selectedMeeting}
             previewTags={meetingTags.get(selectedMeeting?.id ?? "") ?? []}
@@ -2040,6 +2129,14 @@
       </aside>
     {/if}
 
+    {#if dataProvider.loadReviewQueue && dataProvider.decideSuggestionBatch}
+      <NeedsReview open={needsReviewOpen} provider={dataProvider} meetings={catalogMeetings}
+        room={selectedRoomKey ?? ""} roomLabel={selectedRoomName ?? ""}
+        otherRooms={reviewCounts && reviewRoomCount !== null && selectedRoomKey !== null ? Math.max(0, reviewCounts.total - reviewRoomCount) : 0}
+        on:close={() => { needsReviewOpen = false; void refreshReviewCounts(); }}
+        on:changed={() => { void refreshReviewCounts(); void refreshTags(true); }}
+        on:openMeeting={(event) => openTopicMeeting(event.detail)} />
+    {/if}
     <!-- Opened from the rail's footer (D-813). Its scrim is clear rather than
          dimmed: the panel is a reference card read beside the list, not a step
          that takes the page over, but a click beside it still closes it. -->
@@ -2091,6 +2188,7 @@
         tags={vocabularyTags}
         provider={dataProvider}
         open={tagManagerOpen}
+        topicsOff={reviewOff}
         on:close={() => (tagManagerOpen = false)}
         on:changed={() => refreshTags(true)}
       />

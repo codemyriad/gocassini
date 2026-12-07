@@ -6,6 +6,7 @@ import { LL } from "../i18n";
 
 import { tagsByMeeting, type VocabularyTag } from "../viewer/annotations";
 import MeetingList from "./MeetingList.svelte";
+import { usePseudoLocale } from "../testing/pseudoLocale";
 import meetingListSource from "./MeetingList.svelte?raw";
 
 // Source-level assertions, for the reason MeetingView.transcript.test.ts gives:
@@ -351,5 +352,24 @@ describe("MeetingList's host slots", () => {
     expect(meetingListSource).toMatch(
       /\{#if totalCount === 0 && totalInsightCount === 0\}\s*\{#if listEmptyFilled\}\s*<slot name="list-empty" \/>\s*\{:else\}/,
     );
+  });
+});
+
+describe("MeetingList suggested badge", () => {
+  const meetings = [{ id: "m1", title: "Hiring sync", dateLabel: "2026-09-01" }, { id: "m2", title: "Budget", dateLabel: "2026-09-02" }];
+  it("marks rows with suggestions to review, dashed and apart from tags", () => {
+    const body = render(MeetingList as never, { props: { meetings, totalCount: 2, suggestedCounts: { m1: 2 } } } as never).body;
+    expect(body).toContain('class="row-suggested');
+    expect(body.match(/2 suggested/g)).toHaveLength(1);
+  });
+
+  it("takes its words from the dictionary", () => {
+    const restore = usePseudoLocale();
+    try {
+      const body = render(MeetingList as never, { props: { meetings, totalCount: 2, suggestedCounts: { m1: 2 } } } as never).body;
+      expect(body).toContain("⟪2 suggested⟫");
+    } finally {
+      restore();
+    }
   });
 });

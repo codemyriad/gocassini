@@ -295,6 +295,49 @@ jobs:
         # locally without them). The race detector still instruments every
         # package, and checkptr still covers all of our own code.
         run: go test -race -gcflags=modernc.org/...=-d=checkptr=0 -timeout 20m ./...
+      # The topic suggestions tests that load the real embedding model skip
+      # without CASSINI_TOPICS_MODEL_DIR: tokenizer parity with Hugging Face,
+      # the fp32 reference vectors, padded batches and the install probe. The
+      # int8 model is about 290 MB, downloaded once and then cached; the
+      # tests take about two minutes of CPU.
+      - name: Restore the topic suggestions model
+        if: matrix.module == 'cassini-go-recorder'
+        id: topics-model
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/topics-model
+          key: topics-model-v1-${{ hashFiles('cassini-go-recorder/internal/modelstore/catalogue.json') }}
+      - name: Install the topic suggestions model
+        if: matrix.module == 'cassini-go-recorder' && steps.topics-model.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        working-directory: cassini-go-recorder
+        # Bytes only: the tests below are the check, and a failing check
+        # must not force another download on the next run.
+        run: go run ./cmd/cassini models install embeddinggemma-2-text-int8 --cache-root "$RUNNER_TEMP/topics-model" --no-probe
+      - name: Cache the topic suggestions model
+        if: matrix.module == 'cassini-go-recorder' && steps.topics-model.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/topics-model
+          key: ${{ steps.topics-model.outputs.cache-primary-key }}
+      - name: Run the topic suggestions tests with the real model
+        if: matrix.module == 'cassini-go-recorder'
+        timeout-minutes: 10
+        working-directory: cassini-go-recorder
+        run: |
+          set -euo pipefail
+          model_dir=$(find "$RUNNER_TEMP/topics-model/models/embeddinggemma-2-text-int8" -mindepth 1 -maxdepth 1 -type d)
+          if [[ $(printf '%s\n' "$model_dir" | wc -l) -ne 1 || ! -s "$model_dir/model_quantized.onnx_data" ]]; then
+            echo "want one installed revision of embeddinggemma-2-text-int8, found: ${model_dir:-none}" >&2
+            exit 1
+          fi
+          CASSINI_TOPICS_MODEL_DIR="$model_dir" go test -p 2 -count=1 -timeout 10m -v ./internal/topics ./internal/cassini \
+            -run 'Tokenizer|ControlToken|GoldenVectors|PaddedBatch|TooLongText|Probe|WithTheTokenizer|WithTheModel' 2>&1 | tee "$RUNNER_TEMP/topics-model-tests.log"
+          # A test that skips here has lost its model: fail instead of passing quietly.
+          if grep -E '^\s*--- SKIP' "$RUNNER_TEMP/topics-model-tests.log"; then
+            echo "a real-model test skipped with CASSINI_TOPICS_MODEL_DIR set" >&2
+            exit 1
+          fi
       # Real recognition belongs in ordinary PR CI. FP32 runs on the hosted
       # CPU runner; neither full-ci nor a self-hosted GPU is needed. The tag
       # keeps model loading out of fast local unit runs, not out of CI.

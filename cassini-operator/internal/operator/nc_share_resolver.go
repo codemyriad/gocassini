@@ -16,10 +16,12 @@ import (
 // access: the actual GET/HEAD uses the caller's identity and Nextcloud checks
 // that identity on every request. A stale path can only yield a miss.
 type recordingSharePathCache struct {
-	mu           sync.Mutex
-	entries      map[string]recordingSharePathEntry
-	ownerNames   map[int64]string
-	ownerExpires time.Time
+	mu         sync.Mutex
+	entries    map[string]recordingSharePathEntry
+	ownerNames map[int64]string
+	// ownerFolderID is the meetings folder ownerNames was listed from.
+	ownerFolderID int64
+	ownerExpires  time.Time
 }
 
 type recordingSharePathEntry struct {

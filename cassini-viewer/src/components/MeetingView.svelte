@@ -39,6 +39,7 @@
     type SummaryStatus,
   } from "../viewer/meetingSummary";
   import MeetingTags from "./marking/MeetingTags.svelte";
+  import SuggestedTopics from "./topics/SuggestedTopics.svelte";
   import TranscriptFrame from "./marking/TranscriptFrame.svelte";
   import { createMarksSession, type ApplyAnnotations, type LoadAnnotations, type MarksSession } from "./marking/session";
   import {
@@ -62,6 +63,7 @@
   import { wordsByTime } from "../core/marking";
   import {
     describeAnnotationError,
+    groupByTag,
     type AnnotationResult,
     type MeetingTag,
     type VocabularyTag,
@@ -353,7 +355,7 @@
   let searchSlot: HTMLElement | null = null;
   let overlayEl: HTMLElement | null = null;
   let playerEl: HTMLElement | null = null;
-  let transcriptFrame: { remeasure: () => void } | null = null;
+  let transcriptFrame: { remeasure: () => void; revealTime: (ms: number) => boolean } | null = null;
   let searchToggleEl: HTMLButtonElement | null = null;
   let searchOpen = false;
   let tabSwitching = false;
@@ -545,10 +547,7 @@
     restoreSharedSelection();
     if (!readViewerRange(hostHash())) {
       const time = parseTimeHash(hostHash());
-      if (time !== null) {
-        activeTab = "transcript";
-        seekTo(time);
-      }
+      if (time !== null) await showTranscriptAt(time);
     }
   }
 
@@ -751,6 +750,9 @@
       await maybeApplyUrlTranscript(entry);
       if (request !== artifactRequest) return;
       restoreSharedSelection();
+      const time = parseTimeHash(hostHash());
+      if (time !== null && !readViewerRange(hostHash())) await showTranscriptAt(time);
+      if (request !== artifactRequest) return;
       // Real speaker/segment/duration counts → shell updates the list card.
       dispatch("enriched", mergeMeetingRuntimeSummary(entry, artifact));
     } catch (error) {
@@ -1021,6 +1023,17 @@
       return;
     }
     audioEl.pause();
+  }
+
+  export async function showTranscriptAt(ms: number) {
+    onlyMatching = false;
+    seekTo(ms);
+    await selectTab("transcript");
+    await tick();
+    if (!transcriptFrame?.revealTime(ms)) {
+      const row = rowKeyNear(ms);
+      if (row) await scrollSegmentIntoView(row, "auto");
+    }
   }
 
   function seekTo(ms: number) {
@@ -1451,6 +1464,9 @@
   // or editing the box stays the reader's own — a plain `$:` assignment here
   // would fight every keystroke by resetting to the incoming prop.
   export let initialQuery = "";
+  // The operator said topic suggestions are off (or locked): the suggested
+  // topics are not asked for. Not knowing yet is not off.
+  export let topicsOff = false;
   let seededQueryFor = "";
   $: if (meeting && seededQueryFor !== meeting.id) {
     seededQueryFor = meeting.id;
@@ -1493,7 +1509,26 @@
   // a lookup, so covering blocks that are currently hidden costs a few map
   // entries, while missing one a row still renders would drop its words (D-734).
   $: wordPartsByBlock = new Map(displaySegments.map((block) => [block.id, transcriptWordParts(block)]));
-  $: timedWords = wordsByTime([...wordPartsByBlock.values()].flat());
+  $: transcriptWordPartsFlat = [...wordPartsByBlock.values()].flat();
+  $: timedWords = wordsByTime(transcriptWordPartsFlat);
+  // The evidence of the topic suggestion opened last, drawn in the transcript.
+  let topicEvidence: { startMs: number; endMs: number }[] = [];
+  // Suggested topics clear their own passages, but not once they are gone:
+  // turned off while one is drawn, its passages must not stay marked here.
+  $: if (topicsOff && topicEvidence.length) topicEvidence = [];
+  // The tags with a mark on this meeting, once its marks are read: a confirmed
+  // topic can be reopened only when its tag is no longer among them.
+  $: carriedTags = $marks.status === "ready" ? groupByTag($marks.annotations?.annotations ?? null).map((marked) => marked.tag) : null;
+  // A quote for a suggestion's evidence, from the transcript already loaded.
+  $: quoteRange = (startMs: number, endMs: number): string => {
+    let text = "";
+    for (const part of transcriptWordPartsFlat) {
+      if (part.startMs === undefined || part.startMs < startMs || part.startMs >= endMs) continue;
+      text += (text ? part.prefix || " " : "") + part.text;
+      if (text.length > 220) return text.slice(0, 220).trimEnd() + "…";
+    }
+    return text.trim();
+  };
   $: findStopList = findStops(transcriptIndex, transcriptRows, wordPartsByBlock, transcriptQuery);
   $: activeFollowRowKey = followRowKeyForBlocks(transcriptRows, activeSegments);
   $: continuationKeys = continuationRowKeys(transcriptRows);
@@ -1749,6 +1784,11 @@
         </span>
         <SummarySentChip sentTo={meeting.summarySentTo} />
         <MeetingTags session={marks} vocabulary={tagVocabulary} preview={previewTags} />
+        {#if !bundled && !topicsOff && dataProvider.loadMeetingSuggestions && dataProvider.decideSuggestion}
+          <SuggestedTopics entry={meeting} provider={dataProvider} quote={quoteRange} seek={showTranscriptAt} marksRevision={$marks.annotations?.revision ?? null}
+            carried={carriedTags}
+            on:evidence={(event) => (topicEvidence = event.detail)} on:annotations={(event) => marks.accept(event.detail)} />
+        {/if}
       </div>
     {/if}
     {#if transcriptIndex && transcriptionOnly}
@@ -1907,6 +1947,7 @@
         {selectionRequest}
         selectionHref={ownsHash ? selectionHref : null}
         vocabulary={tagVocabulary}
+        evidence={topicEvidence}
         words={timedWords}
         rows={transcriptRows}
         stops={findStopList}
