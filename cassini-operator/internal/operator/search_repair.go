@@ -106,13 +106,30 @@ func (rt *Runtime) startSearchBackfill() bool {
 		// somebody presses the button again.
 		rt.recordArchiveCoverage(rt.ctx)
 		if err != nil {
-			rt.logger.Printf("ERROR: search backfill from the health panel failed: %v", err)
+			rt.logger.Printf("ERROR: search backfill failed: %v", err)
 			return
 		}
 		rt.logger.Printf("search backfill: indexed=%d unchanged=%d not-searchable=%d failed=%d",
 			report.Indexed, report.Unchanged, report.Unavailable, report.Failed)
 	}()
 	return true
+}
+
+// refillReplacedSearchIndex starts the health panel's backfill once when
+// this start replaced an index an older build wrote: a schema change empties
+// search, and nobody should have to notice that and press the button. If the
+// operator stops before the run ends, the health check still reports the gap
+// and the button is still there.
+func (rt *Runtime) refillReplacedSearchIndex() {
+	if rt.searchStore == nil || !rt.searchStore.replaced {
+		return
+	}
+	if !rt.canBackfillSearch() {
+		rt.logger.Printf("search index was rebuilt empty; it fills as meetings are published, or from the health panel's re-index")
+		return
+	}
+	rt.logger.Printf("search index was rebuilt empty; re-indexing the archive")
+	rt.startSearchBackfill()
 }
 
 func (rt *Runtime) runSearchBackfill() (searchBackfillReport, error) {

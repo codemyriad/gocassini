@@ -178,6 +178,9 @@ func openSearchStore(path string, logger *log.Logger) (*searchStore, error) {
 type sidecarDB struct {
 	db   *sql.DB
 	path string
+	// replaced: this open deleted an index an older build wrote, so what it
+	// held is gone until something rebuilds it.
+	replaced bool
 }
 
 // sidecarPath is filename beside the job database, or "" for a blank or
@@ -229,6 +232,7 @@ func openSidecarDB(path, what, schema string, version int, logger *log.Logger) (
 	if s, err = openSidecarAt(path, what); err != nil {
 		return sidecarDB{}, err
 	}
+	s.replaced = current != 0
 	// The version goes LAST, so a crash midway leaves a file the next open
 	// treats as fresh.
 	if _, err := s.db.Exec(schema); err != nil {

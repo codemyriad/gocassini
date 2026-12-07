@@ -589,6 +589,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	runtime.dataOnEphemeralStorage = dataEphemeral || (siteEphemeral && sink.Name() == publishSinkLocal)
 
 	runtime.startTopics(exappCfg, logger)
+	runtime.refillReplacedSearchIndex()
 	server := &http.Server{
 		Handler:           newHTTPHandler(logger, runtime, exappCfg),
 		ReadHeaderTimeout: 10 * time.Second,

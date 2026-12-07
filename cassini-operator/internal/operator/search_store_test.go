@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -457,5 +458,38 @@ func TestCoverageForArchiveUsesNamesSoStaleRowsCannotHideUntrackedMeetings(t *te
 	}
 	if coverage.Indexed != 1 || coverage.Untracked != 1 || coverage.NeedsAttention() != 1 {
 		t.Fatalf("coverage = %+v, want only LIVE indexed and OLD untracked", coverage)
+	}
+}
+
+// Only an open that throws away an older build's index reports it replaced:
+// a new file and a current one have nothing to refill.
+func TestOpenSearchStoreReportsAReplacedIndex(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "search.sqlite3")
+	fresh, err := openSearchStore(file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.replaced {
+		t.Fatal("a new index reported replaced")
+	}
+	if _, err := fresh.db.Exec(fmt.Sprintf("PRAGMA user_version=%d", searchSchemaVersion-1)); err != nil {
+		t.Fatal(err)
+	}
+	fresh.Close()
+	rebuilt, err := openSearchStore(file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rebuilt.replaced {
+		t.Fatal("an older index was not reported replaced")
+	}
+	rebuilt.Close()
+	current, err := openSearchStore(file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer current.Close()
+	if current.replaced {
+		t.Fatal("a current index reported replaced")
 	}
 }
