@@ -26,8 +26,9 @@ export function withoutDismissed(sharing: SharingStatus | null, dismissed: Reado
   return { ...sharing, refused: kept(sharing.refused), unpublished: kept(sharing.unpublished) };
 }
 
-// The paths a Browse list entry may carry its meeting by. A meeting's files
-// are named by its job id ("<job id>.opus"), so their stem is the job id.
+// The paths a Browse list entry may carry its meeting by. These are the
+// operator's addresses for a meeting ("./meetings/<job id>.opus"), not its
+// file name in Nextcloud, which may be anything: the stem is the job id.
 export interface ListedMeeting {
   id: string;
   audioPath?: string;
