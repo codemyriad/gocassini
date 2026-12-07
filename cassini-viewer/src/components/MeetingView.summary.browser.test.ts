@@ -6,6 +6,7 @@ import MeetingView from "./MeetingView.svelte";
 import "../app.css";
 import { meeting, original, speakersFixture } from "./speakers/speakers.fixture";
 import type { LoadedArtifact } from "../viewer/loadArtifact";
+import { reactiveProps } from "../testing/reactiveProps.svelte";
 
 // A meeting's summary, as its readers ask for it (D-814): nothing is sent
 // before the cost is shown, replacing one is offered only to whoever may, and
@@ -73,6 +74,25 @@ describe("asking for a meeting's summary", () => {
     expect(marked).toHaveLength(6);
     expect(marked).toContain(root.querySelectorAll<HTMLElement>("[data-word-id]")[40]);
     expect(getComputedStyle(marked[0]).textDecorationStyle).toBe("dotted");
+  });
+
+  it("unmarks a suggestion's passages when topics turn off while it is drawn", async () => {
+    fixture = speakersFixture();
+    fixture.summaryWritten(SUMMARY);
+    fixture.provider.loadMeetingSuggestions = async () => ({
+      enabled: true, suggestions: [{ tagId: "tag_ship", label: "Shipping", definition: "Planning a release",
+        color: null, icon: null, rule: "supporting-words", supportWords: 90,
+        evidence: [{ startMs: 20000, endMs: 23000, counted: true, wordCount: 90 }] }],
+    });
+    fixture.provider.decideSuggestion = async () => ({});
+    const props = reactiveProps({ dataProvider: fixture.provider, meeting, surface: "app" as const, bundled: false, isDesktop: true, topicsOff: false });
+    view = mount(MeetingView, { target: root, props });
+    await page.getByRole("button", { name: "Suggested topic Shipping" }).click();
+    await page.getByRole("button", { name: "Show transcript at 0:20" }).click();
+    await expect.poll(() => root.querySelectorAll("[data-word-id][data-topic-evidence]").length).toBeGreaterThan(0);
+    props.topicsOff = true;
+    await expect.element(page.getByRole("button", { name: "Suggested topic Shipping" })).not.toBeInTheDocument();
+    await expect.poll(() => root.querySelectorAll("[data-word-id][data-topic-evidence]").length).toBe(0);
   });
 
   it("offers to reopen a confirmed topic only when the meeting no longer has its tag", async () => {

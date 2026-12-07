@@ -1513,6 +1513,9 @@
   $: timedWords = wordsByTime(transcriptWordPartsFlat);
   // The evidence of the topic suggestion opened last, drawn in the transcript.
   let topicEvidence: { startMs: number; endMs: number }[] = [];
+  // Suggested topics clear their own passages, but not once they are gone:
+  // turned off while one is drawn, its passages must not stay marked here.
+  $: if (topicsOff && topicEvidence.length) topicEvidence = [];
   // The tags with a mark on this meeting, once its marks are read: a confirmed
   // topic can be reopened only when its tag is no longer among them.
   $: carriedTags = $marks.status === "ready" ? groupByTag($marks.annotations?.annotations ?? null).map((marked) => marked.tag) : null;
