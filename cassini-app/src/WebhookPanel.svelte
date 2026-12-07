@@ -475,6 +475,7 @@
               {#each settings.events as name (name)}<span class="wh-ev">{name}</span>{/each}
             </p>
             {#if savedNotice}<p class="set-row-sub mt-2" data-testid="summary-notice-saved">{t.saved_notice({ notice: savedNotice })}</p>{/if}
+            {#if settings.summary_notice_unnamed}<p class="wh-ferr mt-2" role="alert" data-testid="summary-notice-unnamed">{t.summary_notice_unnamed()}</p>{/if}
           </div>
           <span class="set-row-sub font-mono">{t.timeout_fact({ seconds: formatCount(settings.timeout_seconds) })}</span>
         </div>

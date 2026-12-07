@@ -128,6 +128,14 @@ func eventReceiverKey(receiverURL string) string {
 	return "rcv_" + hex.EncodeToString(sum[:8])
 }
 
+// summaryNoticeUnnamed reports a receiver whose summaries go out with no
+// notice: summary.completed is ticked, but its address is one meetings cannot
+// name (#532). Only a 0.4.0 file can hold one, since a save refuses it.
+// Without summary.completed the address need not be nameable.
+func (s EventWebhookSettings) summaryNoticeUnnamed() bool {
+	return s.URL != "" && slices.Contains(s.Events, eventSummaryCompleted) && eventNoticeHost(s.URL) == ""
+}
+
 func (s EventWebhookSettings) timeoutSeconds() int {
 	if s.TimeoutSeconds > 0 {
 		return s.TimeoutSeconds
@@ -1049,6 +1057,9 @@ func (rt *Runtime) startEventWebhook() {
 			rt.logger.Printf("event webhooks: stored 0.4.0 settings converted (%d events, timeout %ds, saved)", len(settings.Events), settings.timeoutSeconds())
 		}
 	}
+	if settings.summaryNoticeUnnamed() {
+		rt.logger.Printf("event webhooks: summaries are sent to %s, but meetings cannot name that address, so they show no notice; save the receiver's plain address (an international name in its xn-- form)", redactEventWebhookURL(settings.URL))
+	}
 	if settings.URL != "" {
 		if err := rt.store.adoptEventsWithoutReceiver(context.Background(), eventReceiverKey(settings.URL)); err != nil {
 			rt.logger.Printf("event webhooks: %v", err)
@@ -1097,6 +1108,9 @@ type eventWebhookSettingsResponse struct {
 	Events         []string `json:"events"`
 	TimeoutSeconds int      `json:"timeout_seconds"`
 	SummaryNotice  string   `json:"summary_notice"`
+	// SummaryNoticeUnnamed: summaries are sent, but meetings cannot name the
+	// address, so they show no notice until it is saved again (#532).
+	SummaryNoticeUnnamed bool `json:"summary_notice_unnamed"`
 	// Error is why the stored settings were not accepted at startup, when
 	// they were not: delivery is off until a PUT replaces them.
 	Error    string               `json:"error,omitempty"`
@@ -1188,14 +1202,17 @@ func (rt *Runtime) updateEventWebhookSettings(w http.ResponseWriter, r *http.Req
 				return out, s, false
 			}
 		}
-		// On save only, so a stored 0.4.0 address keeps delivering.
-		if updated.URL != "" && eventNoticeHost(updated.URL) == "" {
+		// On save only, so a stored 0.4.0 address keeps delivering; and only
+		// with summary.completed ticked, the one event a meeting names its
+		// receiver for, so unticking it is always possible.
+		if updated.summaryNoticeUnnamed() {
 			refuseEventWebhookSettings(w, eventWebhookSettingsRefusal("webhook_url_invalid", "use the receiver's plain address (an international name in its xn-- form): meetings name the receiver by its host"))
 			return out, s, false
 		}
-		// A new address must not be signed with the old address's secret.
-		if current := rt.eventWebhookSettings.URL; current != "" && updated.URL != "" && updated.URL != current && in.Secret == nil {
-			refuseEventWebhookSettings(w, eventWebhookSettingsRefusal("webhook_secret_required_for_new_url", "a new url needs a new secret: send secret with it"))
+		// A new address must not be signed with the old address's secret, sent
+		// again or left out.
+		if current := rt.eventWebhookSettings; current.URL != "" && updated.URL != "" && updated.URL != current.URL && (in.Secret == nil || updated.Secret == current.Secret) {
+			refuseEventWebhookSettings(w, eventWebhookSettingsRefusal("webhook_secret_required_for_new_url", "a new url needs a new secret: send a different secret with it"))
 			return out, s, false
 		}
 		if err := saveEventWebhookSettings(rt.eventWebhookSettingsPath, updated); err != nil {
@@ -1212,7 +1229,7 @@ func (rt *Runtime) updateEventWebhookSettings(w http.ResponseWriter, r *http.Req
 	}
 	return eventWebhookSettingsResponse{
 		URL: s.URL, SecretSet: s.Secret != "", Events: events, TimeoutSeconds: s.timeoutSeconds(),
-		SummaryNotice: s.SummaryNotice, Error: rt.eventWebhookLoadError, Catalog: slices.Clone(eventCatalog),
+		SummaryNotice: s.SummaryNotice, SummaryNoticeUnnamed: s.summaryNoticeUnnamed(), Error: rt.eventWebhookLoadError, Catalog: slices.Clone(eventCatalog),
 	}, s, true
 }
 
