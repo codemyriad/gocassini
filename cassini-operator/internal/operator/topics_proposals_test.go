@@ -124,7 +124,7 @@ func seedRoomMeeting(t *testing.T, s *topicsService, name, room string, day int,
 		speakerHashes = append(speakerHashes, hex.EncodeToString(mac.Sum(nil)))
 	}
 	if _, err := s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,model_revision,recipe_version,chunker_version,queued_at) VALUES(?,?,'done',0,?,?,?,1)
- ON CONFLICT(opus_name) DO UPDATE SET model_revision=excluded.model_revision`, name, meetingStem(name), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion); err != nil {
+ ON CONFLICT(opus_name) DO UPDATE SET model_revision=excluded.model_revision`, name, meetingIDFromFileName(name), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion); err != nil {
 		t.Fatal(err)
 	}
 	set := topicPassageSet{EmbedKey: "k" + name, ModelRevision: v.ModelRevision, ChunkerVersion: v.ChunkerVersion, RecipeVersion: v.RecipeVersion, SpeakerTermHashes: speakerHashes}
@@ -141,7 +141,7 @@ func seedRoomMeeting(t *testing.T, s *topicsService, name, room string, day int,
 		t.Fatal(err)
 	}
 	date := time.Now().AddDate(0, 0, -day).Format("2006-01-02") + " 10:00"
-	entry, _ := json.Marshal(map[string]string{"id": meetingStem(name), "roomId": room, "roomName": "Team " + room, "dateLabel": date, "audioPath": "./meetings/" + name})
+	entry, _ := json.Marshal(map[string]string{"id": meetingIDFromFileName(name), "roomId": room, "roomName": "Team " + room, "dateLabel": date, "audioPath": "./meetings/" + name})
 	if err := s.rt.meetingMetadata.Put(ctx, fileID, name, entry); err != nil {
 		t.Fatal(err)
 	}

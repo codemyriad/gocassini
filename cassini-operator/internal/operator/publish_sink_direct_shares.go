@@ -41,7 +41,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 	}
 	entry := incoming.Meetings[0]
 	assets, err := catalogEntryAssets(entry)
-	if err != nil || len(assets) != 1 || (assets[0] != "meetings/"+d.JobID+".opus" && assets[0] != "meetings/"+d.JobID+".json") {
+	if err != nil || len(assets) != 1 || !isSealedAssetFor(assets[0], d.JobID) {
 		return "", fmt.Errorf("attempt site does not describe the sealed recording for %s", d.JobID)
 	}
 	local := filepath.Join(d.AttemptSitePath, assets[0])
@@ -70,7 +70,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 		return "", err
 	}
 	defer release()
-	if err := s.cfg.meetingNotRetired(ctx, path.Base(remote)); err != nil {
+	if err := s.cfg.meetingNotRetiredByID(ctx, d.JobID); err != nil {
 		return "", err
 	}
 
@@ -183,6 +183,13 @@ func (s *directSharesPublishSink) recordShareOutcome(ctx context.Context, jobID,
 	if err := s.rt.store.RecordJobShareOutcome(ctx, jobID, status, skipped); err != nil {
 		s.rt.logger.Printf("ERROR: record share outcome job=%s: %v", jobID, err)
 	}
+}
+
+// isSealedAssetFor reports whether a sealed site's one asset is the meeting
+// file of jobID, in either format.
+func isSealedAssetFor(asset, jobID string) bool {
+	ref, ok := meetingRefFromFileName(path.Base(asset))
+	return ok && ref.ID == jobID && asset == "meetings/"+ref.fileName()
 }
 
 func overlayMeetingEntry(entry json.RawMessage, roomName, audience string) (json.RawMessage, error) {

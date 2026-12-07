@@ -244,14 +244,14 @@ func (s *Store) retiredMeetingJobs(ctx context.Context) (map[string]bool, error)
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
-		retired[meetingStem(name)] = true
+		retired[meetingIDFromLifecycleKey(name)] = true
 	}
 	return retired, rows.Err()
 }
 
 func (s *Store) meetingRetired(ctx context.Context, jobID string) bool {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_lifecycle WHERE name IN (?,?) AND state IN ('retiring','retired')`, jobID+".opus", jobID+".json").Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_lifecycle WHERE name IN (?,?) AND state IN ('retiring','retired')`, lifecycleKeyArgs(jobID)...).Scan(&n)
 	return err == nil && n > 0
 }
 

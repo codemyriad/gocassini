@@ -133,14 +133,18 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 			if name == "" {
 				continue
 			}
+			ref, ok := meetingRefFromFileName(name)
+			if !ok {
+				continue
+			}
 			fileField := "audioPath"
-			if meetingExtension(name) == ".json" {
+			if ref.Format == meetingFormatJSON {
 				fileField = "meetingPath"
 			}
 			fallback, marshalErr := json.Marshal(map[string]any{
-				"id":      meetingStem(name),
-				"title":   meetingStem(name),
-				fileField: "./meetings/" + name,
+				"id":      ref.ID,
+				"title":   ref.ID,
+				fileField: "./meetings/" + ref.fileName(),
 			})
 			if marshalErr != nil {
 				return directShareSnapshot{}, marshalErr
@@ -150,7 +154,7 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 		if !isMeetingFile(name) || path.Base(name) != name {
 			continue
 		}
-		if err := c.meetingNotRetired(ctx, name); err != nil {
+		if err := c.meetingNotRetiredByID(ctx, meetingIDFromMetadataKey(name)); err != nil {
 			if errors.Is(err, errMeetingRetired) {
 				continue
 			}
@@ -222,7 +226,7 @@ func overlayEntryTitle(entry json.RawMessage, title string) (json.RawMessage, er
 }
 
 func (c ExAppConfig) recipientRecordingPath(ctx context.Context, client *http.Client, caller, opusName string, metadata *meetingMetadataStore) (string, error) {
-	if err := c.meetingNotRetired(ctx, opusName); err != nil {
+	if err := c.meetingNotRetiredByID(ctx, meetingIDFromMetadataKey(opusName)); err != nil {
 		return "", errRecordingNotShared
 	}
 	if path.Base(opusName) != opusName || !isMeetingFile(opusName) {

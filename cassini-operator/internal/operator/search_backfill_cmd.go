@@ -194,7 +194,7 @@ func (c ExAppConfig) archiveBackfillTargets(ctx context.Context) ([]searchBackfi
 func backfillTargetsFromNames(names map[int64]string) []searchBackfillTarget {
 	targets := make([]searchBackfillTarget, 0, len(names))
 	for _, name := range names {
-		jobID := meetingStem(name)
+		jobID := meetingIDFromFileName(name)
 		if jobID == "" || strings.ContainsAny(jobID, "/\\\x00\r\n") {
 			continue
 		}

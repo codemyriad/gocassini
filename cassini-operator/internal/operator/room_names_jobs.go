@@ -25,8 +25,7 @@ func (rt *Runtime) projectJobRoomNames(ctx context.Context, jobs []Job) {
 		marks := []string{}
 		positions := map[string]int{}
 		for i := start; i < end; i++ {
-			for _, ext := range []string{".opus", ".json"} {
-				name := jobs[i].ID + ext
+			for _, name := range metadataKeysForID(jobs[i].ID) {
 				args = append(args, name)
 				marks = append(marks, "?")
 				positions[name] = i

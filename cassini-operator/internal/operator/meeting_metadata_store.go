@@ -144,7 +144,7 @@ func (s *meetingMetadataStore) Put(ctx context.Context, fileID int64, opusName s
 			return err
 		}
 		defer release()
-		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetired(ctx, opusName); err != nil {
+		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetiredByID(ctx, meetingIDFromMetadataKey(opusName)); err != nil {
 			return err
 		}
 	}

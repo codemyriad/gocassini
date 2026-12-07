@@ -154,7 +154,7 @@ func TestRemoteRetirementLostDeleteAndCleanup(t *testing.T) {
 			if got.State != "retired" || deletes != 1 {
 				t.Fatalf("%+v deletes=%d", got, deletes)
 			}
-			if err := cfg.meetingNotRetired(ctx, m.Name); err == nil {
+			if err := cfg.meetingNotRetiredByID(ctx, meetingIDFromLifecycleKey(m.Name)); err == nil {
 				t.Fatal("retired meeting served")
 			}
 		})

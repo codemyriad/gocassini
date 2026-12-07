@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"path"
 	"time"
 )
@@ -67,22 +68,12 @@ func (s *Store) ensureMeetingLifecycleSchema() error {
 	return nil
 }
 
-func logicalMeetingName(name string) string {
-	if path.Base(name) != name {
-		return ""
-	}
-	if isMeetingFile(name) {
-		return name
-	}
-	return ""
-}
-
 func (s *Store) meetingLifecycle(ctx context.Context, name string) (meetingLifecycle, bool, error) {
 	var m meetingLifecycle
 	if s == nil {
 		return m, false, nil
 	}
-	err := s.db.QueryRowContext(ctx, `SELECT name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason FROM meeting_lifecycle WHERE name=?`, logicalMeetingName(name)).Scan(&m.Name, &m.FileID, &m.Path, &m.State, &m.Anchor, &m.AnchorSource, &m.CreatedAtUTC, &m.RecordedAtLocal, &m.RecordedAtUTC, &m.Reason)
+	err := s.db.QueryRowContext(ctx, `SELECT name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason FROM meeting_lifecycle WHERE name=?`, validLifecycleKeyOrEmpty(name)).Scan(&m.Name, &m.FileID, &m.Path, &m.State, &m.Anchor, &m.AnchorSource, &m.CreatedAtUTC, &m.RecordedAtLocal, &m.RecordedAtUTC, &m.Reason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, false, nil
 	}
@@ -92,7 +83,7 @@ func (s *Store) meetingLifecycle(ctx context.Context, name string) (meetingLifec
 // Adoption is an explicit operation after verifying managed provenance. A
 // conflicting file ID/anchor cannot silently replace an existing logical record.
 func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) error {
-	if logicalMeetingName(m.Name) != m.Name || m.FileID <= 0 || m.State != "active" || m.AnchorSource == "" {
+	if !validLifecycleKey(m.Name) || m.FileID <= 0 || m.State != "active" || m.AnchorSource == "" {
 		return fmt.Errorf("invalid managed meeting lifecycle")
 	}
 	if err := retentionLeafPath(m.Path); err != nil {
@@ -115,12 +106,11 @@ func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) e
 	return nil
 }
 
-func (c ExAppConfig) currentOwnerMeetingPath(ctx context.Context, name string) (string, error) {
-	name = logicalMeetingName(name)
-	if name == "" {
+func (c ExAppConfig) currentOwnerMeetingPath(ctx context.Context, ref meetingRef) (string, error) {
+	if !validLifecycleKey(ref.lifecycleKey()) {
 		return "", fmt.Errorf("invalid meeting name")
 	}
-	m, ok, err := c.lifecycle.meetingLifecycle(ctx, name)
+	m, ok, err := c.lifecycle.meetingLifecycle(ctx, ref.lifecycleKey())
 	if err != nil {
 		return "", err
 	}
@@ -130,20 +120,70 @@ func (c ExAppConfig) currentOwnerMeetingPath(ctx context.Context, name string) (
 		}
 		return m.Path, nil
 	}
-	return ncRecordingsRoot + "/meetings/" + name, nil
+	return ref.legacyArchivePath(), nil
 }
 
-func (c ExAppConfig) meetingNotRetired(ctx context.Context, name string) error {
-	_, err := c.currentOwnerMeetingPath(ctx, name)
-	return err
+// ownerPathForFileName is currentOwnerMeetingPath for a caller that holds the
+// meeting as a file name of the form <id>.<ext>.
+func (c ExAppConfig) ownerPathForFileName(ctx context.Context, name string) (string, error) {
+	ref, ok := meetingRefFromFileName(name)
+	if !ok {
+		return "", fmt.Errorf("invalid meeting name")
+	}
+	return c.currentOwnerMeetingPath(ctx, ref)
 }
 
-// retiredMeetingReason answers why name is tombstoned — "expired" or
-// "deleted" — and "" while it is still served.
-func (c ExAppConfig) retiredMeetingReason(ctx context.Context, name string) string {
-	m, ok, err := c.lifecycle.meetingLifecycle(ctx, logicalMeetingName(name))
-	if err != nil || !ok || (m.State != "retiring" && m.State != "retired") {
+// meetingNotRetiredByID answers errMeetingRetired while the meeting with this id
+// is expired or deleted, in whichever format it was published. After #475 a
+// meeting is one lifecycle row per id, so the check is per id already.
+func (c ExAppConfig) meetingNotRetiredByID(ctx context.Context, meetingID string) error {
+	_, retired, err := c.lifecycle.retiredMeeting(ctx, meetingID)
+	if err != nil {
+		return err
+	}
+	if retired {
+		return errMeetingRetired
+	}
+	return nil
+}
+
+// retiredMeetingReasonByID answers why the meeting with this id is tombstoned —
+// "expired" or "deleted" — and "" while it is still served, or when the
+// ledger cannot be read (the caller is only labelling an outcome).
+func (c ExAppConfig) retiredMeetingReasonByID(ctx context.Context, meetingID string) string {
+	m, retired, err := c.lifecycle.retiredMeeting(ctx, meetingID)
+	if err != nil {
+		log.Printf("retired meeting reason meeting=%s: %v", meetingID, err)
+		return ""
+	}
+	if !retired {
 		return ""
 	}
 	return retireReasonLabel(m.Reason)
+}
+
+// retiredMeeting finds the tombstone of the meeting with this id, if any.
+func (s *Store) retiredMeeting(ctx context.Context, meetingID string) (meetingLifecycle, bool, error) {
+	if meetingID == "" || path.Base(meetingID) != meetingID {
+		return meetingLifecycle{}, false, fmt.Errorf("invalid meeting name")
+	}
+	for _, key := range lifecycleKeysForID(meetingID) {
+		m, ok, err := s.meetingLifecycle(ctx, key)
+		if err != nil {
+			return meetingLifecycle{}, false, err
+		}
+		if ok && (m.State == "retiring" || m.State == "retired") {
+			return m, true, nil
+		}
+	}
+	return meetingLifecycle{}, false, nil
+}
+
+// validLifecycleKeyOrEmpty passes a well-formed key through and turns
+// anything else into "", which no row has.
+func validLifecycleKeyOrEmpty(key string) string {
+	if !validLifecycleKey(key) {
+		return ""
+	}
+	return key
 }

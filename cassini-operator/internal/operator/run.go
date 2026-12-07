@@ -2529,7 +2529,7 @@ func missingStepOutcomes(a JobAttempt) bool {
 // Nextcloud Files sink gives it. A failed lookup only costs the Files link, so
 // it is logged and the detail is still served.
 func (rt *Runtime) recordingFileID(ctx context.Context, id string) int64 {
-	for _, name := range []string{id + ".opus", id + ".json"} {
+	for _, name := range metadataKeysForID(id) {
 		fileID, err := rt.meetingMetadata.FileIDFor(ctx, name)
 		if err != nil {
 			rt.logger.Printf("recording file id lookup failed id=%s: %v", id, err)

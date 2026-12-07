@@ -27,7 +27,7 @@ func seedSuggestion(t *testing.T, topics *topicsService, tagID, label, opusName 
 	if _, err := db.Exec(`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES(?,?,0,1000,40000,120,1)`, opusName, tagID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,language,detector_version,payload_sha256,queued_at) VALUES(?,?,'done',0,'en',?,'payload',1) ON CONFLICT(opus_name) DO NOTHING`, opusName, meetingStem(opusName), topicsExpectedDetectorVersion); err != nil {
+	if _, err := db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,language,detector_version,payload_sha256,queued_at) VALUES(?,?,'done',0,'en',?,'payload',1) ON CONFLICT(opus_name) DO NOTHING`, opusName, meetingIDFromFileName(opusName), topicsExpectedDetectorVersion); err != nil {
 		t.Fatal(err)
 	}
 }

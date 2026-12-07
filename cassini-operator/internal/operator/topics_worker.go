@@ -986,7 +986,7 @@ func (t *topicsService) localCopy(row topicMeetingRow, digest, dir string) (stri
 		defer unlock()
 	}
 	local := canonicalOpusPath(t.rt.cfg.WorkRoot, row.JobID)
-	if meetingExtension(row.OpusName) == ".json" {
+	if format, _ := meetingFormatFromAnnotationsKey(row.OpusName); format == meetingFormatJSON {
 		local = filepath.Join(currentRoot(t.rt.cfg.WorkRoot), row.JobID+".json")
 	}
 	sum, err := fileSHA256(local)

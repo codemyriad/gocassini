@@ -212,7 +212,7 @@ func (s *topicsStore) notRetired(ctx context.Context, name string) error {
 	if s.lifecycle == nil {
 		return nil
 	}
-	return (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetired(ctx, name)
+	return (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(name))
 }
 
 func (s *topicsStore) newClaim() string {

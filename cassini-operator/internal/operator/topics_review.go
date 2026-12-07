@@ -562,7 +562,7 @@ func (s *annotationService) replayConfirm(ctx context.Context, caller, requestID
 	case !errors.Is(err, sql.ErrNoRows):
 		return nil, false, err
 	}
-	return map[string]any{"verdict": verdict, "annotations": topicAnnotationsResponse(meetingStem(opusName), result), "replayed": true}, true, nil
+	return map[string]any{"verdict": verdict, "annotations": topicAnnotationsResponse(meetingIDFromAnnotationsKey(opusName), result), "replayed": true}, true, nil
 }
 
 func topicAnnotationsResponse(meetingID string, result annotateResult) annotationsWriteResponse {
@@ -708,7 +708,7 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, target topi
 	caller, opusName, tagID := target.caller, target.opusName, target.tagID
 	// Re-check the share as the caller, right now. No file changes, so the
 	// annotations need not be imported yet.
-	if err := s.exapp.meetingNotRetired(ctx, opusName); err != nil {
+	if err := s.exapp.meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(opusName)); err != nil {
 		return nil, annotateNotFound(err)
 	}
 	if _, err := s.authorizeRecording(ctx, caller, opusName); err != nil {

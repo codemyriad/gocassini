@@ -56,10 +56,10 @@ func (rt *Runtime) meetingFactsForJobs(ctx context.Context, jobIDs []string) map
 	audioLength := map[string]time.Duration{}
 	recordedAt := map[string]time.Time{}
 	if rt.meetingMetadata != nil {
-		entries, err := rt.meetingMetadata.entriesByName(ctx, meetingFileNames(ids))
+		entries, err := rt.meetingMetadata.entriesByName(ctx, keysForIDs(ids, metadataKeysForID))
 		if err == nil {
 			for _, id := range ids {
-				for _, name := range meetingFileNames([]string{id}) {
+				for _, name := range metadataKeysForID(id) {
 					raw, ok := entries[name]
 					if !ok {
 						continue
@@ -119,7 +119,7 @@ func (rt *Runtime) meetingFactsForJobs(ctx context.Context, jobIDs []string) map
 		}
 		if len(unknown) > 0 {
 			created := map[string]string{}
-			_ = forEachSQLBatch(meetingFileNames(unknown), func(marks string, args []any) error {
+			_ = forEachSQLBatch(keysForIDs(unknown, lifecycleKeysForID), func(marks string, args []any) error {
 				rows, err := rt.store.db.QueryContext(ctx, `SELECT name, created_at_utc FROM meeting_lifecycle WHERE name IN (`+marks+`) ORDER BY name`, args...)
 				if err != nil {
 					return err
@@ -130,8 +130,9 @@ func (rt *Runtime) meetingFactsForJobs(ctx context.Context, jobIDs []string) map
 					if err := rows.Scan(&name, &at); err != nil {
 						return err
 					}
-					if _, have := created[meetingStem(name)]; !have {
-						created[meetingStem(name)] = at
+					id := meetingIDFromLifecycleKey(name)
+					if _, have := created[id]; !have {
+						created[id] = at
 					}
 				}
 				return rows.Err()
@@ -160,15 +161,6 @@ func (rt *Runtime) meetingFactsForJobs(ctx context.Context, jobIDs []string) map
 		facts[id] = f
 	}
 	return facts
-}
-
-// meetingFileNames is every file a meeting may be delivered as, audio first.
-func meetingFileNames(jobIDs []string) []string {
-	names := make([]string, 0, 2*len(jobIDs))
-	for _, id := range jobIDs {
-		names = append(names, id+".opus", id+".json")
-	}
-	return names
 }
 
 // sqlInBatch keeps an IN (...) list under what older SQLite builds allow in

@@ -432,7 +432,7 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 			return &recordedAtFileDeferred{"an annotation write for this recording is in flight"}
 		}
 	}
-	rel, err := w.exapp.currentOwnerMeetingPath(ctx, name)
+	rel, err := w.exapp.ownerPathForFileName(ctx, name)
 	if errors.Is(err, errMeetingRetired) {
 		// Expired or deleted: there is no file to fix, now or later.
 		return w.setState(ctx, name, "done")

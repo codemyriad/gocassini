@@ -161,7 +161,7 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 	// is optional: if it cannot run or we crash here, the worker finds the row.
 	// Expiry leaves the working copy to container retention.
 	if op.Action == remoteRetentionActionDelete {
-		s.rt.cleanupMediaAfterStage(meetingStem(op.Name))
+		s.rt.cleanupMediaAfterStage(meetingIDFromLifecycleKey(op.Name))
 	}
 	return nil
 }
@@ -236,7 +236,7 @@ func scrubRetiredResult(raw []byte, name, reason string) ([]byte, error) {
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
-	id := meetingStem(name)
+	id := meetingIDFromLifecycleKey(name)
 	var scrub func(any) any
 	scrub = func(v any) any {
 		switch item := v.(type) {

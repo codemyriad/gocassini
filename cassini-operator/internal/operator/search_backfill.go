@@ -316,7 +316,7 @@ func (rt *Runtime) indexFromLocalBundle(
 	ctx context.Context, target searchBackfillTarget, opusName, delivered, deliveredCopy string,
 ) (searchBackfillOutcome, string, bool) {
 	localOpus := canonicalOpusPath(rt.cfg.WorkRoot, target.JobID)
-	if meetingExtension(opusName) == ".json" {
+	if format, _ := meetingFormatOf(opusName); format == meetingFormatJSON {
 		localOpus = filepath.Join(currentRoot(rt.cfg.WorkRoot), target.JobID+".json")
 	}
 	localDigest, err := fileSHA256(localOpus)

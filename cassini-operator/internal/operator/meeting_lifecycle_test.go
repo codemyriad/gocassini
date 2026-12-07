@@ -37,14 +37,14 @@ func TestMeetingLifecycleSurvivesReopenAndConflicts(t *testing.T) {
 	}
 	defer s.Close()
 	cfg := ExAppConfig{lifecycle: s}
-	rel, err := cfg.currentOwnerMeetingPath(ctx, m.Name)
+	rel, err := cfg.ownerPathForFileName(ctx, m.Name)
 	if err != nil || rel != m.Path {
 		t.Fatalf("locator: %q %v", rel, err)
 	}
 	if _, err = s.db.Exec(`UPDATE meeting_lifecycle SET state='retiring' WHERE name=?`, m.Name); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = cfg.currentOwnerMeetingPath(ctx, m.Name); !errors.Is(err, errMeetingRetired) {
+	if _, err = cfg.ownerPathForFileName(ctx, m.Name); !errors.Is(err, errMeetingRetired) {
 		t.Fatal("retirement did not deny access", err)
 	}
 }

@@ -221,8 +221,13 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		snap := ncAccessSubstrate.snapshot(publishSinkNextcloudFiles)
 		return result, fmt.Errorf("Nextcloud recording shares are not ready (%s: %s)", snap.Step, snap.Detail)
 	}
-	name := req.ImportID + ext
-	remote := ncRecordingsRoot + "/meetings/" + name
+	format, ok := meetingFormatOf(ext)
+	if !ok {
+		return result, fmt.Errorf("unsupported meeting format %q", ext)
+	}
+	ref := meetingRef{ID: req.ImportID, Format: format}
+	name := ref.fileName()
+	remote := ref.legacyArchivePath()
 	for _, dir := range recordingsTreeDirs(ncRecordingsRoot) {
 		if err := s.cfg.davMkcol(ctx, s.client, ncRecordingsOwner, dir); err != nil {
 			return result, fmt.Errorf("create private archive directory %s: %w", dir, err)
@@ -233,7 +238,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		return result, err
 	}
 	defer release()
-	if err := s.cfg.meetingNotRetired(ctx, name); err != nil {
+	if err := s.cfg.meetingNotRetiredByID(ctx, req.ImportID); err != nil {
 		return result, err
 	}
 	info, err := os.Stat(staged)
@@ -344,7 +349,7 @@ func (imp *meetingImporter) completeShares(ctx context.Context, job ImportJob) (
 	if name == "" || len(job.Sharing.Waiting) == 0 {
 		return nil, nil, nil
 	}
-	if s.cfg.retiredMeetingReason(ctx, name) != "" {
+	if s.cfg.retiredMeetingReasonByID(ctx, meetingIDFromFileName(name)) != "" {
 		return nil, nil, nil
 	}
 	// The lock publication, re-share and retirement take, so the meeting
@@ -354,7 +359,7 @@ func (imp *meetingImporter) completeShares(ctx context.Context, job ImportJob) (
 		return nil, nil, err
 	}
 	defer release()
-	remote, err := s.cfg.currentOwnerMeetingPath(ctx, name)
+	remote, err := s.cfg.ownerPathForFileName(ctx, name)
 	if errors.Is(err, errMeetingRetired) {
 		return nil, nil, nil
 	}

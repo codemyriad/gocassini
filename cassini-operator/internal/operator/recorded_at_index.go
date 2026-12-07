@@ -140,7 +140,7 @@ func (rt *Runtime) stampRecordedAtRowWith(ctx context.Context, row recordedAtInd
 		}
 		return recordedAtPresent, "", nil
 	}
-	jobID := meetingStem(row.opusName)
+	jobID := meetingIDFromMetadataKey(row.opusName)
 	var started sql.NullString
 	err := rt.store.db.QueryRowContext(ctx, `SELECT record_started_at FROM jobs WHERE id = ?`, jobID).Scan(&started)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -174,7 +174,7 @@ func (rt *Runtime) stampRecordedAtRowWith(ctx context.Context, row recordedAtInd
 	} else if n == 0 {
 		return recordedAtRaced, "", nil
 	}
-	if meetingExtension(row.opusName) == ".opus" {
+	if format, _ := meetingFormatFromMetadataKey(row.opusName); format == meetingFormatOpus {
 		if err := enter(ctx, tx, row.opusName, value); err != nil {
 			return 0, "", err
 		}

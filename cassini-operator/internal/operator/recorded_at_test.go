@@ -162,7 +162,7 @@ func TestMeetingSortKeyMixesInstantsAndLabels(t *testing.T) {
 	for rows.Next() {
 		var name string
 		_ = rows.Scan(&name)
-		got = append(got, meetingStem(name))
+		got = append(got, meetingIDFromFileName(name))
 	}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("SQL order = %v, want %v", got, want)

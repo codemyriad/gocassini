@@ -57,7 +57,7 @@ type searchDeliveredStateReader func(ctx context.Context, opusName string) (dige
 func (c ExAppConfig) archiveDeliveredState() searchDeliveredStateReader {
 	client := &http.Client{Timeout: ncFilesUploadTimeout}
 	return func(ctx context.Context, opusName string) (string, bool, error) {
-		rel, err := c.currentOwnerMeetingPath(ctx, opusName)
+		rel, err := c.ownerPathForFileName(ctx, opusName)
 		if err != nil {
 			return "", false, err
 		}
@@ -115,7 +115,7 @@ const archiveOpusReadTimeout = 10 * time.Minute
 // bytes that are written, so what gets recorded is the artifact that was
 // actually indexed rather than one the caller was told about.
 func (c ExAppConfig) downloadArchiveOpus(ctx context.Context, client *http.Client, opusName, destPath string) (string, error) {
-	rel, err := c.currentOwnerMeetingPath(ctx, opusName)
+	rel, err := c.ownerPathForFileName(ctx, opusName)
 	if err != nil {
 		return "", err
 	}

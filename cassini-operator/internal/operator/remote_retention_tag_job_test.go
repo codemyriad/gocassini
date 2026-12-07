@@ -197,7 +197,7 @@ VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','','')`, name, testMeetingFileID
 			t.Fatal(err)
 		}
 	}
-	got, err := jobs.retiredAmong(context.Background(), []string{"a.opus", "b.opus", "c.opus"})
+	got, err := jobs.retiredAmong(context.Background(), []string{"a", "b", "c"})
 	if err != nil {
 		t.Fatal(err)
 	}

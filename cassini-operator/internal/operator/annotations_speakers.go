@@ -355,14 +355,15 @@ func readSpeakerEditsRequest(w http.ResponseWriter, r *http.Request) (int, speak
 	return *request.ExpectRevision, doc, summaryMode, ""
 }
 
-// speakerJobID is the job a visible recording was published from: the direct
-// shares sink delivers exactly meetings/<jobID>.opus.
+// speakerJobID is the job a visible recording was published from. Only a
+// recording has speakers to edit: a transcript-only meeting answers "", as
+// one that is not a job's does.
 func speakerJobID(opusName string) string {
-	jobID := strings.TrimSuffix(opusName, ".opus")
-	if !isPlainMeetingID(jobID) {
+	ref, ok := meetingRefFromFileName(opusName)
+	if !ok || ref.Format != meetingFormatOpus || !isPlainMeetingID(ref.ID) {
 		return ""
 	}
-	return jobID
+	return ref.ID
 }
 
 // speakerEditsState is what the page is told about one job's speakers.

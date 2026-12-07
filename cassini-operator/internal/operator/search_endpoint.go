@@ -415,8 +415,8 @@ func catalogEntryOpusName(audioPath, artifactPath string) string {
 	if ref == "" {
 		return ""
 	}
-	if name := logicalMeetingName(path.Base(ref)); name != "" {
-		return name
+	if meeting, ok := meetingRefFromFileName(path.Base(ref)); ok {
+		return meeting.fileName()
 	}
 	return path.Base(ref)
 }

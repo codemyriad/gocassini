@@ -36,32 +36,26 @@ func (s *annotationService) dropRetiredTitles(ctx context.Context, titles map[st
 	}
 	names := make([]string, 0, len(titles))
 	for name := range titles {
-		names = append(names, name)
+		names = append(names, meetingIDFromAnnotationsKey(name))
 	}
 	retired, err := s.rt.store.retiredAmong(ctx, names)
 	if err != nil {
 		return err
 	}
 	for name := range titles {
-		if retired[meetingStem(name)] {
+		if retired[meetingIDFromAnnotationsKey(name)] {
 			delete(titles, name)
 		}
 	}
 	return nil
 }
 
-// retiredAmong is the stems of the given meetings that retention is retiring
-// or has retired. A meeting's lifecycle row may be named for its .opus or its
-// .json file, so both are looked up. Only these names are read: the save that
+// retiredAmong is the ids of the given meetings that retention is retiring
+// or has retired, in whichever format each was published. Only these names are read: the save that
 // calls it holds the annotations write lock, and the lifecycle table keeps
 // every meeting ever retired.
-func (s *Store) retiredAmong(ctx context.Context, names []string) (map[string]bool, error) {
-	candidates := make([]string, 0, 2*len(names))
-	for _, name := range names {
-		stem := meetingStem(name)
-		candidates = append(candidates, stem+".opus", stem+".json")
-	}
-	encoded, err := json.Marshal(candidates)
+func (s *Store) retiredAmong(ctx context.Context, meetingIDs []string) (map[string]bool, error) {
+	encoded, err := json.Marshal(keysForIDs(meetingIDs, lifecycleKeysForID))
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +70,7 @@ func (s *Store) retiredAmong(ctx context.Context, names []string) (map[string]bo
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
-		retired[meetingStem(name)] = true
+		retired[meetingIDFromLifecycleKey(name)] = true
 	}
 	return retired, rows.Err()
 }

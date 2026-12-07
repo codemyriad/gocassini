@@ -132,10 +132,10 @@ func TestPrepareMeetingDeletion(t *testing.T) {
 				t.Fatalf("receipt %s %v", receipt, err)
 			}
 			// The serving guard answers "retired" and names the delete.
-			if err := f.service.exapp.meetingNotRetired(ctx, name); !errors.Is(err, errMeetingRetired) {
+			if err := f.service.exapp.meetingNotRetiredByID(ctx, meetingIDFromFileName(name)); !errors.Is(err, errMeetingRetired) {
 				t.Fatalf("tombstone not honored: %v", err)
 			}
-			if reason := f.service.exapp.retiredMeetingReason(ctx, name); reason != meetingRetireReasonDeleted {
+			if reason := f.service.exapp.retiredMeetingReasonByID(ctx, meetingIDFromFileName(name)); reason != meetingRetireReasonDeleted {
 				t.Fatalf("reason label %q", reason)
 			}
 			// A replay is already done — not an error, and not a second DELETE.

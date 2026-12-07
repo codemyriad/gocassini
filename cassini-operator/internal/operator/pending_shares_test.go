@@ -124,7 +124,7 @@ func sharingRuntime(t *testing.T, fake *sharingFake) *Runtime {
 
 func indexMeeting(t *testing.T, rt *Runtime, name, title string, durationMS int64) {
 	t.Helper()
-	entry := fmt.Sprintf(`{"id":%q,"title":%q,"dateLabel":"2026-10-30 10:00","meetingPath":"./meetings/%s","digestDurationMs":%d}`, meetingStem(name), title, name, durationMS)
+	entry := fmt.Sprintf(`{"id":%q,"title":%q,"dateLabel":"2026-10-30 10:00","meetingPath":"./meetings/%s","digestDurationMs":%d}`, meetingIDFromFileName(name), title, name, durationMS)
 	if err := rt.meetingMetadata.Put(context.Background(), testMeetingFileID(name), name, json.RawMessage(entry)); err != nil {
 		t.Fatal(err)
 	}

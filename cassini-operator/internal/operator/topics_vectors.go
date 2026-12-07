@@ -120,7 +120,7 @@ func (s *topicsVectorStore) lockMeeting(ctx context.Context, name string) (func(
 		return nil, err
 	}
 	if s.lifecycle != nil {
-		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetired(ctx, name); err != nil {
+		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetiredByID(ctx, meetingIDFromTopicsKey(name)); err != nil {
 			release()
 			return nil, err
 		}

@@ -149,7 +149,7 @@ func (s *annotationService) commitAnnotationBatch(ctx context.Context, caller st
 	}
 	defer release()
 	for _, name := range names {
-		if err := s.exapp.meetingNotRetired(ctx, name); err != nil {
+		if err := s.exapp.meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(name)); err != nil {
 			return response, annotateNotFound(err)
 		}
 	}

@@ -79,7 +79,7 @@ func TestDeleteMeetingRoute(t *testing.T) {
 	if nc.recording(annTestRecording) != "" {
 		t.Fatal("recording still in the owner archive")
 	}
-	if err := cfg.meetingNotRetired(ctx, "MEETING1.opus"); err == nil {
+	if err := cfg.meetingNotRetiredByID(ctx, "MEETING1"); err == nil {
 		t.Fatal("no tombstone after delete")
 	}
 	var rows int

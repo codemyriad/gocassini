@@ -591,7 +591,7 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		}
 		reason := ""
 		if t.store.lifecycle != nil {
-			reason = (ExAppConfig{lifecycle: t.store.lifecycle}).retiredMeetingReason(ctx, name)
+			reason = (ExAppConfig{lifecycle: t.store.lifecycle}).retiredMeetingReasonByID(ctx, meetingIDFromAnnotationsKey(name))
 		}
 		if reason != "" {
 			retired = append(retired, vanished{name, reason})

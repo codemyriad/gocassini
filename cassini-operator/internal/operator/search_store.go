@@ -336,7 +336,7 @@ func (s *searchStore) ReplaceMeeting(ctx context.Context, opusName, opusSHA256, 
 			return err
 		}
 		defer release()
-		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetired(ctx, opusName); err != nil {
+		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetiredByID(ctx, meetingIDFromSearchKey(opusName)); err != nil {
 			return err
 		}
 	}

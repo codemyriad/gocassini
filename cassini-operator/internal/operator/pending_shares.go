@@ -225,14 +225,11 @@ func pendingRecordingJobID(share ncShare) (string, bool) {
 		return "", false
 	}
 	name := path.Base(strings.TrimSpace(share.Path))
-	if name == "" || name == "." || name == "/" || !isMeetingFile(name) {
+	id := meetingIDFromFileName(name)
+	if id == "" || strings.ContainsAny(id, "/\\\x00") {
 		return "", false
 	}
-	stem := meetingStem(name)
-	if stem == "" || strings.ContainsAny(stem, "/\\\x00") {
-		return "", false
-	}
-	return stem, true
+	return id, true
 }
 
 // groupPendingRecordingShares keeps the pending shares that are recording

@@ -50,7 +50,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 		return annotateResult{}, err
 	}
 	defer release()
-	if err := s.exapp.meetingNotRetired(ctx, opusName); err != nil {
+	if err := s.exapp.meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(opusName)); err != nil {
 		return annotateResult{}, annotateNotFound(err)
 	}
 	original, _ := json.Marshal(struct {
@@ -122,7 +122,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 	var result annotateResult
 	err = store.inTx(ctx, func(tx *sql.Tx) error {
 		name := opusName
-		if err := s.exapp.meetingNotRetired(ctx, name); err != nil {
+		if err := s.exapp.meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(name)); err != nil {
 			return annotateNotFound(err)
 		}
 		if request.RequestID != "" {

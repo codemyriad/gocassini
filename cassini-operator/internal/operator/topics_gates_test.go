@@ -292,7 +292,7 @@ func (f gateFixture) seed(t *testing.T, name string, c float64, verdict, source 
 	t.Helper()
 	ctx := context.Background()
 	if _, err := f.s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,embed_key,model_revision,recipe_version,chunker_version,queued_at) VALUES(?,?,'done',0,?,?,?,?,1)`,
-		name, meetingStem(name), "k"+name, f.v.ModelRevision, f.v.RecipeVersion, f.v.ChunkerVersion); err != nil {
+		name, meetingIDFromFileName(name), "k"+name, f.v.ModelRevision, f.v.RecipeVersion, f.v.ChunkerVersion); err != nil {
 		t.Fatal(err)
 	}
 	if withVectors {
@@ -411,7 +411,7 @@ func TestTheExportHasScoresNoTextAndNothingFromRetiredMeetings(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"kept.opus", "gone.opus"} {
-		if _, err := s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,language,language_confidence,detector_version,queued_at) VALUES(?,?,'done',0,'it',0.9,'d1',1)`, name, meetingStem(name)); err != nil {
+		if _, err := s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,language,language_confidence,detector_version,queued_at) VALUES(?,?,'done',0,'it',0.9,'d1',1)`, name, meetingIDFromFileName(name)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,definition_sha,scorer_key,rule,support_words,peak,min_margin) VALUES(?,'tag_x','rejected','review','alice',5,'dsha','skey','short-strong',44,0.9,0.07)`, name); err != nil {
