@@ -456,6 +456,9 @@ func (rt *Runtime) startModelWorker() {
 		checkErr := checkSpeechModel()
 		if checkErr != nil {
 			reportCheckErr(checkErr)
+		} else {
+			rt.requestRetiredPrune()
+			rt.pruneRetiredSpeechModels(rt.ctx)
 		}
 		lastCheck := time.Now()
 		// The embedding model's readiness survives restarts, so it is
@@ -474,8 +477,11 @@ func (rt *Runtime) startModelWorker() {
 				lastCheck = time.Now()
 				if checkErr != nil {
 					reportCheckErr(checkErr)
+				} else {
+					rt.requestRetiredPrune()
 				}
 			}
+			rt.pruneRetiredSpeechModels(rt.ctx)
 			jobs, err := rt.modelJobs(rt.ctx)
 			if err == nil {
 				ran := false
@@ -574,6 +580,9 @@ func (rt *Runtime) runModelJob(job modelJob) (recheckDeferred bool) {
 		}
 		err := rt.modelCommand(ctx, &job, "probe", false)
 		rt.noteModelCheck(ctx, job.Model, job.Revision, job.Device, err)
+		if err == nil {
+			rt.requestRetiredPrune()
+		}
 		return err
 	}
 	err = run()

@@ -731,11 +731,13 @@ func (rt *Runtime) currentSettings() STTSettings {
 	return s
 }
 
-// setSettings replaces the in-memory STT policy under the write lock.
+// setSettings replaces the in-memory STT policy under the write lock, and asks
+// the model worker to prune retired speech models the new policy cannot use.
 func (rt *Runtime) setSettings(s STTSettings) {
 	rt.settingsMu.Lock()
 	rt.settings = s
 	rt.settingsMu.Unlock()
+	rt.requestRetiredPrune()
 }
 
 func (rt *Runtime) reportSettingsMigration(migration SettingsMigration) {
