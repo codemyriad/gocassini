@@ -351,6 +351,10 @@ func (imp *meetingImporter) completeShares(ctx context.Context, job ImportJob) (
 		return nil, nil, nil
 	}
 	id := meetingIDFromFileName(name)
+	if id == "" {
+		// Not one of ours: say so, rather than fail on a blank id below.
+		return nil, nil, fmt.Errorf("import %s delivered %q, which names no meeting", job.ID, name)
+	}
 	if s.cfg.retiredMeetingReasonByID(ctx, id) != "" {
 		return nil, nil, nil
 	}

@@ -28,7 +28,7 @@ func stubArchiveCopy(t *testing.T, content string) (searchArchiveReader, *int) {
 		t.Fatal(err)
 	}
 	calls := 0
-	return func(context.Context, string) (searchArchiveCopy, func(), error) {
+	return func(context.Context, meetingRef) (searchArchiveCopy, func(), error) {
 		calls++
 		return searchArchiveCopy{Words: archiveWords, Digest: digestOf(content), Path: copyPath}, func() {}, nil
 	}, &calls

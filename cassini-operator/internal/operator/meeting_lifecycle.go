@@ -114,6 +114,16 @@ func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) e
 // in the format the metadata index records for it, a recording when neither
 // knows it. Part 1b of #475 looks the file up by its Nextcloud id instead.
 func (c ExAppConfig) ownerMeetingFile(ctx context.Context, meetingID string) (string, error) {
+	return c.ownerMeetingFileAs(ctx, meetingRef{ID: meetingID})
+}
+
+// ownerMeetingFileAs is ownerMeetingFile for a caller that already knows the
+// meeting's format from the archive's own listing: without a ledger row, that
+// format names the file, before the metadata index's guess. A process that
+// opens no metadata index (the backfill commands) relies on it to find a
+// transcript-only meeting.
+func (c ExAppConfig) ownerMeetingFileAs(ctx context.Context, meeting meetingRef) (string, error) {
+	meetingID := meeting.ID
 	if !validMeetingID(meetingID) {
 		return "", fmt.Errorf("invalid meeting name")
 	}
@@ -128,6 +138,9 @@ func (c ExAppConfig) ownerMeetingFile(ctx context.Context, meetingID string) (st
 			}
 			return m.Path, nil
 		}
+	}
+	if meeting.Format != "" {
+		return meeting.legacyArchivePath(), nil
 	}
 	ref := meetingRef{ID: meetingID, Format: meetingFormatOpus}
 	if c.meetingMetadata != nil {

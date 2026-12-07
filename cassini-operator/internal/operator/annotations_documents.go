@@ -190,11 +190,15 @@ func annotationTablesWithColumn(tx *sql.Tx, column string) ([]string, error) {
 }
 
 // keyAnnotationsByMeetingID turns every key <id>.opus or <id>.json into <id>.
-// Where an id has rows under both file names, the recording's are kept and
-// the transcript's dropped: one id names one meeting, and a database where it
-// does not came from a meeting published in both formats, which Cassini
-// never does on purpose. A saved tag job's targets and titles are keyed the
-// same way.
+//
+// A meeting whose marks (meeting_annotations, annotation_head) sit under both
+// file names is a twin: one id names one meeting, so the recording's rows are
+// kept and every row of the transcript's dropped. Cassini never publishes one
+// meeting in both formats on purpose. Any other id keeps its rows, whichever
+// format they name: a transcript-only meeting's marks are never dropped
+// because a receipt or a topic row names its id as a recording. Where a table
+// keyed by meeting still holds both, the recording's row is the one kept. A
+// saved tag job's targets and titles are keyed the same way.
 func keyAnnotationsByMeetingID(tx *sql.Tx) error {
 	// Parents and children are rewritten one table at a time.
 	if _, err := tx.Exec(`PRAGMA defer_foreign_keys=ON`); err != nil {
@@ -204,16 +208,22 @@ func keyAnnotationsByMeetingID(tx *sql.Tx) error {
 	if err != nil {
 		return err
 	}
-	keys := make([]string, 0, len(tables))
-	for _, table := range tables {
-		keys = append(keys, `SELECT meeting_id FROM "`+table+`"`)
-	}
-	if len(keys) == 0 {
+	if len(tables) == 0 {
 		return nil
 	}
-	if _, err := tx.Exec(`CREATE TEMP TABLE annotation_twin AS SELECT DISTINCT substr(k,1,length(k)-5) AS id FROM (
- SELECT meeting_id AS k FROM (` + strings.Join(keys, " UNION ") + `)) WHERE k LIKE '%_.json'
- AND substr(k,1,length(k)-5)||'.opus' IN (` + strings.Join(keys, " UNION ") + `)`); err != nil {
+	var marks []string
+	for _, table := range tables {
+		if table == "meeting_annotations" || table == "annotation_head" {
+			marks = append(marks, `SELECT meeting_id FROM "`+table+`"`)
+		}
+	}
+	twins := `SELECT NULL AS id WHERE 0`
+	if len(marks) > 0 {
+		keys := strings.Join(marks, " UNION ")
+		twins = `SELECT DISTINCT substr(meeting_id,1,length(meeting_id)-5) AS id FROM (` + keys + `)
+ WHERE meeting_id LIKE '%_.json' AND substr(meeting_id,1,length(meeting_id)-5)||'.opus' IN (` + keys + `)`
+	}
+	if _, err := tx.Exec(`CREATE TEMP TABLE annotation_twin AS ` + twins); err != nil {
 		return err
 	}
 	defer tx.Exec(`DROP TABLE IF EXISTS temp.annotation_twin`)
@@ -221,11 +231,31 @@ func keyAnnotationsByMeetingID(tx *sql.Tx) error {
 		if _, err := tx.Exec(`DELETE FROM "` + table + `" WHERE meeting_id LIKE '%_.json' AND substr(meeting_id,1,length(meeting_id)-5) IN (SELECT id FROM temp.annotation_twin)`); err != nil {
 			return err
 		}
+	}
+	for _, table := range tables {
+		keyed, err := annotationTableKeyedByMeeting(tx, table)
+		if err != nil {
+			return err
+		}
+		if keyed {
+			if _, err := tx.Exec(`DELETE FROM "` + table + `" AS j WHERE j.meeting_id LIKE '%_.json' AND EXISTS (SELECT 1 FROM "` + table + `" o WHERE o.meeting_id=substr(j.meeting_id,1,length(j.meeting_id)-5)||'.opus')`); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.Exec(`UPDATE "` + table + `" SET meeting_id=substr(meeting_id,1,length(meeting_id)-5) WHERE meeting_id LIKE '%_.opus' OR meeting_id LIKE '%_.json'`); err != nil {
 			return err
 		}
 	}
 	return keyTagJobsByMeetingID(tx)
+}
+
+// annotationTableKeyedByMeeting reports whether a unique key of the table
+// includes meeting_id, so that stripping the format could make two rows one.
+func annotationTableKeyedByMeeting(tx *sql.Tx, table string) (bool, error) {
+	var n int
+	err := tx.QueryRow(`SELECT count(*) FROM pragma_index_list(?) l JOIN pragma_index_info(l.name) i
+ WHERE l."unique"=1 AND i.name='meeting_id'`, table).Scan(&n)
+	return n > 0, err
 }
 
 // keyTagJobsByMeetingID rewrites the file names a saved tag job lists, its

@@ -17,14 +17,17 @@ CREATE TABLE IF NOT EXISTS remote_retention_operation(
 
 ALTER TABLE meeting_lifecycle ADD COLUMN format TEXT NOT NULL DEFAULT 'opus';
 
--- A meeting with rows under both formats keeps one. A tombstone wins over an
--- active row, so a deleted meeting cannot come back; otherwise the recording
--- wins. The dropped row's pending operation, if any, goes with it.
+-- A meeting with rows under both formats keeps one. A row whose retention
+-- operation is unfinished wins, so recovery can still finish what it began;
+-- then a tombstone, so a deleted meeting cannot come back; then the
+-- recording. The dropped row's completed operation goes with it.
 CREATE TEMP TABLE meeting_lifecycle_dropped AS
 SELECT name FROM (
   SELECT name, ROW_NUMBER() OVER (
     PARTITION BY substr(name, 1, length(name) - 5)
-    ORDER BY state IN ('retiring', 'retired') DESC, name LIKE '%.opus' DESC, name
+    ORDER BY EXISTS (SELECT 1 FROM remote_retention_operation o
+                     WHERE o.name = meeting_lifecycle.name AND o.status != 'completed') DESC,
+             state IN ('retiring', 'retired') DESC, name LIKE '%.opus' DESC, name
   ) AS rank
   FROM meeting_lifecycle WHERE name LIKE '%_.opus' OR name LIKE '%_.json'
 ) WHERE rank > 1;

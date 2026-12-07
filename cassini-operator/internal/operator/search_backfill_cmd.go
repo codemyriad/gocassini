@@ -189,16 +189,24 @@ func (c ExAppConfig) archiveBackfillTargets(ctx context.Context) ([]searchBackfi
 	return backfillTargetsFromNames(names), nil
 }
 
-// backfillTargetsFromNames turns an owner listing into targets, in name
-// order, leaving out names that make no job id.
+// backfillTargetsFromNames turns an owner listing into targets, one per
+// meeting id in id order, leaving out names that make no job id. An id listed
+// in both formats is one meeting, read from its recording, as the key
+// migrations decided.
 func backfillTargetsFromNames(names map[int64]string) []searchBackfillTarget {
-	targets := make([]searchBackfillTarget, 0, len(names))
+	formats := make(map[string]meetingFormat, len(names))
 	for _, name := range names {
 		ref, ok := meetingRefFromFileName(name)
 		if !ok || !validMeetingID(ref.ID) || strings.ContainsAny(ref.ID, "\r\n") {
 			continue
 		}
-		targets = append(targets, searchBackfillTarget{JobID: ref.ID, Format: ref.Format})
+		if formats[ref.ID] != meetingFormatOpus {
+			formats[ref.ID] = ref.Format
+		}
+	}
+	targets := make([]searchBackfillTarget, 0, len(formats))
+	for id, format := range formats {
+		targets = append(targets, searchBackfillTarget{JobID: id, Format: format})
 	}
 	sort.Slice(targets, func(i, j int) bool { return targets[i].JobID < targets[j].JobID })
 	return targets

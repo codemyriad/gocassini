@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -992,6 +993,14 @@ VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','',?)`, name, fileID, ncRecordin
 	insert("TXT.json", "retiring", meetingRetireReasonDeleted, 2)
 	insert("TWIN.opus", "active", "", 3)
 	insert("TWIN.json", "retired", meetingRetireReasonDeleted, 4)
+	// An unfinished operation outranks the tombstone: recovery must still
+	// find the journal for the file it was moving.
+	insert("BUSY.opus", "active", "", 5)
+	insert("BUSY.json", "retired", meetingRetireReasonDeleted, 6)
+	busy, _ := json.Marshal(remoteRetentionOperation{Name: "BUSY.opus", Action: remoteRetentionActionDelete, Source: ncRecordingsRoot + "/meetings/BUSY.opus", FileID: 5})
+	if _, err := store.db.Exec(`INSERT INTO remote_retention_operation(name,operation_json,status,updated_at) VALUES('BUSY.opus',?,'deleted','2026-01-01T00:00:00Z')`, busy); err != nil {
+		t.Fatal(err)
+	}
 	op, _ := json.Marshal(remoteRetentionOperation{Name: "TXT.json", Action: remoteRetentionActionDelete, Source: ncRecordingsRoot + "/meetings/TXT.json", FileID: 2})
 	if _, err := store.db.Exec(`INSERT INTO remote_retention_operation(name,operation_json,status,updated_at) VALUES('TXT.json',?,'prepared','2026-01-01T00:00:00Z')`, op); err != nil {
 		t.Fatal(err)
@@ -1017,7 +1026,7 @@ VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','',?)`, name, fileID, ncRecordin
 		}
 		return got
 	}
-	want := map[string]string{"REC": "opus active", "TXT": "json retiring", "TWIN": "json retired"}
+	want := map[string]string{"REC": "opus active", "TXT": "json retiring", "TWIN": "json retired", "BUSY": "opus active"}
 	if got := rows(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("lifecycle after up = %v, want %v", got, want)
 	}
@@ -1030,8 +1039,9 @@ VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','',?)`, name, fileID, ncRecordin
 		t.Fatalf("remoteOperationPending(TXT) = %v, %v; want the journalled delete", pending, err)
 	}
 	ops, err := store.pendingRemoteOperations(ctx)
-	if err != nil || len(ops) != 1 || ops[0].Name != "TXT" || ops[0].Source != ncRecordingsRoot+"/meetings/TXT.json" {
-		t.Fatalf("pending operations after up = %+v, %v; want TXT, its source unchanged", ops, err)
+	sort.Slice(ops, func(i, j int) bool { return ops[i].Name < ops[j].Name })
+	if err != nil || len(ops) != 2 || ops[0].Name != "BUSY" || ops[1].Name != "TXT" || ops[1].Source != ncRecordingsRoot+"/meetings/TXT.json" {
+		t.Fatalf("pending operations after up = %+v, %v; want BUSY and TXT, sources unchanged", ops, err)
 	}
 
 	if err := store.migrateDownTo(migrations[at].Version - 1); err != nil {
@@ -1048,11 +1058,11 @@ VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','',?)`, name, fileID, ncRecordin
 		names = append(names, name)
 	}
 	r.Close()
-	if strings.Join(names, ",") != "REC.opus,TWIN.json,TXT.json" {
+	if strings.Join(names, ",") != "BUSY.opus,REC.opus,TWIN.json,TXT.json" {
 		t.Fatalf("lifecycle after down = %v", names)
 	}
 	var key, raw string
-	if err := store.db.QueryRow(`SELECT name, CAST(operation_json AS TEXT) FROM remote_retention_operation`).Scan(&key, &raw); err != nil {
+	if err := store.db.QueryRow(`SELECT name, CAST(operation_json AS TEXT) FROM remote_retention_operation WHERE name LIKE 'TXT%'`).Scan(&key, &raw); err != nil {
 		t.Fatal(err)
 	}
 	var back remoteRetentionOperation

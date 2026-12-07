@@ -79,7 +79,7 @@ func TestTopicsAnArchiveOutageHoldsTheWorkerAndUsesNoAttempt(t *testing.T) {
 	down := true
 	unavailable := errors.New("PROPFIND Recordings/meetings -> 503")
 	reads, probes := 0, 0
-	s.delivered = func(context.Context, string) (string, bool, error) {
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) {
 		reads++
 		if down {
 			return "", false, unavailable
@@ -136,7 +136,8 @@ func TestTopicsOneUnreadableRecordingTakesItsOwnAttempt(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	embedTopicTestControls(t, s)
 	names := queueTopicBackfillRows(t, s, 3)
-	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+	s.delivered = func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		if name == names[0] {
 			return "", false, errors.New("PROPFIND -> 500")
 		}

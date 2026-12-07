@@ -104,3 +104,31 @@ func TestMeetingLifecycleTimestampSchemaUpgrade(t *testing.T) {
 		t.Fatal(m, ok, err)
 	}
 }
+
+// Without a ledger row, the format the archive listing gave names the file,
+// even in a process with no metadata index (the backfill commands): a
+// transcript-only meeting is fetched as .json, not guessed as .opus. The
+// ledger, when it has the meeting, still wins.
+func TestOwnerMeetingFileUsesTheListedFormat(t *testing.T) {
+	ctx := context.Background()
+	s, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	cfg := ExAppConfig{lifecycle: s}
+	transcript := meetingRef{ID: "T", Format: meetingFormatJSON}
+	if rel, err := cfg.ownerMeetingFileAs(ctx, transcript); err != nil || rel != ncRecordingsRoot+"/meetings/T.json" {
+		t.Fatalf("listed transcript = %q %v", rel, err)
+	}
+	if rel, err := cfg.ownerMeetingFile(ctx, "T"); err != nil || rel != ncRecordingsRoot+"/meetings/T.opus" {
+		t.Fatalf("unlisted meeting = %q %v, want the .opus default", rel, err)
+	}
+	m := meetingLifecycle{Name: "T", Format: meetingFormatJSON, FileID: 7, Path: ncRecordingsRoot + "/meetings/Renamed.json", State: "active", Anchor: "2026-01-01T00:00:00Z", AnchorSource: "recording-completed"}
+	if err := s.adoptMeetingLifecycle(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	if rel, err := cfg.ownerMeetingFileAs(ctx, transcript); err != nil || rel != m.Path {
+		t.Fatalf("ledger path = %q %v", rel, err)
+	}
+}

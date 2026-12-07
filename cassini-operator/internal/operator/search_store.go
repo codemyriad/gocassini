@@ -3,7 +3,6 @@ package operator
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -403,8 +402,8 @@ ON CONFLICT(meeting_id) DO UPDATE SET
 // ingest reporting partial coverage instead of a confident false negative.
 func (s *searchStore) MarkUnavailable(ctx context.Context, opusName, reason string) error {
 	name := strings.TrimSpace(opusName)
-	if name == "" {
-		return errors.New("meeting id must not be empty")
+	if err := checkMeetingID(name); err != nil {
+		return err
 	}
 	return s.writeTx(ctx, func(tx *sql.Tx) error {
 		if err := deleteMeetingRows(ctx, tx, name); err != nil {
@@ -430,8 +429,8 @@ ON CONFLICT(meeting_id) DO UPDATE SET
 // scan; removing its rows is about not indexing what no longer exists.
 func (s *searchStore) ForgetMeeting(ctx context.Context, opusName string) error {
 	name := strings.TrimSpace(opusName)
-	if name == "" {
-		return errors.New("meeting id must not be empty")
+	if err := checkMeetingID(name); err != nil {
+		return err
 	}
 	return s.writeTx(ctx, func(tx *sql.Tx) error {
 		if err := deleteMeetingRows(ctx, tx, name); err != nil {

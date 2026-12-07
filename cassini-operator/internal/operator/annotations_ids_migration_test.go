@@ -58,7 +58,12 @@ func TestAnnotationsV9MovesToMeetingIDs(t *testing.T) {
 		`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at) VALUES
 		  ('MEETING1.opus','from-recording','accepted','user',1),
 		  ('MEETING1.json','from-transcript','accepted','user',1),
-		  ('ONLY.json','from-transcript','rejected','user',1)`,
+		  ('ONLY.json','from-transcript','rejected','user',1),
+		  ('ONLY.opus','from-transcript','accepted','user',2)`,
+		// A transcript-only meeting with marks, which an old receipt names
+		// as a recording: not a twin, so its marks stay.
+		`INSERT INTO meeting_annotations(opus_name,state,revision) VALUES('ONLY.json','ready',5)`,
+		`INSERT INTO annotation_receipt(caller,request_id,opus_name,request_hash,response,snapshot) VALUES('alice','r1','ONLY.opus','h','{}',0)`,
 		`INSERT INTO annotation_tag_job(caller,job_json,targets,op,titles) VALUES('alice','{}',
 		  '["MEETING1.json","MEETING1.opus","ONLY.json"]','{}',
 		  '{"MEETING1.opus":"Recording","MEETING1.json":"Transcript","ONLY.json":"Only"}')`,
@@ -132,6 +137,13 @@ func TestAnnotationsV9MovesToMeetingIDs(t *testing.T) {
 	rows.Close()
 	if want := map[string]string{"MEETING1": "from-recording", "ONLY": "from-transcript"}; !reflect.DeepEqual(verdicts, want) {
 		t.Fatalf("verdicts = %v, want %v", verdicts, want)
+	}
+	if err := reopened.db.QueryRow(`SELECT revision FROM meeting_annotations WHERE meeting_id='ONLY'`).Scan(&revision); err != nil || revision != 5 {
+		t.Fatalf("transcript-only marks = revision %d %v, want kept", revision, err)
+	}
+	var verdict string
+	if err := reopened.db.QueryRow(`SELECT verdict FROM topic_verdict WHERE meeting_id='ONLY'`).Scan(&verdict); err != nil || verdict != "accepted" {
+		t.Fatalf("colliding verdict = %q %v, want the recording's", verdict, err)
 	}
 	var targets, titles []byte
 	if err := reopened.db.QueryRow(`SELECT targets,titles FROM annotation_tag_job WHERE caller='alice'`).Scan(&targets, &titles); err != nil {

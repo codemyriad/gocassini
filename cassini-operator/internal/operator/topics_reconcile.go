@@ -608,7 +608,7 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		if last.folder != folder {
 			continue
 		}
-		_, exists, err := t.delivered(ctx, name)
+		_, exists, err := t.delivered(ctx, meetingRef{ID: name})
 		if err != nil {
 			t.logf("%s is not in the archive listing, but looking it up failed (%v); its topic data is kept", name, err)
 			if empty {

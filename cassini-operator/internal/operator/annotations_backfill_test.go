@@ -34,7 +34,8 @@ func (a *fakeAnnotationArchive) put(name, container string, result annotateResul
 }
 
 func (a *fakeAnnotationArchive) delivered() searchDeliveredStateReader {
-	return func(_ context.Context, name string) (string, bool, error) {
+	return func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		if err := a.stateErr[name]; err != nil {
 			return "", false, err
 		}
@@ -44,7 +45,8 @@ func (a *fakeAnnotationArchive) delivered() searchDeliveredStateReader {
 }
 
 func (a *fakeAnnotationArchive) reader() annotationArchiveReader {
-	return func(_ context.Context, name string) (annotateResult, string, error) {
+	return func(_ context.Context, meeting meetingRef) (annotateResult, string, error) {
+		name := meeting.ID
 		a.reads[name]++
 		if err := a.readErr[name]; err != nil {
 			return annotateResult{}, "", err

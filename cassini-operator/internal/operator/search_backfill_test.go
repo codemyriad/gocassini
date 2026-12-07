@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -43,7 +44,7 @@ func newBackfillFixture(t *testing.T) *backfillFixture {
 // deliveredState stands in for the archive's own record of one delivery: the
 // leaf exists and carries the checksum of the given bytes.
 func deliveredState(opusBytes string) searchDeliveredStateReader {
-	return func(context.Context, string) (string, bool, error) {
+	return func(context.Context, meetingRef) (string, bool, error) {
 		return digestOf(opusBytes), true, nil
 	}
 }
@@ -51,14 +52,15 @@ func deliveredState(opusBytes string) searchDeliveredStateReader {
 // deliveredNoChecksum is a recording uploaded before deliveries carried
 // checksums: present, digest unknown.
 func deliveredNoChecksum() searchDeliveredStateReader {
-	return func(context.Context, string) (string, bool, error) {
+	return func(context.Context, meetingRef) (string, bool, error) {
 		return "", true, nil
 	}
 }
 
 // deliveredStates records one delivery per opus name; anything else is absent.
 func deliveredStates(byName map[string]string) searchDeliveredStateReader {
-	return func(_ context.Context, opusName string) (string, bool, error) {
+	return func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		opusName := meeting.ID
 		opusBytes, ok := byName[opusName]
 		if !ok {
 			return "", false, nil
@@ -148,7 +150,7 @@ func TestBackfillIndexesAPublishedJSONMeeting(t *testing.T) {
 
 func TestBackfillReportsEmptyTranscriptSeparatelyFromReadFailure(t *testing.T) {
 	f := newBackfillFixture(t)
-	archive := func(context.Context, string) (searchArchiveCopy, func(), error) {
+	archive := func(context.Context, meetingRef) (searchArchiveCopy, func(), error) {
 		return searchArchiveCopy{Digest: digestOf("empty")}, func() {}, nil
 	}
 	report, err := f.rt.backfillSearchIndex(context.Background(), []searchBackfillTarget{{JobID: "EMPTY", Format: fileFormat("EMPTY.opus")}}, deliveredNoChecksum(), archive)
@@ -322,7 +324,7 @@ func TestBackfillCountsATargetWithNoJoinKeyAsFailed(t *testing.T) {
 // stubArchive stands in for reading a published recording out of Nextcloud.
 func stubArchive(words []searchTranscriptWord, digest string, err error) (searchArchiveReader, *int) {
 	calls := 0
-	return func(context.Context, string) (searchArchiveCopy, func(), error) {
+	return func(context.Context, meetingRef) (searchArchiveCopy, func(), error) {
 		calls++
 		return searchArchiveCopy{Words: words, Digest: digest}, func() {}, err
 	}, &calls
@@ -626,7 +628,7 @@ func TestBackfillTreatsADeliveredStateFailureAsRetryable(t *testing.T) {
 		t.Fatalf("seed run: %v", err)
 	}
 
-	failing := func(context.Context, string) (string, bool, error) {
+	failing := func(context.Context, meetingRef) (string, bool, error) {
 		return "", false, errors.New("propfind timeout")
 	}
 	archive, calls := stubArchive(archiveWords, "archive-digest", nil)
@@ -703,5 +705,17 @@ func TestBackfillJSONAfterSourceMediaDeletion(t *testing.T) {
 	}
 	if hits := matches(t, f.rt.searchStore, "acquisition"); len(hits) != 1 {
 		t.Fatalf("lost transcript search: %+v", hits)
+	}
+}
+
+// The owner listing makes one target per meeting: a meeting listed in both
+// formats is read once, from its recording; names that make no id are left out.
+func TestBackfillTargetsFromNamesOnePerMeeting(t *testing.T) {
+	got := backfillTargetsFromNames(map[int64]string{
+		1: "B.json", 2: "A.json", 3: "A.opus", 4: "notes.txt", 5: "C.opus",
+	})
+	want := []searchBackfillTarget{{"A", meetingFormatOpus}, {"B", meetingFormatJSON}, {"C", meetingFormatOpus}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("targets = %v, want %v", got, want)
 	}
 }

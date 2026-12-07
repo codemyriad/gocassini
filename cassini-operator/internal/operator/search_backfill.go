@@ -201,7 +201,7 @@ func (rt *Runtime) backfillOneMeeting(
 	// cannot answer it — its digest is written at seal time, in the same step
 	// that promotes current/, so the two move together across attempts and
 	// comparing them proves nothing about delivery (archiveDeliveredState).
-	deliveredDigest, exists, err := delivered(ctx, opusName)
+	deliveredDigest, exists, err := delivered(ctx, meetingRef{ID: opusName, Format: target.Format})
 	if err != nil {
 		// A failure to ask, not a verdict: nothing is written, existing rows
 		// stay, re-running is the fix.
@@ -265,7 +265,7 @@ func (rt *Runtime) indexFromArchive(
 		// meeting is known-unsearchable rather than merely absent.
 		return rt.recordUnavailable(ctx, opusName, localReason)
 	}
-	read, release, err := archive(ctx, opusName)
+	read, release, err := archive(ctx, meetingRef{ID: opusName, Format: target.Format})
 	if err != nil {
 		// A failed READ is not a verdict: recordUnavailable would drop the rows
 		// the meeting already has, so one timeout would un-index a searchable

@@ -160,7 +160,7 @@ type topicsService struct {
 
 	// Seams for tests.
 	archive   func(ctx context.Context, opusName, dir string) (path, digest string, err error)
-	delivered func(ctx context.Context, opusName string) (digest string, exists bool, err error)
+	delivered func(ctx context.Context, meeting meetingRef) (digest string, exists bool, err error)
 	targets   func(ctx context.Context) ([]searchBackfillTarget, error)
 	// listing is targets with the file id of the meetings folder the
 	// recordings were listed from; reconcile reads the archive through it.
@@ -271,7 +271,7 @@ func openTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) (*top
 		s.targets = exapp.archiveBackfillTargets
 		s.listing = exapp.topicsArchiveListing
 		s.archive = func(ctx context.Context, meetingID, dir string) (string, string, error) {
-			return exapp.downloadArchiveOpus(ctx, &http.Client{Timeout: archiveOpusReadTimeout}, meetingID, dir)
+			return exapp.downloadArchiveOpus(ctx, &http.Client{Timeout: archiveOpusReadTimeout}, meetingRef{ID: meetingID}, dir)
 		}
 		probe := &http.Client{Timeout: topicsArchiveProbeTimeout}
 		s.archiveAnswers = func(ctx context.Context) error {
@@ -948,7 +948,7 @@ func (t *topicsService) transcriptSource(ctx context.Context, row topicMeetingRo
 	digest := row.DeliveredDigest
 	if digest == "" && t.delivered != nil {
 		var exists bool
-		digest, exists, err = t.delivered(ctx, row.OpusName)
+		digest, exists, err = t.delivered(ctx, meetingRef{ID: row.OpusName})
 		if err != nil {
 			return "", false, "", &topicsArchiveError{fmt.Errorf("read delivered state: %w", err)}
 		}
