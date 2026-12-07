@@ -156,10 +156,9 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	}
 	defer release()
 	if s.exapp.lifecycle != nil {
-		var pending int
-		if err := s.exapp.lifecycle.db.QueryRowContext(ctx, `SELECT count(*) FROM remote_retention_operation WHERE name=? AND status!='completed'`, name).Scan(&pending); err != nil {
+		if pending, err := s.exapp.lifecycle.remoteOperationPending(ctx, meetingIDFromAnnotationsKey(name)); err != nil {
 			return err
-		} else if pending > 0 {
+		} else if pending {
 			return &annotationBlocked{"retention transition is awaiting recovery"}
 		}
 	}

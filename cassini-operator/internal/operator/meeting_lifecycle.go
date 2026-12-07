@@ -3,6 +3,7 @@ package operator
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -18,12 +19,14 @@ type meetingLifecycle struct {
 	CreatedAtUTC    string `json:"createdAtUtc"`
 	RecordedAtLocal string `json:"recordedAtLocal"`
 	RecordedAtUTC   string `json:"recordedAtUtc,omitempty"`
-	Name            string `json:"name"`
-	FileID          int64  `json:"fileId"`
-	Path            string `json:"documentPath"`
-	State           string `json:"state"`
-	Anchor          string `json:"ageAnchor"`
-	AnchorSource    string `json:"anchorSource"`
+	// Name is the meeting id (migration 0032), Format its file's format.
+	Name         string        `json:"name"`
+	Format       meetingFormat `json:"format"`
+	FileID       int64         `json:"fileId"`
+	Path         string        `json:"documentPath"`
+	State        string        `json:"state"`
+	Anchor       string        `json:"ageAnchor"`
+	AnchorSource string        `json:"anchorSource"`
 	// Reason distinguishes why a tombstone exists: "expired" for retention
 	// expiry, "deleted" for a user-initiated delete. Legacy rows carry "".
 	Reason string `json:"reason,omitempty"`
@@ -44,8 +47,10 @@ const (
 )
 
 func (s *Store) ensureMeetingLifecycleSchema() error {
+	// Migration 0032 creates these tables first on a real store; this keeps
+	// the same shape for one opened without the numbered migrations.
 	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS meeting_lifecycle(
- name TEXT PRIMARY KEY, file_id INTEGER NOT NULL UNIQUE, document_path TEXT NOT NULL UNIQUE,
+ name TEXT PRIMARY KEY, format TEXT NOT NULL DEFAULT 'opus', file_id INTEGER NOT NULL UNIQUE, document_path TEXT NOT NULL UNIQUE,
  state TEXT NOT NULL, age_anchor TEXT NOT NULL,
  anchor_source TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS remote_retention_operation(
@@ -73,7 +78,7 @@ func (s *Store) meetingLifecycle(ctx context.Context, name string) (meetingLifec
 	if s == nil {
 		return m, false, nil
 	}
-	err := s.db.QueryRowContext(ctx, `SELECT name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason FROM meeting_lifecycle WHERE name=?`, validLifecycleKeyOrEmpty(name)).Scan(&m.Name, &m.FileID, &m.Path, &m.State, &m.Anchor, &m.AnchorSource, &m.CreatedAtUTC, &m.RecordedAtLocal, &m.RecordedAtUTC, &m.Reason)
+	err := s.db.QueryRowContext(ctx, `SELECT name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason FROM meeting_lifecycle WHERE name=?`, validLifecycleKeyOrEmpty(name)).Scan(&m.Name, &m.Format, &m.FileID, &m.Path, &m.State, &m.Anchor, &m.AnchorSource, &m.CreatedAtUTC, &m.RecordedAtLocal, &m.RecordedAtUTC, &m.Reason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, false, nil
 	}
@@ -83,7 +88,7 @@ func (s *Store) meetingLifecycle(ctx context.Context, name string) (meetingLifec
 // Adoption is an explicit operation after verifying managed provenance. A
 // conflicting file ID/anchor cannot silently replace an existing logical record.
 func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) error {
-	if !validLifecycleKey(m.Name) || m.FileID <= 0 || m.State != "active" || m.AnchorSource == "" {
+	if !validLifecycleKey(m.Name) || (m.Format != meetingFormatOpus && m.Format != meetingFormatJSON) || m.FileID <= 0 || m.State != "active" || m.AnchorSource == "" {
 		return fmt.Errorf("invalid managed meeting lifecycle")
 	}
 	if err := retentionLeafPath(m.Path); err != nil {
@@ -92,7 +97,7 @@ func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) e
 	if _, err := time.Parse(time.RFC3339Nano, m.Anchor); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(name) DO NOTHING`, m.Name, m.FileID, m.Path, m.State, m.Anchor, m.AnchorSource, m.CreatedAtUTC, m.RecordedAtLocal, m.RecordedAtUTC, m.Reason)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO meeting_lifecycle(name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(name) DO NOTHING`, m.Name, m.Format, m.FileID, m.Path, m.State, m.Anchor, m.AnchorSource, m.CreatedAtUTC, m.RecordedAtLocal, m.RecordedAtUTC, m.Reason)
 	if err != nil {
 		return err
 	}
@@ -177,6 +182,34 @@ func (s *Store) retiredMeeting(ctx context.Context, meetingID string) (meetingLi
 		}
 	}
 	return meetingLifecycle{}, false, nil
+}
+
+// meetingLifecycleByID is the lifecycle row of the meeting with this id, in
+// whichever format it was published.
+func (s *Store) meetingLifecycleByID(ctx context.Context, meetingID string) (meetingLifecycle, bool, error) {
+	for _, key := range lifecycleKeysForID(meetingID) {
+		m, ok, err := s.meetingLifecycle(ctx, key)
+		if err != nil || ok {
+			return m, ok, err
+		}
+	}
+	return meetingLifecycle{}, false, nil
+}
+
+// remoteOperationPending reports whether a retention operation on the
+// meeting with this id is journalled and not completed.
+func (s *Store) remoteOperationPending(ctx context.Context, meetingID string) (bool, error) {
+	keys := lifecycleKeysForID(meetingID)
+	if len(keys) == 0 {
+		return false, nil
+	}
+	encoded, err := json.Marshal(keys)
+	if err != nil {
+		return false, err
+	}
+	var pending bool
+	err = s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM remote_retention_operation WHERE name IN (SELECT value FROM json_each(?)) AND status!='completed')`, string(encoded)).Scan(&pending)
+	return pending, err
 }
 
 // validLifecycleKeyOrEmpty passes a well-formed key through and turns

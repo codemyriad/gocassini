@@ -28,7 +28,7 @@ func TestUnsharedSinceIsTheOldestAffectedMeetingsStart(t *testing.T) {
 	record("J1", "2026-11-04T12:00:00.000000000Z")
 	// Imported on 20 October, no job: its lifecycle's creation.
 	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
-VALUES('IMP1.opus',43,'CassiniRecordings/meetings/IMP1.opus','active','2026-10-20T08:00:00Z','createdAtUtc','2026-10-20T08:00:00Z','','')`); err != nil {
+VALUES('IMP1',43,'CassiniRecordings/meetings/IMP1.opus','active','2026-10-20T08:00:00Z','createdAtUtc','2026-10-20T08:00:00Z','','')`); err != nil {
 		t.Fatal(err)
 	}
 	record("IMP1", "2026-11-04T12:00:00.000000000Z")

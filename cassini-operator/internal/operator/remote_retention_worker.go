@@ -72,19 +72,34 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		return nil, nil, err
 	}
 	ids := map[string]int64{}
+	formats := map[int64]meetingFormat{}
+	// Two files for one meeting, one per format, leave it unclear which one
+	// retention manages. That meeting is left alone; the others go ahead.
+	ambiguous := map[string]bool{}
 	for id, name := range names {
-		logical := ""
-		if ref, ok := meetingRefFromFileName(name); ok {
-			logical = ref.lifecycleKey()
+		ref, ok := meetingRefFromFileName(name)
+		if !ok {
+			// The inventory lists meeting files only; anything else has no
+			// provenance to establish.
+			continue
 		}
+		logical := ref.lifecycleKey()
+		formats[id] = ref.Format
 		if previous, ok := ids[logical]; ok && previous != id {
-			return nil, nil, fmt.Errorf("ambiguous managed file identity")
+			ambiguous[logical] = true
 		}
 		ids[logical] = id
 	}
 	skipped := []remoteRetentionEffect{}
+	for logical := range ambiguous {
+		delete(ids, logical)
+		skipped = append(skipped, remoteRetentionEffect{Name: logical, Decision: "keep", Action: "skip", Reason: "The meeting has a file in each format, so which one retention manages is unclear; both left unchanged."})
+	}
 	for _, job := range jobs {
 		keys := lifecycleKeysForID(job.ID)
+		if len(keys) == 0 || ambiguous[keys[0]] {
+			continue
+		}
 		name := keys[0]
 		for _, key := range keys {
 			if ids[key] != 0 {
@@ -106,7 +121,7 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		if !published {
 			continue
 		}
-		byName[name] = meetingLifecycle{Name: name, FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
+		byName[name] = meetingLifecycle{Name: name, Format: formats[id], FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
 	}
 	// Imports are the second provenance source (D-828): a done import row is
 	// this installation's own record that it deliberately placed that file in
@@ -130,7 +145,7 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		if id == 0 {
 			continue
 		}
-		byName[name] = meetingLifecycle{Name: name, FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
+		byName[name] = meetingLifecycle{Name: name, Format: formats[id], FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
 	}
 	meetings := []meetingLifecycle{}
 	for name, m := range byName {

@@ -75,7 +75,7 @@ func evaluateRemoteRetention(m meetingLifecycle, p nextcloudRetentionSettings, n
 	return effect
 }
 func (s *Store) retainedMeetings(ctx context.Context) ([]meetingLifecycle, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason FROM meeting_lifecycle ORDER BY name`)
+	rows, err := s.db.QueryContext(ctx, `SELECT name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason FROM meeting_lifecycle ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +83,7 @@ func (s *Store) retainedMeetings(ctx context.Context) ([]meetingLifecycle, error
 	result := []meetingLifecycle{}
 	for rows.Next() {
 		var m meetingLifecycle
-		if err := rows.Scan(&m.Name, &m.FileID, &m.Path, &m.State, &m.Anchor, &m.AnchorSource, &m.CreatedAtUTC, &m.RecordedAtLocal, &m.RecordedAtUTC, &m.Reason); err != nil {
+		if err := rows.Scan(&m.Name, &m.Format, &m.FileID, &m.Path, &m.State, &m.Anchor, &m.AnchorSource, &m.CreatedAtUTC, &m.RecordedAtLocal, &m.RecordedAtUTC, &m.Reason); err != nil {
 			return nil, err
 		}
 		result = append(result, m)

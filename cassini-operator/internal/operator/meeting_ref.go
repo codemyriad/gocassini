@@ -117,37 +117,41 @@ func meetingRefsForID(id string) []meetingRef {
 	return refs
 }
 
-// Store keys. Each store keys meetings by its own column, and each one still
-// stores the file name. Every read and write of a key goes through the pair
-// for its store, so moving a store to keying by id (#475) changes these two
-// functions and its migration, and no caller.
+// Store keys. Each store keys meetings by its own column. Every read and
+// write of a key goes through the pair for its store, so moving a store from
+// file names to ids (#475) changes these functions and its migration, and no
+// caller. Stores still keyed by file name say so below.
 
 // lifecycleKey keys meeting_lifecycle and remote_retention_operation in the
-// main database.
-func (r meetingRef) lifecycleKey() string { return r.fileName() }
+// main database: the meeting id (migration 0032), with the format in its own
+// column.
+func (r meetingRef) lifecycleKey() string { return r.ID }
 
 // meetingIDFromLifecycleKey is the meeting id a meeting_lifecycle key holds,
 // or "" when key is not one.
-func meetingIDFromLifecycleKey(key string) string { return meetingIDFromFileName(key) }
-
-// lifecycleKeyArgs is lifecycleKeysForID as query arguments, one per format:
-// queries spell them out as "name IN (?,?)".
-func lifecycleKeyArgs(id string) []any {
-	keys := lifecycleKeysForID(id)
-	args := make([]any, len(keys))
-	for i, key := range keys {
-		args[i] = key
+func meetingIDFromLifecycleKey(key string) string {
+	if !validLifecycleKey(key) {
+		return ""
 	}
-	return args
+	return key
 }
 
-func validLifecycleKey(key string) bool { return meetingIDFromLifecycleKey(key) != "" }
+// validLifecycleKey reports whether key can be a meeting id: one path
+// segment, as every id Cassini mints is.
+func validLifecycleKey(key string) bool {
+	return key != "" && key != "." && key != ".." && path.Base(key) == key && !strings.ContainsAny(key, "\\\x00")
+}
 
 // lifecycleKeysForID is every key a meeting with this id may have in
-// meeting_lifecycle, for lookups that know the id but not the format.
+// meeting_lifecycle: since it is keyed by id, just the one.
 func lifecycleKeysForID(id string) []string {
-	return keysForID(id, meetingRef.lifecycleKey)
+	if !validLifecycleKey(id) {
+		return nil
+	}
+	return []string{id}
 }
+
+// Still keyed by file name, <id>.<ext>:
 
 // metadataKey keys meeting_metadata and recorded_at_file_backfill in the
 // meeting metadata database.

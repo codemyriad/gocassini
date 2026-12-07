@@ -35,15 +35,20 @@ func TestMeetingRefFromFileNameRefusesWhatIsNotAMeetingFile(t *testing.T) {
 	}
 }
 
-// A lookup that knows only the id tries the recording first, then the
-// transcript, and the query arguments say the same.
-func TestKeysForIDListEveryFormatRecordingFirst(t *testing.T) {
-	want := []string{"JOB1.opus", "JOB1.json"}
-	if got := lifecycleKeysForID("JOB1"); !reflect.DeepEqual(got, want) {
-		t.Fatalf("lifecycleKeysForID = %v, want %v", got, want)
+// The lifecycle ledger is keyed by id (migration 0032): one key per meeting,
+// whatever its format. Stores still keyed by file name try the recording
+// first, then the transcript.
+func TestKeysForIDFollowEachStoresKeying(t *testing.T) {
+	if got := lifecycleKeysForID("JOB1"); !reflect.DeepEqual(got, []string{"JOB1"}) {
+		t.Fatalf("lifecycleKeysForID = %v", got)
 	}
-	if got := lifecycleKeyArgs("JOB1"); !reflect.DeepEqual(got, []any{"JOB1.opus", "JOB1.json"}) {
-		t.Fatalf("lifecycleKeyArgs = %v", got)
+	for _, bad := range []string{"", "a/b", ".."} {
+		if got := lifecycleKeysForID(bad); got != nil {
+			t.Fatalf("lifecycleKeysForID(%q) = %v, want none", bad, got)
+		}
+	}
+	if got := (meetingRef{ID: "JOB1", Format: meetingFormatJSON}).lifecycleKey(); got != "JOB1" {
+		t.Fatalf("lifecycleKey = %q", got)
 	}
 	if got := keysForIDs([]string{"A", "B"}, metadataKeysForID); !reflect.DeepEqual(got, []string{"A.opus", "A.json", "B.opus", "B.json"}) {
 		t.Fatalf("keysForIDs = %v", got)
@@ -87,8 +92,7 @@ func TestIsSealedAssetForMatchesOnlyThatJobsMeetingFile(t *testing.T) {
 	}
 }
 
-// A meeting is retired by id: a tombstone under either format answers for
-// it, an active row does not, and a malformed id is refused rather than read
+// A meeting is retired by id: its tombstone answers whatever the format, an active row does not, and a malformed id is refused rather than read
 // as "not retired".
 func TestMeetingNotRetiredByIDReadsEitherFormat(t *testing.T) {
 	jobs, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
@@ -96,9 +100,9 @@ func TestMeetingNotRetiredByIDReadsEitherFormat(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer jobs.Close()
-	for name, row := range map[string][2]string{"GONE.json": {"retired", meetingRetireReasonDeleted}, "LIVE.opus": {"active", ""}} {
-		if _, err := jobs.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
-VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','',?)`, name, testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name, row[0], row[1]); err != nil {
+	for name, row := range map[string][3]string{"GONE": {"json", "retired", meetingRetireReasonDeleted}, "LIVE": {"opus", "active", ""}} {
+		if _, err := jobs.db.Exec(`INSERT INTO meeting_lifecycle(name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
+VALUES(?,?,?,?,?,'2026-01-01T00:00:00Z','test','','',?)`, name, row[0], testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name+"."+row[0], row[1], row[2]); err != nil {
 			t.Fatal(err)
 		}
 	}

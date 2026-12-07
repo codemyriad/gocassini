@@ -408,11 +408,11 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 		return &recordedAtFileBlocked{code: "queued_instant_invalid", reason: "queued recordedAtUtc is not a valid instant"}
 	}
 	if w.exapp.lifecycle != nil {
-		var pending int
-		if err := w.exapp.lifecycle.db.QueryRowContext(ctx, `SELECT count(*) FROM remote_retention_operation WHERE name=? AND status!='completed'`, name).Scan(&pending); err != nil {
+		pending, err := w.exapp.lifecycle.remoteOperationPending(ctx, meetingIDFromMetadataKey(name))
+		if err != nil {
 			return err
 		}
-		if pending > 0 {
+		if pending {
 			return &recordedAtFileDeferred{"retention transition is awaiting recovery"}
 		}
 	}

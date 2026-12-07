@@ -73,80 +73,69 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 	if _, err = s.rt.store.db.ExecContext(ctx, `UPDATE meeting_lifecycle SET state='retired',reason=? WHERE name=?`, reason, op.Name); err != nil {
 		return err
 	}
-	projectionRelease, err := meetingProjectionLocks.acquire(ctx, op.Name)
-	if err != nil {
-		return err
-	}
-	if s.rt.meetingMetadata != nil {
-		if err = s.rt.meetingMetadata.Forget(ctx, op.FileID); err != nil {
-			projectionRelease()
+	// The ledger keys the meeting by id; the projections and the annotation
+	// sidecar still key it by file name. Scrub both formats: an id names one
+	// meeting, so the other format's keys hold nothing of anyone else's.
+	refs := meetingRefsForID(op.Name)
+	for _, ref := range refs {
+		if err = s.forgetRetiredProjections(ctx, ref, op.FileID); err != nil {
 			return err
 		}
 	}
-	if s.rt.searchStore != nil {
-		if err = s.rt.searchStore.ForgetMeeting(ctx, op.Name); err != nil {
-			projectionRelease()
-			return err
-		}
-	}
-	if s.rt.topics != nil {
-		if err = s.rt.topics.vectors.forgetMeeting(ctx, op.Name); err != nil {
-			projectionRelease()
-			return err
-		}
-	}
-	projectionRelease()
 	release, err = annotationMutationLocks.acquire(ctx, store.path)
 	if err != nil {
 		return err
 	}
 	defer release()
 	err = store.inTx(ctx, func(tx *sql.Tx) error {
-		if err := deleteAnnotationRows(ctx, tx, op.Name); err != nil {
-			return err
-		}
-		if err := forgetTopicMeeting(ctx, tx, op.Name, reason); err != nil {
-			return err
-		}
-		// Keep single-request hashes and explicit terminal outcomes for idempotency.
-		if _, err := tx.ExecContext(ctx, `UPDATE annotation_receipt SET response=?,snapshot=0 WHERE opus_name=?`, terminalReceipt, op.Name); err != nil {
-			return err
-		}
-		rows, err := tx.QueryContext(ctx, `SELECT caller,request_id,response FROM annotation_batch_receipt WHERE (caller,request_id) IN (SELECT caller,request_id FROM annotation_batch_target WHERE opus_name=?)`, op.Name)
-		if err != nil {
-			return err
-		}
-		type receipt struct {
-			caller, id string
-			raw        []byte
-		}
-		receipts := []receipt{}
-		for rows.Next() {
-			var r receipt
-			if err := rows.Scan(&r.caller, &r.id, &r.raw); err != nil {
-				rows.Close()
+		for _, ref := range refs {
+			name := ref.annotationsKey()
+			if err := deleteAnnotationRows(ctx, tx, name); err != nil {
 				return err
 			}
-			receipts = append(receipts, r)
-		}
-		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-			return err
-		}
-		for _, r := range receipts {
-			raw, err := scrubRetiredResult(r.raw, op.Name, reason)
+			if err := forgetTopicMeeting(ctx, tx, name, reason); err != nil {
+				return err
+			}
+			// Keep single-request hashes and explicit terminal outcomes for idempotency.
+			if _, err := tx.ExecContext(ctx, `UPDATE annotation_receipt SET response=?,snapshot=0 WHERE opus_name=?`, terminalReceipt, name); err != nil {
+				return err
+			}
+			rows, err := tx.QueryContext(ctx, `SELECT caller,request_id,response FROM annotation_batch_receipt WHERE (caller,request_id) IN (SELECT caller,request_id FROM annotation_batch_target WHERE opus_name=?)`, name)
 			if err != nil {
 				return err
 			}
-			if _, err = tx.ExecContext(ctx, `UPDATE annotation_batch_receipt SET response=? WHERE caller=? AND request_id=?`, raw, r.caller, r.id); err != nil {
+			type receipt struct {
+				caller, id string
+				raw        []byte
+			}
+			receipts := []receipt{}
+			for rows.Next() {
+				var r receipt
+				if err := rows.Scan(&r.caller, &r.id, &r.raw); err != nil {
+					rows.Close()
+					return err
+				}
+				receipts = append(receipts, r)
+			}
+			if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 				return err
 			}
-		}
-		if err := s.scrubRetiredTagJobs(ctx, tx, op.Name, reason); err != nil {
-			return err
-		}
-		for _, query := range []string{`DELETE FROM annotation_batch_target WHERE opus_name=?`, `DELETE FROM annotation_head WHERE opus_name=?`, `DELETE FROM annotation_snapshot WHERE opus_name=?`} {
-			if _, err := tx.ExecContext(ctx, query, op.Name); err != nil {
+			for _, r := range receipts {
+				raw, err := scrubRetiredResult(r.raw, name, reason)
+				if err != nil {
+					return err
+				}
+				if _, err = tx.ExecContext(ctx, `UPDATE annotation_batch_receipt SET response=? WHERE caller=? AND request_id=?`, raw, r.caller, r.id); err != nil {
+					return err
+				}
+			}
+			if err := s.scrubRetiredTagJobs(ctx, tx, name, reason); err != nil {
 				return err
+			}
+			for _, query := range []string{`DELETE FROM annotation_batch_target WHERE opus_name=?`, `DELETE FROM annotation_head WHERE opus_name=?`, `DELETE FROM annotation_snapshot WHERE opus_name=?`} {
+				if _, err := tx.ExecContext(ctx, query, name); err != nil {
+					return err
+				}
 			}
 		}
 		return nil
@@ -162,6 +151,32 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 	// Expiry leaves the working copy to container retention.
 	if op.Action == remoteRetentionActionDelete {
 		s.rt.cleanupMediaAfterStage(meetingIDFromLifecycleKey(op.Name))
+	}
+	return nil
+}
+
+// forgetRetiredProjections drops one file name's rows from the metadata,
+// search and topic-vector projections, under the lock their writers take.
+func (s *annotationService) forgetRetiredProjections(ctx context.Context, ref meetingRef, fileID int64) error {
+	release, err := meetingProjectionLocks.acquire(ctx, ref.fileName())
+	if err != nil {
+		return err
+	}
+	defer release()
+	if s.rt.meetingMetadata != nil {
+		if err := s.rt.meetingMetadata.Forget(ctx, fileID); err != nil {
+			return err
+		}
+	}
+	if s.rt.searchStore != nil {
+		if err := s.rt.searchStore.ForgetMeeting(ctx, ref.searchKey()); err != nil {
+			return err
+		}
+	}
+	if s.rt.topics != nil {
+		if err := s.rt.topics.vectors.forgetMeeting(ctx, ref.topicsKey()); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -231,12 +246,13 @@ func (s *annotationService) scrubRetiredTagJobs(ctx context.Context, tx *sql.Tx,
 }
 
 // Remove this meeting's response content without touching other batch targets.
+// name is the meeting's annotations key; a target matches by it or by its id.
 func scrubRetiredResult(raw []byte, name, reason string) ([]byte, error) {
 	var value any
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
-	id := meetingIDFromLifecycleKey(name)
+	id := meetingIDFromAnnotationsKey(name)
 	var scrub func(any) any
 	scrub = func(v any) any {
 		switch item := v.(type) {

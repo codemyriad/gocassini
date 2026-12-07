@@ -15,7 +15,7 @@ func TestRemotePreviewDoesNotPersistIntent(t *testing.T) {
 	defer close()
 	rt.retention = newRetentionConfig(filepath.Join(t.TempDir(), "settings.json"))
 	ctx := context.Background()
-	m := meetingLifecycle{Name: "m.opus", FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2020-01-01T00:00:00Z", CreatedAtUTC: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
+	m := meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2020-01-01T00:00:00Z", CreatedAtUTC: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
 	if err := rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestRemotePreviewDoesNotPersistIntent(t *testing.T) {
 
 func TestWholeMeetingPolicyDeadlines(t *testing.T) {
 	now := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	m := meetingLifecycle{Name: "m.opus", State: "active", Anchor: "2026-08-02T23:59:59Z", CreatedAtUTC: "2026-08-02T23:59:59Z", AnchorSource: "createdAtUtc"}
+	m := meetingLifecycle{Name: "m", Format: meetingFormatOpus, State: "active", Anchor: "2026-08-02T23:59:59Z", CreatedAtUTC: "2026-08-02T23:59:59Z", AnchorSource: "createdAtUtc"}
 	for _, tc := range []struct {
 		policy           retentionPolicy
 		valid            bool
@@ -97,7 +97,7 @@ func TestPreviewPublishedAgeAndDecision(t *testing.T) {
 		{"2026-08-02T22:59:59.000Z", "2026-08-03T00:59:59", 30, "evict"},
 		{"2026-08-03T00:00:00.000Z", "", 29, "keep"},
 	} {
-		m := meetingLifecycle{Name: "m.opus", State: "active", CreatedAtUTC: "2026-08-31T12:00:00Z", RecordedAtLocal: tc.recorded, RecordedAtUTC: tc.recordedUTC}
+		m := meetingLifecycle{Name: "m", Format: meetingFormatOpus, State: "active", CreatedAtUTC: "2026-08-31T12:00:00Z", RecordedAtLocal: tc.recorded, RecordedAtUTC: tc.recordedUTC}
 		if err := setMeetingRetentionAge(&m); err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestPreviewPublishedAgeAndDecision(t *testing.T) {
 		if tc.recordedUTC != "" {
 			wantUTC = tc.recordedUTC
 		}
-		if row["name"] != "m.opus" || row["createdAtUtc"] != m.CreatedAtUTC || row["recordedAtLocal"] != tc.recorded || row["recordedAtUtc"] != wantUTC || row["age"] != float64(tc.age) || row["decision"] != tc.decision {
+		if row["name"] != "m" || row["createdAtUtc"] != m.CreatedAtUTC || row["recordedAtLocal"] != tc.recorded || row["recordedAtUtc"] != wantUTC || row["age"] != float64(tc.age) || row["decision"] != tc.decision {
 			t.Fatalf("wrong preview: %s", raw)
 		}
 	}

@@ -189,7 +189,7 @@ func TestTopicBackfillLooksUpTombstonesBeforeItsTransaction(t *testing.T) {
 	if err := jobs.ensureMeetingLifecycleSchema(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('gone.opus',1,'meetings/gone.opus','retired','2026-01-01T00:00:00Z','test')`); err != nil {
+	if _, err := store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('gone',1,'meetings/gone.opus','retired','2026-01-01T00:00:00Z','test')`); err != nil {
 		t.Fatal(err)
 	}
 	store.lifecycle = jobs

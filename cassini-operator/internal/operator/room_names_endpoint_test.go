@@ -131,7 +131,7 @@ func TestRoomNameRetirementDoesNotDeleteOverride(t *testing.T) {
 	if _, err := rt.meetingMetadata.saveRoomName(ctx, "one", &name, 1, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('A.opus',1,'CassiniRecordings/meetings/A.opus','retired','2026-10-21T00:00:00Z','test')`); err != nil {
+	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('A',1,'CassiniRecordings/meetings/A.opus','retired','2026-10-21T00:00:00Z','test')`); err != nil {
 		t.Fatal(err)
 	}
 	nc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

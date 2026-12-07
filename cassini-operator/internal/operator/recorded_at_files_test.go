@@ -309,10 +309,10 @@ func TestRecordedAtFileWorkerDefersToInFlightWrites(t *testing.T) {
 	})
 	t.Run("retention transition pending", func(t *testing.T) {
 		f := newFileWorkerFixture(t, 0)
-		if _, err := f.jobsDB.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('MEETING1.opus',42,?,'active','2026-11-09T11:31:00Z','createdAtUtc')`, annTestRecording); err != nil {
+		if _, err := f.jobsDB.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('MEETING1',42,?,'active','2026-11-09T11:31:00Z','createdAtUtc')`, annTestRecording); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.jobsDB.db.Exec(`INSERT INTO remote_retention_operation(name,operation_json,status,updated_at) VALUES('MEETING1.opus','{}','pending','now')`); err != nil {
+		if _, err := f.jobsDB.db.Exec(`INSERT INTO remote_retention_operation(name,operation_json,status,updated_at) VALUES('MEETING1','{}','pending','now')`); err != nil {
 			t.Fatal(err)
 		}
 		f.w.drain(context.Background())

@@ -29,7 +29,7 @@ var errMeetingDeleteBusy = errors.New("meeting is busy")
 // its reruns pointless.
 func (s *Store) meetingDeleted(ctx context.Context, jobID string) bool {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_lifecycle WHERE name IN (?,?) AND reason=? AND state IN ('retiring','retired')`, append(lifecycleKeyArgs(jobID), meetingRetireReasonDeleted)...).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_lifecycle WHERE name=? AND reason=? AND state IN ('retiring','retired')`, jobID, meetingRetireReasonDeleted).Scan(&n)
 	return err == nil && n > 0
 }
 
@@ -153,7 +153,7 @@ func (s *annotationService) prepareMeetingDeletion(ctx context.Context, name str
 		if !state.Exists {
 			return fmt.Errorf("managed file identity changed or is missing")
 		}
-		current = meetingLifecycle{Name: key, FileID: state.FileID, Path: leaf, State: "active", Anchor: nowUTCString(), AnchorSource: anchorSourceDeleteRequest}
+		current = meetingLifecycle{Name: key, Format: ref.Format, FileID: state.FileID, Path: leaf, State: "active", Anchor: nowUTCString(), AnchorSource: anchorSourceDeleteRequest}
 		if err := s.rt.store.adoptMeetingLifecycle(ctx, current); err != nil {
 			return err
 		}

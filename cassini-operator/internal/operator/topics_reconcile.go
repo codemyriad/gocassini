@@ -895,7 +895,7 @@ func meetingRecordedAt(ctx context.Context, jobs *Store, t searchBackfillTarget)
 	var created string
 	err := jobs.db.QueryRowContext(ctx, `SELECT created_at FROM jobs WHERE id=?`, t.JobID).Scan(&created)
 	if errors.Is(err, sql.ErrNoRows) || created == "" {
-		m, ok, err := jobs.meetingLifecycle(ctx, t.OpusName)
+		m, ok, err := jobs.meetingLifecycleByID(ctx, t.JobID)
 		if err != nil || !ok {
 			return time.Time{}, false
 		}

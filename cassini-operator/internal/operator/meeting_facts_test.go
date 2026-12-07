@@ -74,7 +74,7 @@ func TestMeetingFactsForManyMeetingsCostAFixedNumberOfQueries(t *testing.T) {
 			indexMeeting(t, rt, id+".opus", "Meeting "+id, 2520000)
 		case 1: // An import: no job, a lifecycle row.
 			if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
-VALUES(?,?,?,'active','2026-09-01T08:00:00Z','createdAtUtc','2026-09-01T08:00:00Z','','')`, id+".opus", testMeetingFileID(id+".opus"), "CassiniRecordings/meetings/"+id+".opus"); err != nil {
+VALUES(?,?,?,'active','2026-09-01T08:00:00Z','createdAtUtc','2026-09-01T08:00:00Z','','')`, id, testMeetingFileID(id+".opus"), "CassiniRecordings/meetings/"+id+".opus"); err != nil {
 				t.Fatal(err)
 			}
 			indexMeeting(t, rt, id+".opus", "Import "+id, 65*60*1000)

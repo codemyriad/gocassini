@@ -58,14 +58,14 @@ func TestRetentionInventoryAdoptsDoneImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(meetings) != 1 || meetings[0].Name != importName {
+	if len(meetings) != 1 || meetings[0].Name != meetingIDFromFileName(importName) || meetings[0].Format != meetingFormatOpus {
 		t.Fatalf("done import not adopted: %+v", meetings)
 	}
 	if meetings[0].Anchor != "2026-08-12T10:00:00Z" || meetings[0].AnchorSource != "createdAtUtc" {
 		t.Fatalf("import aged from the wrong anchor: %+v", meetings[0])
 	}
 	// The stray file with neither a job nor an import record stays unmanaged.
-	if len(skipped) != 1 || skipped[0].Name != "01UNMANAGEDSTRAYFILE000000.opus" {
+	if len(skipped) != 1 || skipped[0].Name != "01UNMANAGEDSTRAYFILE000000" {
 		t.Fatalf("stray adoption: %+v", skipped)
 	}
 }

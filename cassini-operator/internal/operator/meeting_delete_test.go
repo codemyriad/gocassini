@@ -113,7 +113,7 @@ func TestPrepareMeetingDeletion(t *testing.T) {
 			if *f.exists || *f.deletes != 1 {
 				t.Fatalf("exists=%v deletes=%d", *f.exists, *f.deletes)
 			}
-			got, ok, err := f.rt.store.meetingLifecycle(ctx, name)
+			got, ok, err := f.rt.store.meetingLifecycle(ctx, meetingIDFromFileName(name))
 			if err != nil || !ok || got.State != "retired" || got.Reason != meetingRetireReasonDeleted {
 				t.Fatalf("lifecycle %+v ok=%v err=%v", got, ok, err)
 			}
@@ -234,7 +234,7 @@ func TestPrepareMeetingDeletionRefusals(t *testing.T) {
 		f := newMeetingDeleteFixture(t, ".opus")
 		// An adopted lifecycle row pins file id 42; a later replacement under
 		// the same name must not be deleted.
-		m := meetingLifecycle{Name: "m.opus", FileID: 7, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
+		m := meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 7, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
 		if err := f.rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
 			t.Fatal(err)
 		}
@@ -256,15 +256,15 @@ func TestPrepareMeetingDeletionRefusals(t *testing.T) {
 	t.Run("resume-pending", func(t *testing.T) {
 		// A crash after journaling must finish on the next request.
 		f := newMeetingDeleteFixture(t, ".opus")
-		m := meetingLifecycle{Name: "m.opus", FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
+		m := meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
 		if err := f.rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
 			t.Fatal(err)
 		}
-		op := remoteRetentionOperation{Name: "m.opus", Action: remoteRetentionActionDelete, Source: m.Path, FileID: 42, InputETag: `"original"`}
+		op := remoteRetentionOperation{Name: "m", Action: remoteRetentionActionDelete, Source: m.Path, FileID: 42, InputETag: `"original"`}
 		if err := f.rt.store.saveRemoteOperation(ctx, op, "prepared"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.rt.store.db.Exec(`UPDATE meeting_lifecycle SET state='retiring',reason='deleted' WHERE name='m.opus'`); err != nil {
+		if _, err := f.rt.store.db.Exec(`UPDATE meeting_lifecycle SET state='retiring',reason='deleted' WHERE name='m'`); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.service.prepareMeetingDeletion(ctx, "m.opus"); err != nil {
@@ -274,7 +274,7 @@ func TestPrepareMeetingDeletionRefusals(t *testing.T) {
 			t.Fatalf("pending delete not finished: exists=%v deletes=%d", *f.exists, *f.deletes)
 		}
 		var status string
-		if err := f.rt.store.db.QueryRow(`SELECT status FROM remote_retention_operation WHERE name='m.opus'`).Scan(&status); err != nil || status != "completed" {
+		if err := f.rt.store.db.QueryRow(`SELECT status FROM remote_retention_operation WHERE name='m'`).Scan(&status); err != nil || status != "completed" {
 			t.Fatalf("status %q err=%v", status, err)
 		}
 	})

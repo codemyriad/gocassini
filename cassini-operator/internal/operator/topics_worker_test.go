@@ -817,7 +817,7 @@ func retireTopicTestMeeting(t *testing.T, s *topicsService, name string) {
 		t.Fatal(err)
 	}
 	if _, err := s.rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES(?,?,?,?,?,?)`,
-		name, 7+n, "/Cassini/meetings/"+name, "retired", time.Now().UTC().Format(time.RFC3339Nano), "test"); err != nil {
+		meetingIDFromFileName(name), 7+n, "/Cassini/meetings/"+name, "retired", time.Now().UTC().Format(time.RFC3339Nano), "test"); err != nil {
 		t.Fatal(err)
 	}
 }

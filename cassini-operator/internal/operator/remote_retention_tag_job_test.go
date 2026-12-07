@@ -192,8 +192,9 @@ func TestRetiredAmongReadsOnlyTheGivenMeetings(t *testing.T) {
 	}
 	defer jobs.Close()
 	for name, state := range map[string]string{"a.json": "retired", "b.opus": "retiring", "c.opus": "active", "z.opus": "retired"} {
-		if _, err := jobs.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
-VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','','')`, name, testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name, state); err != nil {
+		ref, _ := meetingRefFromFileName(name)
+		if _, err := jobs.db.Exec(`INSERT INTO meeting_lifecycle(name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
+VALUES(?,?,?,?,?,'2026-01-01T00:00:00Z','test','','','')`, ref.ID, ref.Format, testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name, state); err != nil {
 			t.Fatal(err)
 		}
 	}

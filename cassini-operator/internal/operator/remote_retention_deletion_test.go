@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -32,7 +33,7 @@ func testWholeMeetingDeletionIdentityAndRecovery(t *testing.T, ext string) {
 			if _, err := rt.store.db.Exec(`UPDATE jobs SET stage='done',state='succeeded' WHERE id='m'`); err != nil {
 				t.Fatal(err)
 			}
-			m := meetingLifecycle{Name: "m" + ext, FileID: 42, Path: ncRecordingsRoot + "/meetings/m" + ext, State: "active", Anchor: "2020-01-01T00:00:00Z", CreatedAtUTC: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
+			m := meetingLifecycle{Name: "m", Format: meetingFormat(strings.TrimPrefix(ext, ".")), FileID: 42, Path: ncRecordingsRoot + "/meetings/m" + ext, State: "active", Anchor: "2020-01-01T00:00:00Z", CreatedAtUTC: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
 			if err := rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
 				t.Fatal(err)
 			}
@@ -88,13 +89,13 @@ func testWholeMeetingDeletionIdentityAndRecovery(t *testing.T, ext string) {
 			}
 			defer search.Close()
 			rt.searchStore = search
-			if err := metadata.Put(ctx, m.FileID, m.Name, []byte(`{"id":"m","meetingPath":"meetings/m`+ext+`"}`)); err != nil {
+			if err := metadata.Put(ctx, m.FileID, meetingRef{ID: m.Name, Format: m.Format}.metadataKey(), []byte(`{"id":"m","meetingPath":"meetings/m`+ext+`"}`)); err != nil {
 				t.Fatal(err)
 			}
-			if err := search.ReplaceMeeting(ctx, m.Name, "digest", searchRowSourceWords, []searchRow{{Text: "secret words"}}); err != nil {
+			if err := search.ReplaceMeeting(ctx, meetingRef{ID: m.Name, Format: m.Format}.searchKey(), "digest", searchRowSourceWords, []searchRow{{Text: "secret words"}}); err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range []string{m.Name, "other.opus"} {
+			for _, name := range []string{meetingRef{ID: m.Name, Format: m.Format}.annotationsKey(), "other.opus"} {
 				if _, err := annotations.db.Exec(`INSERT INTO meeting_annotations(opus_name,state) VALUES(?,'ready')`, name); err != nil {
 					t.Fatal(err)
 				}

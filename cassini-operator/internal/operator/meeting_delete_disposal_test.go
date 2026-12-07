@@ -78,7 +78,7 @@ func TestMeetingDeletionDisposalHandoffRecovery(t *testing.T) {
 				}()
 				var remoteStatus, cleanupStatus string
 				var raw []byte
-				if err := f.rt.store.db.QueryRow(`SELECT status,operation_json FROM remote_retention_operation WHERE name='m.opus'`).Scan(&remoteStatus, &raw); err != nil {
+				if err := f.rt.store.db.QueryRow(`SELECT status,operation_json FROM remote_retention_operation WHERE name='m'`).Scan(&remoteStatus, &raw); err != nil {
 					t.Fatal(err)
 				}
 				var completed remoteRetentionOperation

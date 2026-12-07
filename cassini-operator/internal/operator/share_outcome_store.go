@@ -251,7 +251,7 @@ func (s *Store) retiredMeetingJobs(ctx context.Context) (map[string]bool, error)
 
 func (s *Store) meetingRetired(ctx context.Context, jobID string) bool {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_lifecycle WHERE name IN (?,?) AND state IN ('retiring','retired')`, lifecycleKeyArgs(jobID)...).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_lifecycle WHERE name=? AND state IN ('retiring','retired')`, jobID).Scan(&n)
 	return err == nil && n > 0
 }
 

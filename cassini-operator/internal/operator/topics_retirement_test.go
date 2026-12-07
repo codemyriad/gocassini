@@ -24,11 +24,11 @@ func TestTopicsRetirementRemovesTheMeetingFromBothTopicStores(t *testing.T) {
 			cfg := testExAppConfig(server.URL)
 			cfg.lifecycle = s.rt.store
 			rel := ncRecordingsRoot + "/meetings/" + gone
-			m := meetingLifecycle{Name: gone, FileID: 42, Path: rel, State: "active", Anchor: "2026-01-01T00:00:00Z", CreatedAtUTC: "2026-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
+			m := meetingLifecycle{Name: meetingIDFromFileName(gone), Format: meetingFormatOpus, FileID: 42, Path: rel, State: "active", Anchor: "2026-01-01T00:00:00Z", CreatedAtUTC: "2026-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
 			if err := s.rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
 				t.Fatal(err)
 			}
-			op := remoteRetentionOperation{Name: gone, Action: action, Source: rel, FileID: 42, InputETag: `"1"`}
+			op := remoteRetentionOperation{Name: m.Name, Action: action, Source: rel, FileID: 42, InputETag: `"1"`}
 			if err := s.rt.store.saveRemoteOperation(ctx, op, "deleted"); err != nil {
 				t.Fatal(err)
 			}

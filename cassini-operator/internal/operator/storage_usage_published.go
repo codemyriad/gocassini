@@ -152,7 +152,7 @@ func (rt *Runtime) orphanStorageDate(ctx context.Context, c ExAppConfig, entry d
 		if date := storageRawMetadataDate(raw); date != "" {
 			return date, nil
 		}
-		m, ok, err := rt.store.meetingLifecycle(ctx, path.Base(entry.relPath))
+		m, ok, err := rt.store.meetingLifecycleByID(ctx, meetingIDFromFileName(path.Base(entry.relPath)))
 		if err != nil {
 			return "", err
 		}
