@@ -1,6 +1,10 @@
 package operator
 
-import "context"
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
 
 // Topic suggestions ship as an unannounced preview (docs/topic-suggestions.md,
 // "Unannounced preview"): locked until someone with a shell in the container
@@ -13,14 +17,21 @@ import "context"
 // would write it back over the command's change.
 const topicMetaPreviewUnlocked = "preview_unlocked"
 
-// topicsPreviewUnlocked reads the flag; unset, or any failure, is locked.
-func (s *annotationStore) topicsPreviewUnlocked(ctx context.Context) bool {
+// topicsPreviewUnlocked reads the flag. Unset is locked, with no error; a
+// failed read is locked too, and the error says why, for the caller to log.
+func (s *annotationStore) topicsPreviewUnlocked(ctx context.Context) (bool, error) {
 	if s == nil {
-		return false
+		return false, nil
 	}
 	var value string
 	err := s.db.QueryRowContext(ctx, `SELECT value FROM topic_meta WHERE key=?`, topicMetaPreviewUnlocked).Scan(&value)
-	return err == nil && value == "1"
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return value == "1", nil
 }
 
 func (s *topicsStore) setTopicsPreviewUnlocked(ctx context.Context, unlocked bool) error {
@@ -32,9 +43,15 @@ func (s *topicsStore) setTopicsPreviewUnlocked(ctx context.Context, unlocked boo
 }
 
 // topicsUnlocked says whether the preview is unlocked here. It reads the
-// database on every call, so the command takes effect without a restart.
+// database on every call, so the command takes effect without a restart. A
+// failed read counts as locked, and is logged: an unlocked install would
+// otherwise pause its worker and hide its model with no word why.
 func (rt *Runtime) topicsUnlocked(ctx context.Context) bool {
-	return rt.annotationReads().topicsPreviewUnlocked(ctx)
+	unlocked, err := rt.annotationReads().topicsPreviewUnlocked(ctx)
+	if err != nil && ctx.Err() == nil && rt.logger != nil {
+		rt.logger.Printf("topics: read preview lock (treated as locked): %v", err)
+	}
+	return unlocked
 }
 
 // topicSuggestionsOn is the one gate for topic suggestions: unlocked here and

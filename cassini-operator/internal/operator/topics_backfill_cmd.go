@@ -80,7 +80,10 @@ Flags:
 		return 3
 	}
 	defer annotations.Close()
-	if !annotations.topicsPreviewUnlocked(ctx) {
+	if unlocked, err := annotations.topicsPreviewUnlocked(ctx); err != nil {
+		fmt.Fprintf(stderr, "read the topic suggestions lock: %v\nnothing was queued\n", err)
+		return 3
+	} else if !unlocked {
 		fmt.Fprintf(stderr, "topic suggestions are locked on this server; run cassini-operator %s on first\nnothing was queued\n", topicsPreviewCommand)
 		return 3
 	}

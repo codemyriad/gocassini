@@ -95,7 +95,10 @@ func TestTopicsPreviewCommandWithUnreadableSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unlocked := annotations.topicsPreviewUnlocked(context.Background())
+	unlocked, err := annotations.topicsPreviewUnlocked(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	annotations.Close()
 	if !unlocked {
 		t.Fatal("not unlocked")

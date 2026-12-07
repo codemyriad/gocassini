@@ -1464,6 +1464,9 @@
   // or editing the box stays the reader's own — a plain `$:` assignment here
   // would fight every keystroke by resetting to the incoming prop.
   export let initialQuery = "";
+  // The operator said topic suggestions are off (or locked): the suggested
+  // topics are not asked for. Not knowing yet is not off.
+  export let topicsOff = false;
   let seededQueryFor = "";
   $: if (meeting && seededQueryFor !== meeting.id) {
     seededQueryFor = meeting.id;
@@ -1510,6 +1513,9 @@
   $: timedWords = wordsByTime(transcriptWordPartsFlat);
   // The evidence of the topic suggestion opened last, drawn in the transcript.
   let topicEvidence: { startMs: number; endMs: number }[] = [];
+  // Suggested topics clear their own passages, but not once they are gone:
+  // turned off while one is drawn, its passages must not stay marked here.
+  $: if (topicsOff && topicEvidence.length) topicEvidence = [];
   // The tags with a mark on this meeting, once its marks are read: a confirmed
   // topic can be reopened only when its tag is no longer among them.
   $: carriedTags = $marks.status === "ready" ? groupByTag($marks.annotations?.annotations ?? null).map((marked) => marked.tag) : null;
@@ -1778,7 +1784,7 @@
         </span>
         <SummarySentChip sentTo={meeting.summarySentTo} />
         <MeetingTags session={marks} vocabulary={tagVocabulary} preview={previewTags} />
-        {#if !bundled && dataProvider.loadMeetingSuggestions && dataProvider.decideSuggestion}
+        {#if !bundled && !topicsOff && dataProvider.loadMeetingSuggestions && dataProvider.decideSuggestion}
           <SuggestedTopics entry={meeting} provider={dataProvider} quote={quoteRange} seek={showTranscriptAt} marksRevision={$marks.annotations?.revision ?? null}
             carried={carriedTags}
             on:evidence={(event) => (topicEvidence = event.detail)} on:annotations={(event) => marks.accept(event.detail)} />

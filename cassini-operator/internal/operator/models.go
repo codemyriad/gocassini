@@ -153,20 +153,27 @@ func (rt *Runtime) modelInventory(ctx context.Context, device string) ([]modelIn
 func (rt *Runtime) recheckEmbeddingModel() {
 	models, err := rt.modelInventory(rt.ctx, deviceCPU)
 	if err != nil {
+		rt.logger.Printf("topics model recheck: list models: %v", err)
 		return
 	}
 	for _, m := range models {
 		if m.Kind == modelKindEmbedding && m.Installed {
 			j, e := rt.enqueueModel(rt.ctx, m, deviceCPU)
-			if e != nil || j.State != "ready" {
+			if e != nil {
+				rt.logger.Printf("topics model recheck: queue %s: %v", m.ID, e)
+				continue
+			}
+			if j.State != "ready" {
 				continue
 			}
 			rt.modelMu.Lock()
 			res, e := rt.store.db.ExecContext(rt.ctx, `UPDATE model_install_jobs SET state='queued' WHERE id=? AND state='ready'`, j.ID)
-			if e == nil {
-				if n, _ := res.RowsAffected(); n == 1 {
-					rt.recheckJobID = j.ID
-				}
+			if e != nil {
+				rt.logger.Printf("topics model recheck: requeue job %s: %v", j.ID, e)
+			} else if n, e := res.RowsAffected(); e != nil {
+				rt.logger.Printf("topics model recheck: requeue job %s: %v", j.ID, e)
+			} else if n == 1 {
+				rt.recheckJobID = j.ID
 			}
 			rt.modelMu.Unlock()
 		}
