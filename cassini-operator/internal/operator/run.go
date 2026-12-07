@@ -228,6 +228,9 @@ type Runtime struct {
 	// speechModelCheckFailed, when set (tests only), is called with each failed
 	// startup speech model check of the model worker, before it retries.
 	speechModelCheckFailed func(error)
+	// retiredPrunePending asks the model worker to prune retired speech models
+	// (requestRetiredPrune).
+	retiredPrunePending atomic.Bool
 	// recordingBuildsWaiting counts recording builds blocked on
 	// buildExecutionMu; an upload's build waits while any are (#505).
 	recordingBuildsWaiting atomic.Int32

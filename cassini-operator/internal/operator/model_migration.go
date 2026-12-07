@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"slices"
 	"strings"
 	"time"
@@ -98,7 +99,9 @@ func (rt *Runtime) ensureModelInstall(ctx context.Context, m modelInfo, device s
 // transcribe with the replaced model's files while they are still installed,
 // and otherwise wait for the new model rather than publish without a
 // transcript (see admitTranscription). Those files are removed by `cassini
-// models probe` once the new model has passed its runtime check.
+// models probe` once the new model has passed its runtime check, or, when the
+// new model is not the retired one's replacement (another tier, or CUDA), by
+// pruneRetiredSpeechModels once it is ready.
 //
 // The install is queued before the new pin is saved. A crash or a failed
 // enqueue in between leaves the old pin, so the next attempt migrates again
@@ -204,6 +207,85 @@ func (rt *Runtime) recoverActiveSpeechModel(ctx context.Context) error {
 	}
 	rt.logger.Printf("stt_settings: active speech model %s (%s) on %s queued for %s (job %s)", m.ID, m.Revision, device, step, job.ID)
 	return nil
+}
+
+// requestRetiredPrune asks the model worker to prune the retired speech
+// models the active model cannot use (pruneRetiredSpeechModels). The worker
+// asks once its startup check has passed; a settings change and a passed
+// install check ask too, since either can make the active model ready on
+// another tier or device than a retired model's replacement.
+func (rt *Runtime) requestRetiredPrune() {
+	rt.retiredPrunePending.Store(true)
+}
+
+// pruneRetiredSpeechModels removes the files of the retired speech models that
+// can never stand in for the active model (`cassini models prune-retired`),
+// when a prune has been requested. Only a retired model's own replacement
+// removes it when that one passes its runtime check, so an install whose
+// settings moved to another tier or to CUDA would otherwise keep a retired
+// model's ~640 MiB forever.
+//
+// The trade-off: once pruned, such a model can no longer stand in if the
+// settings later move back to its replacement's tier, so builds there wait for
+// that replacement's download instead of transcribing with the old model.
+//
+// The recorder refuses unless the model has passed its runtime check, and
+// removes the files under the inference lock. A build admitted to stand in
+// with a retired model starts before it takes that lock, so this also runs
+// only while no build holds the admission gate. A busy gate keeps the request
+// for the worker's next tick; a failed prune only leaves the files and is
+// logged.
+func (rt *Runtime) pruneRetiredSpeechModels(ctx context.Context) {
+	// Take the request first: a settings change while this runs adds a new one.
+	if !rt.retiredPrunePending.Swap(false) {
+		return
+	}
+	s := rt.currentSettings()
+	if !s.TranscriptionEnabled || strings.TrimSpace(s.ActiveModel) == "" || strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+		return
+	}
+	device := settingsDevice(s)
+	models, err := rt.cachedModelInventory(ctx, device)
+	if err != nil {
+		// Dropped: the next settings change, passed install check or start
+		// asks again (a failed startup check asks once it passes).
+		return
+	}
+	m, err := findModel(models, s.ActiveModel, s.ActiveRevision)
+	if err != nil || !m.Installed || !m.Ready {
+		// Its install check requests a prune again once it passes.
+		return
+	}
+	if !hasStaleRetired(models, m) {
+		return
+	}
+	if !rt.buildExecutionMu.TryLock() {
+		rt.requestRetiredPrune()
+		return
+	}
+	defer rt.buildExecutionMu.Unlock()
+	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, "models", "prune-retired", m.ID, "--revision", m.Revision, "--cache-root", rt.cfg.ModelCacheRoot, "--device", device)
+	cmd.Env = rt.modelEnv()
+	out, err := cmd.CombinedOutput()
+	if msg := strings.TrimSpace(string(out)); msg != "" {
+		rt.logger.Printf("stt_settings: prune retired speech models for %s: %s", m.ID, msg)
+	}
+	if err != nil {
+		rt.logger.Printf("stt_settings: prune retired speech models for %s: %v", m.ID, err)
+		return
+	}
+	rt.invalidateModelInventory()
+}
+
+// hasStaleRetired reports whether the inventory lists installed files of a
+// retired model that active does not replace, so it can never stand in for it.
+func hasStaleRetired(models []modelInfo, active modelInfo) bool {
+	for _, r := range models {
+		if r.ReplacedBy != "" && r.Installed && !slices.Contains(active.Replaces, r.ID) {
+			return true
+		}
+	}
+	return false
 }
 
 // modelJobRunning reports whether an install job is still queued or working.

@@ -80,7 +80,7 @@ var (
 
 func runModels(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "Usage: cassini models list|install|probe|pack|import [model] [options]")
+		fmt.Fprintln(stderr, "Usage: cassini models list|install|probe|pack|import|prune-retired [model] [options]")
 		// Topic suggestions are an unannounced preview: their model is not
 		// named here (docs/proposals/automatic-tagging/release-notes-draft.md).
 		fmt.Fprintln(stderr, "Models are speech models (installed with their VAD) and the speaker separation model "+transcribe.DefaultDiarizationModelID+".")
@@ -212,6 +212,26 @@ func runModels(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	}
 	diarizer := m.Kind == modelstore.KindDiarization
 	embedder := m.Kind == modelstore.KindEmbedding
+	if command == "prune-retired" {
+		// Retired models are removed by their replacement's runtime check. An
+		// install whose settings moved to another tier or device never runs
+		// that check, so the model it uses now reclaims them once it is ready:
+		// none of them can stand in for it.
+		if m.Kind != modelstore.KindSpeech {
+			return fail(fmt.Errorf("%s is not a speech model", m.ID))
+		}
+		if !listModelView(s, m, *device).Ready {
+			return fail(fmt.Errorf("%s has not passed its runtime check on %s; retired models are kept until it has", m.ID, *device))
+		}
+		removed, err := transcribe.RemoveStaleRetiredModels(ctx, s, m)
+		for _, id := range removed {
+			fmt.Fprintf(stderr, "models: removed retired %s, which cannot stand in for %s\n", id, m.ID)
+		}
+		if err != nil {
+			return fail(err)
+		}
+		return 0
+	}
 	if (diarizer || embedder) && *device != "cpu" && command != "pack" {
 		return fail(fmt.Errorf("%s runs on the CPU only; omit --device", m.ID))
 	}
