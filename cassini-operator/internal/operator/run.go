@@ -225,6 +225,9 @@ type Runtime struct {
 	// modelGateBusy, when set (tests only), is called each time a model job's
 	// probe finds buildExecutionMu held and has to wait for it.
 	modelGateBusy func()
+	// speechModelCheckFailed, when set (tests only), is called with each failed
+	// startup speech model check of the model worker, before it retries.
+	speechModelCheckFailed func(error)
 	// recordingBuildsWaiting counts recording builds blocked on
 	// buildExecutionMu; an upload's build waits while any are (#505).
 	recordingBuildsWaiting atomic.Int32
