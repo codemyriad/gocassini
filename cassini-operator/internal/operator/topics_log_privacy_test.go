@@ -44,7 +44,7 @@ func TestTopicsLogHoldsNoSuggestionCountPerMeeting(t *testing.T) {
 		t.Fatal("nothing ran")
 	}
 	logged := out.String()
-	if !strings.Contains(logged, "job-a.opus done") {
+	if !strings.Contains(logged, "job-a done") {
 		t.Fatalf("the log does not say the meeting was read:\n%s", logged)
 	}
 	for _, word := range []string{"qualifying", "topics=", "suggest"} {
@@ -60,10 +60,10 @@ func TestTopicsGateLogHoldsNoVerdictCounts(t *testing.T) {
 	f := newGateFixture(t)
 	out := captureTopicsLog(f.s)
 	for i := range 22 {
-		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.75, "confirmed", "review", true)
+		f.seed(t, fmt.Sprintf("p%d", i), 0.75, "confirmed", "review", true)
 	}
 	for i := range 8 {
-		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.705, "rejected", "review", true)
+		f.seed(t, fmt.Sprintf("n%d", i), 0.705, "rejected", "review", true)
 	}
 	if err := f.s.fitGates(context.Background(), f.v); err != nil {
 		t.Fatal(err)

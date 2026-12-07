@@ -744,7 +744,7 @@ func TestSpeakerEditPublishFailsInsteadOfDiscardingMarks(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	item := upload{local: local, remote: annTestRecording, size: 11, keepMarks: true}
+	item := upload{meetingID: "MEETING1", local: local, remote: annTestRecording, size: 11, keepMarks: true}
 	if _, _, err := sink.stageDeliveredMarks(ctx, item, t.TempDir()); err == nil || !strings.Contains(err.Error(), "discard 2 mark(s)") {
 		t.Fatalf("speaker-edit carry error = %v, want the publish refused", err)
 	}

@@ -128,7 +128,7 @@ Flags:
 	if *dryRun {
 		fmt.Fprintf(stdout, "would consider %d meeting(s):\n", len(targets))
 		for _, target := range targets {
-			fmt.Fprintf(stdout, "  %s  (job %s)\n", target.OpusName, target.JobID)
+			fmt.Fprintf(stdout, "  %s  (%s)\n", target.JobID, target.Format)
 		}
 		return backfillSearchExitOK
 	}
@@ -194,12 +194,12 @@ func (c ExAppConfig) archiveBackfillTargets(ctx context.Context) ([]searchBackfi
 func backfillTargetsFromNames(names map[int64]string) []searchBackfillTarget {
 	targets := make([]searchBackfillTarget, 0, len(names))
 	for _, name := range names {
-		jobID := meetingIDFromFileName(name)
-		if jobID == "" || strings.ContainsAny(jobID, "/\\\x00\r\n") {
+		ref, ok := meetingRefFromFileName(name)
+		if !ok || !validMeetingID(ref.ID) || strings.ContainsAny(ref.ID, "\r\n") {
 			continue
 		}
-		targets = append(targets, searchBackfillTarget{JobID: jobID, OpusName: name})
+		targets = append(targets, searchBackfillTarget{JobID: ref.ID, Format: ref.Format})
 	}
-	sort.Slice(targets, func(i, j int) bool { return targets[i].OpusName < targets[j].OpusName })
+	sort.Slice(targets, func(i, j int) bool { return targets[i].JobID < targets[j].JobID })
 	return targets
 }

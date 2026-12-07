@@ -38,7 +38,7 @@ func rowSourceAndDigest(t *testing.T, f *backfillFixture, opusName string) (stri
 	t.Helper()
 	var source, digest string
 	if err := f.rt.searchStore.db.QueryRow(
-		`SELECT row_source, opus_sha256 FROM meeting_index WHERE opus_name = ?`, opusName).Scan(&source, &digest); err != nil {
+		`SELECT row_source, opus_sha256 FROM meeting_index WHERE meeting_id = ?`, opusName).Scan(&source, &digest); err != nil {
 		t.Fatalf("read meeting_index: %v", err)
 	}
 	return source, digest
@@ -52,7 +52,7 @@ func TestBackfillAcceptsAMarkedArchiveCopyOfTheSameAudio(t *testing.T) {
 	// no longer the sealed file's. The audio is.
 	const marked = "sealed-audio-bytes +marks"
 	archive, calls := stubArchiveCopy(t, marked)
-	targets := []searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}}
+	targets := []searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}}
 
 	report, err := f.rt.backfillSearchIndex(context.Background(), targets, deliveredState(marked), archive)
 	if err != nil {
@@ -68,7 +68,7 @@ func TestBackfillAcceptsAMarkedArchiveCopyOfTheSameAudio(t *testing.T) {
 	}
 	// Recorded against the delivered container, so the next run's one PROPFIND
 	// can say "unchanged".
-	if source, digest := rowSourceAndDigest(t, f, "JOB1.opus"); source != searchRowSourceSegments || digest != digestOf(marked) {
+	if source, digest := rowSourceAndDigest(t, f, "JOB1"); source != searchRowSourceSegments || digest != digestOf(marked) {
 		t.Fatalf("row_source=%q digest=%q, want segments at the delivered container's digest", source, digest)
 	}
 
@@ -90,7 +90,7 @@ func TestBackfillStillRefusesABundleWhoseAudioDiffers(t *testing.T) {
 	archive, _ := stubArchiveCopy(t, "delivered +marks")
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}}, deliveredState("delivered +marks"), archive)
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}}, deliveredState("delivered +marks"), archive)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestBackfillStillRefusesABundleWhoseAudioDiffers(t *testing.T) {
 	if got := matches(t, f.rt.searchStore, "undelivered"); len(got) != 0 {
 		t.Errorf("indexed a transcript of audio that was never delivered: %+v", got)
 	}
-	if source, _ := rowSourceAndDigest(t, f, "JOB1.opus"); source != searchRowSourceWords {
+	if source, _ := rowSourceAndDigest(t, f, "JOB1"); source != searchRowSourceWords {
 		t.Errorf("row_source = %q, want the archive's words", source)
 	}
 }
@@ -119,10 +119,10 @@ func TestBackfillDoesNotTrustAnAudioDigestItCannotRead(t *testing.T) {
 	archive, _ := stubArchiveCopy(t, marked)
 
 	if _, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}}, deliveredState(marked), archive); err != nil {
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}}, deliveredState(marked), archive); err != nil {
 		t.Fatalf("backfill: %v", err)
 	}
-	if source, _ := rowSourceAndDigest(t, f, "JOB1.opus"); source != searchRowSourceWords {
+	if source, _ := rowSourceAndDigest(t, f, "JOB1"); source != searchRowSourceWords {
 		t.Errorf("row_source = %q, want words: an unreadable audio digest verifies nothing", source)
 	}
 }

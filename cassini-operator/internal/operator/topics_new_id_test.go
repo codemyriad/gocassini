@@ -13,12 +13,12 @@ import (
 // A create and an edit answer the topic with the use the library shows for
 // it, not with empty counts.
 func TestALibraryWriteAnswersTheTopicsUsage(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Hiring", "Recruiting new people.")))
 	if hiring.TagID != "tag_hiring" || hiring.Usage.Meetings != 1 {
 		t.Fatalf("create of a tag on one visible meeting: %+v", hiring)
 	}
-	seedSuggestion(t, topics, "tag_hiring", "Hiring", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_hiring", "Hiring", "MEETING1")
 	edited := decodeTopic(t, topicCall(h, http.MethodPost, "/library/tag_hiring", "alice", `{"requestId":"r2","expectRevision":1,"definition":"Recruiting and onboarding."}`))
 	if edited.Usage != (topicUsage{Meetings: 1, Pending: 1}) {
 		t.Fatalf("edit: %+v", edited.Usage)
@@ -39,11 +39,11 @@ func TestALibraryWriteAnswersTheTopicsUsage(t *testing.T) {
 // topic's id is adopted too: the write refuses it inside its transaction,
 // after the replay check (refuseTopicID).
 func TestANewTopicAdoptsAVisibleTagUnlessKeptApartFromARetiredTopic(t *testing.T) {
-	_, _, topics := topicLibraryService(t, "MEETING1.opus")
+	_, _, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	db := topics.store.db
-	seedSuggestion(t, topics, "tag_active", "Active", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_retired", "Retired", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_active", "Active", "MEETING1")
+	seedSuggestion(t, topics, "tag_retired", "Retired", "MEETING1")
 	mustExec(t, db, `UPDATE topic_library SET status='retired' WHERE tag_id='tag_retired'`)
 	for _, c := range []struct {
 		name      string
@@ -72,11 +72,11 @@ func TestANewTopicAdoptsAVisibleTagUnlessKeptApartFromARetiredTopic(t *testing.T
 
 // A new topic under an id that is a topic already is refused, naming it.
 func TestRefuseTopicIDNamesTheTopic(t *testing.T) {
-	_, _, topics := topicLibraryService(t, "MEETING1.opus")
+	_, _, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	db := topics.store.db
-	seedSuggestion(t, topics, "tag_active", "Active", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_retired", "Retired", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_active", "Active", "MEETING1")
+	seedSuggestion(t, topics, "tag_retired", "Retired", "MEETING1")
 	mustExec(t, db, `UPDATE topic_library SET status='retired' WHERE tag_id='tag_retired'`)
 	for id, want := range map[string]string{"tag_active": "label-taken", "tag_retired": "topic-retired", "tag_hiring": ""} {
 		err := refuseTopicID(ctx, db, id)
@@ -96,7 +96,7 @@ func TestRefuseTopicIDNamesTheTopic(t *testing.T) {
 // visible tag, is answered as a replay once the first try has made the
 // topic: that the adopted tag is a topic now is no reason to refuse it.
 func TestARetriedCreateThatAdoptsATagReplaysTheFirstTry(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	body := createTopicBody("r1", "Hiring", "Recruiting new people.")
 	var first *httptest.ResponseRecorder
 	topics.libraryBeforeResolve = func() {

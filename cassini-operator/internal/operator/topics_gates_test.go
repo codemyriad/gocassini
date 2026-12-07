@@ -240,9 +240,9 @@ func TestAGateFitStopsWhenItsWorkIsCancelled(t *testing.T) {
 		t.Fatalf("a cancelled fit: %v", err)
 	}
 	f := newGateFixture(t)
-	f.seed(t, "m.opus", 0.75, "confirmed", "review", true)
+	f.seed(t, "m", 0.75, "confirmed", "review", true)
 	inputs, _, _ := f.s.store.scoringInputs(context.Background(), f.v)
-	if _, err := f.s.gateSamples(ctx, inputs.Topics[0], inputs.Controls, []topicGateVerdict{{Meeting: "m.opus", Positive: true}}, f.v); err != context.Canceled {
+	if _, err := f.s.gateSamples(ctx, inputs.Topics[0], inputs.Controls, []topicGateVerdict{{Meeting: "m", Positive: true}}, f.v); err != context.Canceled {
 		t.Fatalf("reading samples after a cancel: %v", err)
 	}
 }
@@ -291,15 +291,15 @@ func newGateFixture(t *testing.T) gateFixture {
 func (f gateFixture) seed(t *testing.T, name string, c float64, verdict, source string, withVectors bool) {
 	t.Helper()
 	ctx := context.Background()
-	if _, err := f.s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,embed_key,model_revision,recipe_version,chunker_version,queued_at) VALUES(?,?,'done',0,?,?,?,?,1)`,
-		name, meetingIDFromFileName(name), "k"+name, f.v.ModelRevision, f.v.RecipeVersion, f.v.ChunkerVersion); err != nil {
+	if _, err := f.s.store.db.Exec(`INSERT INTO topic_meeting(meeting_id,job_id,state,priority,embed_key,model_revision,recipe_version,chunker_version,queued_at) VALUES(?,?,'done',0,?,?,?,?,1)`,
+		name, fixtureKey(name), "k"+name, f.v.ModelRevision, f.v.RecipeVersion, f.v.ChunkerVersion); err != nil {
 		t.Fatal(err)
 	}
 	if withVectors {
 		f.addVectors(t, name, c)
 	}
 	if verdict != "" {
-		if _, err := f.s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES(?,'tag_x',?,?,1,?,?)`, name, verdict, source, f.sha, topicsScorerKey()); err != nil {
+		if _, err := f.s.store.db.Exec(`INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES(?,'tag_x',?,?,1,?,?)`, name, verdict, source, f.sha, topicsScorerKey()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -341,20 +341,20 @@ func TestFittedGatesRescoreTheirTopicAndLapseWithTheDefinition(t *testing.T) {
 	s, v, ctx := f.s, f.v, context.Background()
 	seed := func(name string, c float64, verdict string) { f.seed(t, name, c, verdict, "review", true) }
 	for i := range 22 {
-		seed(fmt.Sprintf("p%d.opus", i), 0.75, "confirmed")
+		seed(fmt.Sprintf("p%d", i), 0.75, "confirmed")
 	}
 	for i := range 8 {
-		seed(fmt.Sprintf("n%d.opus", i), 0.705, "rejected")
+		seed(fmt.Sprintf("n%d", i), 0.705, "rejected")
 	}
 	// A meeting no one has looked at, just above the global gate.
-	seed("open.opus", 0.705, "")
+	seed("open", 0.705, "")
 	s.queueRescore(ctx, "tag_x")
 	if err := s.rescorePending(ctx, v); err != nil {
 		t.Fatal(err)
 	}
 	suggestion := func() (string, string) {
 		var state, key string
-		if err := s.store.db.QueryRow(`SELECT state,scorer_key FROM topic_suggestion WHERE opus_name='open.opus' AND tag_id='tag_x'`).Scan(&state, &key); err != nil {
+		if err := s.store.db.QueryRow(`SELECT state,scorer_key FROM topic_suggestion WHERE meeting_id='open' AND tag_id='tag_x'`).Scan(&state, &key); err != nil {
 			t.Fatal(err)
 		}
 		return state, key
@@ -410,15 +410,15 @@ func TestTheExportHasScoresNoTextAndNothingFromRetiredMeetings(t *testing.T) {
 	if _, err := s.store.db.Exec(`INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES('tag_x','Secret label','secret label','A private definition.','dsha','active','manual',1,'a',1,'a',1)`); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"kept.opus", "gone.opus"} {
-		if _, err := s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,language,language_confidence,detector_version,queued_at) VALUES(?,?,'done',0,'it',0.9,'d1',1)`, name, meetingIDFromFileName(name)); err != nil {
+	for _, name := range []string{"kept", "gone"} {
+		if _, err := s.store.db.Exec(`INSERT INTO topic_meeting(meeting_id,job_id,state,priority,language,language_confidence,detector_version,queued_at) VALUES(?,?,'done',0,'it',0.9,'d1',1)`, name, fixtureKey(name)); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,definition_sha,scorer_key,rule,support_words,peak,min_margin) VALUES(?,'tag_x','rejected','review','alice',5,'dsha','skey','short-strong',44,0.9,0.07)`, name); err != nil {
+		if _, err := s.store.db.Exec(`INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at,definition_sha,scorer_key,rule,support_words,peak,min_margin) VALUES(?,'tag_x','rejected','review','alice',5,'dsha','skey','short-strong',44,0.9,0.07)`, name); err != nil {
 			t.Fatal(err)
 		}
 	}
-	retireTopicTestMeeting(t, s, "gone.opus")
+	retireTopicTestMeeting(t, s, "gone")
 	var out strings.Builder
 	n, err := exportTopicVerdicts(ctx, s.store, &out)
 	if err != nil || n != 1 {
@@ -438,7 +438,7 @@ func TestTheExportHasScoresNoTextAndNothingFromRetiredMeetings(t *testing.T) {
 	if header.Format != topicsExportFormat || header.Rows != 1 || len(lines) != 2 {
 		t.Fatalf("header %+v, %d lines", header, len(lines))
 	}
-	if row.Meeting != "kept.opus" || row.Verdict != "rejected" || *row.SupportWords != 44 || *row.Peak != 0.9 || row.Language != "it" || row.Rule != "short-strong" {
+	if row.Meeting != "kept" || row.Verdict != "rejected" || *row.SupportWords != 44 || *row.Peak != 0.9 || row.Language != "it" || row.Rule != "short-strong" {
 		t.Fatalf("row %+v", row)
 	}
 }
@@ -450,13 +450,13 @@ func TestDirectConfirmsNeverLoosenAGate(t *testing.T) {
 	// below the gate: only rejections above the gate exist, so the tagged
 	// ones would make any looser gate look better.
 	for i := range 15 {
-		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.74, "confirmed", "review", true)
+		f.seed(t, fmt.Sprintf("p%d", i), 0.74, "confirmed", "review", true)
 	}
 	for i := range 5 {
-		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.74, "rejected", "review", true)
+		f.seed(t, fmt.Sprintf("n%d", i), 0.74, "rejected", "review", true)
 	}
 	for i := range 6 {
-		f.seed(t, fmt.Sprintf("d%d.opus", i), 0.65, "confirmed", "direct", true)
+		f.seed(t, fmt.Sprintf("d%d", i), 0.65, "confirmed", "direct", true)
 	}
 	if err := f.s.fitGates(ctx, f.v); err != nil {
 		t.Fatal(err)
@@ -471,10 +471,10 @@ func TestAGateWaitsForEnoughScorableVerdictsAndRefitsWhenTheyArrive(t *testing.T
 	ctx := context.Background()
 	// After a model change: 30 verdicts, none with vectors in the new space.
 	for i := range 22 {
-		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.75, "confirmed", "review", false)
+		f.seed(t, fmt.Sprintf("p%d", i), 0.75, "confirmed", "review", false)
 	}
 	for i := range 8 {
-		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.705, "rejected", "review", false)
+		f.seed(t, fmt.Sprintf("n%d", i), 0.705, "rejected", "review", false)
 	}
 	if err := f.s.fitGates(ctx, f.v); err != nil {
 		t.Fatal(err)
@@ -485,7 +485,7 @@ func TestAGateWaitsForEnoughScorableVerdictsAndRefitsWhenTheyArrive(t *testing.T
 	}
 	// A few arrive: still under the minimums, still no fit.
 	for i := range 3 {
-		f.addVectors(t, fmt.Sprintf("p%d.opus", i), 0.75)
+		f.addVectors(t, fmt.Sprintf("p%d", i), 0.75)
 	}
 	f.expire(t)
 	f.s.fitGates(ctx, f.v)
@@ -494,10 +494,10 @@ func TestAGateWaitsForEnoughScorableVerdictsAndRefitsWhenTheyArrive(t *testing.T
 	}
 	// All of them: the fit happens, though no verdict changed.
 	for i := range 22 {
-		f.addVectors(t, fmt.Sprintf("p%d.opus", i), 0.75)
+		f.addVectors(t, fmt.Sprintf("p%d", i), 0.75)
 	}
 	for i := range 8 {
-		f.addVectors(t, fmt.Sprintf("n%d.opus", i), 0.705)
+		f.addVectors(t, fmt.Sprintf("n%d", i), 0.705)
 	}
 	f.expire(t)
 	f.s.fitGates(ctx, f.v)
@@ -510,18 +510,18 @@ func TestSwappingAVerdictRefitsAndAScorerChangeVoidsTheGate(t *testing.T) {
 	f := newGateFixture(t)
 	ctx := context.Background()
 	for i := range 22 {
-		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.75, "confirmed", "review", true)
+		f.seed(t, fmt.Sprintf("p%d", i), 0.75, "confirmed", "review", true)
 	}
 	for i := range 8 {
-		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.705, "rejected", "review", true)
+		f.seed(t, fmt.Sprintf("n%d", i), 0.705, "rejected", "review", true)
 	}
 	f.s.fitGates(ctx, f.v)
 	first, _ := f.gate(t)
 	// One rejection moves to another meeting: the counts stay the same.
-	if _, err := f.s.store.db.Exec(`DELETE FROM topic_verdict WHERE opus_name='n0.opus'`); err != nil {
+	if _, err := f.s.store.db.Exec(`DELETE FROM topic_verdict WHERE meeting_id='n0'`); err != nil {
 		t.Fatal(err)
 	}
-	f.seed(t, "n9.opus", 0.725, "rejected", "review", true)
+	f.seed(t, "n9", 0.725, "rejected", "review", true)
 	f.expire(t)
 	f.s.fitGates(ctx, f.v)
 	second, _ := f.gate(t)
@@ -533,7 +533,7 @@ func TestSwappingAVerdictRefitsAndAScorerChangeVoidsTheGate(t *testing.T) {
 		t.Fatalf("the accepted gate moved for one verdict: %+v", second)
 	}
 	for i := 10; i < 13; i++ {
-		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.725, "rejected", "review", true)
+		f.seed(t, fmt.Sprintf("n%d", i), 0.725, "rejected", "review", true)
 	}
 	f.expire(t)
 	f.s.fitGates(ctx, f.v)
@@ -558,10 +558,10 @@ func TestAGateFittedUnderAnEarlierRuleIsFittedAgainAsAFirstFit(t *testing.T) {
 	f := newGateFixture(t)
 	ctx := context.Background()
 	for i := range 22 {
-		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.75, "confirmed", "review", true)
+		f.seed(t, fmt.Sprintf("p%d", i), 0.75, "confirmed", "review", true)
 	}
 	for i := range 8 {
-		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.705, "rejected", "review", true)
+		f.seed(t, fmt.Sprintf("n%d", i), 0.705, "rejected", "review", true)
 	}
 	if err := f.s.fitGates(ctx, f.v); err != nil {
 		t.Fatal(err)
@@ -604,16 +604,16 @@ func TestAMeetingWithoutVectorsDoesNotKeepItsTopicRefitting(t *testing.T) {
 	f := newGateFixture(t)
 	ctx := context.Background()
 	for i := range 22 {
-		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.75, "confirmed", "review", true)
+		f.seed(t, fmt.Sprintf("p%d", i), 0.75, "confirmed", "review", true)
 	}
 	for i := range 8 {
-		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.705, "rejected", "review", true)
+		f.seed(t, fmt.Sprintf("n%d", i), 0.705, "rejected", "review", true)
 	}
 	// Blocked since a model change: its row and vectors are of another model.
-	if _, err := f.s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,model_revision,recipe_version,chunker_version,queued_at) VALUES('old.opus','old','blocked',0,'another-model',?,?,1)`, f.v.RecipeVersion, f.v.ChunkerVersion); err != nil {
+	if _, err := f.s.store.db.Exec(`INSERT INTO topic_meeting(meeting_id,job_id,state,priority,model_revision,recipe_version,chunker_version,queued_at) VALUES('old','old','blocked',0,'another-model',?,?,1)`, f.v.RecipeVersion, f.v.ChunkerVersion); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.s.store.db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES('old.opus','tag_x','rejected','review',1,?,?)`, f.sha, topicsScorerKey()); err != nil {
+	if _, err := f.s.store.db.Exec(`INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES('old','tag_x','rejected','review',1,?,?)`, f.sha, topicsScorerKey()); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.s.fitGates(ctx, f.v); err != nil {
@@ -630,10 +630,10 @@ func TestAMeetingWithoutVectorsDoesNotKeepItsTopicRefitting(t *testing.T) {
 		t.Fatalf("nothing changed, and the topic was fitted again: %+v", g)
 	}
 	// The meeting is embedded at last: that is a change.
-	if _, err := f.s.store.db.Exec(`UPDATE topic_meeting SET state='done',model_revision=? WHERE opus_name='old.opus'`, f.v.ModelRevision); err != nil {
+	if _, err := f.s.store.db.Exec(`UPDATE topic_meeting SET state='done',model_revision=? WHERE meeting_id='old'`, f.v.ModelRevision); err != nil {
 		t.Fatal(err)
 	}
-	f.addVectors(t, "old.opus", 0.705)
+	f.addVectors(t, "old", 0.705)
 	if err := f.s.fitGates(ctx, f.v); err != nil {
 		t.Fatal(err)
 	}
@@ -657,25 +657,25 @@ func TestGateVerdictsAreReadForEveryTopicAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	f.seed(t, "a.opus", 0.75, "confirmed", "review", true)
-	f.seed(t, "b.opus", 0.75, "rejected", "review", false)
-	f.seed(t, "direct.opus", 0.75, "confirmed", "direct", true)
+	f.seed(t, "a", 0.75, "confirmed", "review", true)
+	f.seed(t, "b", 0.75, "rejected", "review", false)
+	f.seed(t, "direct", 0.75, "confirmed", "direct", true)
 	verdict := func(name, tag, sha string) {
-		if _, err := db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES(?,?,'rejected','review',1,?,'k')`, name, tag, sha); err != nil {
+		if _, err := db.Exec(`INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,at,definition_sha,scorer_key) VALUES(?,?,'rejected','review',1,?,'k')`, name, tag, sha); err != nil {
 			t.Fatal(err)
 		}
 	}
-	verdict("a.opus", "tag_y", "ysha")
-	verdict("b.opus", "tag_y", "an earlier definition")
-	verdict("a.opus", "tag_gone", "ysha")
-	verdict("never-queued.opus", "tag_y", "ysha")
+	verdict("a", "tag_y", "ysha")
+	verdict("b", "tag_y", "an earlier definition")
+	verdict("a", "tag_gone", "ysha")
+	verdict("never-queued", "tag_y", "ysha")
 	got, err := f.s.gateVerdicts(ctx, f.v)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[topicGateVerdictKey][]topicGateVerdict{
-		{"tag_x", f.sha}:  {{Meeting: "a.opus", Positive: true, Embedded: true}, {Meeting: "b.opus", Embedded: true}},
-		{"tag_y", "ysha"}: {{Meeting: "a.opus", Embedded: true}, {Meeting: "never-queued.opus"}},
+		{"tag_x", f.sha}:  {{Meeting: "a", Positive: true, Embedded: true}, {Meeting: "b", Embedded: true}},
+		{"tag_y", "ysha"}: {{Meeting: "a", Embedded: true}, {Meeting: "never-queued"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("verdicts %+v", got)
@@ -685,7 +685,7 @@ func TestGateVerdictsAreReadForEveryTopicAtOnce(t *testing.T) {
 func TestARescoreUnderASupersededGateWritesNothing(t *testing.T) {
 	f := newGateFixture(t)
 	ctx := context.Background()
-	f.seed(t, "open.opus", 0.705, "", "", true)
+	f.seed(t, "open", 0.705, "", "", true)
 	stale, _, _ := f.s.store.scoringInputs(ctx, f.v)
 	// A gate is fitted after the rescore read its inputs.
 	g := topicGate{Threshold: 0.73, Margin: 0.06, GlobalKey: topicsScorerKey(), DefinitionSHA: f.sha, ModelRevision: f.v.ModelRevision, RecipeVersion: f.v.RecipeVersion}
@@ -722,10 +722,10 @@ func TestRejectionsCopiedByAMergeAreNotFitted(t *testing.T) {
 	ctx := context.Background()
 	// The merged topic's confirms were not copied, only its rejections.
 	for i := range 22 {
-		f.seed(t, fmt.Sprintf("p%d.opus", i), 0.75, "confirmed", "review", true)
+		f.seed(t, fmt.Sprintf("p%d", i), 0.75, "confirmed", "review", true)
 	}
 	for i := range 8 {
-		f.seed(t, fmt.Sprintf("n%d.opus", i), 0.705, "rejected", "merge", true)
+		f.seed(t, fmt.Sprintf("n%d", i), 0.705, "rejected", "merge", true)
 	}
 	if err := f.s.fitGates(ctx, f.v); err != nil {
 		t.Fatal(err)
@@ -738,7 +738,7 @@ func TestRejectionsCopiedByAMergeAreNotFitted(t *testing.T) {
 func TestTheExportShowsOnlyAGateFittedAgainstTheCurrentScorer(t *testing.T) {
 	f := newGateFixture(t)
 	ctx := context.Background()
-	f.seed(t, "m.opus", 0.9, "rejected", "review", true)
+	f.seed(t, "m", 0.9, "rejected", "review", true)
 	g := topicGate{Threshold: 0.89, Margin: 0.05, GlobalKey: "an older scorer", DefinitionSHA: f.sha, ModelRevision: f.v.ModelRevision, RecipeVersion: f.v.RecipeVersion}
 	f.s.setGate(ctx, "tag_x", &g, false)
 	var out strings.Builder

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -41,6 +42,11 @@ func openDurableAnnotationDB(path string) (sidecarDB, error) {
 		return db, nil
 	}
 	err = db.inTx(context.Background(), func(tx *sql.Tx) error {
+		// Schema 10 renames every opus_name column first, so the steps
+		// below, written against meeting_id, run on a database of any age.
+		if err := renameAnnotationKeyColumns(tx); err != nil {
+			return err
+		}
 		if version < 3 {
 			if _, err := tx.Exec(annotationsSchemaSQL); err != nil {
 				return err
@@ -48,12 +54,12 @@ func openDurableAnnotationDB(path string) (sidecarDB, error) {
 			if _, err := tx.Exec(`
 CREATE TABLE annotation_snapshot (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
- opus_name TEXT NOT NULL,
+ meeting_id TEXT NOT NULL,
  result_json BLOB NOT NULL,
  created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE TABLE annotation_head (
- opus_name TEXT PRIMARY KEY,
+ meeting_id TEXT PRIMARY KEY,
  desired INTEGER NOT NULL REFERENCES annotation_snapshot(id),
  confirmed INTEGER NOT NULL REFERENCES annotation_snapshot(id),
  in_flight INTEGER REFERENCES annotation_snapshot(id),
@@ -65,7 +71,7 @@ CREATE TABLE annotation_head (
  last_error TEXT NOT NULL DEFAULT '',
  blocked INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX annotation_snapshot_meeting ON annotation_snapshot(opus_name);
+CREATE INDEX annotation_snapshot_meeting ON annotation_snapshot(meeting_id);
 DELETE FROM annotations_meta WHERE key='built';
 `); err != nil {
 				return err
@@ -80,7 +86,7 @@ DELETE FROM annotations_meta WHERE key='built';
 		}
 		if version < 4 {
 			if _, err := tx.Exec(`CREATE TABLE annotation_receipt (
-   caller TEXT NOT NULL, request_id TEXT NOT NULL, opus_name TEXT NOT NULL,
+   caller TEXT NOT NULL, request_id TEXT NOT NULL, meeting_id TEXT NOT NULL,
    request_hash TEXT NOT NULL, response BLOB NOT NULL, snapshot INTEGER NOT NULL,
    created_at INTEGER NOT NULL DEFAULT (unixepoch()), PRIMARY KEY(caller,request_id)
   ); ALTER TABLE annotation_head ADD COLUMN rel_path TEXT NOT NULL DEFAULT '';
@@ -95,9 +101,9 @@ DELETE FROM annotations_meta WHERE key='built';
  PRIMARY KEY(caller,request_id)
 );
 CREATE TABLE annotation_batch_target (
- caller TEXT NOT NULL, request_id TEXT NOT NULL, opus_name TEXT NOT NULL,
+ caller TEXT NOT NULL, request_id TEXT NOT NULL, meeting_id TEXT NOT NULL,
  snapshot INTEGER NOT NULL REFERENCES annotation_snapshot(id),
- PRIMARY KEY(caller,request_id,opus_name),
+ PRIMARY KEY(caller,request_id,meeting_id),
  FOREIGN KEY(caller,request_id) REFERENCES annotation_batch_receipt(caller,request_id) ON DELETE CASCADE
 );`); err != nil {
 				return err
@@ -123,7 +129,7 @@ CREATE TABLE annotation_batch_target (
 				}
 			}
 		}
-		if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS annotation_tag_by_id ON annotation_tag(tag_id, opus_name)`); err != nil {
+		if _, err := tx.Exec(`CREATE INDEX IF NOT EXISTS annotation_tag_by_id ON annotation_tag(tag_id, meeting_id)`); err != nil {
 			return err
 		}
 		// Schema 9: topic suggestions (docs/proposals/automatic-tagging).
@@ -135,6 +141,12 @@ CREATE TABLE annotation_batch_target (
 				return err
 			}
 		}
+		// Schema 10: meetings are keyed by id, not file name (#475).
+		if version < 10 {
+			if err := keyAnnotationsByMeetingID(tx); err != nil {
+				return fmt.Errorf("key meetings by id: %w", err)
+			}
+		}
 		_, err := tx.Exec(fmt.Sprintf("PRAGMA user_version=%d", annotationsSchemaVersion))
 		return err
 	})
@@ -144,13 +156,159 @@ CREATE TABLE annotation_batch_target (
 	return db, nil
 }
 
+// renameAnnotationKeyColumns renames the meeting key column of every table
+// that still calls it opus_name. Foreign keys that name the column follow it.
+func renameAnnotationKeyColumns(tx *sql.Tx) error {
+	tables, err := annotationTablesWithColumn(tx, "opus_name")
+	if err != nil {
+		return err
+	}
+	for _, table := range tables {
+		if _, err := tx.Exec(`ALTER TABLE "` + table + `" RENAME COLUMN opus_name TO meeting_id`); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func annotationTablesWithColumn(tx *sql.Tx, column string) ([]string, error) {
+	rows, err := tx.Query(`SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) p
+ WHERE m.type='table' AND p.name=? ORDER BY m.name`, column)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tables []string
+	for rows.Next() {
+		var table string
+		if err := rows.Scan(&table); err != nil {
+			return nil, err
+		}
+		tables = append(tables, table)
+	}
+	return tables, rows.Err()
+}
+
+// keyAnnotationsByMeetingID turns every key <id>.opus or <id>.json into <id>.
+// Where an id has rows under both file names, the recording's are kept and
+// the transcript's dropped: one id names one meeting, and a database where it
+// does not came from a meeting published in both formats, which Cassini
+// never does on purpose. A saved tag job's targets and titles are keyed the
+// same way.
+func keyAnnotationsByMeetingID(tx *sql.Tx) error {
+	// Parents and children are rewritten one table at a time.
+	if _, err := tx.Exec(`PRAGMA defer_foreign_keys=ON`); err != nil {
+		return err
+	}
+	tables, err := annotationTablesWithColumn(tx, "meeting_id")
+	if err != nil {
+		return err
+	}
+	keys := make([]string, 0, len(tables))
+	for _, table := range tables {
+		keys = append(keys, `SELECT meeting_id FROM "`+table+`"`)
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(`CREATE TEMP TABLE annotation_twin AS SELECT DISTINCT substr(k,1,length(k)-5) AS id FROM (
+ SELECT meeting_id AS k FROM (` + strings.Join(keys, " UNION ") + `)) WHERE k LIKE '%_.json'
+ AND substr(k,1,length(k)-5)||'.opus' IN (` + strings.Join(keys, " UNION ") + `)`); err != nil {
+		return err
+	}
+	defer tx.Exec(`DROP TABLE IF EXISTS temp.annotation_twin`)
+	for _, table := range tables {
+		if _, err := tx.Exec(`DELETE FROM "` + table + `" WHERE meeting_id LIKE '%_.json' AND substr(meeting_id,1,length(meeting_id)-5) IN (SELECT id FROM temp.annotation_twin)`); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE "` + table + `" SET meeting_id=substr(meeting_id,1,length(meeting_id)-5) WHERE meeting_id LIKE '%_.opus' OR meeting_id LIKE '%_.json'`); err != nil {
+			return err
+		}
+	}
+	return keyTagJobsByMeetingID(tx)
+}
+
+// keyTagJobsByMeetingID rewrites the file names a saved tag job lists, its
+// targets and the keys of its titles, as meeting ids.
+func keyTagJobsByMeetingID(tx *sql.Tx) error {
+	rows, err := tx.Query(`SELECT caller,targets,titles FROM annotation_tag_job`)
+	if err != nil {
+		return err
+	}
+	type job struct {
+		caller          string
+		targets, titles []byte
+	}
+	var jobs []job
+	for rows.Next() {
+		var j job
+		if err := rows.Scan(&j.caller, &j.targets, &j.titles); err != nil {
+			rows.Close()
+			return err
+		}
+		jobs = append(jobs, j)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	toID := func(name string) string {
+		if ref, ok := meetingRefFromFileName(name); ok {
+			return ref.ID
+		}
+		return name
+	}
+	for _, j := range jobs {
+		var targets []string
+		var titles map[string]string
+		if err := json.Unmarshal(j.targets, &targets); err != nil {
+			return fmt.Errorf("tag job of %s: targets: %w", j.caller, err)
+		}
+		if err := json.Unmarshal(j.titles, &titles); err != nil {
+			return fmt.Errorf("tag job of %s: titles: %w", j.caller, err)
+		}
+		seen := map[string]bool{}
+		ids := make([]string, 0, len(targets))
+		for _, name := range targets {
+			if id := toID(name); !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+		// The recording's title wins over its twin transcript's, as its
+		// rows do above: written last.
+		byID := make(map[string]string, len(titles))
+		for _, recording := range []bool{false, true} {
+			for name, title := range titles {
+				if format, _ := meetingFormatOf(name); (format == meetingFormatOpus) == recording {
+					byID[toID(name)] = title
+				}
+			}
+		}
+		encodedTargets, err := json.Marshal(ids)
+		if err != nil {
+			return err
+		}
+		encodedTitles, err := json.Marshal(byID)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE annotation_tag_job SET targets=?,titles=? WHERE caller=?`, encodedTargets, encodedTitles, j.caller); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func importAnnotationSnapshot(ctx context.Context, tx *sql.Tx, name string, result annotateResult) error {
+	if err := checkMeetingID(name); err != nil {
+		return err
+	}
 	data, err := json.Marshal(result)
 	if err != nil {
 		return err
 	}
 	// Imports are snapshots of delivered files, not a reconstructed edit history.
-	row, err := tx.ExecContext(ctx, `INSERT INTO annotation_snapshot(opus_name,result_json) VALUES(?,?)`, name, data)
+	row, err := tx.ExecContext(ctx, `INSERT INTO annotation_snapshot(meeting_id,result_json) VALUES(?,?)`, name, data)
 	if err != nil {
 		return err
 	}
@@ -158,8 +316,8 @@ func importAnnotationSnapshot(ctx context.Context, tx *sql.Tx, name string, resu
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO annotation_head(opus_name,desired,confirmed) VALUES(?,?,?)
- ON CONFLICT(opus_name) DO UPDATE SET desired=excluded.desired,confirmed=excluded.confirmed`, name, id, id)
+	_, err = tx.ExecContext(ctx, `INSERT INTO annotation_head(meeting_id,desired,confirmed) VALUES(?,?,?)
+ ON CONFLICT(meeting_id) DO UPDATE SET desired=excluded.desired,confirmed=excluded.confirmed`, name, id, id)
 	return err
 }
 
@@ -170,7 +328,7 @@ func (s *annotationStore) document(ctx context.Context, name string) (annotateRe
 	var blocked, attempts int
 	var republishing bool
 	err := s.db.QueryRowContext(ctx, `SELECT s.result_json,h.desired,h.confirmed,h.last_error,h.blocked,h.attempts,m.value,h.republish_json IS NOT NULL
- FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired JOIN annotations_meta m ON m.key='generation' WHERE h.opus_name=?`, name).Scan(&data, &status.Desired, &status.Confirmed, &status.Error, &blocked, &attempts, &generation, &republishing)
+ FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired JOIN annotations_meta m ON m.key='generation' WHERE h.meeting_id=?`, name).Scan(&data, &status.Desired, &status.Confirmed, &status.Error, &blocked, &attempts, &generation, &republishing)
 	if err != nil {
 		return annotateResult{}, err
 	}
@@ -197,7 +355,7 @@ func (s *annotationStore) document(ctx context.Context, name string) (annotateRe
 // owned by the DB. Create a new immutable head so clients see unresolved ranges.
 func refreshAnnotationAudio(ctx context.Context, tx *sql.Tx, name string, delivered annotateResult) error {
 	var data []byte
-	if err := tx.QueryRowContext(ctx, `SELECT result_json FROM annotation_snapshot WHERE id=(SELECT desired FROM annotation_head WHERE opus_name=?)`, name).Scan(&data); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT result_json FROM annotation_snapshot WHERE id=(SELECT desired FROM annotation_head WHERE meeting_id=?)`, name).Scan(&data); err != nil {
 		return err
 	}
 	var desired annotateResult
@@ -220,7 +378,7 @@ func refreshAnnotationAudio(ctx context.Context, tx *sql.Tx, name string, delive
 	if err != nil {
 		return err
 	}
-	row, err := tx.ExecContext(ctx, `INSERT INTO annotation_snapshot(opus_name,result_json) VALUES(?,?)`, name, data)
+	row, err := tx.ExecContext(ctx, `INSERT INTO annotation_snapshot(meeting_id,result_json) VALUES(?,?)`, name, data)
 	if err != nil {
 		return err
 	}
@@ -228,10 +386,10 @@ func refreshAnnotationAudio(ctx context.Context, tx *sql.Tx, name string, delive
 	if err != nil {
 		return err
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE annotation_head SET desired=? WHERE opus_name=?`, id, name); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE annotation_head SET desired=? WHERE meeting_id=?`, id, name); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE meeting_annotations SET resolved=?,container_sha256=? WHERE opus_name=?`, resolved, delivered.ContainerSHA256, name)
+	_, err = tx.ExecContext(ctx, `UPDATE meeting_annotations SET resolved=?,container_sha256=? WHERE meeting_id=?`, resolved, delivered.ContainerSHA256, name)
 	return err
 }
 
@@ -240,12 +398,12 @@ func refreshAnnotationAudio(ctx context.Context, tx *sql.Tx, name string, delive
 func (s *annotationStore) collectSnapshots(ctx context.Context) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM annotation_receipt WHERE created_at<unixepoch()-604800
- AND NOT EXISTS(SELECT 1 FROM annotation_head h WHERE h.opus_name=annotation_receipt.opus_name AND (h.desired!=h.confirmed OR h.republish_json IS NOT NULL))
+ AND NOT EXISTS(SELECT 1 FROM annotation_head h WHERE h.meeting_id=annotation_receipt.meeting_id AND (h.desired!=h.confirmed OR h.republish_json IS NOT NULL))
  AND NOT EXISTS(SELECT 1 FROM annotation_tag_job j WHERE j.caller=annotation_receipt.caller AND json_extract(j.job_json,'$.state')!='finished')`); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM annotation_batch_receipt AS b WHERE created_at<unixepoch()-604800
- AND NOT EXISTS(SELECT 1 FROM annotation_batch_target t JOIN annotation_head h ON h.opus_name=t.opus_name
+ AND NOT EXISTS(SELECT 1 FROM annotation_batch_target t JOIN annotation_head h ON h.meeting_id=t.meeting_id
  WHERE t.caller=b.caller AND t.request_id=b.request_id AND (h.desired!=h.confirmed OR h.republish_json IS NOT NULL))`); err != nil {
 			return err
 		}

@@ -11,23 +11,23 @@ import (
 )
 
 func TestReviewQueueGroupsTheCallersPendingSuggestionsWithAQuote(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	search, err := openSearchStore(filepath.Join(t.TempDir(), "search.sqlite3"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { search.Close() })
 	s.rt.searchStore = search
-	if err := search.ReplaceMeeting(context.Background(), "MEETING1.opus", "d", searchRowSourceSegments, []searchRow{
+	if err := search.ReplaceMeeting(context.Background(), "MEETING1", "d", searchRowSourceSegments, []searchRow{
 		{SegmentID: "s1", StartMS: 0, EndMS: 30000, Text: "We cut the release on Thursday."},
 		{SegmentID: "s2", StartMS: 90000, EndMS: 99000, Text: "Unrelated."},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_audio", "Audio bugs", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "SECRET.opus")
-	seedSuggestion(t, topics, "tag_layoffs", "Layoffs", "SECRET.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	seedSuggestion(t, topics, "tag_audio", "Audio bugs", "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "SECRET")
+	seedSuggestion(t, topics, "tag_layoffs", "Layoffs", "SECRET")
 	rec := reviewCall(h, http.MethodGet, "review", "alice", "")
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || strings.Contains(body, "SECRET") || strings.Contains(body, "Layoffs") {
@@ -63,9 +63,9 @@ func TestReviewQueueGroupsTheCallersPendingSuggestionsWithAQuote(t *testing.T) {
 }
 
 func TestBatchConfirmDecidesEachVisibleMeetingAndReplays(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "SECRET.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "SECRET")
 	body := `{"requestId":"b1","tagId":"tag_release","meetingIds":["MEETING1","SECRET"],"decision":"confirm"}`
 	rec := reviewCall(h, http.MethodPost, "review/batch", "alice", body)
 	var out struct {
@@ -77,12 +77,12 @@ func TestBatchConfirmDecidesEachVisibleMeetingAndReplays(t *testing.T) {
 	if len(out.Results) != 2 || out.Results[0].Status != "confirmed" || out.Results[1].Status != "not-found" {
 		t.Fatalf("results %+v", out.Results)
 	}
-	doc, _ := s.rt.annotationReads().document(context.Background(), "MEETING1.opus")
+	doc, _ := s.rt.annotationReads().document(context.Background(), "MEETING1")
 	if !strings.Contains(string(doc.Annotations), `"tag_release"`) {
 		t.Fatalf("the library id is on the file: %s", doc.Annotations)
 	}
 	var n int
-	mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE opus_name='SECRET.opus'`), &n)
+	mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE meeting_id='SECRET'`), &n)
 	if n != 0 {
 		t.Fatal("a hidden meeting was decided")
 	}
@@ -98,7 +98,7 @@ func TestBatchConfirmDecidesEachVisibleMeetingAndReplays(t *testing.T) {
 	// Retiring the meeting scrubs its entry; a replay says why it is gone.
 	ctx := context.Background()
 	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error {
-		return forgetTopicMeeting(ctx, tx, "MEETING1.opus", meetingRetireReasonExpired)
+		return forgetTopicMeeting(ctx, tx, "MEETING1", meetingRetireReasonExpired)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -117,8 +117,8 @@ func TestBatchConfirmDecidesEachVisibleMeetingAndReplays(t *testing.T) {
 }
 
 func TestBatchIsClaimedOnceValidatedAndReplaysOnlyWhatIsVisible(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	if rec := reviewCall(h, http.MethodPost, "review/batch", "alice", `{"requestId":"b0","tagId":"tag_release","meetingIds":["MEETING1","MEETING1"],"decision":"reject"}`); rec.Code != http.StatusBadRequest {
 		t.Fatalf("duplicate ids: %d", rec.Code)
 	}
@@ -146,7 +146,7 @@ func TestBatchIsClaimedOnceValidatedAndReplaysOnlyWhatIsVisible(t *testing.T) {
 }
 
 func TestQueueRoomKeysMatchTheViewers(t *testing.T) {
-	entries := []catalogHydration{{id: "a", opusName: "a.opus", roomID: "r1"}, {id: "b", opusName: "b.opus", roomName: "Board"}, {id: "c", opusName: "c.opus"}}
+	entries := []catalogHydration{{id: "a", opusName: "a", roomID: "r1"}, {id: "b", opusName: "b", roomName: "Board"}, {id: "c", opusName: "c"}}
 	for room, want := range map[string]string{"id:r1": "a", "r1": "a", "name:Board": "b", "no-room": "c"} {
 		var got []string
 		for _, e := range entries {
@@ -164,13 +164,13 @@ func TestQueueRoomKeysMatchTheViewers(t *testing.T) {
 // the meeting's start as an instant, as the passage preview and proposal
 // evidence do.
 func TestReviewQueueItemsCarryTheMeetingStart(t *testing.T) {
-	_, _, topics := topicLibraryService(t, "MEETING1.opus", "MEETING2.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING2.opus")
+	_, _, topics := topicLibraryService(t, "MEETING1", "MEETING2")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING2")
 	const start = "2026-11-30T23:30:00Z"
 	entries := []catalogHydration{
-		{id: "MEETING1", opusName: "MEETING1.opus", title: "Weekly sync", dateLabel: "2026-11-30 23:30", recordedAtUTC: start},
-		{id: "MEETING2", opusName: "MEETING2.opus", title: "Undated", dateLabel: "2026-11-29"},
+		{id: "MEETING1", opusName: "MEETING1", title: "Weekly sync", dateLabel: "2026-11-30 23:30", recordedAtUTC: start},
+		{id: "MEETING2", opusName: "MEETING2", title: "Undated", dateLabel: "2026-11-29"},
 	}
 	q, err := topics.reviewQueue(context.Background(), entries, "", "", nil, topicQueuePageMax, nil)
 	if err != nil {
@@ -197,20 +197,20 @@ func TestReviewQueueItemsCarryTheMeetingStart(t *testing.T) {
 // The quote starts at the first segment with words: an empty segment in the
 // evidence range is skipped, and so is its start.
 func TestReviewQueueQuoteSkipsEmptySegments(t *testing.T) {
-	_, _, topics := topicLibraryService(t, "MEETING1.opus")
+	_, _, topics := topicLibraryService(t, "MEETING1")
 	search, err := openSearchStore(filepath.Join(t.TempDir(), "search.sqlite3"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { search.Close() })
-	if err := search.ReplaceMeeting(context.Background(), "MEETING1.opus", "d", searchRowSourceSegments, []searchRow{
+	if err := search.ReplaceMeeting(context.Background(), "MEETING1", "d", searchRowSourceSegments, []searchRow{
 		{SegmentID: "s0", StartMS: 0, EndMS: 1000, Text: "  "},
 		{SegmentID: "s1", StartMS: 1000, EndMS: 30000, Text: "We cut the release on Thursday."},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	quote, at := topics.queueQuote(context.Background(), search, "MEETING1.opus", "tag_release")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	quote, at := topics.queueQuote(context.Background(), search, "MEETING1", "tag_release")
 	if quote != "We cut the release on Thursday." || at == nil || *at != 1000 {
 		t.Fatalf("quote %q at %v", quote, at)
 	}

@@ -124,7 +124,7 @@ func (t *topicsService) meetingView(ctx context.Context, opusName string) (topic
 	view := topicMeetingView{Enabled: true, State: "not-checked", Language: "unknown", Suggestions: []topicSuggestionView{}, Decided: []topicDecidedView{}}
 	var state, reason string
 	var language, detector sql.NullString
-	err := t.store.db.QueryRowContext(ctx, `SELECT state,reason,language,detector_version FROM topic_meeting WHERE opus_name=?`, opusName).Scan(&state, &reason, &language, &detector)
+	err := t.store.db.QueryRowContext(ctx, `SELECT state,reason,language,detector_version FROM topic_meeting WHERE meeting_id=?`, opusName).Scan(&state, &reason, &language, &detector)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 	case err != nil:
@@ -145,7 +145,7 @@ func (t *topicsService) meetingView(ctx context.Context, opusName string) (topic
 	}
 	rows, err := t.store.db.QueryContext(ctx, `SELECT s.tag_id,l.label,l.definition,l.color,l.icon,s.rule,s.support_words FROM topic_suggestion s
  JOIN topic_library l ON l.tag_id=s.tag_id AND l.status='active'
- WHERE s.opus_name=? AND s.state=? AND NOT EXISTS(SELECT 1 FROM topic_verdict v WHERE v.opus_name=s.opus_name AND v.tag_id=s.tag_id)
+ WHERE s.meeting_id=? AND s.state=? AND NOT EXISTS(SELECT 1 FROM topic_verdict v WHERE v.meeting_id=s.meeting_id AND v.tag_id=s.tag_id)
  ORDER BY s.support_words DESC, l.label_folded`, opusName, topicSuggestionPending)
 	if err != nil {
 		return view, err
@@ -163,7 +163,7 @@ func (t *topicsService) meetingView(ctx context.Context, opusName string) (topic
 		return view, err
 	}
 	for i := range view.Suggestions {
-		ev, err := t.store.db.QueryContext(ctx, `SELECT start_ms,end_ms,word_count,counted FROM topic_evidence WHERE opus_name=? AND tag_id=? ORDER BY ordinal`, opusName, view.Suggestions[i].TagID)
+		ev, err := t.store.db.QueryContext(ctx, `SELECT start_ms,end_ms,word_count,counted FROM topic_evidence WHERE meeting_id=? AND tag_id=? ORDER BY ordinal`, opusName, view.Suggestions[i].TagID)
 		if err != nil {
 			return view, err
 		}
@@ -180,7 +180,7 @@ func (t *topicsService) meetingView(ctx context.Context, opusName string) (topic
 		}
 	}
 	decided, err := t.store.db.QueryContext(ctx, `SELECT v.tag_id,COALESCE(l.label,v.tag_id),v.verdict,v.source,COALESCE(v.actor_id,''),v.at FROM topic_verdict v
- LEFT JOIN topic_library l ON l.tag_id=v.tag_id WHERE v.opus_name=? ORDER BY v.at DESC`, opusName)
+ LEFT JOIN topic_library l ON l.tag_id=v.tag_id WHERE v.meeting_id=? ORDER BY v.at DESC`, opusName)
 	if err != nil {
 		return view, err
 	}
@@ -339,7 +339,7 @@ func (s *annotationService) confirmSuggestion(ctx context.Context, target topicD
 		return nil, refuseTopic(http.StatusConflict, "topic-retired")
 	}
 	var state string
-	err = t.store.db.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, target.opusName, target.tagID).Scan(&state)
+	err = t.store.db.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE meeting_id=? AND tag_id=?`, target.opusName, target.tagID).Scan(&state)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && state != topicSuggestionPending) {
 		// The same confirm may have just committed.
 		if body, ok, err := replay(); err != nil || ok {
@@ -460,7 +460,7 @@ func confirmTagStyles(mark topicMark, topic topicLibraryRow) []annotateTagStyle 
 func (t *topicsService) recordConfirmTx(ctx context.Context, tx *sql.Tx, target topicDecisionTarget, topic topicLibraryRow, mark topicMark, operationID string, passages []topicPassageRange, written annotateResult) (topicDecidedView, error) {
 	opusName, tagID := target.opusName, target.tagID
 	var state string
-	if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != topicSuggestionPending {
+	if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE meeting_id=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != topicSuggestionPending {
 		return topicDecidedView{}, refuseTopic(http.StatusConflict, "not-pending")
 	}
 	if len(passages) > 0 {
@@ -469,7 +469,7 @@ func (t *topicsService) recordConfirmTx(ctx context.Context, tx *sql.Tx, target 
 		raw, _ := json.Marshal(passages)
 		var matches int
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM json_each(?) p WHERE EXISTS
-                    (SELECT 1 FROM topic_evidence e WHERE e.opus_name=? AND e.tag_id=?
+                    (SELECT 1 FROM topic_evidence e WHERE e.meeting_id=? AND e.tag_id=?
                      AND e.start_ms=json_extract(p.value,'$.startMs') AND e.end_ms=json_extract(p.value,'$.endMs'))`,
 			string(raw), opusName, tagID).Scan(&matches); err != nil {
 			return topicDecidedView{}, err
@@ -488,13 +488,13 @@ func (t *topicsService) recordConfirmTx(ctx context.Context, tx *sql.Tx, target 
 	var words int
 	var peak, margin sql.NullFloat64
 	var defSHA, scorer string
-	if err := tx.QueryRowContext(ctx, `SELECT rule,support_words,peak,min_margin,definition_sha,scorer_key FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&rule, &words, &peak, &margin, &defSHA, &scorer); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT rule,support_words,peak,min_margin,definition_sha,scorer_key FROM topic_suggestion WHERE meeting_id=? AND tag_id=?`, opusName, tagID).Scan(&rule, &words, &peak, &margin, &defSHA, &scorer); err != nil {
 		return topicDecidedView{}, err
 	}
 	local := sql.NullString{String: mark.id, Valid: mark.id != tagID}
-	res, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,operation_id,local_tag_id,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- VALUES(?,?,?,?,?,?,?,?,(SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?),?,?,?,?,?,?)
- ON CONFLICT(opus_name,tag_id) DO NOTHING`,
+	res, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at,operation_id,local_tag_id,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
+ VALUES(?,?,?,?,?,?,?,?,(SELECT payload_sha256 FROM topic_meeting WHERE meeting_id=?),?,?,?,?,?,?)
+ ON CONFLICT(meeting_id,tag_id) DO NOTHING`,
 		opusName, tagID, topicVerdictConfirmed, topicVerdictSourceReview, target.caller, now, operationID, local, opusName, defSHA, scorer, rule, words, peak, margin)
 	if err != nil {
 		return topicDecidedView{}, err
@@ -509,7 +509,7 @@ func (t *topicsService) recordConfirmTx(ctx context.Context, tx *sql.Tx, target 
 			return topicDecidedView{}, err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=?`, topicSuggestionDecided, now, opusName, tagID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE meeting_id=? AND tag_id=?`, topicSuggestionDecided, now, opusName, tagID); err != nil {
 		return topicDecidedView{}, err
 	}
 	return topicDecidedView{TagID: tagID, Label: topic.Label, Verdict: topicVerdictConfirmed, Source: topicVerdictSourceReview, By: target.caller, At: time.Unix(now, 0).UTC().Format(time.RFC3339)}, nil
@@ -554,7 +554,7 @@ func (s *annotationService) replayConfirm(ctx context.Context, caller, requestID
 	var v topicDecidedView
 	var at int64
 	err = store.db.QueryRowContext(ctx, `SELECT v.verdict,v.source,COALESCE(v.actor_id,''),v.at,COALESCE(l.label,v.tag_id) FROM topic_verdict v LEFT JOIN topic_library l ON l.tag_id=v.tag_id
- WHERE v.opus_name=? AND v.tag_id=? AND v.operation_id=?`, opusName, tagID, result.OperationID).Scan(&v.Verdict, &v.Source, &v.By, &at, &v.Label)
+ WHERE v.meeting_id=? AND v.tag_id=? AND v.operation_id=?`, opusName, tagID, result.OperationID).Scan(&v.Verdict, &v.Source, &v.By, &at, &v.Label)
 	switch {
 	case err == nil:
 		v.TagID, v.At = tagID, time.Unix(at, 0).UTC().Format(time.RFC3339)
@@ -562,7 +562,7 @@ func (s *annotationService) replayConfirm(ctx context.Context, caller, requestID
 	case !errors.Is(err, sql.ErrNoRows):
 		return nil, false, err
 	}
-	return map[string]any{"verdict": verdict, "annotations": topicAnnotationsResponse(meetingIDFromAnnotationsKey(opusName), result), "replayed": true}, true, nil
+	return map[string]any{"verdict": verdict, "annotations": topicAnnotationsResponse(opusName, result), "replayed": true}, true, nil
 }
 
 func topicAnnotationsResponse(meetingID string, result annotateResult) annotationsWriteResponse {
@@ -602,7 +602,7 @@ func (s *annotationService) undoSuggestion(ctx context.Context, target topicDeci
 	}
 	var verdict, source string
 	var operation sql.NullString
-	err = t.store.db.QueryRowContext(ctx, `SELECT verdict,source,operation_id FROM topic_verdict WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&verdict, &source, &operation)
+	err = t.store.db.QueryRowContext(ctx, `SELECT verdict,source,operation_id FROM topic_verdict WHERE meeting_id=? AND tag_id=?`, opusName, tagID).Scan(&verdict, &source, &operation)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, refuseTopic(http.StatusConflict, "not-decided")
 	}
@@ -629,7 +629,7 @@ func (s *annotationService) undoSuggestion(ctx context.Context, target topicDeci
 				}
 			}
 			var decidedOn sql.NullString
-			err := tx.QueryRowContext(ctx, `DELETE FROM topic_verdict WHERE opus_name=? AND tag_id=? AND operation_id=? RETURNING payload_sha256`, opusName, tagID, operation.String).Scan(&decidedOn)
+			err := tx.QueryRowContext(ctx, `DELETE FROM topic_verdict WHERE meeting_id=? AND tag_id=? AND operation_id=? RETURNING payload_sha256`, opusName, tagID, operation.String).Scan(&decidedOn)
 			if errors.Is(err, sql.ErrNoRows) {
 				return refuseTopic(http.StatusConflict, "not-decided")
 			}
@@ -665,8 +665,8 @@ func (s *annotationService) undoSuggestion(ctx context.Context, target topicDeci
 func reviveSuggestion(ctx context.Context, tx *sql.Tx, opusName, tagID string, decidedOn sql.NullString, now int64) (bool, error) {
 	res, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET updated_at=?3,state=CASE WHEN
  definition_sha IS (SELECT definition_sha FROM topic_library WHERE tag_id=?2 AND status='active')
- AND ?4 IS (SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?1)
- THEN ?5 ELSE ?6 END WHERE opus_name=?1 AND tag_id=?2 AND state=?7`, opusName, tagID, now, decidedOn, topicSuggestionPending, topicSuggestionWithdrawn, topicSuggestionDecided)
+ AND ?4 IS (SELECT payload_sha256 FROM topic_meeting WHERE meeting_id=?1)
+ THEN ?5 ELSE ?6 END WHERE meeting_id=?1 AND tag_id=?2 AND state=?7`, opusName, tagID, now, decidedOn, topicSuggestionPending, topicSuggestionWithdrawn, topicSuggestionDecided)
 	if err != nil {
 		return false, err
 	}
@@ -708,7 +708,7 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, target topi
 	caller, opusName, tagID := target.caller, target.opusName, target.tagID
 	// Re-check the share as the caller, right now. No file changes, so the
 	// annotations need not be imported yet.
-	if err := s.exapp.meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(opusName)); err != nil {
+	if err := s.exapp.meetingNotRetiredByID(ctx, opusName); err != nil {
 		return nil, annotateNotFound(err)
 	}
 	if _, err := s.authorizeRecording(ctx, caller, opusName); err != nil {
@@ -726,7 +726,7 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, target topi
 		}
 		now := t.store.unix()
 		var verdict, decidedOn sql.NullString
-		if err := tx.QueryRowContext(ctx, `SELECT verdict,payload_sha256 FROM topic_verdict WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&verdict, &decidedOn); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		if err := tx.QueryRowContext(ctx, `SELECT verdict,payload_sha256 FROM topic_verdict WHERE meeting_id=? AND tag_id=?`, opusName, tagID).Scan(&verdict, &decidedOn); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 		var body map[string]any
@@ -736,15 +736,15 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, target topi
 				return refuseTopic(http.StatusConflict, "already-decided")
 			}
 			var state string
-			if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != topicSuggestionPending {
+			if err := tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE meeting_id=? AND tag_id=?`, opusName, tagID).Scan(&state); err != nil || state != topicSuggestionPending {
 				return refuseTopic(http.StatusConflict, "not-pending")
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- SELECT s.opus_name,s.tag_id,?,?,?,?,m.payload_sha256,s.definition_sha,s.scorer_key,s.rule,s.support_words,s.peak,s.min_margin
- FROM topic_suggestion s LEFT JOIN topic_meeting m ON m.opus_name=s.opus_name WHERE s.opus_name=? AND s.tag_id=?`, topicVerdictRejected, topicVerdictSourceReview, caller, now, opusName, tagID); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
+ SELECT s.meeting_id,s.tag_id,?,?,?,?,m.payload_sha256,s.definition_sha,s.scorer_key,s.rule,s.support_words,s.peak,s.min_margin
+ FROM topic_suggestion s LEFT JOIN topic_meeting m ON m.meeting_id=s.meeting_id WHERE s.meeting_id=? AND s.tag_id=?`, topicVerdictRejected, topicVerdictSourceReview, caller, now, opusName, tagID); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=?`, topicSuggestionDecided, now, opusName, tagID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE meeting_id=? AND tag_id=?`, topicSuggestionDecided, now, opusName, tagID); err != nil {
 				return err
 			}
 			body = map[string]any{"verdict": topicDecidedView{TagID: tagID, Verdict: topicVerdictRejected, Source: topicVerdictSourceReview, By: caller, At: time.Unix(now, 0).UTC().Format(time.RFC3339)}}
@@ -767,7 +767,7 @@ func (s *annotationService) recordVerdictChange(ctx context.Context, target topi
 					return refuseTopic(http.StatusConflict, "confirmed")
 				}
 			}
-			if _, err := tx.ExecContext(ctx, `DELETE FROM topic_verdict WHERE opus_name=? AND tag_id=?`, opusName, tagID); err != nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM topic_verdict WHERE meeting_id=? AND tag_id=?`, opusName, tagID); err != nil {
 				return err
 			}
 			if _, err := reviveSuggestion(ctx, tx, opusName, tagID, decidedOn, now); err != nil {
@@ -869,7 +869,7 @@ func (t *topicsService) coverage(ctx context.Context, names []string) (topicCove
 	names = uniqueNames(names)
 	c := topicCoverage{Visible: len(names), Unavailable: map[string]int{}}
 	set, _ := json.Marshal(names)
-	rows, err := t.store.db.QueryContext(ctx, `SELECT state,reason,COALESCE(language,''),COALESCE(detector_version,'') FROM topic_meeting WHERE opus_name IN (SELECT value FROM json_each(?))`, string(set))
+	rows, err := t.store.db.QueryContext(ctx, `SELECT state,reason,COALESCE(language,''),COALESCE(detector_version,'') FROM topic_meeting WHERE meeting_id IN (SELECT value FROM json_each(?))`, string(set))
 	if err != nil {
 		return c, err
 	}
@@ -1069,11 +1069,11 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 	out.Coverage = coverage
 	set, _ := json.Marshal(uniqueNames(names))
 	const pending = `FROM topic_suggestion s JOIN topic_library l ON l.tag_id=s.tag_id AND l.status='active'
- WHERE s.state='pending' AND s.opus_name IN (SELECT value FROM json_each(?1))
- AND NOT EXISTS(SELECT 1 FROM topic_verdict v WHERE v.opus_name=s.opus_name AND v.tag_id=s.tag_id)`
+ WHERE s.state='pending' AND s.meeting_id IN (SELECT value FROM json_each(?1))
+ AND NOT EXISTS(SELECT 1 FROM topic_verdict v WHERE v.meeting_id=s.meeting_id AND v.tag_id=s.tag_id)`
 	// One pass gives the counts per meeting and per topic; the page below
 	// reads its topics' totals from here.
-	counts, err := t.store.db.QueryContext(ctx, `SELECT s.opus_name,s.tag_id,COUNT(*) `+pending+` GROUP BY s.opus_name,s.tag_id`, string(set))
+	counts, err := t.store.db.QueryContext(ctx, `SELECT s.meeting_id,s.tag_id,COUNT(*) `+pending+` GROUP BY s.meeting_id,s.tag_id`, string(set))
 	if err != nil {
 		return out, err
 	}
@@ -1096,10 +1096,10 @@ func (t *topicsService) reviewQueue(ctx context.Context, entries []catalogHydrat
 	if after != nil {
 		c = *after
 	}
-	rows, err := t.store.db.QueryContext(ctx, `SELECT s.tag_id,l.label,l.color,l.icon,s.opus_name,s.rule,s.support_words,
- (SELECT COUNT(*) FROM topic_evidence e WHERE e.opus_name=s.opus_name AND e.tag_id=s.tag_id),l.label_folded
- `+pending+` AND (?2='' OR s.tag_id=?2) AND (?4=0 OR (l.label_folded,s.tag_id,s.opus_name)>(?5,?6,?7))
- ORDER BY l.label_folded,s.tag_id,s.opus_name LIMIT ?3`,
+	rows, err := t.store.db.QueryContext(ctx, `SELECT s.tag_id,l.label,l.color,l.icon,s.meeting_id,s.rule,s.support_words,
+ (SELECT COUNT(*) FROM topic_evidence e WHERE e.meeting_id=s.meeting_id AND e.tag_id=s.tag_id),l.label_folded
+ `+pending+` AND (?2='' OR s.tag_id=?2) AND (?4=0 OR (l.label_folded,s.tag_id,s.meeting_id)>(?5,?6,?7))
+ ORDER BY l.label_folded,s.tag_id,s.meeting_id LIMIT ?3`,
 		string(set), tag, limit+1, after != nil, c.Label, c.TagID, c.Opus)
 	if err != nil {
 		return out, err
@@ -1155,7 +1155,7 @@ func (t *topicsService) queueQuote(ctx context.Context, search *searchStore, opu
 		return "", nil
 	}
 	var start, end int64
-	if err := t.store.db.QueryRowContext(ctx, `SELECT start_ms,end_ms FROM topic_evidence WHERE opus_name=? AND tag_id=? ORDER BY counted DESC,word_count DESC,ordinal LIMIT 1`, opusName, tagID).Scan(&start, &end); err != nil {
+	if err := t.store.db.QueryRowContext(ctx, `SELECT start_ms,end_ms FROM topic_evidence WHERE meeting_id=? AND tag_id=? ORDER BY counted DESC,word_count DESC,ordinal LIMIT 1`, opusName, tagID).Scan(&start, &end); err != nil {
 		return "", nil
 	}
 	quote, first, err := readQuote(ctx, search, opusName, start, end)
@@ -1319,7 +1319,7 @@ func (s *annotationService) runBatch(ctx context.Context, caller string, byID ma
 	var wg sync.WaitGroup
 	for i, id := range in.MeetingIDs {
 		entry, readable := byID[id]
-		if !readable || !isMeetingFile(entry.opusName) {
+		if !readable || !validMeetingID(entry.opusName) {
 			results[i] = topicBatchResult{MeetingID: id, Status: "not-found"}
 			continue
 		}

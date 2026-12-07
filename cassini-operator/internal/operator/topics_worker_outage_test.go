@@ -33,8 +33,8 @@ func queueTopicBackfillRows(t *testing.T, s *topicsService, n int) []string {
 	names := make([]string, n)
 	for i := range n {
 		job := fmt.Sprintf("job-%02d", i)
-		names[i] = job + ".opus"
-		if queued, err := s.store.queueIfMissing(context.Background(), searchBackfillTarget{JobID: job, OpusName: names[i]}, topicPriorityBackfill); err != nil || queued != 1 {
+		names[i] = job
+		if queued, err := s.store.queueIfMissing(context.Background(), searchBackfillTarget{JobID: job, Format: fileFormat(names[i])}, topicPriorityBackfill); err != nil || queued != 1 {
 			t.Fatalf("queue %s: %d %v", job, queued, err)
 		}
 	}

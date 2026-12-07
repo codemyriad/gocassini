@@ -379,8 +379,8 @@ export function scenarioMigration(id: string): RecordedAtMigration {
       return normalizeRecordedAtMigration({ ...base, state: "paused", paused: true, queued: 21, done: 16, notifications: noticesEnabled });
     case "recorded-at-blocked":
       return normalizeRecordedAtMigration({ ...base, state: "blocked", done: 35, blocked: 2, notifications: noticesUnknown, blocked_items: [
-        { meeting: "01KXQT6N0000000000000000AA.opus", title: "Weekly sync", date_label: "2026-07-17 10:33", reason: "recording is missing; restore it and retry", reason_code: "recording_missing" },
-        { meeting: "01KXQT6N0000000000000000BB.opus", title: "Design review", date_label: "2026-07-21 15:00", reason: "the cassini CLI cannot set recordedAtUtc; upgrade it and retry", reason_code: "cli_too_old" },
+        { meeting: "01KXQT6N0000000000000000AA", title: "Weekly sync", date_label: "2026-07-17 10:33", reason: "recording is missing; restore it and retry", reason_code: "recording_missing" },
+        { meeting: "01KXQT6N0000000000000000BB", title: "Design review", date_label: "2026-07-21 15:00", reason: "the cassini CLI cannot set recordedAtUtc; upgrade it and retry", reason_code: "cli_too_old" },
       ] });
     default:
       return normalizeRecordedAtMigration({ ...base, state: "not_needed" });

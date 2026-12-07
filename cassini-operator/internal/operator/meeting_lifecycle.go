@@ -3,11 +3,9 @@ package operator
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
-	"path"
 	"time"
 )
 
@@ -88,7 +86,7 @@ func (s *Store) meetingLifecycle(ctx context.Context, name string) (meetingLifec
 // Adoption is an explicit operation after verifying managed provenance. A
 // conflicting file ID/anchor cannot silently replace an existing logical record.
 func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) error {
-	if !validLifecycleKey(m.Name) || (m.Format != meetingFormatOpus && m.Format != meetingFormatJSON) || m.FileID <= 0 || m.State != "active" || m.AnchorSource == "" {
+	if !validMeetingID(m.Name) || (m.Format != meetingFormatOpus && m.Format != meetingFormatJSON) || m.FileID <= 0 || m.State != "active" || m.AnchorSource == "" {
 		return fmt.Errorf("invalid managed meeting lifecycle")
 	}
 	if err := retentionLeafPath(m.Path); err != nil {
@@ -111,31 +109,37 @@ func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) e
 	return nil
 }
 
-func (c ExAppConfig) currentOwnerMeetingPath(ctx context.Context, ref meetingRef) (string, error) {
-	if !validLifecycleKey(ref.lifecycleKey()) {
+// ownerMeetingFile is where the owner's archive keeps the meeting with this
+// id: the path its lifecycle row records, or else CassiniRecordings/meetings
+// in the format the metadata index records for it, a recording when neither
+// knows it. Part 1b of #475 looks the file up by its Nextcloud id instead.
+func (c ExAppConfig) ownerMeetingFile(ctx context.Context, meetingID string) (string, error) {
+	if !validMeetingID(meetingID) {
 		return "", fmt.Errorf("invalid meeting name")
 	}
-	m, ok, err := c.lifecycle.meetingLifecycle(ctx, ref.lifecycleKey())
-	if err != nil {
-		return "", err
-	}
-	if ok {
-		if m.State == "retiring" || m.State == "retired" {
-			return "", errMeetingRetired
+	if c.lifecycle != nil {
+		m, ok, err := c.lifecycle.meetingLifecycle(ctx, meetingID)
+		if err != nil {
+			return "", err
 		}
-		return m.Path, nil
+		if ok {
+			if m.State == "retiring" || m.State == "retired" {
+				return "", errMeetingRetired
+			}
+			return m.Path, nil
+		}
+	}
+	ref := meetingRef{ID: meetingID, Format: meetingFormatOpus}
+	if c.meetingMetadata != nil {
+		format, ok, err := c.meetingMetadata.formatOf(ctx, meetingID)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			ref.Format = format
+		}
 	}
 	return ref.legacyArchivePath(), nil
-}
-
-// ownerPathForFileName is currentOwnerMeetingPath for a caller that holds the
-// meeting as a file name of the form <id>.<ext>.
-func (c ExAppConfig) ownerPathForFileName(ctx context.Context, name string) (string, error) {
-	ref, ok := meetingRefFromFileName(name)
-	if !ok {
-		return "", fmt.Errorf("invalid meeting name")
-	}
-	return c.currentOwnerMeetingPath(ctx, ref)
 }
 
 // meetingNotRetiredByID answers errMeetingRetired while the meeting with this id
@@ -169,53 +173,40 @@ func (c ExAppConfig) retiredMeetingReasonByID(ctx context.Context, meetingID str
 
 // retiredMeeting finds the tombstone of the meeting with this id, if any.
 func (s *Store) retiredMeeting(ctx context.Context, meetingID string) (meetingLifecycle, bool, error) {
-	if meetingID == "" || path.Base(meetingID) != meetingID {
+	if !validMeetingID(meetingID) {
 		return meetingLifecycle{}, false, fmt.Errorf("invalid meeting name")
 	}
-	for _, key := range lifecycleKeysForID(meetingID) {
-		m, ok, err := s.meetingLifecycle(ctx, key)
-		if err != nil {
-			return meetingLifecycle{}, false, err
-		}
-		if ok && (m.State == "retiring" || m.State == "retired") {
-			return m, true, nil
-		}
+	m, ok, err := s.meetingLifecycle(ctx, meetingID)
+	if err != nil || !ok || (m.State != "retiring" && m.State != "retired") {
+		return meetingLifecycle{}, false, err
 	}
-	return meetingLifecycle{}, false, nil
+	return m, true, nil
 }
 
-// meetingLifecycleByID is the lifecycle row of the meeting with this id, in
-// whichever format it was published.
+// meetingLifecycleByID is the lifecycle row of the meeting with this id, or
+// none for a malformed id.
 func (s *Store) meetingLifecycleByID(ctx context.Context, meetingID string) (meetingLifecycle, bool, error) {
-	for _, key := range lifecycleKeysForID(meetingID) {
-		m, ok, err := s.meetingLifecycle(ctx, key)
-		if err != nil || ok {
-			return m, ok, err
-		}
+	if !validMeetingID(meetingID) {
+		return meetingLifecycle{}, false, nil
 	}
-	return meetingLifecycle{}, false, nil
+	return s.meetingLifecycle(ctx, meetingID)
 }
 
 // remoteOperationPending reports whether a retention operation on the
 // meeting with this id is journalled and not completed.
 func (s *Store) remoteOperationPending(ctx context.Context, meetingID string) (bool, error) {
-	keys := lifecycleKeysForID(meetingID)
-	if len(keys) == 0 {
+	if !validMeetingID(meetingID) {
 		return false, nil
 	}
-	encoded, err := json.Marshal(keys)
-	if err != nil {
-		return false, err
-	}
 	var pending bool
-	err = s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM remote_retention_operation WHERE name IN (SELECT value FROM json_each(?)) AND status!='completed')`, string(encoded)).Scan(&pending)
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM remote_retention_operation WHERE name=? AND status!='completed')`, meetingID).Scan(&pending)
 	return pending, err
 }
 
 // validLifecycleKeyOrEmpty passes a well-formed key through and turns
 // anything else into "", which no row has.
 func validLifecycleKeyOrEmpty(key string) string {
-	if !validLifecycleKey(key) {
+	if !validMeetingID(key) {
 		return ""
 	}
 	return key

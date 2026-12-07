@@ -36,14 +36,14 @@ func (s *annotationService) dropRetiredTitles(ctx context.Context, titles map[st
 	}
 	names := make([]string, 0, len(titles))
 	for name := range titles {
-		names = append(names, meetingIDFromAnnotationsKey(name))
+		names = append(names, name)
 	}
 	retired, err := s.rt.store.retiredAmong(ctx, names)
 	if err != nil {
 		return err
 	}
 	for name := range titles {
-		if retired[meetingIDFromAnnotationsKey(name)] {
+		if retired[name] {
 			delete(titles, name)
 		}
 	}
@@ -51,11 +51,11 @@ func (s *annotationService) dropRetiredTitles(ctx context.Context, titles map[st
 }
 
 // retiredAmong is the ids of the given meetings that retention is retiring
-// or has retired, in whichever format each was published. Only these names are read: the save that
+// or has retired. Only these ids are read: the save that
 // calls it holds the annotations write lock, and the lifecycle table keeps
 // every meeting ever retired.
 func (s *Store) retiredAmong(ctx context.Context, meetingIDs []string) (map[string]bool, error) {
-	encoded, err := json.Marshal(keysForIDs(meetingIDs, lifecycleKeysForID))
+	encoded, err := json.Marshal(meetingIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (s *Store) retiredAmong(ctx context.Context, meetingIDs []string) (map[stri
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
-		retired[meetingIDFromLifecycleKey(name)] = true
+		retired[name] = true
 	}
 	return retired, rows.Err()
 }

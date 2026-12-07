@@ -34,7 +34,7 @@ func TestRetentionInventoryAdoptsDoneImports(t *testing.T) {
 	entry, _ := json.Marshal(map[string]string{
 		"audioPath": "./meetings/" + importName, "createdAtUtc": "2026-08-12T10:00:00Z",
 	})
-	if err := metadata.Put(ctx, 77, importName, entry); err != nil {
+	if err := metadata.Put(ctx, 77, fileRef(importName), entry); err != nil {
 		t.Fatal(err)
 	}
 	service := &annotationService{rt: rt, exapp: ExAppConfig{meetingMetadata: metadata, sharePaths: &recordingSharePathCache{
@@ -58,7 +58,7 @@ func TestRetentionInventoryAdoptsDoneImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(meetings) != 1 || meetings[0].Name != meetingIDFromFileName(importName) || meetings[0].Format != meetingFormatOpus {
+	if len(meetings) != 1 || meetings[0].Name != fixtureKey(importName) || meetings[0].Format != meetingFormatOpus {
 		t.Fatalf("done import not adopted: %+v", meetings)
 	}
 	if meetings[0].Anchor != "2026-08-12T10:00:00Z" || meetings[0].AnchorSource != "createdAtUtc" {

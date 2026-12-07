@@ -104,8 +104,8 @@ func TestTopicsPreviewUnreadableLockIsLockedAndLogged(t *testing.T) {
 // Locked, every USER route answers exactly as it does while suggestions are
 // switched off, even with the Settings switch on and data stored.
 func TestTopicsLockedRoutesAnswerAsSwitchedOff(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	gets := []string{"", "library/tag_release/history", "library/tag_release/rooms", "meetings/MEETING1", "coverage", "review", "proposals"}
 	posts := map[string]string{
 		"library":                       createTopicBody("r1", "Budget", "Money."),
@@ -251,7 +251,7 @@ func TestTopicsLockedWorkerAndHookDoNothing(t *testing.T) {
 	}
 	s.rt.queuePublishedTopics(publishTask{JobID: "job-h", AttemptNumber: 1, OpusSHA256: "digest"}, site)
 	var hooked int
-	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE opus_name='job-h.opus'`).Scan(&hooked); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE meeting_id='job-h'`).Scan(&hooked); err != nil {
 		t.Fatal(err)
 	}
 	if hooked != 0 {
@@ -260,7 +260,7 @@ func TestTopicsLockedWorkerAndHookDoNothing(t *testing.T) {
 
 	unlockTopicsPreview(t, s)
 	s.rt.queuePublishedTopics(publishTask{JobID: "job-h", AttemptNumber: 1, OpusSHA256: "digest"}, site)
-	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE opus_name='job-h.opus'`).Scan(&hooked); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE meeting_id='job-h'`).Scan(&hooked); err != nil {
 		t.Fatal(err)
 	}
 	if hooked != 1 {

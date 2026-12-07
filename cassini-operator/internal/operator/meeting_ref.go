@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"fmt"
 	"path"
 	"strings"
 )
@@ -117,99 +118,26 @@ func meetingRefsForID(id string) []meetingRef {
 	return refs
 }
 
-// Store keys. Each store keys meetings by its own column. Every read and
-// write of a key goes through the pair for its store, so moving a store from
-// file names to ids (#475) changes these functions and its migration, and no
-// caller. Stores still keyed by file name say so below.
+// Every store keys a meeting by its id (#475): the job and lifecycle tables
+// in the main database (migration 0032), the meeting metadata database
+// (version 3), the annotations database (schema 10), and the search and
+// topic passage indexes, which rebuild. A file name is never a key: where a
+// store needs the file, it keeps the format, or the file's Nextcloud id and
+// path, beside the key.
 
-// lifecycleKey keys meeting_lifecycle and remote_retention_operation in the
-// main database: the meeting id (migration 0032), with the format in its own
-// column.
-func (r meetingRef) lifecycleKey() string { return r.ID }
-
-// meetingIDFromLifecycleKey is the meeting id a meeting_lifecycle key holds,
-// or "" when key is not one.
-func meetingIDFromLifecycleKey(key string) string {
-	if !validLifecycleKey(key) {
-		return ""
+// checkMeetingID refuses a store write keyed by anything but a meeting id,
+// a file name above all.
+func checkMeetingID(id string) error {
+	if !validMeetingID(id) {
+		return fmt.Errorf("%q is not a meeting id", id)
 	}
-	return key
+	return nil
 }
 
-// validLifecycleKey reports whether key can be a meeting id: one path
-// segment, as every id Cassini mints is.
-func validLifecycleKey(key string) bool {
-	return key != "" && key != "." && key != ".." && path.Base(key) == key && !strings.ContainsAny(key, "\\\x00")
-}
-
-// lifecycleKeysForID is every key a meeting with this id may have in
-// meeting_lifecycle: since it is keyed by id, just the one.
-func lifecycleKeysForID(id string) []string {
-	if !validLifecycleKey(id) {
-		return nil
-	}
-	return []string{id}
-}
-
-// Still keyed by file name, <id>.<ext>:
-
-// metadataKey keys meeting_metadata and recorded_at_file_backfill in the
-// meeting metadata database.
-func (r meetingRef) metadataKey() string { return r.fileName() }
-
-func meetingIDFromMetadataKey(key string) string { return meetingIDFromFileName(key) }
-
-// meetingFormatFromMetadataKey is the format of the meeting a
-// meeting_metadata key holds.
-func meetingFormatFromMetadataKey(key string) (meetingFormat, bool) {
-	ref, ok := meetingRefFromFileName(key)
-	return ref.Format, ok
-}
-
-func metadataKeysForID(id string) []string { return keysForID(id, meetingRef.metadataKey) }
-
-// annotationsKey keys the annotations database: marks, titles and topic
-// decisions.
-func (r meetingRef) annotationsKey() string { return r.fileName() }
-
-func meetingIDFromAnnotationsKey(key string) string { return meetingIDFromFileName(key) }
-
-// meetingFormatFromAnnotationsKey is the format of the meeting an
-// annotations key holds.
-func meetingFormatFromAnnotationsKey(key string) (meetingFormat, bool) {
-	ref, ok := meetingRefFromFileName(key)
-	return ref.Format, ok
-}
-
-func annotationsKeysForID(id string) []string { return keysForID(id, meetingRef.annotationsKey) }
-
-// searchKey keys the search index (search.sqlite3), and topicsKey the topic
-// passage store (topics.sqlite3). Both are rebuilt from the files on any
-// schema change.
-func (r meetingRef) searchKey() string { return r.fileName() }
-
-func meetingIDFromSearchKey(key string) string { return meetingIDFromFileName(key) }
-
-func (r meetingRef) topicsKey() string { return r.fileName() }
-
-func meetingIDFromTopicsKey(key string) string { return meetingIDFromFileName(key) }
-
-// keysForIDs is keysFor applied to each id in turn.
-func keysForIDs(ids []string, keysFor func(string) []string) []string {
-	keys := make([]string, 0, len(meetingFormats)*len(ids))
-	for _, id := range ids {
-		keys = append(keys, keysFor(id)...)
-	}
-	return keys
-}
-
-func keysForID(id string, key func(meetingRef) string) []string {
-	refs := meetingRefsForID(id)
-	keys := make([]string, 0, len(refs))
-	for _, ref := range refs {
-		keys = append(keys, key(ref))
-	}
-	return keys
+// validMeetingID reports whether id can be a meeting id: one path segment,
+// as every id Cassini mints is, and not a file name.
+func validMeetingID(id string) bool {
+	return id != "" && id != "." && id != ".." && path.Base(id) == id && !strings.ContainsAny(id, "\\\x00") && !isMeetingFile(id)
 }
 
 // meetingPath is the catalog field that locates a meeting's file: its

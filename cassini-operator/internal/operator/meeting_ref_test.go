@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"reflect"
 	"testing"
 )
 
@@ -35,23 +34,18 @@ func TestMeetingRefFromFileNameRefusesWhatIsNotAMeetingFile(t *testing.T) {
 	}
 }
 
-// The lifecycle ledger is keyed by id (migration 0032): one key per meeting,
-// whatever its format. Stores still keyed by file name try the recording
-// first, then the transcript.
-func TestKeysForIDFollowEachStoresKeying(t *testing.T) {
-	if got := lifecycleKeysForID("JOB1"); !reflect.DeepEqual(got, []string{"JOB1"}) {
-		t.Fatalf("lifecycleKeysForID = %v", got)
-	}
-	for _, bad := range []string{"", "a/b", ".."} {
-		if got := lifecycleKeysForID(bad); got != nil {
-			t.Fatalf("lifecycleKeysForID(%q) = %v, want none", bad, got)
+// Every store keys a meeting by its id, so a key is never a path, and never
+// a file name: a store write keyed by one is refused.
+func TestMeetingIDIsNeitherAPathNorAFileName(t *testing.T) {
+	for _, id := range []string{"01M8PSRZG4SYS2FM9HCKYVZ885", "2026-03-11T10:00:00.weekly"} {
+		if err := checkMeetingID(id); err != nil {
+			t.Fatalf("checkMeetingID(%q) = %v", id, err)
 		}
 	}
-	if got := (meetingRef{ID: "JOB1", Format: meetingFormatJSON}).lifecycleKey(); got != "JOB1" {
-		t.Fatalf("lifecycleKey = %q", got)
-	}
-	if got := keysForIDs([]string{"A", "B"}, metadataKeysForID); !reflect.DeepEqual(got, []string{"A.opus", "A.json", "B.opus", "B.json"}) {
-		t.Fatalf("keysForIDs = %v", got)
+	for _, bad := range []string{"", ".", "..", "a/b", "a\\b", "JOB1.opus", "JOB1.json"} {
+		if err := checkMeetingID(bad); err == nil {
+			t.Fatalf("checkMeetingID(%q) accepted", bad)
+		}
 	}
 }
 
@@ -67,12 +61,12 @@ func TestMeetingFormatSetsContentType(t *testing.T) {
 // Only a recording has speakers to edit. A transcript-only meeting used to
 // come back with its whole file name as the job id.
 func TestSpeakerJobIDIsARecordingsJob(t *testing.T) {
-	if got := speakerJobID("JOB1.opus"); got != "JOB1" {
+	if got := speakerJobID(fileRef("JOB1.opus")); got != "JOB1" {
 		t.Fatalf("speakerJobID(JOB1.opus) = %q", got)
 	}
-	for _, name := range []string{"JOB1.json", "JOB1", "notes.txt"} {
-		if got := speakerJobID(name); got != "" {
-			t.Fatalf("speakerJobID(%q) = %q, want empty", name, got)
+	for _, ref := range []meetingRef{{ID: "JOB1", Format: meetingFormatJSON}, {ID: "JOB1"}, {ID: "a/b", Format: meetingFormatOpus}} {
+		if got := speakerJobID(ref); got != "" {
+			t.Fatalf("speakerJobID(%+v) = %q, want empty", ref, got)
 		}
 	}
 }

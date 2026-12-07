@@ -130,9 +130,9 @@ func exportTopicVerdicts(ctx context.Context, store *topicsStore, w io.Writer) (
 		err := scan(&r.Meeting, &r.Topic, &r.Verdict, &r.Source, &r.At, &r.DefinitionSHA, &r.ScorerKey,
 			&r.Rule, &r.SupportWords, &r.Peak, &r.MinMargin, &r.Language, &r.LanguageConfidence, &r.DetectorVersion)
 		return r, err
-	}, `SELECT v.opus_name,v.tag_id,v.verdict,v.source,v.at,COALESCE(v.definition_sha,''),COALESCE(v.scorer_key,''),
+	}, `SELECT v.meeting_id,v.tag_id,v.verdict,v.source,v.at,COALESCE(v.definition_sha,''),COALESCE(v.scorer_key,''),
  COALESCE(v.rule,''),v.support_words,v.peak,v.min_margin,COALESCE(m.language,''),m.language_confidence,COALESCE(m.detector_version,'')
- FROM topic_verdict v LEFT JOIN topic_meeting m ON m.opus_name=v.opus_name ORDER BY v.opus_name,v.tag_id`)
+ FROM topic_verdict v LEFT JOIN topic_meeting m ON m.meeting_id=v.meeting_id ORDER BY v.meeting_id,v.tag_id`)
 	if err != nil {
 		return 0, err
 	}

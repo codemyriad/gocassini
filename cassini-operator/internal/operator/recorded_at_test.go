@@ -149,11 +149,11 @@ func TestMeetingSortKeyMixesInstantsAndLabels(t *testing.T) {
 			entry["recordedAtUtc"] = it.instant
 		}
 		raw, _ := json.Marshal(entry)
-		if err := metadata.Put(context.Background(), int64(i+1), it.id+".opus", raw); err != nil {
+		if err := metadata.Put(context.Background(), int64(i+1), fileRef(it.id+".opus"), raw); err != nil {
 			t.Fatal(err)
 		}
 	}
-	rows, err := metadata.db.Query(`SELECT opus_name FROM meeting_metadata ORDER BY ` + meetingMetadataSortKeySQL + ` DESC, file_id DESC`)
+	rows, err := metadata.db.Query(`SELECT meeting_id FROM meeting_metadata ORDER BY ` + meetingMetadataSortKeySQL + ` DESC, file_id DESC`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestMeetingSortKeyMixesInstantsAndLabels(t *testing.T) {
 	for rows.Next() {
 		var name string
 		_ = rows.Scan(&name)
-		got = append(got, meetingIDFromFileName(name))
+		got = append(got, fixtureKey(name))
 	}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("SQL order = %v, want %v", got, want)

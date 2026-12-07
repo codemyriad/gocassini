@@ -61,7 +61,7 @@ func TestPublishedStoragePublicationAndMetadataDates(t *testing.T) {
 		3: `{"meetingPath":"./meetings/created.json","createdAtUtc":"2026-01-01T23:00:00-02:00"}`,
 	} {
 		name := map[int64]string{1: "known.json", 2: "orphan.opus", 3: "created.json"}[id]
-		if err := metadata.Put(t.Context(), id, name, json.RawMessage(raw)); err != nil {
+		if err := metadata.Put(t.Context(), id, fileRef(name), json.RawMessage(raw)); err != nil {
 			t.Fatal(err)
 		}
 	}

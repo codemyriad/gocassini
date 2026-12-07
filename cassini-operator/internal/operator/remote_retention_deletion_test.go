@@ -89,17 +89,17 @@ func testWholeMeetingDeletionIdentityAndRecovery(t *testing.T, ext string) {
 			}
 			defer search.Close()
 			rt.searchStore = search
-			if err := metadata.Put(ctx, m.FileID, meetingRef{ID: m.Name, Format: m.Format}.metadataKey(), []byte(`{"id":"m","meetingPath":"meetings/m`+ext+`"}`)); err != nil {
+			if err := metadata.Put(ctx, m.FileID, meetingRef{ID: m.Name, Format: m.Format}, []byte(`{"id":"m","meetingPath":"meetings/m`+ext+`"}`)); err != nil {
 				t.Fatal(err)
 			}
-			if err := search.ReplaceMeeting(ctx, meetingRef{ID: m.Name, Format: m.Format}.searchKey(), "digest", searchRowSourceWords, []searchRow{{Text: "secret words"}}); err != nil {
+			if err := search.ReplaceMeeting(ctx, meetingRef{ID: m.Name, Format: m.Format}.ID, "digest", searchRowSourceWords, []searchRow{{Text: "secret words"}}); err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range []string{meetingRef{ID: m.Name, Format: m.Format}.annotationsKey(), "other.opus"} {
-				if _, err := annotations.db.Exec(`INSERT INTO meeting_annotations(opus_name,state) VALUES(?,'ready')`, name); err != nil {
+			for _, name := range []string{meetingRef{ID: m.Name, Format: m.Format}.ID, "other"} {
+				if _, err := annotations.db.Exec(`INSERT INTO meeting_annotations(meeting_id,state) VALUES(?,'ready')`, name); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := annotations.db.Exec(`INSERT INTO annotation_receipt(caller,request_id,opus_name,request_hash,response,snapshot) VALUES('alice',?,?, 'hash',?,0)`, name, name, []byte(`{"notes":"private"}`)); err != nil {
+				if _, err := annotations.db.Exec(`INSERT INTO annotation_receipt(caller,request_id,meeting_id,request_hash,response,snapshot) VALUES('alice',?,?, 'hash',?,0)`, name, name, []byte(`{"notes":"private"}`)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -138,17 +138,17 @@ func testWholeMeetingDeletionIdentityAndRecovery(t *testing.T, ext string) {
 			}{
 				{`SELECT COUNT(*) FROM meeting_metadata`, metadata.db},
 				{`SELECT COUNT(*) FROM segment_ref`, search.db},
-				{`SELECT COUNT(*) FROM meeting_annotations WHERE opus_name='m` + ext + `'`, annotations.db},
+				{`SELECT COUNT(*) FROM meeting_annotations WHERE meeting_id='m'`, annotations.db},
 			} {
 				if err := check.db.QueryRow(check.query).Scan(&count); err != nil || count != 0 {
 					t.Fatalf("cleanup %s count=%d err=%v", check.query, count, err)
 				}
 			}
 			var receipt string
-			if err := annotations.db.QueryRow(`SELECT response FROM annotation_receipt WHERE opus_name='m` + ext + `'`).Scan(&receipt); err != nil || receipt != `{"expired":true}` {
+			if err := annotations.db.QueryRow(`SELECT response FROM annotation_receipt WHERE meeting_id='m'`).Scan(&receipt); err != nil || receipt != `{"expired":true}` {
 				t.Fatalf("receipt %s %v", receipt, err)
 			}
-			if err := annotations.db.QueryRow(`SELECT response FROM annotation_receipt WHERE opus_name='other.opus'`).Scan(&receipt); err != nil || receipt != `{"notes":"private"}` {
+			if err := annotations.db.QueryRow(`SELECT response FROM annotation_receipt WHERE meeting_id='other'`).Scan(&receipt); err != nil || receipt != `{"notes":"private"}` {
 				t.Fatalf("unrelated receipt %s %v", receipt, err)
 			}
 			if scenario == "restore" {

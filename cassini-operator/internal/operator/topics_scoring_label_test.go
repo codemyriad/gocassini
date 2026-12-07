@@ -9,7 +9,7 @@ import (
 func topicTestDirectVerdicts(t *testing.T, s *topicsService, name string) int {
 	t.Helper()
 	var n int
-	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE opus_name=? AND tag_id='tag_x' AND source=?`, name, topicVerdictSourceDirect).Scan(&n); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE meeting_id=? AND tag_id='tag_x' AND source=?`, name, topicVerdictSourceDirect).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -36,7 +36,7 @@ func TestTopicsTheInPlaceRescoreMatchesARenamedTopicByItsNewName(t *testing.T) {
 		t.Fatal("the renamed topic was confirmed on a tag that carries its old name")
 	}
 	var state string
-	if err := s.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id='tag_x'`, meeting).Scan(&state); err != nil || state != topicSuggestionPending {
+	if err := s.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE meeting_id=? AND tag_id='tag_x'`, meeting).Scan(&state); err != nil || state != topicSuggestionPending {
 		t.Fatalf("the renamed topic is not suggested: %q %v", state, err)
 	}
 }

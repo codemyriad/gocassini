@@ -244,7 +244,7 @@ func (s *Store) retiredMeetingJobs(ctx context.Context) (map[string]bool, error)
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
-		retired[meetingIDFromLifecycleKey(name)] = true
+		retired[name] = true
 	}
 	return retired, rows.Err()
 }

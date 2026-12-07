@@ -30,14 +30,14 @@ func candidateAt(meeting string, day int, start int64, v []float32) proposalCand
 func TestClusteringKeepsRecurringGroupsAndIsDeterministic(t *testing.T) {
 	var candidates []proposalCandidate
 	// A theme on three meetings on three days, near enough to join.
-	for i, m := range []string{"a.opus", "b.opus", "c.opus"} {
+	for i, m := range []string{"a", "b", "c"} {
 		candidates = append(candidates, candidateAt(m, i+1, 100000, uvec(1, 0.1*float32(i), 0, 0)))
 		candidates = append(candidates, candidateAt(m, i+1, 200000, uvec(1, 0.05, 0.05, 0)))
 	}
 	// Another on two meetings only: not recurring enough.
-	candidates = append(candidates, candidateAt("a.opus", 1, 300000, uvec(0, 0, 1, 0)), candidateAt("b.opus", 2, 300000, uvec(0, 0, 1, 0)))
+	candidates = append(candidates, candidateAt("a", 1, 300000, uvec(0, 0, 1, 0)), candidateAt("b", 2, 300000, uvec(0, 0, 1, 0)))
 	// One theme on three meetings of the same day: not three days.
-	for _, m := range []string{"d.opus", "e.opus", "f.opus"} {
+	for _, m := range []string{"d", "e", "f"} {
 		candidates = append(candidates, candidateAt(m, 5, 100000, uvec(0, 1, 0, 0)))
 	}
 	groups, _ := clusterProposals(context.Background(), append([]proposalCandidate(nil), candidates...))
@@ -54,10 +54,10 @@ func TestClusteringKeepsRecurringGroupsAndIsDeterministic(t *testing.T) {
 
 func TestProposalIdentityAcrossPassesAndModels(t *testing.T) {
 	v := topicVersions{ModelRevision: "m@1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
-	group := proposalGroup{Members: []proposalCandidate{candidateAt("a.opus", 1, 0, uvec(1, 0)), candidateAt("b.opus", 2, 0, uvec(1, 0)), candidateAt("c.opus", 3, 0, uvec(1, 0))}, Centroid: uvec(1, 0)}
+	group := proposalGroup{Members: []proposalCandidate{candidateAt("a", 1, 0, uvec(1, 0)), candidateAt("b", 2, 0, uvec(1, 0)), candidateAt("c", 3, 0, uvec(1, 0))}, Centroid: uvec(1, 0)}
 	stored := []storedProposal{
-		{ID: "other", ModelRevision: "m@1", Recipe: "r1", Chunker: "natural-1", Centroid: uvec(0, 1), Members: []proposalCandidate{candidateAt("x.opus", 1, 0, nil)}},
-		{ID: "same", ModelRevision: "m@1", Recipe: "r1", Chunker: "natural-1", Centroid: uvec(0, 1), Members: []proposalCandidate{candidateAt("a.opus", 1, 0, nil), candidateAt("b.opus", 2, 0, nil)}},
+		{ID: "other", ModelRevision: "m@1", Recipe: "r1", Chunker: "natural-1", Centroid: uvec(0, 1), Members: []proposalCandidate{candidateAt("x", 1, 0, nil)}},
+		{ID: "same", ModelRevision: "m@1", Recipe: "r1", Chunker: "natural-1", Centroid: uvec(0, 1), Members: []proposalCandidate{candidateAt("a", 1, 0, nil), candidateAt("b", 2, 0, nil)}},
 	}
 	if got, _ := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
 		t.Fatalf("member overlap: %v", got)
@@ -73,7 +73,7 @@ func TestProposalIdentityAcrossPassesAndModels(t *testing.T) {
 	if got, _ := matchProposals([]proposalGroup{group}, stored, v); got[0] != -1 {
 		t.Fatalf("an old-space centroid must not match: %v", got)
 	}
-	stored[1].Members = []proposalCandidate{{Opus: "a.opus", StartMS: 5000, EndMS: 30000}, {Opus: "b.opus", StartMS: 2000, EndMS: 28000}}
+	stored[1].Members = []proposalCandidate{{Opus: "a", StartMS: 5000, EndMS: 30000}, {Opus: "b", StartMS: 2000, EndMS: 28000}}
 	if got, _ := matchProposals([]proposalGroup{group}, stored, v); got[0] != 1 {
 		t.Fatalf("time overlap: %v", got)
 	}
@@ -88,10 +88,10 @@ func TestCentroidMatchingTakesTheNearestProposalAfterMemberMatches(t *testing.T)
 		p.ModelRevision, p.Recipe, p.Chunker = v.ModelRevision, v.RecipeVersion, v.ChunkerVersion
 		return p
 	}
-	group := proposalGroup{Members: []proposalCandidate{candidateAt("a.opus", 1, 0, uvec(1, 0)), candidateAt("b.opus", 2, 0, uvec(1, 0)), candidateAt("c.opus", 3, 0, uvec(1, 0))}, Centroid: uvec(1, 0)}
+	group := proposalGroup{Members: []proposalCandidate{candidateAt("a", 1, 0, uvec(1, 0)), candidateAt("b", 2, 0, uvec(1, 0)), candidateAt("c", 3, 0, uvec(1, 0))}, Centroid: uvec(1, 0)}
 	stored := []storedProposal{
-		space(storedProposal{ID: "tp_aaa", State: proposalDismissed, Centroid: uvec(1, 0.45), Members: []proposalCandidate{candidateAt("x.opus", 1, 0, nil)}}),
-		space(storedProposal{ID: "tp_bbb", State: proposalOpen, Centroid: uvec(1, 0.01), Members: []proposalCandidate{candidateAt("y.opus", 1, 0, nil)}}),
+		space(storedProposal{ID: "tp_aaa", State: proposalDismissed, Centroid: uvec(1, 0.45), Members: []proposalCandidate{candidateAt("x", 1, 0, nil)}}),
+		space(storedProposal{ID: "tp_bbb", State: proposalOpen, Centroid: uvec(1, 0.01), Members: []proposalCandidate{candidateAt("y", 1, 0, nil)}}),
 	}
 	if cos := topicCosine(group.Centroid, stored[0].Centroid); cos < proposalMatchCentroid {
 		t.Fatalf("the fixture needs both proposals near enough: %.3f", cos)
@@ -101,8 +101,8 @@ func TestCentroidMatchingTakesTheNearestProposalAfterMemberMatches(t *testing.T)
 	}
 	// A larger group near tp_bbb comes first, but a later group holds
 	// tp_bbb's members: the proposal is its own.
-	larger := proposalGroup{Members: append([]proposalCandidate{candidateAt("d.opus", 4, 0, uvec(1, 0))}, group.Members...), Centroid: uvec(1, 0)}
-	owner := proposalGroup{Members: []proposalCandidate{candidateAt("y.opus", 1, 0, uvec(1, 0.3))}, Centroid: uvec(1, 0.3)}
+	larger := proposalGroup{Members: append([]proposalCandidate{candidateAt("d", 4, 0, uvec(1, 0))}, group.Members...), Centroid: uvec(1, 0)}
+	owner := proposalGroup{Members: []proposalCandidate{candidateAt("y", 1, 0, uvec(1, 0.3))}, Centroid: uvec(1, 0.3)}
 	if got, _ := matchProposals([]proposalGroup{larger, owner}, stored, v); got[0] != 0 || got[1] != 1 {
 		t.Fatalf("matches %v: the group with tp_bbb's members continues it, the other takes what is left", got)
 	}
@@ -113,6 +113,8 @@ func TestCentroidMatchingTakesTheNearestProposalAfterMemberMatches(t *testing.T)
 func seedRoomMeeting(t *testing.T, s *topicsService, name, room string, day int, fileID int64, v topicVersions, vector []float32, text string, speakerNames ...string) {
 	t.Helper()
 	ctx := context.Background()
+	ref := fileRef(name)
+	name = ref.ID
 	key, err := s.store.speakerKey(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -123,8 +125,8 @@ func seedRoomMeeting(t *testing.T, s *topicsService, name, room string, day int,
 		mac.Write([]byte(name))
 		speakerHashes = append(speakerHashes, hex.EncodeToString(mac.Sum(nil)))
 	}
-	if _, err := s.store.db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,model_revision,recipe_version,chunker_version,queued_at) VALUES(?,?,'done',0,?,?,?,1)
- ON CONFLICT(opus_name) DO UPDATE SET model_revision=excluded.model_revision`, name, meetingIDFromFileName(name), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion); err != nil {
+	if _, err := s.store.db.Exec(`INSERT INTO topic_meeting(meeting_id,job_id,state,priority,model_revision,recipe_version,chunker_version,queued_at) VALUES(?,?,'done',0,?,?,?,1)
+ ON CONFLICT(meeting_id) DO UPDATE SET model_revision=excluded.model_revision`, name, name, v.ModelRevision, v.RecipeVersion, v.ChunkerVersion); err != nil {
 		t.Fatal(err)
 	}
 	set := topicPassageSet{EmbedKey: "k" + name, ModelRevision: v.ModelRevision, ChunkerVersion: v.ChunkerVersion, RecipeVersion: v.RecipeVersion, SpeakerTermHashes: speakerHashes}
@@ -141,8 +143,8 @@ func seedRoomMeeting(t *testing.T, s *topicsService, name, room string, day int,
 		t.Fatal(err)
 	}
 	date := time.Now().AddDate(0, 0, -day).Format("2006-01-02") + " 10:00"
-	entry, _ := json.Marshal(map[string]string{"id": meetingIDFromFileName(name), "roomId": room, "roomName": "Team " + room, "dateLabel": date, "audioPath": "./meetings/" + name})
-	if err := s.rt.meetingMetadata.Put(ctx, fileID, name, entry); err != nil {
+	entry, _ := json.Marshal(map[string]string{"id": name, "roomId": room, "roomName": "Team " + room, "dateLabel": date, "audioPath": "./meetings/" + ref.fileName()})
+	if err := s.rt.meetingMetadata.Put(ctx, fileID, ref, entry); err != nil {
 		t.Fatal(err)
 	}
 	rows := []searchRow{
@@ -164,7 +166,7 @@ func TestAProposalPassFindsARecurringThemeAndKeepsADismissal(t *testing.T) {
 	embedTopicTestControls(t, s)
 	v := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
 	for i, text := range []string{"the parking garage permits are late again", "parking permits for the garage, still waiting", "garage parking permits arrived for some"} {
-		seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), text)
+		seedRoomMeeting(t, s, fmt.Sprintf("m%d", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), text)
 	}
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
@@ -203,7 +205,7 @@ func TestAProposalPassFindsARecurringThemeAndKeepsADismissal(t *testing.T) {
 }
 
 func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	insert := func(id, state string, members ...string) {
 		t.Helper()
@@ -212,13 +214,13 @@ func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T)
 			t.Fatal(err)
 		}
 		for i, m := range members {
-			mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,?,?,?,1)`, id, m, i*1000, i*1000+500)
+			mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,meeting_id,start_ms,end_ms,sim) VALUES(?,?,?,?,1)`, id, m, i*1000, i*1000+500)
 		}
 	}
-	insert("tp_visible", proposalOpen, "MEETING1.opus", "MEETING1.opus")
-	insert("tp_hidden", proposalOpen, "MEETING1.opus", "SECRET.opus")
+	insert("tp_visible", proposalOpen, "MEETING1", "MEETING1")
+	insert("tp_hidden", proposalOpen, "MEETING1", "SECRET")
 	insert("tp_empty", proposalOpen)
-	insert("tp_recompute", proposalRecompute, "MEETING1.opus")
+	insert("tp_recompute", proposalRecompute, "MEETING1")
 	rec := reviewCall(h, http.MethodGet, "proposals", "alice", "")
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(body, "tp_visible") || strings.Contains(body, "tp_hidden") || strings.Contains(body, "tp_empty") || strings.Contains(body, "tp_recompute") {
@@ -250,7 +252,7 @@ func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T)
 	if !exists || row.Label != "Parking permits" || origin != "proposal" || proposal != "tp_visible" {
 		t.Fatalf("topic %+v %s %s", row, origin, proposal)
 	}
-	insert("tp_single", proposalOpen, "MEETING1.opus")
+	insert("tp_single", proposalOpen, "MEETING1")
 	rec = reviewCall(h, http.MethodPost, "proposals/tp_single", "alice", `{"requestId":"single","action":"approve","label":"Garage","definition":"Using the garage."}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("one distinct draft term in both fields should save directly: %d %s", rec.Code, rec.Body)
@@ -266,7 +268,7 @@ func TestProposalsServeOnlyFullyVisibleOnesAndNeedAHumanDefinition(t *testing.T)
 // The inbox lists the themes on most meetings first, greetings and wrap-ups
 // last, whatever the order of the random ids.
 func TestProposalsAreListedLargestFirst(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	for _, p := range []struct {
 		id                 string
@@ -277,7 +279,7 @@ func TestProposalsAreListedLargestFirst(t *testing.T) {
  VALUES(?,'r1','open',?,'m','r1','natural-1','parking / garage','[]',?,?,3,?,1,1)`, p.id, encodeTopicVector(uvec(1, 0)), p.flags, p.meetings, p.passages); err != nil {
 			t.Fatal(err)
 		}
-		mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,0.84),(?,'MEETING1.opus',9000,9500,0.97),(?,'MEETING1.opus',20000,20500,0.9)`, p.id, p.id, p.id)
+		mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,meeting_id,start_ms,end_ms,sim) VALUES(?,'MEETING1',0,500,0.84),(?,'MEETING1',9000,9500,0.97),(?,'MEETING1',20000,20500,0.9)`, p.id, p.id, p.id)
 	}
 	rec := reviewCall(h, http.MethodGet, "proposals", "alice", "")
 	var out struct {
@@ -305,7 +307,7 @@ func TestProposalsAreListedLargestFirst(t *testing.T) {
 // A search index that cannot be read leaves the cards without quotes and
 // writes one line to the log for the request, not one per quote.
 func TestUnreadableQuotesAreLoggedOncePerListing(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	search, err := openSearchStore(filepath.Join(t.TempDir(), "search.db"), log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
@@ -318,7 +320,7 @@ func TestUnreadableQuotesAreLoggedOncePerListing(t *testing.T) {
 	var logged bytes.Buffer
 	topics.logger = log.New(&logged, "", 0)
 	for _, id := range []string{"tp_a", "tp_b", "tp_c"} {
-		seedOpenProposal(t, topics.store.db, id, "MEETING1.opus")
+		seedOpenProposal(t, topics.store.db, id, "MEETING1")
 	}
 	rec := reviewCall(h, http.MethodGet, "proposals", "alice", "")
 	var out struct {
@@ -340,7 +342,7 @@ func TestUnreadableQuotesAreLoggedOncePerListing(t *testing.T) {
 func TestProposalEvidenceIsTheNearestPassageOfTheFiveNearestMeetings(t *testing.T) {
 	var members []proposalCandidate
 	for i := range 7 {
-		name := fmt.Sprintf("m%d.opus", i)
+		name := fmt.Sprintf("m%d", i)
 		// Each meeting's first passage is its weakest; the later the meeting
 		// sorts, the nearer its best passage.
 		members = append(members,
@@ -351,7 +353,7 @@ func TestProposalEvidenceIsTheNearestPassageOfTheFiveNearestMeetings(t *testing.
 	for _, m := range proposalEvidenceMembers(members) {
 		got = append(got, fmt.Sprintf("%s@%d", m.Opus, m.StartMS))
 	}
-	if want := "m6.opus@1000,m5.opus@1000,m4.opus@1000,m3.opus@1000,m2.opus@1000"; strings.Join(got, ",") != want {
+	if want := "m6@1000,m5@1000,m4@1000,m3@1000,m2@1000"; strings.Join(got, ",") != want {
 		t.Fatalf("evidence %v, want %s", got, want)
 	}
 }
@@ -364,7 +366,7 @@ func seedOpenProposal(t *testing.T, db *sql.DB, id string, members ...string) {
 		t.Fatal(err)
 	}
 	for i, m := range members {
-		if _, err := db.Exec(`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,?,?,?,1)`, id, m, i*1000, i*1000+500); err != nil {
+		if _, err := db.Exec(`INSERT INTO topic_proposal_member(proposal_id,meeting_id,start_ms,end_ms,sim) VALUES(?,?,?,?,1)`, id, m, i*1000, i*1000+500); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -373,11 +375,11 @@ func seedOpenProposal(t *testing.T, db *sql.DB, id string, members ...string) {
 // Dismiss, its replay, Restore and Link through the route, with the states,
 // conflicts and rows each leaves.
 func TestProposalDecisionsRoundTrip(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	ctx := context.Background()
-	seedOpenProposal(t, db, "tp_a", "MEETING1.opus")
-	seedOpenProposal(t, db, "tp_b", "MEETING1.opus")
+	seedOpenProposal(t, db, "tp_a", "MEETING1")
+	seedOpenProposal(t, db, "tp_b", "MEETING1")
 	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error {
 		return insertLibraryTopic(ctx, tx, "bob", 1, libraryInsert{TagID: "tag_budget", Label: "Budget", Definition: "Money for the year.", Origin: "manual"})
 	}); err != nil {
@@ -422,7 +424,7 @@ func TestProposalDecisionsRoundTrip(t *testing.T) {
 		}
 	}
 	var targets int
-	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE caller='alice' AND request_id='d1' AND opus_name='MEETING1.opus'`), &targets)
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE caller='alice' AND request_id='d1' AND meeting_id='MEETING1'`), &targets)
 	if targets != 1 {
 		t.Fatal("the receipt of a decision names the meetings the proposal draws on")
 	}
@@ -459,9 +461,9 @@ func TestAProposalDecisionKeepsItsRequestHash(t *testing.T) {
 	if got := topicRequestHash("proposal", "tp_a", proposalAction{RequestID: "d1", Action: "dismiss"}); got != stored {
 		t.Fatalf("the hash of a dismissal is %s, not the stored %s", got, stored)
 	}
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
-	seedOpenProposal(t, db, "tp_a", "MEETING1.opus")
+	seedOpenProposal(t, db, "tp_a", "MEETING1")
 	body := `{"requestId":"d1","action":"dismiss"}`
 	if rec := reviewCall(h, http.MethodPost, "proposals/tp_a", "alice", body); rec.Code != http.StatusOK {
 		t.Fatalf("dismiss: %d %s", rec.Code, rec.Body)
@@ -475,10 +477,10 @@ func TestAProposalDecisionKeepsItsRequestHash(t *testing.T) {
 // A card named after a retired topic can make a separate topic beside it, as
 // the topic editor can.
 func TestApprovingWithARetiredTopicsNameCanMakeASeparateTopic(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	ctx := context.Background()
-	seedOpenProposal(t, db, "tp_a", "MEETING1.opus")
+	seedOpenProposal(t, db, "tp_a", "MEETING1")
 	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error {
 		return insertLibraryTopic(ctx, tx, "bob", 1, libraryInsert{TagID: "tag_hiring", Label: "hiring", Definition: "Hiring people.", Origin: "tag"})
 	}); err != nil {
@@ -506,13 +508,13 @@ func TestApprovingWithARetiredTopicsNameCanMakeASeparateTopic(t *testing.T) {
 }
 
 func TestRetiringAHiddenMemberHidesTheProposalUntilRecomputed(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','dismissed',x'00','m','r1','natural-1','a / b','[]','{}',3,3,3,1,1)`)
-	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1),('tp1','OTHER.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1',0,500,1),('tp1','OTHER',0,500,1)`)
 	ctx := context.Background()
-	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "OTHER.opus", meetingRetireReasonExpired) }); err != nil {
+	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "OTHER", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
 	}
 	var state, prior string
@@ -533,7 +535,7 @@ func TestRecomputeRebuildsFromLiveMeetingsAndGoesStaleBelowThree(t *testing.T) {
 	embedTopicTestControls(t, s)
 	v := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
 	for i := range 4 {
-		seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), "garage parking permits again")
+		seedRoomMeeting(t, s, fmt.Sprintf("m%d", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), "garage parking permits again")
 	}
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
@@ -556,11 +558,11 @@ func TestRecomputeRebuildsFromLiveMeetingsAndGoesStaleBelowThree(t *testing.T) {
 		mustScan(t, s.store.db.QueryRow(`SELECT state,meeting_count FROM topic_proposal WHERE id=?`, id), &st, &n)
 		return st, n
 	}
-	retire("m3.opus")
+	retire("m3")
 	if st, n := state(); st != proposalOpen || n != 3 {
 		t.Fatalf("after one retirement: %s %d", st, n)
 	}
-	retire("m2.opus")
+	retire("m2")
 	if st, n := state(); st != proposalStale || n != 2 {
 		t.Fatalf("below three meetings: %s %d", st, n)
 	}
@@ -573,7 +575,7 @@ func proposalFixture(t *testing.T, n int, text string, speakers ...string) (*top
 	embedTopicTestControls(t, s)
 	v := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
 	for i := range n {
-		seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), text, speakers...)
+		seedRoomMeeting(t, s, fmt.Sprintf("m%d", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), text, speakers...)
 	}
 	if err := s.proposalPass(context.Background()); err != nil {
 		t.Fatal(err)
@@ -622,7 +624,7 @@ func TestANamingReadThatFailsIsLoggedAndKeepsTheNames(t *testing.T) {
 	if name == "" || !strings.Contains(logged.String(), "room room-a: naming:") {
 		t.Fatalf("draft name %q after a pass that could not read search; log: %s", name, logged.String())
 	}
-	if quote, err := s.quoteRange(ctx, "m0.opus", 0, 200000); quote != "" || err == nil {
+	if quote, err := s.quoteRange(ctx, "m0", 0, 200000); quote != "" || err == nil {
 		t.Fatalf("quote %q, error %v", quote, err)
 	}
 }
@@ -636,14 +638,14 @@ func TestARoomsOtherSpeakersNeverNameAProposal(t *testing.T) {
 	ctx := context.Background()
 	v := topicVersions{ModelRevision: "embeddinggemma-2-text-int8@rev1", ChunkerVersion: "natural-1", RecipeVersion: "r1"}
 	for i := range 3 {
-		seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), "zelda owes us the garage permits, ask zelda, zelda again", "anna")
+		seedRoomMeeting(t, s, fmt.Sprintf("m%d", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), "zelda owes us the garage permits, ask zelda, zelda again", "anna")
 	}
 	// Zelda spoke in the room once, in a meeting embedded under an older
 	// model, which clustering leaves out.
 	old := v
 	old.ModelRevision = "embeddinggemma-2-text-int8@rev0"
-	seedRoomMeeting(t, s, "z.opus", "room-a", 7, 9, old, uvec(0, 0, 0, 1), "something else entirely", "zelda")
-	seedRoomMeeting(t, s, "other.opus", "room-b", 7, 10, v, uvec(0, 0, 0, 1), "something else entirely", "garage")
+	seedRoomMeeting(t, s, "z", "room-a", 7, 9, old, uvec(0, 0, 0, 1), "something else entirely", "zelda")
+	seedRoomMeeting(t, s, "other", "room-b", 7, 10, v, uvec(0, 0, 0, 1), "something else entirely", "garage")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -655,14 +657,14 @@ func TestARoomsOtherSpeakersNeverNameAProposal(t *testing.T) {
 	// The same after a retirement, when the proposal is named again from its
 	// live members.
 	for i := 3; i < 5; i++ {
-		seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), "zelda owes us the garage permits, ask zelda, zelda again", "anna")
+		seedRoomMeeting(t, s, fmt.Sprintf("m%d", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0), "zelda owes us the garage permits, ask zelda, zelda again", "anna")
 	}
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
 	}
-	retireTopicTestMeeting(t, s, "m4.opus")
-	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m4.opus", meetingRetireReasonExpired) }); err != nil {
+	retireTopicTestMeeting(t, s, "m4")
+	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m4", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
 	}
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
@@ -698,8 +700,8 @@ func TestADecidedProposalKeepsItsDecisionThroughRecompute(t *testing.T) {
 	s, v, id := proposalFixture(t, 3, "garage parking permits")
 	ctx := context.Background()
 	mustExec(t, s.store.db, `UPDATE topic_proposal SET state='approved' WHERE id=?`, id)
-	retireTopicTestMeeting(t, s, "m2.opus")
-	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m2.opus", meetingRetireReasonExpired) }); err != nil {
+	retireTopicTestMeeting(t, s, "m2")
+	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m2", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.proposalPass(ctx); err != nil {
@@ -709,7 +711,7 @@ func TestADecidedProposalKeepsItsDecisionThroughRecompute(t *testing.T) {
 		t.Fatalf("after recompute: %s", state)
 	}
 	// The theme comes up again in a new meeting: it stays approved.
-	seedRoomMeeting(t, s, "m9.opus", "room-a", 5, 9, v, uvec(0, 1, 0, 0), "garage parking permits")
+	seedRoomMeeting(t, s, "m9", "room-a", 5, 9, v, uvec(0, 1, 0, 0), "garage parking permits")
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatal(err)
@@ -726,9 +728,9 @@ func TestRecomputeWaitsForMembersOfAnotherModelAndKeepsADismissal(t *testing.T) 
 	// One member was embedded again under another model; another is retired.
 	old := v
 	old.ModelRevision = "embeddinggemma-2-text-int8@rev0"
-	seedRoomMeeting(t, s, "m1.opus", "room-a", 2, 2, old, uvec(0, 1, 0, 0), "garage parking permits")
-	retireTopicTestMeeting(t, s, "m3.opus")
-	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3.opus", meetingRetireReasonExpired) }); err != nil {
+	seedRoomMeeting(t, s, "m1", "room-a", 2, 2, old, uvec(0, 1, 0, 0), "garage parking permits")
+	retireTopicTestMeeting(t, s, "m3")
+	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
 	}
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
@@ -738,9 +740,9 @@ func TestRecomputeWaitsForMembersOfAnotherModelAndKeepsADismissal(t *testing.T) 
 	if state := proposalState(t, s, id); state != proposalRecompute {
 		t.Fatalf("it must wait, hidden, for the member's new vectors: %s", state)
 	}
-	seedRoomMeeting(t, s, "m1.opus", "room-a", 2, 2, v, uvec(0, 1, 0, 0), "garage parking permits")
+	seedRoomMeeting(t, s, "m1", "room-a", 2, 2, v, uvec(0, 1, 0, 0), "garage parking permits")
 	// As the worker does after an embed: the proposal is tried again at once.
-	s.markRoomDirty(ctx, "m1.opus")
+	s.markRoomDirty(ctx, "m1")
 	if err := s.recomputeProposals(ctx, inputs); err != nil {
 		t.Fatal(err)
 	}
@@ -758,7 +760,7 @@ func TestAProposalWaitingInRecomputeIsTriedAgainLaterOrWhenItsRoomChanges(t *tes
 		then func(t *testing.T, s *topicsService, now *time.Time)
 	}{
 		{"ten minutes later", func(t *testing.T, s *topicsService, now *time.Time) { *now = now.Add(proposalRecomputeEvery) }},
-		{"a meeting of the room is embedded", func(t *testing.T, s *topicsService, now *time.Time) { s.markRoomDirty(context.Background(), "m0.opus") }},
+		{"a meeting of the room is embedded", func(t *testing.T, s *topicsService, now *time.Time) { s.markRoomDirty(context.Background(), "m0") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, v, id := proposalFixture(t, 4, "garage parking permits")
@@ -766,11 +768,11 @@ func TestAProposalWaitingInRecomputeIsTriedAgainLaterOrWhenItsRoomChanges(t *tes
 			// Ahead of the dirty mark the retirement leaves.
 			now := time.Now().Add(time.Hour)
 			s.store.now = func() time.Time { return now }
-			retireTopicTestMeeting(t, s, "m3.opus")
-			if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3.opus", meetingRetireReasonExpired) }); err != nil {
+			retireTopicTestMeeting(t, s, "m3")
+			if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3", meetingRetireReasonExpired) }); err != nil {
 				t.Fatal(err)
 			}
-			if err := s.rt.searchStore.ForgetMeeting(ctx, "m0.opus"); err != nil {
+			if err := s.rt.searchStore.ForgetMeeting(ctx, "m0"); err != nil {
 				t.Fatal(err)
 			}
 			inputs, _, _ := s.store.scoringInputs(ctx, v)
@@ -785,7 +787,7 @@ func TestAProposalWaitingInRecomputeIsTriedAgainLaterOrWhenItsRoomChanges(t *tes
 				t.Fatalf("with no text for a member it must wait: %s", state)
 			}
 			// Search holds the text again, but nothing tells the worker.
-			seedRoomMeeting(t, s, "m0.opus", "room-a", 1, 1, v, uvec(0, 1, 0, 0), "garage parking permits")
+			seedRoomMeeting(t, s, "m0", "room-a", 1, 1, v, uvec(0, 1, 0, 0), "garage parking permits")
 			now = now.Add(30 * time.Second)
 			if state := recompute(); state != proposalRecompute {
 				t.Fatalf("it was rebuilt again on the next pass, 30 s later: %s", state)
@@ -808,17 +810,17 @@ func TestARecomputeThatFailsDoesNotHoldBackTheRoomPass(t *testing.T) {
 	s.store.now = func() time.Time { return now }
 	var logged bytes.Buffer
 	s.logger = log.New(&logged, "", 0)
-	retireTopicTestMeeting(t, s, "m3.opus")
-	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3.opus", meetingRetireReasonExpired) }); err != nil {
+	retireTopicTestMeeting(t, s, "m3")
+	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.vectors.db.Exec(`UPDATE passage SET vector=x'00' WHERE opus_name='m0.opus' AND ordinal=0`); err != nil {
+	if _, err := s.vectors.db.Exec(`UPDATE passage SET vector=x'00' WHERE meeting_id='m0' AND ordinal=0`); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 3 {
-		seedRoomMeeting(t, s, fmt.Sprintf("b%d.opus", i), "room-b", i+1, int64(30+i), v, uvec(0, 1, 0, 0), "canteen menu vegetarian options")
+		seedRoomMeeting(t, s, fmt.Sprintf("b%d", i), "room-b", i+1, int64(30+i), v, uvec(0, 1, 0, 0), "canteen menu vegetarian options")
 	}
-	s.markRoomDirty(ctx, "b0.opus")
+	s.markRoomDirty(ctx, "b0")
 	if err := s.proposalPass(ctx); err != nil {
 		t.Fatalf("a pass with one unreadable recompute member: %v", err)
 	}
@@ -845,7 +847,7 @@ func TestARecomputeThatFailsDoesNotHoldBackTheRoomPass(t *testing.T) {
 func TestRecomputeFinishesAProposalThatCannotBeNamed(t *testing.T) {
 	s, _, id := proposalFixture(t, 3, "garage parking permits")
 	ctx := context.Background()
-	for _, name := range []string{"m2.opus", "m1.opus"} {
+	for _, name := range []string{"m2", "m1"} {
 		retireTopicTestMeeting(t, s, name)
 		if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, name, meetingRetireReasonExpired) }); err != nil {
 			t.Fatal(err)
@@ -866,18 +868,18 @@ func TestMeetingSetsReadAMeetingOnce(t *testing.T) {
 	s, _, _ := proposalFixture(t, 3, "garage parking permits")
 	ctx := context.Background()
 	sets := &meetingSets{vectors: s.vectors}
-	first, ok, err := sets.get(ctx, "m0.opus")
+	first, ok, err := sets.get(ctx, "m0")
 	if err != nil || !ok || len(first.Passages) == 0 {
 		t.Fatalf("first read: %d passages, %v, %v", len(first.Passages), ok, err)
 	}
-	if err := s.vectors.replaceMeeting(ctx, "m0.opus", topicPassageSet{EmbedKey: "k2", ModelRevision: "other"}); err != nil {
+	if err := s.vectors.replaceMeeting(ctx, "m0", topicPassageSet{EmbedKey: "k2", ModelRevision: "other"}); err != nil {
 		t.Fatal(err)
 	}
-	again, ok, err := sets.get(ctx, "m0.opus")
+	again, ok, err := sets.get(ctx, "m0")
 	if err != nil || !ok || again.ModelRevision != first.ModelRevision || len(again.Passages) != len(first.Passages) {
 		t.Fatalf("the meeting was read again: %+v, %v, %v", again.ModelRevision, ok, err)
 	}
-	if _, ok, err := sets.get(ctx, "none.opus"); ok || err != nil {
+	if _, ok, err := sets.get(ctx, "none"); ok || err != nil {
 		t.Fatalf("a meeting with no passages: %v, %v", ok, err)
 	}
 }
@@ -896,7 +898,7 @@ func busyRoom(n int) []proposalCandidate {
 	theme := random()
 	var candidates []proposalCandidate
 	for i := range n {
-		candidates = append(candidates, candidateAt(fmt.Sprintf("m%d.opus", i%60), 1+i%28, int64(i)*1000, random()))
+		candidates = append(candidates, candidateAt(fmt.Sprintf("m%d", i%60), 1+i%28, int64(i)*1000, random()))
 	}
 	for i := range 12 {
 		near := random()
@@ -904,7 +906,7 @@ func busyRoom(n int) []proposalCandidate {
 		for d := range v {
 			v[d] = theme[d] + 0.3*near[d]
 		}
-		candidates = append(candidates, candidateAt(fmt.Sprintf("theme%d.opus", i%6), 1+i%6, int64(i)*1000, normalizedSum([][]float32{v})))
+		candidates = append(candidates, candidateAt(fmt.Sprintf("theme%d", i%6), 1+i%6, int64(i)*1000, normalizedSum([][]float32{v})))
 	}
 	return candidates
 }
@@ -941,7 +943,7 @@ func TestASplitDismissedThemeStaysDismissedAndTheCapCountsOpenOnly(t *testing.T)
 	mustExec(t, s.store.db, `UPDATE topic_proposal SET state='dismissed' WHERE id=?`, dismissedID)
 	// A second theme in the same room, and room for one open proposal only.
 	for i := range 3 {
-		seedRoomMeeting(t, s, fmt.Sprintf("n%d.opus", i), "room-a", 10+i, int64(20+i), v, uvec(0, 0.3, 0.95, 0), "canteen menu vegetarian options")
+		seedRoomMeeting(t, s, fmt.Sprintf("n%d", i), "room-a", 10+i, int64(20+i), v, uvec(0, 0.3, 0.95, 0), "canteen menu vegetarian options")
 	}
 	s.proposalMaxOpen = 1
 	s.store.setMeta(ctx, topicMetaNightly, "0")
@@ -961,10 +963,10 @@ func TestASplitDismissedThemeStaysDismissedAndTheCapCountsOpenOnly(t *testing.T)
 	}
 	// The dismissed theme splits: one half matches its row, the other is a
 	// new group made of dismissed passages, and must not be proposed.
-	mustExec(t, s.store.db, `DELETE FROM topic_proposal_member WHERE proposal_id=? AND opus_name='m2.opus'`, dismissedID)
+	mustExec(t, s.store.db, `DELETE FROM topic_proposal_member WHERE proposal_id=? AND meeting_id='m2'`, dismissedID)
 	mustExec(t, s.store.db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp_other','room-a','dismissed',?,?,?,?,'x','[]','{}',3,3,3,1,1)`, encodeTopicVector(uvec(0, 1, 0, 0)), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion)
-	mustExec(t, s.store.db, `INSERT INTO topic_proposal_member SELECT 'tp_other',opus_name,start_ms,end_ms,sim FROM topic_proposal_member WHERE proposal_id=?`, dismissedID)
+	mustExec(t, s.store.db, `INSERT INTO topic_proposal_member SELECT 'tp_other',meeting_id,start_ms,end_ms,sim FROM topic_proposal_member WHERE proposal_id=?`, dismissedID)
 	s.proposalMaxOpen = 5
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
@@ -1000,7 +1002,7 @@ func TestADecidedThemeThatSplitsStaysDecidedOnLaterPasses(t *testing.T) {
 			}
 			// Half of the meetings drift away: the theme is two groups now.
 			for i := 3; i < 6; i++ {
-				seedRoomMeeting(t, s, fmt.Sprintf("m%d.opus", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0.8), "garage parking permits")
+				seedRoomMeeting(t, s, fmt.Sprintf("m%d", i), "room-a", i+1, int64(i+1), v, uvec(0, 1, 0, 0.8), "garage parking permits")
 			}
 			for pass := 1; pass <= 3; pass++ {
 				s.store.setMeta(ctx, topicMetaNightly, "0")
@@ -1009,7 +1011,7 @@ func TestADecidedThemeThatSplitsStaysDecidedOnLaterPasses(t *testing.T) {
 				}
 				var open, members, meetings int
 				mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_proposal WHERE state='open' AND flags_json NOT LIKE '%"edges":true%'`), &open)
-				mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*),COUNT(DISTINCT opus_name) FROM topic_proposal_member WHERE proposal_id=?`, id), &members, &meetings)
+				mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*),COUNT(DISTINCT meeting_id) FROM topic_proposal_member WHERE proposal_id=?`, id), &members, &meetings)
 				if state := proposalState(t, s, id); open != 0 || state != tc.state || members != 12 || meetings != 6 {
 					t.Fatalf("pass %d after the split: %d open themes; the proposal is %s with %d passages of %d meetings", pass, open, state, members, meetings)
 				}
@@ -1032,7 +1034,7 @@ func TestTheNightlyPassDeletesLongStaleProposals(t *testing.T) {
  VALUES(?,'room-a','stale',?,?,?,?,'canteen','[]','{}',3,3,3,1,?)`, row.id, encodeTopicVector(uvec(0, 0, 1, 0)), v.ModelRevision, v.RecipeVersion, v.ChunkerVersion, row.at.Unix()); err != nil {
 			t.Fatal(err)
 		}
-		mustExec(t, s.store.db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'gone.opus',0,500,1)`, row.id)
+		mustExec(t, s.store.db, `INSERT INTO topic_proposal_member(proposal_id,meeting_id,start_ms,end_ms,sim) VALUES(?,'gone',0,500,1)`, row.id)
 	}
 	s.store.setMeta(ctx, topicMetaNightly, "0")
 	if err := s.proposalPass(ctx); err != nil {
@@ -1055,9 +1057,9 @@ func TestARoomThatFailsIsTriedAgainLaterAndTheNightlyPassCompletes(t *testing.T)
 	now := time.Now()
 	s.store.now = func() time.Time { return now }
 	for i := range 3 {
-		seedRoomMeeting(t, s, fmt.Sprintf("b%d.opus", i), "room-b", i+1, int64(30+i), v, uvec(0, 1, 0, 0), "canteen menu vegetarian options")
+		seedRoomMeeting(t, s, fmt.Sprintf("b%d", i), "room-b", i+1, int64(30+i), v, uvec(0, 1, 0, 0), "canteen menu vegetarian options")
 	}
-	if _, err := s.vectors.db.Exec(`UPDATE passage SET vector=x'00' WHERE opus_name='b0.opus' AND ordinal=0`); err != nil {
+	if _, err := s.vectors.db.Exec(`UPDATE passage SET vector=x'00' WHERE meeting_id='b0' AND ordinal=0`); err != nil {
 		t.Fatal(err)
 	}
 	s.store.setMeta(ctx, topicMetaNightly, "0")
@@ -1103,17 +1105,17 @@ func TestRecomputeMapsMovedPassagesAndKeepsStale(t *testing.T) {
 	s, v, id := proposalFixture(t, 4, "garage parking permits")
 	ctx := context.Background()
 	// m0 was transcribed again: its passages start 2 s later.
-	set, _, _ := s.vectors.meeting(ctx, "m0.opus")
+	set, _, _ := s.vectors.meeting(ctx, "m0")
 	for i := range set.Passages {
 		set.Passages[i].StartMS += 2000
 		set.Passages[i].EndMS += 2000
 	}
-	if err := s.vectors.replaceMeeting(ctx, "m0.opus", set); err != nil {
+	if err := s.vectors.replaceMeeting(ctx, "m0", set); err != nil {
 		t.Fatal(err)
 	}
 	mustExec(t, s.store.db, `UPDATE topic_proposal SET state='stale' WHERE id=?`, id)
-	retireTopicTestMeeting(t, s, "m3.opus")
-	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3.opus", meetingRetireReasonExpired) }); err != nil {
+	retireTopicTestMeeting(t, s, "m3")
+	if err := s.store.inTx(ctx, func(tx *sql.Tx) error { return forgetTopicMeeting(ctx, tx, "m3", meetingRetireReasonExpired) }); err != nil {
 		t.Fatal(err)
 	}
 	inputs, _, _ := s.store.scoringInputs(ctx, v)
@@ -1142,14 +1144,14 @@ func TestASkippedEmbedRefreshesTheSpeakersNames(t *testing.T) {
 }
 
 func TestApproveRechecksTheDraftAndTheAdoptedTagInItsTransaction(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	for _, id := range []string{"tp_renamed", "tp_adopt"} {
 		if _, err := db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES(?,'r1','open',?,'m','r1','natural-1','garage','["garage"]','{}',3,3,3,1,1)`, id, encodeTopicVector(uvec(1, 0))); err != nil {
 			t.Fatal(err)
 		}
-		mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'MEETING1.opus',0,500,1)`, id)
+		mustExec(t, db, `INSERT INTO topic_proposal_member(proposal_id,meeting_id,start_ms,end_ms,sim) VALUES(?,'MEETING1',0,500,1)`, id)
 	}
 	// A pass adds a second shared term after the request's initial check.
 	topics.proposalBeforeDecide = func() {
@@ -1203,7 +1205,7 @@ type memberRacingQuerier struct {
 func (q *memberRacingQuerier) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
 	if !q.added && strings.Contains(query, "FROM topic_proposal_member WHERE proposal_id=?") {
 		q.added = true
-		if _, err := q.db.ExecContext(ctx, `INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,'SECRET.opus',0,500,1)`, args[0]); err != nil {
+		if _, err := q.db.ExecContext(ctx, `INSERT INTO topic_proposal_member(proposal_id,meeting_id,start_ms,end_ms,sim) VALUES(?,'SECRET',0,500,1)`, args[0]); err != nil {
 			return nil, err
 		}
 	}
@@ -1211,13 +1213,13 @@ func (q *memberRacingQuerier) QueryContext(ctx context.Context, query string, ar
 }
 
 func TestAProposalGainingAnUnreadableMemberMidReadIsNotServed(t *testing.T) {
-	_, _, topics := topicLibraryService(t, "MEETING1.opus")
+	_, _, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','open',x'00','m','r1','natural-1','a / b','[]','{}',3,3,3,1,1)`)
-	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1',0,500,1)`)
 	q := &memberRacingQuerier{topicQuerier: db, db: db}
-	found, err := visibleProposalsIn(context.Background(), q, []string{"MEETING1.opus"}, "", "")
+	found, err := visibleProposalsIn(context.Background(), q, []string{"MEETING1"}, "", "")
 	if err != nil || !q.added || len(found) != 0 {
 		t.Fatalf("found %+v (raced %v): %v", found, q.added, err)
 	}

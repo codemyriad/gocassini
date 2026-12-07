@@ -83,7 +83,7 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 			// provenance to establish.
 			continue
 		}
-		logical := ref.lifecycleKey()
+		logical := ref.ID
 		formats[id] = ref.Format
 		if previous, ok := ids[logical]; ok && previous != id {
 			ambiguous[logical] = true
@@ -96,16 +96,9 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		skipped = append(skipped, remoteRetentionEffect{Name: logical, Decision: "keep", Action: "skip", Reason: "The meeting has a file in each format, so which one retention manages is unclear; both left unchanged."})
 	}
 	for _, job := range jobs {
-		keys := lifecycleKeysForID(job.ID)
-		if len(keys) == 0 || ambiguous[keys[0]] {
+		name := job.ID
+		if !validMeetingID(name) || ambiguous[name] {
 			continue
-		}
-		name := keys[0]
-		for _, key := range keys {
-			if ids[key] != 0 {
-				name = key
-				break
-			}
 		}
 		if _, ok := byName[name]; ok {
 			continue
@@ -137,7 +130,7 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		if !ok {
 			continue
 		}
-		name := ref.lifecycleKey()
+		name := ref.ID
 		if _, ok := byName[name]; ok {
 			continue
 		}
@@ -260,7 +253,7 @@ func (s *annotationService) prepareRemoteRetention(ctx context.Context, m meetin
 	if action != "retire" {
 		return fmt.Errorf("unsupported retention action")
 	}
-	unlock, ok := s.rt.store.tryLockArtifacts(meetingIDFromLifecycleKey(m.Name))
+	unlock, ok := s.rt.store.tryLockArtifacts(m.Name)
 	if !ok {
 		return nil
 	}
@@ -272,7 +265,7 @@ func (s *annotationService) prepareRemoteRetention(ctx context.Context, m meetin
 	if pending {
 		return nil
 	}
-	job, err := s.rt.store.GetJob(ctx, meetingIDFromLifecycleKey(m.Name))
+	job, err := s.rt.store.GetJob(ctx, m.Name)
 	if err != nil {
 		return err
 	}
@@ -366,7 +359,7 @@ func (s *annotationService) recoverRemoteRetentionPass(ctx context.Context) (rem
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		unlock, ok := s.rt.store.tryLockArtifacts(meetingIDFromLifecycleKey(op.Name))
+		unlock, ok := s.rt.store.tryLockArtifacts(op.Name)
 		if !ok {
 			continue
 		}
@@ -395,7 +388,7 @@ func (s *annotationService) recoverRemoteRetentionPass(ctx context.Context) (rem
 }
 
 func (s *annotationService) resumeRemoteRetention(ctx context.Context, op remoteRetentionOperation) error {
-	if !validLifecycleKey(op.Name) || (op.Action != "retire" && op.Action != remoteRetentionActionDelete) {
+	if !validMeetingID(op.Name) || (op.Action != "retire" && op.Action != remoteRetentionActionDelete) {
 		return fmt.Errorf("invalid retirement intent")
 	}
 	if err := retentionLeafPath(op.Source); err != nil {

@@ -48,10 +48,11 @@ func (r recordedAtIndexReport) String() string {
 }
 
 type recordedAtIndexRow struct {
-	fileID   int64
-	opusName string
-	entry    string
-	column   string
+	fileID    int64
+	meetingID string
+	format    meetingFormat
+	entry     string
+	column    string
 }
 
 // backfillRecordedAtIndex makes one pass. It is idempotent — an entry that
@@ -62,14 +63,14 @@ func (rt *Runtime) backfillRecordedAtIndex(ctx context.Context) (recordedAtIndex
 	if rt == nil || rt.meetingMetadata == nil || rt.store == nil {
 		return report, nil
 	}
-	rows, err := rt.meetingMetadata.db.QueryContext(ctx, `SELECT file_id, opus_name, entry_json, recorded_at_utc FROM meeting_metadata ORDER BY file_id`)
+	rows, err := rt.meetingMetadata.db.QueryContext(ctx, `SELECT file_id, meeting_id, format, entry_json, recorded_at_utc FROM meeting_metadata ORDER BY file_id`)
 	if err != nil {
 		return report, err
 	}
 	var all []recordedAtIndexRow
 	for rows.Next() {
 		var row recordedAtIndexRow
-		if err := rows.Scan(&row.fileID, &row.opusName, &row.entry, &row.column); err != nil {
+		if err := rows.Scan(&row.fileID, &row.meetingID, &row.format, &row.entry, &row.column); err != nil {
 			rows.Close()
 			return report, err
 		}
@@ -89,7 +90,7 @@ func (rt *Runtime) backfillRecordedAtIndex(ctx context.Context) (recordedAtIndex
 		}
 		outcome, source, err := rt.stampRecordedAtRow(ctx, row, recordedAtStateNeeded)
 		if err != nil {
-			return report, fmt.Errorf("stamp %s: %w", row.opusName, err)
+			return report, fmt.Errorf("stamp %s: %w", row.meetingID, err)
 		}
 		switch outcome {
 		case recordedAtStamped:
@@ -122,14 +123,14 @@ const (
 // backfill as fileState (needed, or pending where the administrator already
 // asked for it).
 func (rt *Runtime) stampRecordedAtRow(ctx context.Context, row recordedAtIndexRow, fileState string) (recordedAtStampOutcome, recordedAtSource, error) {
-	return rt.stampRecordedAtRowWith(ctx, row, func(ctx context.Context, tx *sql.Tx, opusName, value string) error {
-		return queueRecordedAtFileTx(ctx, tx, opusName, value, fileState)
+	return rt.stampRecordedAtRowWith(ctx, row, func(ctx context.Context, tx *sql.Tx, meetingID, value string) error {
+		return queueRecordedAtFileTx(ctx, tx, meetingID, value, fileState)
 	})
 }
 
 // stampRecordedAtRowWith is stampRecordedAtRow with the file's entry written
 // by enter, in the same transaction as the stamp.
-func (rt *Runtime) stampRecordedAtRowWith(ctx context.Context, row recordedAtIndexRow, enter func(ctx context.Context, tx *sql.Tx, opusName, value string) error) (recordedAtStampOutcome, recordedAtSource, error) {
+func (rt *Runtime) stampRecordedAtRowWith(ctx context.Context, row recordedAtIndexRow, enter func(ctx context.Context, tx *sql.Tx, meetingID, value string) error) (recordedAtStampOutcome, recordedAtSource, error) {
 	if present := entryRecordedAtUTC(json.RawMessage(row.entry)); present != "" {
 		// The entry states its instant; the column only mirrors it. A file
 		// that says so needs no rewrite, so nothing is queued.
@@ -140,7 +141,7 @@ func (rt *Runtime) stampRecordedAtRowWith(ctx context.Context, row recordedAtInd
 		}
 		return recordedAtPresent, "", nil
 	}
-	jobID := meetingIDFromMetadataKey(row.opusName)
+	jobID := row.meetingID
 	var started sql.NullString
 	err := rt.store.db.QueryRowContext(ctx, `SELECT record_started_at FROM jobs WHERE id = ?`, jobID).Scan(&started)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -174,8 +175,8 @@ func (rt *Runtime) stampRecordedAtRowWith(ctx context.Context, row recordedAtInd
 	} else if n == 0 {
 		return recordedAtRaced, "", nil
 	}
-	if format, _ := meetingFormatFromMetadataKey(row.opusName); format == meetingFormatOpus {
-		if err := enter(ctx, tx, row.opusName, value); err != nil {
+	if row.format == meetingFormatOpus {
+		if err := enter(ctx, tx, row.meetingID, value); err != nil {
 			return 0, "", err
 		}
 	}
@@ -187,8 +188,8 @@ func (rt *Runtime) stampRecordedAtRowWith(ctx context.Context, row recordedAtInd
 
 // queueRecordedAtFileTx records that the delivered file should carry value,
 // as state (needed or pending). A file already entered keeps its progress.
-func queueRecordedAtFileTx(ctx context.Context, tx *sql.Tx, opusName, value, state string) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO recorded_at_file_backfill(opus_name, recorded_at_utc, state, updated_at) VALUES(?, ?, ?, ?) ON CONFLICT(opus_name) DO NOTHING`, opusName, value, state, nowUTCString())
+func queueRecordedAtFileTx(ctx context.Context, tx *sql.Tx, meetingID, value, state string) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO recorded_at_file_backfill(meeting_id, recorded_at_utc, state, updated_at) VALUES(?, ?, ?, ?) ON CONFLICT(meeting_id) DO NOTHING`, meetingID, value, state, nowUTCString())
 	return err
 }
 
@@ -197,11 +198,11 @@ func queueRecordedAtFileTx(ctx context.Context, tx *sql.Tx, opusName, value, sta
 // statement: pending when the old file had been asked for (any state past
 // needed), needed otherwise. One statement, so a start committing meanwhile
 // is either seen (pending) or comes after (and converts needed itself).
-func requeueRepublishedRecordedAtFileTx(ctx context.Context, tx *sql.Tx, opusName, value string) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO recorded_at_file_backfill(opus_name, recorded_at_utc, state, updated_at) VALUES(?, ?, 'needed', ?)
- ON CONFLICT(opus_name) DO UPDATE SET recorded_at_utc=excluded.recorded_at_utc,
+func requeueRepublishedRecordedAtFileTx(ctx context.Context, tx *sql.Tx, meetingID, value string) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO recorded_at_file_backfill(meeting_id, recorded_at_utc, state, updated_at) VALUES(?, ?, 'needed', ?)
+ ON CONFLICT(meeting_id) DO UPDATE SET recorded_at_utc=excluded.recorded_at_utc,
  state=CASE WHEN recorded_at_file_backfill.state='needed' THEN 'needed' ELSE 'pending' END,
- attempts=0, retry_at=0, last_error='', last_error_code='', last_error_params='', updated_at=excluded.updated_at`, opusName, value, nowUTCString())
+ attempts=0, retry_at=0, last_error='', last_error_code='', last_error_params='', updated_at=excluded.updated_at`, meetingID, value, nowUTCString())
 	return err
 }
 
@@ -211,13 +212,13 @@ func requeueRepublishedRecordedAtFileTx(ctx context.Context, tx *sql.Tx, opusNam
 // just replaced — entered afresh (requeueRepublishedRecordedAtFileTx). A
 // republish neither starts the migration for a file nobody asked about nor
 // drops one somebody did.
-func (rt *Runtime) stampPublishedRecordedAt(ctx context.Context, fileID int64, opusName string) error {
+func (rt *Runtime) stampPublishedRecordedAt(ctx context.Context, fileID int64, meetingID string) error {
 	if rt == nil || rt.meetingMetadata == nil || rt.store == nil {
 		return nil
 	}
 	var row recordedAtIndexRow
-	err := rt.meetingMetadata.db.QueryRowContext(ctx, `SELECT file_id, opus_name, entry_json, recorded_at_utc FROM meeting_metadata WHERE file_id=?`, fileID).Scan(&row.fileID, &row.opusName, &row.entry, &row.column)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && row.opusName != opusName) {
+	err := rt.meetingMetadata.db.QueryRowContext(ctx, `SELECT file_id, meeting_id, format, entry_json, recorded_at_utc FROM meeting_metadata WHERE file_id=?`, fileID).Scan(&row.fileID, &row.meetingID, &row.format, &row.entry, &row.column)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && row.meetingID != meetingID) {
 		return nil
 	}
 	if err != nil {
@@ -235,7 +236,7 @@ func (rt *Runtime) stampPublishedRecordedAt(ctx context.Context, fileID int64, o
 	}
 	switch outcome {
 	case recordedAtPresent, recordedAtNoJob, recordedAtNoEvidence:
-		if _, err := rt.meetingMetadata.db.ExecContext(ctx, `DELETE FROM recorded_at_file_backfill WHERE opus_name=?`, opusName); err != nil {
+		if _, err := rt.meetingMetadata.db.ExecContext(ctx, `DELETE FROM recorded_at_file_backfill WHERE meeting_id=?`, meetingID); err != nil {
 			return err
 		}
 	}
@@ -245,12 +246,12 @@ func (rt *Runtime) stampPublishedRecordedAt(ctx context.Context, fileID int64, o
 
 // adoptFileRecordedAt records what a delivered file itself states when it
 // disagrees with the index: the manifest is the record.
-func (rt *Runtime) adoptFileRecordedAt(ctx context.Context, opusName, value string) error {
+func (rt *Runtime) adoptFileRecordedAt(ctx context.Context, meetingID, value string) error {
 	normalized := normalizedRecordedAtUTC(value)
 	if normalized == "" {
 		return fmt.Errorf("file states an invalid recordedAtUtc %q", value)
 	}
-	rows, err := rt.meetingMetadata.db.QueryContext(ctx, `SELECT file_id, entry_json FROM meeting_metadata WHERE opus_name=?`, opusName)
+	rows, err := rt.meetingMetadata.db.QueryContext(ctx, `SELECT file_id, entry_json FROM meeting_metadata WHERE meeting_id=?`, meetingID)
 	if err != nil {
 		return err
 	}

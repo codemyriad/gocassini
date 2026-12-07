@@ -14,7 +14,7 @@ func TestRoomNamesMigrationPreservesOriginalsAndFutureSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := `{"id":"A","audioPath":"./meetings/A.opus","roomId":"rm_one","roomName":"Alice","extension":{"n":1}}`
-	if _, err := old.db.Exec(`INSERT INTO meeting_metadata VALUES(1,'A.opus','2026-10-21',?,'now')`, raw); err != nil {
+	if _, err := old.db.Exec(`INSERT INTO meeting_metadata(file_id,meeting_id,date_label,entry_json,indexed_at) VALUES(1,'A.opus','2026-10-21',?,'now')`, raw); err != nil {
 		t.Fatal(err)
 	}
 	old.Close()
@@ -69,7 +69,7 @@ func TestRoomNamesDefaultsProjectionAndRebuild(t *testing.T) {
 	defer s.Close()
 	ctx := context.Background()
 	raw := json.RawMessage(`{"id":"A","audioPath":"./meetings/A.opus","roomId":"one","roomName":"Alice"}`)
-	if err := s.Put(ctx, 1, "A.opus", raw); err != nil {
+	if err := s.Put(ctx, 1, fileRef("A.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	for _, v := range []struct{ name, source, at string }{
@@ -101,7 +101,7 @@ func TestRoomNamesDefaultsProjectionAndRebuild(t *testing.T) {
 	if _, err := s.db.Exec(`DELETE FROM meeting_metadata`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Put(ctx, 22, "A.opus", raw); err != nil {
+	if err := s.Put(ctx, 22, fileRef("A.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	names, _ = s.roomNames(ctx, []string{"one"})
@@ -174,7 +174,7 @@ func TestRoomNamesReconcileLegacyAndRejectUnrelatedIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if err := rt.meetingMetadata.Put(ctx, 1, "old.opus", raw); err != nil {
+	if err := rt.meetingMetadata.Put(ctx, 1, fileRef("old.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	calls := 0
@@ -197,7 +197,7 @@ func TestRoomNamesReconcileLegacyAndRejectUnrelatedIdentity(t *testing.T) {
 	}
 	// Same imported meeting/job id but a different opaque room is not lineage.
 	other := json.RawMessage(`{"id":"old","roomId":"imported-other","roomName":"Other","audioPath":"./meetings/old.opus"}`)
-	if err := rt.meetingMetadata.Put(ctx, 2, "old.opus", other); err != nil {
+	if err := rt.meetingMetadata.Put(ctx, 2, fileRef("old.opus"), other); err != nil {
 		t.Fatal(err)
 	}
 	if err := rt.reconcileRoomNames(ctx); err != nil {
@@ -227,7 +227,7 @@ func TestRoomNamesReconcileBacksOffUnresolvedRooms(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if err := rt.meetingMetadata.Put(ctx, 1, "old.opus", raw); err != nil {
+	if err := rt.meetingMetadata.Put(ctx, 1, fileRef("old.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	calls := 0

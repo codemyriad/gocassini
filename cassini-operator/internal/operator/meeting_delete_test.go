@@ -94,26 +94,26 @@ func TestPrepareMeetingDeletion(t *testing.T) {
 			f := newMeetingDeleteFixture(t, ext)
 			ctx := context.Background()
 			name := "m" + ext
-			if err := f.rt.meetingMetadata.Put(ctx, 42, name, []byte(`{"id":"m","meetingPath":"meetings/`+name+`"}`)); err != nil {
+			if err := f.rt.meetingMetadata.Put(ctx, 42, fileRef(name), []byte(`{"id":"m","meetingPath":"meetings/`+name+`"}`)); err != nil {
 				t.Fatal(err)
 			}
-			if err := f.rt.searchStore.ReplaceMeeting(ctx, name, "digest", searchRowSourceWords, []searchRow{{Text: "secret words"}}); err != nil {
+			if err := f.rt.searchStore.ReplaceMeeting(ctx, "m", "digest", searchRowSourceWords, []searchRow{{Text: "secret words"}}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := f.annotations.db.Exec(`INSERT INTO meeting_annotations(opus_name,state) VALUES(?,'ready')`, name); err != nil {
+			if _, err := f.annotations.db.Exec(`INSERT INTO meeting_annotations(meeting_id,state) VALUES(?,'ready')`, "m"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := f.annotations.db.Exec(`INSERT INTO annotation_receipt(caller,request_id,opus_name,request_hash,response,snapshot) VALUES('alice','r1',?,'hash',?,0)`, name, []byte(`{"notes":"private"}`)); err != nil {
+			if _, err := f.annotations.db.Exec(`INSERT INTO annotation_receipt(caller,request_id,meeting_id,request_hash,response,snapshot) VALUES('alice','r1',?,'hash',?,0)`, "m", []byte(`{"notes":"private"}`)); err != nil {
 				t.Fatal(err)
 			}
 
-			if err := f.service.prepareMeetingDeletion(ctx, name); err != nil {
+			if err := f.service.prepareMeetingDeletion(ctx, "m"); err != nil {
 				t.Fatal(err)
 			}
 			if *f.exists || *f.deletes != 1 {
 				t.Fatalf("exists=%v deletes=%d", *f.exists, *f.deletes)
 			}
-			got, ok, err := f.rt.store.meetingLifecycle(ctx, meetingIDFromFileName(name))
+			got, ok, err := f.rt.store.meetingLifecycle(ctx, fixtureKey(name))
 			if err != nil || !ok || got.State != "retired" || got.Reason != meetingRetireReasonDeleted {
 				t.Fatalf("lifecycle %+v ok=%v err=%v", got, ok, err)
 			}
@@ -128,18 +128,18 @@ func TestPrepareMeetingDeletion(t *testing.T) {
 				t.Fatalf("search count=%d err=%v", count, err)
 			}
 			var receipt string
-			if err := f.annotations.db.QueryRow(`SELECT response FROM annotation_receipt WHERE opus_name=?`, name).Scan(&receipt); err != nil || receipt != `{"deleted":true}` {
+			if err := f.annotations.db.QueryRow(`SELECT response FROM annotation_receipt WHERE meeting_id=?`, "m").Scan(&receipt); err != nil || receipt != `{"deleted":true}` {
 				t.Fatalf("receipt %s %v", receipt, err)
 			}
 			// The serving guard answers "retired" and names the delete.
-			if err := f.service.exapp.meetingNotRetiredByID(ctx, meetingIDFromFileName(name)); !errors.Is(err, errMeetingRetired) {
+			if err := f.service.exapp.meetingNotRetiredByID(ctx, fixtureKey(name)); !errors.Is(err, errMeetingRetired) {
 				t.Fatalf("tombstone not honored: %v", err)
 			}
-			if reason := f.service.exapp.retiredMeetingReasonByID(ctx, meetingIDFromFileName(name)); reason != meetingRetireReasonDeleted {
+			if reason := f.service.exapp.retiredMeetingReasonByID(ctx, fixtureKey(name)); reason != meetingRetireReasonDeleted {
 				t.Fatalf("reason label %q", reason)
 			}
 			// A replay is already done — not an error, and not a second DELETE.
-			if err := f.service.prepareMeetingDeletion(ctx, name); err != nil {
+			if err := f.service.prepareMeetingDeletion(ctx, "m"); err != nil {
 				t.Fatal(err)
 			}
 			if *f.deletes != 1 {
@@ -182,7 +182,7 @@ func TestDeletedMeetingDisposalReclaimsEverything(t *testing.T) {
 	keep := filepath.Join(root, "unrelated.run", "recording.mkv")
 	mediaFile(t, keep)
 
-	if err := f.service.prepareMeetingDeletion(ctx, "m.opus"); err != nil {
+	if err := f.service.prepareMeetingDeletion(ctx, "m"); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range paths {
@@ -216,7 +216,7 @@ func TestPrepareMeetingDeletionRefusals(t *testing.T) {
 		f := newMeetingDeleteFixture(t, ".opus")
 		unlock := f.rt.store.lockArtifacts("m")
 		defer unlock()
-		if err := f.service.prepareMeetingDeletion(ctx, "m.opus"); !errors.Is(err, errMeetingDeleteBusy) {
+		if err := f.service.prepareMeetingDeletion(ctx, "m"); !errors.Is(err, errMeetingDeleteBusy) {
 			t.Fatalf("want busy, got %v", err)
 		}
 		if *f.deletes != 0 {
@@ -226,7 +226,7 @@ func TestPrepareMeetingDeletionRefusals(t *testing.T) {
 	t.Run("missing-file", func(t *testing.T) {
 		f := newMeetingDeleteFixture(t, ".opus")
 		*f.exists = false
-		if err := f.service.prepareMeetingDeletion(ctx, "m.opus"); err == nil {
+		if err := f.service.prepareMeetingDeletion(ctx, "m"); err == nil {
 			t.Fatal("deletion of a missing file accepted")
 		}
 	})
@@ -238,7 +238,7 @@ func TestPrepareMeetingDeletionRefusals(t *testing.T) {
 		if err := f.rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.service.prepareMeetingDeletion(ctx, "m.opus"); err == nil {
+		if err := f.service.prepareMeetingDeletion(ctx, "m"); err == nil {
 			t.Fatal("replacement deleted under a stale identity")
 		}
 		if *f.deletes != 0 {
@@ -247,7 +247,7 @@ func TestPrepareMeetingDeletionRefusals(t *testing.T) {
 	})
 	t.Run("invalid-name", func(t *testing.T) {
 		f := newMeetingDeleteFixture(t, ".opus")
-		for _, name := range []string{"", "../m.opus", "m.txt", "a/b.opus"} {
+		for _, name := range []string{"", "..", "../m", "a/b", "m.opus"} {
 			if err := f.service.prepareMeetingDeletion(ctx, name); err == nil {
 				t.Fatalf("accepted %q", name)
 			}
@@ -267,7 +267,7 @@ func TestPrepareMeetingDeletionRefusals(t *testing.T) {
 		if _, err := f.rt.store.db.Exec(`UPDATE meeting_lifecycle SET state='retiring',reason='deleted' WHERE name='m'`); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.service.prepareMeetingDeletion(ctx, "m.opus"); err != nil {
+		if err := f.service.prepareMeetingDeletion(ctx, "m"); err != nil {
 			t.Fatal(err)
 		}
 		if *f.exists || *f.deletes != 1 {

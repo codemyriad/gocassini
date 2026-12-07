@@ -34,8 +34,8 @@ func waitForLockWaiters(t *testing.T, key string, n int) {
 // first's annotation receipt under another hash; it answers the first
 // confirm, which stands, rather than a request collision.
 func TestTwoTriesOfAConfirmAcrossAColourChangeAnswerTheFirst(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	key := s.rt.annotationReads().path
 	release, err := annotationMutationLocks.acquire(context.Background(), key)
 	if err != nil {

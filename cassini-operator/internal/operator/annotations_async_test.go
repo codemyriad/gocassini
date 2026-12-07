@@ -47,7 +47,7 @@ func asyncFixture(t *testing.T) (*annotationsNextcloud, *annotationService, http
 	empty := annotateResult{Format: annotateResultFormat, AudioOpusSHA256: testAudioDigest, DurationMS: 60000}
 	data, _ := json.Marshal(empty)
 	nc.seed(annTestRecording, string(data), nil)
-	recordMarks(t, store, "MEETING1.opus", empty)
+	recordMarks(t, store, "MEETING1", empty)
 	s, h := tagChangeService(t, nc.url, snapshotCLI(t), store)
 	return nc, s, h, store
 }
@@ -76,18 +76,18 @@ func TestAnnotationAsyncCommitCoalescesAndReadsLatest(t *testing.T) {
 	if first.Sync.State != "pending" || last.Sync.Desired <= first.Sync.Desired {
 		t.Fatal("versions did not advance")
 	}
-	got, err := store.document(context.Background(), "MEETING1.opus")
+	got, err := store.document(context.Background(), "MEETING1")
 	if err != nil || !sameAnnotationDocument(got.Annotations, last.Annotations) {
 		t.Fatalf("latest read: %+v %v", got, err)
 	}
-	tags, err := store.Vocabulary(context.Background(), []string{"MEETING1.opus"})
+	tags, err := store.Vocabulary(context.Background(), []string{"MEETING1"})
 	if err != nil || len(tags) != 2 {
 		t.Fatalf("query rows not committed: %+v %v", tags, err)
 	}
-	if err = s.syncAnnotation(context.Background(), "MEETING1.opus"); err != nil {
+	if err = s.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.syncAnnotation(context.Background(), "MEETING1.opus"); err != nil {
+	if err = s.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
 	if len(nc.ifMatches()) != 1 {
@@ -122,7 +122,7 @@ func TestAnnotationRequestReplayAndRollback(t *testing.T) {
 	if r := annTestCall(h, http.MethodPost, "MEETING1", "alice", markRequest("three", "req3")); r.Code == 200 {
 		t.Fatal("acknowledged failed transaction")
 	}
-	got, err := store.document(context.Background(), "MEETING1.opus")
+	got, err := store.document(context.Background(), "MEETING1")
 	if err != nil || got.StateToken != second.StateToken {
 		t.Fatalf("head changed on rollback: %+v %v", got, err)
 	}
@@ -147,15 +147,15 @@ func TestAnnotationUploadConfirmsOnlyItsTarget(t *testing.T) {
 		}
 		return transport.RoundTrip(r)
 	})
-	if err := s.syncAnnotation(context.Background(), "MEETING1.opus"); err != nil {
+	if err := s.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := store.document(context.Background(), "MEETING1.opus")
+	got, err := store.document(context.Background(), "MEETING1")
 	if err != nil || got.Sync.Confirmed != first.Sync.Desired || got.Sync.Desired != latest.Sync.Desired || got.Sync.State != "pending" {
 		t.Fatalf("wrong acknowledgement: %+v %v", got, err)
 	}
 	s.client.Transport = transport
-	if err := s.syncAnnotation(context.Background(), "MEETING1.opus"); err != nil {
+	if err := s.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -171,18 +171,18 @@ func TestAnnotationLostPUTResponseRecoversExactSnapshot(t *testing.T) {
 		}
 		return response, err
 	})
-	if err := s.syncAnnotation(context.Background(), "MEETING1.opus"); err == nil {
+	if err := s.syncAnnotation(context.Background(), "MEETING1"); err == nil {
 		t.Fatal("wanted ambiguous PUT")
 	}
 	s.client.Transport = transport
 	postAsync(t, h, markRequest("two", "req2"))
-	if err := s.syncAnnotation(context.Background(), "MEETING1.opus"); err != nil {
+	if err := s.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
 	if len(nc.ifMatches()) != 2 {
 		t.Fatalf("replayed unknown PUT: %v", nc.ifMatches())
 	}
-	got, _ := store.document(context.Background(), "MEETING1.opus")
+	got, _ := store.document(context.Background(), "MEETING1")
 	if got.Sync.State != "saved" {
 		t.Fatalf("not reconciled: %+v", got.Sync)
 	}
@@ -190,14 +190,14 @@ func TestAnnotationLostPUTResponseRecoversExactSnapshot(t *testing.T) {
 func TestAnnotationPendingSurvivesReimportAndUnavailable(t *testing.T) {
 	_, _, h, store := asyncFixture(t)
 	last := postAsync(t, h, markRequest("one", "req1"))
-	if err := store.MarkUnavailable(context.Background(), "MEETING1.opus", "read failed"); err != nil {
+	if err := store.MarkUnavailable(context.Background(), "MEETING1", "read failed"); err != nil {
 		t.Fatal(err)
 	}
 	delivered := annotateResult{Format: annotateResultFormat, AudioOpusSHA256: strings.Repeat("f", 64), DurationMS: 90000}
-	if _, err := store.record(context.Background(), "MEETING1.opus", delivered, false); err != nil {
+	if _, err := store.record(context.Background(), "MEETING1", delivered, false); err != nil {
 		t.Fatal(err)
 	}
-	got, err := store.document(context.Background(), "MEETING1.opus")
+	got, err := store.document(context.Background(), "MEETING1")
 	if err != nil || !sameAnnotationDocument(got.Annotations, last.Annotations) || got.Resolved == nil || *got.Resolved {
 		t.Fatalf("pending state lost or rebound: %+v %v", got, err)
 	}
@@ -216,12 +216,12 @@ func TestAnnotationMissingStoreRefusesWrite(t *testing.T) {
 func TestAnnotationWorkerSelectsLatestAfterFileLock(t *testing.T) {
 	nc, s, h, _ := asyncFixture(t)
 	postAsync(t, h, markRequest("one", "req1"))
-	release, err := annotationWriteLocks.acquire(context.Background(), "MEETING1.opus")
+	release, err := annotationWriteLocks.acquire(context.Background(), "MEETING1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
-	go func() { done <- s.syncAnnotation(context.Background(), "MEETING1.opus") }()
+	go func() { done <- s.syncAnnotation(context.Background(), "MEETING1") }()
 	latest := postAsync(t, h, markRequest("two", "req2"))
 	release()
 	if err := <-done; err != nil {
@@ -239,13 +239,13 @@ func TestAnnotationWorkerBlocksUnexpectedArchiveWithoutLosingDesired(t *testing.
 	other := annotatedFile(t, "", testTagNamespaceA, []testTag{{"other", "external"}}, meetingMark("external", "other"))
 	data, _ := json.Marshal(other)
 	nc.seed(annTestRecording, string(data), nil)
-	err := s.syncAnnotation(context.Background(), "MEETING1.opus")
+	err := s.syncAnnotation(context.Background(), "MEETING1")
 	var blocked *annotationBlocked
 	if !errors.As(err, &blocked) {
 		t.Fatalf("wanted repair block, got %v", err)
 	}
-	s.retryAnnotation("MEETING1.opus", err)
-	got, _ := store.document(context.Background(), "MEETING1.opus")
+	s.retryAnnotation("MEETING1", err)
+	got, _ := store.document(context.Background(), "MEETING1")
 	if got.Sync.State != "blocked" || got.StateToken != last.StateToken {
 		t.Fatalf("desired lost: %+v", got)
 	}
@@ -270,12 +270,12 @@ func TestAnnotationWorkerClassifiesRenderFailures(t *testing.T) {
 			if err := os.WriteFile(s.bin, script, 0755); err != nil {
 				t.Fatal(err)
 			}
-			err = s.syncAnnotation(context.Background(), "MEETING1.opus")
+			err = s.syncAnnotation(context.Background(), "MEETING1")
 			if err == nil {
 				t.Fatal("render failure was ignored")
 			}
-			s.retryAnnotation("MEETING1.opus", err)
-			got, err := store.document(context.Background(), "MEETING1.opus")
+			s.retryAnnotation("MEETING1", err)
+			got, err := store.document(context.Background(), "MEETING1")
 			if err != nil || got.Sync.State != tc.state || got.StateToken != last.StateToken {
 				t.Fatalf("render failure lost desired state or retry classification: %+v %v", got, err)
 			}
@@ -299,7 +299,7 @@ func TestAnnotationDurableScanAndReceiptSurviveRestart(t *testing.T) {
 	defer reopened.Close()
 	s, h = tagChangeService(t, nc.url, snapshotCLI(t), reopened)
 	name, err := s.nextAnnotation()
-	if err != nil || name != "MEETING1.opus" {
+	if err != nil || name != "MEETING1" {
 		t.Fatalf("lost wakeup was not recovered: %q %v", name, err)
 	}
 	s.claimed.Delete(name)
@@ -314,12 +314,12 @@ func TestAnnotationDurableScanAndReceiptSurviveRestart(t *testing.T) {
 func TestAnnotationBulkResumeDoesNotReplayCompletedMutation(t *testing.T) {
 	nc, s, h, store := asyncFixture(t)
 	postAsync(t, h, markRequest("one", "req1"))
-	doc, _ := store.document(context.Background(), "MEETING1.opus")
+	doc, _ := store.document(context.Background(), "MEETING1")
 	var parsed projectedDocument
 	json.Unmarshal(doc.Annotations, &parsed)
 	op := json.RawMessage(`{"op":"relabel","tagId":"` + parsed.Tags[0].ID + `","label":"renamed"}`)
 	job := &tagJob{ID: "resume_test", Actor: "alice", Kind: tagJobRename, TagID: parsed.Tags[0].ID, State: tagJobRunning, Total: 1}
-	if err := s.persistTagJob(job, []string{"MEETING1.opus"}, op, nil); err != nil {
+	if err := s.persistTagJob(job, []string{"MEETING1"}, op, nil); err != nil {
 		t.Fatal(err)
 	}
 	next, _ := tagChangeService(t, nc.url, snapshotCLI(t), store)
@@ -327,7 +327,7 @@ func TestAnnotationBulkResumeDoesNotReplayCompletedMutation(t *testing.T) {
 	if result.Done != 1 || len(result.Failed) != 0 {
 		t.Fatalf("resume failed: %+v", result)
 	}
-	after, _ := store.document(context.Background(), "MEETING1.opus")
+	after, _ := store.document(context.Background(), "MEETING1")
 	if !strings.Contains(string(after.Annotations), "renamed") {
 		t.Fatal("durable target not executed")
 	}
@@ -346,7 +346,7 @@ func TestAnnotationReceiptRetentionAndSnapshotCollection(t *testing.T) {
 	if replay.StateToken != first.StateToken {
 		t.Fatal("pending receipt expired")
 	}
-	if err := s.syncAnnotation(context.Background(), "MEETING1.opus"); err != nil {
+	if err := s.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.collectSnapshots(context.Background()); err != nil {
@@ -391,7 +391,7 @@ func TestAnnotationValidationIsAtomicAndDuplicateMarkIsNoop(t *testing.T) {
 			t.Fatalf("invalid batch: %d %s", r.Code, r.Body.String())
 		}
 	}
-	got, _ := store.document(context.Background(), "MEETING1.opus")
+	got, _ := store.document(context.Background(), "MEETING1")
 	if got.StateToken != first.StateToken {
 		t.Fatal("invalid batch partially committed")
 	}
@@ -400,14 +400,14 @@ func TestAnnotationValidationIsAtomicAndDuplicateMarkIsNoop(t *testing.T) {
 func TestAnnotationDueRetryIsNotStarvedByFreshEdits(t *testing.T) {
 	_, s, h, store := asyncFixture(t)
 	postAsync(t, h, markRequest("one", "req1"))
-	store.db.Exec(`UPDATE annotation_head SET attempts=1,retry_at=unixepoch()-1 WHERE opus_name='MEETING1.opus'`)
+	store.db.Exec(`UPDATE annotation_head SET attempts=1,retry_at=unixepoch()-1 WHERE meeting_id='MEETING1'`)
 	empty := annotateResult{Format: annotateResultFormat, AudioOpusSHA256: testAudioDigest, DurationMS: 60000}
-	recordMarks(t, store, "OTHER.opus", empty)
-	if _, err := store.db.Exec(`INSERT INTO annotation_snapshot(opus_name,result_json) SELECT 'OTHER.opus',result_json FROM annotation_snapshot WHERE id=(SELECT desired FROM annotation_head WHERE opus_name='OTHER.opus');UPDATE annotation_head SET desired=last_insert_rowid() WHERE opus_name='OTHER.opus'`); err != nil {
+	recordMarks(t, store, "OTHER", empty)
+	if _, err := store.db.Exec(`INSERT INTO annotation_snapshot(meeting_id,result_json) SELECT 'OTHER',result_json FROM annotation_snapshot WHERE id=(SELECT desired FROM annotation_head WHERE meeting_id='OTHER');UPDATE annotation_head SET desired=last_insert_rowid() WHERE meeting_id='OTHER'`); err != nil {
 		t.Fatal(err)
 	}
 	name, err := s.nextAnnotation()
-	if err != nil || name != "MEETING1.opus" {
+	if err != nil || name != "MEETING1" {
 		t.Fatalf("due retry starved: %q %v", name, err)
 	}
 	s.claimed.Delete(name)

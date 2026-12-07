@@ -139,7 +139,7 @@ func (t *topicsService) rescorePending(ctx context.Context, versions topicVersio
 // rescoreTopic scores one topic on every checked meeting embedded under the
 // current versions.
 func (t *topicsService) rescoreTopic(ctx context.Context, topic topicForScoring, inputs topicScoringInputs) (int, error) {
-	names, err := queryTopicRows(ctx, t.store.db, scanTopicString, `SELECT opus_name FROM topic_meeting WHERE state=? AND model_revision=? AND recipe_version=? ORDER BY opus_name`,
+	names, err := queryTopicRows(ctx, t.store.db, scanTopicString, `SELECT meeting_id FROM topic_meeting WHERE state=? AND model_revision=? AND recipe_version=? ORDER BY meeting_id`,
 		topicStateDone, inputs.Versions.ModelRevision, inputs.Versions.RecipeVersion)
 	if err != nil {
 		return 0, err

@@ -71,7 +71,8 @@ func newAnnotationsNextcloud(t *testing.T, visible ...string) *annotationsNextcl
 
 	nc := &annotationsNextcloud{fakeNCFiles: newFakeNCFiles(), visible: map[string]bool{}}
 	for _, name := range visible {
-		nc.visible[name] = true
+		// A fixture may name the meeting by id: its file is a recording.
+		nc.visible[fileRef(name).fileName()] = true
 	}
 	nc.seed(annTestRecording, "OPUS-original", nil)
 	nc.seed(annTestSecret, "OPUS-secret", nil)

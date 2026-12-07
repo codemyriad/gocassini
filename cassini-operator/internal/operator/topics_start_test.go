@@ -31,7 +31,7 @@ func TestTopicsAnUnreadableVectorsFileIsReplaced(t *testing.T) {
 	if s.vectors.generation == "" {
 		t.Fatal("the new vectors file has no generation")
 	}
-	if err := s.vectors.replaceMeeting(context.Background(), "job-a.opus", topicPassageSet{EmbedKey: "k"}); err != nil {
+	if err := s.vectors.replaceMeeting(context.Background(), "job-a", topicPassageSet{EmbedKey: "k"}); err != nil {
 		t.Fatalf("the new vectors file cannot be written: %v", err)
 	}
 	if !strings.Contains(logged.String(), "cannot be read") {

@@ -38,7 +38,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 		return annotateResult{}, err
 	}
 	if request.RetrySync {
-		if _, err := store.db.ExecContext(ctx, `UPDATE annotation_head SET blocked=0,retry_at=0,attempts=0,last_error='' WHERE opus_name=?`, opusName); err != nil {
+		if _, err := store.db.ExecContext(ctx, `UPDATE annotation_head SET blocked=0,retry_at=0,attempts=0,last_error='' WHERE meeting_id=?`, opusName); err != nil {
 			return annotateResult{}, err
 		}
 		s.wakeAnnotations()
@@ -50,7 +50,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 		return annotateResult{}, err
 	}
 	defer release()
-	if err := s.exapp.meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(opusName)); err != nil {
+	if err := s.exapp.meetingNotRetiredByID(ctx, opusName); err != nil {
 		return annotateResult{}, annotateNotFound(err)
 	}
 	original, _ := json.Marshal(struct {
@@ -122,7 +122,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 	var result annotateResult
 	err = store.inTx(ctx, func(tx *sql.Tx) error {
 		name := opusName
-		if err := s.exapp.meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(name)); err != nil {
+		if err := s.exapp.meetingNotRetiredByID(ctx, name); err != nil {
 			return annotateNotFound(err)
 		}
 		if request.RequestID != "" {
@@ -157,7 +157,7 @@ func (s *annotationService) commitDocument(ctx context.Context, meetingID, opusN
 			if err != nil {
 				return err
 			}
-			_, err = tx.ExecContext(ctx, `INSERT INTO annotation_receipt(caller,request_id,opus_name,request_hash,response,snapshot) VALUES(?,?,?,?,?,?)`, caller, request.RequestID, name, requestHash, receipt, result.Sync.Desired)
+			_, err = tx.ExecContext(ctx, `INSERT INTO annotation_receipt(caller,request_id,meeting_id,request_hash,response,snapshot) VALUES(?,?,?,?,?,?)`, caller, request.RequestID, name, requestHash, receipt, result.Sync.Desired)
 			return err
 		}
 		return nil
@@ -198,7 +198,7 @@ func mutateAnnotationDocument(ctx context.Context, tx *sql.Tx, name, relPath, ca
 	var lastError string
 	var generation string
 	var republishing bool
-	if err := tx.QueryRowContext(ctx, `SELECT s.result_json,h.desired,h.confirmed,h.attempts,h.blocked,h.last_error,h.republish_json IS NOT NULL FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired WHERE h.opus_name=?`, name).Scan(&data, &desired, &confirmed, &attempts, &blocked, &lastError, &republishing); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT s.result_json,h.desired,h.confirmed,h.attempts,h.blocked,h.last_error,h.republish_json IS NOT NULL FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired WHERE h.meeting_id=?`, name).Scan(&data, &desired, &confirmed, &attempts, &blocked, &lastError, &republishing); err != nil {
 		return err
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT value FROM annotations_meta WHERE key='generation'`).Scan(&generation); err != nil {
@@ -266,7 +266,7 @@ func mutateAnnotationDocument(ctx context.Context, tx *sql.Tx, name, relPath, ca
 		if err != nil {
 			return err
 		}
-		row, err := tx.ExecContext(ctx, `INSERT INTO annotation_snapshot(opus_name,result_json) VALUES(?,?)`, name, encoded)
+		row, err := tx.ExecContext(ctx, `INSERT INTO annotation_snapshot(meeting_id,result_json) VALUES(?,?)`, name, encoded)
 		if err != nil {
 			return err
 		}
@@ -274,7 +274,7 @@ func mutateAnnotationDocument(ctx context.Context, tx *sql.Tx, name, relPath, ca
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE annotation_head SET desired=?,rel_path=? WHERE opus_name=?`, desired, relPath, name); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE annotation_head SET desired=?,rel_path=? WHERE meeting_id=?`, desired, relPath, name); err != nil {
 			return err
 		}
 		projected := projectAnnotations(result.Annotations, result.Resolved, result.AudioOpusSHA256)

@@ -29,7 +29,7 @@ func TestTopicsARecordingThatStartsStopsTheInPlaceRescore(t *testing.T) {
 		t.Fatal("written while a recording ran")
 	}
 	var n int
-	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=?`, meeting).Scan(&n); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE meeting_id=?`, meeting).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {
@@ -88,7 +88,7 @@ func TestTopicsTheInPlaceRescoreSkipsATopicThatChangedDuringIt(t *testing.T) {
 				t.Fatal(err)
 			}
 			var n int
-			if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=? AND tag_id='tag_x'`, meeting).Scan(&n); err != nil {
+			if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE meeting_id=? AND tag_id='tag_x'`, meeting).Scan(&n); err != nil {
 				t.Fatal(err)
 			}
 			if n != 0 {
@@ -143,7 +143,7 @@ func TestTopicsTheWorkerSkipsATopicThatChangedWhileTheMeetingWasScored(t *testin
 				t.Fatalf("the meeting must be done: %+v", got)
 			}
 			var n int
-			if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=? AND tag_id='tag_x'`, name).Scan(&n); err != nil {
+			if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE meeting_id=? AND tag_id='tag_x'`, name).Scan(&n); err != nil {
 				t.Fatal(err)
 			}
 			queue, err := s.store.rescoreQueue(ctx)

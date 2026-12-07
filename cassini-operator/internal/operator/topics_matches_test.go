@@ -30,16 +30,16 @@ func TestDraftPreviewUsesVisibleCurrentPassagesAndLeavesNoTopic(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for i, name := range []string{"shown.opus", "hidden.opus", "stale.opus"} {
+	for i, name := range []string{"shown", "hidden", "stale"} {
 		seedRoomMeeting(t, s, name, "room", i+1, int64(i+1), v, uvec(0, 0, 0, 1), "sample from "+name)
-		if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key=? WHERE opus_name=?`, "k"+name, name); err != nil {
+		if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key=? WHERE meeting_id=?`, "k"+name, name); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='replaced' WHERE opus_name='stale.opus'`); err != nil {
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='replaced' WHERE meeting_id='stale'`); err != nil {
 		t.Fatal(err)
 	}
-	scope := tagScope{visible: []string{"shown.opus", "stale.opus"}, entries: []catalogHydration{{id: "shown", opusName: "shown.opus"}, {id: "stale", opusName: "stale.opus"}}}
+	scope := tagScope{visible: []string{"shown", "stale"}, entries: []catalogHydration{{id: "shown", opusName: "shown"}, {id: "stale", opusName: "stale"}}}
 	const definition = "A draft to preview"
 	out, err := s.matchDraft(ctx, scope, definition, "", 0)
 	if err != nil {
@@ -49,7 +49,7 @@ func TestDraftPreviewUsesVisibleCurrentPassagesAndLeavesNoTopic(t *testing.T) {
 		t.Fatalf("preview %+v", out)
 	}
 	for _, p := range out.Matches {
-		if p.MeetingID != "shown" || p.Quote != "sample from shown.opus" {
+		if p.MeetingID != "shown" || p.Quote != "sample from shown" {
 			t.Fatalf("match %+v", p)
 		}
 	}
@@ -133,8 +133,8 @@ func TestDraftPreviewSaysWhenStarterRulesApplied(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	seedRoomMeeting(t, s, "shown.opus", "room", 1, 1, v, uvec(0, 0, 0, 1), "sample")
-	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='k' WHERE opus_name='shown.opus'`); err != nil {
+	seedRoomMeeting(t, s, "shown", "room", 1, 1, v, uvec(0, 0, 0, 1), "sample")
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='k' WHERE meeting_id='shown'`); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.store.installStarters(ctx); err != nil {
@@ -144,7 +144,7 @@ func TestDraftPreviewSaysWhenStarterRulesApplied(t *testing.T) {
 	if err := s.store.db.QueryRow(`SELECT tag_id,definition FROM topic_library WHERE origin='starter:decisions'`).Scan(&tagID, &definition); err != nil {
 		t.Fatal(err)
 	}
-	scope := tagScope{visible: []string{"shown.opus"}, entries: []catalogHydration{{id: "shown", opusName: "shown.opus"}}}
+	scope := tagScope{visible: []string{"shown"}, entries: []catalogHydration{{id: "shown", opusName: "shown"}}}
 	for text, want := range map[string]bool{definition: true, "Our own idea of a decision.": false} {
 		out, err := s.matchDraft(ctx, scope, text, tagID, 0)
 		if err != nil {
@@ -192,10 +192,10 @@ func newMatchesFixture(t *testing.T) matchesFixture {
 			t.Fatal(err)
 		}
 	}
-	seedRoomMeeting(t, s, "MEETING1.opus", "room", 1, 42, v, uvec(0, 0, 0, 1), "a passage anyone here may read")
-	seedRoomMeeting(t, s, "SECRET.opus", "room", 2, 43, v, uvec(0, 0, 0, 1), "a passage from the hidden meeting")
-	for _, name := range []string{"MEETING1.opus", "SECRET.opus"} {
-		if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key=? WHERE opus_name=?`, "k"+name, name); err != nil {
+	seedRoomMeeting(t, s, "MEETING1", "room", 1, 42, v, uvec(0, 0, 0, 1), "a passage anyone here may read")
+	seedRoomMeeting(t, s, "SECRET", "room", 2, 43, v, uvec(0, 0, 0, 1), "a passage from the hidden meeting")
+	for _, name := range []string{"MEETING1", "SECRET"} {
+		if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key=? WHERE meeting_id=?`, "k"+name, name); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -439,7 +439,7 @@ func TestADraftEmbedARecordingStopsCostsNothing(t *testing.T) {
 		return work, func() {}, true
 	}
 	f.s.drafts.limiter = &searchRateLimiter{buckets: map[string]*searchBucket{}, now: time.Now, burst: 1, refill: time.Hour}
-	scope := tagScope{caller: "alice", visible: []string{"MEETING1.opus"}, entries: []catalogHydration{{id: "MEETING1", opusName: "MEETING1.opus"}}}
+	scope := tagScope{caller: "alice", visible: []string{"MEETING1"}, entries: []catalogHydration{{id: "MEETING1", opusName: "MEETING1"}}}
 	for range 3 {
 		if _, err := f.s.matchDraft(context.Background(), scope, "A draft to preview", "", 0); !errors.Is(err, errPreviewWaiting) {
 			t.Fatalf("an embed a recording stopped: %v", err)

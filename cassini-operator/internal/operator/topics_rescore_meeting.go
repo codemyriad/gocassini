@@ -57,7 +57,7 @@ func (t *topicsService) rescoreTopicOnMeeting(ctx context.Context, topic topicFo
 	scores := scoreMeetingTopics(set.passages(), single)
 	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
 		var key, state string
-		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(embed_key,''),state FROM topic_meeting WHERE opus_name=?`, name).Scan(&key, &state); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(embed_key,''),state FROM topic_meeting WHERE meeting_id=?`, name).Scan(&key, &state); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil
 			}

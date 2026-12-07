@@ -141,7 +141,7 @@ func (s *topicsStore) staleWork(ctx context.Context, v topicVersions, generation
 		var c checked
 		err := scan(&c.name, &c.job, &c.state, &c.key, &c.payload, &c.gen, &c.scorer, &c.attempt, &c.reason, &c.model, &c.finished)
 		return c, err
-	}, `SELECT opus_name,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0),
+	}, `SELECT meeting_id,job_id,state,COALESCE(embed_key,''),COALESCE(payload_sha256,''),COALESCE(vectors_generation,''),COALESCE(scorer_key,''),COALESCE(published_attempt,0),
  reason,COALESCE(model_revision,''),COALESCE(finished_at,0)
  FROM topic_meeting WHERE state IN (?,?,?)`, topicStateDone, topicStateUnavailable, topicStateBlocked)
 	if err != nil {
@@ -268,7 +268,7 @@ func (t *topicsService) rescoreMeeting(ctx context.Context, name string, version
 	err = t.store.inTx(ctx, func(tx *sql.Tx) error {
 		settled, scored = false, false
 		var key, state string
-		err := tx.QueryRowContext(ctx, `SELECT COALESCE(embed_key,''),state FROM topic_meeting WHERE opus_name=?`, name).Scan(&key, &state)
+		err := tx.QueryRowContext(ctx, `SELECT COALESCE(embed_key,''),state FROM topic_meeting WHERE meeting_id=?`, name).Scan(&key, &state)
 		if errors.Is(err, sql.ErrNoRows) {
 			settled = true
 			return nil
@@ -300,7 +300,7 @@ func (t *topicsService) rescoreMeeting(ctx context.Context, name string, version
 		if err := t.store.applyScores(ctx, tx, name, set.PayloadSHA256, current); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET scorer_key=? WHERE opus_name=?`, inputs.ScorerKey, name); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET scorer_key=? WHERE meeting_id=?`, inputs.ScorerKey, name); err != nil {
 			return err
 		}
 		settled, scored = true, true
@@ -367,7 +367,7 @@ func (t *topicsService) queueMissedPublishes(ctx context.Context, archive func()
 	queued := 0
 	for _, target := range listing.targets {
 		priority, ok := published[target.JobID]
-		if !ok || known[target.OpusName] {
+		if !ok || known[target.JobID] {
 			continue
 		}
 		n, err := t.store.queueIfMissing(ctx, target, priority)
@@ -397,7 +397,7 @@ func (s *topicsStore) queueMissing(ctx context.Context, targets []searchBackfill
 	retired := make([]bool, len(targets))
 	for i, t := range targets {
 		attempts[i] = publishedAttempt(ctx, s.lifecycle, t.JobID)
-		if err := s.notRetired(ctx, t.OpusName); errors.Is(err, errMeetingRetired) {
+		if err := s.notRetired(ctx, t.JobID); errors.Is(err, errMeetingRetired) {
 			retired[i] = true
 		} else if err != nil {
 			return 0, err
@@ -413,8 +413,8 @@ func (s *topicsStore) queueMissing(ctx context.Context, targets []searchBackfill
 			if retired[i] {
 				continue
 			}
-			res, err := tx.ExecContext(ctx, `INSERT INTO topic_meeting(opus_name,job_id,state,priority,published_attempt,queued_at) VALUES(?,?,?,?,NULLIF(?,0),?) ON CONFLICT(opus_name) DO NOTHING`,
-				t.OpusName, t.JobID, topicStateQueued, priority, attempts[i], s.unix())
+			res, err := tx.ExecContext(ctx, `INSERT INTO topic_meeting(meeting_id,job_id,state,priority,published_attempt,queued_at) VALUES(?,?,?,?,NULLIF(?,0),?) ON CONFLICT(meeting_id) DO NOTHING`,
+				t.JobID, t.JobID, topicStateQueued, priority, attempts[i], s.unix())
 			if err != nil {
 				return err
 			}
@@ -432,7 +432,7 @@ func (s *topicsStore) queueMissing(ctx context.Context, targets []searchBackfill
 // forgetRetiredVectors drops vectors of meetings retired while topic
 // suggestions could not see it happen (an operator that crashed mid-way).
 func (t *topicsService) forgetRetiredVectors(ctx context.Context) error {
-	names, err := queryTopicRows(ctx, t.vectors.db, scanTopicString, `SELECT opus_name FROM passage_set`)
+	names, err := queryTopicRows(ctx, t.vectors.db, scanTopicString, `SELECT meeting_id FROM passage_set`)
 	if err != nil {
 		return err
 	}
@@ -574,7 +574,7 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 	}
 	present := make(map[string]bool, len(listing.targets))
 	for _, target := range listing.targets {
-		present[strings.TrimSpace(target.OpusName)] = true
+		present[strings.TrimSpace(target.JobID)] = true
 	}
 	type vanished struct{ name, reason string }
 	var retired, notFound []vanished
@@ -591,7 +591,7 @@ func (t *topicsService) forgetVanishedMeetings(ctx context.Context, archive func
 		}
 		reason := ""
 		if t.store.lifecycle != nil {
-			reason = (ExAppConfig{lifecycle: t.store.lifecycle}).retiredMeetingReasonByID(ctx, meetingIDFromAnnotationsKey(name))
+			reason = (ExAppConfig{lifecycle: t.store.lifecycle}).retiredMeetingReasonByID(ctx, name)
 		}
 		if reason != "" {
 			retired = append(retired, vanished{name, reason})
@@ -714,11 +714,11 @@ func (t *topicsService) storedMeetingNames(ctx context.Context) ([]string, error
 		query string
 		args  []any
 	}{
-		{t.store.db, `SELECT opus_name FROM topic_meeting UNION SELECT opus_name FROM topic_suggestion UNION SELECT opus_name FROM topic_verdict UNION SELECT opus_name FROM topic_proposal_member
- UNION SELECT opus_name FROM topic_receipt_target
- UNION SELECT opus_name FROM topic_receipt WHERE opus_name IS NOT NULL AND CAST(response AS TEXT) NOT IN (?,?)`,
+		{t.store.db, `SELECT meeting_id FROM topic_meeting UNION SELECT meeting_id FROM topic_suggestion UNION SELECT meeting_id FROM topic_verdict UNION SELECT meeting_id FROM topic_proposal_member
+ UNION SELECT meeting_id FROM topic_receipt_target
+ UNION SELECT meeting_id FROM topic_receipt WHERE meeting_id IS NOT NULL AND CAST(response AS TEXT) NOT IN (?,?)`,
 			[]any{string(retiredReceipt(meetingRetireReasonDeleted)), string(retiredReceipt(meetingRetireReasonExpired))}},
-		{t.vectors.db, `SELECT opus_name FROM passage_set`, nil},
+		{t.vectors.db, `SELECT meeting_id FROM passage_set`, nil},
 	} {
 		names, err := queryTopicRows(ctx, source.db, scanTopicString, source.query, source.args...)
 		if err != nil {
@@ -785,7 +785,7 @@ func queueTopicBackfill(ctx context.Context, store *topicsStore, targets []searc
 	}
 	unseen := make([]searchBackfillTarget, 0, len(targets))
 	for _, t := range targets {
-		if !known[t.OpusName] {
+		if !known[t.JobID] {
 			unseen = append(unseen, t)
 		}
 	}
@@ -828,7 +828,7 @@ func queueTopicBackfill(ctx context.Context, store *topicsStore, targets []searc
 
 // meetingNames are the meetings that have a work row, in any state.
 func (s *topicsStore) meetingNames(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name FROM topic_meeting`)
+	rows, err := s.db.QueryContext(ctx, `SELECT meeting_id FROM topic_meeting`)
 	if err != nil {
 		return nil, err
 	}
@@ -877,7 +877,7 @@ func newestMeetingsFirst(ctx context.Context, jobs *Store, targets []searchBackf
 		if !order[a].Equal(order[b]) {
 			return order[a].After(order[b])
 		}
-		return out[a].OpusName > out[b].OpusName
+		return out[a].JobID > out[b].JobID
 	})
 	sorted := make([]topicBackfillTarget, len(targets))
 	for i, from := range index {

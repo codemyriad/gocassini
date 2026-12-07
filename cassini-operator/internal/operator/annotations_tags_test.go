@@ -61,11 +61,11 @@ func untouchedUpstream(t *testing.T) *httptest.Server {
 // cannot open never appears, and that meeting's marks move no count.
 func TestTagVocabularyCountsOnlyVisibleMeetings(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}},
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}},
 		meetingMark("m1", "tag_h"), rangeMark("m2", "tag_h", 0, 1000)))
-	recordMarks(t, store, "JOB2.opus", annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_h", "hiring"}, {"tag_s", "layoffs"}},
+	recordMarks(t, store, "JOB2", annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_h", "hiring"}, {"tag_s", "layoffs"}},
 		meetingMark("m1", "tag_h"), rangeMark("m2", "tag_h", 0, 1), rangeMark("m3", "tag_h", 1, 2), meetingMark("m4", "tag_s")))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	rec := getTags(t, tagService(srv.URL, store), "alice")
@@ -89,11 +89,11 @@ func TestTagVocabularyCountsOnlyVisibleMeetings(t *testing.T) {
 // say they are partial.
 func TestTagVocabularyReportsPartialCoverage(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}}, meetingMark("m", "tag_h")))
-	if err := store.MarkUnavailable(t.Context(), "JOB2.opus", "annotations-unreadable"); err != nil {
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}}, meetingMark("m", "tag_h")))
+	if err := store.MarkUnavailable(t.Context(), "JOB2", "annotations-unreadable"); err != nil {
 		t.Fatalf("mark: %v", err)
 	}
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus", "JOB2.opus"}}.server(t)
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1", "JOB2"}}.server(t)
 	defer srv.Close()
 
 	got := decodeTags(t, getTags(t, tagService(srv.URL, store), "alice"))
@@ -105,7 +105,7 @@ func TestTagVocabularyReportsPartialCoverage(t *testing.T) {
 // A caller who may read nothing gets a truthful empty answer.
 func TestTagVocabularyEmptyForDeniedCaller(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}}, meetingMark("m", "tag_h")))
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}}, meetingMark("m", "tag_h")))
 	srv := searchUpstream{catalog: searchTestCatalog, visible: nil}.server(t)
 	defer srv.Close()
 
@@ -153,7 +153,7 @@ func TestTagVocabularyFailsLoudly(t *testing.T) {
 	t.Run("projection unreadable", func(t *testing.T) {
 		store := newTestAnnotationStore(t)
 		_ = store.Close()
-		srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+		srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 		defer srv.Close()
 		rec := getTags(t, tagService(srv.URL, store), "alice")
 		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "not an empty result") {
@@ -231,12 +231,12 @@ func TestSearchTagNarrowingHappensBeforeTheLimit(t *testing.T) {
 // what a tag nobody uses narrows to — its existence is not observable.
 func TestSearchTagOnlyOnHiddenMeetingsIsIndistinguishableFromNone(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the acquisition"))
-	seedSearchable(t, index, "JOB2.opus", seg("s1", "S9", 1000, 4000, "the acquisition"))
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the acquisition"))
+	seedSearchable(t, index, "JOB2", seg("s1", "S9", 1000, 4000, "the acquisition"))
 	tags := newTestAnnotationStore(t)
-	recordMarks(t, tags, "JOB1.opus", annotateResult{ContainerSHA256: "c1"})
-	recordMarks(t, tags, "JOB2.opus", annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_s", "layoffs"}}, meetingMark("m", "tag_s")))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	recordMarks(t, tags, "JOB1", annotateResult{ContainerSHA256: "c1"})
+	recordMarks(t, tags, "JOB2", annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_s", "layoffs"}}, meetingMark("m", "tag_s")))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 	cfg := searchTestConfig(srv.URL)
 	deps := searchDeps{index: index, annotations: tags}
@@ -254,10 +254,10 @@ func TestSearchTagOnlyOnHiddenMeetingsIsIndistinguishableFromNone(t *testing.T) 
 // tag= matches a label in any case, or an id exactly.
 func TestSearchTagMatchesALabelOrAnID(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the acquisition"))
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the acquisition"))
 	tags := newTestAnnotationStore(t)
-	recordMarks(t, tags, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_u", "Übergabe"}}, meetingMark("m", "tag_u")))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus", "JOB2.opus"}}.server(t)
+	recordMarks(t, tags, "JOB1", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_u", "Übergabe"}}, meetingMark("m", "tag_u")))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1", "JOB2"}}.server(t)
 	defer srv.Close()
 	deps := searchDeps{index: index, annotations: tags}
 
@@ -273,18 +273,18 @@ func TestSearchTagMatchesALabelOrAnID(t *testing.T) {
 // is not overlapping, and a whole-meeting tag is not a range.
 func TestSearchHitsCarryTheMarksTheyOverlap(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus",
+	seedSearchable(t, index, "JOB1",
 		seg("s1", "S1", 1000, 4000, "the acquisition"),
 		seg("s2", "S2", 10_000, 14_000, "the acquisition again"))
 	// JOB2's marks were never read: its hit must not claim it has none.
-	seedSearchable(t, index, "JOB2.opus", seg("s9", "S1", 1000, 4000, "the acquisition"))
+	seedSearchable(t, index, "JOB2", seg("s9", "S1", 1000, 4000, "the acquisition"))
 	tags := newTestAnnotationStore(t)
-	recordMarks(t, tags, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA,
+	recordMarks(t, tags, "JOB1", annotatedFile(t, "c1", testTagNamespaceA,
 		[]testTag{{"tag_b", "budget"}, {"tag_h", "hiring"}, {"tag_w", "strategy"}},
 		meetingMark("mk_w", "tag_w"),
 		rangeMark("mk_b", "tag_b", 3999, 4001),
 		rangeMark("mk_h", "tag_h", 4000, 10_000)))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus", "JOB2.opus"}}.server(t)
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1", "JOB2"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearchWithDeps(t, searchTestConfig(srv.URL), searchDeps{index: index, annotations: tags}, "q=acquisition", "alice")
@@ -313,8 +313,8 @@ func TestSearchHitsCarryTheMarksTheyOverlap(t *testing.T) {
 // about marks rather than claiming it has none.
 func TestSearchHitsOmitMarksWithoutAnIndex(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the acquisition"))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the acquisition"))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), index, "q=acquisition", "alice")
@@ -327,7 +327,7 @@ func TestSearchHitsOmitMarksWithoutAnIndex(t *testing.T) {
 // a tag no label or id could equal is the caller's to fix.
 func TestSearchTagRefusals(t *testing.T) {
 	index := newTestSearchStore(t)
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 	cfg := searchTestConfig(srv.URL)
 
@@ -363,11 +363,11 @@ func getMeetingsListWithTags(t *testing.T, cfg ExAppConfig, tags *annotationStor
 func TestMeetingsListNarrowsToATag(t *testing.T) {
 	tags := newTestAnnotationStore(t)
 	hiring := []testTag{{"tag_h", "hiring"}}
-	recordMarks(t, tags, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA, hiring, rangeMark("m", "tag_h", 0, 1000)))
-	recordMarks(t, tags, "JOB2.opus", annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_b", "budget"}}, meetingMark("m", "tag_b")))
-	recordMarks(t, tags, "JOB3.opus", annotatedFile(t, "c3", testTagNamespaceA, hiring, meetingMark("m", "tag_h")))
+	recordMarks(t, tags, "JOB1", annotatedFile(t, "c1", testTagNamespaceA, hiring, rangeMark("m", "tag_h", 0, 1000)))
+	recordMarks(t, tags, "JOB2", annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_b", "budget"}}, meetingMark("m", "tag_b")))
+	recordMarks(t, tags, "JOB3", annotatedFile(t, "c3", testTagNamespaceA, hiring, meetingMark("m", "tag_h")))
 	// JOB4 is visible but its marks were never read.
-	srv := meetingsListUpstream{visible: []string{"JOB1.opus", "JOB2.opus", "JOB4.opus"}}.server(t)
+	srv := meetingsListUpstream{visible: []string{"JOB1", "JOB2", "JOB4"}}.server(t)
 	defer srv.Close()
 	cfg := meetingsListConfig(srv.URL)
 

@@ -255,7 +255,7 @@ func (w *recordedAtFileWorker) mayStart(ctx context.Context, name string) (bool,
 		return err == nil, err
 	}
 	var state string
-	err = w.rt.meetingMetadata.db.QueryRowContext(ctx, `SELECT state FROM recorded_at_file_backfill WHERE opus_name=?`, name).Scan(&state)
+	err = w.rt.meetingMetadata.db.QueryRowContext(ctx, `SELECT state FROM recorded_at_file_backfill WHERE meeting_id=?`, name).Scan(&state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -271,7 +271,7 @@ func (w *recordedAtFileWorker) next(ctx context.Context) (string, error) {
 	if paused {
 		states = `('uploading')`
 	}
-	rows, err := w.rt.meetingMetadata.db.QueryContext(ctx, `SELECT opus_name FROM recorded_at_file_backfill WHERE state IN `+states+` AND retry_at <= ? ORDER BY retry_at, opus_name LIMIT 100`, w.now().Unix())
+	rows, err := w.rt.meetingMetadata.db.QueryContext(ctx, `SELECT meeting_id FROM recorded_at_file_backfill WHERE state IN `+states+` AND retry_at <= ? ORDER BY retry_at, meeting_id LIMIT 100`, w.now().Unix())
 	if err != nil {
 		return "", err
 	}
@@ -337,7 +337,7 @@ func (w *recordedAtFileWorker) processOne(ctx context.Context, name string) {
 		return
 	case errors.As(err, &deferred):
 		retry := w.now().Add(recordedAtFileDeferral)
-		if _, e := store.db.ExecContext(persist, `UPDATE recorded_at_file_backfill SET retry_at=?, last_error=?, last_error_code='', last_error_params='', updated_at=? WHERE opus_name=?`, retry.Unix(), deferred.reason, nowUTCString(), name); e != nil {
+		if _, e := store.db.ExecContext(persist, `UPDATE recorded_at_file_backfill SET retry_at=?, last_error=?, last_error_code='', last_error_params='', updated_at=? WHERE meeting_id=?`, retry.Unix(), deferred.reason, nowUTCString(), name); e != nil {
 			w.logf("recorded-at: persist deferral %s: %v", name, e)
 		}
 		time.AfterFunc(recordedAtFileDeferral, w.poke)
@@ -349,13 +349,13 @@ func (w *recordedAtFileWorker) processOne(ctx context.Context, name string) {
 				params = string(raw)
 			}
 		}
-		if _, e := store.db.ExecContext(persist, `UPDATE recorded_at_file_backfill SET state='blocked', last_error=?, last_error_code=?, last_error_params=?, updated_at=? WHERE opus_name=?`, blocked.reason, blocked.code, params, nowUTCString(), name); e != nil {
+		if _, e := store.db.ExecContext(persist, `UPDATE recorded_at_file_backfill SET state='blocked', last_error=?, last_error_code=?, last_error_params=?, updated_at=? WHERE meeting_id=?`, blocked.reason, blocked.code, params, nowUTCString(), name); e != nil {
 			w.logf("recorded-at: persist block %s: %v", name, e)
 		}
 	default:
 		w.logf("recorded-at: retag %s: %v", name, err)
 		var attempts int
-		_ = store.db.QueryRowContext(persist, `SELECT attempts FROM recorded_at_file_backfill WHERE opus_name=?`, name).Scan(&attempts)
+		_ = store.db.QueryRowContext(persist, `SELECT attempts FROM recorded_at_file_backfill WHERE meeting_id=?`, name).Scan(&attempts)
 		jitter := 0.8 + rand.Float64()*0.4
 		backoff := time.Duration(float64(min(recordedAtFileRetryCap, recordedAtFileRetryBase<<min(attempts, 10))) * jitter)
 		// Paused, the migration is pausing until an upload is settled: such a
@@ -370,7 +370,7 @@ func (w *recordedAtFileWorker) processOne(ctx context.Context, name string) {
 		var retryAt int64
 		err := store.db.QueryRowContext(persist, `UPDATE recorded_at_file_backfill SET attempts=attempts+1,
  retry_at=CASE WHEN state='uploading' AND COALESCE((SELECT paused FROM recorded_at_file_backfill_control WHERE id=1), 0)!=0 THEN ? ELSE ? END,
- last_error=?, last_error_code='', last_error_params='', updated_at=? WHERE opus_name=? RETURNING retry_at`,
+ last_error=?, last_error_code='', last_error_params='', updated_at=? WHERE meeting_id=? RETURNING retry_at`,
 			now.Add(soon).Unix(), now.Add(backoff).Unix(), "delivered file could not be re-tagged yet; retrying", nowUTCString(), name).Scan(&retryAt)
 		wait := soon
 		if err != nil || retryAt != now.Add(soon).Unix() {
@@ -384,7 +384,7 @@ func (w *recordedAtFileWorker) processOne(ctx context.Context, name string) {
 }
 
 func (w *recordedAtFileWorker) setState(ctx context.Context, name, state string) error {
-	_, err := w.rt.meetingMetadata.db.ExecContext(ctx, `UPDATE recorded_at_file_backfill SET state=?, attempts=0, retry_at=0, last_error='', last_error_code='', last_error_params='', updated_at=? WHERE opus_name=?`, state, nowUTCString(), name)
+	_, err := w.rt.meetingMetadata.db.ExecContext(ctx, `UPDATE recorded_at_file_backfill SET state=?, attempts=0, retry_at=0, last_error='', last_error_code='', last_error_params='', updated_at=? WHERE meeting_id=?`, state, nowUTCString(), name)
 	return err
 }
 
@@ -394,7 +394,7 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 	// Re-read under the lock: a publish may have replaced the file and its
 	// row while this worker waited.
 	var value, state string
-	err := w.rt.meetingMetadata.db.QueryRowContext(ctx, `SELECT recorded_at_utc, state FROM recorded_at_file_backfill WHERE opus_name=?`, name).Scan(&value, &state)
+	err := w.rt.meetingMetadata.db.QueryRowContext(ctx, `SELECT recorded_at_utc, state FROM recorded_at_file_backfill WHERE meeting_id=?`, name).Scan(&value, &state)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -408,7 +408,7 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 		return &recordedAtFileBlocked{code: "queued_instant_invalid", reason: "queued recordedAtUtc is not a valid instant"}
 	}
 	if w.exapp.lifecycle != nil {
-		pending, err := w.exapp.lifecycle.remoteOperationPending(ctx, meetingIDFromMetadataKey(name))
+		pending, err := w.exapp.lifecycle.remoteOperationPending(ctx, name)
 		if err != nil {
 			return err
 		}
@@ -424,7 +424,7 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 		// A mark or rename waiting to be written owns the next version of
 		// this file; re-tagging under it would race its If-Match baseline.
 		var dirty int
-		err := annotations.db.QueryRowContext(ctx, `SELECT (desired!=confirmed OR in_flight IS NOT NULL OR republish_json IS NOT NULL) FROM annotation_head WHERE opus_name=?`, name).Scan(&dirty)
+		err := annotations.db.QueryRowContext(ctx, `SELECT (desired!=confirmed OR in_flight IS NOT NULL OR republish_json IS NOT NULL) FROM annotation_head WHERE meeting_id=?`, name).Scan(&dirty)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
@@ -432,7 +432,7 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 			return &recordedAtFileDeferred{"an annotation write for this recording is in flight"}
 		}
 	}
-	rel, err := w.exapp.ownerPathForFileName(ctx, name)
+	rel, err := w.exapp.ownerMeetingFile(ctx, name)
 	if errors.Is(err, errMeetingRetired) {
 		// Expired or deleted: there is no file to fix, now or later.
 		return w.setState(ctx, name, "done")
@@ -520,7 +520,7 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 	if err != nil {
 		return err
 	}
-	if _, err := w.rt.meetingMetadata.db.ExecContext(ctx, `UPDATE recorded_at_file_backfill SET state='uploading', updated_at=? WHERE opus_name=?`, nowUTCString(), name); err != nil {
+	if _, err := w.rt.meetingMetadata.db.ExecContext(ctx, `UPDATE recorded_at_file_backfill SET state='uploading', updated_at=? WHERE meeting_id=?`, nowUTCString(), name); err != nil {
 		return err
 	}
 	if status, _, err := w.exapp.davPutFileIfMatch(ctx, w.client, ncRecordingsOwner, rel, out, meetingContentType(rel), before.ETag); err != nil {
@@ -533,7 +533,7 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 			// was lost may be what changed the file (it can land late, and
 			// is the reason for this refusal), so the next attempt still
 			// settles it from the file.
-			if _, e := w.rt.meetingMetadata.db.ExecContext(ctx, `UPDATE recorded_at_file_backfill SET state='pending', updated_at=? WHERE opus_name=? AND state='uploading'`, nowUTCString(), name); e != nil {
+			if _, e := w.rt.meetingMetadata.db.ExecContext(ctx, `UPDATE recorded_at_file_backfill SET state='pending', updated_at=? WHERE meeting_id=? AND state='uploading'`, nowUTCString(), name); e != nil {
 				return errors.Join(err, e)
 			}
 		}
@@ -576,7 +576,7 @@ func (w *recordedAtFileWorker) annotationIndexBehind(ctx context.Context, name, 
 		return false, nil
 	}
 	var state, indexed string
-	err := store.db.QueryRowContext(ctx, `SELECT state, container_sha256 FROM meeting_annotations WHERE opus_name=?`, name).Scan(&state, &indexed)
+	err := store.db.QueryRowContext(ctx, `SELECT state, container_sha256 FROM meeting_annotations WHERE meeting_id=?`, name).Scan(&state, &indexed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -605,7 +605,7 @@ func (w *recordedAtFileWorker) reconcileAnnotations(ctx context.Context, name, d
 		return nil
 	}
 	var indexState string
-	err := store.db.QueryRowContext(ctx, `SELECT state FROM meeting_annotations WHERE opus_name=?`, name).Scan(&indexState)
+	err := store.db.QueryRowContext(ctx, `SELECT state FROM meeting_annotations WHERE meeting_id=?`, name).Scan(&indexState)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}

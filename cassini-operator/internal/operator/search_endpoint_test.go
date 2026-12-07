@@ -114,8 +114,8 @@ func searchTestConfig(url string) ExAppConfig {
 // joins on but not what `meetings context` takes.
 func TestSearchEndpointReturnsHydratedReferences(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("seg_7", "S1", 14_000, 18_500, "we discussed the acquisition"))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus", "JOB2.opus"}}.server(t)
+	seedSearchable(t, index, "JOB1", seg("seg_7", "S1", 14_000, 18_500, "we discussed the acquisition"))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1", "JOB2"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), index, "q=acquisition", "alice")
@@ -155,10 +155,10 @@ func TestSearchEndpointReturnsHydratedReferences(t *testing.T) {
 // here rather than removed.
 func TestSearchResponseNeverCarriesInvisibleText(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("seg_7", "S1", 1000, 4000, "the roadmap for Friday"))
-	seedSearchable(t, index, "JOB2.opus", seg("seg_9", "S9", 1000, 4000, "the roadmap and the severance package for Bob"))
+	seedSearchable(t, index, "JOB1", seg("seg_7", "S1", 1000, 4000, "the roadmap for Friday"))
+	seedSearchable(t, index, "JOB2", seg("seg_9", "S9", 1000, 4000, "the roadmap and the severance package for Bob"))
 	// alice can read JOB1 and not JOB2, though both match.
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), index, "q=roadmap", "alice")
@@ -179,8 +179,8 @@ func TestSearchResponseNeverCarriesInvisibleText(t *testing.T) {
 func TestSearchEndpointBoundsTheSnippet(t *testing.T) {
 	index := newTestSearchStore(t)
 	long := strings.Repeat("filler words here ", 60) + "the roadmap decision " + strings.Repeat("more filler ", 60)
-	seedSearchable(t, index, "JOB1.opus", seg("seg_7", "S1", 1000, 4000, long))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	seedSearchable(t, index, "JOB1", seg("seg_7", "S1", 1000, 4000, long))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), index, "q=roadmap", "alice")
@@ -200,9 +200,9 @@ func TestSearchEndpointBoundsTheSnippet(t *testing.T) {
 // A meeting the caller cannot read must not appear, even when it matches.
 func TestSearchEndpointHidesInvisibleMeetings(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the acquisition"))
-	seedSearchable(t, index, "JOB2.opus", seg("s1", "S9", 1000, 4000, "the acquisition"))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the acquisition"))
+	seedSearchable(t, index, "JOB2", seg("s1", "S9", 1000, 4000, "the acquisition"))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	got := decodeSearch(t, doSearch(t, searchTestConfig(srv.URL), index, "q=acquisition", "alice"))
@@ -247,7 +247,7 @@ func TestSearchEndpointFailsLoudly(t *testing.T) {
 
 // A deployment with no index says so, rather than answering "nothing matched".
 func TestSearchEndpointReportsAMissingIndex(t *testing.T) {
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), nil, "q=acquisition", "alice")
@@ -274,7 +274,7 @@ func TestSearchEndpointFailsLoudlyWithoutCaller(t *testing.T) {
 // Caller errors are 400 — an agent must tell "fix your query" from "retry".
 func TestSearchEndpointRejectsBadQueries(t *testing.T) {
 	index := newTestSearchStore(t)
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 	cfg := searchTestConfig(srv.URL)
 
@@ -297,7 +297,7 @@ func TestSearchEndpointRejectsBadQueries(t *testing.T) {
 // that must stay distinguishable from every failure above.
 func TestSearchEndpointEmptyForDeniedCaller(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the acquisition"))
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the acquisition"))
 	srv := searchUpstream{catalog: searchTestCatalog, visible: nil}.server(t)
 	defer srv.Close()
 
@@ -318,11 +318,11 @@ func TestSearchEndpointEmptyForDeniedCaller(t *testing.T) {
 // partial index cannot pass for a complete answer.
 func TestSearchEndpointReportsPartialCoverage(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the acquisition"))
-	if err := index.MarkUnavailable(context.Background(), "JOB2.opus", "ingest-failed"); err != nil {
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the acquisition"))
+	if err := index.MarkUnavailable(context.Background(), "JOB2", "ingest-failed"); err != nil {
 		t.Fatalf("mark: %v", err)
 	}
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus", "JOB2.opus"}}.server(t)
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1", "JOB2"}}.server(t)
 	defer srv.Close()
 
 	got := decodeSearch(t, doSearch(t, searchTestConfig(srv.URL), index, "q=acquisition", "alice"))
@@ -386,9 +386,9 @@ func TestSearchEndpointAppliesPerMeetingCap(t *testing.T) {
 		at := int64(i) * 60_000
 		loud = append(loud, seg(fmt.Sprintf("l%02d", i), "S1", at, at+5_000, "the roadmap again"))
 	}
-	seedSearchable(t, index, "JOB1.opus", loud...)
-	seedSearchable(t, index, "JOB2.opus", seg("q0", "S2", 1000, 4000, "the roadmap once"))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus", "JOB2.opus"}}.server(t)
+	seedSearchable(t, index, "JOB1", loud...)
+	seedSearchable(t, index, "JOB2", seg("q0", "S2", 1000, 4000, "the roadmap once"))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1", "JOB2"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), index, "q=roadmap&perMeeting=2", "alice")
@@ -412,8 +412,8 @@ func TestSearchEndpointAppliesPerMeetingCap(t *testing.T) {
 
 func TestSearchEndpointRejectsABadPerMeeting(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the roadmap"))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the roadmap"))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), index, "q=roadmap&perMeeting=0", "alice")
@@ -427,9 +427,9 @@ func TestSearchEndpointRejectsABadPerMeeting(t *testing.T) {
 // room can be told nothing matched while matches sit below the page cut.
 func TestSearchEndpointNarrowsByRoom(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the roadmap"))
-	seedSearchable(t, index, "JOB2.opus", seg("s2", "S2", 1000, 4000, "the roadmap"))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus", "JOB2.opus"}}.server(t)
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the roadmap"))
+	seedSearchable(t, index, "JOB2", seg("s2", "S2", 1000, 4000, "the roadmap"))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1", "JOB2"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), index, "q=roadmap&room=rm_2", "alice")
@@ -455,8 +455,8 @@ func TestSearchEndpointNarrowsByRoom(t *testing.T) {
 // An unknown room is an empty narrowing, not an unfiltered search.
 func TestSearchEndpointUnknownRoomFindsNothing(t *testing.T) {
 	index := newTestSearchStore(t)
-	seedSearchable(t, index, "JOB1.opus", seg("s1", "S1", 1000, 4000, "the roadmap"))
-	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1.opus"}}.server(t)
+	seedSearchable(t, index, "JOB1", seg("s1", "S1", 1000, 4000, "the roadmap"))
+	srv := searchUpstream{catalog: searchTestCatalog, visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	rec := doSearch(t, searchTestConfig(srv.URL), index, "q=roadmap&room=rm_nope", "alice")

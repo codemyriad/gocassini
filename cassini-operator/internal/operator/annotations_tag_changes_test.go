@@ -23,10 +23,10 @@ import (
 func seedTagChanges(t *testing.T) *annotationStore {
 	t.Helper()
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "MEETING1.opus", annotatedFile(t, "c1", testTagNamespaceA,
+	recordMarks(t, store, "MEETING1", annotatedFile(t, "c1", testTagNamespaceA,
 		[]testTag{{"tag_hiring", "hiring"}, {"tag_budget", "budget"}},
 		meetingMark("m1", "tag_hiring"), rangeMark("m2", "tag_budget", 0, 1000)))
-	recordMarks(t, store, "SECRET.opus", annotatedFile(t, "c2", testTagNamespaceA,
+	recordMarks(t, store, "SECRET", annotatedFile(t, "c2", testTagNamespaceA,
 		[]testTag{{"tag_hiring", "hiring"}, {"tag_layoffs", "layoffs"}},
 		meetingMark("m1", "tag_hiring"), meetingMark("m2", "tag_layoffs")))
 	return store
@@ -169,7 +169,7 @@ func TestTagRenameRewritesOnlyTheCallersRecordings(t *testing.T) {
 	if got := nc.recording(annTestSecret); got != "OPUS-secret" {
 		t.Errorf("a recording alice cannot read was rewritten: %q", got)
 	}
-	doc, err := s.rt.annotationReads().document(context.Background(), "MEETING1.opus")
+	doc, err := s.rt.annotationReads().document(context.Background(), "MEETING1")
 	if err != nil || !strings.Contains(string(doc.Annotations), "Recruiting") || doc.Sync.State != "pending" {
 		t.Fatalf("rename: %+v %v", doc, err)
 	}
@@ -199,7 +199,7 @@ func TestTagRestyleRewritesOnlyTheCallersRecordings(t *testing.T) {
 	if nc.recording(annTestSecret) != "OPUS-secret" {
 		t.Error("a recording alice cannot read was rewritten")
 	}
-	vocabulary, err := s.rt.annotationReads().Vocabulary(context.Background(), []string{"MEETING1.opus"})
+	vocabulary, err := s.rt.annotationReads().Vocabulary(context.Background(), []string{"MEETING1"})
 	updated, found := findTag(vocabulary, "tag_hiring")
 	if err != nil || !found || updated.Color != "red" || updated.Icon != "flag" {
 		t.Fatalf("vocabulary = %+v, %v; want persisted red/flag appearance", vocabulary, err)
@@ -216,7 +216,7 @@ func TestTagRenameAgainFindsTheRecordingItMissed(t *testing.T) {
 			[]testTag{{"tag_hiring", label}}, meetingMark("m1", "tag_hiring")))
 	}
 	ctx := context.Background()
-	all := []string{"M0.opus", "M1.opus", "M2.opus"}
+	all := []string{"M0", "M1", "M2"}
 	tags, err := store.Vocabulary(ctx, all)
 	if err != nil || len(tags) != 1 || tags[0].Label != "Recruiting" {
 		t.Fatalf("vocabulary = %+v, %v; want the majority label Recruiting", tags, err)
@@ -320,13 +320,13 @@ func TestTagJobsAreOnePerCaller(t *testing.T) {
 func TestTagChangeFailuresAreNamedAndTheJobGoesOn(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus", "SECRET.opus")
 	store := seedTagChanges(t)
-	if err := store.MarkUnavailable(context.Background(), "MEETING1.opus", "broken"); err != nil {
+	if err := store.MarkUnavailable(context.Background(), "MEETING1", "broken"); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := tagChangeService(t, nc.url, "must-not-run", store)
 	job := &tagJob{ID: "job_test", Actor: "alice", State: tagJobRunning, Kind: tagJobRename, TagID: "tag_hiring", Total: 2}
 	s.jobs.start(job)
-	s.runTagJob(job, []string{"MEETING1.opus", "SECRET.opus"}, json.RawMessage(`{"op":"relabel","tagId":"tag_hiring","label":"Recruiting"}`), map[string]string{"MEETING1.opus": "Daily Standup"})
+	s.runTagJob(job, []string{"MEETING1", "SECRET"}, json.RawMessage(`{"op":"relabel","tagId":"tag_hiring","label":"Recruiting"}`), map[string]string{"MEETING1": "Daily Standup"})
 	if job.Done != 2 || len(job.Failed) != 1 || job.Failed[0].Meeting != "Daily Standup" {
 		t.Fatalf("job: %+v", job)
 	}
@@ -381,7 +381,7 @@ func TestAnnotationsMeetingPOSTAcceptsStylesOnlyForTagsItCreates(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
 	bin := fakeCassini(t, annTestCLIPrints(annTestApplied))
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "MEETING1.opus", annotateResult{Format: annotateResultFormat, AudioOpusSHA256: testAudioDigest, DurationMS: 60000})
+	recordMarks(t, store, "MEETING1", annotateResult{Format: annotateResultFormat, AudioOpusSHA256: testAudioDigest, DurationMS: 60000})
 	_, h := tagChangeService(t, nc.url, bin, store)
 	mark := func(styles string) *httptest.ResponseRecorder {
 		return annTestCall(h, http.MethodPost, "MEETING1", "alice",
@@ -439,10 +439,10 @@ func TestAnnotationsMeetingPOSTResolvesAHiddenTagIDByLabel(t *testing.T) {
 // catalog id. Appearance comes from each indexed archive document.
 func TestTagVocabularyListsEachVisibleMeetingsTags(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}, {"tag_b", "budget"}},
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}, {"tag_b", "budget"}},
 		meetingMark("m1", "tag_h"), rangeMark("m2", "tag_h", 0, 1000), rangeMark("m3", "tag_h", 2000, 3000), rangeMark("m4", "tag_b", 0, 500)))
 	other := annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_s", "layoffs"}}, meetingMark("m1", "tag_s"))
-	recordMarks(t, store, "JOB2.opus", other)
+	recordMarks(t, store, "JOB2", other)
 	const want = "[{MeetingID:MEET-1 Tags:[{TagID:tag_b Whole:false Stretches:1 Color:<nil> Icon:<nil>} {TagID:tag_h Whole:true Stretches:2 Color:<nil> Icon:<nil>}]}]"
 	tags := func(visible ...string) tagVocabularyResponse {
 		srv := searchUpstream{catalog: searchTestCatalog, visible: visible}.server(t)
@@ -451,7 +451,7 @@ func TestTagVocabularyListsEachVisibleMeetingsTags(t *testing.T) {
 		return decodeTags(t, getTags(t, s, "alice"))
 	}
 
-	got := tags("JOB1.opus")
+	got := tags("JOB1")
 	if fmt.Sprintf("%+v", got.Meetings) != want {
 		t.Errorf("meetings = %+v, want %s (JOB2 is hidden)", got.Meetings, want)
 	}
@@ -459,8 +459,8 @@ func TestTagVocabularyListsEachVisibleMeetingsTags(t *testing.T) {
 	// Marks made against other audio say nothing about this meeting's time.
 	unresolved := false
 	other.Resolved = &unresolved
-	recordMarks(t, store, "JOB2.opus", other)
-	if got := tags("JOB1.opus", "JOB2.opus"); fmt.Sprintf("%+v", got.Meetings) != want {
+	recordMarks(t, store, "JOB2", other)
+	if got := tags("JOB1", "JOB2"); fmt.Sprintf("%+v", got.Meetings) != want {
 		t.Errorf("meetings = %+v, want %s (JOB2's marks are unresolved)", got.Meetings, want)
 	}
 	if got := tags(); got.Meetings == nil || len(got.Meetings) != 0 {

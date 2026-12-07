@@ -20,14 +20,14 @@ func TestTopicPassagesCarryTheMeetingStart(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	seedRoomMeeting(t, s, "shown.opus", "room", 1, 1, v, uvec(0, 0, 0, 1), "sample")
-	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='kshown.opus' WHERE opus_name='shown.opus'`); err != nil {
+	seedRoomMeeting(t, s, "shown", "room", 1, 1, v, uvec(0, 0, 0, 1), "sample")
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='kshown' WHERE meeting_id='shown'`); err != nil {
 		t.Fatal(err)
 	}
 	const start = "2026-11-30T23:30:00Z"
-	entries := []catalogHydration{{id: "shown", opusName: "shown.opus", title: "Weekly sync", dateLabel: "2026-11-30 23:30", recordedAtUTC: start}}
+	entries := []catalogHydration{{id: "shown", opusName: "shown", title: "Weekly sync", dateLabel: "2026-11-30 23:30", recordedAtUTC: start}}
 
-	out, err := s.matchDraft(ctx, tagScope{visible: []string{"shown.opus"}, entries: entries}, "A draft to preview", "", 0)
+	out, err := s.matchDraft(ctx, tagScope{visible: []string{"shown"}, entries: entries}, "A draft to preview", "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,8 +41,8 @@ func TestTopicPassagesCarryTheMeetingStart(t *testing.T) {
 	}
 
 	var quoteErr error
-	byName := map[string]catalogHydration{"shown.opus": entries[0]}
-	view, err := s.proposalViewFor(ctx, storedProposal{ID: "tp1", State: "open", Members: []proposalCandidate{{Opus: "shown.opus", StartMS: 1000, EndMS: 2000}}}, byName, entries, &quoteErr)
+	byName := map[string]catalogHydration{"shown": entries[0]}
+	view, err := s.proposalViewFor(ctx, storedProposal{ID: "tp1", State: "open", Members: []proposalCandidate{{Opus: "shown", StartMS: 1000, EndMS: 2000}}}, byName, entries, &quoteErr)
 	if err != nil || quoteErr != nil {
 		t.Fatal(err, quoteErr)
 	}

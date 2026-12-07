@@ -132,7 +132,7 @@ func listedIDs(t *testing.T, resp meetingsListResponse) []string {
 func TestMeetingsListFiltersByDateWithinVisibleSet(t *testing.T) {
 	// alice may read JOB1, JOB2 and JOB4 — never JOB3, which is inside the
 	// requested range and must still not appear.
-	srv := meetingsListUpstream{visible: []string{"JOB1.opus", "JOB2.opus", "JOB4.opus"}}.server(t)
+	srv := meetingsListUpstream{visible: []string{"JOB1", "JOB2", "JOB4"}}.server(t)
 	defer srv.Close()
 
 	rec := getMeetingsList(t, meetingsListConfig(srv.URL), "from=2026-08-01&to=2026-08-31", "alice")
@@ -158,7 +158,7 @@ func TestMeetingsListFiltersByDateWithinVisibleSet(t *testing.T) {
 // A meeting on the last day of the range is included: a bare `to` means the end
 // of that day, not midnight at its start.
 func TestMeetingsListToDateCoversWholeDay(t *testing.T) {
-	srv := meetingsListUpstream{visible: []string{"JOB1.opus", "JOB2.opus", "JOB3.opus"}}.server(t)
+	srv := meetingsListUpstream{visible: []string{"JOB1", "JOB2", "JOB3"}}.server(t)
 	defer srv.Close()
 
 	rec := getMeetingsList(t, meetingsListConfig(srv.URL), "from=2026-08-31&to=2026-08-31", "alice")
@@ -171,7 +171,7 @@ func TestMeetingsListToDateCoversWholeDay(t *testing.T) {
 // Entries are re-emitted verbatim: a field this endpoint has never heard of
 // survives, because the exporter owns the entry shape.
 func TestMeetingsListPreservesUnknownEntryFields(t *testing.T) {
-	srv := meetingsListUpstream{visible: []string{"JOB1.opus"}}.server(t)
+	srv := meetingsListUpstream{visible: []string{"JOB1"}}.server(t)
 	defer srv.Close()
 
 	rec := getMeetingsList(t, meetingsListConfig(srv.URL), "", "alice")
@@ -185,7 +185,7 @@ func TestMeetingsListPreservesUnknownEntryFields(t *testing.T) {
 }
 
 func TestMeetingsListFiltersByRoom(t *testing.T) {
-	srv := meetingsListUpstream{visible: []string{"JOB1.opus", "JOB2.opus", "JOB3.opus", "JOB4.opus"}}.server(t)
+	srv := meetingsListUpstream{visible: []string{"JOB1", "JOB2", "JOB3", "JOB4"}}.server(t)
 	defer srv.Close()
 
 	rec := getMeetingsList(t, meetingsListConfig(srv.URL), "room=rm_bbbbbbbbbbbbbbbb", "alice")

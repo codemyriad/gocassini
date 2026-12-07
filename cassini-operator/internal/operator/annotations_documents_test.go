@@ -16,7 +16,7 @@ func TestAnnotationDocumentsMigrateAndRetainGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := old.db.Exec(`INSERT INTO meeting_annotations(opus_name,state) VALUES('old.opus','indexed'); INSERT INTO annotations_meta VALUES('built','yes')`); err != nil {
+	if _, err := old.db.Exec(`INSERT INTO meeting_annotations(meeting_id,state) VALUES('old','indexed'); INSERT INTO annotations_meta VALUES('built','yes')`); err != nil {
 		t.Fatal(err)
 	}
 	old.Close()
@@ -37,7 +37,7 @@ func TestAnnotationDocumentsMigrateAndRetainGeneration(t *testing.T) {
 	if err := json.Unmarshal([]byte(annTestApplied), &result); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Record(ctx, "old.opus", result); err != nil {
+	if err := store.Record(ctx, "old", result); err != nil {
 		t.Fatal(err)
 	}
 	store.Close()
@@ -51,7 +51,7 @@ func TestAnnotationDocumentsMigrateAndRetainGeneration(t *testing.T) {
 	if generation == "" || generation != reopened {
 		t.Fatal("generation changed on restart")
 	}
-	got, err := store.document(ctx, "old.opus")
+	got, err := store.document(ctx, "old")
 	if err != nil || string(got.Annotations) != string(result.Annotations) {
 		t.Fatalf("full snapshot lost: %+v %v", got, err)
 	}
@@ -72,7 +72,7 @@ func TestAnnotationReadImportsOlderRecording(t *testing.T) {
 	}
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, err := store.document(context.Background(), "MEETING1.opus"); err == nil {
+		if _, err := store.document(context.Background(), "MEETING1"); err == nil {
 			rec = annTestCall(h, http.MethodGet, "MEETING1", "alice", "")
 			if rec.Code != 200 {
 				t.Fatalf("hydrated: %d %s", rec.Code, rec.Body.String())

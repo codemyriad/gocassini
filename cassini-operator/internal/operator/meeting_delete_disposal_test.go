@@ -34,7 +34,7 @@ func TestMeetingDeletionDisposalHandoffRecovery(t *testing.T) {
 				if _, err := f.rt.store.db.Exec(trigger); err != nil {
 					t.Fatal(err)
 				}
-				err := f.service.prepareMeetingDeletion(ctx, "m.opus")
+				err := f.service.prepareMeetingDeletion(ctx, "m")
 				var journalErr remoteRetentionJournalError
 				if !errors.As(err, &journalErr) {
 					t.Fatalf("handoff must report a durable journal failure, got %v", err)

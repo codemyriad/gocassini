@@ -24,7 +24,7 @@ func TestExistingTagInheritsRestyledAppearance(t *testing.T) {
 				t.Fatalf("restyle: %+v", job)
 			}
 			// More hidden carriers must not influence the copied appearance.
-			hidden, err := store.document(context.Background(), "MEETING1.opus")
+			hidden, err := store.document(context.Background(), "MEETING1")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -50,18 +50,18 @@ func TestExistingTagInheritsRestyledAppearance(t *testing.T) {
 			empty := annotateResult{Format: annotateResultFormat, AudioOpusSHA256: testAudioDigest, DurationMS: 60000}
 			data, _ := json.Marshal(empty)
 			nc.seed("CassiniRecordings/meetings/THIRD.opus", string(data), nil)
-			recordMarks(t, store, "THIRD.opus", empty)
+			recordMarks(t, store, "THIRD", empty)
 			var third annotationBatchRequest
 			if err := json.Unmarshal([]byte(`{"meetingIds":["THIRD"],"requestId":"third",`+ops+`}`), &third); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := s.commitAnnotationBatch(context.Background(), "alice", third,
 				map[string]string{"THIRD": "CassiniRecordings/meetings/THIRD.opus"},
-				map[string]string{"THIRD": "THIRD.opus"},
-				[]string{"MEETING1.opus", "SECRET.opus", "THIRD.opus"}); err != nil {
+				map[string]string{"THIRD": "THIRD"},
+				[]string{"MEETING1", "SECRET", "THIRD"}); err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range []string{"MEETING1.opus", "SECRET.opus", "THIRD.opus"} {
+			for _, name := range []string{"MEETING1", "SECRET", "THIRD"} {
 				result, err := store.document(context.Background(), name)
 				if err != nil {
 					t.Fatal(err)
@@ -77,7 +77,7 @@ func TestExistingTagInheritsRestyledAppearance(t *testing.T) {
 					t.Fatal(err)
 				}
 				var archived annotateResult
-				if err := json.Unmarshal([]byte(nc.recording("CassiniRecordings/meetings/"+name)), &archived); err != nil {
+				if err := json.Unmarshal([]byte(nc.recording("CassiniRecordings/meetings/"+name+".opus")), &archived); err != nil {
 					t.Fatal(err)
 				}
 				if !sameAnnotationDocument(result.Annotations, archived.Annotations) {
@@ -93,7 +93,7 @@ func TestExistingTagInheritsRestyledAppearance(t *testing.T) {
 			if r.Code != 200 {
 				t.Fatal(r.Body.String())
 			}
-			result, _ := store.document(context.Background(), "SECRET.opus")
+			result, _ := store.document(context.Background(), "SECRET")
 			json.Unmarshal(result.Annotations, &doc)
 			if *doc.Tags[0].Color != "teal" || *doc.Tags[0].Icon != "" {
 				t.Fatal("existing local appearance overwritten")

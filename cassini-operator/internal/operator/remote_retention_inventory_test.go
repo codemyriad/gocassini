@@ -42,7 +42,7 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 			}
 			defer metadata.Close()
 			raw, _ := json.Marshal(map[string]string{"audioPath": "./meetings/m.opus", "createdAtUtc": tc.created, "recordedAtLocal": tc.recorded, "recordedAtUtc": tc.recordedUTC})
-			if err := metadata.Put(ctx, 42, "m.opus", raw); err != nil {
+			if err := metadata.Put(ctx, 42, fileRef("m.opus"), raw); err != nil {
 				t.Fatal(err)
 			}
 			service := &annotationService{rt: rt, exapp: ExAppConfig{meetingMetadata: metadata, sharePaths: &recordingSharePathCache{ownerNames: map[int64]string{42: "m.opus"}, ownerExpires: time.Now().Add(time.Hour)}}}
@@ -81,7 +81,7 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 			}
 			// A republish, or the recordedAtUtc backfill stamping the entry
 			// with an instant, never moves an adopted age.
-			if err := metadata.Put(ctx, 42, "m.opus", json.RawMessage(`{"audioPath":"./meetings/m.opus","createdAtUtc":"2026-10-01T00:00:00Z","recordedAtUtc":"2026-01-01T00:00:00.000Z"}`)); err != nil {
+			if err := metadata.Put(ctx, 42, fileRef("m.opus"), json.RawMessage(`{"audioPath":"./meetings/m.opus","createdAtUtc":"2026-10-01T00:00:00Z","recordedAtUtc":"2026-01-01T00:00:00.000Z"}`)); err != nil {
 				t.Fatal(err)
 			}
 			meetings, _, err = service.retentionInventory(ctx)

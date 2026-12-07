@@ -195,7 +195,7 @@ func (s *annotationService) findVisibleRecording(ctx context.Context, caller, me
 		return "", "", nil, err
 	}
 	for _, entry := range entries {
-		if entry.id == meetingID && isMeetingFile(entry.opusName) {
+		if entry.id == meetingID && validMeetingID(entry.opusName) {
 			rel, err := s.exapp.recipientRecordingPath(ctx, s.client, caller, entry.opusName, s.exapp.meetingMetadata)
 			if err != nil {
 				return "", "", nil, annotateUnavailable(err)

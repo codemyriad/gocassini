@@ -86,7 +86,7 @@ func (f *recordedAtFixture) bundle(t *testing.T, id string, mkv bool, sessionSta
 
 func (f *recordedAtFixture) put(t *testing.T, fileID int64, name, entry string) {
 	t.Helper()
-	if err := f.rt.meetingMetadata.Put(context.Background(), fileID, name, json.RawMessage(entry)); err != nil {
+	if err := f.rt.meetingMetadata.Put(context.Background(), fileID, fileRef(name), json.RawMessage(entry)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -102,7 +102,7 @@ func (f *recordedAtFixture) entry(t *testing.T, fileID int64) (string, string) {
 
 func (f *recordedAtFixture) queued(t *testing.T) map[string]string {
 	t.Helper()
-	rows, err := f.rt.meetingMetadata.db.Query(`SELECT opus_name, recorded_at_utc FROM recorded_at_file_backfill`)
+	rows, err := f.rt.meetingMetadata.db.Query(`SELECT meeting_id, recorded_at_utc FROM recorded_at_file_backfill`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,18 +148,18 @@ func TestRecordedAtIndexBackfillStampsByPrecedenceAndIsIdempotent(t *testing.T) 
 	// Failed before recording: the ULID.
 	f.job(t, bareJob, "")
 
-	f.put(t, 1, testJobULID+".opus", `{"id":"`+testJobULID+`","title":"T","dateLabel":"2026-11-09 11:31","audioPath":"./meetings/`+testJobULID+`.opus","roomId":"rm_a","extension":{"keep":true}}`)
-	f.put(t, 2, sessionJob+".opus", `{"id":"`+sessionJob+`","dateLabel":"2026-06-15 10:34","audioPath":"./meetings/`+sessionJob+`.opus"}`)
-	f.put(t, 3, startedJob+".opus", `{"id":"`+startedJob+`","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+startedJob+`.opus"}`)
-	f.put(t, 4, bareJob+".opus", `{"id":"`+bareJob+`","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+bareJob+`.opus"}`)
+	f.put(t, 1, testJobULID, `{"id":"`+testJobULID+`","title":"T","dateLabel":"2026-11-09 11:31","audioPath":"./meetings/`+testJobULID+`.opus","roomId":"rm_a","extension":{"keep":true}}`)
+	f.put(t, 2, sessionJob, `{"id":"`+sessionJob+`","dateLabel":"2026-06-15 10:34","audioPath":"./meetings/`+sessionJob+`.opus"}`)
+	f.put(t, 3, startedJob, `{"id":"`+startedJob+`","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+startedJob+`.opus"}`)
+	f.put(t, 4, bareJob, `{"id":"`+bareJob+`","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+bareJob+`.opus"}`)
 	// An import and a seeded legacy meeting have no jobs row: untouched.
 	importEntry := `{"id":"` + importID + `","dateLabel":"2026-11-21 21:25","audioPath":"./meetings/` + importID + `.opus","imported":true}`
 	legacyEntry := `{"id":"daily-meeting-2026-06-10","dateLabel":"2026-06-10","audioPath":"./meetings/daily-meeting-2026-06-10.opus"}`
-	f.put(t, 5, importID+".opus", importEntry)
-	f.put(t, 6, "daily-meeting-2026-06-10.opus", legacyEntry)
+	f.put(t, 5, importID, importEntry)
+	f.put(t, 6, "daily-meeting-2026-06-10", legacyEntry)
 	// A new publish whose file states its instant: kept as stated, no file work.
 	f.job(t, newJob, "2026-11-10T09:00:00Z")
-	f.put(t, 7, newJob+".opus", `{"id":"`+newJob+`","dateLabel":"2026-11-10 09:00","recordedAtUtc":"2026-11-10T09:00:01.5Z","audioPath":"./meetings/`+newJob+`.opus"}`)
+	f.put(t, 7, newJob, `{"id":"`+newJob+`","dateLabel":"2026-11-10 09:00","recordedAtUtc":"2026-11-10T09:00:01.5Z","audioPath":"./meetings/`+newJob+`.opus"}`)
 
 	report, err := f.rt.backfillRecordedAtIndex(ctx)
 	if err != nil {
@@ -199,7 +199,7 @@ func TestRecordedAtIndexBackfillStampsByPrecedenceAndIsIdempotent(t *testing.T) 
 		t.Fatalf("stated instant column = %q", column)
 	}
 	queued := f.queued(t)
-	if len(queued) != 4 || queued[testJobULID+".opus"] != want[1] || queued[newJob+".opus"] != "" || queued[importID+".opus"] != "" {
+	if len(queued) != 4 || queued[testJobULID] != want[1] || queued[newJob] != "" || queued[importID] != "" {
 		t.Fatalf("file queue = %v", queued)
 	}
 
@@ -228,13 +228,13 @@ func TestRecordedAtIndexBackfillStampsByPrecedenceAndIsIdempotent(t *testing.T) 
 func TestRecordedAtIndexBackfillYieldsToConcurrentPublish(t *testing.T) {
 	f := newRecordedAtFixture(t)
 	f.job(t, startedJob, "2026-07-17T10:33:05Z")
-	f.put(t, 3, startedJob+".opus", `{"id":"`+startedJob+`","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+startedJob+`.opus"}`)
+	f.put(t, 3, startedJob, `{"id":"`+startedJob+`","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+startedJob+`.opus"}`)
 	var row recordedAtIndexRow
-	if err := f.rt.meetingMetadata.db.QueryRow(`SELECT file_id, opus_name, entry_json, recorded_at_utc FROM meeting_metadata`).Scan(&row.fileID, &row.opusName, &row.entry, &row.column); err != nil {
+	if err := f.rt.meetingMetadata.db.QueryRow(`SELECT file_id, meeting_id, format, entry_json, recorded_at_utc FROM meeting_metadata`).Scan(&row.fileID, &row.meetingID, &row.format, &row.entry, &row.column); err != nil {
 		t.Fatal(err)
 	}
 	replacement := `{"id":"` + startedJob + `","title":"Rerun","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/` + startedJob + `.opus"}`
-	f.put(t, 3, startedJob+".opus", replacement)
+	f.put(t, 3, startedJob, replacement)
 	outcome, _, err := f.rt.stampRecordedAtRow(context.Background(), row, recordedAtStateNeeded)
 	if err != nil || outcome != recordedAtRaced {
 		t.Fatalf("outcome = %v err=%v", outcome, err)
@@ -253,15 +253,15 @@ func TestStampPublishedRecordedAtRequeuesReplacedFile(t *testing.T) {
 	f := newRecordedAtFixture(t)
 	ctx := context.Background()
 	f.job(t, startedJob, "2026-07-17T10:33:05Z")
-	f.put(t, 3, startedJob+".opus", `{"id":"`+startedJob+`","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+startedJob+`.opus"}`)
+	f.put(t, 3, startedJob, `{"id":"`+startedJob+`","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+startedJob+`.opus"}`)
 	if _, err := f.rt.backfillRecordedAtIndex(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.rt.meetingMetadata.db.Exec(`UPDATE recorded_at_file_backfill SET state='done'`); err != nil {
 		t.Fatal(err)
 	}
-	f.put(t, 3, startedJob+".opus", `{"id":"`+startedJob+`","title":"Rerun","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+startedJob+`.opus"}`)
-	if err := f.rt.stampPublishedRecordedAt(ctx, 3, startedJob+".opus"); err != nil {
+	f.put(t, 3, startedJob, `{"id":"`+startedJob+`","title":"Rerun","dateLabel":"2026-07-17 10:33","audioPath":"./meetings/`+startedJob+`.opus"}`)
+	if err := f.rt.stampPublishedRecordedAt(ctx, 3, startedJob); err != nil {
 		t.Fatal(err)
 	}
 	entry, column := f.entry(t, 3)
@@ -269,13 +269,13 @@ func TestStampPublishedRecordedAtRequeuesReplacedFile(t *testing.T) {
 		t.Fatalf("entry = %s column %q", entry, column)
 	}
 	var state string
-	if err := f.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE opus_name=?`, startedJob+".opus").Scan(&state); err != nil || state != "pending" {
+	if err := f.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE meeting_id=?`, startedJob).Scan(&state); err != nil || state != "pending" {
 		t.Fatalf("state = %q %v", state, err)
 	}
 
 	// A file that states its own instant needs no work.
-	f.put(t, 3, startedJob+".opus", `{"id":"`+startedJob+`","dateLabel":"2026-07-17 10:33","recordedAtUtc":"2026-07-17T10:33:06Z","audioPath":"./meetings/`+startedJob+`.opus"}`)
-	if err := f.rt.stampPublishedRecordedAt(ctx, 3, startedJob+".opus"); err != nil {
+	f.put(t, 3, startedJob, `{"id":"`+startedJob+`","dateLabel":"2026-07-17 10:33","recordedAtUtc":"2026-07-17T10:33:06Z","audioPath":"./meetings/`+startedJob+`.opus"}`)
+	if err := f.rt.stampPublishedRecordedAt(ctx, 3, startedJob); err != nil {
 		t.Fatal(err)
 	}
 	if q := f.queued(t); len(q) != 0 {
@@ -294,8 +294,8 @@ func TestRecordedAtBackfillKeepsRoomDefaults(t *testing.T) {
 	f.job(t, startedJob, "2026-07-17T10:33:05Z")
 	f.job(t, bareJob, "2026-07-17T12:00:00Z")
 	// Label order says startedJob is newer; the instants say bareJob is.
-	f.put(t, 1, startedJob+".opus", `{"id":"`+startedJob+`","dateLabel":"2026-07-17 23:00","audioPath":"./meetings/`+startedJob+`.opus","roomId":"rm_room","roomName":"Newest by label"}`)
-	f.put(t, 2, bareJob+".opus", `{"id":"`+bareJob+`","dateLabel":"2026-07-17 08:00","audioPath":"./meetings/`+bareJob+`.opus","roomId":"rm_room","roomName":"Newest by instant"}`)
+	f.put(t, 1, startedJob, `{"id":"`+startedJob+`","dateLabel":"2026-07-17 23:00","audioPath":"./meetings/`+startedJob+`.opus","roomId":"rm_room","roomName":"Newest by label"}`)
+	f.put(t, 2, bareJob, `{"id":"`+bareJob+`","dateLabel":"2026-07-17 08:00","audioPath":"./meetings/`+bareJob+`.opus","roomId":"rm_room","roomName":"Newest by instant"}`)
 	names := func() string {
 		got, err := f.rt.meetingMetadata.roomNames(ctx, []string{"rm_room"})
 		if err != nil {
@@ -315,14 +315,13 @@ func TestRecordedAtBackfillKeepsRoomDefaults(t *testing.T) {
 	}
 	// The index itself now puts the later instant first.
 	var first string
-	if err := f.rt.meetingMetadata.db.QueryRow(`SELECT opus_name FROM meeting_metadata ORDER BY ` + meetingMetadataSortKeySQL + ` DESC LIMIT 1`).Scan(&first); err != nil || first != bareJob+".opus" {
+	if err := f.rt.meetingMetadata.db.QueryRow(`SELECT meeting_id FROM meeting_metadata ORDER BY ` + meetingMetadataSortKeySQL + ` DESC LIMIT 1`).Scan(&first); err != nil || first != bareJob {
 		t.Fatalf("newest = %q %v", first, err)
 	}
 }
 
-// A version 2 index migrates in place: rows survive and gain the column, and
-// user_version stays 2 so a released operator (which refuses anything newer)
-// can still open the file after a rollback.
+// An index without the recorded_at column migrates in place: rows survive and
+// gain the column, and the next open is a no-op.
 func TestMeetingMetadataV2MigratesRecordedAtColumn(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "meetings.sqlite3")
 	old, err := openSidecarDB(file, "fixture", meetingMetadataSchema+roomNamesSchema, 2, nil)
@@ -330,7 +329,7 @@ func TestMeetingMetadataV2MigratesRecordedAtColumn(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := `{"id":"A","dateLabel":"2026-10-21 10:00","audioPath":"./meetings/A.opus"}`
-	if _, err := old.db.Exec(`INSERT INTO meeting_metadata VALUES(1,'A.opus','2026-10-21 10:00',?,'now')`, raw); err != nil {
+	if _, err := old.db.Exec(`INSERT INTO meeting_metadata(file_id,meeting_id,date_label,entry_json,indexed_at) VALUES(1,'A.opus','2026-10-21 10:00',?,'now')`, raw); err != nil {
 		t.Fatal(err)
 	}
 	old.Close()
@@ -341,7 +340,7 @@ func TestMeetingMetadataV2MigratesRecordedAtColumn(t *testing.T) {
 	defer s.Close()
 	var version int
 	var column, entry string
-	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 2 {
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != meetingMetadataVersion {
 		t.Fatalf("version = %d %v", version, err)
 	}
 	if err := s.db.QueryRow(`SELECT recorded_at_utc, entry_json FROM meeting_metadata WHERE file_id=1`).Scan(&column, &entry); err != nil || column != "" || entry != raw {
@@ -352,7 +351,7 @@ func TestMeetingMetadataV2MigratesRecordedAtColumn(t *testing.T) {
 	}
 	// A released operator's write (it names its columns and knows nothing of
 	// recorded_at_utc) still lands, and the next open of this build is a no-op.
-	if _, err := s.db.Exec(`INSERT INTO meeting_metadata (file_id, opus_name, date_label, entry_json, indexed_at) VALUES (2, 'B.opus', '', '{}', 'now')`); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO meeting_metadata (file_id, meeting_id, date_label, entry_json, indexed_at) VALUES (2, 'B', '', '{}', 'now')`); err != nil {
 		t.Fatalf("released-operator insert: %v", err)
 	}
 	s.Close()
@@ -361,7 +360,7 @@ func TestMeetingMetadataV2MigratesRecordedAtColumn(t *testing.T) {
 		t.Fatalf("reopen: %v", err)
 	}
 	defer again.Close()
-	if err := again.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 2 {
+	if err := again.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != meetingMetadataVersion {
 		t.Fatalf("version after reopen = %d %v", version, err)
 	}
 }
@@ -370,7 +369,7 @@ func TestMeetingMetadataV2MigratesRecordedAtColumn(t *testing.T) {
 func TestMeetingFactsPreferRecordedAt(t *testing.T) {
 	f := newRecordedAtFixture(t)
 	f.job(t, startedJob, "2026-07-17T10:33:05Z")
-	f.put(t, 3, startedJob+".opus", `{"id":"`+startedJob+`","title":"T","dateLabel":"2026-07-17 10:33","recordedAtUtc":"2026-07-17T10:34:00Z","audioPath":"./meetings/`+startedJob+`.opus"}`)
+	f.put(t, 3, startedJob, `{"id":"`+startedJob+`","title":"T","dateLabel":"2026-07-17 10:33","recordedAtUtc":"2026-07-17T10:34:00Z","audioPath":"./meetings/`+startedJob+`.opus"}`)
 	facts := f.rt.meetingFactsFor(context.Background(), startedJob)
 	if got := facts.StartedAt.Format("15:04:05"); got != "10:34:00" {
 		t.Fatalf("started = %s", got)
@@ -404,7 +403,7 @@ func TestRecordedAtIndexBackfillRerunsAfterARace(t *testing.T) {
 			f.rt.recordedAtIndexBeforeStamp = func(recordedAtIndexRow) {
 				passes++
 				if passes <= tc.races {
-					if err := f.rt.meetingMetadata.Put(context.Background(), 3, name, json.RawMessage(rerun(passes))); err != nil && putErr == nil {
+					if err := f.rt.meetingMetadata.Put(context.Background(), 3, fileRef(name), json.RawMessage(rerun(passes))); err != nil && putErr == nil {
 						putErr = err
 					}
 				}
@@ -428,7 +427,7 @@ func TestRecordedAtIndexBackfillRerunsAfterARace(t *testing.T) {
 			}
 			stamped := entryField(t, entry, recordedAtUTCField)
 			if tc.races == 1 {
-				if stamped == "" || column != stamped || f.queued(t)[name] != stamped {
+				if stamped == "" || column != stamped || f.queued(t)[fixtureKey(name)] != stamped {
 					t.Fatalf("replacement not stamped by the next pass: entry=%s column=%q queued=%v", entry, column, f.queued(t))
 				}
 			} else if stamped != "" || len(f.queued(t)) != 0 {

@@ -84,7 +84,7 @@ func TestTopicsARecordingThatStartsDuringTheWorkersScoringStopsIt(t *testing.T) 
 		t.Fatalf("the meeting does not wait for the recording: %+v", row)
 	}
 	var n int
-	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=?`, name).Scan(&n); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE meeting_id=?`, name).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {
@@ -135,7 +135,7 @@ func TestTopicsARecordingThatStartsDuringTheWorkersLastTopicStopsTheWrite(t *tes
 		t.Fatalf("marked done while a recording ran: %+v", row)
 	}
 	var n int
-	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=?`, name).Scan(&n); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE meeting_id=?`, name).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {

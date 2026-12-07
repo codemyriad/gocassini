@@ -91,7 +91,7 @@ func (s *annotationService) writeAnnotationBatch(w http.ResponseWriter, r *http.
 	paths := make(map[string]string, len(entries))
 	names := make(map[string]string, len(entries))
 	for _, entry := range entries {
-		if isMeetingFile(entry.opusName) {
+		if validMeetingID(entry.opusName) {
 			rel, err := s.exapp.recipientRecordingPath(ctx, s.client, caller, entry.opusName, s.exapp.meetingMetadata)
 			if err != nil {
 				continue
@@ -149,7 +149,7 @@ func (s *annotationService) commitAnnotationBatch(ctx context.Context, caller st
 	}
 	defer release()
 	for _, name := range names {
-		if err := s.exapp.meetingNotRetiredByID(ctx, meetingIDFromAnnotationsKey(name)); err != nil {
+		if err := s.exapp.meetingNotRetiredByID(ctx, name); err != nil {
 			return response, annotateNotFound(err)
 		}
 	}
@@ -272,7 +272,7 @@ func (s *annotationService) commitAnnotationBatch(ctx context.Context, caller st
 			return err
 		}
 		for i, id := range request.MeetingIDs {
-			if _, err = tx.ExecContext(ctx, `INSERT INTO annotation_batch_target(caller,request_id,opus_name,snapshot) VALUES(?,?,?,?)`, caller, request.RequestID, names[id], results[i].Sync.Desired); err != nil {
+			if _, err = tx.ExecContext(ctx, `INSERT INTO annotation_batch_target(caller,request_id,meeting_id,snapshot) VALUES(?,?,?,?)`, caller, request.RequestID, names[id], results[i].Sync.Desired); err != nil {
 				return err
 			}
 		}

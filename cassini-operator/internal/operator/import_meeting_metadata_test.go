@@ -20,7 +20,7 @@ func TestImportRoomNamesStayLocalAcrossResetAndReimport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Put(ctx, rows[0].id, rows[0].name, rows[0].entry); err != nil {
+	if err := store.Put(ctx, rows[0].id, fileRef(rows[0].name), rows[0].entry); err != nil {
 		t.Fatal(err)
 	}
 	states, _ := store.roomNames(ctx, []string{"source-opaque-id"})
@@ -39,7 +39,7 @@ func TestImportRoomNamesStayLocalAcrossResetAndReimport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Put(ctx, rows[0].id, rows[0].name, rows[0].entry); err != nil {
+	if err := store.Put(ctx, rows[0].id, fileRef(rows[0].name), rows[0].entry); err != nil {
 		t.Fatal(err)
 	}
 	states, _ = store.roomNames(ctx, []string{"source-opaque-id"})
@@ -57,7 +57,7 @@ func TestImportRoomNamesStayLocalAcrossResetAndReimport(t *testing.T) {
 		if id == 101 {
 			name = "C.opus"
 		}
-		if err := store.Put(ctx, id, name, json.RawMessage(raw)); err != nil {
+		if err := store.Put(ctx, id, fileRef(name), json.RawMessage(raw)); err != nil {
 			t.Fatal(err)
 		}
 	}

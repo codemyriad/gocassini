@@ -31,10 +31,10 @@ func testAnnotationsUpgradeToTopics(t *testing.T, from int, keepTopics bool) {
 	if err := json.Unmarshal([]byte(annTestApplied), &result); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Record(ctx, "kept.opus", result); err != nil {
+	if err := store.Record(ctx, "kept", result); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.Exec(`INSERT INTO annotation_receipt(caller,request_id,opus_name,request_hash,response,snapshot) VALUES('alice','r1','kept.opus','h','{}',1)`); err != nil {
+	if _, err := store.db.Exec(`INSERT INTO annotation_receipt(caller,request_id,meeting_id,request_hash,response,snapshot) VALUES('alice','r1','kept','h','{}',1)`); err != nil {
 		t.Fatal(err)
 	}
 	// Back to what schema 7 or 8 looked like: no topic tables.
@@ -52,14 +52,14 @@ func testAnnotationsUpgradeToTopics(t *testing.T, from int, keepTopics bool) {
 		// this table, so the table is rebuilt without it.
 		if _, err := store.db.Exec(`PRAGMA foreign_keys=OFF;
 CREATE TABLE meeting_annotations_v7 (
-  opus_name        TEXT PRIMARY KEY,
+  meeting_id        TEXT PRIMARY KEY,
   state            TEXT NOT NULL,
   revision         INTEGER NOT NULL DEFAULT 0,
   resolved         INTEGER NOT NULL DEFAULT 1,
   namespace        TEXT NOT NULL DEFAULT '',
   container_sha256 TEXT NOT NULL DEFAULT ''
 );
-INSERT INTO meeting_annotations_v7 SELECT opus_name,state,revision,resolved,namespace,container_sha256 FROM meeting_annotations;
+INSERT INTO meeting_annotations_v7 SELECT meeting_id,state,revision,resolved,namespace,container_sha256 FROM meeting_annotations;
 DROP TABLE meeting_annotations;
 ALTER TABLE meeting_annotations_v7 RENAME TO meeting_annotations;
 PRAGMA foreign_keys=ON;`); err != nil {
@@ -83,11 +83,11 @@ PRAGMA foreign_keys=ON;`); err != nil {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	if v, err := store.userVersion(); err != nil || v != 9 {
+	if v, err := store.userVersion(); err != nil || v != annotationsSchemaVersion {
 		t.Fatalf("version %d %v", v, err)
 	}
 	var marks, receipts, topics int
-	if err := store.db.QueryRow(`SELECT COUNT(*) FROM annotation_tag WHERE opus_name='kept.opus'`).Scan(&marks); err != nil {
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM annotation_tag WHERE meeting_id='kept'`).Scan(&marks); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.db.QueryRow(`SELECT COUNT(*) FROM annotation_receipt`).Scan(&receipts); err != nil {
@@ -100,10 +100,10 @@ PRAGMA foreign_keys=ON;`); err != nil {
 		t.Fatalf("marks %d receipts %d topic tables %d", marks, receipts, topics)
 	}
 	var title string
-	if err := store.db.QueryRow(`SELECT title FROM meeting_annotations WHERE opus_name='kept.opus'`).Scan(&title); err != nil || title != "" {
+	if err := store.db.QueryRow(`SELECT title FROM meeting_annotations WHERE meeting_id='kept'`).Scan(&title); err != nil || title != "" {
 		t.Fatalf("meeting title after the upgrade: %q %v", title, err)
 	}
-	got, err := store.document(ctx, "kept.opus")
+	got, err := store.document(ctx, "kept")
 	if err != nil || string(got.Annotations) != string(result.Annotations) {
 		t.Fatalf("the document survives: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestTopicScoresWriteSuggestionsEvidenceAndDirectVerdicts(t *testing.T) {
 	ctx := context.Background()
 	store := newTopicsStore(newTestAnnotationStore(t))
 	// The meeting already carries "hiring" (desired snapshot: a mark).
-	if err := store.Record(ctx, "m.opus", guardTestDoc(1, "tag_hire_local", "Hiring")); err != nil {
+	if err := store.Record(ctx, "m", guardTestDoc(1, "tag_hire_local", "Hiring")); err != nil {
 		t.Fatal(err)
 	}
 	topic := func(id, label string) topicForScoring {
@@ -126,13 +126,13 @@ func TestTopicScoresWriteSuggestionsEvidenceAndDirectVerdicts(t *testing.T) {
 	in := topicScoringInputs{Controls: [][]float32{{0, 0, 0, 1}}, Topics: []topicForScoring{
 		topic("tag_release", "release"), topic("tag_hire", "hiring"), topic("tag_decided", "decided"), topic("tag_rejected", "rejected"),
 	}}
-	if _, err := store.db.Exec(`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('m.opus','tag_decided','decided','short-strong',40,'x','y',1,1);
-INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('m.opus','tag_rejected','rejected','review','alice',1)`); err != nil {
+	if _, err := store.db.Exec(`INSERT INTO topic_suggestion(meeting_id,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('m','tag_decided','decided','short-strong',40,'x','y',1,1);
+INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at) VALUES('m','tag_rejected','rejected','review','alice',1)`); err != nil {
 		t.Fatal(err)
 	}
 	apply := func(scores []topicMeetingScore) {
 		t.Helper()
-		if err := store.inTx(ctx, func(tx *sql.Tx) error { return store.applyScores(ctx, tx, "m.opus", "payload", scores) }); err != nil {
+		if err := store.inTx(ctx, func(tx *sql.Tx) error { return store.applyScores(ctx, tx, "m", "payload", scores) }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -140,18 +140,18 @@ INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('m
 
 	var state, rule string
 	var words int
-	if err := store.db.QueryRow(`SELECT state,rule,support_words FROM topic_suggestion WHERE opus_name='m.opus' AND tag_id='tag_release'`).Scan(&state, &rule, &words); err != nil || state != "pending" || rule != "supporting-words" || words != 100 {
+	if err := store.db.QueryRow(`SELECT state,rule,support_words FROM topic_suggestion WHERE meeting_id='m' AND tag_id='tag_release'`).Scan(&state, &rule, &words); err != nil || state != "pending" || rule != "supporting-words" || words != 100 {
 		t.Fatalf("release: %s %s %d %v", state, rule, words, err)
 	}
 	var evidence int
-	if err := store.db.QueryRow(`SELECT COUNT(*) FROM topic_evidence WHERE opus_name='m.opus' AND tag_id='tag_release' AND counted=1`).Scan(&evidence); err != nil {
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM topic_evidence WHERE meeting_id='m' AND tag_id='tag_release' AND counted=1`).Scan(&evidence); err != nil {
 		t.Fatal(err)
 	}
 	if evidence != 1 {
 		t.Fatalf("one joined span of evidence, got %d", evidence)
 	}
 	var verdict, source string
-	if err := store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE opus_name='m.opus' AND tag_id='tag_hire'`).Scan(&verdict, &source); err != nil || verdict != "confirmed" || source != "direct" {
+	if err := store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE meeting_id='m' AND tag_id='tag_hire'`).Scan(&verdict, &source); err != nil || verdict != "confirmed" || source != "direct" {
 		t.Fatalf("a carried topic is confirmed directly: %s %s %v", verdict, source, err)
 	}
 	var n int
@@ -181,30 +181,30 @@ INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('m
 func TestTopicEnqueueKeepsBlockedRowsAndRaisesPriority(t *testing.T) {
 	ctx := context.Background()
 	store := newTopicsStore(newTestAnnotationStore(t))
-	if _, err := store.enqueue(ctx, "a.opus", "a", topicPriorityBackfill, topicEnqueue{}); err != nil {
+	if _, err := store.enqueue(ctx, "a", "a", topicPriorityBackfill, topicEnqueue{}); err != nil {
 		t.Fatal(err)
 	}
-	if changed, err := store.enqueue(ctx, "a.opus", "a", topicPriorityPublish, topicEnqueue{Digest: "d", Attempt: 2}); err != nil || !changed {
+	if changed, err := store.enqueue(ctx, "a", "a", topicPriorityPublish, topicEnqueue{Digest: "d", Attempt: 2}); err != nil || !changed {
 		t.Fatalf("a publish raises a backfill row: %v %v", changed, err)
 	}
 	var priority, attempt int
-	if err := store.db.QueryRow(`SELECT priority,published_attempt FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&priority, &attempt); err != nil {
+	if err := store.db.QueryRow(`SELECT priority,published_attempt FROM topic_meeting WHERE meeting_id='a'`).Scan(&priority, &attempt); err != nil {
 		t.Fatal(err)
 	}
 	if priority != topicPriorityPublish || attempt != 2 {
 		t.Fatalf("priority %d attempt %d", priority, attempt)
 	}
-	if _, err := store.db.Exec(`UPDATE topic_meeting SET state='blocked' WHERE opus_name='a.opus'`); err != nil {
+	if _, err := store.db.Exec(`UPDATE topic_meeting SET state='blocked' WHERE meeting_id='a'`); err != nil {
 		t.Fatal(err)
 	}
-	if changed, _ := store.enqueue(ctx, "a.opus", "a", topicPriorityBackfill, topicEnqueue{}); changed {
+	if changed, _ := store.enqueue(ctx, "a", "a", topicPriorityBackfill, topicEnqueue{}); changed {
 		t.Fatal("the reconciler and backfill never unblock a meeting")
 	}
-	if err := store.enqueuePublished(ctx, "a.opus", "a", "d2", 3); err != nil {
+	if err := store.enqueuePublished(ctx, "a", "a", "d2", 3); err != nil {
 		t.Fatal(err)
 	}
 	var state string
-	if err := store.db.QueryRow(`SELECT state FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&state); err != nil {
+	if err := store.db.QueryRow(`SELECT state FROM topic_meeting WHERE meeting_id='a'`).Scan(&state); err != nil {
 		t.Fatal(err)
 	}
 	if state != topicStateQueued {
@@ -217,21 +217,21 @@ func TestTopicsARowWhoseFinishingWriteFailedIsQueuedAgain(t *testing.T) {
 	store := newTopicsStore(newTestAnnotationStore(t))
 	state := func(name string) (state string) {
 		t.Helper()
-		if err := store.db.QueryRow(`SELECT state FROM topic_meeting WHERE opus_name=?`, name).Scan(&state); err != nil {
+		if err := store.db.QueryRow(`SELECT state FROM topic_meeting WHERE meeting_id=?`, name).Scan(&state); err != nil {
 			t.Fatal(err)
 		}
 		return state
 	}
-	for _, name := range []string{"a.opus", "b.opus"} {
+	for _, name := range []string{"a", "b"} {
 		if _, err := store.enqueue(ctx, name, name, topicPriorityPublish, topicEnqueue{}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	row, ok, err := store.claimNext(ctx, true)
-	if err != nil || !ok || row.OpusName != "a.opus" {
+	if err != nil || !ok || row.OpusName != "a" {
 		t.Fatalf("claim: %+v %v %v", row, ok, err)
 	}
-	if n, err := store.recoverRunning(ctx); err != nil || n != 0 || state("a.opus") != topicStateRunning {
+	if n, err := store.recoverRunning(ctx); err != nil || n != 0 || state("a") != topicStateRunning {
 		t.Fatalf("the meeting being processed was recovered: %d %v", n, err)
 	}
 	// The write that gives the row back fails, and the worker moves on.
@@ -240,25 +240,25 @@ func TestTopicsARowWhoseFinishingWriteFailedIsQueuedAgain(t *testing.T) {
 	if err := store.release(gone, row, time.Now(), ""); err == nil {
 		t.Fatal("the release was expected to fail")
 	}
-	if state("a.opus") != topicStateRunning {
+	if state("a") != topicStateRunning {
 		t.Fatal("the failed release changed the row")
 	}
 	next, ok, err := store.claimNext(ctx, true)
-	if err != nil || !ok || next.OpusName != "b.opus" {
+	if err != nil || !ok || next.OpusName != "b" {
 		t.Fatalf("next claim: %+v %v %v", next, ok, err)
 	}
 	if n, err := store.recoverRunning(ctx); err != nil || n != 1 {
 		t.Fatalf("recovered %d: %v", n, err)
 	}
-	if state("a.opus") != topicStateQueued || state("b.opus") != topicStateRunning {
-		t.Fatalf("a.opus %s, b.opus %s", state("a.opus"), state("b.opus"))
+	if state("a") != topicStateQueued || state("b") != topicStateRunning {
+		t.Fatalf("a.opus %s, b.opus %s", state("a"), state("b"))
 	}
 	// The same when nothing else is claimed afterwards.
 	if _, err := store.fail(gone, next, errors.New("embed failed")); err == nil {
 		t.Fatal("the failure record was expected to fail")
 	}
-	if n, err := store.recoverRunning(ctx); err != nil || n != 1 || state("b.opus") != topicStateQueued {
-		t.Fatalf("recovered %d: %v, b.opus %s", n, err, state("b.opus"))
+	if n, err := store.recoverRunning(ctx); err != nil || n != 1 || state("b") != topicStateQueued {
+		t.Fatalf("recovered %d: %v, b.opus %s", n, err, state("b"))
 	}
 }
 
@@ -278,7 +278,7 @@ func TestTopicsWorkAskedForDuringABackfillRunKeepsItsPriority(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := newTopicsStore(newTestAnnotationStore(t))
-			if _, err := store.enqueue(ctx, "a.opus", "a", topicPriorityBackfill, topicEnqueue{}); err != nil {
+			if _, err := store.enqueue(ctx, "a", "a", topicPriorityBackfill, topicEnqueue{}); err != nil {
 				t.Fatal(err)
 			}
 			row, ok, err := store.claimNext(ctx, true)
@@ -294,7 +294,7 @@ func TestTopicsWorkAskedForDuringABackfillRunKeepsItsPriority(t *testing.T) {
 			}
 			var state string
 			var priority int
-			if err := store.db.QueryRow(`SELECT state,priority FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&state, &priority); err != nil {
+			if err := store.db.QueryRow(`SELECT state,priority FROM topic_meeting WHERE meeting_id='a'`).Scan(&state, &priority); err != nil {
 				t.Fatal(err)
 			}
 			if state != topicStateQueued || priority != tc.want {
@@ -318,11 +318,11 @@ func TestTopicsBackfillIsClaimedNewestFirstAndPublishesInOrder(t *testing.T) {
 	}
 	// Job ids sort by time: 01A is the oldest meeting, 01C the newest. The
 	// oldest is queued first, as an earlier batch would have.
-	queue("01A.opus", topicPriorityBackfill)
-	queue("01C.opus", topicPriorityBackfill)
-	queue("01B.opus", topicPriorityBackfill)
-	queue("01E.opus", topicPriorityPublish)
-	queue("01D.opus", topicPriorityPublish)
+	queue("01A", topicPriorityBackfill)
+	queue("01C", topicPriorityBackfill)
+	queue("01B", topicPriorityBackfill)
+	queue("01E", topicPriorityPublish)
+	queue("01D", topicPriorityPublish)
 	var got []string
 	for {
 		row, ok, err := store.claimNext(ctx, true)
@@ -334,7 +334,7 @@ func TestTopicsBackfillIsClaimedNewestFirstAndPublishesInOrder(t *testing.T) {
 		}
 		got = append(got, row.OpusName)
 	}
-	want := []string{"01E.opus", "01D.opus", "01C.opus", "01B.opus", "01A.opus"}
+	want := []string{"01E", "01D", "01C", "01B", "01A"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("claimed %v, want %v", got, want)
 	}
@@ -349,18 +349,18 @@ func TestTopicEnqueueKeepsSetsOrClearsTheDeliveredDigest(t *testing.T) {
 	digest := func() sql.NullString {
 		t.Helper()
 		var d sql.NullString
-		if err := store.db.QueryRow(`SELECT delivered_digest FROM topic_meeting WHERE opus_name='a.opus'`).Scan(&d); err != nil {
+		if err := store.db.QueryRow(`SELECT delivered_digest FROM topic_meeting WHERE meeting_id='a'`).Scan(&d); err != nil {
 			t.Fatal(err)
 		}
 		return d
 	}
 	setState := func(state string) {
 		t.Helper()
-		if _, err := store.db.Exec(`UPDATE topic_meeting SET state=? WHERE opus_name='a.opus'`, state); err != nil {
+		if _, err := store.db.Exec(`UPDATE topic_meeting SET state=? WHERE meeting_id='a'`, state); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.enqueuePublished(ctx, "a.opus", "a", "d1", 1); err != nil {
+	if err := store.enqueuePublished(ctx, "a", "a", "d1", 1); err != nil {
 		t.Fatal(err)
 	}
 	for _, state := range []string{topicStateQueued, topicStateRunning, topicStateDone} {
@@ -375,7 +375,7 @@ func TestTopicEnqueueKeepsSetsOrClearsTheDeliveredDigest(t *testing.T) {
 			{topicEnqueue{}, sql.NullString{}},
 		} {
 			setState(state)
-			if _, err := store.enqueue(ctx, "a.opus", "a", topicPriorityBackfill, step.opt); err != nil {
+			if _, err := store.enqueue(ctx, "a", "a", topicPriorityBackfill, step.opt); err != nil {
 				t.Fatal(err)
 			}
 			if got := digest(); got != step.want {

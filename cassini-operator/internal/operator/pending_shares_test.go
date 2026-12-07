@@ -124,8 +124,8 @@ func sharingRuntime(t *testing.T, fake *sharingFake) *Runtime {
 
 func indexMeeting(t *testing.T, rt *Runtime, name, title string, durationMS int64) {
 	t.Helper()
-	entry := fmt.Sprintf(`{"id":%q,"title":%q,"dateLabel":"2026-10-30 10:00","meetingPath":"./meetings/%s","digestDurationMs":%d}`, meetingIDFromFileName(name), title, name, durationMS)
-	if err := rt.meetingMetadata.Put(context.Background(), testMeetingFileID(name), name, json.RawMessage(entry)); err != nil {
+	entry := fmt.Sprintf(`{"id":%q,"title":%q,"dateLabel":"2026-10-30 10:00","meetingPath":"./meetings/%s","digestDurationMs":%d}`, fixtureKey(name), title, name, durationMS)
+	if err := rt.meetingMetadata.Put(context.Background(), testMeetingFileID(name), fileRef(name), json.RawMessage(entry)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -140,7 +140,7 @@ func setJobTimes(t *testing.T, rt *Runtime, id, started, finished string) {
 func retireMeeting(t *testing.T, rt *Runtime, name string) {
 	t.Helper()
 	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
-VALUES(?,?,?,'retired','2026-01-01T00:00:00Z','test','','',?)`, meetingIDFromFileName(name), testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name, meetingRetireReasonExpired); err != nil {
+VALUES(?,?,?,'retired','2026-01-01T00:00:00Z','test','','',?)`, fixtureKey(name), testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name, meetingRetireReasonExpired); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -119,7 +119,7 @@ func addStarters(ctx context.Context, tx *sql.Tx, version int, now int64) error 
 func tagInUseByLabel(ctx context.Context, tx *sql.Tx, label string) (string, bool, error) {
 	var id string
 	err := tx.QueryRowContext(ctx, `SELECT t.tag_id FROM annotation_tag t
- JOIN meeting_annotations m ON m.opus_name=t.opus_name AND m.state=?2
+ JOIN meeting_annotations m ON m.meeting_id=t.meeting_id AND m.state=?2
  WHERE t.label_folded=?1 AND NOT EXISTS(SELECT 1 FROM topic_library l WHERE l.tag_id=t.tag_id)
  GROUP BY t.tag_id ORDER BY COUNT(*) DESC, SUM(t.label=?3) DESC, t.tag_id LIMIT 1`,
 		foldTagLabel(label), annotationsStateIndexed, label).Scan(&id)

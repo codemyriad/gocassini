@@ -21,7 +21,7 @@ func TestRoomNameEndpointFreshReadAccessAndConflicts(t *testing.T) {
 	}
 	defer s.Close()
 	raw := json.RawMessage(`{"id":"A","audioPath":"./meetings/A.opus","roomId":"rm_one","roomName":"Alice"}`)
-	if err := s.Put(ctx, 1, "A.opus", raw); err != nil {
+	if err := s.Put(ctx, 1, fileRef("A.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.registerRoom(ctx, "hidden", "Secret"); err != nil {
@@ -124,7 +124,7 @@ func TestRoomNameRetirementDoesNotDeleteOverride(t *testing.T) {
 	defer cleanup()
 	ctx := context.Background()
 	raw := json.RawMessage(`{"id":"A","audioPath":"./meetings/A.opus","roomId":"one","roomName":"Alice"}`)
-	if err := rt.meetingMetadata.Put(ctx, 1, "A.opus", raw); err != nil {
+	if err := rt.meetingMetadata.Put(ctx, 1, fileRef("A.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	name := "Planning"

@@ -87,7 +87,7 @@ Flags:
 	if *dryRun {
 		fmt.Fprintf(stdout, "would read %d recording(s):\n", len(targets))
 		for _, target := range targets {
-			fmt.Fprintf(stdout, "  %s\n", target.OpusName)
+			fmt.Fprintf(stdout, "  %s\n", target.JobID)
 		}
 		return backfillSearchExitOK
 	}

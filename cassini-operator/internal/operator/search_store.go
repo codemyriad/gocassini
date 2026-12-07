@@ -58,7 +58,8 @@ const (
 	// 2: segment_ref.text, so a hit can carry a snippet (D-736). An existing
 	// index is deleted and rebuilt rather than migrated, which is exactly what
 	// the disposability invariant buys.
-	searchSchemaVersion = 2
+	// 3: meetings are keyed by id, not file name (#475).
+	searchSchemaVersion = 3
 
 	// searchStateIndexed means the meeting's rows are present and current.
 	searchStateIndexed = "indexed"
@@ -84,10 +85,9 @@ const searchSchemaSQL = `
 -- room or job id, so the catalog stays the sole owner of how a meeting is
 -- described (see the invariant above).
 CREATE TABLE IF NOT EXISTS meeting_index (
-  -- path.Base of the delivered .opus. THE join key, and specifically not the
-  -- catalog id or the job id: the per-caller visibility scan returns .opus
-  -- basenames, and those three coincide only by convention.
-  opus_name    TEXT PRIMARY KEY,
+  -- The meeting id. THE join key: the per-caller visibility scan returns
+  -- meeting ids, not file names, so a renamed file keeps its rows.
+  meeting_id    TEXT PRIMARY KEY,
   state        TEXT NOT NULL,
   -- Why a meeting is unavailable, for the operator rather than the caller.
   reason       TEXT NOT NULL DEFAULT '',
@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS meeting_index (
 -- how a match resolves back to a reference.
 CREATE TABLE IF NOT EXISTS segment_ref (
   rowid_     INTEGER PRIMARY KEY AUTOINCREMENT,
-  opus_name  TEXT NOT NULL REFERENCES meeting_index(opus_name) ON DELETE CASCADE,
+  meeting_id  TEXT NOT NULL REFERENCES meeting_index(meeting_id) ON DELETE CASCADE,
   -- The producer's own segment id, so a hit names the unit the viewer renders.
   -- Synthetic and deterministic for a meeting indexed from words instead.
   segment_id TEXT NOT NULL,
@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS segment_ref (
   text       TEXT NOT NULL DEFAULT ''
 );
 
-CREATE INDEX IF NOT EXISTS segment_ref_by_meeting ON segment_ref(opus_name);
+CREATE INDEX IF NOT EXISTS segment_ref_by_meeting ON segment_ref(meeting_id);
 
 -- The inverted index. contentless (content='') so the store CANNOT emit the
 -- text it indexed: SELECT text and snippet() both return NULL, which makes
@@ -330,29 +330,32 @@ func (s *searchStore) writeTx(ctx context.Context, fn func(tx *sql.Tx) error) er
 // transaction, so a failure leaves the previous rows intact rather than a
 // half-replaced meeting that would answer with a mixture of two attempts.
 func (s *searchStore) ReplaceMeeting(ctx context.Context, opusName, opusSHA256, rowSource string, rows []searchRow) error {
+	if err := checkMeetingID(opusName); err != nil {
+		return err
+	}
 	if s != nil && s.lifecycle != nil {
 		release, err := meetingProjectionLocks.acquire(ctx, opusName)
 		if err != nil {
 			return err
 		}
 		defer release()
-		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetiredByID(ctx, meetingIDFromSearchKey(opusName)); err != nil {
+		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetiredByID(ctx, opusName); err != nil {
 			return err
 		}
 	}
 
 	name := strings.TrimSpace(opusName)
-	if name == "" {
-		return errors.New("opus name must not be empty")
+	if err := checkMeetingID(name); err != nil {
+		return err
 	}
 	return s.writeTx(ctx, func(tx *sql.Tx) error {
 		if err := deleteMeetingRows(ctx, tx, name); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `
-INSERT INTO meeting_index (opus_name, state, reason, opus_sha256, row_source, row_count, indexed_at)
+INSERT INTO meeting_index (meeting_id, state, reason, opus_sha256, row_source, row_count, indexed_at)
 VALUES (?, ?, '', ?, ?, ?, ?)
-ON CONFLICT(opus_name) DO UPDATE SET
+ON CONFLICT(meeting_id) DO UPDATE SET
   state = excluded.state, reason = '', opus_sha256 = excluded.opus_sha256,
   row_source = excluded.row_source, row_count = excluded.row_count,
   indexed_at = excluded.indexed_at`,
@@ -361,7 +364,7 @@ ON CONFLICT(opus_name) DO UPDATE SET
 		}
 
 		refs, err := tx.PrepareContext(ctx,
-			`INSERT INTO segment_ref (opus_name, segment_id, start_ms, end_ms, speaker_id, text) VALUES (?, ?, ?, ?, ?, ?)`)
+			`INSERT INTO segment_ref (meeting_id, segment_id, start_ms, end_ms, speaker_id, text) VALUES (?, ?, ?, ?, ?, ?)`)
 		if err != nil {
 			return fmt.Errorf("prepare window insert: %w", err)
 		}
@@ -397,16 +400,16 @@ ON CONFLICT(opus_name) DO UPDATE SET
 func (s *searchStore) MarkUnavailable(ctx context.Context, opusName, reason string) error {
 	name := strings.TrimSpace(opusName)
 	if name == "" {
-		return errors.New("opus name must not be empty")
+		return errors.New("meeting id must not be empty")
 	}
 	return s.writeTx(ctx, func(tx *sql.Tx) error {
 		if err := deleteMeetingRows(ctx, tx, name); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `
-INSERT INTO meeting_index (opus_name, state, reason, opus_sha256, row_source, row_count, indexed_at)
+INSERT INTO meeting_index (meeting_id, state, reason, opus_sha256, row_source, row_count, indexed_at)
 VALUES (?, ?, ?, '', '', 0, ?)
-ON CONFLICT(opus_name) DO UPDATE SET
+ON CONFLICT(meeting_id) DO UPDATE SET
   state = excluded.state, reason = excluded.reason, row_source = '', row_count = 0,
   indexed_at = excluded.indexed_at`,
 			name, searchStateUnavailable, strings.TrimSpace(reason), nowUTCString()); err != nil {
@@ -424,13 +427,13 @@ ON CONFLICT(opus_name) DO UPDATE SET
 func (s *searchStore) ForgetMeeting(ctx context.Context, opusName string) error {
 	name := strings.TrimSpace(opusName)
 	if name == "" {
-		return errors.New("opus name must not be empty")
+		return errors.New("meeting id must not be empty")
 	}
 	return s.writeTx(ctx, func(tx *sql.Tx) error {
 		if err := deleteMeetingRows(ctx, tx, name); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM meeting_index WHERE opus_name = ?`, name); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM meeting_index WHERE meeting_id = ?`, name); err != nil {
 			return fmt.Errorf("delete meeting index row: %w", err)
 		}
 		return nil
@@ -444,7 +447,7 @@ func (s *searchStore) ForgetMeeting(ctx context.Context, opusName string) error 
 // Dropping the refs first would orphan every posting, and an orphaned posting
 // in a contentless index is unreachable garbage that still matches.
 func deleteMeetingRows(ctx context.Context, tx *sql.Tx, opusName string) error {
-	rows, err := tx.QueryContext(ctx, `SELECT rowid_ FROM segment_ref WHERE opus_name = ?`, opusName)
+	rows, err := tx.QueryContext(ctx, `SELECT rowid_ FROM segment_ref WHERE meeting_id = ?`, opusName)
 	if err != nil {
 		return fmt.Errorf("list existing segments: %w", err)
 	}
@@ -468,7 +471,7 @@ func deleteMeetingRows(ctx context.Context, tx *sql.Tx, opusName string) error {
 			return fmt.Errorf("delete posting: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM segment_ref WHERE opus_name = ?`, opusName); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM segment_ref WHERE meeting_id = ?`, opusName); err != nil {
 		return fmt.Errorf("delete segments: %w", err)
 	}
 	return nil
@@ -552,7 +555,7 @@ func (s *searchStore) CoverageForArchive(ctx context.Context, names []string) (s
 			missing[name] = true
 		}
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name, state, reason FROM meeting_index`)
+	rows, err := s.db.QueryContext(ctx, `SELECT meeting_id, state, reason FROM meeting_index`)
 	if err != nil {
 		return searchCoverage{}, fmt.Errorf("read archive search coverage: %w", err)
 	}
@@ -583,7 +586,7 @@ func (s *searchStore) SegmentsInRange(ctx context.Context, opusName string, star
 	if limit <= 0 {
 		limit = -1
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT segment_id,start_ms,end_ms,speaker_id,text FROM segment_ref WHERE opus_name=? AND end_ms>? AND start_ms<? ORDER BY start_ms LIMIT ?`, opusName, startMS, endMS, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT segment_id,start_ms,end_ms,speaker_id,text FROM segment_ref WHERE meeting_id=? AND end_ms>? AND start_ms<? ORDER BY start_ms LIMIT ?`, opusName, startMS, endMS, limit)
 	if err != nil {
 		return nil, fmt.Errorf("read segments of %s: %w", opusName, err)
 	}

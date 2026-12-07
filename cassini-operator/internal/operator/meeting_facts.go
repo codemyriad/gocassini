@@ -56,32 +56,29 @@ func (rt *Runtime) meetingFactsForJobs(ctx context.Context, jobIDs []string) map
 	audioLength := map[string]time.Duration{}
 	recordedAt := map[string]time.Time{}
 	if rt.meetingMetadata != nil {
-		entries, err := rt.meetingMetadata.entriesByName(ctx, keysForIDs(ids, metadataKeysForID))
+		entries, err := rt.meetingMetadata.entriesByID(ctx, ids)
 		if err == nil {
 			for _, id := range ids {
-				for _, name := range metadataKeysForID(id) {
-					raw, ok := entries[name]
-					if !ok {
-						continue
-					}
-					var entry struct {
-						Title            string `json:"title"`
-						DigestDurationMS int64  `json:"digestDurationMs"`
-						RecordedAtUTC    string `json:"recordedAtUtc"`
-					}
-					if json.Unmarshal(raw, &entry) != nil {
-						continue
-					}
-					f := facts[id]
-					f.Title = oneLineTitle(entry.Title)
-					facts[id] = f
-					if entry.DigestDurationMS > 0 {
-						audioLength[id] = time.Duration(entry.DigestDurationMS) * time.Millisecond
-					}
-					if at, ok := parseRecordedAtUTC(entry.RecordedAtUTC); ok {
-						recordedAt[id] = at
-					}
-					break
+				raw, ok := entries[id]
+				if !ok {
+					continue
+				}
+				var entry struct {
+					Title            string `json:"title"`
+					DigestDurationMS int64  `json:"digestDurationMs"`
+					RecordedAtUTC    string `json:"recordedAtUtc"`
+				}
+				if json.Unmarshal(raw, &entry) != nil {
+					continue
+				}
+				f := facts[id]
+				f.Title = oneLineTitle(entry.Title)
+				facts[id] = f
+				if entry.DigestDurationMS > 0 {
+					audioLength[id] = time.Duration(entry.DigestDurationMS) * time.Millisecond
+				}
+				if at, ok := parseRecordedAtUTC(entry.RecordedAtUTC); ok {
+					recordedAt[id] = at
 				}
 			}
 		}
@@ -119,7 +116,7 @@ func (rt *Runtime) meetingFactsForJobs(ctx context.Context, jobIDs []string) map
 		}
 		if len(unknown) > 0 {
 			created := map[string]string{}
-			_ = forEachSQLBatch(keysForIDs(unknown, lifecycleKeysForID), func(marks string, args []any) error {
+			_ = forEachSQLBatch(unknown, func(marks string, args []any) error {
 				rows, err := rt.store.db.QueryContext(ctx, `SELECT name, created_at_utc FROM meeting_lifecycle WHERE name IN (`+marks+`) ORDER BY name`, args...)
 				if err != nil {
 					return err
@@ -130,7 +127,7 @@ func (rt *Runtime) meetingFactsForJobs(ctx context.Context, jobIDs []string) map
 					if err := rows.Scan(&name, &at); err != nil {
 						return err
 					}
-					id := meetingIDFromLifecycleKey(name)
+					id := name
 					if _, have := created[id]; !have {
 						created[id] = at
 					}

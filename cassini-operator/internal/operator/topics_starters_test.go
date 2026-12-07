@@ -15,7 +15,7 @@ import (
 func TestStarterLibraryInstalledOnceAndPreservesExistingTopics(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
-	seedSuggestion(t, s, "tag_existing", "Agenda", "archive.opus")
+	seedSuggestion(t, s, "tag_existing", "Agenda", "archive")
 	if err := s.store.installStarters(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -76,14 +76,14 @@ func TestAStarterTakesTheTagPeopleAlreadyUseUnderItsName(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
 	store := s.store.annotationStore
-	for i, name := range []string{"a.opus", "b.opus"} {
+	for i, name := range []string{"a", "b"} {
 		recordMarks(t, store, name, annotatedFile(t, fmt.Sprintf("c%d", i), testTagNamespaceA,
 			[]testTag{{"tag_decided", "decisions"}, {"tag_agenda", "Agenda"}}, meetingMark("m1", "tag_decided"), meetingMark("m2", "tag_agenda")))
 	}
 	// One file spells it otherwise under another id: the tag on more files wins.
-	recordMarks(t, store, "c.opus", annotatedFile(t, "c9", testTagNamespaceA, []testTag{{"tag_other", "Decisions"}}, meetingMark("m1", "tag_other")))
+	recordMarks(t, store, "c", annotatedFile(t, "c9", testTagNamespaceA, []testTag{{"tag_other", "Decisions"}}, meetingMark("m1", "tag_other")))
 	// Agenda's tag is a described topic already: the starter stays out, as before.
-	seedSuggestion(t, s, "tag_agenda", "Agenda", "a.opus")
+	seedSuggestion(t, s, "tag_agenda", "Agenda", "a")
 
 	// While the tag index is still being built for the first time, nothing
 	// is installed: the tags are not all known yet.
@@ -246,7 +246,7 @@ func TestStarterMayAskForMoreSimilarityThanTheDefault(t *testing.T) {
 // The editor, the history and the review queue say how a starter is found.
 // They can only do that from what the routes serve.
 func TestStarterFactsReachTheReviewer(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	s.isAdminFn = func(context.Context, string) bool { return false }
 	ctx := context.Background()
 	if err := topics.store.installStarters(ctx); err != nil {
@@ -260,12 +260,12 @@ func TestStarterFactsReachTheReviewer(t *testing.T) {
 		return tagID
 	}
 	// Both topics are pending on the caller's one checked meeting.
-	seedSuggestion(t, topics, id("wrap-up"), "Wrapping up", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_budget", "Budget", "MEETING1.opus")
+	seedSuggestion(t, topics, id("wrap-up"), "Wrapping up", "MEETING1")
+	seedSuggestion(t, topics, "tag_budget", "Budget", "MEETING1")
 	if _, err := topics.store.db.Exec(`UPDATE topic_suggestion SET rule=? WHERE tag_id=?`, topicReasonStarter, id("wrap-up")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := topics.store.db.Exec(`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES('MEETING1.opus',?,1,50000,60000,9,1)`, id("wrap-up")); err != nil {
+	if _, err := topics.store.db.Exec(`INSERT INTO topic_evidence(meeting_id,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES('MEETING1',?,1,50000,60000,9,1)`, id("wrap-up")); err != nil {
 		t.Fatal(err)
 	}
 	edited := decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+id("decisions"), "alice", `{"requestId":"r1","expectRevision":1,"definition":"Our own idea of a decision."}`))

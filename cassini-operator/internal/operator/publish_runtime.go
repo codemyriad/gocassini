@@ -321,7 +321,7 @@ func (rt *Runtime) queuePublishedTopics(task publishTask, attemptSiteDir string)
 	if topics == nil || !rt.topicSuggestionsOn(context.Background()) {
 		return
 	}
-	name, err := deliveredOpusName(attemptSiteDir, task.JobID)
+	name, err := deliveredMeetingID(attemptSiteDir, task.JobID)
 	if err == nil {
 		err = topics.store.enqueuePublished(context.Background(), name, task.JobID, task.OpusSHA256, task.AttemptNumber)
 	}

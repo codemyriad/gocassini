@@ -103,7 +103,7 @@ func TestTopicsVectorStoreKeepsWhatTheRecorderWrote(t *testing.T) {
 	}
 	t.Cleanup(func() { vectors.Close() })
 	ctx := context.Background()
-	const name = "contract.opus"
+	const name = "contract"
 	if err := vectors.replaceMeeting(ctx, name, set); err != nil {
 		t.Fatal(err)
 	}

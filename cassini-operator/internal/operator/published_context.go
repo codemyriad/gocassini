@@ -489,7 +489,7 @@ func (c ExAppConfig) readableMeetingsForCaller(ctx context.Context, client *http
 			continue
 		}
 		if _, taken := readable[id]; !taken {
-			rel, err := c.recipientRecordingPath(ctx, client, caller, base, c.meetingMetadata)
+			rel, err := c.recipientRecordingPath(ctx, client, caller, meetingIDFromFileName(base), c.meetingMetadata)
 			if err != nil {
 				if errors.Is(err, errRecordingNotShared) {
 					continue

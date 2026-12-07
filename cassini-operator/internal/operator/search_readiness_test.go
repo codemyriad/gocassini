@@ -94,7 +94,7 @@ func TestArchiveCoverageIsTakenByACheckAndReportedByAPoll(t *testing.T) {
 		t.Fatalf("before any check = %+v; want an unchecked row", c)
 	}
 
-	seedSearchable(t, rt.searchStore, "LIVE.opus", seg("s1", "S1", 0, 1000, "words"))
+	seedSearchable(t, rt.searchStore, "LIVE", seg("s1", "S1", 0, 1000, "words"))
 	if err := os.WriteFile(filepath.Join(rt.cfg.SiteRoot, "catalog.json"),
 		[]byte(`{"meetings":[{"id":"LIVE","audioPath":"./meetings/LIVE.opus"},{"id":"OLD","meetingPath":"./meetings/OLD.json"}]}`), 0o644); err != nil {
 		t.Fatal(err)

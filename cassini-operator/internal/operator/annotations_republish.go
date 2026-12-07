@@ -15,7 +15,7 @@ func (s *annotationStore) prepareAnnotationRepublish(ctx context.Context, name s
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE annotation_head SET republish_json=?,blocked=0,retry_at=0,attempts=0,last_error='' WHERE opus_name=?`, data, name)
+	_, err = s.db.ExecContext(ctx, `UPDATE annotation_head SET republish_json=?,blocked=0,retry_at=0,attempts=0,last_error='' WHERE meeting_id=?`, data, name)
 	return err
 }
 
@@ -25,7 +25,7 @@ func (s *annotationStore) prepareAnnotationRepublish(ctx context.Context, name s
 func (s *annotationStore) recordAnnotationDelivery(ctx context.Context, name string, delivered annotateResult) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		var data []byte
-		err := tx.QueryRowContext(ctx, `SELECT s.result_json FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired WHERE h.opus_name=?`, name).Scan(&data)
+		err := tx.QueryRowContext(ctx, `SELECT s.result_json FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired WHERE h.meeting_id=?`, name).Scan(&data)
 		var desired annotateResult
 		if err == nil {
 			err = json.Unmarshal(data, &desired)
@@ -47,7 +47,7 @@ func (s *annotationStore) recordAnnotationDelivery(ctx context.Context, name str
 			if err != nil {
 				return err
 			}
-			row, err := tx.ExecContext(ctx, `INSERT INTO annotation_snapshot(opus_name,result_json) VALUES(?,?)`, name, encoded)
+			row, err := tx.ExecContext(ctx, `INSERT INTO annotation_snapshot(meeting_id,result_json) VALUES(?,?)`, name, encoded)
 			if err != nil {
 				return err
 			}
@@ -55,11 +55,11 @@ func (s *annotationStore) recordAnnotationDelivery(ctx context.Context, name str
 			if err != nil {
 				return err
 			}
-			if _, err = tx.ExecContext(ctx, `UPDATE annotation_head SET confirmed=? WHERE opus_name=?`, id, name); err != nil {
+			if _, err = tx.ExecContext(ctx, `UPDATE annotation_head SET confirmed=? WHERE meeting_id=?`, id, name); err != nil {
 				return err
 			}
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE annotation_head SET republish_json=NULL,in_flight=NULL,input_etag='',output_sha256='',output_size=0,blocked=0,retry_at=0,attempts=0,last_error='' WHERE opus_name=?`, name)
+		_, err = tx.ExecContext(ctx, `UPDATE annotation_head SET republish_json=NULL,in_flight=NULL,input_etag='',output_sha256='',output_size=0,blocked=0,retry_at=0,attempts=0,last_error='' WHERE meeting_id=?`, name)
 		return err
 	})
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path"
 	"strings"
 )
 
@@ -149,7 +148,7 @@ func (s *directSharesPublishSink) reshare(ctx context.Context, jobID string) (*j
 	}
 	// The same lock publication and retirement take, so a retirement cannot
 	// start between the check below and the shares being made.
-	release, err := annotationWriteLocks.acquire(ctx, path.Base(remote))
+	release, err := annotationWriteLocks.acquire(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}

@@ -92,7 +92,7 @@ func annotatedFile(t *testing.T, container, namespace string, tags []testTag, ma
 
 func recordMarks(t *testing.T, store *annotationStore, opusName string, result annotateResult) {
 	t.Helper()
-	if err := store.Record(context.Background(), opusName, result); err != nil {
+	if err := store.Record(context.Background(), fixtureKey(opusName), result); err != nil {
 		t.Fatalf("record %s: %v", opusName, err)
 	}
 }
@@ -106,12 +106,12 @@ func readAnnotationRow(t *testing.T, store *annotationStore, opusName string) an
 	t.Helper()
 	var row annotationRow
 	if err := store.db.QueryRow(
-		`SELECT state, container_sha256 FROM meeting_annotations WHERE opus_name = ?`, opusName,
+		`SELECT state, container_sha256 FROM meeting_annotations WHERE meeting_id = ?`, opusName,
 	).Scan(&row.state, &row.container); err != nil {
 		t.Fatalf("read %s: %v", opusName, err)
 	}
 	if err := store.db.QueryRow(
-		`SELECT COUNT(*) FROM annotation_item WHERE opus_name = ?`, opusName).Scan(&row.marks); err != nil {
+		`SELECT COUNT(*) FROM annotation_item WHERE meeting_id = ?`, opusName).Scan(&row.marks); err != nil {
 		t.Fatalf("count marks for %s: %v", opusName, err)
 	}
 	return row
@@ -122,12 +122,12 @@ func readAnnotationRow(t *testing.T, store *annotationStore, opusName string) an
 func TestAnnotationStoreRecordReplacesAMeetingsRows(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	ctx := context.Background()
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA,
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA,
 		[]testTag{{"tag_hiring", "hiring"}}, meetingMark("mk_1", "tag_hiring"), rangeMark("mk_2", "tag_hiring", 1000, 2000)))
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c2", testTagNamespaceA,
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c2", testTagNamespaceA,
 		[]testTag{{"tag_budget", "budget"}}, rangeMark("mk_3", "tag_budget", 5000, 6000)))
 
-	vocab, err := store.Vocabulary(ctx, []string{"JOB1.opus"})
+	vocab, err := store.Vocabulary(ctx, []string{"JOB1"})
 	if err != nil {
 		t.Fatalf("vocabulary: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestAnnotationStoreRecordReplacesAMeetingsRows(t *testing.T) {
 	if _, ok, _ := store.ResolveLabel(ctx, "hiring", allRecorded(t, store)); ok {
 		t.Error("a tag removed from the file must leave the projection")
 	}
-	if row := readAnnotationRow(t, store, "JOB1.opus"); row.container != "c2" || row.marks != 1 || row.state != annotationsStateIndexed {
+	if row := readAnnotationRow(t, store, "JOB1"); row.container != "c2" || row.marks != 1 || row.state != annotationsStateIndexed {
 		t.Errorf("row = %+v, want the second file's bytes and one mark", row)
 	}
 }
@@ -146,7 +146,7 @@ func TestAnnotationStoreRecordReplacesAMeetingsRows(t *testing.T) {
 // meeting.
 func TestAnnotationStoreSkipsWhatItCannotRead(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA,
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA,
 		[]testTag{{"tag_a", "alpha"}, {"", "no id"}, {"tag_blank", "   "}},
 		rangeMark("mk_ok", "tag_a", 1000, 2000),
 		testMark{id: "mk_kind", tagID: "tag_a", kind: "speaker-turn"},
@@ -155,7 +155,7 @@ func TestAnnotationStoreSkipsWhatItCannotRead(t *testing.T) {
 		rangeMark("mk_orphan", "tag_undefined", 1000, 2000),
 		rangeMark("mk_ok", "tag_a", 4000, 5000),
 	))
-	row := readAnnotationRow(t, store, "JOB1.opus")
+	row := readAnnotationRow(t, store, "JOB1")
 	if row.state != annotationsStateIndexed || row.marks != 1 {
 		t.Fatalf("row = %+v, want the meeting indexed with its one readable mark", row)
 	}
@@ -176,10 +176,10 @@ func TestAnnotationStoreUnknownFormatIsOutsideCoverage(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := newTestAnnotationStore(t)
-			if err := store.Record(ctx, "JOB1.opus", annotateResult{Annotations: json.RawMessage(raw), ContainerSHA256: "c1"}); err != nil {
+			if err := store.Record(ctx, "JOB1", annotateResult{Annotations: json.RawMessage(raw), ContainerSHA256: "c1"}); err != nil {
 				t.Fatalf("record: %v", err)
 			}
-			row := readAnnotationRow(t, store, "JOB1.opus")
+			row := readAnnotationRow(t, store, "JOB1")
 			if row.state != annotationsStateUnavailable || row.marks != 0 {
 				t.Fatalf("row = %+v, want unavailable and no marks", row)
 			}
@@ -188,7 +188,7 @@ func TestAnnotationStoreUnknownFormatIsOutsideCoverage(t *testing.T) {
 			if row.container != "c1" {
 				t.Errorf("container = %q, want c1", row.container)
 			}
-			coverage, err := store.Coverage(ctx, []string{"JOB1.opus"})
+			coverage, err := store.Coverage(ctx, []string{"JOB1"})
 			if err != nil {
 				t.Fatalf("coverage: %v", err)
 			}
@@ -204,16 +204,16 @@ func TestAnnotationStoreUnknownFormatIsOutsideCoverage(t *testing.T) {
 func TestAnnotationStoreNoAnnotationsIsIndexedWithNoMarks(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	ctx := context.Background()
-	recordMarks(t, store, "JOB1.opus", annotateResult{Annotations: json.RawMessage("null"), ContainerSHA256: "c1"})
-	recordMarks(t, store, "JOB2.opus", annotateResult{ContainerSHA256: "c2"})
-	coverage, err := store.Coverage(ctx, []string{"JOB1.opus", "JOB2.opus"})
+	recordMarks(t, store, "JOB1", annotateResult{Annotations: json.RawMessage("null"), ContainerSHA256: "c1"})
+	recordMarks(t, store, "JOB2", annotateResult{ContainerSHA256: "c2"})
+	coverage, err := store.Coverage(ctx, []string{"JOB1", "JOB2"})
 	if err != nil {
 		t.Fatalf("coverage: %v", err)
 	}
 	if coverage != (annotationCoverage{Visible: 2, Indexed: 2}) {
 		t.Fatalf("coverage = %+v, want both indexed", coverage)
 	}
-	vocab, err := store.Vocabulary(ctx, []string{"JOB1.opus", "JOB2.opus"})
+	vocab, err := store.Vocabulary(ctx, []string{"JOB1", "JOB2"})
 	if err != nil || len(vocab) != 0 || vocab == nil {
 		t.Fatalf("vocabulary = %#v (%v), want an empty non-nil list", vocab, err)
 	}
@@ -222,12 +222,12 @@ func TestAnnotationStoreNoAnnotationsIsIndexedWithNoMarks(t *testing.T) {
 func TestAnnotationStoreMarkUnavailableDropsMarksAndCoverage(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	ctx := context.Background()
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA,
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA,
 		[]testTag{{"tag_h", "hiring"}}, meetingMark("mk_1", "tag_h")))
-	if err := store.MarkUnavailable(ctx, "JOB1.opus", "annotate show exited 1"); err != nil {
+	if err := store.MarkUnavailable(ctx, "JOB1", "annotate show exited 1"); err != nil {
 		t.Fatalf("mark unavailable: %v", err)
 	}
-	row := readAnnotationRow(t, store, "JOB1.opus")
+	row := readAnnotationRow(t, store, "JOB1")
 	if row.state != annotationsStateUnavailable || row.marks != 0 {
 		t.Fatalf("row = %+v, want unavailable and no marks", row)
 	}
@@ -236,11 +236,11 @@ func TestAnnotationStoreMarkUnavailableDropsMarksAndCoverage(t *testing.T) {
 	if row.container != "" {
 		t.Errorf("container = %q, want it forgotten", row.container)
 	}
-	coverage, _ := store.Coverage(ctx, []string{"JOB1.opus"})
+	coverage, _ := store.Coverage(ctx, []string{"JOB1"})
 	if coverage.Indexed != 0 {
 		t.Errorf("coverage = %+v, want indexed=0", coverage)
 	}
-	if vocab, _ := store.Vocabulary(ctx, []string{"JOB1.opus"}); len(vocab) != 0 {
+	if vocab, _ := store.Vocabulary(ctx, []string{"JOB1"}); len(vocab) != 0 {
 		t.Errorf("vocabulary = %+v, want nothing from an unavailable meeting", vocab)
 	}
 }
@@ -249,7 +249,7 @@ func TestAnnotationStoreMarkUnavailableDropsMarksAndCoverage(t *testing.T) {
 // non-ASCII label matches in any case too.
 func TestAnnotationStoreResolveLabelFoldsCaseBeyondASCII(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA,
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA,
 		[]testTag{{"tag_u", "Übergabe"}, {"tag_h", "Hiring"}},
 		meetingMark("mk_1", "tag_u"), meetingMark("mk_2", "tag_h")))
 	for _, tc := range []struct {
@@ -277,9 +277,9 @@ func TestAnnotationStoreResolveLabelFoldsCaseBeyondASCII(t *testing.T) {
 // the same word. One wins, stably: the one on the most meetings.
 func TestAnnotationStoreResolveLabelPrefersTheMostUsedID(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_b", "hiring"}}, meetingMark("m", "tag_b")))
-	recordMarks(t, store, "JOB2.opus", annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_z", "Hiring"}}, meetingMark("m", "tag_z")))
-	recordMarks(t, store, "JOB3.opus", annotatedFile(t, "c3", testTagNamespaceA, []testTag{{"tag_z", "hiring"}}, meetingMark("m", "tag_z")))
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_b", "hiring"}}, meetingMark("m", "tag_b")))
+	recordMarks(t, store, "JOB2", annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_z", "Hiring"}}, meetingMark("m", "tag_z")))
+	recordMarks(t, store, "JOB3", annotatedFile(t, "c3", testTagNamespaceA, []testTag{{"tag_z", "hiring"}}, meetingMark("m", "tag_z")))
 	got, ok, err := store.ResolveLabel(context.Background(), "hiring", allRecorded(t, store))
 	if err != nil || !ok || got != "tag_z" {
 		t.Fatalf("resolve = %q/%v/%v, want tag_z (two meetings beat one)", got, ok, err)
@@ -289,10 +289,10 @@ func TestAnnotationStoreResolveLabelPrefersTheMostUsedID(t *testing.T) {
 // Label identity follows the visible set, regardless of document namespace.
 func TestAnnotationStoreResolveLabelAcrossNamespaces(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceB, []testTag{{"tag_b", "hiring"}}, meetingMark("m", "tag_b")))
-	recordMarks(t, store, "JOB2.opus", annotatedFile(t, "c2", testTagNamespaceB, []testTag{{"tag_b", "hiring"}}, meetingMark("m", "tag_b")))
-	recordMarks(t, store, "JOB3.opus", annotatedFile(t, "c3", testTagNamespaceA, []testTag{{"tag_a", "hiring"}}, meetingMark("m", "tag_a")))
-	if got, ok, _ := store.ResolveLabel(context.Background(), "hiring", []string{"JOB1.opus", "JOB3.opus"}); !ok || got != "tag_a" {
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceB, []testTag{{"tag_b", "hiring"}}, meetingMark("m", "tag_b")))
+	recordMarks(t, store, "JOB2", annotatedFile(t, "c2", testTagNamespaceB, []testTag{{"tag_b", "hiring"}}, meetingMark("m", "tag_b")))
+	recordMarks(t, store, "JOB3", annotatedFile(t, "c3", testTagNamespaceA, []testTag{{"tag_a", "hiring"}}, meetingMark("m", "tag_a")))
+	if got, ok, _ := store.ResolveLabel(context.Background(), "hiring", []string{"JOB1", "JOB3"}); !ok || got != "tag_a" {
 		t.Fatalf("resolve = %q/%v, want tag_a from the visible tie", got, ok)
 	}
 }
@@ -305,11 +305,11 @@ func TestAnnotationStoreNamespaceIsTheArchives(t *testing.T) {
 	if got, err := store.Namespace(ctx); err != nil || got != "" {
 		t.Fatalf("empty archive: namespace = %q (%v), want none", got, err)
 	}
-	for _, name := range []string{"JOB1.opus", "JOB2.opus"} {
+	for _, name := range []string{"JOB1", "JOB2"} {
 		recordMarks(t, store, name, annotatedFile(t, "c", testTagNamespaceA, []testTag{{"tag_a", "a"}}, meetingMark("m", "tag_a")))
 	}
-	recordMarks(t, store, "JOB3.opus", annotatedFile(t, "c", testTagNamespaceB, []testTag{{"tag_b", "b"}}, meetingMark("m", "tag_b")))
-	for _, name := range []string{"BAD1.opus", "BAD2.opus", "BAD3.opus"} {
+	recordMarks(t, store, "JOB3", annotatedFile(t, "c", testTagNamespaceB, []testTag{{"tag_b", "b"}}, meetingMark("m", "tag_b")))
+	for _, name := range []string{"BAD1", "BAD2", "BAD3"} {
 		recordMarks(t, store, name, annotatedFile(t, "c", "urn:uuid:NOT-A-UUID", []testTag{{"tag_c", "c"}}, meetingMark("m", "tag_c")))
 	}
 	if got, err := store.Namespace(ctx); err != nil || got != testTagNamespaceA {
@@ -323,14 +323,14 @@ func TestAnnotationStoreVocabularyCountsOnlyVisibleMeetings(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	ctx := context.Background()
 	hiring := testTag{"tag_h", "hiring"}
-	recordMarks(t, store, "V1.opus", annotatedFile(t, "c", testTagNamespaceA, []testTag{hiring},
+	recordMarks(t, store, "V1", annotatedFile(t, "c", testTagNamespaceA, []testTag{hiring},
 		meetingMark("m1", "tag_h"), rangeMark("m2", "tag_h", 0, 1000)))
-	recordMarks(t, store, "V2.opus", annotatedFile(t, "c", testTagNamespaceA, []testTag{hiring, {"tag_b", "budget"}},
+	recordMarks(t, store, "V2", annotatedFile(t, "c", testTagNamespaceA, []testTag{hiring, {"tag_b", "budget"}},
 		rangeMark("m1", "tag_h", 0, 1000), meetingMark("m2", "tag_b")))
-	recordMarks(t, store, "HIDDEN.opus", annotatedFile(t, "c", testTagNamespaceA, []testTag{hiring, {"tag_s", "layoffs"}},
+	recordMarks(t, store, "HIDDEN", annotatedFile(t, "c", testTagNamespaceA, []testTag{hiring, {"tag_s", "layoffs"}},
 		meetingMark("m1", "tag_h"), rangeMark("m2", "tag_h", 0, 1), rangeMark("m3", "tag_h", 1, 2), meetingMark("m4", "tag_s")))
 
-	vocab, err := store.Vocabulary(ctx, []string{"V1.opus", "V2.opus", "V1.opus"})
+	vocab, err := store.Vocabulary(ctx, []string{"V1", "V2", "V1"})
 	if err != nil {
 		t.Fatalf("vocabulary: %v", err)
 	}
@@ -355,10 +355,10 @@ func TestAnnotationStoreVocabularyCountsOnlyVisibleMeetings(t *testing.T) {
 // shows the one most meetings use.
 func TestAnnotationStoreVocabularyShowsTheMostCommonLabel(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	for name, label := range map[string]string{"A.opus": "Recruiting", "B.opus": "Recruiting", "C.opus": "hiring"} {
+	for name, label := range map[string]string{"A": "Recruiting", "B": "Recruiting", "C": "hiring"} {
 		recordMarks(t, store, name, annotatedFile(t, "c", testTagNamespaceA, []testTag{{"tag_r", label}}, meetingMark("m", "tag_r")))
 	}
-	vocab, err := store.Vocabulary(context.Background(), []string{"A.opus", "B.opus", "C.opus"})
+	vocab, err := store.Vocabulary(context.Background(), []string{"A", "B", "C"})
 	if err != nil || len(vocab) != 1 || vocab[0].Label != "Recruiting" || vocab[0].Meetings != 3 {
 		t.Fatalf("vocabulary = %+v (%v), want one tag labelled Recruiting over 3 meetings", vocab, err)
 	}
@@ -369,7 +369,7 @@ func TestAnnotationStoreVocabularyShowsTheMostCommonLabel(t *testing.T) {
 // whole-meeting mark.
 func TestAnnotationStoreMarksOverlappingIsHalfOpen(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA,
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA,
 		[]testTag{{"tag_b", "budget"}, {"tag_h", "hiring"}, {"tag_w", "strategy"}},
 		meetingMark("mk_w", "tag_w"),
 		rangeMark("mk_b1", "tag_b", 10_000, 20_000),
@@ -378,16 +378,16 @@ func TestAnnotationStoreMarksOverlappingIsHalfOpen(t *testing.T) {
 	unresolved := annotatedFile(t, "c2", testTagNamespaceA, []testTag{{"tag_x", "stale"}}, rangeMark("mk_x", "tag_x", 0, 100_000))
 	no := false
 	unresolved.Resolved = &no
-	recordMarks(t, store, "JOB2.opus", unresolved)
+	recordMarks(t, store, "JOB2", unresolved)
 
 	spans := []markSpan{
-		{"JOB1.opus", 0, 10_000},      // ends where budget starts
-		{"JOB1.opus", 9_999, 10_001},  // straddles budget's start
-		{"JOB1.opus", 11_000, 13_000}, // inside two budget marks: one entry
-		{"JOB1.opus", 20_000, 30_000}, // touches budget's end and hiring's start
-		{"JOB1.opus", 19_999, 30_001}, // overlaps both by a millisecond
-		{"JOB2.opus", 0, 50_000},      // unresolved: never cited
-		{"UNKNOWN.opus", 0, 50_000},
+		{"JOB1", 0, 10_000},      // ends where budget starts
+		{"JOB1", 9_999, 10_001},  // straddles budget's start
+		{"JOB1", 11_000, 13_000}, // inside two budget marks: one entry
+		{"JOB1", 20_000, 30_000}, // touches budget's end and hiring's start
+		{"JOB1", 19_999, 30_001}, // overlaps both by a millisecond
+		{"JOB2", 0, 50_000},      // unresolved: never cited
+		{"UNKNOWN", 0, 50_000},
 	}
 	got, err := store.marksOverlapping(context.Background(), spans)
 	if err != nil {
@@ -418,7 +418,7 @@ func TestAnnotationStorePreservesUnknownSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recordMarks(t, store, "JOB1.opus", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}}, meetingMark("m", "tag_h")))
+	recordMarks(t, store, "JOB1", annotatedFile(t, "c1", testTagNamespaceA, []testTag{{"tag_h", "hiring"}}, meetingMark("m", "tag_h")))
 	if _, err := store.db.Exec("PRAGMA user_version=99"); err != nil {
 		t.Fatal(err)
 	}

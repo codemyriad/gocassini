@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -44,15 +43,14 @@ func (e *annotationsUnreadableError) Unwrap() error { return e.err }
 // visibility — and asks the CLI for its annotations.
 func (c ExAppConfig) archiveAnnotationReader(cassiniBin, workDir string) annotationArchiveReader {
 	client := &http.Client{Timeout: archiveOpusReadTimeout}
-	return func(ctx context.Context, opusName string) (annotateResult, string, error) {
+	return func(ctx context.Context, meetingID string) (annotateResult, string, error) {
 		tmp, err := os.MkdirTemp(workDir, "annotations-backfill-")
 		if err != nil {
 			return annotateResult{}, "", fmt.Errorf("temp dir: %w", err)
 		}
 		defer os.RemoveAll(tmp)
 
-		local := filepath.Join(tmp, opusName)
-		digest, err := c.downloadArchiveOpus(ctx, client, opusName, local)
+		local, digest, err := c.downloadArchiveOpus(ctx, client, meetingID, tmp)
 		if err != nil {
 			return annotateResult{}, "", err
 		}
@@ -110,7 +108,7 @@ func backfillAnnotationIndex(
 	}
 
 	for _, target := range targets {
-		name := strings.TrimSpace(target.OpusName)
+		name := strings.TrimSpace(target.JobID)
 		if name == "" {
 			logger.Printf("annotations backfill: job %s has no join key; skipped", target.JobID)
 			report.Failed++
@@ -227,7 +225,7 @@ func forgetVanishedAnnotations(
 	}
 	present := make(map[string]bool, len(targets))
 	for _, target := range targets {
-		present[strings.TrimSpace(target.OpusName)] = true
+		present[strings.TrimSpace(target.JobID)] = true
 	}
 	forgotten := 0
 	for name := range recorded {
@@ -236,13 +234,13 @@ func forgetVanishedAnnotations(
 		}
 		if err := store.inTx(ctx, func(tx *sql.Tx) error {
 			var pending int
-			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM annotation_head WHERE opus_name=? AND (desired!=confirmed OR republish_json IS NOT NULL)`, name).Scan(&pending); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM annotation_head WHERE meeting_id=? AND (desired!=confirmed OR republish_json IS NOT NULL)`, name).Scan(&pending); err != nil {
 				return err
 			}
 			if pending > 0 {
 				return nil
 			}
-			if _, err := tx.ExecContext(ctx, `DELETE FROM annotation_head WHERE opus_name=?`, name); err != nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM annotation_head WHERE meeting_id=?`, name); err != nil {
 				return err
 			}
 			return deleteAnnotationRows(ctx, tx, name)
