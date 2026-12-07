@@ -539,6 +539,9 @@ func (rt *Runtime) runModelJob(job modelJob) (recheckDeferred bool) {
 			}
 		} else {
 			for !rt.buildExecutionMu.TryLock() {
+				if rt.modelGateBusy != nil {
+					rt.modelGateBusy()
+				}
 				select {
 				case <-ctx.Done():
 					return ctx.Err()
