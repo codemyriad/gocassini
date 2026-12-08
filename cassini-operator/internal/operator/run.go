@@ -633,6 +633,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			scope.storage = false
 			scope.keepTestRoom = true
 			runtime.checkRecordingReadinessScoped(runtime.ctx, scope)
+			// Nextcloud may still be starting: try Talk again for a few minutes
+			// rather than serve a boot-time failure all day.
+			runtime.retryTalkReadinessAfterStartup(runtime.ctx, scope)
 		}()
 	}
 

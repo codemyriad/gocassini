@@ -517,6 +517,13 @@ func (rt *Runtime) checkRecordingReadinessScoped(ctx context.Context, scope read
 	s := &rt.recordingSetup
 	s.checkMu.Lock()
 	defer s.checkMu.Unlock()
+	rt.runReadinessProbesLocked(ctx, scope)
+}
+
+// runReadinessProbesLocked is checkRecordingReadinessScoped's body. Caller
+// holds checkMu.
+func (rt *Runtime) runReadinessProbesLocked(ctx context.Context, scope readinessScope) {
+	s := &rt.recordingSetup
 	s.mu.Lock()
 	rt.loadRecordingSetupLocked()
 	room, probe := s.state.TestRoomURL, s.probe
