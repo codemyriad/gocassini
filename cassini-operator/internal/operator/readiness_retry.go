@@ -31,14 +31,15 @@ var startupTalkRetryDelays = []time.Duration{
 // while its last result is not a pass. It stops at the first pass, when the
 // schedule runs out, when ctx ends, or as soon as somebody else has run the
 // Talk check (an administrator's Check again): their result is newer than ours
-// and stands. A saved setup edit is not such a check: it clears the findings
-// without probing, so the next retry runs against the new setup. The re-run
+// and stands, even when a setup edit cleared it again afterwards. A saved
+// setup edit alone is not such a check: it clears the findings without
+// probing, so the next retry runs against the new setup. The re-run
 // takes checkMu like any other check, so it never overlaps one.
 func (rt *Runtime) retryTalkReadinessAfterStartup(ctx context.Context, scope readinessScope) {
 	s := &rt.recordingSetup
 	scope = readinessScope{talk: true, keepTestRoom: scope.keepTestRoom}
 	s.mu.Lock()
-	last, failing := s.checkedAt, talkChecksFailing(s.checks)
+	last, failing := s.talkRuns, talkChecksFailing(s.checks)
 	s.mu.Unlock()
 	for attempt, delay := range startupTalkRetryDelays {
 		if !failing {
@@ -49,10 +50,10 @@ func (rt *Runtime) retryTalkReadinessAfterStartup(ctx context.Context, scope rea
 		}
 		s.checkMu.Lock()
 		s.mu.Lock()
-		// A zero checkedAt is a setup edit that cleared the old findings, not
-		// a newer verdict: retry against the new setup rather than leave the
-		// Talk rows unchecked until somebody presses Check.
-		superseded := !s.checkedAt.IsZero() && !s.checkedAt.Equal(last)
+		// Counted, not read off checkedAt: a setup edit zeroes checkedAt
+		// without running a check, and must neither end the retries nor hide
+		// a check that ran before it.
+		superseded := s.talkRuns != last
 		s.mu.Unlock()
 		if superseded {
 			s.checkMu.Unlock()
@@ -62,7 +63,7 @@ func (rt *Runtime) retryTalkReadinessAfterStartup(ctx context.Context, scope rea
 		rt.logger.Printf("readiness: Talk check failed at startup, retrying (%d/%d)", attempt+1, len(startupTalkRetryDelays))
 		rt.runReadinessProbesLocked(ctx, scope)
 		s.mu.Lock()
-		last, failing = s.checkedAt, talkChecksFailing(s.checks)
+		last, failing = s.talkRuns, talkChecksFailing(s.checks)
 		s.mu.Unlock()
 		s.checkMu.Unlock()
 	}
@@ -100,17 +101,23 @@ func talkChecksFailing(checks []readinessCheck) bool {
 // talkFindingMayRecover lists the Talk codes a slow Nextcloud start produces:
 // Nextcloud not answering, answering 401/403 before Talk's recording backend
 // is loaded (a wrong recording secret looks the same, and costs the few
-// retries), Talk or its conversations not yet available, or a probe that did
-// not finish. Everything else — no High Performance Backend, no recording
-// secret, an invalid backend URL — is Nextcloud answering with its real
-// configuration, which waiting does not change.
+// retries), Talk or its conversations not yet available, a signaling server
+// not yet up or not finishing its handshake, or a probe that did not finish.
+// Everything else — no High Performance Backend, no recording secret, an
+// invalid backend URL, a certificate Cassini does not trust, a signaling
+// server that rejects this Nextcloud — is a real configuration answer, which
+// waiting does not change.
 func talkFindingMayRecover(code string) bool {
+	if code == "nextcloud_tls_untrusted" {
+		return false
+	}
 	if nextcloudUnreachableCodes[code] {
 		return true
 	}
 	switch code {
 	case "recording_auth_rejected", "talk_or_room_unavailable", "test_room_unavailable",
-		"probe_failed", "signaling_mode_unknown", "signaling_unreachable":
+		"probe_failed", "signaling_mode_unknown", "signaling_unreachable",
+		"signaling_handshake_failed":
 		return true
 	}
 	return false
