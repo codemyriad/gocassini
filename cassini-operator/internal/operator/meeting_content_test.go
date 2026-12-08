@@ -16,7 +16,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func contentID(c byte) string { return "mtg_" + strings.Repeat(string(c), 64) }
@@ -260,7 +262,9 @@ func TestImportDuplicatesEndpoint(t *testing.T) {
 // The startup backfill reads the content id of every listed meeting that has
 // none: recordings from their tags, a transcript-only meeting from its
 // document. It leaves recorded meetings unread, counts a file without the tag
-// as failed, and reports a recording the archive holds twice.
+// as unreadable, and reports a recording the archive holds twice. Nextcloud
+// refusing the app after an upgrade (401) is retried: the listing, then one
+// file; a file without the tag is not a reason to try again.
 func TestBackfillRecordsTheArchivesContentIDs(t *testing.T) {
 	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
@@ -283,9 +287,14 @@ func TestBackfillRecordsTheArchivesContentIDs(t *testing.T) {
 		"KNOWN.opus": "never read",
 	}
 	var reads sync.Map
+	var listingRefused, fileRefused atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		dir := "/remote.php/dav/files/" + ncRecordingsOwner + "/" + ncRecordingsRoot + "/meetings"
 		switch {
+		case r.Method == "PROPFIND" && !listingRefused.Swap(true):
+			w.WriteHeader(http.StatusUnauthorized)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/JOB2.json") && !fileRefused.Swap(true):
+			w.WriteHeader(http.StatusUnauthorized)
 		case r.Method == "PROPFIND" && strings.TrimSuffix(r.URL.Path, "/") == dir:
 			var b strings.Builder
 			b.WriteString(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">`)
@@ -313,9 +322,12 @@ func TestBackfillRecordsTheArchivesContentIDs(t *testing.T) {
 	}))
 	defer srv.Close()
 	var logs bytes.Buffer
-	rt := &Runtime{store: store, logger: log.New(&logs, "", 0)}
-	if err := rt.backfillMeetingContent(ctx, testExAppConfig(srv.URL), srv.Client()); err != nil {
-		t.Fatal(err)
+	var waits int
+	rt := &Runtime{store: store, logger: log.New(&logs, "", 0),
+		meetingContentWait: func(context.Context, time.Duration) bool { waits++; return true }}
+	rt.backfillMeetingContentUntilRead(ctx, testExAppConfig(srv.URL), srv.Client(), []time.Duration{time.Second, time.Second, time.Second})
+	if waits != 2 {
+		t.Fatalf("backfill waited %d times, want 2 (refused listing, refused file):\n%s", waits, logs.String())
 	}
 	for id, want := range map[string]string{"JOB1": contentID('a'), "JOB2": contentID('b'), "JOB4": contentID('a')} {
 		held, err := store.meetingsWithContent(ctx, want)
@@ -329,7 +341,7 @@ func TestBackfillRecordsTheArchivesContentIDs(t *testing.T) {
 	if _, read := reads.Load("KNOWN.opus"); read {
 		t.Fatal("a meeting with a recorded content id was read again")
 	}
-	for _, want := range []string{"recorded=3 failed=1", "JOB3", "one recording in 2 meetings", "JOB1, JOB4"} {
+	for _, want := range []string{"recorded=2 unreadable=1 failed=1", "recorded=1 unreadable=1 failed=0", "JOB3", "one recording in 2 meetings", "JOB1, JOB4"} {
 		if !strings.Contains(logs.String(), want) {
 			t.Fatalf("log lacks %q:\n%s", want, logs.String())
 		}

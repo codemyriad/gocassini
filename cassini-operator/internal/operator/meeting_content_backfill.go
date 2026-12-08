@@ -84,30 +84,61 @@ func (rt *Runtime) startMeetingContentBackfill(cfg ExAppConfig) {
 		defer rt.workerWG.Done()
 		ctx, cancel := context.WithTimeout(rt.ctx, meetingContentBackfillTimeout)
 		defer cancel()
-		if err := rt.backfillMeetingContent(ctx, cfg, &http.Client{Timeout: ncFilesUploadTimeout}); err != nil && rt.ctx.Err() == nil {
+		rt.backfillMeetingContentUntilRead(ctx, cfg, &http.Client{Timeout: ncFilesUploadTimeout}, searchRefillDelays)
+	}()
+}
+
+// backfillMeetingContentUntilRead runs the backfill again after delays[i]
+// while the i-th pass could not reach the archive or some of its files. It
+// starts seconds after the operator does, often while Nextcloud is still
+// registering the app and refuses it (401, as the search refill met on
+// staging). A file that was read but carries no content id is not retried.
+func (rt *Runtime) backfillMeetingContentUntilRead(ctx context.Context, cfg ExAppConfig, client *http.Client, delays []time.Duration) {
+	wait := rt.meetingContentWait
+	if wait == nil {
+		wait = sleepCtx
+	}
+	for attempt := 0; ; attempt++ {
+		unreached, err := rt.backfillMeetingContent(ctx, cfg, client)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
 			rt.logger.Printf("ERROR: content id backfill: %v", err)
 		}
-	}()
+		if err == nil && unreached == 0 {
+			return
+		}
+		if attempt >= len(delays) {
+			rt.logger.Printf("WARNING: content id backfill gave up after %d attempts; the next start tries again", attempt+1)
+			return
+		}
+		rt.logger.Printf("content id backfill: attempt %d did not reach the whole archive; trying again in %s", attempt+1, delays[attempt])
+		if !wait(ctx, delays[attempt]) {
+			return
+		}
+	}
 }
 
 // backfillMeetingContent reads the content id of each listed meeting that
 // has none recorded, and reports recordings the archive holds more than once.
-func (rt *Runtime) backfillMeetingContent(ctx context.Context, cfg ExAppConfig, client *http.Client) error {
+// It answers how many files it could not reach: those are worth another try.
+func (rt *Runtime) backfillMeetingContent(ctx context.Context, cfg ExAppConfig, client *http.Client) (int, error) {
 	names, _, err := cfg.ownerRecordingInventory(ctx, client)
 	if err != nil {
-		return fmt.Errorf("list the archive: %w", err)
+		return 0, fmt.Errorf("list the archive: %w", err)
 	}
 	known, err := rt.store.meetingsWithKnownContent(ctx)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	var recorded, failed int
+	var recorded, unreadable, failed int
 	for _, target := range backfillTargetsFromNames(names) {
 		if known[target.JobID] {
 			continue
 		}
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return failed, ctx.Err()
 		}
 		meeting := meetingRef{ID: target.JobID, Format: target.Format}
 		contentID, err := rt.remoteContentID(ctx, cfg, client, meeting)
@@ -117,6 +148,11 @@ func (rt *Runtime) backfillMeetingContent(ctx context.Context, cfg ExAppConfig, 
 		if errors.Is(err, errMeetingRetired) {
 			continue
 		}
+		if errors.Is(err, errNoContentID) {
+			unreadable++
+			rt.logger.Printf("content id backfill: meeting=%s: %v", meeting.ID, err)
+			continue
+		}
 		if err != nil {
 			failed++
 			rt.logger.Printf("content id backfill: meeting=%s: %v", meeting.ID, err)
@@ -124,18 +160,22 @@ func (rt *Runtime) backfillMeetingContent(ctx context.Context, cfg ExAppConfig, 
 		}
 		recorded++
 	}
-	if recorded > 0 || failed > 0 {
-		rt.logger.Printf("content id backfill: recorded=%d failed=%d", recorded, failed)
+	if recorded > 0 || unreadable > 0 || failed > 0 {
+		rt.logger.Printf("content id backfill: recorded=%d unreadable=%d failed=%d", recorded, unreadable, failed)
 	}
 	dups, err := rt.store.duplicatedContent(ctx)
 	if err != nil {
-		return err
+		return failed, err
 	}
 	for content, ids := range dups {
 		rt.logger.Printf("WARNING: the archive holds one recording in %d meetings (%s): %s", len(ids), content, strings.Join(ids, ", "))
 	}
-	return nil
+	return failed, nil
 }
+
+// errNoContentID marks a meeting file that was read but holds no usable
+// content id. Reading it again gives the same answer, so it is not retried.
+var errNoContentID = errors.New("no content id")
 
 // remoteContentID reads a meeting's content id from its file in the owner's
 // archive, stopping as soon as the tag is read.
@@ -151,7 +191,10 @@ func (rt *Runtime) remoteContentID(ctx context.Context, cfg ExAppConfig, client 
 	defer drainClose(resp.Body)
 	contentID, err := contentIDFrom(resp.Body, meeting.Format)
 	if errors.Is(err, errOpusTagNotFound) {
-		return "", fmt.Errorf("%s carries no CASSINI_MEETING_ID tag", rel)
+		return "", fmt.Errorf("%s carries no CASSINI_MEETING_ID tag: %w", rel, errNoContentID)
 	}
-	return contentID, err
+	if err != nil {
+		return "", fmt.Errorf("%s: %v: %w", rel, err, errNoContentID)
+	}
+	return contentID, nil
 }
