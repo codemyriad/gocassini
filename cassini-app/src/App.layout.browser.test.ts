@@ -116,3 +116,16 @@ for (const scenario of [
     expect(operator.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
   });
 }
+
+// The demo (Dec 2026): a meeting opened under the recording warning ran its
+// sheet — and the player pinned to the sheet's foot — past the frame.
+it("keeps an open meeting inside the frame under the recording warning", async () => {
+  stubOperator({ admin: false, setupOk: true });
+  app = mount(App, { target: host });
+  await expect.element(recordingWarning()).toBeVisible();
+  await page.getByText("Layout fixture", { exact: true }).click();
+  await expect.poll(() => host.querySelector(".meeting-sheet")).not.toBeNull();
+  const frame = host.getBoundingClientRect();
+  const sheet = host.querySelector<HTMLElement>(".meeting-sheet")!.getBoundingClientRect();
+  expect(sheet.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
+});
