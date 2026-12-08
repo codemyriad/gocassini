@@ -12,7 +12,7 @@
 import { get } from "svelte/store";
 import { LL } from "cassini-viewer/i18n";
 import { resolvePublishedUrl } from "cassini-viewer/dataProvider";
-import type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
+import type { ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
 import { formatImportFileLimit, maxImportFileBytes } from "cassini-viewer/imports";
 
 // The staging folder inside the caller's Files. Must match the operator's
@@ -229,6 +229,14 @@ export async function listImports(): Promise<ImportJobRecord[]> {
   const listed = await importsRequest<{ imports: ImportJobRecord[]; max_file_bytes?: unknown }>("");
   if (typeof listed.max_file_bytes === "number" && listed.max_file_bytes > 0) lastMaxFileBytes = listed.max_file_bytes;
   return listed.imports;
+}
+
+// findImportDuplicates asks which picked files the archive already holds
+// (#475), so they are not uploaded only to be refused.
+export async function findImportDuplicates(contentIds: string[]): Promise<ImportDuplicate[]> {
+  if (contentIds.length === 0) return [];
+  const result = await importsRequest<{ duplicates: ImportDuplicate[] }>("/duplicates", { contentIds });
+  return result.duplicates;
 }
 
 export async function cancelImport(id: string): Promise<void> {

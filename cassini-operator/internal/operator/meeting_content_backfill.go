@@ -1,0 +1,157 @@
+package operator
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+// maxTranscriptionContentRead bounds how much of a transcript-only meeting
+// (a .json document, whose tags follow its transcripts) is read to find its
+// content id.
+const maxTranscriptionContentRead = 256 << 20
+
+// meetingContentBackfillTimeout bounds the one pass over the archive.
+const meetingContentBackfillTimeout = 2 * time.Hour
+
+// contentIDFrom reads the content id a meeting file carries: the
+// CASSINI_MEETING_ID tag of a recording, or of a transcription document.
+func contentIDFrom(r io.Reader, format meetingFormat) (string, error) {
+	if format != meetingFormatJSON {
+		return readContentID(r)
+	}
+	var doc struct {
+		Tags map[string]string `json:"tags"`
+	}
+	limited := &io.LimitedReader{R: r, N: maxTranscriptionContentRead + 1}
+	if err := json.NewDecoder(limited).Decode(&doc); err != nil {
+		if limited.N <= 0 {
+			return "", fmt.Errorf("the transcription document is larger than %d MiB", maxTranscriptionContentRead>>20)
+		}
+		return "", fmt.Errorf("read the transcription document: %w", err)
+	}
+	for key, value := range doc.Tags {
+		if strings.EqualFold(key, "CASSINI_MEETING_ID") {
+			id := strings.ToLower(strings.TrimSpace(value))
+			if !validContentID(id) {
+				return "", fmt.Errorf("the document's CASSINI_MEETING_ID %q is not a content id", value)
+			}
+			return id, nil
+		}
+	}
+	return "", errOpusTagNotFound
+}
+
+// localContentID is the content id of a meeting file on this disk.
+func localContentID(path string, format meetingFormat) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	return contentIDFrom(f, format)
+}
+
+// recordPublishedContent records which recording a just-published meeting
+// holds. Best effort: a meeting it misses is found by the next start's
+// backfill, and until then only goes unrecognised as a duplicate.
+func (rt *Runtime) recordPublishedContent(ctx context.Context, meeting meetingRef, local string) {
+	contentID, err := localContentID(local, meeting.Format)
+	if err == nil {
+		err = rt.store.recordMeetingContent(ctx, meeting.ID, contentID)
+	}
+	if err != nil {
+		rt.logger.Printf("content id: meeting=%s: %v (the next start's backfill will retry)", meeting.ID, err)
+	}
+}
+
+// startMeetingContentBackfill records the content id of every archived
+// meeting that has none yet, in the background: meetings from before the
+// table existed, and any whose publish could not record it. Each start runs
+// it; once every meeting is recorded it lists the archive and reads nothing.
+func (rt *Runtime) startMeetingContentBackfill(cfg ExAppConfig) {
+	if rt.store == nil || !cfg.Active || rt.resolvedPublishSinkName() != publishSinkNextcloudFiles {
+		return
+	}
+	rt.workerWG.Add(1)
+	go func() {
+		defer rt.workerWG.Done()
+		ctx, cancel := context.WithTimeout(rt.ctx, meetingContentBackfillTimeout)
+		defer cancel()
+		if err := rt.backfillMeetingContent(ctx, cfg, &http.Client{Timeout: ncFilesUploadTimeout}); err != nil && rt.ctx.Err() == nil {
+			rt.logger.Printf("ERROR: content id backfill: %v", err)
+		}
+	}()
+}
+
+// backfillMeetingContent reads the content id of each listed meeting that
+// has none recorded, and reports recordings the archive holds more than once.
+func (rt *Runtime) backfillMeetingContent(ctx context.Context, cfg ExAppConfig, client *http.Client) error {
+	names, _, err := cfg.ownerRecordingInventory(ctx, client)
+	if err != nil {
+		return fmt.Errorf("list the archive: %w", err)
+	}
+	known, err := rt.store.meetingsWithKnownContent(ctx)
+	if err != nil {
+		return err
+	}
+	var recorded, failed int
+	for _, target := range backfillTargetsFromNames(names) {
+		if known[target.JobID] {
+			continue
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		meeting := meetingRef{ID: target.JobID, Format: target.Format}
+		contentID, err := rt.remoteContentID(ctx, cfg, client, meeting)
+		if err == nil {
+			err = rt.store.recordMeetingContent(ctx, meeting.ID, contentID)
+		}
+		if errors.Is(err, errMeetingRetired) {
+			continue
+		}
+		if err != nil {
+			failed++
+			rt.logger.Printf("content id backfill: meeting=%s: %v", meeting.ID, err)
+			continue
+		}
+		recorded++
+	}
+	if recorded > 0 || failed > 0 {
+		rt.logger.Printf("content id backfill: recorded=%d failed=%d", recorded, failed)
+	}
+	dups, err := rt.store.duplicatedContent(ctx)
+	if err != nil {
+		return err
+	}
+	for content, ids := range dups {
+		rt.logger.Printf("WARNING: the archive holds one recording in %d meetings (%s): %s", len(ids), content, strings.Join(ids, ", "))
+	}
+	return nil
+}
+
+// remoteContentID reads a meeting's content id from its file in the owner's
+// archive, stopping as soon as the tag is read.
+func (rt *Runtime) remoteContentID(ctx context.Context, cfg ExAppConfig, client *http.Client, meeting meetingRef) (string, error) {
+	rel, err := cfg.ownerMeetingFileAs(ctx, meeting)
+	if err != nil {
+		return "", err
+	}
+	resp, err := cfg.davGet(ctx, client, ncRecordingsOwner, rel)
+	if err != nil {
+		return "", err
+	}
+	defer drainClose(resp.Body)
+	contentID, err := contentIDFrom(resp.Body, meeting.Format)
+	if errors.Is(err, errOpusTagNotFound) {
+		return "", fmt.Errorf("%s carries no CASSINI_MEETING_ID tag", rel)
+	}
+	return contentID, err
+}

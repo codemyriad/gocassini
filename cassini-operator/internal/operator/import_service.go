@@ -388,6 +388,10 @@ func importFailureCode(errText string) string {
 		return importFailTimedOut
 	case strings.HasPrefix(errText, importInvalidPrefix), errText == errNotPortableMeeting.Error():
 		return importFailInvalidFile
+	case errText == importDuplicateMessage:
+		return importFailDuplicate
+	case errText == importDuplicateHiddenMessage:
+		return importFailDuplicateHidden
 	}
 	return ""
 }
@@ -545,6 +549,10 @@ func (s *importService) serveItem(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, map[string]bool{"accepted": true})
+		return
+	}
+	if rest == "duplicates" {
+		s.serveDuplicates(w, r, caller)
 		return
 	}
 	id, action, _ := strings.Cut(rest, "/")
@@ -1236,6 +1244,11 @@ func (s *importService) runImportJob(job ImportJob) importRunOutcome {
 	}
 	if err != nil {
 		s.logf("import %s (%s): %v", job.ID, job.SourceName, err)
+		// Written before the failure, so a failed duplicate never shows
+		// without the meeting it duplicates.
+		if err := rt.store.SetImportJobDuplicate(context.Background(), job.ID, asDuplicateImport(err)); err != nil {
+			s.logf("import %s: record the meeting it duplicates: %v", job.ID, err)
+		}
 		s.saveState(job.ID, importStateFailed, "", err.Error())
 		s.notifySettled(job, false, err.Error())
 		return importSettled

@@ -161,6 +161,13 @@ func (s *annotationService) forgetRetiredProjections(ctx context.Context, meetin
 			return err
 		}
 	}
+	// A deleted meeting no longer holds its recording, which may be
+	// imported again.
+	if s.rt.store != nil {
+		if err := s.rt.store.forgetMeetingContent(ctx, meetingID); err != nil {
+			return err
+		}
+	}
 	if s.rt.searchStore != nil {
 		if err := s.rt.searchStore.ForgetMeeting(ctx, meetingID); err != nil {
 			return err

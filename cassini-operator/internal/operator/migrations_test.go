@@ -517,6 +517,7 @@ func TestNewestMigrationHasARollbackTest(t *testing.T) {
 		"event_outbox_receiver":    true,
 		"summary_webhook_notice":   true,
 		"meeting_lifecycle_ids":    true,
+		"meeting_content":          true,
 	}
 	newest := migrations[len(migrations)-1].Name
 	if !covered[newest] {
@@ -1068,5 +1069,52 @@ VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','',?)`, name, fileID, ncRecordin
 	var back remoteRetentionOperation
 	if err := json.Unmarshal([]byte(raw), &back); err != nil || key != "TXT.json" || back.Name != "TXT.json" {
 		t.Fatalf("operation after down = %s %s (%v)", key, raw, err)
+	}
+}
+
+// 0033 records which recording each meeting holds, and the meeting a
+// duplicate import found. Going down drops both; the import rows stay. Coming
+// back up, the table is empty again and the next start's backfill refills it.
+func TestMigrateDownDropsMeetingContent(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := migrationIndex(migrations, "meeting_content")
+	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	if err := store.recordMeetingContent(ctx, "JOB1", "mtg_"+strings.Repeat("a", 64)); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CreateImportJobs(ctx, []ImportJob{queueTestJob("DUP1", "alice")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetImportJobDuplicate(ctx, "DUP1", &duplicateImportError{MeetingID: "JOB1", ContentID: "mtg_" + strings.Repeat("a", 64)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.migrateDownTo(migrations[at].Version - 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []string{`SELECT 1 FROM meeting_content`, `SELECT duplicate_of FROM import_jobs`} {
+		if _, err := store.db.Exec(query); err == nil {
+			t.Fatalf("%q worked after the down migration", query)
+		}
+	}
+	var rows int
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM import_jobs`).Scan(&rows); err != nil || rows != 1 {
+		t.Fatalf("import rows after the down migration = %d, %v; want 1", rows, err)
+	}
+	if err := store.ensureSchema(); err != nil {
+		t.Fatal(err)
+	}
+	if known, err := store.meetingsWithKnownContent(ctx); err != nil || len(known) != 0 {
+		t.Fatalf("after re-upgrade known = %v, %v; want an empty table", known, err)
+	}
+	if job, ok, err := store.ImportJob(ctx, "DUP1"); err != nil || !ok || job.duplicateOf != "" {
+		t.Fatalf("after re-upgrade job = %+v, %t, %v", job, ok, err)
 	}
 }

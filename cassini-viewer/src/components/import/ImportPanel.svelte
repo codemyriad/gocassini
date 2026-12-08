@@ -266,6 +266,13 @@
   async function parseOne(item: PendingItem) {
     try {
       const preview = await parseImportPreview(item.file, maxFileBytes);
+      // A recording Cassini already holds is not uploaded only to be refused
+      // (#475). The row stays "reading" until the check answers.
+      const duplicate = await duplicateProblem(preview.contentId);
+      if (duplicate) {
+        patch(item.key, { status: "invalid", problem: duplicate, detail: "", preview });
+        return;
+      }
       // An audio file starts with its name for a title and its last change
       // for a date, both editable before it is uploaded.
       const audio = preview.format === "audio"
@@ -279,6 +286,24 @@
         problem: error instanceof ImportFileError ? error.problem : "unreadable",
         detail: error instanceof ImportFileError ? error.detail : error instanceof Error ? error.message : String(error),
       });
+    }
+  }
+
+  // duplicateProblem says whether Cassini already holds this recording: in a
+  // meeting this person can open (the catalog lists it, or the server says
+  // so), or in one they cannot. A check that fails lets the file through: the
+  // import checks again before it adds anything.
+  async function duplicateProblem(contentId: string | undefined): Promise<"duplicate" | "duplicate_hidden" | undefined> {
+    if (!contentId) return undefined;
+    if (openableIds.has(contentId)) return "duplicate";
+    if (!dataProvider.findImportDuplicates) return undefined;
+    try {
+      const found = (await dataProvider.findImportDuplicates([contentId])).find((dup) => dup.contentId === contentId);
+      if (!found) return undefined;
+      return found.visible ? "duplicate" : "duplicate_hidden";
+    } catch (error) {
+      console.warn("import: could not check whether Cassini already has this recording; the import will check", error);
+      return undefined;
     }
   }
 
@@ -330,6 +355,8 @@
     not_cassini: text.not_a_meeting,
     newer: text.file_newer,
     damaged: text.file_damaged,
+    duplicate: text.file_duplicate,
+    duplicate_hidden: text.file_duplicate_hidden,
   } satisfies Record<ImportFileProblem, (limitBytes?: number) => string>;
 
   $: shareeGroups = [
@@ -459,10 +486,12 @@
   }
 
   const isCLI = (job: ImportJobRecord) => job.origin === "cli" || job.stagedPath.startsWith("local:");
-  // A file the server found invalid would fail the same way again.
+  // A file the server found invalid, or already holds, would fail the same
+  // way again.
+  const refusedForGood = new Set(["invalid_file", "duplicate", "duplicate_hidden"]);
   const canRetry = (job: ImportJobRecord) =>
     !isCLI(job) && (job.state === "failed" || job.state === "canceled" || job.state === "staged") && job.stagingState !== "removed" &&
-    !(job.state === "failed" && job.errorCode === "invalid_file");
+    !(job.state === "failed" && refusedForGood.has(job.errorCode ?? ""));
   const canRemove = (job: ImportJobRecord) =>
     !!dataProvider.removeImport &&
     (job.state === "upload_failed" || job.state === "failed" || job.state === "canceled" || job.state === "staged") &&
@@ -529,6 +558,10 @@
             return text.failed_timed_out();
           case "invalid_file":
             return job.kind === "audio" ? text.failed_invalid_audio() : text.failed_invalid_file();
+          case "duplicate":
+            return text.failed_duplicate();
+          case "duplicate_hidden":
+            return text.failed_duplicate_hidden();
         }
         return isCLI(job) ? text.settled_server_failed() : text.settled_failed();
       case "staged":
@@ -693,6 +726,9 @@
                   {#if expanded}<ChevronUp size={12} aria-hidden="true" />{:else}<ChevronDown size={12} aria-hidden="true" />{/if}
                 </button>
               {/if}
+              {#if item.status === "invalid" && item.problem === "duplicate" && item.preview?.contentId && openableIds.has(item.preview.contentId)}
+                <button type="button" class="import-link" on:click={() => dispatch("openMeeting", item.preview?.contentId ?? "")}>{text.open()}</button>
+              {/if}
               {#if item.status !== "staging"}
                 <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={text.remove_named({ name: item.file.name })} on:click={() => removePending(item.key)}>
                   <X size={14} aria-hidden="true" />
@@ -748,7 +784,8 @@
           {#each shownJobs as job (job.id)}
             {@const fromCLI = isCLI(job)}
             {@const running = !importJobTerminal(job.state)}
-            {@const canOpen = job.state === "done" && !!job.contentId && openableIds.has(job.contentId)}
+            <!-- A duplicate opens the meeting that already holds its recording. -->
+            {@const canOpen = (job.state === "done" || (job.state === "failed" && job.errorCode === "duplicate")) && !!job.contentId && openableIds.has(job.contentId)}
             <li class="import-item" class:import-item-error={isFailure(job)}>
               <div class="import-row">
                 {#if isFailure(job)}

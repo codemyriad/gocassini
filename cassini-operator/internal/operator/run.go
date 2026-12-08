@@ -595,6 +595,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 	runtime.startTopics(exappCfg, logger)
 	runtime.refillReplacedSearchIndex()
+	runtime.startMeetingContentBackfill(exappCfg)
 	server := &http.Server{
 		Handler:           newHTTPHandler(logger, runtime, exappCfg),
 		ReadHeaderTimeout: 10 * time.Second,

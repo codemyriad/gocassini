@@ -76,7 +76,9 @@ export interface ImportJobRecord {
   phase?: string;
   error?: string;
   // What kind of failure error describes, when the server knows (#510).
-  // One of disk_short, stalled, timed_out, invalid_file; others may come.
+  // One of disk_short, stalled, timed_out, invalid_file, duplicate (the
+  // person already has the meeting: open it by contentId) or
+  // duplicate_hidden (someone else has it); others may come.
   errorCode?: string;
   sharing: {
     share: boolean;
@@ -167,11 +169,33 @@ export interface ImportPreview {
   markCount: number;
   hasSummary: boolean;
   hasAudio: boolean;
+  // The recording's content id (mtg_ and its audio digest), the same in
+  // every copy: what the archive is checked for before upload (#475). Absent
+  // for audio, which has none until Cassini builds a meeting from it.
+  contentId?: string;
+}
+
+// A picked file whose recording the archive already holds (#475). visible:
+// the person can open that meeting, by the content id, which is its catalog
+// id. Otherwise they learn only that it exists.
+export interface ImportDuplicate {
+  contentId: string;
+  visible: boolean;
 }
 
 // Why a dropped file was refused: empty, not a Cassini meeting file, written
-// by a newer Cassini, or a Cassini file that is damaged or incomplete.
-export type ImportFileProblem = "empty" | "too_large" | "unreadable" | "not_cassini" | "newer" | "damaged";
+// by a newer Cassini, a Cassini file that is damaged or incomplete, or one
+// whose recording Cassini already holds, in a meeting the person can open
+// (duplicate) or not (duplicate_hidden, #475).
+export type ImportFileProblem =
+  | "empty"
+  | "too_large"
+  | "unreadable"
+  | "not_cassini"
+  | "newer"
+  | "damaged"
+  | "duplicate"
+  | "duplicate_hidden";
 
 // The largest file the server ever takes (maxImportUploadBytes in the
 // operator). An administrator can set a lower limit (#508); the import list
@@ -212,6 +236,10 @@ export function importFileProblemText(problem: ImportFileProblem, maxBytes = max
       return text.not_a_meeting();
     case "newer":
       return text.file_newer();
+    case "duplicate":
+      return text.file_duplicate();
+    case "duplicate_hidden":
+      return text.file_duplicate_hidden();
     default:
       return text.file_damaged();
   }
@@ -365,7 +393,15 @@ function describePortableManifest(
     markCount: annotations?.items.length ?? 0,
     hasSummary: readPortableSummaryMarkdown(manifest) !== null,
     hasAudio: format === "opus",
+    contentId: portableContentId(manifest),
   };
+}
+
+// portableContentId is the meeting id a Cassini file states, when it is a
+// content id; anything else is left for the server's own check.
+function portableContentId(manifest: PortableMeetingManifest): string | undefined {
+  const id = String(manifest.meeting?.id ?? "").trim().toLowerCase();
+  return /^mtg_[0-9a-f]{64}$/.test(id) ? id : undefined;
 }
 
 // The date as the meeting states it: the local recording date when the file

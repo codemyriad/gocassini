@@ -207,10 +207,15 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	result.CreatedAtUTC, result.RecordedAtLocal, result.RecordedAtUTC = times.CreatedAtUTC, times.RecordedAtLocal, times.RecordedAtUTC
 	if shown, err := runAnnotateShow(ctx, s.cassiniBin, staged); err == nil {
 		if digest := strings.TrimSpace(shown.AudioOpusSHA256); digest != "" {
-			result.ContentID = "mtg_" + digest
+			result.ContentID = "mtg_" + strings.ToLower(digest)
 		}
 	}
 	result.SourceRoomID = catalogStringFieldRaw(entry, "roomId")
+	releaseContent, err := s.refuseDuplicateImport(ctx, req, result.ContentID)
+	if err != nil {
+		return result, err
+	}
+	defer releaseContent()
 
 	// --- deliver ----------------------------------------------------------
 	report(importStateDelivering, "delivering")
@@ -305,6 +310,11 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	}
 	if err := s.rt.store.adoptMeetingLifecycle(ctx, lifecycle); err != nil {
 		return result, fmt.Errorf("adopt retention lifecycle: %w", err)
+	}
+	if result.ContentID != "" {
+		if err := s.rt.store.recordMeetingContent(ctx, ref.ID, result.ContentID); err != nil {
+			return result, fmt.Errorf("record which recording the meeting holds: %w", err)
+		}
 	}
 
 	// --- share ------------------------------------------------------------

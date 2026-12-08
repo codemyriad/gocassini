@@ -131,6 +131,9 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 			s.rt.logger.Printf("recorded-at: stamp published job=%s: %v (the startup pass will retry)", d.JobID, err)
 		}
 	}
+	// Best-effort: a meeting whose content id is not recorded goes
+	// unrecognised as a duplicate until the next start's backfill reads it.
+	s.rt.recordPublishedContent(ctx, meeting, local)
 	// Best-effort, like the room stamp at build time: a failed registration
 	// costs the room default, never the meeting. The reconcile worker's next
 	// pass retries it from the indexed entry.
