@@ -117,6 +117,10 @@ type recordingSetup struct {
 	state      recordingSetupState
 	checks     []readinessCheck
 	checkedAt  time.Time
+	// talkRuns counts Talk probes whose findings were stored. A setup edit
+	// clears checks and checkedAt but leaves this alone, which is how the
+	// startup retry tells somebody's check from an edit.
+	talkRuns   uint64
 	hostChecks []readinessCheck
 	// probedAt is when each scope last ran, for coalescing duplicate clicks.
 	probedAt  map[string]time.Time
@@ -667,6 +671,7 @@ func (rt *Runtime) runReadinessProbesLocked(ctx context.Context, scope readiness
 		if s.state.TestRoomURL == room {
 			s.checks = checks
 			s.checkedAt = now
+			s.talkRuns++
 		}
 		s.mu.Unlock()
 	}

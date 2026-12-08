@@ -166,6 +166,30 @@ func TestSetupEditDoesNotEndStartupTalkRetries(t *testing.T) {
 	}
 }
 
+func TestAdministratorCheckStandsAfterALaterSetupEdit(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
+	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond)
+	var calls atomic.Int32
+	rt.recordingSetup.probe = talkProbeFailingFor(rt, -1, &calls)
+	// Within one wait the administrator presses Check, then saves a corrected
+	// secret, which clears that check's findings. The check still happened:
+	// the retries end there rather than go on probing on their own schedule.
+	onStartupTalkRetry(t, func(attempt int) {
+		if attempt == 0 {
+			rt.checkRecordingReadiness(context.Background())
+			putRecordingSetup(t, rt, `{"internal_secret":"corrected"}`, 200)
+		}
+	})
+
+	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
+	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("probes = %d, want 2 (boot and the administrator's)", got)
+	}
+}
+
 func TestStartupTalkRetriesSkipFindingsWaitingCannotChange(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
@@ -192,17 +216,22 @@ func TestStartupTalkRetriesSkipFindingsWaitingCannotChange(t *testing.T) {
 
 func TestTalkFindingMayRecover(t *testing.T) {
 	for code, want := range map[string]bool{
-		"nextcloud_unreachable":    true,
-		"nextcloud_timeout":        true,
-		"recording_auth_rejected":  true,
-		"talk_or_room_unavailable": true,
-		"test_room_unavailable":    true,
-		"probe_failed":             true,
-		"signaling_mode_unknown":   true,
-		"hpb_disabled":             false,
-		"recording_secret_missing": false,
-		"talk_backend_url_invalid": false,
-		"hpb_declared_unverified":  false,
+		"nextcloud_unreachable":         true,
+		"nextcloud_timeout":             true,
+		"recording_auth_rejected":       true,
+		"talk_or_room_unavailable":      true,
+		"test_room_unavailable":         true,
+		"probe_failed":                  true,
+		"signaling_mode_unknown":        true,
+		"signaling_unreachable":         true,
+		"signaling_handshake_failed":    true,
+		"nextcloud_unexpected_response": true,
+		"nextcloud_tls_untrusted":       false,
+		"signaling_backend_rejected":    false,
+		"hpb_disabled":                  false,
+		"recording_secret_missing":      false,
+		"talk_backend_url_invalid":      false,
+		"hpb_declared_unverified":       false,
 	} {
 		if got := talkFindingMayRecover(code); got != want {
 			t.Errorf("talkFindingMayRecover(%q) = %v, want %v", code, got, want)

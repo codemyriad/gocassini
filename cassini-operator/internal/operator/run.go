@@ -601,10 +601,12 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	defer listener.Close()
 	// One baseline check when the container boots. Not the panel triggering
-	// work on load, which is still refused. The only timed re-check is the
-	// storage-usage tick repeating a storage check that ended "degraded"
-	// because Nextcloud did not answer (recheckDegradedStorage); it runs
-	// nothing else and costs a healthy install no request.
+	// work on load, which is still refused. Two timed re-checks follow it, and
+	// neither costs a healthy install a request: the storage-usage tick repeats
+	// a storage check that ended "degraded" because Nextcloud did not answer
+	// (recheckDegradedStorage), and for the first few minutes the Talk check is
+	// retried while it fails for a reason a slow Nextcloud start explains
+	// (retryTalkReadinessAfterStartup, readiness_retry.go).
 	//
 	// Removed earlier on the reading that checks should only run when asked, and
 	// restored because a cold operator cannot answer the question the panel
