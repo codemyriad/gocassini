@@ -104,27 +104,109 @@ func TestStartupTalkRetriesDoNotRunWhenTheBootCheckPassed(t *testing.T) {
 	}
 }
 
+// onStartupTalkRetry runs act at the moment each scheduled retry would fire,
+// before the retry takes checkMu, instead of racing a timer.
+func onStartupTalkRetry(t *testing.T, act func(attempt int)) {
+	t.Helper()
+	saved := startupTalkRetryWait
+	attempt := 0
+	startupTalkRetryWait = func(ctx context.Context, _ time.Duration) bool {
+		act(attempt)
+		attempt++
+		return ctx.Err() == nil
+	}
+	t.Cleanup(func() { startupTalkRetryWait = saved })
+}
+
 func TestAdministratorCheckEndsStartupTalkRetries(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
 	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
-	shortTalkRetries(t, 200*time.Millisecond, 200*time.Millisecond, 200*time.Millisecond)
+	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond)
 	var calls atomic.Int32
 	rt.recordingSetup.probe = talkProbeFailingFor(rt, -1, &calls)
-
-	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
-	}()
 	// Check again, pressed while the loop waits for its first retry. Its
 	// result is newer than anything the loop would produce, so it stands.
-	time.Sleep(20 * time.Millisecond)
-	rt.checkRecordingReadiness(context.Background())
-	<-done
+	onStartupTalkRetry(t, func(attempt int) {
+		if attempt == 0 {
+			rt.checkRecordingReadiness(context.Background())
+		}
+	})
+
+	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
+	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
 	if got := calls.Load(); got != 2 {
 		t.Fatalf("probes = %d, want 2 (boot and the administrator's)", got)
+	}
+}
+
+func TestSetupEditDoesNotEndStartupTalkRetries(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
+	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond)
+	var calls atomic.Int32
+	rt.recordingSetup.probe = talkProbeFailingFor(rt, 1, &calls)
+	// The administrator corrects the internal secret during the first wait
+	// and saves without pressing Check. The save clears the findings; it is
+	// not a verdict, so the retry still runs, against the new setup.
+	onStartupTalkRetry(t, func(attempt int) {
+		if attempt == 0 {
+			putRecordingSetup(t, rt, `{"internal_secret":"corrected"}`, 200)
+		}
+	})
+
+	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
+	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("probes = %d, want 2 (boot, then the retry after the save)", got)
+	}
+	if got := talkDiscoveryState(t, rt); got != "passed" {
+		t.Fatalf("state after retry = %q, want passed", got)
+	}
+}
+
+func TestStartupTalkRetriesSkipFindingsWaitingCannotChange(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
+	shortTalkRetries(t, time.Millisecond, time.Millisecond)
+	var calls atomic.Int32
+	rt.recordingSetup.probe = func(ctx context.Context, room string) ([]readinessCheck, error) {
+		calls.Add(1)
+		rt.recordingSetup.mu.Lock()
+		rt.recordingSetup.probedAt = nil
+		rt.recordingSetup.mu.Unlock()
+		return []readinessCheck{
+			{ID: "talk.discovery", State: "passed", Code: "recording_authenticated", Message: "connected"},
+			{ID: "talk.hpb", State: "needs_action", Code: "hpb_disabled", Message: "no HPB"},
+		}, nil
+	}
+
+	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
+	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("probes = %d, want only the boot check: no HPB is not a slow start", got)
+	}
+}
+
+func TestTalkFindingMayRecover(t *testing.T) {
+	for code, want := range map[string]bool{
+		"nextcloud_unreachable":    true,
+		"nextcloud_timeout":        true,
+		"recording_auth_rejected":  true,
+		"talk_or_room_unavailable": true,
+		"test_room_unavailable":    true,
+		"probe_failed":             true,
+		"signaling_mode_unknown":   true,
+		"hpb_disabled":             false,
+		"recording_secret_missing": false,
+		"talk_backend_url_invalid": false,
+		"hpb_declared_unverified":  false,
+	} {
+		if got := talkFindingMayRecover(code); got != want {
+			t.Errorf("talkFindingMayRecover(%q) = %v, want %v", code, got, want)
+		}
 	}
 }
 
