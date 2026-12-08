@@ -141,9 +141,14 @@ type Runtime struct {
 	topicsMu sync.Mutex
 	// topicsOpenErr is why topics is nil although topic suggestions could run
 	// here: the vectors file did not open.
-	topicsOpenErr   error
-	searchRepair    searchRepairState
-	archiveCoverage archiveCoverageState
+	topicsOpenErr error
+	searchRepair  searchRepairState
+	// searchBackfillRun replaces runSearchBackfill (tests only);
+	// searchRefillWait is the wait between two attempts of the start-up
+	// refill (sleepCtx when nil).
+	searchBackfillRun func() (searchBackfillReport, error)
+	searchRefillWait  func(ctx context.Context, d time.Duration) bool
+	archiveCoverage   archiveCoverageState
 	// meetingMetadata is a disposable description index. Visibility always
 	// comes from the caller's current Nextcloud shares, never from these rows.
 	meetingMetadata *meetingMetadataStore
