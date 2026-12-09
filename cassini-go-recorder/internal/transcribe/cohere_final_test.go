@@ -415,8 +415,8 @@ func TestCohereFinalProfileValidationAndManifestPersistence(t *testing.T) {
 	if p, err := NormalizeCohereProfile(CohereProfileContextFinal); err != nil || p != CohereProfileContextFinal {
 		t.Fatalf("context profile = (%q, %v), want (%q, nil)", p, err, CohereProfileContextFinal)
 	}
-	if _, err := NormalizeCohereProfile("unknown-profile-v9"); err == nil {
-		t.Fatal("expected unknown profile to fail validation")
+	if p, err := NormalizeCohereProfile("unknown-profile-v9"); err != nil || p != CohereProfileVADFinal {
+		t.Fatalf("unknown profile = (%q, %v), want (%q, nil)", p, err, CohereProfileVADFinal)
 	}
 
 	manifestPath := filepath.Join(t.TempDir(), "manifest.json")

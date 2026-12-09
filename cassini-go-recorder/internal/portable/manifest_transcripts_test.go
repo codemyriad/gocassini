@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -642,6 +643,7 @@ func TestPublishedManifestRoundTripsRecordingDetails(t *testing.T) {
 					ModelRevision: strings.Repeat("a", 64),
 					SpeakersFound: &found,
 					Reused:        &reused,
+					Reason:        "notApplicable",
 				},
 			},
 		}
@@ -653,15 +655,8 @@ func TestPublishedManifestRoundTripsRecordingDetails(t *testing.T) {
 		if err != nil {
 			t.Fatalf("DecodePublishedManifest: %v", err)
 		}
-		wd := decoded.RecordingDetails.WritingDown
-		if wd == nil || wd.WallDurationMS == nil || *wd.WallDurationMS != wallMS ||
-			wd.Resumed == nil || *wd.Resumed != resumed ||
-			wd.SpeechSegments == nil || *wd.SpeechSegments != segs ||
-			wd.OffsetsAssumedZero == nil || *wd.OffsetsAssumedZero != assumedZero ||
-			len(wd.SilentTracks) != 1 || wd.SilentTracks[0] != "track-silent-1" ||
-			wd.SpeakerSeparation == nil || wd.SpeakerSeparation.Status != "completed" ||
-			wd.SpeakerSeparation.SpeakersFound == nil || *wd.SpeakerSeparation.SpeakersFound != found {
-			t.Fatalf("full writingDown round-trip mismatch: %+v", wd)
+		if !reflect.DeepEqual(decoded.RecordingDetails, manifest.RecordingDetails) {
+			t.Fatalf("full writingDown round-trip mismatch:\ngot:  %+v\nwant: %+v", decoded.RecordingDetails, manifest.RecordingDetails)
 		}
 	})
 

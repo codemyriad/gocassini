@@ -329,20 +329,28 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		FrontendGuarantee: frontendGuarantee,
 	}
 
-	segments, err := transcribePass(ctx, mkvPath, streams, pass, stdout)
-	if err != nil {
-		return err
-	}
+	// Stage 1.4 (D56): exclude tracks with fewer than 32 non-zero 32 ms
+	// source frames from recognition while keeping them in the published mixdown.
+	audibleStreams, silentTracks := filterAudibleStreamsD56(mkvPath, streams, stdout)
 
-	// Per-participant Talk recordings can carry sparse / DTX-encoded audio
-	// that defeats the VAD even when the mixed timeline clearly contains
-	// speech. Fall back to transcribing the already-mixed meeting.webm under
-	// a synthetic "merged" speaker so the bundle still ships usable content.
+	var segments []Segment
 	var usedMerged bool
-	streams, segments, usedMerged, err = ensureMergedFallback(ctx, webmPath, streams, segments, pass, stdout)
-	hintsProv = mergedFallbackHints(modelPaths, hintsProv, usedMerged)
-	if err != nil {
-		return err
+	if len(audibleStreams) > 0 {
+		segments, err = transcribePass(ctx, mkvPath, audibleStreams, pass, stdout)
+		if err != nil {
+			return err
+		}
+
+		// Per-participant Talk recordings can carry sparse / DTX-encoded audio
+		// that defeats the VAD even when the mixed timeline clearly contains
+		// speech. Fall back to transcribing the already-mixed meeting.webm under
+		// a synthetic "merged" speaker so the bundle still ships usable content.
+		// Never run merged fallback when every source track was D56-silent.
+		streams, segments, usedMerged, err = ensureMergedFallback(ctx, webmPath, streams, segments, pass, stdout)
+		hintsProv = mergedFallbackHints(modelPaths, hintsProv, usedMerged)
+		if err != nil {
+			return err
+		}
 	}
 
 	// --- Cross-track speaker attribution ---
@@ -371,9 +379,12 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		// formatting (D47 quote normalization alters punctuation tokens).
 		transcriptLanguage = labelSegmentsLanguage(segments)
 		segments = NormalizeSegmentQuotes(segments)
+	}
+	if cohereProfile != "" || len(silentTracks) > 0 {
 		recordingDetails = &portable.RecordingDetails{
 			WritingDown: &portable.WritingDownDetails{
 				RecognitionProfile: cohereProfile,
+				SilentTracks:       silentTracks,
 			},
 		}
 	}
@@ -382,7 +393,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		return fmt.Errorf("write transcript: %w", err)
 	}
 
-	additionalTranscripts, err := runAdditionalTranscripts(ctx, mkvPath, outputDir, streams, audioDurationMS, sha256hex, pass, cfg, envCache, stdout)
+	additionalTranscripts, err := runAdditionalTranscripts(ctx, mkvPath, outputDir, audibleStreams, audioDurationMS, sha256hex, pass, cfg, envCache, stdout)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()

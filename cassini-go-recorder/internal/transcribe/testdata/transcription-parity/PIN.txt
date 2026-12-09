@@ -1,3 +1,6 @@
 source_repo=https://github.com/codemyriad/cassini-ux
 source_commit=0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b
 source_path=vectors/transcription-parity
+# whistle-policy-vectors.json is vendored and hash-checked against SHA256SUMS,
+# and is N/A for gocassini (server ships Parakeet Ultra and Cohere Nano only;
+# see contract/TRANSCRIPTION-PARITY.md §7).

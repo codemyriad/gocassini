@@ -1235,11 +1235,28 @@ func overlapWordRefs(words []Word, overlapStartMS, overlapEndMS, toleranceMS int
 	return refs
 }
 
+// wordsTemporallyOverlap reports whether two words share temporal overlap or
+// containment evidence (contract/TRANSCRIPTION-PARITY.md §3.2), preventing
+// distinct rapid repetitions (e.g. "yes" / "yes") from collapsing.
+func wordsTemporallyOverlap(a, b Word) bool {
+	if a.EndMS > a.StartMS && b.EndMS > b.StartMS {
+		return min(a.EndMS, b.EndMS) > max(a.StartMS, b.StartMS)
+	}
+	if a.EndMS == a.StartMS && b.EndMS == b.StartMS {
+		return a.StartMS == b.StartMS
+	}
+	if a.EndMS == a.StartMS {
+		return b.StartMS <= a.StartMS && a.StartMS <= b.EndMS
+	}
+	return a.StartMS <= b.StartMS && b.StartMS <= a.EndMS
+}
+
 // confidentOverlapMatches narrows the permissive alignment so two distinct,
 // rapidly repeated words are not collapsed merely because they share text.
-// A lone pair must be within 200ms. The wider measured 300ms shift is accepted
-// only for an adjacent multiword run with a consistent shift, or when replacing
-// a zero-length token clamped at the prior decode boundary.
+// A lone pair must be within 200ms AND temporally overlap/align (or replace a
+// zero-length token clamped at the prior decode boundary). The wider measured
+// 300ms shift is accepted only for an adjacent multiword run with a consistent
+// shift.
 func confidentOverlapMatches(matches []overlapWordMatch, acc, next []Word, overlapEndMS int64) []overlapWordMatch {
 	if len(matches) == 0 {
 		return nil
@@ -1248,7 +1265,8 @@ func confidentOverlapMatches(matches []overlapWordMatch, acc, next []Word, overl
 	for i, match := range matches {
 		oldWord := acc[match.acc]
 		newWord := next[match.next]
-		if absMSDifference(oldWord.StartMS, newWord.StartMS) <= overlapSingletonTolerance ||
+		if (absMSDifference(oldWord.StartMS, newWord.StartMS) <= overlapSingletonTolerance &&
+			wordsTemporallyOverlap(oldWord, newWord)) ||
 			(oldWord.StartMS == overlapEndMS && oldWord.EndMS == overlapEndMS) {
 			keep[i] = true
 		}

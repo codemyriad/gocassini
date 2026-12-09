@@ -1,9 +1,13 @@
 package transcribe
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +17,111 @@ import (
 
 func parityVectorDir() string {
 	return filepath.Join("testdata", "transcription-parity")
+}
+
+type parityWordItem struct {
+	StartMS int64  `json:"startMs"`
+	EndMS   int64  `json:"endMs"`
+	Text    string `json:"text"`
+	Speaker string `json:"speaker"`
+}
+
+type parityTurnSummary struct {
+	Speaker   string `json:"speaker"`
+	StartMS   int64  `json:"startMs"`
+	EndMS     int64  `json:"endMs"`
+	WordCount int    `json:"wordCount"`
+	Text      string `json:"text"`
+}
+
+type parityStageTrace struct {
+	PCM                []float64        `json:"pcm"`
+	VADSpans           []SpeechSpan     `json:"vadSpans"`
+	RawWords           []RawCohereWord  `json:"rawWords"`
+	PlacedWords        []parityWordItem `json:"placedWords"`
+	Language           string           `json:"language"`
+	FormattedWords     []parityWordItem `json:"formattedWords"`
+	RecognitionProfile string           `json:"recognitionProfile"`
+}
+
+type parityStageDiffResult struct {
+	Status              string   `json:"status"`
+	FirstDivergentStage *string  `json:"firstDivergentStage"`
+	Detail              *string  `json:"detail"`
+	Warnings            []string `json:"warnings"`
+}
+
+func diffTranscriptionStages(refRun, candRun parityStageTrace, crossArch bool) parityStageDiffResult {
+	const (
+		pcmTol          = 1e-6
+		crossArchRawTol = 10
+	)
+	warnings := []string{}
+	diverge := func(stage, detail string) parityStageDiffResult {
+		return parityStageDiffResult{
+			Status:              "diverged",
+			FirstDivergentStage: &stage,
+			Detail:              &detail,
+			Warnings:            warnings,
+		}
+	}
+
+	if len(refRun.PCM) != len(candRun.PCM) {
+		return diverge("pcm", fmt.Sprintf("PCM length mismatch: %d != %d", len(refRun.PCM), len(candRun.PCM)))
+	}
+	for i := range refRun.PCM {
+		if diff := math.Abs(refRun.PCM[i] - candRun.PCM[i]); diff > pcmTol {
+			return diverge("pcm", fmt.Sprintf("PCM sample[%d] diff %.9g > %g", i, diff, pcmTol))
+		}
+	}
+
+	if len(refRun.VADSpans) != len(candRun.VADSpans) {
+		return diverge("vad", fmt.Sprintf("VAD span count mismatch: %d != %d", len(refRun.VADSpans), len(candRun.VADSpans)))
+	}
+	for i := range refRun.VADSpans {
+		rs, cs := refRun.VADSpans[i], candRun.VADSpans[i]
+		if rs == cs {
+			continue
+		}
+		if crossArch && rs.Reason == cs.Reason &&
+			absMSDifference(rs.StartSample, cs.StartSample) <= cohereVADFrameSize &&
+			absMSDifference(rs.EndSample, cs.EndSample) <= cohereVADFrameSize {
+			warnings = append(warnings, fmt.Sprintf("vad[%d]: cross-arch 1-frame shift", i))
+			continue
+		}
+		return diverge("vad", fmt.Sprintf("VAD span[%d] mismatch: %+v != %+v", i, rs, cs))
+	}
+
+	if len(refRun.RawWords) != len(candRun.RawWords) {
+		return diverge("rawDecode", fmt.Sprintf("Raw word count mismatch: %d != %d", len(refRun.RawWords), len(candRun.RawWords)))
+	}
+	for i := range refRun.RawWords {
+		rw, cw := refRun.RawWords[i], candRun.RawWords[i]
+		if rw.Text != cw.Text {
+			return diverge("rawDecode", fmt.Sprintf("Raw word[%d] text mismatch: %q != %q", i, rw.Text, cw.Text))
+		}
+		sd := absMSDifference(rw.StartMS, cw.StartMS)
+		ed := absMSDifference(rw.EndMS, cw.EndMS)
+		if sd == 0 && ed == 0 {
+			continue
+		}
+		if crossArch && sd <= crossArchRawTol && ed <= crossArchRawTol {
+			warnings = append(warnings, fmt.Sprintf("rawDecode[%d]: cross-arch timestamp delta (%dms, %dms)", i, sd, ed))
+			continue
+		}
+		return diverge("rawDecode", fmt.Sprintf("Raw word[%d] timing mismatch: %+v != %+v", i, rw, cw))
+	}
+
+	if !reflect.DeepEqual(refRun.PlacedWords, candRun.PlacedWords) {
+		return diverge("placement", "Placed words mismatch")
+	}
+	if refRun.Language != candRun.Language {
+		return diverge("label", fmt.Sprintf("Language mismatch: %q != %q", refRun.Language, candRun.Language))
+	}
+	if refRun.RecognitionProfile != candRun.RecognitionProfile || !reflect.DeepEqual(refRun.FormattedWords, candRun.FormattedWords) {
+		return diverge("formatting", "Formatted transcript or recognitionProfile mismatch")
+	}
+	return parityStageDiffResult{Status: "ok", Warnings: warnings}
 }
 
 func TestTranscriptionParityVectorManifestAndPin(t *testing.T) {
@@ -28,6 +137,11 @@ func TestTranscriptionParityVectorManifestAndPin(t *testing.T) {
 	}
 	if !strings.Contains(pinText, "source_path=vectors/transcription-parity") {
 		t.Fatalf("PIN.txt missing source_path=vectors/transcription-parity, got:\n%s", pinText)
+	}
+	// whistle-policy-vectors.json is hash-verified below as part of SHA256SUMS,
+	// and is explicitly N/A for gocassini (server ships Parakeet & Cohere only).
+	if !strings.Contains(pinText, "whistle-policy-vectors.json") {
+		t.Fatalf("PIN.txt must document whistle-policy-vectors.json as N/A for server")
 	}
 
 	sumsRaw, err := os.ReadFile(filepath.Join(dir, "SHA256SUMS"))
@@ -162,6 +276,172 @@ func TestTranscriptionParityVADAndSilenceVectors(t *testing.T) {
 	}
 }
 
+func TestD56SilentTrackExcludedInBuildPipeline(t *testing.T) {
+	requireFFMediaTools(t)
+	stubModelEnsurers(t)
+
+	// 1. All-silent 0.5 s track (< 32 complete 32 ms frames): recognizer MUST NOT
+	//    be called (neither per-track nor merged fallback), 0 words emitted, and
+	//    manifest.json records recordingDetails.writingDown.silentTracks.
+	t.Run("all-tracks-silent-skips-recognition-and-fallback", func(t *testing.T) {
+		dir := t.TempDir()
+		mkvPath := filepath.Join(dir, "short-silent.mkv")
+		if err := runMediaCommand("ffmpeg",
+			"-y", "-v", "error",
+			"-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.5",
+			"-metadata:s:a:0", "participant_id=user-short",
+			"-metadata:s:a:0", "participant_name=Short User",
+			"-c:a", "libopus",
+			mkvPath,
+		); err != nil {
+			t.Fatalf("create 0.5s mkv: %v", err)
+		}
+
+		var calls int
+		backendID := "d56-all-silent-stub"
+		if err := RegisterRecognizerBackend(backendID, func(ModelPaths, string, string, int, *DecoderConfig) (SpeechRecognizer, error) {
+			return &countingStubRecognizer{
+				onTranscribe: func() []Word {
+					calls++
+					return []Word{{Text: "ghost", StartMS: 100, EndMS: 300}}
+				},
+			}, nil
+		}); err != nil {
+			t.Fatalf("register backend: %v", err)
+		}
+		t.Cleanup(func() {
+			backendMu.Lock()
+			delete(backendRegistry, backendID)
+			backendMu.Unlock()
+		})
+
+		outDir := filepath.Join(dir, "out")
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var logBuf bytes.Buffer
+		if err := BuildMeetingArtifact(context.Background(), mkvPath, outDir, BuildConfig{
+			TranscriptionMode: "on",
+			ModelID:           ModelParakeetUltraInt8,
+			Backend:           backendID,
+			Device:            "cpu",
+			NumThreads:        1,
+		}, &logBuf); err != nil {
+			t.Fatalf("BuildMeetingArtifact: %v\n%s", err, logBuf.String())
+		}
+		if calls != 0 {
+			t.Fatalf("recognizer called %d times for D56-silent recording, want 0", calls)
+		}
+
+		rawManifest, err := os.ReadFile(filepath.Join(outDir, "manifest.json"))
+		if err != nil {
+			t.Fatalf("read manifest.json: %v", err)
+		}
+		var manifest artifactManifest
+		if err := json.Unmarshal(rawManifest, &manifest); err != nil {
+			t.Fatalf("unmarshal manifest.json: %v", err)
+		}
+		if manifest.WordCount != 0 {
+			t.Fatalf("manifest.WordCount = %d, want 0", manifest.WordCount)
+		}
+		if manifest.RecordingDetails == nil || manifest.RecordingDetails.WritingDown == nil {
+			t.Fatalf("manifest missing recordingDetails.writingDown: %s", rawManifest)
+		}
+		wantSilent := []string{speakerIDFromLabel("user-short")}
+		if !reflect.DeepEqual(manifest.RecordingDetails.WritingDown.SilentTracks, wantSilent) {
+			t.Fatalf("silentTracks = %v, want %v", manifest.RecordingDetails.WritingDown.SilentTracks, wantSilent)
+		}
+	})
+
+	// 2. Mixed audible (2.0 s) + D56-silent (0.5 s) recording: only the audible
+	//    track is transcribed; the silent track is excluded and recorded in
+	//    recordingDetails.writingDown.silentTracks while remaining in meeting.webm.
+	t.Run("mixed-audible-and-silent-tracks", func(t *testing.T) {
+		dir := t.TempDir()
+		mkvPath := filepath.Join(dir, "mixed.mkv")
+		if err := runMediaCommand("ffmpeg",
+			"-y", "-v", "error",
+			"-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2.0",
+			"-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=0.5",
+			"-map", "0:a:0", "-map", "1:a:0",
+			"-metadata:s:a:0", "participant_id=user-audible",
+			"-metadata:s:a:0", "participant_name=Audible",
+			"-metadata:s:a:1", "participant_id=user-silent",
+			"-metadata:s:a:1", "participant_name=Silent",
+			"-c:a", "libopus",
+			mkvPath,
+		); err != nil {
+			t.Fatalf("create mixed mkv: %v", err)
+		}
+
+		var calls int
+		backendID := "d56-mixed-stub"
+		if err := RegisterRecognizerBackend(backendID, func(ModelPaths, string, string, int, *DecoderConfig) (SpeechRecognizer, error) {
+			return &countingStubRecognizer{
+				onTranscribe: func() []Word {
+					calls++
+					// Return >= 10 words so merged fallback doesn't fire.
+					words := make([]Word, 12)
+					for i := range words {
+						words[i] = Word{Text: fmt.Sprintf("w%d", i), StartMS: int64(i * 100), EndMS: int64(i*100 + 80)}
+					}
+					return words
+				},
+			}, nil
+		}); err != nil {
+			t.Fatalf("register backend: %v", err)
+		}
+		t.Cleanup(func() {
+			backendMu.Lock()
+			delete(backendRegistry, backendID)
+			backendMu.Unlock()
+		})
+
+		outDir := filepath.Join(dir, "out")
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var logBuf bytes.Buffer
+		if err := BuildMeetingArtifact(context.Background(), mkvPath, outDir, BuildConfig{
+			TranscriptionMode: "on",
+			ModelID:           ModelParakeetUltraInt8,
+			Backend:           backendID,
+			Device:            "cpu",
+			NumThreads:        1,
+			SkipAttribution:   true,
+		}, &logBuf); err != nil {
+			t.Fatalf("BuildMeetingArtifact: %v\n%s", err, logBuf.String())
+		}
+		if calls != 1 {
+			t.Fatalf("recognizer called %d times (expected 1 for audible track only)", calls)
+		}
+
+		rawManifest, err := os.ReadFile(filepath.Join(outDir, "manifest.json"))
+		if err != nil {
+			t.Fatalf("read manifest.json: %v", err)
+		}
+		var manifest artifactManifest
+		if err := json.Unmarshal(rawManifest, &manifest); err != nil {
+			t.Fatalf("unmarshal manifest.json: %v", err)
+		}
+		wantSilent := []string{speakerIDFromLabel("user-silent")}
+		if manifest.RecordingDetails == nil || manifest.RecordingDetails.WritingDown == nil ||
+			!reflect.DeepEqual(manifest.RecordingDetails.WritingDown.SilentTracks, wantSilent) {
+			t.Fatalf("silentTracks = %+v, want %v", manifest.RecordingDetails, wantSilent)
+		}
+	})
+}
+
+type countingStubRecognizer struct {
+	onTranscribe func() []Word
+}
+
+func (r *countingStubRecognizer) Transcribe(_ []float32, _ int, _ bool) ([]Word, error) {
+	return r.onTranscribe(), nil
+}
+
+func (r *countingStubRecognizer) Close() {}
+
 func TestTranscriptionParityParakeetVectors(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(parityVectorDir(), "parakeet-policy-vectors.json"))
 	if err != nil {
@@ -180,13 +460,17 @@ func TestTranscriptionParityParakeetVectors(t *testing.T) {
 				TS    float32 `json:"ts"`
 				Dur   float32 `json:"dur"`
 			} `json:"tokens"`
-			Expected []ParakeetWordItem `json:"expected"`
+			Expected []parityWordItem `json:"expected"`
 		} `json:"tokenAssemblyCases"`
 		WindowOverlapCases []struct {
-			ID              string             `json:"id"`
-			SeamToleranceMS int64              `json:"seamToleranceMs"`
-			Windows         []ParakeetWindow   `json:"windows"`
-			Expected        []ParakeetWordItem `json:"expected"`
+			ID              string `json:"id"`
+			SeamToleranceMS int64  `json:"seamToleranceMs"`
+			Windows         []struct {
+				OverlapStartMS int64            `json:"overlapStartMs"`
+				OverlapEndMS   int64            `json:"overlapEndMs"`
+				Words          []parityWordItem `json:"words"`
+			} `json:"windows"`
+			Expected []parityWordItem `json:"expected"`
 		} `json:"windowOverlapCases"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -195,33 +479,22 @@ func TestTranscriptionParityParakeetVectors(t *testing.T) {
 
 	for _, tc := range doc.TokenAssemblyCases {
 		t.Run("tokenAssembly/"+tc.ID, func(t *testing.T) {
-			tokens := make([]ParakeetToken, len(tc.Tokens))
 			rawToks := make([]string, len(tc.Tokens))
 			rawTS := make([]float32, len(tc.Tokens))
 			rawDur := make([]float32, len(tc.Tokens))
 			for i, tok := range tc.Tokens {
-				tokens[i] = ParakeetToken{Token: tok.Token, TS: tok.TS, Dur: tok.Dur}
 				rawToks[i] = tok.Token
 				rawTS[i] = tok.TS
 				rawDur[i] = tok.Dur
 			}
 
-			// 1. Verify exact D16 reference helper.
-			gotD16, err := AssembleParakeetWordsD16(tokens, tc.SegmentStartSample, tc.OffsetMS, tc.Speaker, tc.AudioEndMS)
-			if err != nil {
-				t.Fatalf("AssembleParakeetWordsD16: %v", err)
-			}
-			if !reflect.DeepEqual(gotD16, tc.Expected) {
-				t.Fatalf("AssembleParakeetWordsD16 = %+v, want %+v", gotD16, tc.Expected)
-			}
-
-			// 2. Verify production tokensToWords + D55 placement matches to exact ms.
+			// Drive production tokensToWords + D55 WordMS placement.
 			segStartMS, err := WordMS(tc.OffsetMS, tc.SegmentStartSample)
 			if err != nil {
 				t.Fatalf("WordMS: %v", err)
 			}
 			prodWords := tokensToWords(rawToks, rawTS, rawDur)
-			gotProd := make([]ParakeetWordItem, len(prodWords))
+			gotProd := make([]parityWordItem, len(prodWords))
 			for i, w := range prodWords {
 				startMS := segStartMS + w.StartMS
 				endMS := segStartMS + w.EndMS
@@ -236,7 +509,7 @@ func TestTranscriptionParityParakeetVectors(t *testing.T) {
 				if endMS < startMS {
 					endMS = startMS
 				}
-				gotProd[i] = ParakeetWordItem{
+				gotProd[i] = parityWordItem{
 					StartMS: startMS,
 					EndMS:   endMS,
 					Text:    w.Text,
@@ -251,9 +524,25 @@ func TestTranscriptionParityParakeetVectors(t *testing.T) {
 
 	for _, tc := range doc.WindowOverlapCases {
 		t.Run("windowOverlap/"+tc.ID, func(t *testing.T) {
-			got := DedupeParakeetWindows(tc.Windows, tc.SeamToleranceMS)
+			// Drive production dedupOverlappingWords directly.
+			var acc []Word
+			speaker := ""
+			for i, win := range tc.Windows {
+				next := make([]Word, len(win.Words))
+				for j, w := range win.Words {
+					if speaker == "" {
+						speaker = w.Speaker
+					}
+					next[j] = Word{Text: w.Text, StartMS: w.StartMS, EndMS: w.EndMS}
+				}
+				acc = dedupOverlappingWords(acc, next, i == 0, win.OverlapStartMS, win.OverlapEndMS-win.OverlapStartMS)
+			}
+			got := make([]parityWordItem, len(acc))
+			for i, w := range acc {
+				got[i] = parityWordItem{StartMS: w.StartMS, EndMS: w.EndMS, Text: w.Text, Speaker: speaker}
+			}
 			if !reflect.DeepEqual(got, tc.Expected) {
-				t.Fatalf("DedupeParakeetWindows = %+v, want %+v", got, tc.Expected)
+				t.Fatalf("production dedupOverlappingWords = %+v, want %+v", got, tc.Expected)
 			}
 		})
 	}
@@ -308,8 +597,13 @@ func TestTranscriptionParityCoherePolicyVectors(t *testing.T) {
 			if tc.RawProfile != nil {
 				rawProfile = *tc.RawProfile
 			}
-			if got := SelectCohereProfile(rawProfile); got != tc.Expected {
-				t.Fatalf("SelectCohereProfile(%q) = %q, want %q", rawProfile, got, tc.Expected)
+			// Drive production NormalizeCohereProfile directly.
+			got, err := NormalizeCohereProfile(rawProfile)
+			if err != nil {
+				t.Fatalf("NormalizeCohereProfile(%q) returned error: %v", rawProfile, err)
+			}
+			if got != tc.Expected {
+				t.Fatalf("NormalizeCohereProfile(%q) = %q, want %q", rawProfile, got, tc.Expected)
 			}
 		})
 	}
@@ -378,6 +672,35 @@ func TestTranscriptionParityCoherePolicyVectors(t *testing.T) {
 	}
 }
 
+type recordingLIDScorer struct {
+	blocks [][]string
+}
+
+func (r *recordingLIDScorer) label(words []string) string {
+	r.blocks = append(r.blocks, append([]string(nil), words...))
+	return ""
+}
+
+type scriptedLIDScorer struct {
+	preds []struct {
+		label string
+		prob  float64
+	}
+	idx int
+}
+
+func (s *scriptedLIDScorer) label(_ []string) string {
+	if s.idx >= len(s.preds) {
+		return ""
+	}
+	p := s.preds[s.idx]
+	s.idx++
+	if p.label != "" && p.prob >= cohereLanguageThreshold {
+		return p.label
+	}
+	return ""
+}
+
 func TestTranscriptionParityFormattingAndLanguageVectors(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join(parityVectorDir(), "formatting-and-language-vectors.json"))
 	if err != nil {
@@ -386,9 +709,9 @@ func TestTranscriptionParityFormattingAndLanguageVectors(t *testing.T) {
 	var doc struct {
 		QuoteNormalizationCases []struct {
 			ID            string              `json:"id"`
-			Items         []ParakeetWordItem  `json:"items"`
-			ExpectedItems []ParakeetWordItem  `json:"expectedItems"`
-			ExpectedTurns []ParityTurnSummary `json:"expectedTurns"`
+			Items         []parityWordItem    `json:"items"`
+			ExpectedItems []parityWordItem    `json:"expectedItems"`
+			ExpectedTurns []parityTurnSummary `json:"expectedTurns"`
 		} `json:"quoteNormalizationCases"`
 		LIDTokenizationCases []struct {
 			ID    string `json:"id"`
@@ -399,18 +722,21 @@ func TestTranscriptionParityFormattingAndLanguageVectors(t *testing.T) {
 			ExpectedBlockLengths []int    `json:"expectedBlockLengths"`
 		} `json:"lidTokenizationCases"`
 		LIDAggregationCases []struct {
-			ID                    string                 `json:"id"`
-			AssetAvailable        bool                   `json:"assetAvailable"`
-			AssetSHA256           string                 `json:"assetSha256"`
-			TrackBlockPredictions [][]LIDBlockPrediction `json:"trackBlockPredictions"`
-			ExpectedLabel         string                 `json:"expectedLabel"`
+			ID                    string `json:"id"`
+			AssetAvailable        bool   `json:"assetAvailable"`
+			AssetSHA256           string `json:"assetSha256"`
+			TrackBlockPredictions [][]struct {
+				Label       string  `json:"label"`
+				Probability float64 `json:"probability"`
+			} `json:"trackBlockPredictions"`
+			ExpectedLabel string `json:"expectedLabel"`
 		} `json:"lidAggregationCases"`
 		DivergenceTraceCases []struct {
-			ID        string          `json:"id"`
-			CrossArch bool            `json:"crossArch"`
-			Reference StageTrace      `json:"reference"`
-			Candidate StageTrace      `json:"candidate"`
-			Expected  StageDiffResult `json:"expected"`
+			ID        string                `json:"id"`
+			CrossArch bool                  `json:"crossArch"`
+			Reference parityStageTrace      `json:"reference"`
+			Candidate parityStageTrace      `json:"candidate"`
+			Expected  parityStageDiffResult `json:"expected"`
 		} `json:"divergenceTraceCases"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -429,14 +755,24 @@ func TestTranscriptionParityFormattingAndLanguageVectors(t *testing.T) {
 					Words:     []Word{{Text: item.Text, StartMS: item.StartMS, EndMS: item.EndMS}},
 				}
 			}
+			// Drive production NormalizeSegmentQuotes + production MergeAndSortSegments.
 			segs = NormalizeSegmentQuotes(segs)
 			if err := ValidateSegments(segs); err != nil {
 				t.Fatalf("ValidateSegments after NormalizeSegmentQuotes: %v", err)
 			}
-			gotItems := make([]ParakeetWordItem, 0, len(segs))
-			for _, seg := range segs {
+			merged := MergeAndSortSegments([][]Segment{segs})
+			gotItems := make([]parityWordItem, 0, len(tc.ExpectedItems))
+			gotTurns := make([]parityTurnSummary, len(merged))
+			for i, seg := range merged {
+				gotTurns[i] = parityTurnSummary{
+					Speaker:   seg.SpeakerID,
+					StartMS:   seg.StartMS,
+					EndMS:     seg.EndMS,
+					WordCount: len(seg.Words),
+					Text:      seg.Text,
+				}
 				for _, w := range seg.Words {
-					gotItems = append(gotItems, ParakeetWordItem{
+					gotItems = append(gotItems, parityWordItem{
 						StartMS: w.StartMS,
 						EndMS:   w.EndMS,
 						Text:    w.Text,
@@ -447,49 +783,95 @@ func TestTranscriptionParityFormattingAndLanguageVectors(t *testing.T) {
 			if !reflect.DeepEqual(gotItems, tc.ExpectedItems) {
 				t.Fatalf("normalized items = %+v, want %+v", gotItems, tc.ExpectedItems)
 			}
-			gotTurns := GroupConsecutiveTurns(gotItems)
 			if !reflect.DeepEqual(gotTurns, tc.ExpectedTurns) {
-				t.Fatalf("turns = %+v, want %+v", gotTurns, tc.ExpectedTurns)
+				t.Fatalf("production MergeAndSortSegments turns = %+v, want %+v", gotTurns, tc.ExpectedTurns)
 			}
 		})
 	}
 
 	for _, tc := range doc.LIDTokenizationCases {
 		t.Run("lidTok/"+tc.ID, func(t *testing.T) {
+			// Drive production CohereLanguageEvidence.Add + Finish directly.
+			rec := &recordingLIDScorer{}
+			ev := newCohereLanguageEvidenceWithScorer(rec)
 			words := make([]Word, len(tc.Words))
 			for i, w := range tc.Words {
 				words[i] = Word{Text: w.Text}
 			}
-			toks := TokenizeForLID(words)
-			if !reflect.DeepEqual(toks, tc.ExpectedTokens) {
-				t.Fatalf("tokens = %v, want %v", toks, tc.ExpectedTokens)
-			}
-			blocks := ChunkLIDBlocks(toks)
-			gotLens := make([]int, len(blocks))
-			for i, b := range blocks {
+			ev.Add(0, words)
+			_ = ev.Finish()
+
+			gotLens := make([]int, len(rec.blocks))
+			var scoredTokens []string
+			for i, b := range rec.blocks {
 				gotLens[i] = len(b)
+				scoredTokens = append(scoredTokens, b...)
 			}
-			if len(gotLens) == 0 && len(tc.ExpectedBlockLengths) == 0 {
-				return
+			// Compare block lengths (production drops remainders < 4 tokens).
+			if len(gotLens) != 0 || len(tc.ExpectedBlockLengths) != 0 {
+				if !reflect.DeepEqual(gotLens, tc.ExpectedBlockLengths) {
+					t.Fatalf("production CohereLanguageEvidence block lengths = %v, want %v", gotLens, tc.ExpectedBlockLengths)
+				}
 			}
-			if !reflect.DeepEqual(gotLens, tc.ExpectedBlockLengths) {
-				t.Fatalf("block lengths = %v, want %v", gotLens, tc.ExpectedBlockLengths)
+			// Every scored token must match the prefix of ExpectedTokens.
+			totalScored := len(scoredTokens)
+			if totalScored > len(tc.ExpectedTokens) || (totalScored > 0 && !reflect.DeepEqual(scoredTokens, tc.ExpectedTokens[:totalScored])) {
+				t.Fatalf("scored tokens = %v, want prefix of %v", scoredTokens, tc.ExpectedTokens)
+			}
+			// Any unscored tail in ev.pending[0] must match the remaining ExpectedTokens.
+			tail := ev.pending[0]
+			if len(tail) < cohereLanguageMinTokens {
+				allTokens := append(append([]string(nil), scoredTokens...), tail...)
+				if !reflect.DeepEqual(allTokens, tc.ExpectedTokens) {
+					t.Fatalf("all tokens = %v, want %v", allTokens, tc.ExpectedTokens)
+				}
 			}
 		})
 	}
 
 	for _, tc := range doc.LIDAggregationCases {
 		t.Run("lidAgg/"+tc.ID, func(t *testing.T) {
-			got := AggregateLIDVotes(tc.TrackBlockPredictions, tc.AssetAvailable, tc.AssetSHA256)
-			if got != tc.ExpectedLabel {
-				t.Fatalf("AggregateLIDVotes = %q, want %q", got, tc.ExpectedLabel)
+			// Drive production CohereLanguageEvidence directly.
+			var ev *CohereLanguageEvidence
+			if !tc.AssetAvailable || tc.AssetSHA256 != CohereLanguageModelSHA256 {
+				// Simulate missing/corrupt lid.176.ftz via real CASSINI_COHERE_LID_PATH.
+				badPath := filepath.Join(t.TempDir(), "bad.ftz")
+				if tc.AssetAvailable {
+					_ = os.WriteFile(badPath, []byte("corrupt-fasttext-payload"), 0o600)
+				}
+				t.Setenv("CASSINI_COHERE_LID_PATH", badPath)
+				ev = NewCohereLanguageEvidence()
+			} else {
+				scorer := &scriptedLIDScorer{}
+				for _, trackPreds := range tc.TrackBlockPredictions {
+					for _, p := range trackPreds {
+						scorer.preds = append(scorer.preds, struct {
+							label string
+							prob  float64
+						}{label: p.Label, prob: p.Probability})
+					}
+				}
+				ev = newCohereLanguageEvidenceWithScorer(scorer)
+			}
+			// Feed one 4-token block per prediction on each track so every block votes once.
+			for trackID, trackPreds := range tc.TrackBlockPredictions {
+				for blkIdx := range trackPreds {
+					var blockWords []Word
+					for k := 0; k < cohereLanguageBlockSize; k++ {
+						blockWords = append(blockWords, Word{Text: fmt.Sprintf("t%d_b%d_w%d", trackID, blkIdx, k)})
+					}
+					ev.Add(trackID, blockWords)
+				}
+			}
+			if got := ev.Finish(); got != tc.ExpectedLabel {
+				t.Fatalf("production CohereLanguageEvidence.Finish() = %q, want %q", got, tc.ExpectedLabel)
 			}
 		})
 	}
 
 	for _, tc := range doc.DivergenceTraceCases {
 		t.Run("diff/"+tc.ID, func(t *testing.T) {
-			got := DiffTranscriptionStages(tc.Reference, tc.Candidate, tc.CrossArch)
+			got := diffTranscriptionStages(tc.Reference, tc.Candidate, tc.CrossArch)
 			if got.Status != tc.Expected.Status {
 				t.Fatalf("status = %q, want %q (got=%+v)", got.Status, tc.Expected.Status, got)
 			}
@@ -526,6 +908,40 @@ func TestPlaceCohereWordsNegativeOffsetClampedToZeroAndSkipsEmpty(t *testing.T) 
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestPlaceCohereWordsWhollyPreZeroAndBeyondAudioEndReturnEmpty(t *testing.T) {
+	// 1. Wholly pre-zero segment: offset -200 ms, [0, 1600) samples (100 ms) ->
+	//    upper bound is -100 ms < floor 0 ms. Must emit no words (never negative).
+	gotPreZero, err := PlaceCohereWords(
+		[]RawCohereWord{{StartMS: 10, EndMS: 80, Text: "pre"}},
+		SpeechSpan{StartSample: 0, EndSample: 1600},
+		1600,
+		-200,
+		nil,
+	)
+	if err != nil {
+		t.Fatalf("PlaceCohereWords(pre-zero): %v", err)
+	}
+	if len(gotPreZero) != 0 {
+		t.Fatalf("wholly pre-zero segment emitted %+v, want empty", gotPreZero)
+	}
+
+	// 2. Segment starting past audioEndMS: base 2000 ms > audioEndMS 1500 ms.
+	audioEnd := int64(1500)
+	gotPastEnd, err := PlaceCohereWords(
+		[]RawCohereWord{{StartMS: 0, EndMS: 200, Text: "late"}},
+		SpeechSpan{StartSample: 32000, EndSample: 48000},
+		16000,
+		0,
+		&audioEnd,
+	)
+	if err != nil {
+		t.Fatalf("PlaceCohereWords(past-end): %v", err)
+	}
+	if len(gotPastEnd) != 0 {
+		t.Fatalf("segment beyond audioEndMS emitted %+v, want empty", gotPastEnd)
 	}
 }
 
@@ -608,7 +1024,7 @@ func TestMergeAndSortSegmentsSortsByStartThenEnd(t *testing.T) {
 
 func TestTranscriptionParityLongInputLinearWork(t *testing.T) {
 	// Bug class #1 & #17 (D87/D88): exercise 100k words (11-hour scale) through
-	// D47 quote normalization, MergeAndSortSegments, and LID tokenization
+	// production AssembleSegments, NormalizeSegmentQuotes, and CohereLanguageEvidence
 	// without wall-clock assertions.
 	const n = 100_000
 	words := make([]Word, n)
@@ -626,8 +1042,15 @@ func TestTranscriptionParityLongInputLinearWork(t *testing.T) {
 	if CountWords(segs) != n {
 		t.Fatalf("CountWords = %d, want %d", CountWords(segs), n)
 	}
-	toks := TokenizeForLID(words)
-	if len(toks) != n {
-		t.Fatalf("TokenizeForLID = %d, want %d", len(toks), n)
+	rec := &recordingLIDScorer{}
+	ev := newCohereLanguageEvidenceWithScorer(rec)
+	ev.Add(0, words)
+	_ = ev.Finish()
+	wantBlocks := n / cohereLanguageBlockSize
+	if n%cohereLanguageBlockSize >= cohereLanguageMinTokens {
+		wantBlocks++
+	}
+	if len(rec.blocks) != wantBlocks {
+		t.Fatalf("CohereLanguageEvidence blocks = %d, want %d", len(rec.blocks), wantBlocks)
 	}
 }

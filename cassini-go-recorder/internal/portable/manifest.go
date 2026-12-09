@@ -177,7 +177,7 @@ type WritingDownDetails struct {
 // SpeakerSeparationDetails mirrors recordingDetails.writingDown.speakerSeparation
 // in contract/meeting.schema.json.
 type SpeakerSeparationDetails struct {
-	Status        string `json:"status"`
+	Status        string `json:"status,omitempty"`
 	ModelID       string `json:"modelId,omitempty"`
 	ModelRevision string `json:"modelRevision,omitempty"`
 	SpeakersFound *int   `json:"speakersFound,omitempty"`

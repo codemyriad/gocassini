@@ -1,7 +1,7 @@
 package transcribe
 
 import (
-	"fmt"
+	"log"
 	"math"
 	"sort"
 	"strings"
@@ -29,14 +29,17 @@ func ValidCohereProfile(profile string) bool {
 	return profile == CohereProfileVADFinal || profile == CohereProfileContextFinal
 }
 
-// NormalizeCohereProfile resolves an empty profile to the default
-// cohere-vad-final-v1 and rejects unknown values.
+// NormalizeCohereProfile resolves an empty or unknown profile to the default
+// cohere-vad-final-v1 (contract/TRANSCRIPTION-PARITY.md §3.3). Unknown values
+// log a warning and fall back rather than failing transcription.
 func NormalizeCohereProfile(profile string) (string, error) {
+	profile = strings.TrimSpace(profile)
 	if profile == "" {
 		return CohereProfileVADFinal, nil
 	}
 	if !ValidCohereProfile(profile) {
-		return "", fmt.Errorf("unknown Cohere final transcription profile %q", profile)
+		log.Printf("transcribe: unknown Cohere recognitionProfile %q; falling back to %s", profile, CohereProfileVADFinal)
+		return CohereProfileVADFinal, nil
 	}
 	return profile, nil
 }
@@ -164,6 +167,9 @@ func PlaceCohereWords(raw []RawCohereWord, seg SpeechSpan, sampleCount int64, of
 	end := base + floorDiv((lastSample-seg.StartSample)*1000, CohereSampleRate)
 	if audioEndMS != nil && *audioEndMS < end {
 		end = *audioEndMS
+	}
+	if end < floorMS {
+		return nil, nil
 	}
 
 	words := make([]Word, 0, len(raw))
