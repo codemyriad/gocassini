@@ -2,6 +2,7 @@ package operator
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -11,13 +12,23 @@ import (
 // first `failures` checks are rejected, every later one passes. It also clears
 // the coalescing window, which the real schedule's delays are far above.
 func talkProbeFailingFor(rt *Runtime, failures int32, calls *atomic.Int32) func(context.Context, string) ([]readinessCheck, error) {
+	return talkProbeFailingWith(rt, failures, "recording_auth_rejected", calls)
+}
+
+// talkProbeFailingWith is talkProbeFailingFor with the failing row's code
+// chosen: warn for the nextcloud_* codes, as the recorder reports them.
+func talkProbeFailingWith(rt *Runtime, failures int32, code string, calls *atomic.Int32) func(context.Context, string) ([]readinessCheck, error) {
+	state := "needs_action"
+	if strings.HasPrefix(code, "nextcloud_") {
+		state = "warn"
+	}
 	return func(ctx context.Context, room string) ([]readinessCheck, error) {
 		n := calls.Add(1)
 		rt.recordingSetup.mu.Lock()
 		rt.recordingSetup.probedAt = nil
 		rt.recordingSetup.mu.Unlock()
 		if failures < 0 || n <= failures {
-			return []readinessCheck{{ID: "talk.discovery", State: "needs_action", Code: "recording_auth_rejected", Message: "rejected"}}, nil
+			return []readinessCheck{{ID: "talk.discovery", State: state, Code: code, Message: "failing"}}, nil
 		}
 		return []readinessCheck{{ID: "talk.discovery", State: "passed", Code: "recording_authenticated", Message: "connected"}}, nil
 	}
@@ -76,13 +87,31 @@ func TestStartupTalkRetriesStopAndKeepAGenuineFailure(t *testing.T) {
 	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
 	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond)
 	var calls atomic.Int32
-	rt.recordingSetup.probe = talkProbeFailingFor(rt, -1, &calls)
+	rt.recordingSetup.probe = talkProbeFailingWith(rt, -1, "nextcloud_timeout", &calls)
 
 	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
 	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
 
 	if got := calls.Load(); got != 4 {
 		t.Fatalf("probes = %d, want 4 (boot plus one per scheduled retry)", got)
+	}
+	if got := talkDiscoveryState(t, rt); got != "warn" {
+		t.Fatalf("state = %q, want warn to stand", got)
+	}
+}
+
+func TestStartupTalkRetriesStopBeforeNextcloudThrottlesARejectedSecret(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
+	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond)
+	var calls atomic.Int32
+	rt.recordingSetup.probe = talkProbeFailingFor(rt, -1, &calls)
+
+	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
+	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
+	if got := calls.Load(); got != startupAuthRejectedLimit {
+		t.Fatalf("probes = %d, want %d: each one is a failed login to Nextcloud's brute-force protection", got, startupAuthRejectedLimit)
 	}
 	if got := talkDiscoveryState(t, rt); got != "needs_action" {
 		t.Fatalf("state = %q, want needs_action to stand", got)
@@ -118,15 +147,15 @@ func onStartupTalkRetry(t *testing.T, act func(attempt int)) {
 	t.Cleanup(func() { startupTalkRetryWait = saved })
 }
 
-func TestAdministratorCheckEndsStartupTalkRetries(t *testing.T) {
+func TestPassingAdministratorCheckEndsStartupTalkRetries(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
 	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
 	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond)
 	var calls atomic.Int32
-	rt.recordingSetup.probe = talkProbeFailingFor(rt, -1, &calls)
-	// Check again, pressed while the loop waits for its first retry. Its
-	// result is newer than anything the loop would produce, so it stands.
+	rt.recordingSetup.probe = talkProbeFailingWith(rt, 1, "nextcloud_timeout", &calls)
+	// Check again, pressed while the loop waits for its first retry, passes:
+	// that verdict stands and nothing is left to retry.
 	onStartupTalkRetry(t, func(attempt int) {
 		if attempt == 0 {
 			rt.checkRecordingReadiness(context.Background())
@@ -137,6 +166,32 @@ func TestAdministratorCheckEndsStartupTalkRetries(t *testing.T) {
 	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
 	if got := calls.Load(); got != 2 {
 		t.Fatalf("probes = %d, want 2 (boot and the administrator's)", got)
+	}
+}
+
+func TestFailingAdministratorCheckKeepsStartupTalkRetries(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
+	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond)
+	var calls atomic.Int32
+	rt.recordingSetup.probe = talkProbeFailingWith(rt, 2, "nextcloud_timeout", &calls)
+	// Check again, pressed ten seconds after a restart, meets the same slow
+	// Nextcloud as the boot check. It is no reason to stop: the retries go on
+	// from the next delay, without probing again straight after it.
+	onStartupTalkRetry(t, func(attempt int) {
+		if attempt == 0 {
+			rt.checkRecordingReadiness(context.Background())
+		}
+	})
+
+	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
+	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
+	if got := calls.Load(); got != 3 {
+		t.Fatalf("probes = %d, want 3 (boot, the administrator's, one passing retry)", got)
+	}
+	if got := talkDiscoveryState(t, rt); got != "passed" {
+		t.Fatalf("state after retries = %q, want passed", got)
 	}
 }
 
@@ -166,16 +221,16 @@ func TestSetupEditDoesNotEndStartupTalkRetries(t *testing.T) {
 	}
 }
 
-func TestAdministratorCheckStandsAfterALaterSetupEdit(t *testing.T) {
+func TestSetupEditAfterAdministratorCheckRetriesTheNewSetup(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
 	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
 	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond)
 	var calls atomic.Int32
-	rt.recordingSetup.probe = talkProbeFailingFor(rt, -1, &calls)
+	rt.recordingSetup.probe = talkProbeFailingWith(rt, 2, "nextcloud_timeout", &calls)
 	// Within one wait the administrator presses Check, then saves a corrected
-	// secret, which clears that check's findings. The check still happened:
-	// the retries end there rather than go on probing on their own schedule.
+	// secret, which clears that check's findings. Nothing has checked the new
+	// setup, so the next retry does.
 	onStartupTalkRetry(t, func(attempt int) {
 		if attempt == 0 {
 			rt.checkRecordingReadiness(context.Background())
@@ -185,8 +240,11 @@ func TestAdministratorCheckStandsAfterALaterSetupEdit(t *testing.T) {
 
 	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
 	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
-	if got := calls.Load(); got != 2 {
-		t.Fatalf("probes = %d, want 2 (boot and the administrator's)", got)
+	if got := calls.Load(); got != 3 {
+		t.Fatalf("probes = %d, want 3 (boot, the administrator's, the retry of the new setup)", got)
+	}
+	if got := talkDiscoveryState(t, rt); got != "passed" {
+		t.Fatalf("state after retry = %q, want passed", got)
 	}
 }
 
