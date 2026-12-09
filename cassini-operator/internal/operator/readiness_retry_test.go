@@ -110,8 +110,8 @@ func TestStartupTalkRetriesStopBeforeNextcloudThrottlesARejectedSecret(t *testin
 
 	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
 	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
-	if got := calls.Load(); got != startupAuthRejectedLimit {
-		t.Fatalf("probes = %d, want %d: each one is a failed login to Nextcloud's brute-force protection", got, startupAuthRejectedLimit)
+	if got := calls.Load(); got != startupCostlyFailureLimit {
+		t.Fatalf("probes = %d, want %d: each one is a failed login to Nextcloud's brute-force protection", got, startupCostlyFailureLimit)
 	}
 	if got := talkDiscoveryState(t, rt); got != "needs_action" {
 		t.Fatalf("state = %q, want needs_action to stand", got)
@@ -145,6 +145,71 @@ func onStartupTalkRetry(t *testing.T, act func(attempt int)) {
 		return ctx.Err() == nil
 	}
 	t.Cleanup(func() { startupTalkRetryWait = saved })
+}
+
+func TestStartupTalkRetriesStopBeforeNextcloudThrottlesAMissingRoom(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
+	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond)
+	var calls atomic.Int32
+	// The test conversation was deleted; the boot scope keeps its URL, so
+	// every probe asks Talk for the same unknown token, and Talk throttles
+	// each 404 under talkRoomToken.
+	rt.recordingSetup.probe = talkProbeFailingWith(rt, -1, "talk_or_room_unavailable", &calls)
+
+	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
+	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
+	if got := calls.Load(); got != startupCostlyFailureLimit {
+		t.Fatalf("probes = %d, want %d", got, startupCostlyFailureLimit)
+	}
+}
+
+func TestEveryRejectedAdministratorCheckCountsAgainstTheThrottleBudget(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	putRecordingSetup(t, rt, `{"internal_secret":"internal","test_room_url":"https://cloud.test/call/testroom"}`, 200)
+	shortTalkRetries(t, time.Millisecond, time.Millisecond, time.Millisecond)
+	var calls atomic.Int32
+	rt.recordingSetup.probe = talkProbeFailingFor(rt, -1, &calls)
+	// Two Check clicks in the first wait, both rejected: with the boot check
+	// that is the whole budget, though the loop sees only one change.
+	onStartupTalkRetry(t, func(attempt int) {
+		if attempt == 0 {
+			rt.checkRecordingReadiness(context.Background())
+			rt.checkRecordingReadiness(context.Background())
+		}
+	})
+
+	rt.checkRecordingReadinessScoped(context.Background(), startupScope())
+	rt.retryTalkReadinessAfterStartup(context.Background(), startupScope())
+	if got := calls.Load(); got != startupCostlyFailureLimit {
+		t.Fatalf("probes = %d, want %d (boot and two clicks, no retry of its own)", got, startupCostlyFailureLimit)
+	}
+}
+
+func TestTalkRetryWantedCapsCostlyFailures(t *testing.T) {
+	row := func(state, code string) []readinessCheck {
+		return []readinessCheck{{ID: "talk.discovery", State: state, Code: code}}
+	}
+	for _, tc := range []struct {
+		code   string
+		state  string
+		costly int
+		want   bool
+	}{
+		{"recording_auth_rejected", "needs_action", startupCostlyFailureLimit - 1, true},
+		{"recording_auth_rejected", "needs_action", startupCostlyFailureLimit, false},
+		{"talk_or_room_unavailable", "needs_action", startupCostlyFailureLimit, false},
+		{"test_room_unavailable", "needs_action", startupCostlyFailureLimit - 1, true},
+		{"test_room_unavailable", "needs_action", startupCostlyFailureLimit, false},
+		// Nextcloud not answering costs nothing: the whole schedule runs.
+		{"nextcloud_timeout", "warn", startupCostlyFailureLimit + 5, true},
+	} {
+		if got := talkRetryWanted(row(tc.state, tc.code), tc.costly); got != tc.want {
+			t.Errorf("talkRetryWanted(%s, costly=%d) = %v, want %v", tc.code, tc.costly, got, tc.want)
+		}
+	}
 }
 
 func TestPassingAdministratorCheckEndsStartupTalkRetries(t *testing.T) {
