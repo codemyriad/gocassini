@@ -20,6 +20,7 @@ const transcriptWordsVersion = "transcript.words.v1"
 
 type transcriptFile struct {
 	Version  string                   `json:"version"`
+	Language string                   `json:"language,omitempty"`
 	Media    transcriptMedia          `json:"media"`
 	Speakers []speakerEntry           `json:"speakers"`
 	Segments []transcriptSegmentEntry `json:"segments"`
@@ -66,8 +67,13 @@ func WriteTranscriptJSON(path string, streams []AudioStream, segments []Segment,
 }
 
 func buildTranscriptFile(streams []AudioStream, segments []Segment, audioDurationMS int64, sha256hex string) transcriptFile {
+	return buildTranscriptFileWithLanguage(streams, segments, audioDurationMS, sha256hex, "")
+}
+
+func buildTranscriptFileWithLanguage(streams []AudioStream, segments []Segment, audioDurationMS int64, sha256hex, language string) transcriptFile {
 	return transcriptFile{
 		Version:  transcriptWordsVersion,
+		Language: language,
 		Media:    transcriptMedia{Src: "meeting.webm", DurationMS: audioDurationMS, SHA256: sha256hex},
 		Speakers: buildSpeakerEntries(streams, segments),
 		Segments: buildTranscriptSegmentEntries(segments),
@@ -172,6 +178,9 @@ type artifactManifest struct {
 	// it into the portable file's summary block. Absent with no summary, and on
 	// bundles built before the summary step recorded its template.
 	Summary *SummaryTemplateRecord `json:"summary,omitempty"`
+	// RecordingDetails persists cross-app write-down metadata such as
+	// recordingDetails.writingDown.recognitionProfile for Cohere profiles.
+	RecordingDetails *portable.RecordingDetails `json:"recordingDetails,omitempty"`
 }
 
 type artifactSource struct {
@@ -256,9 +265,10 @@ type AttributionProvenance struct {
 }
 
 type provStep struct {
-	Backend string `json:"backend"`
-	Model   string `json:"model,omitempty"`
-	Device  string `json:"device,omitempty"`
+	Backend  string `json:"backend"`
+	Model    string `json:"model,omitempty"`
+	Device   string `json:"device,omitempty"`
+	Language string `json:"language,omitempty"`
 	// NativeFrontend names the native feature frontend a Parakeet
 	// boundary-policy model ran on ("nemo-log-guard"). Manifests written on
 	// the 1.13.7 runtimes carry referenceFrontend instead.
@@ -338,9 +348,10 @@ type ManifestInput struct {
 	Streams          []AudioStream
 	Segments         []Segment
 
-	STTBackend string
-	STTModelID ModelID
-	STTDevice  string
+	STTBackend  string
+	STTModelID  ModelID
+	STTDevice   string
+	STTLanguage string
 	// Hints records the decoder biasing asked for and applied in this build
 	// (not applied by default), or nil when the build had no vocabulary.
 	Hints *HintsProvenance
@@ -356,6 +367,8 @@ type ManifestInput struct {
 	NativeFrontend string
 	// Encoder is the primary model's encoder metadata, or nil.
 	Encoder *EncoderProvenance
+	// RecordingDetails persists recordingDetails.writingDown.recognitionProfile.
+	RecordingDetails *portable.RecordingDetails
 }
 
 func WriteManifest(path string, in ManifestInput) error {
@@ -372,8 +385,8 @@ func WriteManifest(path string, in ManifestInput) error {
 	if len(in.Additional) > 0 {
 		primaryID := sanitizeTranscriptID(string(in.STTModelID))
 		files.Transcripts = append(files.Transcripts, artifactTranscriptRef{
-			ID: primaryID, Path: "transcript.words.v1.json", Default: true,
-			Provenance: &provStep{Backend: in.STTBackend, Model: string(in.STTModelID), Device: in.STTDevice, NativeFrontend: in.NativeFrontend, Encoder: in.Encoder, Hints: in.Hints},
+			ID: primaryID, Path: "transcript.words.v1.json", Default: true, Language: in.STTLanguage,
+			Provenance: &provStep{Backend: in.STTBackend, Model: string(in.STTModelID), Device: in.STTDevice, Language: in.STTLanguage, NativeFrontend: in.NativeFrontend, Encoder: in.Encoder, Hints: in.Hints},
 		})
 		for _, extra := range in.Additional {
 			extraBackend := extra.Backend
@@ -383,8 +396,8 @@ func WriteManifest(path string, in ManifestInput) error {
 				extraBackend = in.STTBackend
 			}
 			files.Transcripts = append(files.Transcripts, artifactTranscriptRef{
-				ID: extra.ID, Path: extra.Path,
-				Provenance: &provStep{Backend: extraBackend, Model: string(extra.ModelID), Device: in.STTDevice, NativeFrontend: extra.NativeFrontend},
+				ID: extra.ID, Path: extra.Path, Language: extra.Language,
+				Provenance: &provStep{Backend: extraBackend, Model: string(extra.ModelID), Device: in.STTDevice, Language: extra.Language, NativeFrontend: extra.NativeFrontend},
 			})
 		}
 	}
@@ -397,6 +410,7 @@ func WriteManifest(path string, in ManifestInput) error {
 			Backend:        in.STTBackend,
 			Model:          string(in.STTModelID),
 			Device:         in.STTDevice,
+			Language:       in.STTLanguage,
 			NativeFrontend: in.NativeFrontend,
 			Encoder:        in.Encoder,
 			Hints:          in.Hints,
@@ -454,6 +468,7 @@ func WriteManifest(path string, in ManifestInput) error {
 		AudioEncode:      in.AudioEncode,
 		WordCount:        wordCount,
 		Provenance:       prov,
+		RecordingDetails: in.RecordingDetails,
 	}
 	if in.HasSummary && files.Summary != "" {
 		doc.Summary = in.SummaryTemplate

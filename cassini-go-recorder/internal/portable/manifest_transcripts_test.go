@@ -587,3 +587,48 @@ func TestMultiTranscriptWireCarriesAttributionProvenance(t *testing.T) {
 		t.Errorf("attribution-less manifest emits a provenance key: %s", raw["provenance"])
 	}
 }
+
+func TestPublishedManifestRoundTripsRecordingDetails(t *testing.T) {
+	transcripts := []TranscriptInput{{
+		ID: "cohere", Default: true, Language: "it",
+		Body: sampleBody("source", "Buongiorno", "a", "tutti."),
+	}}
+
+	for _, profile := range []string{"cohere-vad-final-v1", "cohere-final-v1"} {
+		t.Run(profile, func(t *testing.T) {
+			manifest := basePublishedManifest()
+			manifest.RecordingDetails = &RecordingDetails{
+				WritingDown: &WritingDownDetails{
+					RecognitionProfile: profile,
+				},
+			}
+			encoded, err := EncodePublishedManifest(manifest, transcripts, 0)
+			if err != nil {
+				t.Fatalf("EncodePublishedManifest: %v", err)
+			}
+			decoded, err := DecodePublishedManifest(encoded.Main.JSON)
+			if err != nil {
+				t.Fatalf("DecodePublishedManifest: %v", err)
+			}
+			if decoded.RecordingDetails == nil || decoded.RecordingDetails.WritingDown == nil {
+				t.Fatalf("decoded manifest lost recordingDetails: %s", encoded.Main.JSON)
+			}
+			if got := decoded.RecordingDetails.WritingDown.RecognitionProfile; got != profile {
+				t.Fatalf("recognitionProfile = %q, want %q", got, profile)
+			}
+		})
+	}
+
+	// Absent recordingDetails stays omitted from the wire JSON.
+	plain, err := EncodePublishedManifest(basePublishedManifest(), transcripts, 0)
+	if err != nil {
+		t.Fatalf("EncodePublishedManifest (plain): %v", err)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(plain.Main.JSON, &raw); err != nil {
+		t.Fatalf("unmarshal plain wire: %v", err)
+	}
+	if _, ok := raw["recordingDetails"]; ok {
+		t.Fatalf("plain manifest emitted recordingDetails: %s", raw["recordingDetails"])
+	}
+}
