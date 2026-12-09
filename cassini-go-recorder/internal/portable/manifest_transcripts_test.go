@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -618,6 +619,46 @@ func TestPublishedManifestRoundTripsRecordingDetails(t *testing.T) {
 			}
 		})
 	}
+
+	// Cross-app writingDown fields (contract/meeting.schema.json) round-trip losslessly.
+	t.Run("full-writingDown", func(t *testing.T) {
+		wallMS := int64(4200)
+		resumed := false
+		segs := 7
+		assumedZero := true
+		found := 2
+		reused := true
+		manifest := basePublishedManifest()
+		manifest.RecordingDetails = &RecordingDetails{
+			WritingDown: &WritingDownDetails{
+				WallDurationMS:     &wallMS,
+				Resumed:            &resumed,
+				SpeechSegments:     &segs,
+				OffsetsAssumedZero: &assumedZero,
+				SilentTracks:       []string{"track-silent-1"},
+				RecognitionProfile: "cohere-final-v1",
+				SpeakerSeparation: &SpeakerSeparationDetails{
+					Status:        "completed",
+					ModelID:       "nemotron-3-diarization-int8",
+					ModelRevision: strings.Repeat("a", 64),
+					SpeakersFound: &found,
+					Reused:        &reused,
+					Reason:        "notApplicable",
+				},
+			},
+		}
+		encoded, err := EncodePublishedManifest(manifest, transcripts, 0)
+		if err != nil {
+			t.Fatalf("EncodePublishedManifest: %v", err)
+		}
+		decoded, err := DecodePublishedManifest(encoded.Main.JSON)
+		if err != nil {
+			t.Fatalf("DecodePublishedManifest: %v", err)
+		}
+		if !reflect.DeepEqual(decoded.RecordingDetails, manifest.RecordingDetails) {
+			t.Fatalf("full writingDown round-trip mismatch:\ngot:  %+v\nwant: %+v", decoded.RecordingDetails, manifest.RecordingDetails)
+		}
+	})
 
 	// Absent recordingDetails stays omitted from the wire JSON.
 	plain, err := EncodePublishedManifest(basePublishedManifest(), transcripts, 0)

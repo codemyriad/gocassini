@@ -299,6 +299,15 @@ func (r *CohereRecognizer) TranscribeTrack(samples []float32, meta CohereTrackMe
 		}
 	}
 
+	origin, err := PlacedFrame(meta.OffsetMS, CohereSampleRate)
+	if err != nil {
+		return out, err
+	}
+	mask, err := NewOwnershipFrameMask(meta.OwnershipWindows, CohereSampleRate, float64(origin)/16.0)
+	if err != nil {
+		return out, err
+	}
+
 	placeSpan := func(sp SpeechSpan) ([]Word, error) {
 		start := sp.StartSample
 		end := sp.EndSample
@@ -320,7 +329,7 @@ func (r *CohereRecognizer) TranscribeTrack(samples []float32, meta CohereTrackMe
 		if err != nil {
 			return nil, err
 		}
-		return FilterPresentWords(placed, meta.Presence), nil
+		return FilterPresentAndOwnedWords(placed, meta.Presence, mask, meta.OffsetMS)
 	}
 
 	for _, parts := range groups {

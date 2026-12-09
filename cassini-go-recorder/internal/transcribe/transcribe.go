@@ -329,20 +329,30 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		FrontendGuarantee: frontendGuarantee,
 	}
 
-	segments, err := transcribePass(ctx, mkvPath, streams, pass, stdout)
-	if err != nil {
-		return err
-	}
+	// Stage 1.4 (D56): exclude tracks with fewer than 32 non-zero 32 ms
+	// source frames from recognition while keeping them in the published mixdown.
+	audibleStreams, silentTracks := filterAudibleStreamsD56(ctx, mkvPath, streams, stdout)
 
-	// Per-participant Talk recordings can carry sparse / DTX-encoded audio
-	// that defeats the VAD even when the mixed timeline clearly contains
-	// speech. Fall back to transcribing the already-mixed meeting.webm under
-	// a synthetic "merged" speaker so the bundle still ships usable content.
+	var segments []Segment
 	var usedMerged bool
-	streams, segments, usedMerged, err = ensureMergedFallback(ctx, webmPath, streams, segments, pass, stdout)
-	hintsProv = mergedFallbackHints(modelPaths, hintsProv, usedMerged)
-	if err != nil {
-		return err
+	if len(audibleStreams) > 0 {
+		segments, err = transcribePass(ctx, mkvPath, audibleStreams, pass, stdout)
+		if err != nil {
+			return err
+		}
+
+		// Per-participant Talk recordings can carry sparse / DTX-encoded audio
+		// that defeats the VAD even when the mixed timeline clearly contains
+		// speech. Fall back to transcribing the audible mix under a synthetic
+		// "merged" speaker so the bundle still ships usable content. Never run
+		// merged fallback when every source track was D56-silent, and when some
+		// tracks were D56-excluded build fallback PCM exclusively from
+		// audibleStreams so excluded tracks never leak back through meeting.webm.
+		streams, segments, usedMerged, err = ensureMergedFallbackFrom(ctx, webmPath, mkvPath, streams, audibleStreams, len(silentTracks) > 0, segments, pass, stdout)
+		hintsProv = mergedFallbackHints(modelPaths, hintsProv, usedMerged)
+		if err != nil {
+			return err
+		}
 	}
 
 	// --- Cross-track speaker attribution ---
@@ -370,10 +380,13 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		// Step 5 of docs/cohere-final.md: label emitted words before display
 		// formatting (D47 quote normalization alters punctuation tokens).
 		transcriptLanguage = labelSegmentsLanguage(segments)
-		NormalizeSegmentQuotes(segments)
+		segments = NormalizeSegmentQuotes(segments)
+	}
+	if cohereProfile != "" || len(silentTracks) > 0 {
 		recordingDetails = &portable.RecordingDetails{
 			WritingDown: &portable.WritingDownDetails{
 				RecognitionProfile: cohereProfile,
+				SilentTracks:       silentTracks,
 			},
 		}
 	}
@@ -382,7 +395,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		return fmt.Errorf("write transcript: %w", err)
 	}
 
-	additionalTranscripts, err := runAdditionalTranscripts(ctx, mkvPath, outputDir, streams, audioDurationMS, sha256hex, pass, cfg, envCache, stdout)
+	additionalTranscripts, err := runAdditionalTranscripts(ctx, mkvPath, outputDir, audibleStreams, audioDurationMS, sha256hex, pass, cfg, envCache, stdout)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -574,6 +587,31 @@ func recognizerForDecoder(rec SpeechRecognizer, current, desired *DecoderConfig,
 }
 
 func ensureMergedFallback(ctx context.Context, webmPath string, streams []AudioStream, segments []Segment, pass passConfig, stdout io.Writer) ([]AudioStream, []Segment, bool, error) {
+	return ensureMergedFallbackFrom(ctx, webmPath, "", streams, streams, false, segments, pass, stdout)
+}
+
+func mixAudibleStreamsFloats(mkvPath string, audibleStreams []AudioStream) ([]float32, error) {
+	var mix []float32
+	for _, s := range audibleStreams {
+		var err error
+		mix, err = AddSpeakerFloats(mkvPath, s, mix)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(audibleStreams) > 1 {
+		for i, v := range mix {
+			if v > 1.0 {
+				mix[i] = 1.0
+			} else if v < -1.0 {
+				mix[i] = -1.0
+			}
+		}
+	}
+	return mix, nil
+}
+
+func ensureMergedFallbackFrom(ctx context.Context, webmPath, mkvPath string, streams, audibleStreams []AudioStream, excludeSilent bool, segments []Segment, pass passConfig, stdout io.Writer) ([]AudioStream, []Segment, bool, error) {
 	if !shouldFireMergedFallback(segments) {
 		return streams, segments, false, nil
 	}
@@ -599,9 +637,17 @@ func ensureMergedFallback(ctx context.Context, webmPath string, streams []AudioS
 	default:
 	}
 
-	samples, err := ExtractMixedFloats(webmPath)
-	if err != nil {
-		return streams, segments, false, fmt.Errorf("extract mixed audio: %w", err)
+	var samples []float32
+	if excludeSilent && mkvPath != "" {
+		samples, err = mixAudibleStreamsFloats(mkvPath, audibleStreams)
+		if err != nil {
+			return streams, segments, false, fmt.Errorf("extract audible fallback audio: %w", err)
+		}
+	} else {
+		samples, err = ExtractMixedFloats(webmPath)
+		if err != nil {
+			return streams, segments, false, fmt.Errorf("extract mixed audio: %w", err)
+		}
 	}
 	// useVAD=false: the merged mix is dense by construction (the rotator
 	// keeps the mix continuously audible). Silero with default threshold
@@ -900,7 +946,7 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 		var extraLanguage string
 		if extraCohereProfile != "" {
 			extraLanguage = labelSegmentsLanguage(segs)
-			NormalizeSegmentQuotes(segs)
+			segs = NormalizeSegmentQuotes(segs)
 		}
 		path := fmt.Sprintf("transcript-%s.words.v1.json", id)
 		if err := writeTranscriptWithHashAndLanguage(filepath.Join(outputDir, path), "transcript.words.v1", streams, segs, audioDurationMS, sha256hex, extraLanguage); err != nil {

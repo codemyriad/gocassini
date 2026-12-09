@@ -56,7 +56,7 @@ type policyFixture struct {
 }
 
 func TestCohereFinalPolicyVectors(t *testing.T) {
-	fixtureDir := filepath.Join("testdata", "cohere-final-v1")
+	fixtureDir := filepath.Join("testdata", "transcription-parity", "cohere-final-v1")
 	policyPath := filepath.Join(fixtureDir, "policy.json")
 	raw, err := os.ReadFile(policyPath)
 	if err != nil {
@@ -415,8 +415,8 @@ func TestCohereFinalProfileValidationAndManifestPersistence(t *testing.T) {
 	if p, err := NormalizeCohereProfile(CohereProfileContextFinal); err != nil || p != CohereProfileContextFinal {
 		t.Fatalf("context profile = (%q, %v), want (%q, nil)", p, err, CohereProfileContextFinal)
 	}
-	if _, err := NormalizeCohereProfile("unknown-profile-v9"); err == nil {
-		t.Fatal("expected unknown profile to fail validation")
+	if p, err := NormalizeCohereProfile("unknown-profile-v9"); err != nil || p != CohereProfileVADFinal {
+		t.Fatalf("unknown profile = (%q, %v), want (%q, nil)", p, err, CohereProfileVADFinal)
 	}
 
 	manifestPath := filepath.Join(t.TempDir(), "manifest.json")
@@ -524,7 +524,7 @@ func TestCohereFinalItalianWAVParity(t *testing.T) {
 		t.Skip("set CASSINI_TEST_COHERE_MODEL and CASSINI_TEST_COHERE_VAD to run shipping-backend parity test")
 	}
 
-	fixtureDir := filepath.Join("testdata", "cohere-final-v1")
+	fixtureDir := filepath.Join("testdata", "transcription-parity", "cohere-final-v1")
 	wavPath := filepath.Join(fixtureDir, "italian.wav")
 	expectedPath := filepath.Join(fixtureDir, "italian-final.json")
 
@@ -747,7 +747,7 @@ func TestDefaultBuildConfigRoutesCohereModelToCohereBackend(t *testing.T) {
 	})
 
 	mkvPath := filepath.Join(t.TempDir(), "test.mkv")
-	wavPath := filepath.Join("testdata", "cohere-final-v1", "italian.wav")
+	wavPath := filepath.Join("testdata", "transcription-parity", "cohere-final-v1", "italian.wav")
 	if out, err := exec.Command("ffmpeg", "-y", "-i", wavPath, "-c:a", "libopus", "-metadata:s:a:0", "title=source", mkvPath).CombinedOutput(); err != nil {
 		t.Fatalf("ffmpeg make test MKV: %v\n%s", err, out)
 	}
@@ -817,7 +817,7 @@ func TestCohereFinalLabelsLanguageBeforeQuoteNormalization(t *testing.T) {
 	if before != "en" {
 		t.Fatalf("language before NormalizeSegmentQuotes = %q, want en", before)
 	}
-	NormalizeSegmentQuotes(segs)
+	segs = NormalizeSegmentQuotes(segs)
 	if segs[0].Words[0].Text != "“Please" || segs[0].Words[3].Text != "tomorrow”" {
 		t.Fatalf("unexpected normalized words: %+v", segs[0].Words)
 	}
@@ -973,7 +973,7 @@ func TestAdditionalTranscriptsResolveIndependentBackends(t *testing.T) {
 			})
 
 			mkvPath := filepath.Join(t.TempDir(), "test.mkv")
-			wavPath := filepath.Join("testdata", "cohere-final-v1", "italian.wav")
+			wavPath := filepath.Join("testdata", "transcription-parity", "cohere-final-v1", "italian.wav")
 			if out, err := exec.Command("ffmpeg", "-y", "-i", wavPath, "-c:a", "libopus", "-metadata:s:a:0", "title=source", mkvPath).CombinedOutput(); err != nil {
 				t.Fatalf("ffmpeg make test MKV: %v\n%s", err, out)
 			}

@@ -193,12 +193,14 @@ func (d *SileroSpeechDetector) Probability(frame []float32) (float32, error) {
 	return outData[0], nil
 }
 
-// DetectCohereSpans runs GNOME's SpeechGate over one track's canonical 16 kHz
-// mono float32 PCM and returns half-open [StartSample, EndSample) speech spans.
-// Detector state is reset before and after the track.
-func DetectCohereSpans(detector cohereVADDetector, samples []float32) ([]SpeechSpan, error) {
-	detector.Reset()
-	defer detector.Reset()
+// DetectSpeechGateSpans runs the deterministic Stage 2.3 SpeechGate state
+// machine over per-512-sample-frame Silero probabilities and returns half-open
+// [StartSample, EndSample) speech spans.
+func DetectSpeechGateSpans(probs []float32, tailSamples int, maxSeconds int) []SpeechSpan {
+	if maxSeconds <= 0 {
+		maxSeconds = cohereVADMaxSeconds
+	}
+	maxSamples := int64(maxSeconds) * CohereSampleRate
 
 	var (
 		spans        []SpeechSpan
@@ -210,15 +212,10 @@ func DetectCohereSpans(detector cohereVADDetector, samples []float32) ([]SpeechS
 		duration     int64
 		cursor       int64
 		segmentStart int64
-		tail         []float32
 	)
 
-	feedFrame := func(frame []float32) error {
+	for _, prob := range probs {
 		cursor += cohereVADFrameSize
-		prob, err := detector.Probability(frame)
-		if err != nil {
-			return err
-		}
 		threshold := float32(0.5)
 		if active {
 			threshold = 0.35
@@ -241,7 +238,7 @@ func DetectCohereSpans(detector cohereVADDetector, samples []float32) ([]SpeechS
 				}
 			}
 			if voicedVotes < 2 {
-				return nil
+				continue
 			}
 			active = true
 			duration = int64(preFrames * cohereVADFrameSize)
@@ -261,9 +258,9 @@ func DetectCohereSpans(detector cohereVADDetector, samples []float32) ([]SpeechS
 		reason := ""
 		if quietSamples >= cohereVADQuietSilence {
 			reason = "silence"
-		} else if duration >= cohereVADMaxSamples-CohereSampleRate && quietSamples >= cohereVADQuietPause {
+		} else if duration >= maxSamples-CohereSampleRate && quietSamples >= cohereVADQuietPause {
 			reason = "durationPause"
-		} else if duration >= cohereVADMaxSamples {
+		} else if duration >= maxSamples {
 			reason = "durationLimit"
 		}
 		if reason != "" {
@@ -276,25 +273,34 @@ func DetectCohereSpans(detector cohereVADDetector, samples []float32) ([]SpeechS
 			quiet = 0
 			duration = 0
 		}
-		return nil
 	}
 
-	off := 0
-	for off+cohereVADFrameSize <= len(samples) {
-		if err := feedFrame(samples[off : off+cohereVADFrameSize]); err != nil {
-			return nil, err
-		}
-		off += cohereVADFrameSize
-	}
-	if off < len(samples) {
-		tail = samples[off:]
-	}
 	if active {
 		spans = append(spans, SpeechSpan{
 			StartSample: segmentStart,
-			EndSample:   segmentStart + duration + int64(len(tail)),
+			EndSample:   segmentStart + duration + int64(tailSamples),
 			Reason:      "flush",
 		})
 	}
-	return spans, nil
+	return spans
+}
+
+// DetectCohereSpans runs GNOME's SpeechGate over one track's canonical 16 kHz
+// mono float32 PCM and returns half-open [StartSample, EndSample) speech spans.
+// Detector state is reset before and after the track.
+func DetectCohereSpans(detector cohereVADDetector, samples []float32) ([]SpeechSpan, error) {
+	detector.Reset()
+	defer detector.Reset()
+
+	wholeFrames := len(samples) / cohereVADFrameSize
+	probs := make([]float32, 0, wholeFrames)
+	for off := 0; off+cohereVADFrameSize <= len(samples); off += cohereVADFrameSize {
+		prob, err := detector.Probability(samples[off : off+cohereVADFrameSize])
+		if err != nil {
+			return nil, err
+		}
+		probs = append(probs, prob)
+	}
+	tailSamples := len(samples) - wholeFrames*cohereVADFrameSize
+	return DetectSpeechGateSpans(probs, tailSamples, cohereVADMaxSeconds), nil
 }

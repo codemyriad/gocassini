@@ -1235,11 +1235,28 @@ func overlapWordRefs(words []Word, overlapStartMS, overlapEndMS, toleranceMS int
 	return refs
 }
 
+// wordsTemporallyOverlap reports whether two words share temporal overlap or
+// containment evidence (contract/TRANSCRIPTION-PARITY.md §3.2), preventing
+// distinct rapid repetitions (e.g. "yes" / "yes") from collapsing.
+func wordsTemporallyOverlap(a, b Word) bool {
+	if a.EndMS > a.StartMS && b.EndMS > b.StartMS {
+		return min(a.EndMS, b.EndMS) > max(a.StartMS, b.StartMS)
+	}
+	if a.EndMS == a.StartMS && b.EndMS == b.StartMS {
+		return a.StartMS == b.StartMS
+	}
+	if a.EndMS == a.StartMS {
+		return b.StartMS <= a.StartMS && a.StartMS <= b.EndMS
+	}
+	return a.StartMS <= b.StartMS && b.StartMS <= a.EndMS
+}
+
 // confidentOverlapMatches narrows the permissive alignment so two distinct,
 // rapidly repeated words are not collapsed merely because they share text.
-// A lone pair must be within 200ms. The wider measured 300ms shift is accepted
-// only for an adjacent multiword run with a consistent shift, or when replacing
-// a zero-length token clamped at the prior decode boundary.
+// A lone pair must be within 200ms AND temporally overlap/align (or replace a
+// zero-length token clamped at the prior decode boundary). The wider measured
+// 300ms shift is accepted only for an adjacent multiword run with a consistent
+// shift.
 func confidentOverlapMatches(matches []overlapWordMatch, acc, next []Word, overlapEndMS int64) []overlapWordMatch {
 	if len(matches) == 0 {
 		return nil
@@ -1248,7 +1265,8 @@ func confidentOverlapMatches(matches []overlapWordMatch, acc, next []Word, overl
 	for i, match := range matches {
 		oldWord := acc[match.acc]
 		newWord := next[match.next]
-		if absMSDifference(oldWord.StartMS, newWord.StartMS) <= overlapSingletonTolerance ||
+		if (absMSDifference(oldWord.StartMS, newWord.StartMS) <= overlapSingletonTolerance &&
+			wordsTemporallyOverlap(oldWord, newWord)) ||
 			(oldWord.StartMS == overlapEndMS && oldWord.EndMS == overlapEndMS) {
 			keep[i] = true
 		}
@@ -1261,7 +1279,16 @@ func confidentOverlapMatches(matches []overlapWordMatch, acc, next []Word, overl
 		}
 		leftShift := next[left.next].StartMS - acc[left.acc].StartMS
 		rightShift := next[right.next].StartMS - acc[right.acc].StartMS
-		if absMSDifference(leftShift, rightShift) <= overlapShiftConsistency {
+		if absMSDifference(leftShift, rightShift) > overlapShiftConsistency {
+			continue
+		}
+		// Require either temporal overlap on at least one pair OR distinct
+		// lexical words so a run of rapid non-overlapping repetitions
+		// (e.g. "yes yes" followed by "yes yes") is never collapsed.
+		hasOverlap := wordsTemporallyOverlap(acc[left.acc], next[left.next]) ||
+			wordsTemporallyOverlap(acc[right.acc], next[right.next])
+		distinctWords := normalizeOverlapWord(acc[left.acc].Text) != normalizeOverlapWord(acc[right.acc].Text)
+		if hasOverlap || distinctWords {
 			keep[i] = true
 			keep[i+1] = true
 		}
@@ -1348,21 +1375,21 @@ func tokensToWords(tokens []string, timestamps, durations []float32) []Word {
 
 	var words []Word
 	var curText strings.Builder
-	var wordStartMs float64 = -1
-	var lastSpeechEndMs float64 = -1
-	var lastTokenEndMs float64 = -1
+	var wordStartMS int64 = -1
+	var lastSpeechEndMS int64 = -1
+	var lastTokenEndMS int64 = -1
 	hasSpeechToken := false
 
 	flush := func() {
 		text := strings.TrimSpace(curText.String())
 		if text != "" {
-			endMs := lastSpeechEndMs
-			if endMs < wordStartMs {
+			endMS := lastSpeechEndMS
+			if endMS < wordStartMS {
 				// Either the word carries no acoustic token at all (a standalone
 				// punctuation mark) or every one of them was stamped before the
 				// word start. Collapse to a zero-length word rather than
 				// inventing an extent.
-				endMs = wordStartMs
+				endMS = wordStartMS
 			}
 			// The punctuation-inclusive end travels with the word as a ceiling,
 			// not as the end. Parakeet's duration head is quantised to at most
@@ -1379,38 +1406,41 @@ func tokensToWords(tokens []string, timestamps, durations []float32) []Word {
 			// onset, so a ceiling there is an invitation to walk the word
 			// across a neighbour's speech. Such a word keeps exactly the
 			// zero-length extent its tokens stamped.
-			capMs := endMs
-			if hasSpeechToken {
-				capMs = maxFloat64(lastTokenEndMs, endMs)
+			capMS := endMS
+			if hasSpeechToken && lastTokenEndMS > capMS {
+				capMS = lastTokenEndMS
 			}
 			words = append(words, Word{
 				Text:      text,
-				StartMS:   int64(wordStartMs),
-				EndMS:     int64(endMs),
-				extentCap: int64(capMs),
+				StartMS:   wordStartMS,
+				EndMS:     endMS,
+				extentCap: capMS,
 			})
 		}
 		curText.Reset()
-		wordStartMs = -1
+		wordStartMS = -1
 		// The end is per word: a word must never inherit the previous word's
 		// end, or a token stamped before it (a zero-duration boundary token,
 		// or a word re-decoded from an overlapping window) silently absorbs
 		// the whole preceding span. The cap and the speech-bearing flag are
 		// per word for the same reason.
-		lastSpeechEndMs = -1
-		lastTokenEndMs = -1
+		lastSpeechEndMS = -1
+		lastTokenEndMS = -1
 		hasSpeechToken = false
 	}
 
 	for i, tok := range tokens {
-		var ts, dur float64
+		var rawTS, rawDur float64
 		if i < len(timestamps) {
-			ts = float64(timestamps[i]) * 1000
+			rawTS = float64(timestamps[i])
 		}
 		if i < len(durations) {
-			dur = float64(durations[i]) * 1000
+			rawDur = float64(durations[i])
 		}
-		end := ts + dur
+		// D16: promote float32 token timestamps/durations to binary64 before
+		// addition/scaling and round half away from zero to integer ms.
+		tsMS := roundHalfAwayFromZero(rawTS * 1000.0)
+		endMS := roundHalfAwayFromZero((rawTS + rawDur) * 1000.0)
 
 		// Sherpa marks word starts in a few different ways depending on the
 		// model: SentencePiece-style ▁ prefixes, standalone space tokens, and
@@ -1425,11 +1455,16 @@ func tokensToWords(tokens []string, timestamps, durations []float32) []Word {
 				continue
 			}
 		}
-		if wordStartMs < 0 {
-			wordStartMs = ts
+		if wordStartMS < 0 {
+			wordStartMS = tsMS
 		}
 		curText.WriteString(tok)
-		lastTokenEndMs = maxFloat64(lastTokenEndMs, ts, end)
+		if tsMS > lastTokenEndMS {
+			lastTokenEndMS = tsMS
+		}
+		if endMS > lastTokenEndMS {
+			lastTokenEndMS = endMS
+		}
 		// The mark itself stays in the word's text; it just may not decide how
 		// far the word reaches. Parakeet stamps a sentence-final mark at the
 		// *next* acoustic onset, so honouring its timestamp stretches the word
@@ -1441,7 +1476,12 @@ func tokensToWords(tokens []string, timestamps, durations []float32) []Word {
 			// at least at the token's own timestamp so a word is never flushed
 			// with an end that precedes its last spoken token.
 			hasSpeechToken = true
-			lastSpeechEndMs = maxFloat64(lastSpeechEndMs, ts, end)
+			if tsMS > lastSpeechEndMS {
+				lastSpeechEndMS = tsMS
+			}
+			if endMS > lastSpeechEndMS {
+				lastSpeechEndMS = endMS
+			}
 		}
 	}
 	flush()
