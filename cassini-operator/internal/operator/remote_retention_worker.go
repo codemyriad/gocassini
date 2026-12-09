@@ -55,6 +55,13 @@ func (s *Store) pendingRemoteOperations(ctx context.Context) ([]remoteRetentionO
 // Reconcile only identities already tied to successful Cassini publication.
 // Unknown Files entries are not adopted based on a filename alone.
 func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLifecycle, []remoteRetentionEffect, error) {
+	// List the archive first: resolving it records where renamed files are
+	// now, so the ledger rows read next carry their current paths.
+	names, err := s.exapp.ownerRecordingNames(ctx, s.client)
+	if err != nil {
+		return nil, nil, err
+	}
+	refs, fromTags := s.exapp.archiveMeetingRefsBySource(ctx, s.client, names)
 	existing, err := s.rt.store.retainedMeetings(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -64,10 +71,6 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		byName[m.Name] = m
 	}
 	jobs, err := s.rt.store.ListJobs(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	names, err := s.exapp.ownerRecordingNames(ctx, s.client)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -82,7 +85,6 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 	// Which meeting a file holds comes from its Nextcloud id (or, before
 	// readable names, its name, or else its tags); a file none of those
 	// names has no provenance to establish.
-	refs, fromTags := s.exapp.archiveMeetingRefsBySource(ctx, s.client, names)
 	byMeeting := map[string][]int64{}
 	for id, ref := range refs {
 		formats[id] = ref.Format

@@ -315,3 +315,25 @@ func TestADeliveryFindsTheMeetingsRenamedFile(t *testing.T) {
 		t.Fatalf("row path = %q", got)
 	}
 }
+
+// Writing marks or a title into a meeting's file looks for it where it is
+// now: renamed in Files, it is found by its Nextcloud id and the ledger
+// follows; found nowhere, its recorded path comes back for the caller to
+// meet as missing, as before.
+func TestAFileWriteFindsTheFileRenamedInFiles(t *testing.T) {
+	archive := &movingArchive{files: map[string]int64{"Marco test renamed in Files.opus": 1713}}
+	rt, cfg, client, _ := renameFixture(t, archive)
+	ctx := context.Background()
+	adoptTestMeeting(t, rt.store, "01KWBR2JG1Q61ZD5FWYDAAVQ63", 1713, "2026-12-09 Hermes import test 560 (AAVQ63).opus")
+	got, err := cfg.ownerMeetingFileNow(ctx, client, "01KWBR2JG1Q61ZD5FWYDAAVQ63")
+	if want := ncRecordingsRoot + "/meetings/Marco test renamed in Files.opus"; err != nil || got != want {
+		t.Fatalf("path = %q, %v; want %q", got, err, want)
+	}
+	if rowPath(t, rt) != got {
+		t.Fatalf("the ledger did not follow the file: %q", rowPath(t, rt))
+	}
+	archive.files = map[string]int64{}
+	if got, err := cfg.ownerMeetingFileNow(ctx, client, "01KWBR2JG1Q61ZD5FWYDAAVQ63"); err != nil || got != ncRecordingsRoot+"/meetings/Marco test renamed in Files.opus" {
+		t.Fatalf("gone: path = %q, %v", got, err)
+	}
+}

@@ -130,3 +130,34 @@ func TestRetentionIgnoresACopyOnlyItsTagsTieToTheMeeting(t *testing.T) {
 		t.Fatalf("inventory = %+v, skipped %+v", meetings, skipped)
 	}
 }
+
+// Retention reads the ledger after listing the archive, so a meeting whose
+// file was renamed in Files is managed at its current path, not failed as
+// "identity changed" until the next sweep.
+func TestRetentionSeesTheCurrentPathOfARenamedFile(t *testing.T) {
+	rt, close := newBareSealRuntime(t)
+	defer close()
+	ctx := context.Background()
+	if err := rt.store.adoptMeetingLifecycle(ctx, meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2026-09-29T12:00:00Z", AnchorSource: "recording-completed"}); err != nil {
+		t.Fatal(err)
+	}
+	metadata, err := openMeetingMetadataStore(filepath.Join(t.TempDir(), "meetings.sqlite3"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer metadata.Close()
+	raw, _ := json.Marshal(map[string]string{"audioPath": "./meetings/m.opus", "createdAtUtc": "2026-09-29T12:00:00Z"})
+	if err := metadata.Put(ctx, 42, fileRef("m.opus"), raw); err != nil {
+		t.Fatal(err)
+	}
+	names := map[int64]string{42: "Renamed in Files.opus"}
+	exapp := ExAppConfig{lifecycle: rt.store, meetingMetadata: metadata, sharePaths: &recordingSharePathCache{ownerNames: names, ownerExpires: time.Now().Add(time.Hour)}}
+	service := &annotationService{rt: rt, exapp: exapp}
+	meetings, _, err := service.retentionInventory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(meetings) != 1 || meetings[0].Path != ncRecordingsRoot+"/meetings/Renamed in Files.opus" {
+		t.Fatalf("inventory = %+v", meetings)
+	}
+}

@@ -164,6 +164,12 @@ func (s *annotationService) prepareMeetingDeletion(ctx context.Context, meetingI
 			return err
 		}
 	}
+	// The file may have been renamed in Files since the ledger saw it.
+	if now, err := s.exapp.currentMeetingPath(ctx, s.client, current); err == nil {
+		current.Path = now
+	} else if !errors.Is(err, errMeetingFileGone) {
+		return err
+	}
 	state, err := s.exapp.davRetentionLeaf(ctx, s.client, current.Path)
 	if err != nil {
 		return err

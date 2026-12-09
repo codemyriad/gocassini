@@ -386,7 +386,7 @@ func (imp *meetingImporter) completeShares(ctx context.Context, job ImportJob) (
 		return nil, nil, err
 	}
 	defer release()
-	remote, err := s.cfg.ownerMeetingFile(ctx, id)
+	remote, err := s.cfg.ownerMeetingFileNow(ctx, s.client, id)
 	if errors.Is(err, errMeetingRetired) {
 		return nil, nil, nil
 	}

@@ -173,7 +173,7 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 		return nil
 	}
 	// The storage root can move after acceptance; ownership is the catalog ID.
-	rel, err = s.exapp.ownerMeetingFile(ctx, name)
+	rel, err = s.exapp.ownerMeetingFileNow(ctx, s.client, name)
 	if err != nil {
 		return err
 	}
