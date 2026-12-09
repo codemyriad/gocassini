@@ -33,18 +33,28 @@ fi
 
 jobs="${TRANSCRIBE_BUILD_JOBS:-$(nproc 2>/dev/null || echo 2)}"
 
-# Build with runtime-dispatched CPU backend modules (GGML_CPU_ALL_VARIANTS +
-# TRANSCRIBE_GGML_BACKEND_DL) so baseline x86-64 CPUs load libggml-cpu-x64.so
+# On x86-64, build runtime-dispatched CPU backend modules (GGML_CPU_ALL_VARIANTS
+# + TRANSCRIBE_GGML_BACKEND_DL) so older CPUs/VMs load libggml-cpu-x64.so
 # without SIGILL while AVX2/FMA hosts load their native tier at runtime.
+# On ARM64, Debian Bookworm's GCC 12 lacks -march=armv9.2-a (needed by
+# GGML_CPU_ALL_VARIANTS), while GGML_NATIVE=OFF already builds portable armv8-a.
+arch="$(uname -m)"
+cpu_variant_args=()
+if [[ "$arch" == "x86_64" || "$arch" == "amd64" ]]; then
+  cpu_variant_args=(
+    -DTRANSCRIBE_GGML_BACKEND_DL=ON
+    -DGGML_CPU_ALL_VARIANTS=ON
+    -DTRANSCRIBE_X86_CONSERVATIVE=ON
+  )
+fi
+
 # shellcheck disable=SC2016
 cmake -S "$WORK_DIR/src" -B "$WORK_DIR/build" "${generator_args[@]}" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
   -DCMAKE_INSTALL_RPATH='$ORIGIN' \
   -DTRANSCRIBE_BUILD_SHARED=ON \
-  -DTRANSCRIBE_GGML_BACKEND_DL=ON \
-  -DGGML_CPU_ALL_VARIANTS=ON \
-  -DTRANSCRIBE_X86_CONSERVATIVE=ON \
+  "${cpu_variant_args[@]}" \
   -DGGML_NATIVE=OFF \
   -DTRANSCRIBE_USE_OPENMP=OFF \
   -DTRANSCRIBE_BUILD_TESTS=OFF \
