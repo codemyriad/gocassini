@@ -7619,6 +7619,42 @@ export type NamespaceViewerTranslation = {
 			 * U​n​t​i​t​l​e​d​ ​m​e​e​t​i​n​g
 			 */
 			untitled: string
+			/**
+			 * A​s​k​ ​f​o​r​ ​a​c​c​e​s​s
+			 */
+			ask_access: string
+			/**
+			 * A​s​k​e​d​.​ ​Y​o​u​'​l​l​ ​s​e​e​ ​t​h​e​ ​m​e​e​t​i​n​g​ ​i​f​ ​t​h​e​y​ ​s​h​a​r​e​ ​i​t​ ​w​i​t​h​ ​y​o​u​.
+			 */
+			access_asked: string
+			/**
+			 * Y​o​u​ ​a​l​r​e​a​d​y​ ​a​s​k​e​d​ ​t​h​i​s​ ​w​e​e​k​.
+			 */
+			access_already_asked: string
+			/**
+			 * Y​o​u​ ​c​a​n​ ​o​p​e​n​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​n​o​w​.
+			 */
+			access_visible: string
+			/**
+			 * C​a​s​s​i​n​i​ ​n​o​ ​l​o​n​g​e​r​ ​h​a​s​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​.​ ​Y​o​u​ ​c​a​n​ ​i​m​p​o​r​t​ ​i​t​ ​a​g​a​i​n​.
+			 */
+			access_gone: string
+			/**
+			 * C​a​s​s​i​n​i​ ​c​a​n​'​t​ ​t​e​l​l​ ​w​h​o​ ​h​a​s​ ​t​h​i​s​ ​m​e​e​t​i​n​g​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
+			 */
+			access_no_one: string
+			/**
+			 * Y​o​u​'​v​e​ ​a​s​k​e​d​ ​f​o​r​ ​a​c​c​e​s​s​ ​m​a​n​y​ ​t​i​m​e​s​ ​t​o​d​a​y​.​ ​T​r​y​ ​a​g​a​i​n​ ​t​o​m​o​r​r​o​w​.
+			 */
+			access_limited: string
+			/**
+			 * C​a​s​s​i​n​i​ ​c​a​n​'​t​ ​s​e​n​d​ ​n​o​t​i​f​i​c​a​t​i​o​n​s​ ​h​e​r​e​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
+			 */
+			access_unavailable: string
+			/**
+			 * C​o​u​l​d​n​'​t​ ​a​s​k​ ​f​o​r​ ​a​c​c​e​s​s​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			access_error: string
 		}
 		tags: {
 			/**
@@ -18308,6 +18344,42 @@ export type TranslationFunctions = {
 				 * Untitled meeting
 				 */
 				untitled: () => LocalizedString
+				/**
+				 * Ask for access
+				 */
+				ask_access: () => LocalizedString
+				/**
+				 * Asked. You'll see the meeting if they share it with you.
+				 */
+				access_asked: () => LocalizedString
+				/**
+				 * You already asked this week.
+				 */
+				access_already_asked: () => LocalizedString
+				/**
+				 * You can open this meeting now.
+				 */
+				access_visible: () => LocalizedString
+				/**
+				 * Cassini no longer has this recording. You can import it again.
+				 */
+				access_gone: () => LocalizedString
+				/**
+				 * Cassini can't tell who has this meeting. Ask your administrator.
+				 */
+				access_no_one: () => LocalizedString
+				/**
+				 * You've asked for access many times today. Try again tomorrow.
+				 */
+				access_limited: () => LocalizedString
+				/**
+				 * Cassini can't send notifications here. Ask your administrator.
+				 */
+				access_unavailable: () => LocalizedString
+				/**
+				 * Couldn't ask for access. Try again.
+				 */
+				access_error: () => LocalizedString
 			}
 			tags: {
 				/**

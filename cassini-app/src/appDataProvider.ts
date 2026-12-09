@@ -45,6 +45,7 @@ import {
   removeImport as postImportRemove,
   clearImportStaging as postClearImportStaging,
   findImportDuplicates as postFindImportDuplicates,
+  askImportAccess as postAskImportAccess,
   listImports as fetchImports,
   importMaxFileBytes,
   retryImport as postImportRetry,
@@ -54,7 +55,7 @@ import {
 } from "./imports/client";
 import { nextcloudRootPath } from "./operator/ncSetup";
 import { readServedMessage } from "./servedMessage";
-import type { AgentConnection, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/dataProvider";
+import type { AgentConnection, ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/dataProvider";
 
 // The in-Nextcloud shell's data provider (D-626).
 //
@@ -339,6 +340,10 @@ export class AppDataProvider extends StaticCatalogProvider {
 
   findImportDuplicates(contentIds: string[]): Promise<ImportDuplicate[]> {
     return postFindImportDuplicates(contentIds);
+  }
+
+  askImportAccess(contentId: string): Promise<ImportAccessState> {
+    return postAskImportAccess(contentId);
   }
 
   importMaxFileBytes(): number | undefined {

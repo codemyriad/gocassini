@@ -56,7 +56,10 @@ Cassini adds nothing:
 - If you can already open that meeting, the **Import** tab says so and offers
   to open it.
 - If it is in a meeting you can't open, the tab says only that: not its title,
-  and not who has it.
+  and not who has it. You can press **Ask for access**: Cassini sends a
+  Nextcloud notification to the person who has the meeting (who recorded it,
+  or imported it), and they decide whether to share it with you. You are not
+  told who that is. You can ask for the same meeting once a week.
 
 Either way, nothing is uploaded or shared. Holding a copy of the file doesn't
 give you the meeting's transcript, summary or marks; whoever shares the

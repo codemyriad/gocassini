@@ -454,3 +454,56 @@ it("says a refused duplicate import is already there, and offers no retry", asyn
  (Array.from(row("mine.json").querySelectorAll("button")).find((b) => b.textContent === "Open") as HTMLButtonElement).click();
  expect(opened).toEqual([fixtureContentId]);
 });
+
+it("asks for access to a skipped file's meeting, once, and says what happened", async () => {
+ const askImportAccess = vi.fn(async () => "asked" as const);
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [],
+  findImportDuplicates: async () => [{ contentId: fixtureContentId, visible: false }],
+  askImportAccess,
+ });
+ open(provider);
+ pick(meetingFile("theirs.json"));
+ await page.getByRole("button", { name: "Ask for access", exact: true }).click();
+ await expect.element(page.getByText("Asked. You'll see the meeting if they share it with you.")).toBeVisible();
+ expect(askImportAccess).toHaveBeenCalledWith(fixtureContentId);
+ expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
+});
+
+it("asks for access from a refused import, and offers to ask again when asking failed", async () => {
+ const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+ let fail = true;
+ const askImportAccess = vi.fn(async () => {
+  if (fail) throw new Error("502");
+  return "no_one" as const;
+ });
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   { ...job("mine", "failed"), errorCode: "duplicate", error: "this recording is already in Cassini, and you already have it", contentId: fixtureContentId },
+   { ...job("theirs", "failed"), errorCode: "duplicate_hidden", error: "this recording is already in Cassini, in a meeting you cannot see", contentId: fixtureContentId.replace(/.$/, "0") },
+  ],
+  askImportAccess,
+ });
+ open(provider);
+ const row = (name: string) => Array.from(host.querySelectorAll(".import-item")).find((r) => r.textContent?.includes(name))!;
+ await expect.element(page.getByText("theirs.json", { exact: true })).toBeVisible();
+ expect(row("mine.json").textContent).not.toContain("Ask for access");
+ await page.getByRole("button", { name: "Ask for access", exact: true }).click();
+ await expect.element(page.getByText("Couldn't ask for access. Try again.")).toBeVisible();
+ expect(warn).toHaveBeenCalled();
+ fail = false;
+ await page.getByRole("button", { name: "Ask for access", exact: true }).click();
+ await expect.element(page.getByText("Cassini can't tell who has this meeting. Ask your administrator.")).toBeVisible();
+ expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
+});
+
+it("offers no way to ask without a provider that can", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [],
+  findImportDuplicates: async () => [{ contentId: fixtureContentId, visible: false }],
+ });
+ open(provider);
+ pick(meetingFile("theirs.json"));
+ await expect.element(page.getByText("This recording is already in Cassini, in a meeting you can't open, so it was skipped.")).toBeVisible();
+ expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
+});
