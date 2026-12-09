@@ -205,6 +205,7 @@ func (rt *Runtime) runSearchBackfill() (searchBackfillReport, error) {
 	if !cfg.Active {
 		return searchBackfillReport{}, searchRepairFailure(searchRepairEnvironment, errors.New("backfill needs the AppAPI environment"))
 	}
+	cfg.lifecycle = rt.store
 	ctx, cancel := context.WithTimeout(rt.ctx, backfillRunTimeout)
 	defer cancel()
 	targets, err := cfg.archiveBackfillTargets(ctx)

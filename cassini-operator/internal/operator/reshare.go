@@ -223,6 +223,18 @@ func (s *directSharesPublishSink) captureModeratorsForReshare(ctx context.Contex
 // deliveredMeetingPath is where publication put the job's meeting: an audio
 // recording or a transcript-only one.
 func (s *directSharesPublishSink) deliveredMeetingPath(ctx context.Context, jobID string) (string, error) {
+	if remote, err := s.cfg.ownerMeetingFile(ctx, jobID); err == nil {
+		state, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)
+		if err != nil {
+			return "", fmt.Errorf("inspect delivered recording: %w", err)
+		}
+		if state.Exists {
+			return remote, nil
+		}
+	} else if errors.Is(err, errMeetingRetired) {
+		return "", err
+	}
+	// From before readable names, a file the ledger does not know yet.
 	for _, ref := range meetingRefsForID(jobID) {
 		remote := ref.legacyArchivePath()
 		state, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)

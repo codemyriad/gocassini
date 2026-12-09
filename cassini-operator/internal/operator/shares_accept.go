@@ -188,7 +188,7 @@ func (rt *Runtime) recordingSharesWaitingFor(ctx context.Context, sink *directSh
 		return nil, nil, fmt.Errorf("retired meetings: %w", err)
 	}
 	waiting = map[string]bool{}
-	for _, entry := range groupPendingRecordingShares(pending, retired) {
+	for _, entry := range groupPendingRecordingShares(pending, retired, rt.meetingIDsByFileID(ctx)) {
 		for _, id := range entry.ShareIDs {
 			waiting[id] = true
 			ordered = append(ordered, id)

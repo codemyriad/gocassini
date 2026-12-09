@@ -325,7 +325,7 @@ func TestPendingRecordingSharesAreCassinisMeetingFilesOnly(t *testing.T) {
 		"no path at all":          {ncShare{UIDFileOwner: "cassini"}, "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			job, ok := pendingRecordingJobID(tc.share)
+			job, ok := pendingRecordingJobID(tc.share, nil)
 			if ok != tc.ok || job != tc.job {
 				t.Fatalf("pendingRecordingJobID = %q, %v; want %q, %v", job, ok, tc.job, tc.ok)
 			}

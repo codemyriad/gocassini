@@ -2,6 +2,8 @@ package operator
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 )
 
@@ -106,4 +108,15 @@ func (s *Store) forgetMeetingContent(ctx context.Context, meetingID string) erro
 	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM access_requests WHERE meeting_id=?`, meetingID)
 	return err
+}
+
+// doneImportWithContent is the import that delivered the recording with this
+// content id, when one did: an imported meeting's id is its import's.
+func (s *Store) doneImportWithContent(ctx context.Context, contentID string) (string, bool, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM import_jobs WHERE state=? AND content_id=? AND delivered_name!='' ORDER BY updated_at DESC LIMIT 1`, importStateDone, contentID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return id, err == nil, err
 }

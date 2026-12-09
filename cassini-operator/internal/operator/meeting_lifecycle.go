@@ -110,9 +110,10 @@ func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) e
 }
 
 // ownerMeetingFile is where the owner's archive keeps the meeting with this
-// id: the path its lifecycle row records, or else CassiniRecordings/meetings
-// in the format the metadata index records for it, a recording when neither
-// knows it. Part 1b of #475 looks the file up by its Nextcloud id instead.
+// id: the path its lifecycle row records; or else the file with the Nextcloud
+// id the metadata index records, as the last archive listing names it; or
+// else, for a file from before readable names, <id>.<ext> in the format the
+// index records, a recording when nothing knows it.
 func (c ExAppConfig) ownerMeetingFile(ctx context.Context, meetingID string) (string, error) {
 	return c.ownerMeetingFileAs(ctx, meetingRef{ID: meetingID})
 }
@@ -137,6 +138,17 @@ func (c ExAppConfig) ownerMeetingFileAs(ctx context.Context, meeting meetingRef)
 				return "", errMeetingRetired
 			}
 			return m.Path, nil
+		}
+	}
+	// No ledger row: the metadata index may know the file's Nextcloud id,
+	// and the last archive listing what that file is called now.
+	if c.meetingMetadata != nil {
+		fileID, err := c.meetingMetadata.FileIDFor(ctx, meetingID)
+		if err != nil {
+			return "", err
+		}
+		if name, ok := c.cachedOwnerName(fileID); ok {
+			return ncRecordingsRoot + "/meetings/" + name, nil
 		}
 	}
 	if meeting.Format != "" {
@@ -223,4 +235,37 @@ func validLifecycleKeyOrEmpty(key string) string {
 		return ""
 	}
 	return key
+}
+
+// meetingLifecyclesByFileID is every lifecycle row, by its file's Nextcloud
+// id: which meeting each archive file holds, whatever it is called.
+func (s *Store) meetingLifecyclesByFileID(ctx context.Context) (map[int64]meetingLifecycle, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT name,format,file_id,document_path,state FROM meeting_lifecycle WHERE file_id>0`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]meetingLifecycle{}
+	for rows.Next() {
+		var m meetingLifecycle
+		if err := rows.Scan(&m.Name, &m.Format, &m.FileID, &m.Path, &m.State); err != nil {
+			return nil, err
+		}
+		out[m.FileID] = m
+	}
+	return out, rows.Err()
+}
+
+// moveMeetingLifecyclePath records that a meeting's file is now at to: it
+// was renamed or moved in the meetings folder, and kept its file id. Only a
+// row still at from with that file id moves, so a concurrent change wins.
+func (s *Store) moveMeetingLifecyclePath(ctx context.Context, meetingID string, fileID int64, from, to string) error {
+	if err := checkMeetingID(meetingID); err != nil {
+		return err
+	}
+	if err := retentionLeafPath(to); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE meeting_lifecycle SET document_path=? WHERE name=? AND file_id=? AND document_path=?`, to, meetingID, fileID, from)
+	return err
 }
