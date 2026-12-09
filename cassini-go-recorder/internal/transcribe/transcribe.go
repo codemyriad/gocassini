@@ -460,10 +460,11 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 // entries so the portable-meeting packer can place them in separate
 // CASSINI_TX_<ID>_PAYLOAD_* tag sets.
 type AdditionalTranscript struct {
-	ID      string  // sanitised model id, suitable for tag namespace (a-z 0-9 -, max 32 chars)
-	Path    string  // relative to outputDir, e.g. transcript-parakeet-tdt-06b-v2-int8.words.v1.json
-	ModelID ModelID // raw STT model id, kept for provenance
-	Backend string  // resolved STT backend id that produced this transcript
+	ID       string  // sanitised model id, suitable for tag namespace (a-z 0-9 -, max 32 chars)
+	Path     string  // relative to outputDir, e.g. transcript-parakeet-tdt-06b-v2-int8.words.v1.json
+	ModelID  ModelID // raw STT model id, kept for provenance
+	Backend  string  // resolved STT backend id that produced this transcript
+	Language string  // offline text language label for Cohere passes, "" otherwise
 	// NativeFrontend is this model's own nativeFrontend record (see
 	// nativeFrontendGuarantee), "" when it does not use the boundary policy.
 	NativeFrontend string
@@ -845,7 +846,19 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 		if err != nil {
 			return out, fmt.Errorf("ensure VAD for additional model %s: %w", modelID, err)
 		}
+		extraBackend, err := LookupRecognizerBackend(ResolveRecognizerBackendForModel(cfg.Backend, modelID))
+		if err != nil {
+			return out, fmt.Errorf("resolve backend for additional model %s: %w", modelID, err)
+		}
+		var extraCohereProfile string
+		if IsCohereModel(modelID) {
+			extraCohereProfile, err = NormalizeCohereProfile(cfg.RecognitionProfile)
+			if err != nil {
+				return out, fmt.Errorf("resolve Cohere profile for additional model %s: %w", modelID, err)
+			}
+		}
 		extra := primary
+		extra.Backend = extraBackend
 		extra.ModelPaths = modelPaths
 		// The frontend is this model's own record: sharing the primary's
 		// would let a model without the boundary policy clear the primary
@@ -857,9 +870,22 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 		if err != nil {
 			return out, err
 		}
+		if extraCohereProfile != "" {
+			if extra.Decoder == nil {
+				extra.Decoder = &DecoderConfig{}
+			}
+			extra.Decoder.RecognitionProfile = extraCohereProfile
+		}
 		extra.SpeakerDecoders, err = speakerDecoders(outputDir, vocabulary, streams, extra.Decoder)
 		if err != nil {
 			return out, err
+		}
+		if extraCohereProfile != "" {
+			for _, sd := range extra.SpeakerDecoders {
+				if sd != nil {
+					sd.RecognitionProfile = extraCohereProfile
+				}
+			}
 		}
 		segs, err := transcribePass(ctx, mkvPath, streams, extra, stdout)
 		if err != nil {
@@ -871,11 +897,23 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 		if !cfg.SkipAttribution {
 			segs = applyAttributionCached(mkvPath, streams, segs, modelPaths.SampleRate, cfg, envCache, stdout)
 		}
+		var extraLanguage string
+		if extraCohereProfile != "" {
+			extraLanguage = labelSegmentsLanguage(segs)
+			NormalizeSegmentQuotes(segs)
+		}
 		path := fmt.Sprintf("transcript-%s.words.v1.json", id)
-		if err := writeTranscriptWithHash(filepath.Join(outputDir, path), "transcript.words.v1", streams, segs, audioDurationMS, sha256hex); err != nil {
+		if err := writeTranscriptWithHashAndLanguage(filepath.Join(outputDir, path), "transcript.words.v1", streams, segs, audioDurationMS, sha256hex, extraLanguage); err != nil {
 			return out, fmt.Errorf("write additional transcript %s: %w", id, err)
 		}
-		out = append(out, AdditionalTranscript{ID: id, Path: path, ModelID: modelID, Backend: primary.Backend, NativeFrontend: extra.FrontendGuarantee.provenance(modelID)})
+		out = append(out, AdditionalTranscript{
+			ID:             id,
+			Path:           path,
+			ModelID:        modelID,
+			Backend:        extraBackend,
+			Language:       extraLanguage,
+			NativeFrontend: extra.FrontendGuarantee.provenance(modelID),
+		})
 	}
 	return out, nil
 }

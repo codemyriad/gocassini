@@ -893,3 +893,160 @@ func TestCohereProbeInstalledModel(t *testing.T) {
 		t.Fatalf("Cohere model not marked ready after probe")
 	}
 }
+
+func TestAdditionalTranscriptsResolveIndependentBackends(t *testing.T) {
+	t.Setenv("CASSINI_STT_BACKEND", "")
+
+	cases := []struct {
+		name               string
+		primaryModel       ModelID
+		additionalModel    ModelID
+		wantPrimaryBackend string
+		wantExtraBackend   string
+	}{
+		{
+			name:               "parakeet primary + cohere additional",
+			primaryModel:       ModelParakeetUltraInt8,
+			additionalModel:    ModelCohereNanoQ4KM,
+			wantPrimaryBackend: SherpaOnnxBackend,
+			wantExtraBackend:   CohereBackend,
+		},
+		{
+			name:               "cohere primary + parakeet additional",
+			primaryModel:       ModelCohereNanoQ4KM,
+			additionalModel:    ModelParakeetUltraInt8,
+			wantPrimaryBackend: CohereBackend,
+			wantExtraBackend:   SherpaOnnxBackend,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var sherpaModels, cohereModels []ModelID
+			var cohereProfileSeen string
+
+			backendMu.Lock()
+			origSherpa := backendRegistry[SherpaOnnxBackend]
+			origCohere := backendRegistry[CohereBackend]
+			backendRegistry[SherpaOnnxBackend] = func(paths ModelPaths, vadModelPath, provider string, numThreads int, decoder *DecoderConfig) (SpeechRecognizer, error) {
+				sherpaModels = append(sherpaModels, paths.ModelID)
+				return &stubSpeechRecognizer{
+					words: []Word{
+						{Text: `"Parakeet`, StartMS: 100, EndMS: 300},
+						{Text: `word"`, StartMS: 300, EndMS: 500},
+					},
+				}, nil
+			}
+			backendRegistry[CohereBackend] = func(paths ModelPaths, vadModelPath, provider string, numThreads int, decoder *DecoderConfig) (SpeechRecognizer, error) {
+				cohereModels = append(cohereModels, paths.ModelID)
+				if decoder != nil {
+					cohereProfileSeen = decoder.RecognitionProfile
+				}
+				return &stubSpeechRecognizer{
+					words: []Word{
+						{Text: `"Please`, StartMS: 100, EndMS: 300},
+						{Text: "send", StartMS: 300, EndMS: 450},
+						{Text: "it", StartMS: 450, EndMS: 550},
+						{Text: `tomorrow"`, StartMS: 550, EndMS: 800},
+					},
+				}, nil
+			}
+			backendMu.Unlock()
+			t.Cleanup(func() {
+				backendMu.Lock()
+				backendRegistry[SherpaOnnxBackend] = origSherpa
+				backendRegistry[CohereBackend] = origCohere
+				backendMu.Unlock()
+			})
+
+			origEnsureModel := ensureModelFn
+			origEnsureVAD := ensureVADFn
+			ensureModelFn = func(_ string, id ModelID, _ string, _ io.Writer) (ModelPaths, error) {
+				return ModelPaths{ModelID: id, ModelFile: string(id) + ".bin", SampleRate: CohereSampleRate}, nil
+			}
+			ensureVADFn = func(_ string, _ ModelID, _ string, _ io.Writer) (string, error) {
+				return "silero_vad.onnx", nil
+			}
+			t.Cleanup(func() {
+				ensureModelFn = origEnsureModel
+				ensureVADFn = origEnsureVAD
+			})
+
+			mkvPath := filepath.Join(t.TempDir(), "test.mkv")
+			wavPath := filepath.Join("testdata", "cohere-final-v1", "italian.wav")
+			if out, err := exec.Command("ffmpeg", "-y", "-i", wavPath, "-c:a", "libopus", "-metadata:s:a:0", "title=source", mkvPath).CombinedOutput(); err != nil {
+				t.Fatalf("ffmpeg make test MKV: %v\n%s", err, out)
+			}
+
+			outDir := t.TempDir()
+			cfg := BuildConfig{
+				TranscriptionMode:  "on",
+				ModelID:            tc.primaryModel,
+				AdditionalModels:   []ModelID{tc.additionalModel},
+				RecognitionProfile: CohereProfileContextFinal,
+				Device:             "cpu",
+				NumThreads:         1,
+				CacheDir:           t.TempDir(),
+				SkipAttribution:    true,
+			}
+			var logBuf bytes.Buffer
+			if err := BuildMeetingArtifact(context.Background(), mkvPath, outDir, cfg, &logBuf); err != nil {
+				t.Fatalf("BuildMeetingArtifact: %v\nlog:\n%s", err, logBuf.String())
+			}
+
+			if len(sherpaModels) == 0 || sherpaModels[0] != ModelParakeetUltraInt8 {
+				t.Fatalf("sherpa backend received models %v, want [%s]", sherpaModels, ModelParakeetUltraInt8)
+			}
+			if len(cohereModels) == 0 || cohereModels[0] != ModelCohereNanoQ4KM {
+				t.Fatalf("cohere backend received models %v, want [%s]", cohereModels, ModelCohereNanoQ4KM)
+			}
+			if cohereProfileSeen != CohereProfileContextFinal {
+				t.Fatalf("cohere backend saw profile %q, want %q", cohereProfileSeen, CohereProfileContextFinal)
+			}
+
+			var manifest artifactManifest
+			rawManifest, err := os.ReadFile(filepath.Join(outDir, "manifest.json"))
+			if err != nil {
+				t.Fatalf("read manifest.json: %v", err)
+			}
+			if err := json.Unmarshal(rawManifest, &manifest); err != nil {
+				t.Fatalf("unmarshal manifest.json: %v", err)
+			}
+			if len(manifest.Files.Transcripts) != 2 {
+				t.Fatalf("expected 2 manifest transcripts, got %d: %+v", len(manifest.Files.Transcripts), manifest.Files.Transcripts)
+			}
+			primaryRef := manifest.Files.Transcripts[0]
+			extraRef := manifest.Files.Transcripts[1]
+			if primaryRef.Provenance == nil || primaryRef.Provenance.Backend != tc.wantPrimaryBackend {
+				t.Fatalf("primary transcript backend = %+v, want %q", primaryRef.Provenance, tc.wantPrimaryBackend)
+			}
+			if extraRef.Provenance == nil || extraRef.Provenance.Backend != tc.wantExtraBackend {
+				t.Fatalf("additional transcript backend = %+v, want %q", extraRef.Provenance, tc.wantExtraBackend)
+			}
+
+			// Verify the Cohere transcript (whether primary or additional) has
+			// language "en" (classified before quote normalization) and D47 curly quotes.
+			cohereRef := primaryRef
+			if tc.additionalModel == ModelCohereNanoQ4KM {
+				cohereRef = extraRef
+			}
+			if cohereRef.Language != "en" {
+				t.Fatalf("cohere manifest transcript language = %q, want en", cohereRef.Language)
+			}
+			var cohereTx transcriptFile
+			rawCohereTx, err := os.ReadFile(filepath.Join(outDir, cohereRef.Path))
+			if err != nil {
+				t.Fatalf("read cohere transcript %s: %v", cohereRef.Path, err)
+			}
+			if err := json.Unmarshal(rawCohereTx, &cohereTx); err != nil {
+				t.Fatalf("unmarshal cohere transcript: %v", err)
+			}
+			if cohereTx.Language != "en" {
+				t.Fatalf("cohere transcript file language = %q, want en", cohereTx.Language)
+			}
+			if len(cohereTx.Segments) == 0 || cohereTx.Segments[0].Words[0].Text != "“Please" || cohereTx.Segments[0].Words[3].Text != "tomorrow”" {
+				t.Fatalf("cohere transcript missing D47 curly quotes: %+v", cohereTx.Segments)
+			}
+		})
+	}
+}

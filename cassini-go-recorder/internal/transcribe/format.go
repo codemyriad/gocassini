@@ -396,8 +396,8 @@ func WriteManifest(path string, in ManifestInput) error {
 				extraBackend = in.STTBackend
 			}
 			files.Transcripts = append(files.Transcripts, artifactTranscriptRef{
-				ID: extra.ID, Path: extra.Path,
-				Provenance: &provStep{Backend: extraBackend, Model: string(extra.ModelID), Device: in.STTDevice, NativeFrontend: extra.NativeFrontend},
+				ID: extra.ID, Path: extra.Path, Language: extra.Language,
+				Provenance: &provStep{Backend: extraBackend, Model: string(extra.ModelID), Device: in.STTDevice, Language: extra.Language, NativeFrontend: extra.NativeFrontend},
 			})
 		}
 	}
