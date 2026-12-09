@@ -243,7 +243,7 @@
             },
             "silentTracks": {
               "type": "array",
-              "maxItems": 1000,
+              "maxItems": 1001,
               "uniqueItems": true,
               "items": {
                 "type": "string",

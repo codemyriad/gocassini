@@ -430,7 +430,116 @@ func TestD56SilentTrackExcludedInBuildPipeline(t *testing.T) {
 			t.Fatalf("silentTracks = %+v, want %v", manifest.RecordingDetails, wantSilent)
 		}
 	})
+
+	// 3. Mixed audible + D56-silent recording where per-track pass returns 0 words
+	//    and triggers merged fallback: fallback PCM MUST come exclusively from
+	//    audibleStreams (excluding the D56-silent track that still lives in meeting.webm).
+	t.Run("mixed-track-merged-fallback-excludes-silent-track", func(t *testing.T) {
+		dir := t.TempDir()
+		mkvPath := filepath.Join(dir, "mixed-fallback.mkv")
+		if err := runMediaCommand("ffmpeg",
+			"-y", "-v", "error",
+			"-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=0.5",
+			"-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2.0",
+			"-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=0.5",
+			"-filter_complex", "[0:a][1:a]concat=n=2:v=0:a=1[audible]",
+			"-map", "[audible]", "-map", "2:a:0",
+			"-metadata:s:a:0", "participant_id=user-audible",
+			"-metadata:s:a:0", "participant_name=Audible",
+			"-metadata:s:a:1", "participant_id=user-silent",
+			"-metadata:s:a:1", "participant_name=Silent",
+			"-c:a", "libopus",
+			mkvPath,
+		); err != nil {
+			t.Fatalf("create mixed fallback mkv: %v", err)
+		}
+
+		var fallbackCalled bool
+		var fallbackEarlyPeak float32
+		backendID := "d56-mixed-fallback-stub"
+		if err := RegisterRecognizerBackend(backendID, func(ModelPaths, string, string, int, *DecoderConfig) (SpeechRecognizer, error) {
+			return &sampleInspectingStubRecognizer{
+				onTranscribe: func(samples []float32, _ int, useVAD bool) []Word {
+					if useVAD {
+						// Return 0 words on per-track pass to trigger merged fallback.
+						return nil
+					}
+					fallbackCalled = true
+					// Inspect [0.1s, 0.4s) where ONLY the D56-silent track had 880 Hz audio.
+					end := min(len(samples), 6400)
+					for i := min(len(samples), 1600); i < end; i++ {
+						v := samples[i]
+						if v < 0 {
+							v = -v
+						}
+						if v > fallbackEarlyPeak {
+							fallbackEarlyPeak = v
+						}
+					}
+					return []Word{{Text: "recovered", StartMS: 600, EndMS: 900}}
+				},
+			}, nil
+		}); err != nil {
+			t.Fatalf("register backend: %v", err)
+		}
+		t.Cleanup(func() {
+			backendMu.Lock()
+			delete(backendRegistry, backendID)
+			backendMu.Unlock()
+		})
+
+		outDir := filepath.Join(dir, "out")
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var logBuf bytes.Buffer
+		if err := BuildMeetingArtifact(context.Background(), mkvPath, outDir, BuildConfig{
+			TranscriptionMode: "on",
+			ModelID:           ModelParakeetUltraInt8,
+			Backend:           backendID,
+			Device:            "cpu",
+			NumThreads:        1,
+			SkipAttribution:   true,
+		}, &logBuf); err != nil {
+			t.Fatalf("BuildMeetingArtifact: %v\n%s", err, logBuf.String())
+		}
+		if !fallbackCalled {
+			t.Fatalf("expected merged fallback to run when audible track produced 0 words")
+		}
+		if fallbackEarlyPeak > 0.005 {
+			t.Fatalf("fallback PCM leaked D56-silent track audio in [0.1s, 0.4s): peak=%f, want <= 0.005", fallbackEarlyPeak)
+		}
+
+		// Confirm meeting.webm itself still retained the D56-silent track (Contract §1.4).
+		webmSamples, err := ExtractMixedFloats(filepath.Join(outDir, "meeting.webm"))
+		if err != nil {
+			t.Fatalf("ExtractMixedFloats(meeting.webm): %v", err)
+		}
+		var webmEarlyPeak float32
+		for i := min(len(webmSamples), 1600); i < min(len(webmSamples), 6400); i++ {
+			v := webmSamples[i]
+			if v < 0 {
+				v = -v
+			}
+			if v > webmEarlyPeak {
+				webmEarlyPeak = v
+			}
+		}
+		if webmEarlyPeak < 0.05 {
+			t.Fatalf("published meeting.webm lost D56-silent track audio: peak=%f, want >= 0.05", webmEarlyPeak)
+		}
+	})
 }
+
+type sampleInspectingStubRecognizer struct {
+	onTranscribe func(samples []float32, sampleRate int, useVAD bool) []Word
+}
+
+func (r *sampleInspectingStubRecognizer) Transcribe(samples []float32, sampleRate int, useVAD bool) ([]Word, error) {
+	return r.onTranscribe(samples, sampleRate, useVAD), nil
+}
+
+func (r *sampleInspectingStubRecognizer) Close() {}
 
 type countingStubRecognizer struct {
 	onTranscribe func() []Word
@@ -1019,6 +1128,25 @@ func TestMergeAndSortSegmentsSortsByStartThenEnd(t *testing.T) {
 	merged := MergeAndSortSegments([][]Segment{a, b})
 	if len(merged) != 2 || merged[0].SpeakerID != "b" || merged[1].SpeakerID != "a" {
 		t.Fatalf("expected shorter endMs first on equal startMs, got %+v", merged)
+	}
+}
+
+func TestDedupOverlappingWordsPreservesFourRapidRepetitions(t *testing.T) {
+	// Four distinct non-overlapping "yes" words across a window seam must all
+	// survive (the adjacent shifted-phrase run loop must not collapse repeated
+	// identical words without temporal overlap).
+	acc := []Word{
+		{Text: "yes", StartMS: 26000, EndMS: 26100},
+		{Text: "yes", StartMS: 26150, EndMS: 26250},
+	}
+	next := []Word{
+		{Text: "yes", StartMS: 26300, EndMS: 26400},
+		{Text: "yes", StartMS: 26450, EndMS: 26550},
+	}
+	got := dedupOverlappingWords(acc, next, false, 25800, 2200)
+	want := append(append([]Word(nil), acc...), next...)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("dedupOverlappingWords(4 rapid yes) = %+v, want all 4 words %+v", got, want)
 	}
 }
 

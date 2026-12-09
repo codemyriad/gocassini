@@ -1279,7 +1279,16 @@ func confidentOverlapMatches(matches []overlapWordMatch, acc, next []Word, overl
 		}
 		leftShift := next[left.next].StartMS - acc[left.acc].StartMS
 		rightShift := next[right.next].StartMS - acc[right.acc].StartMS
-		if absMSDifference(leftShift, rightShift) <= overlapShiftConsistency {
+		if absMSDifference(leftShift, rightShift) > overlapShiftConsistency {
+			continue
+		}
+		// Require either temporal overlap on at least one pair OR distinct
+		// lexical words so a run of rapid non-overlapping repetitions
+		// (e.g. "yes yes" followed by "yes yes") is never collapsed.
+		hasOverlap := wordsTemporallyOverlap(acc[left.acc], next[left.next]) ||
+			wordsTemporallyOverlap(acc[right.acc], next[right.next])
+		distinctWords := normalizeOverlapWord(acc[left.acc].Text) != normalizeOverlapWord(acc[right.acc].Text)
+		if hasOverlap || distinctWords {
 			keep[i] = true
 			keep[i+1] = true
 		}

@@ -1,6 +1,7 @@
 package transcribe
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os/exec"
@@ -127,13 +128,13 @@ func countNonZeroD56PCM16LEStream(r io.Reader, rate, channels, limit int) (int, 
 // countStreamNonZeroD56Frames decodes one MKV stream at its stored/decoded
 // native sample rate and channel count (before downmix and before resampling)
 // and counts up to limit non-zero 32 ms frames.
-func countStreamNonZeroD56Frames(mkvPath string, stream AudioStream, limit int) (int, error) {
+func countStreamNonZeroD56Frames(ctx context.Context, mkvPath string, stream AudioStream, limit int) (int, error) {
 	rate := stream.SampleRate
 	channels := stream.Channels
 	if rate <= 0 || channels <= 0 {
 		return 0, fmt.Errorf("stream %d has unknown native geometry (rate=%d channels=%d)", stream.Index, rate, channels)
 	}
-	cmd := exec.Command("ffmpeg",
+	cmd := exec.CommandContext(ctx, "ffmpeg",
 		"-v", "error",
 		"-i", mkvPath,
 		"-map", fmt.Sprintf("0:%d", stream.Index),
@@ -178,7 +179,7 @@ var countStreamNonZeroD56FramesFn = countStreamNonZeroD56Frames
 // source frames (D56, contract/TRANSCRIPTION-PARITY.md §1.4) before recognition
 // and returns the audible streams alongside the excluded silent track ids.
 // Unreadable streams are kept audible rather than hidden as silent.
-func filterAudibleStreamsD56(mkvPath string, streams []AudioStream, stdout io.Writer) ([]AudioStream, []string) {
+func filterAudibleStreamsD56(ctx context.Context, mkvPath string, streams []AudioStream, stdout io.Writer) ([]AudioStream, []string) {
 	if len(streams) == 0 {
 		return nil, nil
 	}
@@ -207,7 +208,11 @@ func filterAudibleStreamsD56(mkvPath string, streams []AudioStream, stdout io.Wr
 		found := 0
 		unreadable := false
 		for _, s := range g.streams {
-			n, err := countStreamNonZeroD56FramesFn(mkvPath, s, D56MinFrames-found)
+			if ctx.Err() != nil {
+				unreadable = true
+				break
+			}
+			n, err := countStreamNonZeroD56FramesFn(ctx, mkvPath, s, D56MinFrames-found)
 			if err != nil {
 				// Contract §1.4: an unreadable stream keeps the track rather than
 				// hiding it as silent.
