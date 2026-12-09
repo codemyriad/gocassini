@@ -2889,7 +2889,7 @@ func newTestRuntimeWithLogger(t *testing.T, logger *log.Logger) (*Runtime, func(
 		DBPath:           filepath.Join(tmp, "jobs.sqlite3"),
 		WorkRoot:         filepath.Join(tmp, "jobs"),
 		SiteRoot:         filepath.Join(tmp, "site"),
-		CassiniBin:       filepath.Join(repoRoot, "bin", "cassini"),
+		CassiniBin:       testCassiniBin(repoRoot),
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
