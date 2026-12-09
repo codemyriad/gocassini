@@ -403,6 +403,7 @@ jobs:
           name: synthetic-asr-cpu-results
           path: ${{ runner.temp }}/synthetic-asr.log
           if-no-files-found: ignore
+          retention-days: 7
       # Cohere final transcription parity (D-1349): builds pinned transcribe.cpp
       # 0.6.0, installs Cohere Transcribe 2 Nano Q4_K_M + Silero VAD v6.3 from
       # dist.gocassini.com, and checks exact parity against GNOME's pinned
@@ -469,7 +470,6 @@ jobs:
             echo "a Cohere final parity test skipped in CI" >&2
             exit 1
           fi
-          retention-days: 7
 
       # The harness's rotator used to be a matrix leg of its own; its tests
       # take seconds, so it rides along with the recorder (D-906). Last, so
