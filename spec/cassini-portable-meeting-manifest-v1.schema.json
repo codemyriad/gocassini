@@ -158,6 +158,21 @@
     },
     "annotations": {
       "$ref": "#/$defs/annotations"
+    },
+    "recordingDetails": {
+      "type": "object",
+      "description": "Optional cross-app recording and write-down facts.",
+      "properties": {
+        "writingDown": {
+          "type": "object",
+          "properties": {
+            "recognitionProfile": {
+              "type": "string",
+              "enum": ["cohere-vad-final-v1", "cohere-final-v1"]
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

@@ -90,6 +90,8 @@ type portableMeetingArtifact struct {
 	WordCount    int `json:"wordCount"`
 	// Summary names the template that wrote summary.md (D-819).
 	Summary *transcribe.SummaryTemplateRecord `json:"summary,omitempty"`
+	// RecordingDetails carries recordingDetails.writingDown.recognitionProfile.
+	RecordingDetails *portable.RecordingDetails `json:"recordingDetails,omitempty"`
 }
 
 // portableMeetingTranscriptInputFile describes one transcript file in a
@@ -106,8 +108,9 @@ type portableMeetingTranscriptInputFile struct {
 }
 
 type portableTranscriptArtifact struct {
-	Version string `json:"version"`
-	Media   struct {
+	Version  string `json:"version"`
+	Language string `json:"language,omitempty"`
+	Media    struct {
 		Src        string `json:"src"`
 		DurationMS int64  `json:"durationMs"`
 		SHA256     string `json:"sha256"`
@@ -553,7 +556,8 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 	}
 
 	manifest := portable.NormalizePublishedManifest(portable.Manifest{
-		Processing: source.Artifact.Processing,
+		Processing:       source.Artifact.Processing,
+		RecordingDetails: source.Artifact.RecordingDetails,
 		Meeting: portable.Meeting{
 			ID:              portable.MeetingIDFromAudioHash(audio.OpusSHA256),
 			Title:           title,

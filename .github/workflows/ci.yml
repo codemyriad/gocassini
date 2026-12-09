@@ -403,6 +403,72 @@ jobs:
           name: synthetic-asr-cpu-results
           path: ${{ runner.temp }}/synthetic-asr.log
           if-no-files-found: ignore
+      # Cohere final transcription parity (D-1349): builds pinned transcribe.cpp
+      # 0.6.0, installs Cohere Transcribe 2 Nano Q4_K_M + Silero VAD v6.3 from
+      # dist.gocassini.com, and checks exact parity against GNOME's pinned
+      # c555771345984cd1cd4d2a4b66906658ea5324e9 fixtures on the shipping backend.
+      - name: Restore Cohere transcribe.cpp runtime
+        if: matrix.module == 'cassini-go-recorder'
+        id: cohere-runtime
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/cohere-runtime
+          key: cohere-transcribe-cpp-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deployment/transcribe/build.sh') }}
+      - name: Build Cohere transcribe.cpp runtime
+        if: matrix.module == 'cassini-go-recorder' && steps.cohere-runtime.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          sudo ./scripts/ci-apt-update.sh
+          sudo apt-get install -y --no-install-recommends cmake ninja-build
+          ./deployment/transcribe/build.sh "$RUNNER_TEMP/cohere-runtime"
+      - name: Cache Cohere transcribe.cpp runtime
+        if: matrix.module == 'cassini-go-recorder' && steps.cohere-runtime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/cohere-runtime
+          key: ${{ steps.cohere-runtime.outputs.cache-primary-key }}
+      - name: Restore Cohere Nano Q4_K_M model
+        if: matrix.module == 'cassini-go-recorder'
+        id: cohere-model
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/cohere-model
+          key: cohere-nano-q4km-v1-${{ hashFiles('cassini-go-recorder/internal/modelstore/catalogue.json', 'cassini-go-recorder/internal/transcribe/testdata/cohere-final-v1/PIN.txt') }}
+      - name: Install Cohere Nano Q4_K_M model
+        if: matrix.module == 'cassini-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
+        timeout-minutes: 10
+        working-directory: cassini-go-recorder
+        run: go run ./cmd/cassini models install cohere-transcribe-2-nano-q4km-v1 --cache-root "$RUNNER_TEMP/cohere-model" --no-probe
+      - name: Cache Cohere Nano Q4_K_M model
+        if: matrix.module == 'cassini-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/cohere-model
+          key: ${{ steps.cohere-model.outputs.cache-primary-key }}
+      - name: Run Cohere final parity tests (shipping backend)
+        if: matrix.module == 'cassini-go-recorder'
+        timeout-minutes: 10
+        working-directory: cassini-go-recorder
+        run: |
+          set -euo pipefail
+          model_file=$(find "$RUNNER_TEMP/cohere-model/models/cohere-transcribe-2-nano-q4km-v1" -name 'cohere-transcribe-2.0-nano-Q4_K_M.gguf' | head -n 1)
+          vad_file=$(find "$RUNNER_TEMP/cohere-model/vad" -name 'silero_vad.onnx' | head -n 1)
+          ort_dir=$(go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-linux/v2)/lib/x86_64-unknown-linux-gnu
+          if [[ ! -s "$model_file" || ! -s "$vad_file" || ! -s "$RUNNER_TEMP/cohere-runtime/libtranscribe.so" ]]; then
+            echo "missing Cohere parity inputs: model=${model_file:-none} vad=${vad_file:-none}" >&2
+            exit 1
+          fi
+          ORT_DISABLE_TELEMETRY=1 \
+            CASSINI_LIB_DIR="$ort_dir" \
+            CASSINI_TRANSCRIBE_LIB="$RUNNER_TEMP/cohere-runtime/libtranscribe.so" \
+            CASSINI_TEST_COHERE_MODEL="$model_file" \
+            CASSINI_TEST_COHERE_VAD="$vad_file" \
+            go test -count=1 -timeout 5m -v ./internal/transcribe -run '^TestCohereFinal' 2>&1 | tee "$RUNNER_TEMP/cohere-parity.log"
+          if grep -E '^\s*--- SKIP' "$RUNNER_TEMP/cohere-parity.log"; then
+            echo "a Cohere final parity test skipped in CI" >&2
+            exit 1
+          fi
           retention-days: 7
 
       # The harness's rotator used to be a matrix leg of its own; its tests

@@ -151,6 +151,20 @@ type Manifest struct {
 	// raw JSON so that no reader fails to open a recording because of it; see
 	// ParseAnnotations.
 	Annotations json.RawMessage `json:"annotations,omitempty"`
+	// RecordingDetails carries cross-app write-down facts such as the approved
+	// Cohere final transcription profile (recordingDetails.writingDown.recognitionProfile).
+	RecordingDetails *RecordingDetails `json:"recordingDetails,omitempty"`
+}
+
+// RecordingDetails holds structured recording and write-down metadata shared
+// across Cassini clients and the server transcription job.
+type RecordingDetails struct {
+	WritingDown *WritingDownDetails `json:"writingDown,omitempty"`
+}
+
+// WritingDownDetails records how a meeting's saved transcript was produced.
+type WritingDownDetails struct {
+	RecognitionProfile string `json:"recognitionProfile,omitempty"`
 }
 
 type RecordingProvenance struct {

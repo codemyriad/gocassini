@@ -53,6 +53,11 @@ const (
 	ModelParakeetV3Int8 ModelID = "parakeet-tdt-0.6b-v3-int8"
 	ModelParakeetV3     ModelID = "parakeet-tdt-0.6b-v3"
 
+	// ModelCohereNanoQ4KM is Cohere Transcribe 2 Nano Q4_K_M GGUF weights,
+	// driven by transcribe.cpp 0.6.0 under the approved Cohere final profiles
+	// (cohere-vad-final-v1 default, cohere-final-v1 selectable; D-1349).
+	ModelCohereNanoQ4KM ModelID = "cohere-transcribe-2-nano-q4km-v1"
+
 	defaultModelID = ModelParakeetUltraInt8
 )
 
@@ -213,6 +218,17 @@ var knownModels = map[ModelID]modelSpec{
 		ProbeMemoryMB:          4608,
 		Retired:                true,
 	},
+	ModelCohereNanoQ4KM: {
+		ModelFile:     "cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+		ModelType:     "cohere_gguf",
+		SampleRate:    CohereSampleRate,
+		ProbeMemoryMB: 1024,
+	},
+}
+
+// IsCohereModel reports whether id is a Cohere Transcribe GGUF model.
+func IsCohereModel(id ModelID) bool {
+	return id == ModelCohereNanoQ4KM
 }
 
 // SupportsCUDA reports whether the CUDA path installs and runs this model.
@@ -491,10 +507,12 @@ func EnsureVAD(cacheDir string, progress io.Writer) (string, error) {
 func resolveModelPaths(modelDir string, spec modelSpec, id ModelID) ModelPaths {
 	p := ModelPaths{
 		ModelID:    id,
-		TokensFile: filepath.Join(modelDir, spec.TokensFile),
 		ModelType:  spec.ModelType,
 		SampleRate: spec.SampleRate,
 		FeatureDim: spec.FeatureDim,
+	}
+	if spec.TokensFile != "" {
+		p.TokensFile = filepath.Join(modelDir, spec.TokensFile)
 	}
 	if spec.EncoderFile != "" {
 		p.EncoderFile = filepath.Join(modelDir, spec.EncoderFile)
@@ -528,7 +546,10 @@ func requiredModelFiles(paths ModelPaths, spec modelSpec) []string {
 		}
 		return files
 	}
-	return []string{paths.ModelFile, paths.TokensFile}
+	if paths.TokensFile != "" {
+		return []string{paths.ModelFile, paths.TokensFile}
+	}
+	return []string{paths.ModelFile}
 }
 
 // RequiredModelFileNames returns the base names a bundle of this model must

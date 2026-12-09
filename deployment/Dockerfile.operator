@@ -12,6 +12,14 @@ COPY deployment/ffmpeg /tmp/cassini-ffmpeg-build
 RUN FFMPEG_BUILD_JOBS="${FFMPEG_BUILD_JOBS}" \
     /tmp/cassini-ffmpeg-build/build.sh "${FFMPEG_VERSION}" /out/ffmpeg
 
+FROM debian:bookworm-slim AS transcribe-builder
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential ca-certificates cmake git ninja-build \
+ && rm -rf /var/lib/apt/lists/*
+COPY deployment/transcribe /tmp/cassini-transcribe-build
+RUN /tmp/cassini-transcribe-build/build.sh /out/transcribe
+
 FROM golang:1.25-bookworm AS go-builder
 ARG TARGETARCH
 WORKDIR /src
@@ -74,6 +82,7 @@ ENV PATH=/opt/cassini/ffmpeg/bin:${PATH}
 COPY --from=go-builder /out/cassini /usr/local/bin/cassini
 COPY --from=go-builder /out/cassini-operator /usr/local/bin/cassini-operator
 COPY --from=go-builder /out/lib /opt/cassini/lib
+COPY --from=transcribe-builder /out/transcribe/ /opt/cassini/lib/
 COPY --from=ffmpeg-builder /out/ffmpeg /opt/cassini/ffmpeg
 COPY cassini-publisher/bin/export-static-meetings.sh /opt/cassini/cassini-publisher/bin/export-static-meetings.sh
 COPY cassini-viewer/package.json /opt/cassini/cassini-viewer/package.json

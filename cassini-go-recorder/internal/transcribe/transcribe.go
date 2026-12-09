@@ -62,6 +62,10 @@ type BuildConfig struct {
 	// see opus_encode.go. omitempty keeps the portable-build resume
 	// fingerprint of a default build unchanged.
 	AudioEncodePolicy string `json:",omitempty"`
+	// RecognitionProfile selects the approved Cohere final transcription
+	// profile (cohere-vad-final-v1 default, or cohere-final-v1). Persisted in
+	// recordingDetails.writingDown.recognitionProfile for Cohere builds.
+	RecognitionProfile string `json:",omitempty"`
 }
 
 var (
@@ -193,9 +197,20 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		cfg.NumThreads = DefaultNumThreadsForDevice(cfg.Device)
 	}
 	// Backend errors affect transcription only; the prepared audio is retained.
-	backend, err := LookupRecognizerBackend(cfg.Backend)
+	backendName := cfg.Backend
+	if backendName == "" && IsCohereModel(cfg.ModelID) {
+		backendName = CohereBackend
+	}
+	backend, err := LookupRecognizerBackend(backendName)
 	if err != nil {
 		return err
+	}
+	var cohereProfile string
+	if IsCohereModel(cfg.ModelID) {
+		cohereProfile, err = NormalizeCohereProfile(cfg.RecognitionProfile)
+		if err != nil {
+			return err
+		}
 	}
 	if cfg.ReplacedModelID != "" {
 		fmt.Fprintf(stdout, "  STT model %s is retired; using %s, which replaces it\n", cfg.ReplacedModelID, cfg.ModelID)
@@ -272,9 +287,22 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	if err != nil {
 		return err
 	}
+	if cohereProfile != "" {
+		if decoder == nil {
+			decoder = &DecoderConfig{}
+		}
+		decoder.RecognitionProfile = cohereProfile
+	}
 	speakerDecoderMap, err := speakerDecoders(outputDir, vocabulary, streams, decoder)
 	if err != nil {
 		return err
+	}
+	if cohereProfile != "" {
+		for _, sd := range speakerDecoderMap {
+			if sd != nil {
+				sd.RecognitionProfile = cohereProfile
+			}
+		}
 	}
 	if hintsProv != nil && hintsProv.Applied && len(speakerDecoderMap) > 0 {
 		hintsProv.OwnNameExcluded = true
@@ -340,7 +368,19 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		segments = applyAttributionReported(mkvPath, streams, segments, modelPaths.SampleRate, cfg, envCache, stdout, attrProv)
 	}
 
-	if err := writeTranscriptWithHash(filepath.Join(outputDir, "transcript.words.v1.json"), "transcript.words.v1", streams, segments, audioDurationMS, sha256hex); err != nil {
+	var transcriptLanguage string
+	var recordingDetails *portable.RecordingDetails
+	if cohereProfile != "" {
+		NormalizeSegmentQuotes(segments)
+		transcriptLanguage = labelSegmentsLanguage(segments)
+		recordingDetails = &portable.RecordingDetails{
+			WritingDown: &portable.WritingDownDetails{
+				RecognitionProfile: cohereProfile,
+			},
+		}
+	}
+
+	if err := writeTranscriptWithHashAndLanguage(filepath.Join(outputDir, "transcript.words.v1.json"), "transcript.words.v1", streams, segments, audioDurationMS, sha256hex, transcriptLanguage); err != nil {
 		return fmt.Errorf("write transcript: %w", err)
 	}
 
@@ -398,6 +438,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		STTBackend:       backend,
 		STTModelID:       cfg.ModelID,
 		STTDevice:        cfg.Device,
+		STTLanguage:      transcriptLanguage,
 		Hints:            hintsProv,
 		SummaryModel:     cfg.SummaryLLM.Model,
 		HasSummary:       summaryStatus.Status == portable.SummaryCompleted,
@@ -407,6 +448,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		WordTimings:      wordEnds.provenance(),
 		NativeFrontend:   frontendGuarantee.provenance(cfg.ModelID),
 		Encoder:          encoderProvenance(modelPaths.EncoderFile),
+		RecordingDetails: recordingDetails,
 	}); err != nil {
 		return fmt.Errorf("write manifest: %w", err)
 	}
@@ -979,6 +1021,7 @@ func DefaultBuildConfig() BuildConfig {
 		SkipAttribution:     envBool("CASSINI_ATTRIBUTION_DISABLED"),
 		DropCrosstalk:       envBool("CASSINI_ATTRIBUTION_DROP"),
 		Vocabulary:          ParseVocabulary(os.Getenv("CASSINI_TRANSCRIPTION_TERMS")),
+		RecognitionProfile:  strings.TrimSpace(os.Getenv("CASSINI_COHERE_FINAL_PROFILE")),
 	}
 }
 
@@ -1105,16 +1148,36 @@ func envBool(name string) bool {
 	}
 }
 
+// labelSegmentsLanguage computes the offline fastText language label over
+// emitted segments grouped per speaker track (step 5 of docs/cohere-final.md).
+func labelSegmentsLanguage(segments []Segment) string {
+	evidence := NewCohereLanguageEvidence()
+	trackIndex := make(map[string]int)
+	for _, seg := range segments {
+		idx, ok := trackIndex[seg.SpeakerID]
+		if !ok {
+			idx = len(trackIndex)
+			trackIndex[seg.SpeakerID] = idx
+		}
+		evidence.Add(idx, seg.Words)
+	}
+	return evidence.Finish()
+}
+
 // writeTranscriptWithHash writes a transcript JSON file, embedding the audio
 // SHA-256 and the caller-specified transcript version.
 func writeTranscriptWithHash(path string, version string, streams []AudioStream, segments []Segment, audioDurationMS int64, sha256hex string) error {
+	return writeTranscriptWithHashAndLanguage(path, version, streams, segments, audioDurationMS, sha256hex, "")
+}
+
+func writeTranscriptWithHashAndLanguage(path string, version string, streams []AudioStream, segments []Segment, audioDurationMS int64, sha256hex, language string) error {
 	if err := ValidateSegments(segments); err != nil {
 		return err
 	}
 
 	switch version {
 	case transcriptWordsVersion:
-		return writeJSON(path, buildTranscriptFile(streams, segments, audioDurationMS, sha256hex))
+		return writeJSON(path, buildTranscriptFileWithLanguage(streams, segments, audioDurationMS, sha256hex, language))
 	default:
 		return fmt.Errorf("unsupported transcript version %q", version)
 	}
