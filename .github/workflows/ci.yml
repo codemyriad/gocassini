@@ -404,10 +404,10 @@ jobs:
           path: ${{ runner.temp }}/synthetic-asr.log
           if-no-files-found: ignore
           retention-days: 7
-      # Cohere final transcription parity (D-1349): builds pinned transcribe.cpp
-      # 0.6.0, installs Cohere Transcribe 2 Nano Q4_K_M + Silero VAD v6.3 from
-      # dist.gocassini.com, and checks exact parity against GNOME's pinned
-      # c555771345984cd1cd4d2a4b66906658ea5324e9 fixtures on the shipping backend.
+      # Cross-app transcription parity (D-1349, D-1358): builds pinned
+      # transcribe.cpp 0.6.0, installs Cohere Transcribe 2 Nano Q4_K_M + Silero
+      # VAD v6.3 from dist.gocassini.com, and checks exact parity against
+      # codemyriad/cassini-ux's pinned vectors/transcription-parity/ fixtures.
       - name: Restore Cohere transcribe.cpp runtime
         if: matrix.module == 'cassini-go-recorder'
         id: cohere-runtime
@@ -435,7 +435,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/cohere-model
-          key: cohere-nano-q4km-v1-${{ hashFiles('cassini-go-recorder/internal/modelstore/catalogue.json', 'cassini-go-recorder/internal/transcribe/testdata/cohere-final-v1/PIN.txt') }}
+          key: cohere-nano-q4km-v1-${{ hashFiles('cassini-go-recorder/internal/modelstore/catalogue.json', 'cassini-go-recorder/internal/transcribe/testdata/transcription-parity/PIN.txt') }}
       - name: Install and probe Cohere Nano Q4_K_M model
         if: matrix.module == 'cassini-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
         timeout-minutes: 10

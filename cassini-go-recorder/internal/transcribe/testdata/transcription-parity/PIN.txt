@@ -1,0 +1,3 @@
+source_repo=https://github.com/codemyriad/cassini-ux
+source_commit=0c0b938f4eaaab048b07dd9f29fbde0dd6b5332b
+source_path=vectors/transcription-parity

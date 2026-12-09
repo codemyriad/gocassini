@@ -1,5 +1,0 @@
-source_repo=https://github.com/codemyriad/cassini-gnome
-source_commit=c555771345984cd1cd4d2a4b66906658ea5324e9
-policy.json=ea6f312089f3058438aa37012f0e553335096efa476d788dfb693c38188968c5
-italian.wav=6575c10f6d9525512c1baee698ccd34e025deb22467b62067dfe754e69870b2e
-italian-final.json=d1f3dece0dfe95bd746cbea175da1572d2a5159954f7e60b85a0618a1d257c91

@@ -8,6 +8,21 @@ import (
 	"strings"
 )
 
+// roundHalfAwayFromZero rounds a finite binary64 value half away from zero
+// without float(x + 0.5) bias (D55, D16).
+func roundHalfAwayFromZero(v float64) int64 {
+	magnitude := math.Abs(v)
+	whole := math.Floor(magnitude)
+	placed := int64(whole)
+	if magnitude-whole >= 0.5 {
+		placed++
+	}
+	if v < 0 {
+		return -placed
+	}
+	return placed
+}
+
 // PlacedFrame returns the session frame at rate of a track starting at ms
 // (D55: IEEE binary64 ms * rate / 1000, rounded half away from zero).
 func PlacedFrame(ms float64, rate int) (int64, error) {
@@ -18,16 +33,7 @@ func PlacedFrame(ms float64, rate int) (int64, error) {
 	if math.IsNaN(x) || math.IsInf(x, 0) {
 		return 0, fmt.Errorf("track offset must be a finite number of milliseconds")
 	}
-	magnitude := math.Abs(x)
-	whole := math.Floor(magnitude)
-	placed := int64(whole)
-	if magnitude-whole >= 0.5 {
-		placed++
-	}
-	if x < 0 {
-		return -placed, nil
-	}
-	return placed, nil
+	return roundHalfAwayFromZero(x), nil
 }
 
 // floorDiv returns floor(a / b) for positive b, matching Python's // operator.
@@ -191,6 +197,24 @@ func (m *OwnershipFrameMask) CoversWhole(first, count int64) bool {
 	return len(sections) == 1 && sections[0].Start == 0 && sections[0].End == count
 }
 
+// ContainsSample reports whether sample falls within an owned track sample range.
+func (m *OwnershipFrameMask) ContainsSample(sample int64) bool {
+	if m == nil || !m.hasMask {
+		return true
+	}
+	idx := sort.Search(len(m.ranges), func(i int) bool {
+		if m.ranges[i].open {
+			return true
+		}
+		return m.ranges[i].end > sample
+	})
+	if idx >= len(m.ranges) {
+		return false
+	}
+	r := m.ranges[idx]
+	return r.start <= sample && (r.open || sample < r.end)
+}
+
 // NormalizeQuoteItems applies D47 quote pairing over consecutive speaker runs.
 // Straight double quotes are paired into curly opening/closing quotes in
 // reading order; a final unmatched straight quote is dropped.
@@ -202,8 +226,11 @@ func NormalizeQuoteItems(texts []string) []string {
 	opening := true
 	result := make([]string, len(texts))
 	for i, value := range texts {
+		if !strings.ContainsRune(value, '"') {
+			result[i] = value
+			continue
+		}
 		var b strings.Builder
-		dropped := false
 		for _, ch := range value {
 			if ch == '"' {
 				if remaining > 1 || !opening {
@@ -213,29 +240,25 @@ func NormalizeQuoteItems(texts []string) []string {
 						b.WriteRune('”')
 					}
 					opening = !opening
-				} else {
-					dropped = true
 				}
 				remaining--
 			} else {
 				b.WriteRune(ch)
 			}
 		}
-		joined := b.String()
-		if dropped && strings.TrimSpace(joined) == "" {
-			result[i] = ""
-		} else {
-			result[i] = joined
-		}
+		result[i] = strings.TrimSpace(b.String())
 	}
 	return result
 }
 
 // NormalizeSegmentQuotes applies D47 quote normalization per consecutive
-// speaker run across segments.
-func NormalizeSegmentQuotes(segments []Segment) {
+// speaker run across segments. Words left empty after removing an orphan
+// straight quote are dropped (never emitted as empty-text items), segment
+// bounds are updated to match surviving words, and segments left with zero
+// words are omitted.
+func NormalizeSegmentQuotes(segments []Segment) []Segment {
 	if len(segments) == 0 {
-		return
+		return segments
 	}
 	first := 0
 	for end := 1; end <= len(segments); end++ {
@@ -249,17 +272,46 @@ func NormalizeSegmentQuotes(segments []Segment) {
 			norm := NormalizeQuoteItems(texts)
 			idx := 0
 			for s := first; s < end; s++ {
-				var segTexts []string
-				for w := range segments[s].Words {
-					segments[s].Words[w].Text = norm[idx]
-					if norm[idx] != "" {
-						segTexts = append(segTexts, norm[idx])
-					}
-					idx++
+				if len(segments[s].Words) == 0 {
+					continue
 				}
+				kept := make([]Word, 0, len(segments[s].Words))
+				segTexts := make([]string, 0, len(segments[s].Words))
+				for _, word := range segments[s].Words {
+					nt := norm[idx]
+					idx++
+					if nt == "" {
+						continue
+					}
+					word.Text = nt
+					kept = append(kept, word)
+					segTexts = append(segTexts, nt)
+				}
+				segments[s].Words = kept
 				segments[s].Text = strings.Join(segTexts, " ")
+				if len(kept) > 0 {
+					startMS, endMS := kept[0].StartMS, kept[0].EndMS
+					for _, w := range kept[1:] {
+						if w.StartMS < startMS {
+							startMS = w.StartMS
+						}
+						if w.EndMS > endMS {
+							endMS = w.EndMS
+						}
+					}
+					segments[s].StartMS = startMS
+					segments[s].EndMS = endMS
+				}
 			}
 			first = end
 		}
 	}
+	out := make([]Segment, 0, len(segments))
+	for _, seg := range segments {
+		if len(seg.Words) == 0 && strings.TrimSpace(seg.Text) == "" {
+			continue
+		}
+		out = append(out, seg)
+	}
+	return out
 }

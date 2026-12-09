@@ -593,10 +593,14 @@ func MergeAndSortSegments(perSpeaker [][]Segment) []Segment {
 		}
 	}
 
-	// Stable ordering makes equal-start words deterministic: they retain the
-	// caller's per-speaker/segment/word order.
+	// Stable ordering by (StartMS, EndMS) makes equal-start words deterministic:
+	// ties on both endpoints retain the caller's per-speaker/segment/word order
+	// (contract/TRANSCRIPTION-PARITY.md §4.1).
 	sort.SliceStable(words, func(i, j int) bool {
-		return words[i].word.StartMS < words[j].word.StartMS
+		if words[i].word.StartMS != words[j].word.StartMS {
+			return words[i].word.StartMS < words[j].word.StartMS
+		}
+		return words[i].word.EndMS < words[j].word.EndMS
 	})
 
 	var merged []Segment
@@ -650,12 +654,12 @@ func MergeAndSortSegments(perSpeaker [][]Segment) []Segment {
 }
 
 func sortSegments(segs []Segment) {
-	// Simple insertion sort; meetings rarely have >10k segments.
-	for i := 1; i < len(segs); i++ {
-		for j := i; j > 0 && segs[j].StartMS < segs[j-1].StartMS; j-- {
-			segs[j], segs[j-1] = segs[j-1], segs[j]
+	sort.SliceStable(segs, func(i, j int) bool {
+		if segs[i].StartMS != segs[j].StartMS {
+			return segs[i].StartMS < segs[j].StartMS
 		}
-	}
+		return segs[i].EndMS < segs[j].EndMS
+	})
 }
 
 func labelForSpeaker(id string, streams []AudioStream) string {

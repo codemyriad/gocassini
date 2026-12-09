@@ -1348,21 +1348,21 @@ func tokensToWords(tokens []string, timestamps, durations []float32) []Word {
 
 	var words []Word
 	var curText strings.Builder
-	var wordStartMs float64 = -1
-	var lastSpeechEndMs float64 = -1
-	var lastTokenEndMs float64 = -1
+	var wordStartMS int64 = -1
+	var lastSpeechEndMS int64 = -1
+	var lastTokenEndMS int64 = -1
 	hasSpeechToken := false
 
 	flush := func() {
 		text := strings.TrimSpace(curText.String())
 		if text != "" {
-			endMs := lastSpeechEndMs
-			if endMs < wordStartMs {
+			endMS := lastSpeechEndMS
+			if endMS < wordStartMS {
 				// Either the word carries no acoustic token at all (a standalone
 				// punctuation mark) or every one of them was stamped before the
 				// word start. Collapse to a zero-length word rather than
 				// inventing an extent.
-				endMs = wordStartMs
+				endMS = wordStartMS
 			}
 			// The punctuation-inclusive end travels with the word as a ceiling,
 			// not as the end. Parakeet's duration head is quantised to at most
@@ -1379,38 +1379,41 @@ func tokensToWords(tokens []string, timestamps, durations []float32) []Word {
 			// onset, so a ceiling there is an invitation to walk the word
 			// across a neighbour's speech. Such a word keeps exactly the
 			// zero-length extent its tokens stamped.
-			capMs := endMs
-			if hasSpeechToken {
-				capMs = maxFloat64(lastTokenEndMs, endMs)
+			capMS := endMS
+			if hasSpeechToken && lastTokenEndMS > capMS {
+				capMS = lastTokenEndMS
 			}
 			words = append(words, Word{
 				Text:      text,
-				StartMS:   int64(wordStartMs),
-				EndMS:     int64(endMs),
-				extentCap: int64(capMs),
+				StartMS:   wordStartMS,
+				EndMS:     endMS,
+				extentCap: capMS,
 			})
 		}
 		curText.Reset()
-		wordStartMs = -1
+		wordStartMS = -1
 		// The end is per word: a word must never inherit the previous word's
 		// end, or a token stamped before it (a zero-duration boundary token,
 		// or a word re-decoded from an overlapping window) silently absorbs
 		// the whole preceding span. The cap and the speech-bearing flag are
 		// per word for the same reason.
-		lastSpeechEndMs = -1
-		lastTokenEndMs = -1
+		lastSpeechEndMS = -1
+		lastTokenEndMS = -1
 		hasSpeechToken = false
 	}
 
 	for i, tok := range tokens {
-		var ts, dur float64
+		var rawTS, rawDur float64
 		if i < len(timestamps) {
-			ts = float64(timestamps[i]) * 1000
+			rawTS = float64(timestamps[i])
 		}
 		if i < len(durations) {
-			dur = float64(durations[i]) * 1000
+			rawDur = float64(durations[i])
 		}
-		end := ts + dur
+		// D16: promote float32 token timestamps/durations to binary64 before
+		// addition/scaling and round half away from zero to integer ms.
+		tsMS := roundHalfAwayFromZero(rawTS * 1000.0)
+		endMS := roundHalfAwayFromZero((rawTS + rawDur) * 1000.0)
 
 		// Sherpa marks word starts in a few different ways depending on the
 		// model: SentencePiece-style ▁ prefixes, standalone space tokens, and
@@ -1425,11 +1428,16 @@ func tokensToWords(tokens []string, timestamps, durations []float32) []Word {
 				continue
 			}
 		}
-		if wordStartMs < 0 {
-			wordStartMs = ts
+		if wordStartMS < 0 {
+			wordStartMS = tsMS
 		}
 		curText.WriteString(tok)
-		lastTokenEndMs = maxFloat64(lastTokenEndMs, ts, end)
+		if tsMS > lastTokenEndMS {
+			lastTokenEndMS = tsMS
+		}
+		if endMS > lastTokenEndMS {
+			lastTokenEndMS = endMS
+		}
 		// The mark itself stays in the word's text; it just may not decide how
 		// far the word reaches. Parakeet stamps a sentence-final mark at the
 		// *next* acoustic onset, so honouring its timestamp stretches the word
@@ -1441,7 +1449,12 @@ func tokensToWords(tokens []string, timestamps, durations []float32) []Word {
 			// at least at the token's own timestamp so a word is never flushed
 			// with an end that precedes its last spoken token.
 			hasSpeechToken = true
-			lastSpeechEndMs = maxFloat64(lastSpeechEndMs, ts, end)
+			if tsMS > lastSpeechEndMS {
+				lastSpeechEndMS = tsMS
+			}
+			if endMS > lastSpeechEndMS {
+				lastSpeechEndMS = endMS
+			}
 		}
 	}
 	flush()

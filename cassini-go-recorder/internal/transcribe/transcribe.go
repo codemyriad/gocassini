@@ -370,7 +370,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		// Step 5 of docs/cohere-final.md: label emitted words before display
 		// formatting (D47 quote normalization alters punctuation tokens).
 		transcriptLanguage = labelSegmentsLanguage(segments)
-		NormalizeSegmentQuotes(segments)
+		segments = NormalizeSegmentQuotes(segments)
 		recordingDetails = &portable.RecordingDetails{
 			WritingDown: &portable.WritingDownDetails{
 				RecognitionProfile: cohereProfile,
@@ -900,7 +900,7 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 		var extraLanguage string
 		if extraCohereProfile != "" {
 			extraLanguage = labelSegmentsLanguage(segs)
-			NormalizeSegmentQuotes(segs)
+			segs = NormalizeSegmentQuotes(segs)
 		}
 		path := fmt.Sprintf("transcript-%s.words.v1.json", id)
 		if err := writeTranscriptWithHashAndLanguage(filepath.Join(outputDir, path), "transcript.words.v1", streams, segs, audioDurationMS, sha256hex, extraLanguage); err != nil {
