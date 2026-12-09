@@ -86,6 +86,13 @@ else is mounted there, and Cassini checks the folder is private before it
 publishes. The `cassini` account can read every recording because it owns them;
 no other account can, unless the recording is shared with it.
 
+Each file is named after the day of the meeting, its title and the end of its
+id, such as `2026-11-29 Weekly standup (YDHBCM).opus`, so people can tell
+recordings apart in Files and in share notifications. The name is only a
+label: Cassini knows each file by its Nextcloud file id, so renaming it in
+Files doesn't lose the meeting, its marks or its shares. Recordings from
+before this change keep their old names for now.
+
 ## Changing who can see a recording
 
 The shares are ordinary Nextcloud file shares, so change them the usual way:

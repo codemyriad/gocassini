@@ -232,15 +232,22 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		return result, fmt.Errorf("unsupported meeting format %q", ext)
 	}
 	ref := meetingRef{ID: req.ImportID, Format: format}
-	name := ref.fileName()
-	remote := ref.legacyArchivePath()
+	var remote string
 	// A re-run goes back over the file the first run delivered, wherever it
-	// is now: the ledger row follows it by Nextcloud id.
+	// is now: the ledger row follows it by Nextcloud id. A first delivery
+	// gets a readable name (#475).
 	if row, ok, err := s.rt.store.meetingLifecycleByID(ctx, ref.ID); err != nil {
 		return result, err
 	} else if ok && row.State == "active" && row.Format == format && row.Path != "" {
-		remote, name = row.Path, path.Base(row.Path)
+		remote = row.Path
+	} else {
+		contentID := result.ContentID
+		ours := func(fileContent, _ string) bool { return contentID != "" && fileContent == contentID }
+		if remote, err = s.cfg.firstDeliveryRemote(ctx, s.client, entry, ref, ours); err != nil {
+			return result, err
+		}
 	}
+	name := path.Base(remote)
 	for _, dir := range recordingsTreeDirs(ncRecordingsRoot) {
 		if err := s.cfg.davMkcol(ctx, s.client, ncRecordingsOwner, dir); err != nil {
 			return result, fmt.Errorf("create private archive directory %s: %w", dir, err)

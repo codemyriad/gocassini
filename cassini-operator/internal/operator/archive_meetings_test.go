@@ -142,7 +142,7 @@ func TestOwnerMeetingFileFollowsTheFileID(t *testing.T) {
 }
 
 // A published recording records its file at once, with its age from the
-// meeting's own dates; one already recorded is left as it is.
+// meeting's own dates, or from now; one already recorded is left as it is.
 func TestPublishingAdoptsTheMeetingsFile(t *testing.T) {
 	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
 	if err != nil {
@@ -163,8 +163,8 @@ func TestPublishingAdoptsTheMeetingsFile(t *testing.T) {
 		t.Fatalf("a republish replaced the row: %+v", row)
 	}
 	rt.adoptPublishedMeeting(ctx, meetingRef{ID: "JOB2", Format: meetingFormatOpus}, 7, ncRecordingsRoot+"/meetings/JOB2.opus", json.RawMessage(`{"id":"JOB2"}`))
-	if _, ok, _ := store.meetingLifecycle(ctx, "JOB2"); ok {
-		t.Fatal("a meeting without dates was adopted")
+	if row, ok, _ := store.meetingLifecycle(ctx, "JOB2"); !ok || row.FileID != 7 || row.CreatedAtUTC == "" {
+		t.Fatalf("a meeting without dates: row = %+v, %v; want one aged from now", row, ok)
 	}
 	if logs.Len() != 0 {
 		t.Fatalf("logged: %s", logs.String())

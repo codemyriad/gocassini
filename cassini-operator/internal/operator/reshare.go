@@ -223,25 +223,46 @@ func (s *directSharesPublishSink) captureModeratorsForReshare(ctx context.Contex
 // deliveredMeetingPath is where publication put the job's meeting: an audio
 // recording or a transcript-only one.
 func (s *directSharesPublishSink) deliveredMeetingPath(ctx context.Context, jobID string) (string, error) {
-	if remote, err := s.cfg.ownerMeetingFile(ctx, jobID); err == nil {
+	exists := func(remote string) (bool, error) {
 		state, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)
 		if err != nil {
-			return "", fmt.Errorf("inspect delivered recording: %w", err)
+			return false, fmt.Errorf("inspect delivered recording: %w", err)
 		}
-		if state.Exists {
-			return remote, nil
-		}
-	} else if errors.Is(err, errMeetingRetired) {
+		return state.Exists, nil
+	}
+	// The ledger row knows the file, whatever it is called.
+	row, ok, err := s.rt.store.meetingLifecycleByID(ctx, jobID)
+	if err != nil {
 		return "", err
 	}
-	// From before readable names, a file the ledger does not know yet.
+	if ok {
+		if row.State == "retiring" || row.State == "retired" {
+			return "", errMeetingRetired
+		}
+		if found, err := exists(row.Path); err != nil || found {
+			return row.Path, err
+		}
+	}
+	// Else the archive's own listing, by file id, name or tags.
+	cfg := s.cfg
+	cfg.lifecycle = s.rt.store
+	if names, err := cfg.ownerRecordingNames(ctx, s.client); err == nil {
+		found := ""
+		for fileID, ref := range cfg.archiveMeetingRefs(ctx, s.client, names) {
+			if ref.ID == jobID && (found == "" || ref.Format == meetingFormatOpus) {
+				found = ncRecordingsRoot + "/meetings/" + names[fileID]
+			}
+		}
+		if found != "" {
+			return found, nil
+		}
+	}
+	// From before readable names, a file the listing could not show.
 	for _, ref := range meetingRefsForID(jobID) {
 		remote := ref.legacyArchivePath()
-		state, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)
-		if err != nil {
-			return "", fmt.Errorf("inspect delivered recording: %w", err)
-		}
-		if state.Exists {
+		if found, err := exists(remote); err != nil {
+			return "", err
+		} else if found {
 			return remote, nil
 		}
 	}
