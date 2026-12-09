@@ -289,6 +289,8 @@
       "failed_stalled": "A transferência a partir dos seus Ficheiros parou. Tente novamente.",
       "failed_timed_out": "A importação demorou demasiado. Tente novamente.",
       "failed_invalid_file": "Não é um ficheiro de reunião válido do Cassini",
+      "failed_duplicate": "",
+      "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Este áudio não pode ser usado: não é possível lê-lo ou tem mais de 12 horas",
       "settled_staged": "Enviado, não iniciado",
       "settled_canceled": "Cancelado",
@@ -322,6 +324,8 @@
       "file_unreadable": "Não foi possível ler este ficheiro, por isso foi ignorado. Tente adicioná-lo novamente.",
       "file_damaged": "Este ficheiro está danificado ou incompleto, por isso foi ignorado. Se veio do Cassini, transfira-o novamente e tente outra vez.",
       "file_newer": "Este ficheiro foi criado por uma versão mais recente do Cassini, por isso foi ignorado. Peça ao seu administrador para atualizar o Cassini.",
+      "file_duplicate": "",
+      "file_duplicate_hidden": "",
       "untitled": "Reunião sem título"
     },
     "tags": {

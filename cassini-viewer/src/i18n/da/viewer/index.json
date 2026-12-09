@@ -289,6 +289,8 @@
       "failed_stalled": "Hentningen fra dine Filer stoppede. Prøv igen.",
       "failed_timed_out": "Importen tog for lang tid. Prøv igen.",
       "failed_invalid_file": "Ikke en gyldig mødefil fra Cassini",
+      "failed_duplicate": "",
+      "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Denne lyd kan ikke bruges: den kan ikke læses, eller den er længere end 12 timer",
       "settled_staged": "Overført, ikke startet",
       "settled_canceled": "Annulleret",
@@ -322,6 +324,8 @@
       "file_unreadable": "Denne fil kunne ikke læses, så den blev sprunget over. Prøv at tilføje den igen.",
       "file_damaged": "Denne fil er beskadiget eller ufuldstændig, så den blev sprunget over. Hvis den kommer fra Cassini, så hent den igen og prøv igen.",
       "file_newer": "Denne fil er lavet med en nyere version af Cassini, så den blev sprunget over. Bed din administrator om at opdatere Cassini.",
+      "file_duplicate": "",
+      "file_duplicate_hidden": "",
       "untitled": "Møde uden titel"
     },
     "tags": {

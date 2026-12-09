@@ -289,6 +289,8 @@
       "failed_stalled": "La descarga desde tus Archivos se detuvo. Inténtalo de nuevo.",
       "failed_timed_out": "La importación tardó demasiado. Inténtalo de nuevo.",
       "failed_invalid_file": "No es un archivo de reunión válido de Cassini",
+      "failed_duplicate": "",
+      "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Este audio no se puede usar: no se puede leer o dura más de 12 horas",
       "settled_staged": "Subido, sin empezar",
       "settled_canceled": "Cancelada",
@@ -322,6 +324,8 @@
       "file_unreadable": "No se pudo leer este archivo, así que se omitió. Prueba a añadirlo de nuevo.",
       "file_damaged": "Este archivo está dañado o incompleto, así que se omitió. Si viene de Cassini, descárgalo de nuevo y vuelve a intentarlo.",
       "file_newer": "Este archivo se creó con una versión más reciente de Cassini, así que se omitió. Pide a tu administrador que actualice Cassini.",
+      "file_duplicate": "",
+      "file_duplicate_hidden": "",
       "untitled": "Reunión sin título"
     },
     "tags": {
