@@ -90,8 +90,13 @@ Each file is named after the day of the meeting, its title and the end of its
 id, such as `2026-11-29 Weekly standup (YDHBCM).opus`, so people can tell
 recordings apart in Files and in share notifications. The name is only a
 label: Cassini knows each file by its Nextcloud file id, so renaming it in
-Files doesn't lose the meeting, its marks or its shares. Recordings from
-before this change keep their old names for now.
+Files doesn't lose the meeting, its marks or its shares. When you rename a
+meeting in Cassini, its file is renamed to match. Recordings from before
+readable names are renamed once, in the background, when Cassini starts.
+
+People keep the name a recording had when it was shared with them: Nextcloud
+doesn't rename their copy when the file is renamed. Anyone it is shared with
+later gets the new name.
 
 ## Changing who can see a recording
 
