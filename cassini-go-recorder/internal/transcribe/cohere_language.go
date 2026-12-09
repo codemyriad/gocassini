@@ -279,10 +279,16 @@ func defaultCohereLanguageClassifier() *cohereLanguageClassifier {
 	return defaultLangModel
 }
 
+// cohereLanguageScorer scores one 32-token (or >= 4 remainder) block and
+// returns the confident language code or "" on abstention.
+type cohereLanguageScorer interface {
+	label(words []string) string
+}
+
 // CohereLanguageEvidence scores disjoint 32-token blocks per track (plus a
 // final remainder of >= 4 tokens) and emits the sole confident label or "und".
 type CohereLanguageEvidence struct {
-	model   *cohereLanguageClassifier
+	model   cohereLanguageScorer
 	pending map[int][]string
 	labels  map[string]struct{}
 }
@@ -291,8 +297,16 @@ type CohereLanguageEvidence struct {
 // bundled hash-pinned lid.176.ftz classifier. If the asset is missing or
 // corrupt, Finish degrades gracefully to "und".
 func NewCohereLanguageEvidence() *CohereLanguageEvidence {
+	var scorer cohereLanguageScorer
+	if m := defaultCohereLanguageClassifier(); m != nil {
+		scorer = m
+	}
+	return newCohereLanguageEvidenceWithScorer(scorer)
+}
+
+func newCohereLanguageEvidenceWithScorer(scorer cohereLanguageScorer) *CohereLanguageEvidence {
 	return &CohereLanguageEvidence{
-		model:   defaultCohereLanguageClassifier(),
+		model:   scorer,
 		pending: make(map[int][]string),
 		labels:  make(map[string]struct{}),
 	}

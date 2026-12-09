@@ -166,9 +166,95 @@
         "writingDown": {
           "type": "object",
           "properties": {
+            "wallDurationMs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "resumed": {
+              "type": "boolean"
+            },
+            "speechSegments": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "speakerSeparation": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": ["completed", "partial", "skipped", "failed"]
+                },
+                "modelId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "modelRevision": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "speakersFound": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                },
+                "reused": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "modelsNotInstalled",
+                    "modelNotReady",
+                    "unavailable",
+                    "notApplicable",
+                    "tooShort",
+                    "processingFailed",
+                    "lowDisk"
+                  ]
+                }
+              },
+              "required": ["status"],
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "status": { "enum": ["completed", "partial"] }
+                    }
+                  },
+                  "then": {
+                    "required": ["modelId", "modelRevision", "speakersFound", "reused"]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "status": { "enum": ["skipped", "failed"] }
+                    }
+                  },
+                  "then": {
+                    "required": ["reason"]
+                  }
+                }
+              ]
+            },
+            "offsetsAssumedZero": {
+              "type": "boolean"
+            },
+            "silentTracks": {
+              "type": "array",
+              "maxItems": 1001,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
             "recognitionProfile": {
               "type": "string",
-              "enum": ["cohere-vad-final-v1", "cohere-final-v1"]
+              "minLength": 1,
+              "maxLength": 200
             }
           }
         }

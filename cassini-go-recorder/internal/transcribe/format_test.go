@@ -210,9 +210,11 @@ func TestMergeAndSortSegmentsSplitsAroundInterjection(t *testing.T) {
 }
 
 func TestMergeAndSortSegmentsRetainsStableEqualTimeOrder(t *testing.T) {
+	// Contract §4.1: sort by (startMs, endMs) with stable tie-breaking
+	// preserving session track order when both endpoints match.
 	got := MergeAndSortSegments([][]Segment{
 		{{SpeakerID: "spk_a", Words: []Word{{Text: "a", StartMS: 100, EndMS: 200}}}},
-		{{SpeakerID: "spk_b", Words: []Word{{Text: "b", StartMS: 100, EndMS: 150}}}},
+		{{SpeakerID: "spk_b", Words: []Word{{Text: "b", StartMS: 100, EndMS: 200}}}},
 	})
 
 	if len(got) != 2 {

@@ -162,9 +162,27 @@ type RecordingDetails struct {
 	WritingDown *WritingDownDetails `json:"writingDown,omitempty"`
 }
 
-// WritingDownDetails records how a meeting's saved transcript was produced.
+// WritingDownDetails records how a meeting's saved transcript was produced
+// (contract/meeting.schema.json & contract/TRANSCRIPTION-PARITY.md §4.3).
 type WritingDownDetails struct {
-	RecognitionProfile string `json:"recognitionProfile,omitempty"`
+	WallDurationMS     *int64                    `json:"wallDurationMs,omitempty"`
+	Resumed            *bool                     `json:"resumed,omitempty"`
+	SpeechSegments     *int                      `json:"speechSegments,omitempty"`
+	SpeakerSeparation  *SpeakerSeparationDetails `json:"speakerSeparation,omitempty"`
+	OffsetsAssumedZero *bool                     `json:"offsetsAssumedZero,omitempty"`
+	SilentTracks       []string                  `json:"silentTracks,omitempty"`
+	RecognitionProfile string                    `json:"recognitionProfile,omitempty"`
+}
+
+// SpeakerSeparationDetails mirrors recordingDetails.writingDown.speakerSeparation
+// in contract/meeting.schema.json.
+type SpeakerSeparationDetails struct {
+	Status        string `json:"status,omitempty"`
+	ModelID       string `json:"modelId,omitempty"`
+	ModelRevision string `json:"modelRevision,omitempty"`
+	SpeakersFound *int   `json:"speakersFound,omitempty"`
+	Reused        *bool  `json:"reused,omitempty"`
+	Reason        string `json:"reason,omitempty"`
 }
 
 type RecordingProvenance struct {
