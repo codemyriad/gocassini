@@ -86,7 +86,10 @@ func (rt *Runtime) recordPublishedContent(ctx context.Context, meeting meetingRe
 // startMeetingContentBackfill records the content id of every archived
 // meeting that has none yet, in the background: meetings from before the
 // table existed, and any whose publish could not record it. Each start runs
-// it; once every meeting is recorded it lists the archive and reads nothing.
+// it; once every meeting is recorded it only lists the archive. A file that
+// carries no content id (one from before the tag) is read again each start,
+// at most its first megabyte for a recording: nothing remembers it, so a
+// file upgraded later is still read.
 func (rt *Runtime) startMeetingContentBackfill(cfg ExAppConfig) {
 	if rt.store == nil || !cfg.Active || rt.resolvedPublishSinkName() != publishSinkNextcloudFiles {
 		return
@@ -201,7 +204,12 @@ func (rt *Runtime) remoteContentID(ctx context.Context, cfg ExAppConfig, client 
 		return "", err
 	}
 	defer drainClose(resp.Body)
-	contentID, err := contentIDFrom(resp.Body, meeting.Format)
+	body := &bodyErrReader{r: resp.Body}
+	contentID, err := contentIDFrom(body, meeting.Format)
+	if body.err != nil {
+		// A download cut short says nothing about the file: try again.
+		return "", fmt.Errorf("read %s: %w", rel, body.err)
+	}
 	if errors.Is(err, errOpusTagNotFound) {
 		return "", fmt.Errorf("%s carries no CASSINI_MEETING_ID tag: %w", rel, errNoContentID)
 	}

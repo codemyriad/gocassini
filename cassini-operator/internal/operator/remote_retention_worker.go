@@ -75,17 +75,36 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 	formats := map[int64]meetingFormat{}
 	// Two files for one meeting, one per format, leave it unclear which one
 	// retention manages. That meeting is left alone; the others go ahead.
+	// A meeting the ledger already tracks is managed by its file id, so no
+	// other file makes it unclear; and a file only its tags tie to a meeting
+	// (a copy made in Files) does not compete with one its name ties to.
 	ambiguous := map[string]bool{}
 	// Which meeting a file holds comes from its Nextcloud id (or, before
 	// readable names, its name, or else its tags); a file none of those
 	// names has no provenance to establish.
-	for id, ref := range s.exapp.archiveMeetingRefs(ctx, s.client, names) {
-		logical := ref.ID
+	refs, fromTags := s.exapp.archiveMeetingRefsBySource(ctx, s.client, names)
+	byMeeting := map[string][]int64{}
+	for id, ref := range refs {
 		formats[id] = ref.Format
-		if previous, ok := ids[logical]; ok && previous != id {
+		byMeeting[ref.ID] = append(byMeeting[ref.ID], id)
+	}
+	for logical, files := range byMeeting {
+		if _, tracked := byName[logical]; tracked {
+			continue
+		}
+		strong := files[:0:0]
+		for _, id := range files {
+			if !fromTags[id] {
+				strong = append(strong, id)
+			}
+		}
+		if len(strong) > 0 {
+			files = strong
+		}
+		if len(files) > 1 {
 			ambiguous[logical] = true
 		}
-		ids[logical] = id
+		ids[logical] = files[0]
 	}
 	skipped := []remoteRetentionEffect{}
 	for logical := range ambiguous {

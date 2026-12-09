@@ -23,8 +23,19 @@ import (
 // meetings with one title on one day apart; when even that clashes, it grows
 // until the whole id is used.
 
-// readableTitleMax bounds the title part of a name, in characters.
-const readableTitleMax = 80
+// readableTitleMax bounds the title part of a name, in characters, and
+// readableTitleMaxBytes in UTF-8 bytes: Nextcloud refuses a name over 255
+// bytes, and the day, the id end and the extension take up to 45 more.
+const (
+	readableTitleMax      = 80
+	readableTitleMaxBytes = 160
+)
+
+// readableNameDayKey, in an entry, fixes the day a name carries. A file
+// renamed after its meeting's title keeps the day it was first named with:
+// an entry's dates can arrive or change after the first delivery, and a name
+// must not move each time they do.
+const readableNameDayKey = "cassiniNameDay"
 
 // readableShortIDLengths are the lengths of id end tried in turn.
 var readableShortIDLengths = []int{6, 8, 12}
@@ -40,10 +51,11 @@ func readableMeetingName(entry json.RawMessage, ref meetingRef, shortLen int) st
 		RecordedAtLocal string `json:"recordedAtLocal"`
 		RecordedAtUTC   string `json:"recordedAtUtc"`
 		CreatedAtUTC    string `json:"createdAtUtc"`
+		NameDay         string `json:"cassiniNameDay"`
 	}
 	_ = json.Unmarshal(entry, &fields)
 	day := ""
-	for _, candidate := range []string{fields.RecordedAtLocal, fields.DateLabel, fields.RecordedAtUTC, fields.CreatedAtUTC} {
+	for _, candidate := range []string{fields.NameDay, fields.RecordedAtLocal, fields.DateLabel, fields.RecordedAtUTC, fields.CreatedAtUTC} {
 		if m := isoDatePrefix.FindString(strings.TrimSpace(candidate)); m != "" {
 			day = m
 			break
@@ -65,14 +77,16 @@ func readableMeetingName(entry json.RawMessage, ref meetingRef, shortLen int) st
 
 // fileNameTitle is a title made safe for a file name everywhere Nextcloud
 // syncs it: no path separators, no characters Windows refuses, no control
-// characters, single spaces, at most readableTitleMax characters, and no
-// trailing dot or space.
+// characters, no characters outside the Basic Multilingual Plane (emoji:
+// Nextcloud on MySQL without utf8mb4 refuses them in names), single spaces,
+// at most readableTitleMax characters and readableTitleMaxBytes bytes, cut on
+// a character, and no trailing dot or space.
 func fileNameTitle(title string) string {
 	var b strings.Builder
 	space := false
 	for _, r := range title {
 		switch {
-		case r == utf8.RuneError || unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r):
+		case r == utf8.RuneError || r > 0xFFFF || unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r):
 			r = ' '
 		}
 		if unicode.IsSpace(r) {
@@ -88,6 +102,10 @@ func fileNameTitle(title string) string {
 	out := strings.TrimSpace(b.String())
 	if utf8.RuneCountInString(out) > readableTitleMax {
 		out = string([]rune(out)[:readableTitleMax])
+	}
+	for len(out) > readableTitleMaxBytes {
+		_, size := utf8.DecodeLastRuneInString(out)
+		out = out[:len(out)-size]
 	}
 	return strings.TrimRight(out, ". ")
 }

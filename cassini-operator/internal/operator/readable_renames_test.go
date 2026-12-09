@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -18,9 +19,13 @@ import (
 // movingArchive is the owner's meetings folder: files by name, each with a
 // Nextcloud id a move keeps.
 type movingArchive struct {
-	mu    sync.Mutex
-	files map[string]int64 // name -> file id
-	moves []string
+	mu      sync.Mutex
+	files   map[string]int64 // name -> file id
+	moves   []string
+	deleted []string
+	// leafFailsAfterMove makes Nextcloud fail to answer for a single file
+	// once something has moved: a slow or briefly refusing server.
+	leafFailsAfterMove bool
 }
 
 func (a *movingArchive) server(t *testing.T) *httptest.Server {
@@ -42,6 +47,8 @@ func (a *movingArchive) server(t *testing.T) *httptest.Server {
 			b.WriteString(`</d:multistatus>`)
 			w.WriteHeader(http.StatusMultiStatus)
 			_, _ = w.Write([]byte(b.String()))
+		case r.Method == "PROPFIND" && a.leafFailsAfterMove && len(a.moves) > 0:
+			w.WriteHeader(http.StatusServiceUnavailable)
 		case r.Method == "PROPFIND":
 			id, ok := a.files[name]
 			if !ok {
@@ -62,6 +69,10 @@ func (a *movingArchive) server(t *testing.T) *httptest.Server {
 			a.files[to] = id
 			a.moves = append(a.moves, name+" -> "+to)
 			w.WriteHeader(http.StatusCreated)
+		case r.Method == http.MethodDelete:
+			delete(a.files, name)
+			a.deleted = append(a.deleted, name)
+			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodGet:
 			if _, ok := a.files[name]; !ok {
 				w.WriteHeader(http.StatusNotFound)
@@ -177,5 +188,130 @@ func TestARenamedMeetingMovesItsFile(t *testing.T) {
 	}
 	if row, _, _ := rt.store.meetingLifecycle(ctx, "01KWBR2JG1Q61ZD5FWYDAAVQ63"); row.Path != ncRecordingsRoot+"/meetings/2026-11-02 Retro (YDAAVQ63).opus" {
 		t.Fatalf("row path = %q", row.Path)
+	}
+}
+
+// A file renamed in Files since Cassini last saw it is moved from where it
+// is now; a readable name keeps its day when only the title changes, even
+// when the meeting's dates say another day or none.
+func TestARenameFollowsTheFileAndKeepsItsDay(t *testing.T) {
+	archive := &movingArchive{files: map[string]int64{"my notes.opus": 21}}
+	rt, cfg, client, logs := renameFixture(t, archive)
+	ctx := context.Background()
+	adoptTestMeeting(t, rt.store, "01KWBR2JG1Q61ZD5FWYDAAVQ63", 21, "2026-10-05 Standup (AAVQ63).opus")
+	entry := `{"id":"01KWBR2JG1Q61ZD5FWYDAAVQ63","title":"Retro","audioPath":"./meetings/01KWBR2JG1Q61ZD5FWYDAAVQ63.opus"}`
+	if err := rt.meetingMetadata.Put(ctx, 21, meetingRef{ID: "01KWBR2JG1Q61ZD5FWYDAAVQ63", Format: meetingFormatOpus}, json.RawMessage(entry)); err != nil {
+		t.Fatal(err)
+	}
+	// "my notes.opus" has no day: the name takes today's.
+	if moved, err := rt.renameToReadable(ctx, cfg, client, "01KWBR2JG1Q61ZD5FWYDAAVQ63"); err != nil || !moved {
+		t.Fatalf("moved=%v err=%v\n%s", moved, err, logs.String())
+	}
+	if len(archive.moves) != 1 || !strings.HasPrefix(archive.moves[0], "my notes.opus -> ") {
+		t.Fatalf("moves = %v", archive.moves)
+	}
+	// Someone renames it in Files, keeping a day; a later title change keeps it.
+	archive.files = map[string]int64{"2025-01-02 Retro (AAVQ63).opus": 21}
+	if err := rt.store.moveMeetingLifecyclePath(ctx, "01KWBR2JG1Q61ZD5FWYDAAVQ63", 21, rowPath(t, rt), ncRecordingsRoot+"/meetings/stale.opus"); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := rt.renameToReadable(ctx, cfg, client, "01KWBR2JG1Q61ZD5FWYDAAVQ63"); err != nil || moved {
+		t.Fatalf("same title on its own day: moved=%v err=%v", moved, err)
+	}
+	if got := rowPath(t, rt); got != ncRecordingsRoot+"/meetings/2025-01-02 Retro (AAVQ63).opus" {
+		t.Fatalf("row path = %q, want the file's real path", got)
+	}
+}
+
+func rowPath(t *testing.T, rt *Runtime) string {
+	t.Helper()
+	row, ok, err := rt.store.meetingLifecycle(context.Background(), "01KWBR2JG1Q61ZD5FWYDAAVQ63")
+	if err != nil || !ok {
+		t.Fatalf("row: %v %v", ok, err)
+	}
+	return row.Path
+}
+
+// Once Nextcloud has taken a move, the ledger records it, even when
+// Nextcloud then fails to confirm the file is there.
+func TestAMoveIsRecordedEvenWhenItsCheckFails(t *testing.T) {
+	archive := &movingArchive{files: map[string]int64{"2026-11-02 Standup (AAVQ63).opus": 21}, leafFailsAfterMove: true}
+	rt, cfg, client, logs := renameFixture(t, archive)
+	ctx := context.Background()
+	adoptTestMeeting(t, rt.store, "01KWBR2JG1Q61ZD5FWYDAAVQ63", 21, "2026-11-02 Standup (AAVQ63).opus")
+	indexRenameMeeting(t, rt, 21, "01KWBR2JG1Q61ZD5FWYDAAVQ63", "Retro")
+	if moved, err := rt.renameToReadable(ctx, cfg, client, "01KWBR2JG1Q61ZD5FWYDAAVQ63"); err != nil || !moved {
+		t.Fatalf("moved=%v err=%v\n%s", moved, err, logs.String())
+	}
+	if got := rowPath(t, rt); got != ncRecordingsRoot+"/meetings/2026-11-02 Retro (AAVQ63).opus" {
+		t.Fatalf("row path = %q", got)
+	}
+	if !strings.Contains(logs.String(), "WARNING: readable name") {
+		t.Fatalf("the failed check is not logged:\n%s", logs.String())
+	}
+}
+
+// A store the pass cannot read is a failure, retried, not a skipped file.
+func TestTheRenamePassCountsUnreadableMetadataAsFailed(t *testing.T) {
+	archive := &movingArchive{files: map[string]int64{"01KWBR2JG1Q61ZD5FWYDAAVQ63.opus": 21}}
+	rt, cfg, client, _ := renameFixture(t, archive)
+	ctx := context.Background()
+	seedJobRow(t, rt.store.db, seededJobRow{ID: "01KWBR2JG1Q61ZD5FWYDAAVQ63", Stage: "done", State: "succeeded", CreatedAt: "2026-11-02T09:00:00.000000000Z"})
+	indexRenameMeeting(t, rt, 21, "01KWBR2JG1Q61ZD5FWYDAAVQ63", "Standup")
+	rt.meetingMetadata.Close()
+	if failed, err := rt.renameLegacyFiles(ctx, cfg, client); err != nil || failed != 1 || len(archive.moves) != 0 {
+		t.Fatalf("failed=%d err=%v moves=%v", failed, err, archive.moves)
+	}
+}
+
+// A re-run sealed in the other format replaces the meeting's file: the
+// ledger moves to the new one and the old file is deleted, so it is not
+// left shared after retention retires the meeting. A meeting whose file was
+// deleted in Files gets a new one the same way.
+func TestADeliveryInTheOtherFormatReplacesTheMeetingsFile(t *testing.T) {
+	archive := &movingArchive{files: map[string]int64{"2026-11-02 Standup (AAVQ63).opus": 21}}
+	rt, cfg, client, _ := renameFixture(t, archive)
+	ctx := context.Background()
+	adoptTestMeeting(t, rt.store, "01KWBR2JG1Q61ZD5FWYDAAVQ63", 21, "2026-11-02 Standup (AAVQ63).opus")
+	entry := json.RawMessage(`{"title":"Standup","createdAtUtc":"2026-11-02T09:00:00Z"}`)
+	ref := meetingRef{ID: "01KWBR2JG1Q61ZD5FWYDAAVQ63", Format: meetingFormatJSON}
+	ours := func(string, string) bool { return true }
+	target, err := rt.meetingDeliveryTarget(ctx, cfg, client, entry, ref, ours)
+	if err != nil || target.replaces == nil || target.replaces.FileID != 21 || target.remote != ncRecordingsRoot+"/meetings/2026-11-02 Standup (AAVQ63).json" {
+		t.Fatalf("target = %+v, %v", target, err)
+	}
+	archive.files[path.Base(target.remote)] = 22 // the re-run's upload
+	if err := rt.replaceMeetingFile(ctx, cfg, client, *target.replaces, ref, 22, target.remote); err != nil {
+		t.Fatal(err)
+	}
+	row, _, _ := rt.store.meetingLifecycle(ctx, ref.ID)
+	if row.FileID != 22 || row.Format != meetingFormatJSON || row.Path != target.remote {
+		t.Fatalf("row = %+v, target %q", row, target.remote)
+	}
+	if fmt.Sprint(archive.deleted) != "[2026-11-02 Standup (AAVQ63).opus]" {
+		t.Fatalf("deleted = %v", archive.deleted)
+	}
+	// Its file deleted in Files, the meeting gets a new one.
+	delete(archive.files, path.Base(target.remote))
+	target, err = rt.meetingDeliveryTarget(ctx, cfg, client, entry, ref, ours)
+	if err != nil || target.replaces == nil || target.replaces.FileID != 22 {
+		t.Fatalf("after deletion: target = %+v, %v", target, err)
+	}
+}
+
+// A re-publish goes back over the meeting's file where it is now, renamed
+// in Files or not: never a second copy at the old name.
+func TestADeliveryFindsTheMeetingsRenamedFile(t *testing.T) {
+	archive := &movingArchive{files: map[string]int64{"Board minutes.opus": 21}}
+	rt, cfg, client, _ := renameFixture(t, archive)
+	ctx := context.Background()
+	adoptTestMeeting(t, rt.store, "01KWBR2JG1Q61ZD5FWYDAAVQ63", 21, "2026-11-02 Standup (AAVQ63).opus")
+	ref := meetingRef{ID: "01KWBR2JG1Q61ZD5FWYDAAVQ63", Format: meetingFormatOpus}
+	target, err := rt.meetingDeliveryTarget(ctx, cfg, client, json.RawMessage(`{}`), ref, nil)
+	if err != nil || target.replaces != nil || target.remote != ncRecordingsRoot+"/meetings/Board minutes.opus" {
+		t.Fatalf("target = %+v, %v", target, err)
+	}
+	if got := rowPath(t, rt); got != target.remote {
+		t.Fatalf("row path = %q", got)
 	}
 }

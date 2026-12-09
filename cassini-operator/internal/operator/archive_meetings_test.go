@@ -170,3 +170,39 @@ func TestPublishingAdoptsTheMeetingsFile(t *testing.T) {
 		t.Fatalf("logged: %s", logs.String())
 	}
 }
+
+// Nextcloud refusing to hand over a file says nothing about the file: it is
+// read again next time, not taken as "no meeting" for an hour. A file whose
+// tags name no meeting is remembered.
+func TestARefusedTagReadIsNotRemembered(t *testing.T) {
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	var refuse atomic.Bool
+	refuse.Store(true)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if refuse.Load() {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte("not a recording"))
+	}))
+	defer srv.Close()
+	cfg := testExAppConfig(srv.URL)
+	cfg.lifecycle = store
+	const fileID = int64(9101)
+	defer archiveTagReads.Delete(fileID)
+	if _, ok := cfg.meetingFromTags(context.Background(), srv.Client(), fileID, "2026-12-01 Standup (ABCDEF).opus", meetingFormatOpus); ok {
+		t.Fatal("a refused read named a meeting")
+	}
+	if _, cached := archiveTagReads.Load(fileID); cached {
+		t.Fatal("a refused read was remembered")
+	}
+	refuse.Store(false)
+	cfg.meetingFromTags(context.Background(), srv.Client(), fileID, "2026-12-01 Standup (ABCDEF).opus", meetingFormatOpus)
+	if _, cached := archiveTagReads.Load(fileID); !cached {
+		t.Fatal("a file that names no meeting was not remembered")
+	}
+}

@@ -97,3 +97,36 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 		})
 	}
 }
+
+// A copy of a meeting's file made in Files carries the original's tags, so
+// only its tags tie it to the meeting: it does not make the meeting
+// ambiguous, and retention keeps managing the original.
+func TestRetentionIgnoresACopyOnlyItsTagsTieToTheMeeting(t *testing.T) {
+	rt, close := newBareSealRuntime(t)
+	defer close()
+	ctx := context.Background()
+	insertJob(t, rt.store.db, "m", "2026-09-29T12:00:00Z")
+	if _, err := rt.store.db.Exec(`UPDATE job_attempts SET stage='done',state='succeeded',record_finished_at='2026-09-29T12:00:00Z' WHERE job_id='m'`); err != nil {
+		t.Fatal(err)
+	}
+	metadata, err := openMeetingMetadataStore(filepath.Join(t.TempDir(), "meetings.sqlite3"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer metadata.Close()
+	raw, _ := json.Marshal(map[string]string{"audioPath": "./meetings/m.opus", "createdAtUtc": "2026-03-05T13:38:29Z"})
+	if err := metadata.Put(ctx, 42, fileRef("m.opus"), raw); err != nil {
+		t.Fatal(err)
+	}
+	archiveTagReads.Store(int64(43), archiveTagRead{ref: meetingRef{ID: "m", Format: meetingFormatOpus}, at: time.Now()})
+	defer archiveTagReads.Delete(int64(43))
+	names := map[int64]string{42: "m.opus", 43: "Copy of m.opus"}
+	service := &annotationService{rt: rt, exapp: ExAppConfig{meetingMetadata: metadata, sharePaths: &recordingSharePathCache{ownerNames: names, ownerExpires: time.Now().Add(time.Hour)}}}
+	meetings, skipped, err := service.retentionInventory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(meetings) != 1 || meetings[0].FileID != 42 || len(skipped) != 0 {
+		t.Fatalf("inventory = %+v, skipped %+v", meetings, skipped)
+	}
+}
