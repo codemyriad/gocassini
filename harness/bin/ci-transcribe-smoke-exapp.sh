@@ -149,8 +149,9 @@ python3 - "${LOG_DIR}/models.json" <<'CHECK'
 import json,sys
 models=json.load(open(sys.argv[1]))
 assert all(not m['installed'] and not m['ready'] for m in models), models
-# Three speech tiers, and the optional speaker separation model.
-assert len([m for m in models if m['kind']=='speech'])==3, models
+# Three Parakeet speech tiers + Cohere Nano Q4_K_M, and the optional speaker separation model.
+assert len([m for m in models if m['kind']=='speech'])==4, models
+assert any(m['id']=='cohere-transcribe-2-nano-q4km-v1' and m['kind']=='speech' for m in models), models
 assert any(m['id']=='nemotron-3-diarization-int8' and m['kind']=='diarization' for m in models), models
 # Every image ships the Cassini runtime with Nemotron: a stock library would
 # list the diarizer and never run it (Settings: "runtime cannot run it").

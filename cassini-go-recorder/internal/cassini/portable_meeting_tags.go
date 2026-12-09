@@ -38,12 +38,18 @@ func assembleTranscriptInputs(manifest portable.Manifest, source portableMeeting
 		if err != nil {
 			return nil, "", err
 		}
+		lang := source.Transcript.Language
+		if lang == "" && manifest.Provenance != nil && manifest.Provenance.SpeechToText != nil {
+			lang = manifest.Provenance.SpeechToText.Language
+		}
 		inputs = append(inputs, portable.TranscriptInput{
 			ID:           portable.DefaultWordsTranscriptID,
 			Default:      true,
+			Language:     lang,
 			CreatedAtUTC: manifest.Meeting.ProcessedAtUTC,
 			Body: portable.TranscriptBody{
 				Format:    "cassini.words.v1",
+				Language:  lang,
 				WordCount: len(items),
 				Items:     items,
 			},

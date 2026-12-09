@@ -233,11 +233,21 @@ func RecognizerBackends() []string {
 // ResolveRecognizerBackend returns the backend id to use: an explicit value
 // wins, otherwise CASSINI_STT_BACKEND, otherwise the bundled decoder.
 func ResolveRecognizerBackend(explicit string) string {
+	return ResolveRecognizerBackendForModel(explicit, "")
+}
+
+// ResolveRecognizerBackendForModel returns the backend id for model: an
+// explicit value wins, then CASSINI_STT_BACKEND, then the model's native
+// backend (cohere for Cohere GGUF models, sherpa-onnx otherwise).
+func ResolveRecognizerBackendForModel(explicit string, model ModelID) string {
 	if id := strings.TrimSpace(strings.ToLower(explicit)); id != "" {
 		return id
 	}
 	if id := strings.TrimSpace(strings.ToLower(os.Getenv("CASSINI_STT_BACKEND"))); id != "" {
 		return id
+	}
+	if IsCohereModel(model) {
+		return CohereBackend
 	}
 	return SherpaOnnxBackend
 }

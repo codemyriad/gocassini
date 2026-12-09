@@ -137,6 +137,9 @@ type DecoderConfig struct {
 	// rather than read back off ModelPaths so the recognizer uses the
 	// vocabulary these hints were actually resolved against.
 	BpeVocabFile string
+	// RecognitionProfile selects the Cohere final transcription profile
+	// (cohere-vad-final-v1 default, or cohere-final-v1). Ignored by sherpa.
+	RecognitionProfile string
 }
 
 // Biased reports whether this pass carries hotwords.
