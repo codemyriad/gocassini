@@ -326,7 +326,16 @@
       "file_newer": "Denne fil er lavet med en nyere version af Cassini, så den blev sprunget over. Bed din administrator om at opdatere Cassini.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
-      "untitled": "Møde uden titel"
+      "untitled": "Møde uden titel",
+      "ask_access": "",
+      "access_asked": "",
+      "access_already_asked": "",
+      "access_visible": "",
+      "access_gone": "",
+      "access_no_one": "",
+      "access_limited": "",
+      "access_unavailable": "",
+      "access_error": ""
     },
     "tags": {
       "picker_label": "Mærke",

@@ -326,7 +326,16 @@
       "file_newer": "Ce fichier a été créé par une version plus récente de Cassini, il a donc été ignoré. Demandez à votre administrateur de mettre Cassini à jour.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
-      "untitled": "Réunion sans titre"
+      "untitled": "Réunion sans titre",
+      "ask_access": "",
+      "access_asked": "",
+      "access_already_asked": "",
+      "access_visible": "",
+      "access_gone": "",
+      "access_no_one": "",
+      "access_limited": "",
+      "access_unavailable": "",
+      "access_error": ""
     },
     "tags": {
       "picker_label": "Étiquette",

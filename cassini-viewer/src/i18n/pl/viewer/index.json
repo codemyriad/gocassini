@@ -326,7 +326,16 @@
       "file_newer": "Ten plik został utworzony w nowszej wersji Cassini, więc został pominięty. Poproś administratora o aktualizację Cassini.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
-      "untitled": "Spotkanie bez tytułu"
+      "untitled": "Spotkanie bez tytułu",
+      "ask_access": "",
+      "access_asked": "",
+      "access_already_asked": "",
+      "access_visible": "",
+      "access_gone": "",
+      "access_no_one": "",
+      "access_limited": "",
+      "access_unavailable": "",
+      "access_error": ""
     },
     "tags": {
       "picker_label": "Etykieta",
