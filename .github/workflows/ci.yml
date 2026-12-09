@@ -256,8 +256,11 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: ${{ matrix.module }}/go.mod
+          # The recorder's go.sum too: the operator's tests build it (see
+          # "Build the recorder CLI" below).
           cache-dependency-path: |
             ${{ matrix.module }}/go.sum
+            cassini-go-recorder/go.sum
             harness/go-talk-rotator/go.sum
       - name: Install Go dependencies
         working-directory: ${{ matrix.module }}
@@ -281,6 +284,16 @@ jobs:
       - name: Vet
         working-directory: ${{ matrix.module }}
         run: go vet ./...
+      - name: Build the recorder CLI the operator's tests run
+        # Operator tests run bin/cassini, which builds the recorder with
+        # `go build` on every call (cgo, sherpa-onnx) before running it. On a
+        # cold build cache, inside the parallel -race test run, that first
+        # build took 15-25s, longer than the 15s the template listing allows
+        # (workflowsTimeout), and TestPutLLMSettingsStoresTheInsightStepAndItsTemplate
+        # failed with a 502 on unrelated branches. Built here with the
+        # wrapper's own command, every later call is a build-cache hit.
+        if: matrix.module == 'cassini-operator'
+        run: go -C cassini-go-recorder build -o /dev/null ./cmd/cassini
       - name: Run unit tests
         working-directory: ${{ matrix.module }}
         # The operator's package takes close to Go's default 10-minute limit
