@@ -33,6 +33,7 @@ type multiTranscriptWire struct {
 	Summary             map[string]any                 `json:"summary,omitempty"`
 	Attachments         []map[string]any               `json:"attachments,omitempty"`
 	Annotations         json.RawMessage                `json:"annotations,omitempty"`
+	RecordingDetails    *RecordingDetails              `json:"recordingDetails,omitempty"`
 }
 
 type multiTranscriptProvenanceWire struct {
@@ -185,7 +186,8 @@ func DecodePublishedManifest(rawJSON []byte) (Manifest, error) {
 		Speakers: wire.Speakers, Transcripts: wire.Transcripts,
 		ReadableTranscripts: wire.ReadableTranscripts,
 		Summary:             wire.Summary, Attachments: wire.Attachments,
-		Annotations: wire.Annotations,
+		Annotations:      wire.Annotations,
+		RecordingDetails: wire.RecordingDetails,
 	}
 	if wire.Provenance != nil {
 		manifest.Provenance = &Provenance{
@@ -434,6 +436,7 @@ func encodeMultiTranscriptManifest(manifest Manifest, transcripts []TranscriptIn
 		Summary:             manifest.Summary,
 		Attachments:         manifest.Attachments,
 		Annotations:         manifest.Annotations,
+		RecordingDetails:    manifest.RecordingDetails,
 	}
 
 	rawJSON, err := json.Marshal(wire)

@@ -436,11 +436,17 @@ jobs:
         with:
           path: ${{ runner.temp }}/cohere-model
           key: cohere-nano-q4km-v1-${{ hashFiles('cassini-go-recorder/internal/modelstore/catalogue.json', 'cassini-go-recorder/internal/transcribe/testdata/cohere-final-v1/PIN.txt') }}
-      - name: Install Cohere Nano Q4_K_M model
+      - name: Install and probe Cohere Nano Q4_K_M model
         if: matrix.module == 'cassini-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
         timeout-minutes: 10
         working-directory: cassini-go-recorder
-        run: go run ./cmd/cassini models install cohere-transcribe-2-nano-q4km-v1 --cache-root "$RUNNER_TEMP/cohere-model" --no-probe
+        run: |
+          set -euo pipefail
+          ort_dir=$(go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-linux/v2)/lib/x86_64-unknown-linux-gnu
+          ORT_DISABLE_TELEMETRY=1 \
+            CASSINI_LIB_DIR="$ort_dir" \
+            CASSINI_TRANSCRIBE_LIB="$RUNNER_TEMP/cohere-runtime/libtranscribe.so" \
+            go run ./cmd/cassini models install cohere-transcribe-2-nano-q4km-v1 --cache-root "$RUNNER_TEMP/cohere-model"
       - name: Cache Cohere Nano Q4_K_M model
         if: matrix.module == 'cassini-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6

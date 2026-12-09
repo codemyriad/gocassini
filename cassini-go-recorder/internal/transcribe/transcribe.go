@@ -197,11 +197,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		cfg.NumThreads = DefaultNumThreadsForDevice(cfg.Device)
 	}
 	// Backend errors affect transcription only; the prepared audio is retained.
-	backendName := cfg.Backend
-	if backendName == "" && IsCohereModel(cfg.ModelID) {
-		backendName = CohereBackend
-	}
-	backend, err := LookupRecognizerBackend(backendName)
+	backend, err := LookupRecognizerBackend(ResolveRecognizerBackendForModel(cfg.Backend, cfg.ModelID))
 	if err != nil {
 		return err
 	}
@@ -371,8 +367,10 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	var transcriptLanguage string
 	var recordingDetails *portable.RecordingDetails
 	if cohereProfile != "" {
-		NormalizeSegmentQuotes(segments)
+		// Step 5 of docs/cohere-final.md: label emitted words before display
+		// formatting (D47 quote normalization alters punctuation tokens).
 		transcriptLanguage = labelSegmentsLanguage(segments)
+		NormalizeSegmentQuotes(segments)
 		recordingDetails = &portable.RecordingDetails{
 			WritingDown: &portable.WritingDownDetails{
 				RecognitionProfile: cohereProfile,
@@ -1017,7 +1015,7 @@ func DefaultBuildConfig() BuildConfig {
 		SummaryLLM:          summaryLLM,
 		NumThreads:          envInt("CASSINI_STT_NUM_THREADS"),
 		Quality:             NormalizeQuality(os.Getenv("CASSINI_STT_QUALITY")),
-		Backend:             ResolveRecognizerBackend(""),
+		Backend:             strings.TrimSpace(strings.ToLower(os.Getenv("CASSINI_STT_BACKEND"))),
 		SkipAttribution:     envBool("CASSINI_ATTRIBUTION_DISABLED"),
 		DropCrosstalk:       envBool("CASSINI_ATTRIBUTION_DROP"),
 		Vocabulary:          ParseVocabulary(os.Getenv("CASSINI_TRANSCRIPTION_TERMS")),

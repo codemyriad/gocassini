@@ -70,6 +70,7 @@ typedef struct {
 typedef const char* (*fn_transcribe_version)(void);
 typedef const char* (*fn_transcribe_status_string)(int);
 typedef size_t      (*fn_transcribe_abi_struct_size)(int);
+typedef int         (*fn_transcribe_init_backends_default)(void);
 typedef void        (*fn_transcribe_model_load_params_init)(cassini_transcribe_model_load_params*);
 typedef int         (*fn_transcribe_model_load_file)(const char*, const cassini_transcribe_model_load_params*, void**);
 typedef void        (*fn_transcribe_model_free)(void*);
@@ -89,6 +90,7 @@ typedef struct {
     fn_transcribe_version                version;
     fn_transcribe_status_string          status_string;
     fn_transcribe_abi_struct_size        abi_struct_size;
+    fn_transcribe_init_backends_default  init_backends_default;
     fn_transcribe_model_load_params_init model_load_params_init;
     fn_transcribe_model_load_file        model_load_file;
     fn_transcribe_model_free             model_free;
@@ -132,6 +134,7 @@ static const char* cassini_transcribe_open(const char *path, cassini_transcribe_
     LOAD_REQ(get_word, "transcribe_get_word");
     #undef LOAD_REQ
     api->abi_struct_size = (fn_transcribe_abi_struct_size)dlsym(h, "transcribe_abi_struct_size");
+    api->init_backends_default = (fn_transcribe_init_backends_default)dlsym(h, "transcribe_init_backends_default");
     api->detected_language = (fn_transcribe_detected_language)dlsym(h, "transcribe_detected_language");
 
     if (api->abi_struct_size) {
@@ -144,6 +147,15 @@ static const char* cassini_transcribe_open(const char *path, cassini_transcribe_
         if (s > 0 && s != sizeof(cassini_transcribe_run_params)) { dlclose(h); api->handle = NULL; return "ABI mismatch: run_params"; }
         s = api->abi_struct_size(CASSINI_TRANSCRIBE_ABI_WORD);
         if (s > 0 && s != sizeof(cassini_transcribe_word)) { dlclose(h); api->handle = NULL; return "ABI mismatch: word"; }
+    }
+    if (api->init_backends_default) {
+        int bst = api->init_backends_default();
+        if (bst != CASSINI_TRANSCRIBE_OK) {
+            const char *msg = api->status_string(bst);
+            dlclose(h);
+            api->handle = NULL;
+            return msg ? msg : "transcribe_init_backends_default failed";
+        }
     }
     return NULL;
 }

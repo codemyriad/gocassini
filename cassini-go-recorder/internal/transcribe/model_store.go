@@ -241,7 +241,13 @@ func ProbeInstalledModel(ctx context.Context, s *modelstore.Store, m modelstore.
 	}
 	paths := resolveModelPaths(s.Dir(m), spec, ModelID(m.ID))
 	v, _ := s.VAD(m)
-	rec, err := NewRecognizer(paths, filepath.Join(s.Dir(v), v.Files[0].Path), device, 1, nil)
+	vadPath := filepath.Join(s.Dir(v), v.Files[0].Path)
+	var rec SpeechRecognizer
+	if IsCohereModel(ModelID(m.ID)) {
+		rec, err = NewRecognizerForBackend(CohereBackend, paths, vadPath, device, 1, nil)
+	} else {
+		rec, err = NewRecognizer(paths, vadPath, device, 1, nil)
+	}
 	if err != nil {
 		return err
 	}

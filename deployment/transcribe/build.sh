@@ -33,19 +33,25 @@ fi
 
 jobs="${TRANSCRIBE_BUILD_JOBS:-$(nproc 2>/dev/null || echo 2)}"
 
+# Build with runtime-dispatched CPU backend modules (GGML_CPU_ALL_VARIANTS +
+# TRANSCRIBE_GGML_BACKEND_DL) so baseline x86-64 CPUs load libggml-cpu-x64.so
+# without SIGILL while AVX2/FMA hosts load their native tier at runtime.
 # shellcheck disable=SC2016
 cmake -S "$WORK_DIR/src" -B "$WORK_DIR/build" "${generator_args[@]}" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
   -DCMAKE_INSTALL_RPATH='$ORIGIN' \
   -DTRANSCRIBE_BUILD_SHARED=ON \
+  -DTRANSCRIBE_GGML_BACKEND_DL=ON \
+  -DGGML_CPU_ALL_VARIANTS=ON \
+  -DTRANSCRIBE_X86_CONSERVATIVE=ON \
   -DGGML_NATIVE=OFF \
   -DTRANSCRIBE_USE_OPENMP=OFF \
   -DTRANSCRIBE_BUILD_TESTS=OFF \
   -DTRANSCRIBE_BUILD_EXAMPLES=OFF \
   -DTRANSCRIBE_BUILD_TOOLS=OFF
 
-cmake --build "$WORK_DIR/build" --target transcribe -j"$jobs"
+cmake --build "$WORK_DIR/build" -j"$jobs"
 
 find "$WORK_DIR/build" -maxdepth 4 \( -type f -o -type l \) \( -name 'libtranscribe.so*' -o -name 'libggml*.so*' \) -exec cp -a {} "$OUT_DIR/" \;
 

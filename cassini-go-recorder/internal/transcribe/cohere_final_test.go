@@ -1,12 +1,16 @@
 package transcribe
 
 import (
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -15,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"gocassini/internal/modelstore"
 	"gocassini/internal/portable"
 )
 
@@ -657,3 +662,234 @@ func TestCohereFinalItalianWAVParity(t *testing.T) {
 }
 
 func contextResStart(t time.Time) time.Time { return t }
+
+type stubSpeechRecognizer struct {
+	words []Word
+	calls int
+}
+
+func (s *stubSpeechRecognizer) Transcribe(_ []float32, _ int, _ bool) ([]Word, error) {
+	s.calls++
+	return append([]Word(nil), s.words...), nil
+}
+func (s *stubSpeechRecognizer) Close() {}
+
+func TestDefaultBuildConfigRoutesCohereModelToCohereBackend(t *testing.T) {
+	// 1. Env resolution: CASSINI_STT_MODEL=cohere-... without CASSINI_STT_BACKEND
+	// must route to CohereBackend, not sherpa-onnx.
+	t.Setenv("CASSINI_STT_MODEL", string(ModelCohereNanoQ4KM))
+	t.Setenv("CASSINI_STT_BACKEND", "")
+	t.Setenv("CASSINI_TRANSCRIPTION", "on")
+	t.Setenv("CASSINI_COHERE_FINAL_PROFILE", CohereProfileContextFinal)
+
+	cfg := DefaultBuildConfig()
+	if cfg.ModelID != ModelCohereNanoQ4KM {
+		t.Fatalf("DefaultBuildConfig().ModelID = %q, want %q", cfg.ModelID, ModelCohereNanoQ4KM)
+	}
+	if cfg.Backend != "" {
+		t.Fatalf("DefaultBuildConfig().Backend = %q, want empty (unoverridden)", cfg.Backend)
+	}
+	if got := ResolveRecognizerBackendForModel(cfg.Backend, cfg.ModelID); got != CohereBackend {
+		t.Fatalf("ResolveRecognizerBackendForModel = %q, want %q", got, CohereBackend)
+	}
+
+	// Explicit CASSINI_STT_BACKEND must still win even for Cohere.
+	t.Setenv("CASSINI_STT_BACKEND", "custom-override")
+	if got := ResolveRecognizerBackendForModel(DefaultBuildConfig().Backend, ModelCohereNanoQ4KM); got != "custom-override" {
+		t.Fatalf("explicit override lost: got %q, want custom-override", got)
+	}
+
+	// Non-Cohere model without override must still resolve to sherpa-onnx.
+	t.Setenv("CASSINI_STT_BACKEND", "")
+	if got := ResolveRecognizerBackendForModel("", ModelParakeetUltraInt8); got != SherpaOnnxBackend {
+		t.Fatalf("non-Cohere default = %q, want %q", got, SherpaOnnxBackend)
+	}
+
+	// 2. Full env-to-build test: DefaultBuildConfig() with only CASSINI_STT_MODEL
+	// set runs through the registered "cohere" backend (never sherpa-onnx),
+	// labels language before D47 quote normalization, and persists
+	// recordingDetails.writingDown.recognitionProfile.
+	backendMu.Lock()
+	origCohere := backendRegistry[CohereBackend]
+	var gotProfile string
+	stub := &stubSpeechRecognizer{
+		words: []Word{
+			{Text: `"Please`, StartMS: 100, EndMS: 300},
+			{Text: "send", StartMS: 300, EndMS: 450},
+			{Text: "it", StartMS: 450, EndMS: 550},
+			{Text: `tomorrow"`, StartMS: 550, EndMS: 800},
+		},
+	}
+	backendRegistry[CohereBackend] = func(paths ModelPaths, vadModelPath, provider string, numThreads int, decoder *DecoderConfig) (SpeechRecognizer, error) {
+		if decoder != nil {
+			gotProfile = decoder.RecognitionProfile
+		}
+		return stub, nil
+	}
+	backendMu.Unlock()
+	t.Cleanup(func() {
+		backendMu.Lock()
+		backendRegistry[CohereBackend] = origCohere
+		backendMu.Unlock()
+	})
+
+	origEnsureModel := ensureModelFn
+	origEnsureVAD := ensureVADFn
+	ensureModelFn = func(_ string, id ModelID, _ string, _ io.Writer) (ModelPaths, error) {
+		return ModelPaths{ModelID: id, ModelFile: "cohere.gguf", SampleRate: CohereSampleRate}, nil
+	}
+	ensureVADFn = func(_ string, _ ModelID, _ string, _ io.Writer) (string, error) {
+		return "silero_vad.onnx", nil
+	}
+	t.Cleanup(func() {
+		ensureModelFn = origEnsureModel
+		ensureVADFn = origEnsureVAD
+	})
+
+	mkvPath := filepath.Join(t.TempDir(), "test.mkv")
+	wavPath := filepath.Join("testdata", "cohere-final-v1", "italian.wav")
+	if out, err := exec.Command("ffmpeg", "-y", "-i", wavPath, "-c:a", "libopus", "-metadata:s:a:0", "title=source", mkvPath).CombinedOutput(); err != nil {
+		t.Fatalf("ffmpeg make test MKV: %v\n%s", err, out)
+	}
+	outDir := t.TempDir()
+	buildCfg := DefaultBuildConfig()
+	buildCfg.CacheDir = t.TempDir()
+	buildCfg.Device = "cpu"
+	buildCfg.NumThreads = 1
+	buildCfg.SkipAttribution = true
+	var logBuf bytes.Buffer
+	if err := BuildMeetingArtifact(context.Background(), mkvPath, outDir, buildCfg, &logBuf); err != nil {
+		t.Fatalf("BuildMeetingArtifact: %v\nlog:\n%s", err, logBuf.String())
+	}
+	if stub.calls == 0 {
+		t.Fatalf("expected cohere backend to be invoked, got 0 calls\nlog:\n%s", logBuf.String())
+	}
+	if gotProfile != CohereProfileContextFinal {
+		t.Fatalf("decoder RecognitionProfile = %q, want %q", gotProfile, CohereProfileContextFinal)
+	}
+
+	// Verify manifest.json records backend=cohere, language=en, and recognitionProfile.
+	var manifest artifactManifest
+	rawManifest, err := os.ReadFile(filepath.Join(outDir, "manifest.json"))
+	if err != nil {
+		t.Fatalf("read manifest.json: %v", err)
+	}
+	if err := json.Unmarshal(rawManifest, &manifest); err != nil {
+		t.Fatalf("unmarshal manifest.json: %v", err)
+	}
+	if manifest.Provenance == nil || manifest.Provenance.SpeechToText == nil || manifest.Provenance.SpeechToText.Backend != CohereBackend {
+		t.Fatalf("manifest backend = %+v, want %q", manifest.Provenance, CohereBackend)
+	}
+	if manifest.RecordingDetails == nil || manifest.RecordingDetails.WritingDown == nil ||
+		manifest.RecordingDetails.WritingDown.RecognitionProfile != CohereProfileContextFinal {
+		t.Fatalf("manifest recordingDetails = %+v, want %q", manifest.RecordingDetails, CohereProfileContextFinal)
+	}
+
+	// Verify transcript.words.v1.json classified "en" BEFORE quote normalization,
+	// while still emitting D47 curly quotes in the saved words.
+	var tx transcriptFile
+	rawTx, err := os.ReadFile(filepath.Join(outDir, "transcript.words.v1.json"))
+	if err != nil {
+		t.Fatalf("read transcript.words.v1.json: %v", err)
+	}
+	if err := json.Unmarshal(rawTx, &tx); err != nil {
+		t.Fatalf("unmarshal transcript.words.v1.json: %v", err)
+	}
+	if tx.Language != "en" {
+		t.Fatalf("transcript.Language = %q, want en (must classify before quote normalization)", tx.Language)
+	}
+	if len(tx.Segments) == 0 || tx.Segments[0].Words[0].Text != "“Please" || tx.Segments[0].Words[3].Text != "tomorrow”" {
+		t.Fatalf("expected D47 curly quotes in saved transcript, got %+v", tx.Segments)
+	}
+}
+
+func TestCohereFinalLabelsLanguageBeforeQuoteNormalization(t *testing.T) {
+	segs := []Segment{{
+		SpeakerID: "source",
+		Words: []Word{
+			{Text: `"Please`, StartMS: 0, EndMS: 200},
+			{Text: "send", StartMS: 200, EndMS: 350},
+			{Text: "it", StartMS: 350, EndMS: 450},
+			{Text: `tomorrow"`, StartMS: 450, EndMS: 700},
+		},
+	}}
+	before := labelSegmentsLanguage(segs)
+	if before != "en" {
+		t.Fatalf("language before NormalizeSegmentQuotes = %q, want en", before)
+	}
+	NormalizeSegmentQuotes(segs)
+	if segs[0].Words[0].Text != "“Please" || segs[0].Words[3].Text != "tomorrow”" {
+		t.Fatalf("unexpected normalized words: %+v", segs[0].Words)
+	}
+	if after := labelSegmentsLanguage(segs); after == "en" {
+		t.Logf("note: post-normalization language is %q", after)
+	}
+}
+
+func TestCohereProbeInstalledModel(t *testing.T) {
+	root := t.TempDir()
+	cat := modelstore.Shipped()
+	s := modelstore.New(root)
+	m, err := cat.Model(string(ModelCohereNanoQ4KM), "")
+	if err != nil {
+		t.Fatalf("lookup Cohere model in catalogue: %v", err)
+	}
+	v, err := s.VAD(m)
+	if err != nil {
+		t.Fatalf("lookup VAD for Cohere: %v", err)
+	}
+
+	// Populate fake installed files + valid .cassini-model.json receipts in the temp store.
+	writeInstalled := func(mod modelstore.Model) {
+		dir := s.Dir(mod)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		files := map[string]map[string]int64{}
+		for _, f := range mod.Files {
+			a, _ := s.Catalogue.Artifact(f.Artifact)
+			p := filepath.Join(dir, f.Path)
+			if err := os.WriteFile(p, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Truncate(p, a.UncompressedSize); err != nil {
+				t.Fatal(err)
+			}
+			st, _ := os.Stat(p)
+			files[f.Path] = map[string]int64{"size": st.Size(), "mtime_ns": st.ModTime().UnixNano()}
+		}
+		receipt, _ := json.Marshal(map[string]any{"model": mod.ID, "revision": mod.Revision, "files": files})
+		if err := os.WriteFile(filepath.Join(dir, ".cassini-model.json"), receipt, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeInstalled(m)
+	writeInstalled(v)
+
+	backendMu.Lock()
+	origCohere := backendRegistry[CohereBackend]
+	probed := false
+	backendRegistry[CohereBackend] = func(paths ModelPaths, vadModelPath, provider string, numThreads int, decoder *DecoderConfig) (SpeechRecognizer, error) {
+		probed = true
+		if paths.ModelID != ModelCohereNanoQ4KM {
+			t.Errorf("probe model id = %q, want %q", paths.ModelID, ModelCohereNanoQ4KM)
+		}
+		return &stubSpeechRecognizer{}, nil
+	}
+	backendMu.Unlock()
+	t.Cleanup(func() {
+		backendMu.Lock()
+		backendRegistry[CohereBackend] = origCohere
+		backendMu.Unlock()
+	})
+
+	if err := ProbeInstalledModel(context.Background(), s, m, "cpu"); err != nil {
+		t.Fatalf("ProbeInstalledModel(Cohere): %v", err)
+	}
+	if !probed {
+		t.Fatal("ProbeInstalledModel did not invoke the cohere backend")
+	}
+	if !s.Ready(m, "cpu", ModelRuntimeFingerprint()) {
+		t.Fatalf("Cohere model not marked ready after probe")
+	}
+}
