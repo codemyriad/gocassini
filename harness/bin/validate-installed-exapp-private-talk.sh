@@ -164,12 +164,18 @@ fetch_json() {
 
 # Nextcloud chooses the recipient's mount name. Discover it from current shares
 # instead of assuming the owner's private archive path appears in their home.
+# A recording is named "<day> <title> (<end of its id>).opus" (#475), or
+# "<id>.opus" from before readable names: either identifies the job.
 received_recording_path() {
   local user="$1" password="$2" job_id="$3"
   curl -fsS -u "$user:$password" -H 'OCS-APIRequest: true' \
     "$BASE_URL/ocs/v2.php/apps/files_sharing/api/v1/shares?shared_with_me=true&format=json" \
-    | jq -r --arg name "${job_id}.opus" \
-      '[.ocs.data[]? | select(.uid_file_owner == "cassini" and .item_type == "file") | (.path // .file_target // "") | select(endswith($name))] | first // empty'
+    | jq -r --arg id "$job_id" '
+      def names_job: endswith($id + ".opus")
+        or ((capture("\\((?<end>[A-Za-z0-9_-]{6,})\\)\\.opus$") // null) as $m
+            | $m != null and ($id | endswith($m.end)));
+      [.ocs.data[]? | select(.uid_file_owner == "cassini" and .item_type == "file")
+        | (.path // .file_target // "") | select(names_job)] | first // empty'
 }
 
 recipient_dav_url() {
@@ -350,8 +356,12 @@ validate_non_participant_denied() {
 
   # Playback is denied as a miss, so a recording a caller may not read never
   # even reveals that it exists.
+  # The path the people in the room play it from (catalog-<label>.json, read
+  # as the admin before this runs): the file is named after the meeting.
+  local audio_path
+  audio_path="$(jq -er --arg id "$job_id" '.meetings[] | select(.id == $id) | .audioPath' "$LOG_DIR/catalog-${label}.json")" || return 1
   code="$(curl -sS "${outsider_auth[@]}" -o /dev/null -w '%{http_code}' \
-    "$PROXY_URL/published/meetings/${job_id}.opus")" || return 1
+    "$PROXY_URL/published/$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1].removeprefix("./")))' "$audio_path")")" || return 1
   [[ "$code" == 404 ]] || return 1
 
   # Nextcloud must not have a received recording share for this outsider.
