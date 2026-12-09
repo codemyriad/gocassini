@@ -20,11 +20,21 @@ const catalog = {
   ],
 };
 
+// A transcript for "Layout fixture": the player only renders for a meeting
+// that has one. Served as an artifact directory, which the viewer reads only
+// for an entry with no audioPath.
+const transcript = {
+  version: "transcript.words.v1",
+  media: { src: "m1.opus", durationMs: 10_000 },
+  speakers: [{ id: "ana", label: "Ana" }],
+  segments: [{ id: "s1", speaker: "ana", startMs: 0, endMs: 2000, text: "Layout check.", words: [] }],
+};
+
 let app: ReturnType<typeof mount> | undefined;
 let host: HTMLDivElement;
 const originalUrl = location.href;
 
-function stubOperator(options: { admin: boolean; setupOk: boolean }) {
+function stubOperator(options: { admin: boolean; setupOk: boolean; transcript?: boolean }) {
   vi.stubGlobal("OC", { isUserAdmin: () => options.admin });
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const path = new URL(String(input), location.href).pathname;
@@ -37,10 +47,13 @@ function stubOperator(options: { admin: boolean; setupOk: boolean }) {
     if (path.endsWith("/catalog.json")) {
       // A constructed Response has no url, and the catalog resolves its
       // asset paths against it.
-      const response = Response.json(catalog);
+      const response = Response.json(options.transcript
+        ? { ...catalog, meetings: catalog.meetings.map((m) => (m.id === "m1" ? { id: m.id, title: m.title, dateLabel: m.dateLabel, artifactPath: "./m1" } : m)) }
+        : catalog);
       Object.defineProperty(response, "url", { value: new URL(path, location.href).toString() });
       return response;
     }
+    if (options.transcript && path.endsWith("/m1/transcript.words.v1.json")) return Response.json(transcript);
     if (path === "/operator/settings/workflows") return Response.json([]);
     if (path === "/operator/storage/retention") return Response.json({ revision: 1 });
     return new Response(null, { status: 404 });
@@ -116,3 +129,23 @@ for (const scenario of [
     expect(operator.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
   });
 }
+
+// The demo (Dec 2026): a meeting opened under the recording warning ran its
+// sheet — and the player pinned to the sheet's foot — past the frame.
+it("keeps an open meeting inside the frame under the recording warning", async () => {
+  stubOperator({ admin: false, setupOk: true, transcript: true });
+  app = mount(App, { target: host });
+  await expect.element(recordingWarning()).toBeVisible();
+  await page.getByText("Layout fixture", { exact: true }).click();
+  await expect.poll(() => host.querySelector(".meeting-sheet")).not.toBeNull();
+  // The player is what ran past the frame, so it is measured too: a sheet
+  // that fits says nothing about a player that overflows it.
+  await expect.poll(() => host.querySelector(".mv-player-bar")).not.toBeNull();
+  const frame = host.getBoundingClientRect();
+  const sheet = host.querySelector<HTMLElement>(".meeting-sheet")!.getBoundingClientRect();
+  const player = host.querySelector<HTMLElement>(".mv-player-bar")!.getBoundingClientRect();
+  expect(sheet.height).toBeGreaterThan(0);
+  expect(sheet.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
+  expect(player.height).toBeGreaterThan(0);
+  expect(player.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
+});
