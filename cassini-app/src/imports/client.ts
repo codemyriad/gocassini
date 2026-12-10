@@ -207,8 +207,13 @@ async function importsRequest<T>(path: string, body?: object, signal?: AbortSign
   // polled for progress.
   const response = await fetch(importsUrl(path), { ...init, cache: "no-store", signal });
   if (!response.ok) {
-    // The status rides along for callers that decide by it (the heartbeat, remove).
-    throw Object.assign(new Error(await describeImportFailure(response, path)), { status: response.status });
+    // The status and refusal code ride along for callers that decide by them
+    // (the heartbeat, remove, uncertain start reconciliation).
+    const failure = await describeImportFailure(response, path);
+    throw Object.assign(new Error(failure.message), {
+      status: response.status,
+      ...(failure.code ? { errorCode: failure.code } : {}),
+    });
   }
   return (await response.json()) as T;
 }
@@ -253,7 +258,7 @@ export async function retryImport(id: string): Promise<void> {
   await importsRequest(`/${encodeURIComponent(id)}/retry`, {});
 }
 
-async function describeImportFailure(response: Response, path = ""): Promise<string> {
+async function describeImportFailure(response: Response, path = ""): Promise<{ message: string; code: string }> {
   const t = get(LL).app.shell.imports_client;
   let served = "";
   let code = "";
@@ -275,22 +280,24 @@ async function describeImportFailure(response: Response, path = ""): Promise<str
     import_uploading: t.refused_uploading,
     import_cancel_too_late: t.refused_cancel_too_late,
   };
-  if (Object.hasOwn(refusals, code)) return refusals[code]();
+  if (Object.hasOwn(refusals, code)) return { message: refusals[code](), code };
   // Never surface raw Go context/client timeout text from an older server or proxy.
-  if (!code && /\bcontext deadline exceeded\b|Client\.Timeout/i.test(served)) return t.refused_timed_out();
+  if (!code && /\bcontext deadline exceeded\b|Client\.Timeout/i.test(served)) {
+    return { message: t.refused_timed_out(), code: "import_timed_out" };
+  }
   // Any other: the operator's own sentence, shown as it was sent.
-  if (served) return served;
+  if (served) return { message: served, code };
   switch (response.status) {
     case 404: {
       const isJobPath = path !== "" && !path.startsWith("/staging/");
-      return isJobPath ? t.import_not_found() : t.imports_not_served();
+      return { message: isJobPath ? t.import_not_found() : t.imports_not_served(), code };
     }
     case 502:
-      return t.identity_unverified();
+      return { message: t.identity_unverified(), code };
     case 504:
-      return t.refused_timed_out();
+      return { message: t.refused_timed_out(), code: code || "import_timed_out" };
     default:
-      return t.request_failed({ status: response.status });
+      return { message: t.request_failed({ status: response.status }), code };
   }
 }
 

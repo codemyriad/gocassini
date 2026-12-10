@@ -383,6 +383,32 @@
   $: blocked = pending.some((item) => item.status === "ready" && audioProblem(item) !== "");
   $: skippedCount = pending.filter((item) => item.status === "invalid").length;
 
+  const DEFINITIVE_START_REFUSAL_CODES = new Set([
+    "import_busy",
+    "import_too_large",
+    "import_add_again",
+    "import_uploading",
+    "import_cancel_too_late",
+  ]);
+
+  // Only timeouts, gateway drops, and transport failures leave it uncertain
+  // whether the server queued the staged file; explicit refusals (409, 400, 503
+  // import_busy before taking the lock, etc.) never commit late.
+  function isUncertainStartFailure(error: unknown): boolean {
+    if (typeof error === "object" && error !== null) {
+      const code = (error as { errorCode?: unknown }).errorCode;
+      if (typeof code === "string") {
+        if (DEFINITIVE_START_REFUSAL_CODES.has(code)) return false;
+        if (code === "import_timed_out") return true;
+      }
+      const status = (error as { status?: unknown }).status;
+      if (typeof status === "number" && status > 0) {
+        return status === 408 || status === 500 || status === 502 || status === 504;
+      }
+    }
+    return true;
+  }
+
   async function submit() {
     if (submitting || readyCount === 0 || blocked) return;
     if (!dataProvider.stageImportUpload || !dataProvider.startImports) return;
@@ -424,15 +450,17 @@
           await dataProvider.startImports([{ stagedPath }]);
         } catch (error) {
           ownErrorSeq = setSubmitError(error instanceof Error ? error.message : String(error));
-          if (stagedPath !== "") {
+          if (stagedPath !== "" && isUncertainStartFailure(error)) {
             uncertainStarts.add(stagedPath);
           } else {
             nonStartFailure = true;
-            if (error instanceof Error && "importJobId" in error) removePending(item.key);
-            else patch(item.key, {
-              status: "failed",
-              reason: error instanceof Error ? error.message : String(error),
-            });
+            if (stagedPath === "") {
+              if (error instanceof Error && "importJobId" in error) removePending(item.key);
+              else patch(item.key, {
+                status: "failed",
+                reason: error instanceof Error ? error.message : String(error),
+              });
+            }
           }
         }
       }
@@ -474,7 +502,12 @@
       setSubmitError("");
       return;
     }
-    if (pendingStartCheck.paths.some((path) => listed.some((job) => job.stagedPath === path && job.state === "upload_failed"))) {
+    const cannotStart = pendingStartCheck.paths.some((path) => {
+      const match = listed.find((job) => job.stagedPath === path);
+      if (!match) return seq > pendingStartCheck!.afterRefreshSeq;
+      return match.state === "upload_failed" || (match.state === "staged" && match.stagingState === "removed");
+    });
+    if (cannotStart) {
       pendingStartCheck.pollsLeft = 0;
       return;
     }

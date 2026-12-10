@@ -51,9 +51,17 @@ const refuse = (body: object, status = 409) => vi.fn(async () => Response.json(b
 
 it("words a refusal the operator coded", async () => {
   vi.stubGlobal("fetch", refuse({ error: "the meeting has already been added and shared; it can no longer be canceled", error_code: "import_cancel_too_late" }));
-  await expect(cancelImport("a1")).rejects.toThrow("The meeting has already been added and shared, so it can no longer be canceled.");
+  await expect(cancelImport("a1")).rejects.toMatchObject({
+    message: "The meeting has already been added and shared, so it can no longer be canceled.",
+    status: 409,
+    errorCode: "import_cancel_too_late",
+  });
   vi.stubGlobal("fetch", refuse({ error: "staging is busy; try again", error_code: "import_busy" }, 503));
-  await expect(startImports([{ stagedPath: ".CassiniImports/a.opus" }])).rejects.toThrow("Cassini is busy right now. Try again in a moment.");
+  await expect(startImports([{ stagedPath: ".CassiniImports/a.opus" }])).rejects.toMatchObject({
+    message: "Cassini is busy right now. Try again in a moment.",
+    status: 503,
+    errorCode: "import_busy",
+  });
 });
 
 it("keeps the operator's sentence for a refusal it has no words for", async () => {

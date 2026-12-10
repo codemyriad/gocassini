@@ -181,6 +181,22 @@ func (s *importService) clearUploadInspectDeferral(id string) {
 	s.mu.Unlock()
 }
 
+func (s *importService) userUploadInspectDue(caller string, now time.Time) bool {
+	s.mu.Lock()
+	until := s.userInspectCooldown[caller]
+	s.mu.Unlock()
+	return !now.Before(until)
+}
+
+func (s *importService) deferUserUploadInspect(caller string, now time.Time) {
+	s.mu.Lock()
+	if s.userInspectCooldown == nil {
+		s.userInspectCooldown = map[string]time.Time{}
+	}
+	s.userInspectCooldown[caller] = now.Add(uploadInspectBackoff)
+	s.mu.Unlock()
+}
+
 type davInspectError struct{ err error }
 
 func (e davInspectError) Error() string { return e.err.Error() }
@@ -239,81 +255,106 @@ func isPermanentDAVInspectError(err error) bool {
 // A transient DAV/context failure leaves the row pending for the next check;
 // a permanent DAV refusal marks it upload_failed so it does not stay stuck.
 func (s *importService) reconcileUploads(ctx context.Context, caller string) {
-	if jobs, err := s.rt.store.ImportJobsFor(ctx, caller); err == nil {
-		now := time.Now()
-		due := false
-		for _, job := range jobs {
-			if s.uploadInspectDue(job, now) {
-				due = true
-				break
-			}
-		}
-		if !due {
-			return
-		}
-	}
-	s.reconcileExpiredUploads(ctx, caller)
-}
-
-func (s *importService) reconcileExpiredUploads(callerCtx context.Context, caller string) {
-	lockCtx, cancelLock := context.WithTimeout(callerCtx, stagingLockTimeout)
-	release, lockErr := s.userLocks.acquire(lockCtx, caller)
-	cancelLock()
-	if lockErr != nil {
+	if !s.userUploadInspectDue(caller, time.Now()) {
 		return
 	}
-	defer release()
-
-	passDeadline := time.Now().Add(stagingOpTimeout)
-	readCtx, cancelRead := context.WithTimeout(callerCtx, stagingOpTimeout)
+	readCtx, cancelRead := context.WithTimeout(ctx, stagingOpTimeout)
 	jobs, err := s.rt.store.ImportJobsFor(readCtx, caller)
 	cancelRead()
 	if err != nil {
 		return
 	}
-	inspected := 0
-	for _, job := range jobs {
-		if callerCtx.Err() != nil {
-			return
-		}
-		if !s.uploadInspectDue(job, time.Now()) {
-			continue
-		}
-		// Ensure every attempted upload gets a full stagingOpTimeout of its own
-		// while keeping one lock-holding pass bounded when DAV is slow.
-		if inspected > 0 && time.Now().After(passDeadline) {
-			return
-		}
-		inspected++
-		itemCtx, cancelItem := context.WithTimeout(callerCtx, stagingOpTimeout)
-		_, err := s.inspectUpload(itemCtx, job)
-		cancelItem()
-		if err != nil {
-			s.logf("inspect upload %s: %v", job.ID, err)
-			// A caller canceling their own poll did not test DAV.
-			if callerCtx.Err() != nil {
-				return
-			}
-			var davErr davInspectError
-			if !errors.As(err, &davErr) {
-				// DAV answered, so only persisting the verdict failed: back off
-				// without spending the DAV failure budget on a verified file.
-				s.deferUploadPersistRetry(job.ID, time.Now(), true)
-			} else if isPermanentDAVInspectError(err) || s.recordUploadInspectFailure(job.ID, time.Now()) {
-				dbCtx, cancel := context.WithTimeout(context.WithoutCancel(callerCtx), 5*time.Second)
-				setErr := s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
-				cancel()
-				if setErr != nil {
-					s.logf("settle failed upload %s: %v", job.ID, setErr)
-					s.deferUploadPersistRetry(job.ID, time.Now(), false)
-				} else {
-					s.clearUploadInspectDeferral(job.ID)
-				}
-			}
-			continue
-		}
-		s.clearUploadInspectDeferral(job.ID)
+	s.reconcileDueUploads(ctx, caller, jobs)
+}
+
+func (s *importService) reconcileDueUploads(ctx context.Context, caller string, jobs []ImportJob) bool {
+	now := time.Now()
+	if !s.userUploadInspectDue(caller, now) {
+		return false
 	}
+	var dueIDs []string
+	for _, job := range jobs {
+		if s.uploadInspectDue(job, now) {
+			dueIDs = append(dueIDs, job.ID)
+		}
+	}
+	if len(dueIDs) == 0 {
+		return false
+	}
+	passStart := time.Now()
+	for i, id := range dueIDs {
+		if ctx.Err() != nil {
+			break
+		}
+		if i > 0 && time.Since(passStart) >= stagingLockTimeout {
+			break
+		}
+		if !s.reconcileExpiredUpload(ctx, caller, id) {
+			break
+		}
+	}
+	return true
+}
+
+// reconcileExpiredUpload inspects one expired upload under caller's staging
+// lock and releases the lock before returning, so waiting heartbeats or user
+// actions interleave between inspections rather than waiting behind a batch.
+// It reports whether the caller's reconciliation pass may inspect more uploads.
+func (s *importService) reconcileExpiredUpload(callerCtx context.Context, caller, id string) (keepGoing bool) {
+	lockCtx, cancelLock := context.WithTimeout(callerCtx, stagingLockTimeout)
+	release, lockErr := s.userLocks.acquire(lockCtx, caller)
+	cancelLock()
+	if lockErr != nil {
+		return false
+	}
+	lockHeldAt := time.Now()
+	defer func() {
+		if time.Since(lockHeldAt) >= stagingLockTimeout {
+			s.deferUserUploadInspect(caller, time.Now())
+			keepGoing = false
+		}
+		release()
+	}()
+
+	readCtx, cancelRead := context.WithTimeout(callerCtx, stagingOpTimeout)
+	job, ok, err := s.rt.store.ImportJob(readCtx, id)
+	cancelRead()
+	if err != nil {
+		return callerCtx.Err() == nil
+	}
+	if !ok || job.CreatedBy != caller || job.ClearedAt != "" || !s.uploadInspectDue(job, time.Now()) {
+		return true
+	}
+
+	itemCtx, cancelItem := context.WithTimeout(callerCtx, stagingOpTimeout)
+	_, err = s.inspectUpload(itemCtx, job)
+	cancelItem()
+	if err != nil {
+		s.logf("inspect upload %s: %v", job.ID, err)
+		// A caller canceling their own poll did not test DAV.
+		if callerCtx.Err() != nil {
+			return false
+		}
+		var davErr davInspectError
+		if !errors.As(err, &davErr) {
+			// DAV answered, so only persisting the verdict failed: back off
+			// without spending the DAV failure budget on a verified file.
+			s.deferUploadPersistRetry(job.ID, time.Now(), true)
+		} else if isPermanentDAVInspectError(err) || s.recordUploadInspectFailure(job.ID, time.Now()) {
+			dbCtx, cancel := context.WithTimeout(context.WithoutCancel(callerCtx), 5*time.Second)
+			setErr := s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
+			cancel()
+			if setErr != nil {
+				s.logf("settle failed upload %s: %v", job.ID, setErr)
+				s.deferUploadPersistRetry(job.ID, time.Now(), false)
+			} else {
+				s.clearUploadInspectDeferral(job.ID)
+			}
+		}
+		return true
+	}
+	s.clearUploadInspectDeferral(job.ID)
+	return true
 }
 
 // removeStaging is the explicit Remove: the staged file goes, and the row is

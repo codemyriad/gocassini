@@ -434,3 +434,129 @@ func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 		t.Fatalf("exhausted transient 504s should settle to upload_failed, got %+v", current)
 	}
 }
+
+func TestReconcileMultipleSlowExpiredUploadsYieldsToHeartbeat(t *testing.T) {
+	s, files, _ := stagingFixture(t)
+	prevLock, prevOp, prevBackoff := stagingLockTimeout, stagingOpTimeout, uploadInspectBackoff
+	stagingLockTimeout = 250 * time.Millisecond
+	stagingOpTimeout = 800 * time.Millisecond
+	uploadInspectBackoff = 80 * time.Millisecond
+	t.Cleanup(func() {
+		stagingLockTimeout = prevLock
+		stagingOpTimeout = prevOp
+		uploadInspectBackoff = prevBackoff
+	})
+
+	exp1 := prepareUpload(t, s, "alice", "expired-1.opus")
+	exp2 := prepareUpload(t, s, "alice", "expired-2.opus")
+	live := prepareUpload(t, s, "alice", "live.opus")
+	oldLiveLease := time.Now().Add(-30 * time.Second).UTC().Format(time.RFC3339Nano)
+	if _, err := s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, oldLiveLease, live.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, job := range []ImportJob{exp1, exp2} {
+		files["alice/"+job.StagedPath] = 10
+		if _, err := s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), job.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var propfindCalls atomic.Int32
+	var heartbeatBeforeSecond atomic.Bool
+	firstPropfind := make(chan struct{})
+	var propfindDelay atomic.Int64
+	propfindDelay.Store(int64(160 * time.Millisecond))
+
+	base := s.client.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			n := propfindCalls.Add(1)
+			if n == 1 {
+				close(firstPropfind)
+			} else if n == 2 {
+				if current, ok, _ := s.rt.store.ImportJob(context.Background(), live.ID); ok && current.UpdatedAt != oldLiveLease {
+					heartbeatBeforeSecond.Store(true)
+				}
+			}
+			select {
+			case <-time.After(time.Duration(propfindDelay.Load())):
+			case <-r.Context().Done():
+				return nil, r.Context().Err()
+			}
+		}
+		return base.RoundTrip(r)
+	})}
+
+	// Two 160 ms inspections exceed stagingLockTimeout (250 ms) together, so holding
+	// userLocks across the whole loop would starve a concurrent heartbeat (503).
+	// Releasing userLocks between items lets the heartbeat interleave cleanly.
+	listDone := make(chan int, 1)
+	go func() {
+		w := importDo(t, s, "GET", "/imports", "alice", "")
+		listDone <- w.Code
+	}()
+	select {
+	case <-firstPropfind:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first PROPFIND never started")
+	}
+
+	hb := importDo(t, s, "POST", "/imports/"+live.ID+"/heartbeat", "alice", "")
+	if hb.Code != http.StatusOK {
+		t.Fatalf("heartbeat starved by multi-upload reconciliation: %d %s", hb.Code, hb.Body.String())
+	}
+	if code := <-listDone; code != http.StatusOK {
+		t.Fatalf("GET /imports failed: %d", code)
+	}
+	if !heartbeatBeforeSecond.Load() {
+		t.Fatalf("expected heartbeat to acquire userLocks before second PROPFIND (calls=%d)", propfindCalls.Load())
+	}
+	for _, id := range []string{exp1.ID, exp2.ID} {
+		if current, _, _ := s.rt.store.ImportJob(context.Background(), id); current.State != importStateStaged {
+			t.Fatalf("expected %s staged, got %+v", id, current)
+		}
+	}
+
+	// When one inspection holds userLocks past stagingLockTimeout, the pass stops
+	// after that upload and cools down for uploadInspectBackoff so back-to-back polls
+	// cannot chain multi-timeout lock holds against a live upload.
+	exp3 := prepareUpload(t, s, "alice", "expired-3.opus")
+	exp4 := prepareUpload(t, s, "alice", "expired-4.opus")
+	for _, job := range []ImportJob{exp3, exp4} {
+		files["alice/"+job.StagedPath] = 10
+		if _, err := s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), job.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	propfindDelay.Store(int64(300 * time.Millisecond))
+	callsBefore := propfindCalls.Load()
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != http.StatusOK {
+		t.Fatalf("list with very slow PROPFIND: %d %s", w.Code, w.Body.String())
+	}
+	if got := propfindCalls.Load() - callsBefore; got != 1 {
+		t.Fatalf("expected slow pass to stop after 1 inspection, ran %d", got)
+	}
+	// Immediate poll during cooldown stays off DAV so heartbeats run uncontested.
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != http.StatusOK {
+		t.Fatalf("list during cooldown: %d %s", w.Code, w.Body.String())
+	}
+	if got := propfindCalls.Load() - callsBefore; got != 1 {
+		t.Fatalf("poll during cooldown ran another PROPFIND (%d)", got)
+	}
+	if hb2 := importDo(t, s, "POST", "/imports/"+live.ID+"/heartbeat", "alice", ""); hb2.Code != http.StatusOK {
+		t.Fatalf("heartbeat during cooldown failed: %d %s", hb2.Code, hb2.Body.String())
+	}
+	time.Sleep(uploadInspectBackoff + 20*time.Millisecond)
+	propfindDelay.Store(0)
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != http.StatusOK {
+		t.Fatalf("list after cooldown: %d %s", w.Code, w.Body.String())
+	}
+	for _, id := range []string{exp3.ID, exp4.ID} {
+		if current, _, _ := s.rt.store.ImportJob(context.Background(), id); current.State != importStateStaged {
+			t.Fatalf("expected %s staged after cooldown, got %+v", id, current)
+		}
+	}
+}

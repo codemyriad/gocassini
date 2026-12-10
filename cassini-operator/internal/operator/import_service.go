@@ -110,8 +110,11 @@ type importService struct {
 	shareRetries map[string]shareCompletionRetry
 	// inspectRetries backs off expired-upload DAV checks that failed
 	// transiently, by import ID, and settles them after uploadInspectMaxTries;
-	// guarded by mu.
-	inspectRetries map[string]uploadInspectRetry
+	// userInspectCooldown gives a caller's staging lock a breather after a slow
+	// inspection so background reconciliation cannot starve live heartbeats.
+	// Both are guarded by mu.
+	inspectRetries      map[string]uploadInspectRetry
+	userInspectCooldown map[string]time.Time
 	// watchers is who has asked for their imports lately: they are watching,
 	// and are not notified (#523). notificationsOff remembers that AppAPI said
 	// the Notifications app is disabled, so it is logged once.
@@ -654,16 +657,11 @@ func (s *importService) list(w http.ResponseWriter, r *http.Request, caller stri
 		s.writeImportError(w, "list imports", err)
 		return
 	}
-	now := time.Now()
-	for _, job := range jobs {
-		if s.uploadInspectDue(job, now) {
-			s.reconcileExpiredUploads(r.Context(), caller)
-			jobs, err = s.rt.store.ImportJobsFor(r.Context(), caller)
-			if err != nil {
-				s.writeImportError(w, "list imports after upload reconciliation", err)
-				return
-			}
-			break
+	if s.reconcileDueUploads(r.Context(), caller, jobs) {
+		jobs, err = s.rt.store.ImportJobsFor(r.Context(), caller)
+		if err != nil {
+			s.writeImportError(w, "list imports after upload reconciliation", err)
+			return
 		}
 	}
 	setImportQueuePositions(jobs, s.runningIDs())
