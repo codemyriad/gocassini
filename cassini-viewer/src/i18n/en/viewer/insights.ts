@@ -187,6 +187,7 @@ const insights = {
     transcripts_downloaded: "Transcripts downloaded.",
     preparing_files: "Preparing meeting files…",
     file_downloaded: "Meeting file downloaded.",
+    // The browser downloads the file itself and shows its progress.
     files_downloaded: "Meeting files downloaded.",
     earlier_files_downloaded: "Meeting files from the earlier selection downloaded.",
     preparing: "Preparing…",

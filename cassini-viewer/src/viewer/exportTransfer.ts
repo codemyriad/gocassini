@@ -47,7 +47,52 @@ function audioExtension(path: string, mime: string): string {
   return Object.entries(AUDIO_EXTENSIONS).find(([, value]) => value === type)?.[0] ?? "opus";
 }
 
-export async function loadAudioFile(entry: Pick<MeetingCatalogEntry, "id" | "title" | "audioPath" | "meetingPath"> & Partial<Pick<MeetingCatalogEntry, "dateLabel" | "recordedAtUtc">>): Promise<AudioFile> {
+type AudioEntry = Pick<MeetingCatalogEntry, "id" | "title" | "audioPath" | "meetingPath"> & Partial<Pick<MeetingCatalogEntry, "dateLabel" | "recordedAtUtc">>;
+
+/**
+ * Hands a meeting's file to the browser to download itself (#568), when the
+ * server behind it can name the download: the browser then shows its own
+ * progress and writes the file straight to disk, instead of the page holding
+ * the whole recording in memory first.
+ *
+ * Cassini's operator answers `?download=<name>` with the file as an
+ * attachment under that name. A one-byte read asks first, so a file the
+ * reader cannot open still fails here, in the page, rather than in the
+ * browser's download list. Answers false where the file is not served that
+ * way (another site, a static export, a file opened from disk): the caller
+ * then reads the file itself, as before.
+ */
+export async function startBrowserDownload(entry: AudioEntry): Promise<boolean> {
+  const filePath = entry.meetingPath ?? entry.audioPath;
+  if (!filePath) throw new Error(get(LL).viewer.browse.export_transfer.no_file({ title: entry.title }));
+  if (typeof window === "undefined" || typeof document === "undefined") return false;
+  let url: URL;
+  try {
+    url = new URL(filePath, window.location.href);
+  } catch {
+    return false;
+  }
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin !== window.location.origin) return false;
+  const extension = url.pathname.endsWith(".json") ? "json" : audioExtension(url.pathname, "");
+  const name = `${safeMeetingStem(entry)}.${extension}`;
+  url.searchParams.set("download", name);
+  const probe = await fetch(url.toString(), { cache: "no-store", headers: { Range: "bytes=0-0" } });
+  void probe.body?.cancel().catch(() => {});
+  // 416: an empty file has no first byte to give; reading it whole works.
+  if (probe.status === 416) return false;
+  if (!probe.ok) throw new Error(get(LL).viewer.browse.export_transfer.download_failed({ title: entry.title, status: probe.status }));
+  if (!/^\s*attachment\b/i.test(probe.headers.get("Content-Disposition") ?? "")) return false;
+  const anchor = document.createElement("a");
+  anchor.href = url.toString();
+  anchor.download = name;
+  // The host document owns downloads even when the viewer lives in a shadow root.
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  return true;
+}
+
+export async function loadAudioFile(entry: AudioEntry): Promise<AudioFile> {
   const filePath = entry.meetingPath ?? entry.audioPath;
   if (!filePath) throw new Error(get(LL).viewer.browse.export_transfer.no_file({ title: entry.title }));
   const response = await fetch(filePath, { cache: "no-store" });
