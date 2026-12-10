@@ -89,7 +89,7 @@ func (s *meetingMetadataStore) meetingInfo(ctx context.Context, names []string) 
 		return out, nil
 	}
 	set, _ := json.Marshal(uniqueNames(names))
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,entry_json FROM meeting_metadata WHERE opus_name IN (SELECT value FROM json_each(?)) ORDER BY indexed_at`, string(set))
+	rows, err := s.db.QueryContext(ctx, `SELECT meeting_id,entry_json FROM meeting_metadata WHERE meeting_id IN (SELECT value FROM json_each(?)) ORDER BY indexed_at`, string(set))
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +403,7 @@ func loadProposals(ctx context.Context, q topicQuerier, where string, args ...an
 		return nil, err
 	}
 	for i := range out {
-		members, err := q.QueryContext(ctx, `SELECT opus_name,start_ms,end_ms,sim FROM topic_proposal_member WHERE proposal_id=? ORDER BY opus_name,start_ms`, out[i].ID)
+		members, err := q.QueryContext(ctx, `SELECT meeting_id,start_ms,end_ms,sim FROM topic_proposal_member WHERE proposal_id=? ORDER BY meeting_id,start_ms`, out[i].ID)
 		if err != nil {
 			return nil, err
 		}
@@ -708,7 +708,7 @@ func (t *topicsService) roomsDue(ctx context.Context) ([]string, bool, error) {
 // speakerTerms reads the keyed hashes of the words of the speakers' names,
 // for every meeting that has some.
 func (s *topicsVectorStore) speakerTerms(ctx context.Context) (map[string][]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,speaker_terms FROM passage_set WHERE speaker_terms<>'[]'`)
+	rows, err := s.db.QueryContext(ctx, `SELECT meeting_id,speaker_terms FROM passage_set WHERE speaker_terms<>'[]'`)
 	if err != nil {
 		return nil, err
 	}
@@ -763,7 +763,7 @@ func (t *topicsService) roomSpeakerTerms(ctx context.Context) (map[string]map[st
 // roomMeetings maps each room to its checked meetings of the last 90 days,
 // embedded under the current versions.
 func (t *topicsService) roomMeetings(ctx context.Context, v topicVersions) (map[string]map[string]topicMeetingInfo, error) {
-	rows, err := t.store.db.QueryContext(ctx, `SELECT opus_name FROM topic_meeting WHERE state=? AND model_revision=? AND recipe_version=? AND chunker_version=?`,
+	rows, err := t.store.db.QueryContext(ctx, `SELECT meeting_id FROM topic_meeting WHERE state=? AND model_revision=? AND recipe_version=? AND chunker_version=?`,
 		topicStateDone, v.ModelRevision, v.RecipeVersion, v.ChunkerVersion)
 	if err != nil {
 		return nil, err
@@ -1036,7 +1036,7 @@ func writeProposal(ctx context.Context, tx *sql.Tx, id, room, state string, g na
 	}
 	for _, m := range members {
 		sim := topicCosine(m.Vector, group.Centroid)
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES(?,?,?,?,?)`, id, m.Opus, m.StartMS, m.EndMS, sim); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_proposal_member(proposal_id,meeting_id,start_ms,end_ms,sim) VALUES(?,?,?,?,?)`, id, m.Opus, m.StartMS, m.EndMS, sim); err != nil {
 			return err
 		}
 	}

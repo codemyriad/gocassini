@@ -76,7 +76,7 @@ func TestIngestIndexesADeliveredMeeting(t *testing.T) {
 	}
 	// The join key is the delivered .opus basename, which is what the per-caller
 	// visibility scan returns.
-	if hits[0].Text != "JOB1.opus" {
+	if hits[0].Text != "JOB1" {
 		t.Errorf("join key = %q, want JOB1.opus", hits[0].Text)
 	}
 	if hits[0].SegmentID != "seg_0001" || hits[0].SpeakerID != "S1" {
@@ -141,7 +141,7 @@ func TestIngestTakesTheJoinKeyFromTheCatalogEntry(t *testing.T) {
 		t.Fatalf("ingest: %v", err)
 	}
 	hits := matches(t, rt.searchStore, "acquisition")
-	if len(hits) != 1 || hits[0].Text != "JOB1--attempt-002.opus" {
+	if len(hits) != 1 || hits[0].Text != "JOB1--attempt-002" {
 		t.Fatalf("join key = %+v, want the catalog's own audioPath basename", hits)
 	}
 }
@@ -167,7 +167,7 @@ func TestIngestRecordsAMissingTranscriptAsUnavailable(t *testing.T) {
 	}
 	var reason string
 	if err := rt.searchStore.db.QueryRow(
-		`SELECT reason FROM meeting_index WHERE opus_name = 'JOB1.opus'`).Scan(&reason); err != nil {
+		`SELECT reason FROM meeting_index WHERE meeting_id = 'JOB1'`).Scan(&reason); err != nil {
 		t.Fatalf("read reason: %v", err)
 	}
 	if reason != searchIngestReasonNoTranscript {
@@ -196,7 +196,7 @@ func TestIngestClassifiesEmptyTranscriptFromAttemptManifest(t *testing.T) {
 			if err := rt.indexPublishedMeeting(context.Background(), publishTask{JobID: "JOB1", AttemptNumber: 1}, siteDir); err != nil {
 				t.Fatalf("ingest: %v", err)
 			}
-			if got := reasonFor(t, rt.searchStore, "JOB1.opus"); got != tc.reason {
+			if got := reasonFor(t, rt.searchStore, "JOB1"); got != tc.reason {
 				t.Errorf("reason = %q, want %q", got, tc.reason)
 			}
 		})

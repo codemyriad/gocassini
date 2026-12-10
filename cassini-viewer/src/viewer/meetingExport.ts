@@ -102,7 +102,27 @@ function escapeMarkdown(text: string): string {
   return text.replace(/([\\`*_{}\[\]<>#|~])/g, "\\$1");
 }
 
-export function safeMeetingStem(entry: Pick<MeetingCatalogEntry, "title" | "id">): string {
+type StemEntry = Pick<MeetingCatalogEntry, "title" | "id"> & Partial<Pick<MeetingCatalogEntry, "dateLabel" | "recordedAtUtc">>;
+
+// A Cassini meeting id: a ULID.
+const CASSINI_MEETING_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
+
+/**
+ * The name, without extension, a meeting's downloads are saved under.
+ *
+ * A Cassini meeting is named as its file in Nextcloud is (#475):
+ * `YYYY-MM-DD Title (SHORTID)`, after its day, its title and the end of its
+ * id; see readableMeetingName in the operator. Any other meeting (an example
+ * or a file opened on the format site) keeps title and id joined by dashes.
+ */
+export function safeMeetingStem(entry: StemEntry): string {
+  if (CASSINI_MEETING_ID.test(entry.id)) {
+    const day = [entry.dateLabel, entry.recordedAtUtc]
+      .map((value) => value?.trim().match(/^\d{4}-\d{2}-\d{2}/)?.[0])
+      .find(Boolean);
+    const title = fileNameTitle(entry.title) || "Meeting";
+    return `${day ? `${day} ` : ""}${title} (${entry.id.slice(-6)})`;
+  }
   const title = Array.from(entry.title.normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "-"))
     .slice(0, 80).join("").replace(/^-|-$/g, "") || "meeting";
   const id = entry.id.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -111,4 +131,41 @@ export function safeMeetingStem(entry: Pick<MeetingCatalogEntry, "title" | "id">
     return id;
   }
   return `${title}-${id}`;
+}
+
+/** The file name of a meeting's transcript or summary download. */
+export function meetingExportName(entry: StemEntry, kind: "transcript" | "summary"): string {
+  const stem = safeMeetingStem(entry);
+  return CASSINI_MEETING_ID.test(entry.id) ? `${stem} ${kind}.md` : `${stem}-${kind}.md`;
+}
+
+const TITLE_MAX = 80;
+const TITLE_MAX_BYTES = 160;
+
+/**
+ * A title made safe for a file name, as the operator's fileNameTitle makes
+ * it: no path separators, characters Windows refuses or control characters,
+ * nothing outside the Basic Multilingual Plane (emoji), single spaces, at
+ * most 80 characters and 160 UTF-8 bytes, and no trailing dot or space.
+ */
+function fileNameTitle(title: string): string {
+  let out = "";
+  let space = false;
+  for (const ch of title) {
+    const code = ch.codePointAt(0)!;
+    const blank = code > 0xffff || /[\p{Cc}\s]/u.test(ch) || '/\\:*?"<>|'.includes(ch) || ch === "\ufffd";
+    if (blank) {
+      if (!space && out.length > 0) out += " ";
+      space = true;
+      continue;
+    }
+    space = false;
+    out += ch;
+  }
+  out = out.trim();
+  let chars = Array.from(out);
+  if (chars.length > TITLE_MAX) chars = chars.slice(0, TITLE_MAX);
+  const encoder = new TextEncoder();
+  while (encoder.encode(chars.join("")).length > TITLE_MAX_BYTES) chars.pop();
+  return chars.join("").replace(/[. ]+$/, "");
 }

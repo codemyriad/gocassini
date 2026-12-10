@@ -129,7 +129,7 @@ func (rt *Runtime) topicsStatus(ctx context.Context) topicsStatus {
 		var b topicBlockedRow
 		err := scan(&b.Meeting, &b.Reason, &b.Error)
 		return b, err
-	}, `SELECT opus_name,reason,last_error FROM topic_meeting WHERE state=? ORDER BY finished_at DESC LIMIT 100`, topicStateBlocked)
+	}, `SELECT meeting_id,reason,last_error FROM topic_meeting WHERE state=? ORDER BY finished_at DESC LIMIT 100`, topicStateBlocked)
 	if err != nil {
 		s.logf("status: blocked meetings: %v", err)
 	}

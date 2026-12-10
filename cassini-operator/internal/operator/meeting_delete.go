@@ -29,7 +29,7 @@ var errMeetingDeleteBusy = errors.New("meeting is busy")
 // its reruns pointless.
 func (s *Store) meetingDeleted(ctx context.Context, jobID string) bool {
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_lifecycle WHERE name IN (?,?) AND reason=? AND state IN ('retiring','retired')`, jobID+".opus", jobID+".json", meetingRetireReasonDeleted).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM meeting_lifecycle WHERE name=? AND reason=? AND state IN ('retiring','retired')`, jobID, meetingRetireReasonDeleted).Scan(&n)
 	return err == nil && n > 0
 }
 
@@ -47,7 +47,7 @@ func (s *Store) deletedMeetingJobs(ctx context.Context) (map[string]bool, error)
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
-		deleted[meetingStem(name)] = true
+		deleted[name] = true
 	}
 	return deleted, rows.Err()
 }
@@ -56,7 +56,7 @@ func (s *Store) deletedMeetingJobs(ctx context.Context) (map[string]bool, error)
 // transaction that completes remote deletion. Imported meetings have no job
 // row or local artifacts, so the INSERT selects only an existing job.
 func enqueueDeletedMeetingDisposal(ctx context.Context, tx *sql.Tx, name string) error {
-	job := meetingStem(name)
+	job := name
 	if !validArtifactJob(job) {
 		return nil
 	}
@@ -104,16 +104,17 @@ func (s *annotationService) deleteMeeting(w http.ResponseWriter, r *http.Request
 // the safety, exactly as the annotation write-back PUTs do on every install),
 // and no requirement that a job row exists — an imported meeting has none.
 // The caller has already been authorized against the meeting.
-func (s *annotationService) prepareMeetingDeletion(ctx context.Context, name string) error {
-	if logicalMeetingName(name) != name || name == "" {
+func (s *annotationService) prepareMeetingDeletion(ctx context.Context, meetingID string) error {
+	if !validMeetingID(meetingID) {
 		return fmt.Errorf("invalid meeting name")
 	}
-	unlock, ok := s.rt.store.tryLockArtifacts(meetingStem(name))
+	key := meetingID
+	unlock, ok := s.rt.store.tryLockArtifacts(key)
 	if !ok {
 		return errMeetingDeleteBusy
 	}
 	defer unlock()
-	release, err := annotationWriteLocks.acquire(ctx, name)
+	release, err := annotationWriteLocks.acquire(ctx, key)
 	if err != nil {
 		return err
 	}
@@ -121,7 +122,7 @@ func (s *annotationService) prepareMeetingDeletion(ctx context.Context, name str
 	// A pending operation — an expiry or an earlier delete — already owns the
 	// outcome; finishing it IS the deletion.
 	var raw []byte
-	err = s.rt.store.db.QueryRowContext(ctx, `SELECT operation_json FROM remote_retention_operation WHERE name=? AND status!='completed'`, name).Scan(&raw)
+	err = s.rt.store.db.QueryRowContext(ctx, `SELECT operation_json FROM remote_retention_operation WHERE name=? AND status!='completed'`, key).Scan(&raw)
 	switch {
 	case err == nil:
 		var op remoteRetentionOperation
@@ -132,7 +133,7 @@ func (s *annotationService) prepareMeetingDeletion(ctx context.Context, name str
 	case !errors.Is(err, sql.ErrNoRows):
 		return err
 	}
-	current, ok, err := s.rt.store.meetingLifecycle(ctx, name)
+	current, ok, err := s.rt.store.meetingLifecycle(ctx, key)
 	if err != nil {
 		return err
 	}
@@ -143,7 +144,14 @@ func (s *annotationService) prepareMeetingDeletion(ctx context.Context, name str
 	if !ok {
 		// Most installs never ran a retention sweep, so the meeting has no
 		// lifecycle row yet. Adopt one now, anchored at the request.
-		leaf := ncRecordingsRoot + "/meetings/" + name
+		leaf, err := s.exapp.ownerMeetingFile(ctx, key)
+		if err != nil {
+			return err
+		}
+		format, ok := meetingFormatOf(leaf)
+		if !ok {
+			return fmt.Errorf("%s is not a meeting file", leaf)
+		}
 		state, err := s.exapp.davRetentionLeaf(ctx, s.client, leaf)
 		if err != nil {
 			return err
@@ -151,10 +159,16 @@ func (s *annotationService) prepareMeetingDeletion(ctx context.Context, name str
 		if !state.Exists {
 			return fmt.Errorf("managed file identity changed or is missing")
 		}
-		current = meetingLifecycle{Name: name, FileID: state.FileID, Path: leaf, State: "active", Anchor: nowUTCString(), AnchorSource: anchorSourceDeleteRequest}
+		current = meetingLifecycle{Name: key, Format: format, FileID: state.FileID, Path: leaf, State: "active", Anchor: nowUTCString(), AnchorSource: anchorSourceDeleteRequest}
 		if err := s.rt.store.adoptMeetingLifecycle(ctx, current); err != nil {
 			return err
 		}
+	}
+	// The file may have been renamed in Files since the ledger saw it.
+	if now, err := s.exapp.currentMeetingPath(ctx, s.client, current); err == nil {
+		current.Path = now
+	} else if !errors.Is(err, errMeetingFileGone) {
+		return err
 	}
 	state, err := s.exapp.davRetentionLeaf(ctx, s.client, current.Path)
 	if err != nil {
@@ -163,7 +177,7 @@ func (s *annotationService) prepareMeetingDeletion(ctx context.Context, name str
 	if !state.Exists || state.FileID != current.FileID {
 		return fmt.Errorf("managed file identity changed or is missing")
 	}
-	op := remoteRetentionOperation{Name: name, Action: remoteRetentionActionDelete, Source: current.Path, FileID: current.FileID, InputETag: state.ETag}
+	op := remoteRetentionOperation{Name: key, Action: remoteRetentionActionDelete, Source: current.Path, FileID: current.FileID, InputETag: state.ETag}
 	// Serialize tombstone installation with annotation acceptance — the same
 	// discipline as prepareRemoteRetention — before recording irreversible work.
 	store := s.rt.annotationReads()

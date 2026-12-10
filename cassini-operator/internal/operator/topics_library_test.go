@@ -68,7 +68,7 @@ func createTopicBody(id, label, definition string) string {
 }
 
 func TestTopicCreateAdoptsOnlyVisibleTagsAndReplays(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Hiring", "Recruiting new people.")))
 	if hiring.TagID != "tag_hiring" || hiring.Revision != 1 || !hiring.Preparing {
 		t.Fatalf("a visible tag's label adopts its id: %+v", hiring)
@@ -94,7 +94,7 @@ func TestTopicCreateAdoptsOnlyVisibleTagsAndReplays(t *testing.T) {
 }
 
 func TestTopicRetiredLabelOffersRestoreOrASeparateTopic(t *testing.T) {
-	_, h, _ := topicLibraryService(t, "MEETING1.opus")
+	_, h, _ := topicLibraryService(t, "MEETING1")
 	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
 	retired := decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
 	if retired.Status != topicStatusRetired || retired.Revision != 2 {
@@ -117,7 +117,7 @@ func TestTopicRetiredLabelOffersRestoreOrASeparateTopic(t *testing.T) {
 // A retired topic nobody confirmed is on none of the caller's files. Its name
 // still offers the restore: a silent second topic would forget its rejections.
 func TestARetiredTopicsNameOffersRestoreThoughNoFileCarriesItsTag(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	roadmap := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Roadmap", "What we plan to build.")))
 	if roadmap.TagID == "tag_hiring" || roadmap.TagID == "tag_budget" {
@@ -131,7 +131,7 @@ func TestARetiredTopicsNameOffersRestoreThoughNoFileCarriesItsTag(t *testing.T) 
 	// Approving a proposal under that name gets the same answer.
 	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','open',x'00','m','r1','natural-1','plans / quarter','["plans"]','{}',3,3,3,1,1)`)
-	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1',0,500,1)`)
 	rec = reviewCall(h, http.MethodPost, "proposals/tp1", "alice", `{"requestId":"a1","action":"approve","label":"Roadmap","definition":"What is built next."}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"error":"topic-retired"`) || !strings.Contains(rec.Body.String(), roadmap.TagID) {
 		t.Fatalf("approving a proposal under a retired topic's name: %d %s", rec.Code, rec.Body)
@@ -148,7 +148,7 @@ func TestARetiredTopicsNameOffersRestoreThoughNoFileCarriesItsTag(t *testing.T) 
 }
 
 func TestTopicEditsNeedTheRevisionAndAreLimited(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
 	if rec := topicCall(h, http.MethodPost, "/library/"+topic.TagID, "alice", `{"requestId":"r2","expectRevision":7,"definition":"More money."}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "revision-conflict") {
 		t.Fatalf("a stale revision: %d %s", rec.Code, rec.Body)
@@ -197,7 +197,7 @@ func TestTopicLibraryNeedsAVisibleMeetingAndServesNoUserIDs(t *testing.T) {
 	if rec := topicCall(empty, http.MethodPost, "/library/tag_budget", "carol", `{"requestId":"r2","expectRevision":1,"definition":"Annual spending."}`); rec.Code != http.StatusNotFound {
 		t.Fatalf("editing a topic without a readable meeting: %d", rec.Code)
 	}
-	s, h, _ := topicLibraryService(t, "MEETING1.opus")
+	s, h, _ := topicLibraryService(t, "MEETING1")
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
 	rec := topicCall(h, http.MethodGet, "", "alice", "")
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "alice") {
@@ -223,7 +223,7 @@ func TestTopicLibraryNeedsAVisibleMeetingAndServesNoUserIDs(t *testing.T) {
 }
 
 func TestTopicHistoryAndRedaction(t *testing.T) {
-	s, h, _ := topicLibraryService(t, "MEETING1.opus")
+	s, h, _ := topicLibraryService(t, "MEETING1")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Words pasted from a meeting.")))
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+topic.TagID, "bob", `{"requestId":"r2","expectRevision":1,"definition":"Budgets and spending."}`))
 	history := func(caller string) []topicRevisionView {
@@ -261,9 +261,9 @@ func TestTopicHistoryAndRedaction(t *testing.T) {
 }
 
 func TestTypedLibraryLabelKeepsTheLibraryID(t *testing.T) {
-	s, h, _ := topicLibraryService(t, "MEETING1.opus")
+	s, h, _ := topicLibraryService(t, "MEETING1")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Quarterly review", "Quarter results.")))
-	doc, _, err := s.resolveVocabulary(context.Background(), []json.RawMessage{json.RawMessage(`{"op":"mark","tag":{"label":"quarterly review"},"target":{"kind":"meeting"}}`)}, []string{"MEETING1.opus"})
+	doc, _, err := s.resolveVocabulary(context.Background(), []json.RawMessage{json.RawMessage(`{"op":"mark","tag":{"label":"quarterly review"},"target":{"kind":"meeting"}}`)}, []string{"MEETING1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,14 +271,14 @@ func TestTypedLibraryLabelKeepsTheLibraryID(t *testing.T) {
 		t.Fatalf("a typed library label must use the library id: %s", doc)
 	}
 	// An explicit library id is honoured though no visible file carries it.
-	doc, _, err = s.resolveVocabulary(context.Background(), []json.RawMessage{json.RawMessage(fmt.Sprintf(`{"op":"mark","tag":{"id":%q,"label":"Quarterly review"},"target":{"kind":"meeting"}}`, topic.TagID))}, []string{"MEETING1.opus"})
+	doc, _, err = s.resolveVocabulary(context.Background(), []json.RawMessage{json.RawMessage(fmt.Sprintf(`{"op":"mark","tag":{"id":%q,"label":"Quarterly review"},"target":{"kind":"meeting"}}`, topic.TagID))}, []string{"MEETING1"})
 	if err != nil || !strings.Contains(string(doc), topic.TagID) {
 		t.Fatalf("explicit id: %s %v", doc, err)
 	}
 }
 
 func TestTagManagerChangesFollowTheLibrary(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
 	rec := tagCall(h, http.MethodPost, "/tag_hiring", "alice", `{"label":"Recruiting"}`)
@@ -292,9 +292,9 @@ func TestTagManagerChangesFollowTheLibrary(t *testing.T) {
 	}
 	// Merging budget (a topic) into hiring.
 	budget := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "budget", "Money.")))
-	mustExec(t, topics.store.db, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('MEETING1.opus',?,'rejected','review','alice',1)`, budget.TagID)
-	mustExec(t, topics.store.db, `INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('OTHER.opus',?,'pending','short-strong',40,'d','s',1,1)`, budget.TagID)
-	if err := topics.libraryFollowMerge(ctx, budget.TagID, hiring.TagID, "Recruiting", "alice", []string{"MEETING1.opus"}); err != nil {
+	mustExec(t, topics.store.db, `INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at) VALUES('MEETING1',?,'rejected','review','alice',1)`, budget.TagID)
+	mustExec(t, topics.store.db, `INSERT INTO topic_suggestion(meeting_id,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('OTHER',?,'pending','short-strong',40,'d','s',1,1)`, budget.TagID)
+	if err := topics.libraryFollowMerge(ctx, budget.TagID, hiring.TagID, "Recruiting", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	from, _, _ := topicByID(ctx, topics.store.db, budget.TagID)
@@ -303,13 +303,13 @@ func TestTagManagerChangesFollowTheLibrary(t *testing.T) {
 	}
 	var state, verdict, source string
 	mustScan(t, topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id=?`, budget.TagID), &state)
-	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE tag_id=? AND opus_name='MEETING1.opus'`, hiring.TagID), &verdict, &source)
+	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE tag_id=? AND meeting_id='MEETING1'`, hiring.TagID), &verdict, &source)
 	if state != "withdrawn" || verdict != "rejected" || source != "merge" {
 		t.Fatalf("pending withdrawn (%s), rejection copied (%s) and marked as copied (%s)", state, verdict, source)
 	}
 	// Merging into an undescribed tag gives it the definition.
 	other := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r3", "travel", "Trips.")))
-	if err := topics.libraryFollowMerge(ctx, other.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, other.TagID, "tag_plain", "plain", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	plain, exists, _ := topicByID(ctx, topics.store.db, "tag_plain")
@@ -333,7 +333,7 @@ func TestTopicRescoreWritesOneTopicAndDropsStaleVectors(t *testing.T) {
 	}
 	s.queueRescore(ctx, "tag_x")
 	// First with a stale key: the worker holds newer passages, so nothing.
-	mustExec(t, s.store.db, `UPDATE topic_meeting SET embed_key='newer' WHERE opus_name=?`, name)
+	mustExec(t, s.store.db, `UPDATE topic_meeting SET embed_key='newer' WHERE meeting_id=?`, name)
 	if err := s.rescorePending(ctx, versions); err != nil {
 		t.Fatal(err)
 	}
@@ -343,14 +343,14 @@ func TestTopicRescoreWritesOneTopicAndDropsStaleVectors(t *testing.T) {
 		t.Fatal("a rescore over stale vectors must not write")
 	}
 	set, _, _ := s.vectors.meeting(ctx, name)
-	mustExec(t, s.store.db, `UPDATE topic_meeting SET embed_key=? WHERE opus_name=?`, set.EmbedKey, name)
+	mustExec(t, s.store.db, `UPDATE topic_meeting SET embed_key=? WHERE meeting_id=?`, set.EmbedKey, name)
 	s.queueRescore(ctx, "tag_x")
 	if err := s.rescorePending(ctx, versions); err != nil {
 		t.Fatal(err)
 	}
 	var state string
 	var words int
-	if err := s.store.db.QueryRow(`SELECT state,support_words FROM topic_suggestion WHERE opus_name=? AND tag_id='tag_x'`, name).Scan(&state, &words); err != nil || state != "pending" || words != 120 {
+	if err := s.store.db.QueryRow(`SELECT state,support_words FROM topic_suggestion WHERE meeting_id=? AND tag_id='tag_x'`, name).Scan(&state, &words); err != nil || state != "pending" || words != 120 {
 		t.Fatalf("rescored: %s %d %v", state, words, err)
 	}
 	if ids, _ := s.store.rescoreQueue(ctx); len(ids) != 0 {
@@ -360,7 +360,7 @@ func TestTopicRescoreWritesOneTopicAndDropsStaleVectors(t *testing.T) {
 }
 
 func TestTopicRestoreCountsTowardTheHourlyLimit(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
 	// With the create and the retirement below, alice's hour is full.
 	for i := range maxTopicEditsPerHour - 2 {
@@ -382,7 +382,7 @@ func TestTopicRestoreCountsTowardTheHourlyLimit(t *testing.T) {
 // limited: so is the retirement. A new name or colour is cheaper and has a
 // wider limit of its own.
 func TestTopicRetirementsAndRenamesAreLimited(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	first := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
 	second := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "visits", "Site visits.")))
@@ -441,7 +441,7 @@ func TestTopicRetirementsAndRenamesAreLimited(t *testing.T) {
 
 // A topic's history is served a page at a time, newest first.
 func TestTopicHistoryIsPaged(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	s.isAdminFn = func(context.Context, string) bool { return false }
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
 	last := topicHistoryPage + 20
@@ -478,7 +478,7 @@ func TestTopicHistoryIsPaged(t *testing.T) {
 // attempt counts in no one's hourly limit, neither the caller's nor that of
 // the person who last edited the topic.
 func TestATagRenameThatCannotStartLeavesTheLibraryAsItWas(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	db := topics.store.db
 	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "carol", createTopicBody("r1", "hiring", "Recruiting.")))
@@ -550,7 +550,7 @@ func TestATagRenameThatCannotStartLetsNothingInBetween(t *testing.T) {
 		{"the old revision is redacted", `UPDATE topic_library_event SET change_json='{"kind":"redacted"}',redacted_by='carol',redacted_at=1 WHERE revision=1`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, h, topics := topicLibraryService(t, "MEETING1.opus")
+			_, h, topics := topicLibraryService(t, "MEETING1")
 			ctx := context.Background()
 			db := topics.store.db
 			hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "carol", createTopicBody("r1", "hiring", "Recruiting.")))
@@ -581,7 +581,7 @@ func TestATagRenameThatCannotStartLetsNothingInBetween(t *testing.T) {
 }
 
 func TestTopicRenameRefusesAVisibleTagsLabelAndABusyCaller(t *testing.T) {
-	s, h, _ := topicLibraryService(t, "MEETING1.opus")
+	s, h, _ := topicLibraryService(t, "MEETING1")
 	hiring := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "hiring", "Recruiting.")))
 	rec := topicCall(h, http.MethodPost, "/library/"+hiring.TagID, "alice", `{"requestId":"r2","expectRevision":1,"label":"Budget"}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"label-exists"`) || !strings.Contains(rec.Body.String(), "tag_budget") {
@@ -601,7 +601,7 @@ func TestTopicRenameRefusesAVisibleTagsLabelAndABusyCaller(t *testing.T) {
 }
 
 func TestTopicRedactionScrubsCopiesAndReceiptsHoldNoText(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	s.isAdminFn = func(context.Context, string) bool { return false }
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "PASTED SECRET")))
 	// bob recolours (revision 2 copies the definition), then alice fixes it.
@@ -626,12 +626,12 @@ func TestTopicRedactionScrubsCopiesAndReceiptsHoldNoText(t *testing.T) {
 }
 
 func TestTopicLibraryIsInertWhileOff(t *testing.T) {
-	s, h, _ := topicLibraryService(t, "MEETING1.opus")
+	s, h, _ := topicLibraryService(t, "MEETING1")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Quarterly review", "Quarter results.")))
 	settings := s.rt.currentSettings()
 	settings.TopicSuggestions.Enabled = false
 	s.rt.setSettings(settings)
-	doc, _, err := s.resolveVocabulary(context.Background(), []json.RawMessage{json.RawMessage(`{"op":"mark","tag":{"label":"quarterly review"},"target":{"kind":"meeting"}}`)}, []string{"MEETING1.opus"})
+	doc, _, err := s.resolveVocabulary(context.Background(), []json.RawMessage{json.RawMessage(`{"op":"mark","tag":{"label":"quarterly review"},"target":{"kind":"meeting"}}`)}, []string{"MEETING1"})
 	if err != nil || strings.Contains(string(doc), topic.TagID) {
 		t.Fatalf("while off, a typed label does not resolve to the library: %s %v", doc, err)
 	}
@@ -643,7 +643,7 @@ func TestTopicLibraryIsInertWhileOff(t *testing.T) {
 }
 
 func TestLibraryAppearanceKeepsATagsColourWhenTheTopicHasNone(t *testing.T) {
-	s, h, _ := topicLibraryService(t, "MEETING1.opus")
+	s, h, _ := topicLibraryService(t, "MEETING1")
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", `{"requestId":"r1","label":"budget","definition":"Money.","fromTagId":"tag_budget"}`))
 	red := "red"
 	batch := ann.Batch{InitialTags: map[string]ann.AnnotationTag{"tag_budget": {ID: "tag_budget", Label: "budget", Color: &red}}}
@@ -656,14 +656,14 @@ func TestLibraryAppearanceKeepsATagsColourWhenTheTopicHasNone(t *testing.T) {
 }
 
 func TestTopicMergeRespectsTheActiveCap(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	source := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
 	for i := range maxActiveTopics {
 		mustExec(t, topics.store.db, `INSERT INTO topic_library(tag_id,label,label_folded,definition,definition_sha,status,origin,revision,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,'d','s','active','manual',1,'bob',1,'bob',1)`,
 			fmt.Sprintf("tag_cap%d", i), fmt.Sprintf("cap %d", i), fmt.Sprintf("cap %d", i))
 	}
-	if err := topics.libraryFollowMerge(ctx, source.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, source.TagID, "tag_plain", "plain", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, exists, _ := topicByID(ctx, topics.store.db, "tag_plain"); exists {
@@ -674,31 +674,31 @@ func TestTopicMergeRespectsTheActiveCap(t *testing.T) {
 // A merge rewrites the caller's recordings only, so it decides nothing on a
 // meeting the caller cannot read, and what it decides is the caller's.
 func TestTopicMergeCopiesRejectionsOnTheCallersMeetingsAsTheCallers(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	db := topics.store.db
 	budget := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "budget", "Money.")))
 	finance := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "finance", "Accounts.")))
-	for name, actor := range map[string]string{"MEETING1.opus": "bob", "SECRET.opus": "carol"} {
-		if _, err := db.Exec(`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES(?,?,'rejected','review',?,1)`, name, budget.TagID, actor); err != nil {
+	for name, actor := range map[string]string{"MEETING1": "bob", "SECRET": "carol"} {
+		if _, err := db.Exec(`INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at) VALUES(?,?,'rejected','review',?,1)`, name, budget.TagID, actor); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Exec(`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES(?,?,'pending','short-strong',40,'d','s',1,1)`, name, finance.TagID); err != nil {
+		if _, err := db.Exec(`INSERT INTO topic_suggestion(meeting_id,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES(?,?,'pending','short-strong',40,'d','s',1,1)`, name, finance.TagID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := topics.libraryFollowMerge(ctx, budget.TagID, finance.TagID, "finance", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, budget.TagID, finance.TagID, "finance", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	var source, actor string
 	var at int64
-	if err := db.QueryRow(`SELECT source,actor_id,at FROM topic_verdict WHERE tag_id=? AND opus_name='MEETING1.opus'`, finance.TagID).Scan(&source, &actor, &at); err != nil || source != "merge" || actor != "alice" || at != topics.store.unix() {
+	if err := db.QueryRow(`SELECT source,actor_id,at FROM topic_verdict WHERE tag_id=? AND meeting_id='MEETING1'`, finance.TagID).Scan(&source, &actor, &at); err != nil || source != "merge" || actor != "alice" || at != topics.store.unix() {
 		t.Fatalf("the copied rejection is %s by %s at %d: %v", source, actor, at, err)
 	}
 	var hidden int
 	var state string
-	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE tag_id=? AND opus_name='SECRET.opus'`, finance.TagID), &hidden)
-	mustScan(t, db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id=? AND opus_name='SECRET.opus'`, finance.TagID), &state)
+	mustScan(t, db.QueryRow(`SELECT COUNT(*) FROM topic_verdict WHERE tag_id=? AND meeting_id='SECRET'`, finance.TagID), &hidden)
+	mustScan(t, db.QueryRow(`SELECT state FROM topic_suggestion WHERE tag_id=? AND meeting_id='SECRET'`, finance.TagID), &state)
 	if hidden != 0 || state != "pending" {
 		t.Fatalf("a meeting the caller cannot read got %d verdicts, its suggestion is %s", hidden, state)
 	}
@@ -707,12 +707,12 @@ func TestTopicMergeCopiesRejectionsOnTheCallersMeetingsAsTheCallers(t *testing.T
 // A retired topic's tag is a plain tag: merging it away must not bring its
 // definition back under another tag.
 func TestMergingARetiredTopicsTagLeavesTheLibraryAlone(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	travel := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+travel.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
 	mustExec(t, topics.store.db, `DELETE FROM topic_meta WHERE key=?`, topicMetaRescore)
-	if err := topics.libraryFollowMerge(ctx, travel.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, travel.TagID, "tag_plain", "plain", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	if row, exists, _ := topicByID(ctx, topics.store.db, "tag_plain"); exists {
@@ -731,12 +731,12 @@ func TestMergingARetiredTopicsTagLeavesTheLibraryAlone(t *testing.T) {
 // restore. Merging into a plain tag of the source's own name still describes
 // it.
 func TestTopicMergeDoesNotDescribeATagNamedLikeARetiredTopic(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	travel := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
 	decodeTopic(t, topicCall(h, http.MethodPost, "/library/"+travel.TagID, "alice", `{"requestId":"r2","expectRevision":1,"status":"retired"}`))
 	visits := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r3", "visits", "Site visits.")))
-	if err := topics.libraryFollowMerge(ctx, visits.TagID, "tag_plain", "Travel", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, visits.TagID, "tag_plain", "Travel", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	if row, exists, _ := topicByID(ctx, topics.store.db, "tag_plain"); exists {
@@ -746,7 +746,7 @@ func TestTopicMergeDoesNotDescribeATagNamedLikeARetiredTopic(t *testing.T) {
 		t.Fatalf("restore of the retired topic: %d %s", rec.Code, rec.Body)
 	}
 	budget := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r5", "budget", "Money.")))
-	if err := topics.libraryFollowMerge(ctx, budget.TagID, "tag_budget2", "Budget", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, budget.TagID, "tag_budget2", "Budget", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	if row, exists, _ := topicByID(ctx, topics.store.db, "tag_budget2"); !exists || row.Status != topicStatusActive || row.Definition != "Money." {
@@ -757,11 +757,11 @@ func TestTopicMergeDoesNotDescribeATagNamedLikeARetiredTopic(t *testing.T) {
 // A merge that describes the target makes a topic, which rescores the
 // archive: it counts in the caller's hour like any other new topic.
 func TestTopicMergeThatDescribesATagCountsInTheCallersHour(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	first := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "travel", "Trips.")))
 	second := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r2", "visits", "Site visits.")))
-	if err := topics.libraryFollowMerge(ctx, first.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, first.TagID, "tag_plain", "plain", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	if edits := topicEditsInTx(t, topics, "alice"); edits != 3 {
@@ -770,7 +770,7 @@ func TestTopicMergeThatDescribesATagCountsInTheCallersHour(t *testing.T) {
 	for i := range maxTopicEditsPerHour {
 		mustExec(t, topics.store.db, `INSERT INTO topic_library_event(tag_id,revision,actor,at,change_json) VALUES('x',?,'alice',?,'{"kind":"definition"}')`, i, topics.store.unix())
 	}
-	if err := topics.libraryFollowMerge(ctx, second.TagID, "tag_other", "other", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, second.TagID, "tag_other", "other", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, exists, _ := topicByID(ctx, topics.store.db, "tag_other"); exists {
@@ -798,7 +798,7 @@ func topicEditsInTx(t *testing.T, topics *topicsService, actor string) int {
 // Merging a starter into a plain tag of the same name keeps it a starter:
 // the built-in rules must not be lost by tidying up two tags.
 func TestMergingAStarterIntoAPlainTagKeepsItsRules(t *testing.T) {
-	_, _, topics := topicLibraryService(t, "MEETING1.opus")
+	_, _, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	db := topics.store.db
 	if err := topics.store.installStarters(ctx); err != nil {
@@ -811,7 +811,7 @@ func TestMergingAStarterIntoAPlainTagKeepsItsRules(t *testing.T) {
 		}
 		return id
 	}
-	if err := topics.libraryFollowMerge(ctx, starterID("decisions"), "tag_plain", "decided", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, starterID("decisions"), "tag_plain", "decided", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	target, exists, _ := topicByID(ctx, db, "tag_plain")
@@ -823,7 +823,7 @@ func TestMergingAStarterIntoAPlainTagKeepsItsRules(t *testing.T) {
 	if _, err := db.Exec(`UPDATE topic_library SET definition='Ours',definition_sha=? WHERE tag_id=?`, topicTextSHA("Ours"), edited); err != nil {
 		t.Fatal(err)
 	}
-	if err := topics.libraryFollowMerge(ctx, edited, "tag_other", "plan", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(ctx, edited, "tag_other", "plan", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	if other, _, _ := topicByID(ctx, db, "tag_other"); other.Origin != "tag" || starterViewOf(other) != nil {
@@ -846,7 +846,7 @@ func TestTopicRescoreStopsWhenItsTopicChangesAndKeepsANewRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	var n int
-	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name=?`, name), &n)
+	mustScan(t, s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE meeting_id=?`, name), &n)
 	if n != 0 {
 		t.Fatal("a stale pass wrote suggestions for a retired topic")
 	}
@@ -864,11 +864,11 @@ func TestTopicRescoreStopsWhenItsTopicChangesAndKeepsANewRequest(t *testing.T) {
 }
 
 func TestApprovingAProposalAdoptsAVisibleTagOfThatName(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','open',x'00','m','r1','natural-1','spend / quarter','["spend"]','{}',3,3,3,1,1)`)
-	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1',0,500,1)`)
 	rec := reviewCall(h, http.MethodPost, "proposals/tp1", "alice", `{"requestId":"a1","action":"approve","label":"Budget","definition":"Money and how it is planned."}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"tag_budget"`) {
 		t.Fatalf("approve: %d %s", rec.Code, rec.Body)
@@ -878,7 +878,7 @@ func TestApprovingAProposalAdoptsAVisibleTagOfThatName(t *testing.T) {
 // Describing a tag keeps its name: nothing renames the files, so a topic
 // under another label would give the tag two names.
 func TestDescribingATagKeepsItsName(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	rec := topicCall(h, http.MethodPost, "/library", "alice", `{"requestId":"r1","label":"Finance","definition":"Money.","fromTagId":"tag_budget"}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("describing tag_budget as Finance: %d %s", rec.Code, rec.Body)
@@ -895,7 +895,7 @@ func TestDescribingATagKeepsItsName(t *testing.T) {
 // A person who tags a meeting with a colourless topic for the first time and
 // picks a colour for it keeps that colour.
 func TestLibraryAppearanceKeepsTheColourPickedForANewTag(t *testing.T) {
-	s, h, _ := topicLibraryService(t, "MEETING1.opus")
+	s, h, _ := topicLibraryService(t, "MEETING1")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Roadmap", "Plans.")))
 	batch := ann.Batch{TagStyles: []ann.TagStyle{{Label: "roadmap", Color: "red"}}}
 	if err := s.libraryTagAppearance(context.Background(), &batch); err != nil {
@@ -910,7 +910,7 @@ func TestLibraryAppearanceKeepsTheColourPickedForANewTag(t *testing.T) {
 // can read the library, but cannot write revisions that would pass for
 // Cassini's, nor redact the starter revisions as their author.
 func TestTheStarterAuthorsUserIDCannotWriteTheLibrary(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("c1", "Roadmap", "What we plan to build.")))
 	if _, err := topics.store.db.Exec(`UPDATE topic_library_event SET actor=? WHERE tag_id=?`, starterAuthor, topic.TagID); err != nil {
 		t.Fatal(err)
@@ -954,7 +954,7 @@ func TestTheStarterAuthorsUserIDCannotWriteTheLibrary(t *testing.T) {
 			t.Fatalf("Tag manager %s %s as the starter author: %d %s", call.path, call.body, rec.Code, rec.Body)
 		}
 	}
-	if err := topics.libraryFollowMerge(context.Background(), "tag_budget", "tag_hiring", "hiring", starterAuthor, []string{"MEETING1.opus"}); err == nil {
+	if err := topics.libraryFollowMerge(context.Background(), "tag_budget", "tag_hiring", "hiring", starterAuthor, []string{"MEETING1"}); err == nil {
 		t.Fatal("a merge followed under the starter author's name")
 	}
 	var status string
@@ -970,7 +970,7 @@ func TestTheStarterAuthorsUserIDCannotWriteTheLibrary(t *testing.T) {
 // holds a proposal is reclustered at its next pass, not only at the nightly
 // one. A change of name alone covers nothing new.
 func TestLibraryChangesMarkTheProposalRoomsDirty(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	for _, room := range []string{"r1", "r2"} {
 		if _, err := db.Exec(`INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)

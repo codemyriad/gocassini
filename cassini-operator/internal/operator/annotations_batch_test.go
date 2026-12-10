@@ -19,7 +19,7 @@ func batchFixture(t *testing.T) (*annotationService, http.Handler, *annotationSt
 	empty := annotateResult{Format: annotateResultFormat, AudioOpusSHA256: testAudioDigest, DurationMS: 60000}
 	data, _ := json.Marshal(empty)
 	nc.seed(annTestSecret, string(data), nil)
-	recordMarks(t, store, "SECRET.opus", empty)
+	recordMarks(t, store, "SECRET", empty)
 	s.wake = make(chan struct{}, 2)
 	return s, h, store, nc
 }
@@ -55,7 +55,7 @@ func TestAnnotationBatchCommitReplayAndArchive(t *testing.T) {
 			t.Fatalf("not pending: %+v", result)
 		}
 	}
-	vocab, err := store.Vocabulary(context.Background(), []string{"MEETING1.opus", "SECRET.opus"})
+	vocab, err := store.Vocabulary(context.Background(), []string{"MEETING1", "SECRET"})
 	if err != nil || len(vocab) != 1 || vocab[0].Meetings != 2 {
 		t.Fatalf("shared identity: %+v %v", vocab, err)
 	}
@@ -67,7 +67,7 @@ func TestAnnotationBatchCommitReplayAndArchive(t *testing.T) {
 	if collision.Code != 409 {
 		t.Fatalf("collision: %d", collision.Code)
 	}
-	for _, name := range []string{"MEETING1.opus", "SECRET.opus"} {
+	for _, name := range []string{"MEETING1", "SECRET"} {
 		if err := s.syncAnnotation(context.Background(), name); err != nil {
 			t.Fatal(err)
 		}
@@ -98,17 +98,17 @@ func TestAnnotationBatchRollbackAndAccess(t *testing.T) {
 	for _, failure := range []string{"projection", "denied", "unprepared", "invalid"} {
 		t.Run(failure, func(t *testing.T) {
 			_, h, store, nc := batchFixture(t)
-			before, _ := store.document(context.Background(), "MEETING1.opus")
+			before, _ := store.document(context.Background(), "MEETING1")
 			body := batchMark
 			switch failure {
 			case "projection":
-				store.db.Exec(`CREATE TRIGGER reject_second BEFORE INSERT ON annotation_item WHEN NEW.opus_name='SECRET.opus' BEGIN SELECT RAISE(ABORT,'injected'); END`)
+				store.db.Exec(`CREATE TRIGGER reject_second BEFORE INSERT ON annotation_item WHEN NEW.meeting_id='SECRET' BEGIN SELECT RAISE(ABORT,'injected'); END`)
 			case "denied":
 				nc.frontMu.Lock()
 				delete(nc.visible, "SECRET.opus")
 				nc.frontMu.Unlock()
 			case "unprepared":
-				store.db.Exec(`DELETE FROM annotation_head WHERE opus_name='SECRET.opus'; UPDATE meeting_annotations SET state='unavailable' WHERE opus_name='SECRET.opus'`)
+				store.db.Exec(`DELETE FROM annotation_head WHERE meeting_id='SECRET'; UPDATE meeting_annotations SET state='unavailable' WHERE meeting_id='SECRET'`)
 			case "invalid":
 				body = strings.Replace(body, `"label":"new tag"`, `"label":" "`, 1)
 			}
@@ -116,7 +116,7 @@ func TestAnnotationBatchRollbackAndAccess(t *testing.T) {
 			if result.Code == 200 {
 				t.Fatal("accepted invalid batch")
 			}
-			after, _ := store.document(context.Background(), "MEETING1.opus")
+			after, _ := store.document(context.Background(), "MEETING1")
 			if before.StateToken != after.StateToken {
 				t.Fatal("first meeting escaped rollback")
 			}
@@ -153,7 +153,7 @@ func TestAnnotationBatchValidationAndRetention(t *testing.T) {
 	if n != 1 {
 		t.Fatal("pending batch receipt expired")
 	}
-	for _, name := range []string{"MEETING1.opus", "SECRET.opus"} {
+	for _, name := range []string{"MEETING1", "SECRET"} {
 		if err := s.syncAnnotation(context.Background(), name); err != nil {
 			t.Fatal(err)
 		}
@@ -182,7 +182,7 @@ func TestAnnotationBatchMigratesVersionFourWithoutLosingPending(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer next.Close()
-	doc, err := next.document(context.Background(), "MEETING1.opus")
+	doc, err := next.document(context.Background(), "MEETING1")
 	if err != nil || doc.StateToken != first.StateToken || doc.Sync.State != "pending" {
 		t.Fatalf("lost pending state: %+v %v", doc, err)
 	}

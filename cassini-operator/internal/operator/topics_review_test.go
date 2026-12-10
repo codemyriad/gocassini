@@ -20,14 +20,14 @@ func seedSuggestion(t *testing.T, topics *topicsService, tagID, label, opusName 
  VALUES(?,?,?,'About '||?,'sha','teal','active','manual',1,'bob',1,'bob',1) ON CONFLICT(tag_id) DO NOTHING`, tagID, label, foldTagLabel(label), label); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,peak,min_margin,definition_sha,scorer_key,created_at,updated_at)
+	if _, err := db.Exec(`INSERT INTO topic_suggestion(meeting_id,tag_id,state,rule,support_words,peak,min_margin,definition_sha,scorer_key,created_at,updated_at)
  VALUES(?,?,'pending','supporting-words',120,0.91,0.12,'sha','sk',1,1)`, opusName, tagID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES(?,?,0,1000,40000,120,1)`, opusName, tagID); err != nil {
+	if _, err := db.Exec(`INSERT INTO topic_evidence(meeting_id,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES(?,?,0,1000,40000,120,1)`, opusName, tagID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO topic_meeting(opus_name,job_id,state,priority,language,detector_version,payload_sha256,queued_at) VALUES(?,?,'done',0,'en',?,'payload',1) ON CONFLICT(opus_name) DO NOTHING`, opusName, meetingStem(opusName), topicsExpectedDetectorVersion); err != nil {
+	if _, err := db.Exec(`INSERT INTO topic_meeting(meeting_id,job_id,state,priority,language,detector_version,payload_sha256,queued_at) VALUES(?,?,'done',0,'en',?,'payload',1) ON CONFLICT(meeting_id) DO NOTHING`, opusName, fixtureKey(opusName), topicsExpectedDetectorVersion); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -48,9 +48,9 @@ func meetingSuggestions(t *testing.T, h http.Handler, caller string) topicMeetin
 }
 
 func TestASuggestionIsServedWithEvidenceAndNoScores(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_secret", "Layoffs", "SECRET.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	seedSuggestion(t, topics, "tag_secret", "Layoffs", "SECRET")
 	rec := reviewCall(h, http.MethodGet, "meetings/MEETING1", "alice", "")
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || strings.Contains(body, "0.91") || strings.Contains(body, "0.12") || strings.Contains(body, "peak") {
@@ -69,14 +69,14 @@ func TestASuggestionIsServedWithEvidenceAndNoScores(t *testing.T) {
 }
 
 func TestConfirmWritesAPersonsMarkAndTheVerdictTogether(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"c1","decision":"confirm"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("confirm: %d %s", rec.Code, rec.Body)
 	}
-	doc, err := s.rt.annotationReads().document(ctx, "MEETING1.opus")
+	doc, err := s.rt.annotationReads().document(ctx, "MEETING1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,9 +85,9 @@ func TestConfirmWritesAPersonsMarkAndTheVerdictTogether(t *testing.T) {
 		t.Fatalf("the mark is the person's, in the deployment namespace: %s", raw)
 	}
 	var verdict, source, actor string
-	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source,actor_id FROM topic_verdict WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &verdict, &source, &actor)
+	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source,actor_id FROM topic_verdict WHERE meeting_id='MEETING1' AND tag_id='tag_release'`), &verdict, &source, &actor)
 	var state string
-	mustScan(t, topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &state)
+	mustScan(t, topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE meeting_id='MEETING1' AND tag_id='tag_release'`), &state)
 	if verdict != "confirmed" || source != "review" || actor != "alice" || state != "decided" {
 		t.Fatalf("verdict %s %s %s, suggestion %s", verdict, source, actor, state)
 	}
@@ -106,7 +106,7 @@ func TestConfirmWritesAPersonsMarkAndTheVerdictTogether(t *testing.T) {
 	if undo.Code != http.StatusOK {
 		t.Fatalf("undo: %d %s", undo.Code, undo.Body)
 	}
-	doc, _ = s.rt.annotationReads().document(ctx, "MEETING1.opus")
+	doc, _ = s.rt.annotationReads().document(ctx, "MEETING1")
 	if strings.Contains(string(doc.Annotations), `"tag_release"`) {
 		t.Fatalf("undo leaves the mark: %s", doc.Annotations)
 	}
@@ -116,12 +116,12 @@ func TestConfirmWritesAPersonsMarkAndTheVerdictTogether(t *testing.T) {
 }
 
 func TestConfirmOnlySelectedPassages(t *testing.T) {
-	service, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	service, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	var ranges []topicPassageRange
 	for i := 1; i <= 9; i++ {
 		start := int64(i * 1000)
-		if _, err := topics.store.db.Exec(`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES('MEETING1.opus','tag_release',?,?,?,25,1)`, i, start, start+400); err != nil {
+		if _, err := topics.store.db.Exec(`INSERT INTO topic_evidence(meeting_id,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES('MEETING1','tag_release',?,?,?,25,1)`, i, start, start+400); err != nil {
 			t.Fatal(err)
 		}
 		if i != 2 && i != 7 {
@@ -144,7 +144,7 @@ func TestConfirmOnlySelectedPassages(t *testing.T) {
 	}
 	marks := func() map[topicPassageRange]bool {
 		t.Helper()
-		doc, err := service.rt.annotationReads().document(context.Background(), "MEETING1.opus")
+		doc, err := service.rt.annotationReads().document(context.Background(), "MEETING1")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -198,13 +198,13 @@ func TestConfirmOnlySelectedPassages(t *testing.T) {
 }
 
 func TestConfirmMarksTheFilesOwnTagOfTheSameName(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	// MEETING1 carries "budget" as tag_budget; the library's budget has its own id.
-	seedSuggestion(t, topics, "tag_lib_budget", "Budget", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_lib_budget", "Budget", "MEETING1")
 	if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_lib_budget", "alice", `{"requestId":"c1","decision":"confirm"}`); rec.Code != http.StatusOK {
 		t.Fatalf("confirm: %d %s", rec.Code, rec.Body)
 	}
-	doc, _ := s.rt.annotationReads().document(context.Background(), "MEETING1.opus")
+	doc, _ := s.rt.annotationReads().document(context.Background(), "MEETING1")
 	if strings.Contains(string(doc.Annotations), "tag_lib_budget") || strings.Count(strings.ToLower(string(doc.Annotations)), `"label":"budget"`) != 1 {
 		t.Fatalf("one chip per name: %s", doc.Annotations)
 	}
@@ -217,9 +217,9 @@ func TestConfirmMarksTheFilesOwnTagOfTheSameName(t *testing.T) {
 }
 
 func TestRejectionIsDurableAndReopenBringsItBack(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"r1","decision":"reject"}`); rec.Code != http.StatusOK {
 		t.Fatalf("reject: %d %s", rec.Code, rec.Body)
 	}
@@ -229,7 +229,7 @@ func TestRejectionIsDurableAndReopenBringsItBack(t *testing.T) {
 	// The scorer never undoes it: a rescore that qualifies leaves it decided.
 	topic := topicForScoring{TagID: "tag_release", LabelFolded: "release planning", DefinitionSHA: "sha", Vector: []float32{1, 0}}
 	scores := scoreMeetingTopics([]topicPassage{{WordCount: 120, Vector: []float32{1, 0}}}, topicScoringInputs{Controls: [][]float32{{0, 1}}, Topics: []topicForScoring{topic}})
-	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error { return topics.store.applyScores(ctx, tx, "MEETING1.opus", "p", scores) }); err != nil {
+	if err := topics.store.inTx(ctx, func(tx *sql.Tx) error { return topics.store.applyScores(ctx, tx, "MEETING1", "p", scores) }); err != nil {
 		t.Fatal(err)
 	}
 	if view := meetingSuggestions(t, h, "alice"); len(view.Suggestions) != 0 || view.Decided[0].Verdict != "rejected" {
@@ -249,12 +249,12 @@ func TestRejectionIsDurableAndReopenBringsItBack(t *testing.T) {
 func TestReopenAndUndoDoNotBringBackAnOutdatedSuggestion(t *testing.T) {
 	changes := map[string]string{
 		"the definition": `UPDATE topic_library SET definition='Something else entirely.',definition_sha='sha2' WHERE tag_id='tag_release'`,
-		"the transcript": `UPDATE topic_meeting SET payload_sha256='payload2' WHERE opus_name='MEETING1.opus'`,
+		"the transcript": `UPDATE topic_meeting SET payload_sha256='payload2' WHERE meeting_id='MEETING1'`,
 	}
 	for what, change := range changes {
 		for _, decision := range []string{"reject", "confirm"} {
-			_, h, topics := topicLibraryService(t, "MEETING1.opus")
-			seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+			_, h, topics := topicLibraryService(t, "MEETING1")
+			seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 			if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"d1","decision":"`+decision+`"}`); rec.Code != http.StatusOK {
 				t.Fatalf("%s: %d %s", decision, rec.Code, rec.Body)
 			}
@@ -267,7 +267,7 @@ func TestReopenAndUndoDoNotBringBackAnOutdatedSuggestion(t *testing.T) {
 				t.Fatalf("%s after %s changed: %d %s", back, what, rec.Code, rec.Body)
 			}
 			var state string
-			mustScan(t, topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &state)
+			mustScan(t, topics.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE meeting_id='MEETING1' AND tag_id='tag_release'`), &state)
 			if view := meetingSuggestions(t, h, "alice"); len(view.Suggestions) != 0 || len(view.Decided) != 0 || state != "withdrawn" {
 				t.Fatalf("%s after %s changed: served %+v, row %s", back, what, view.Suggestions, state)
 			}
@@ -301,7 +301,7 @@ func seedScoring(t *testing.T, topics *topicsService, opusName string) topicVers
 	if err := topics.vectors.replaceMeeting(ctx, opusName, set); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := topics.store.db.Exec(`UPDATE topic_meeting SET embed_key='key',model_revision=?,recipe_version=?,chunker_version=? WHERE opus_name=?`, v.ModelRevision, v.RecipeVersion, v.ChunkerVersion, opusName); err != nil {
+	if _, err := topics.store.db.Exec(`UPDATE topic_meeting SET embed_key='key',model_revision=?,recipe_version=?,chunker_version=? WHERE meeting_id=?`, v.ModelRevision, v.RecipeVersion, v.ChunkerVersion, opusName); err != nil {
 		t.Fatal(err)
 	}
 	return v
@@ -325,10 +325,10 @@ func TestReopenScoresTheSuggestionAgain(t *testing.T) {
 			scoreCase{d[1] + ": the new definition matches nothing", d[0], d[1], []float32{0, 1, 0, 0}, false})
 	}
 	for _, tc := range cases {
-		_, h, topics := topicLibraryService(t, "MEETING1.opus")
+		_, h, topics := topicLibraryService(t, "MEETING1")
 		ctx := context.Background()
-		seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-		v := seedScoring(t, topics, "MEETING1.opus")
+		seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+		v := seedScoring(t, topics, "MEETING1")
 		if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"r1","decision":"`+tc.decision+`"}`); rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", tc.decision, rec.Code, rec.Body)
 		}
@@ -352,7 +352,7 @@ func TestReopenScoresTheSuggestionAgain(t *testing.T) {
 			continue
 		}
 		var scoredOn string
-		mustScan(t, topics.store.db.QueryRow(`SELECT definition_sha FROM topic_suggestion WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &scoredOn)
+		mustScan(t, topics.store.db.QueryRow(`SELECT definition_sha FROM topic_suggestion WHERE meeting_id='MEETING1' AND tag_id='tag_release'`), &scoredOn)
 		if len(view.Suggestions) != 1 || scoredOn != sha || view.Suggestions[0].Definition != "Shipping a release." {
 			t.Fatalf("%s: served %+v, scored on %s", tc.name, view.Suggestions, scoredOn)
 		}
@@ -366,14 +366,14 @@ func TestReopenScoresTheSuggestionAgain(t *testing.T) {
 // A rejection stood while someone tagged the meeting by hand. Reopening it
 // must not suggest a topic whose chip is already on the meeting.
 func TestReopeningARejectionOnATaggedMeetingConfirmsIt(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"r1","decision":"reject"}`); rec.Code != http.StatusOK {
 		t.Fatalf("reject: %d %s", rec.Code, rec.Body)
 	}
 	tag, _ := json.Marshal(map[string]any{"ops": []any{map[string]any{"op": "mark", "tag": map[string]any{"label": "release planning"}, "target": map[string]any{"kind": "meeting"}}}})
-	if _, err := s.commitDocument(ctx, "MEETING1", "MEETING1.opus", annTestRecording, []string{"MEETING1.opus"}, "bob", mustWriteRequest(t, tag)); err != nil {
+	if _, err := s.commitDocument(ctx, "MEETING1", "MEETING1", annTestRecording, []string{"MEETING1"}, "bob", mustWriteRequest(t, tag)); err != nil {
 		t.Fatal(err)
 	}
 	if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"o1","decision":"reopen"}`); rec.Code != http.StatusOK {
@@ -388,11 +388,11 @@ func TestReopeningARejectionOnATaggedMeetingConfirmsIt(t *testing.T) {
 // Topic receipts answer a retried request for seven days, as annotation
 // receipts do. After that they go, with the meetings a batch named.
 func TestTopicReceiptsAreCollectedAfterSevenDays(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	db := topics.store.db
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_other", "Other", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	seedSuggestion(t, topics, "tag_other", "Other", "MEETING1")
 	reject := func(tag, request string) *httptest.ResponseRecorder {
 		return reviewCall(h, http.MethodPost, "meetings/MEETING1/"+tag, "alice", `{"requestId":"`+request+`","decision":"reject"}`)
 	}
@@ -445,17 +445,17 @@ func TestTopicReceiptsAreCollectedAfterSevenDays(t *testing.T) {
 }
 
 func TestConfirmIsRefusedOnUnresolvedMarksButRejectWorks(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_other", "Other", "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	seedSuggestion(t, topics, "tag_other", "Other", "MEETING1")
 	// The audio changed under the existing marks.
 	store := s.rt.annotationReads()
-	doc, _ := store.document(context.Background(), "MEETING1.opus")
+	doc, _ := store.document(context.Background(), "MEETING1")
 	resolved := false
 	doc.Resolved = &resolved
 	doc.AudioOpusSHA256 = strings.Repeat("cd", 32)
 	data, _ := json.Marshal(doc)
-	if _, err := store.db.Exec(`UPDATE annotation_snapshot SET result_json=? WHERE id=(SELECT desired FROM annotation_head WHERE opus_name='MEETING1.opus')`, data); err != nil {
+	if _, err := store.db.Exec(`UPDATE annotation_snapshot SET result_json=? WHERE id=(SELECT desired FROM annotation_head WHERE meeting_id='MEETING1')`, data); err != nil {
 		t.Fatal(err)
 	}
 	if view := meetingSuggestions(t, h, "alice"); view.Confirmable || view.BlockedReason != "marks-unresolved" {
@@ -471,9 +471,9 @@ func TestConfirmIsRefusedOnUnresolvedMarksButRejectWorks(t *testing.T) {
 }
 
 func TestTopicCoverageCountsOnlyVisibleMeetings(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	mustExec(t, topics.store.db, `INSERT INTO topic_meeting(opus_name,job_id,state,priority,reason,queued_at) VALUES('SECRET.opus','SECRET','unavailable',0,'no-transcript',1)`)
+	_, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	mustExec(t, topics.store.db, `INSERT INTO topic_meeting(meeting_id,job_id,state,priority,reason,queued_at) VALUES('SECRET','SECRET','unavailable',0,'no-transcript',1)`)
 	rec := reviewCall(h, http.MethodGet, "coverage", "alice", "")
 	var c topicCoverage
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &c) != nil {
@@ -486,8 +486,8 @@ func TestTopicCoverageCountsOnlyVisibleMeetings(t *testing.T) {
 
 func TestConcurrentConfirmAndRejectLeaveOneVerdictThatMatchesTheFile(t *testing.T) {
 	for i := range 5 {
-		s, h, topics := topicLibraryService(t, "MEETING1.opus")
-		seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+		s, h, topics := topicLibraryService(t, "MEETING1")
+		seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 		done := make(chan int, 2)
 		go func() {
 			done <- reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"c1","decision":"confirm"}`).Code
@@ -505,7 +505,7 @@ func TestConcurrentConfirmAndRejectLeaveOneVerdictThatMatchesTheFile(t *testing.
 		var verdicts int
 		var verdict string
 		mustScan(t, topics.store.db.QueryRow(`SELECT COUNT(*),COALESCE(MAX(verdict),'') FROM topic_verdict WHERE tag_id='tag_release'`), &verdicts, &verdict)
-		doc, _ := s.rt.annotationReads().document(context.Background(), "MEETING1.opus")
+		doc, _ := s.rt.annotationReads().document(context.Background(), "MEETING1")
 		marked := strings.Contains(string(doc.Annotations), `"tag_release"`)
 		if ok != 1 || verdicts != 1 || marked != (verdict == "confirmed") {
 			t.Fatalf("run %d: codes %v, %d verdicts (%s), marked %v", i, codes, verdicts, verdict, marked)
@@ -514,8 +514,8 @@ func TestConcurrentConfirmAndRejectLeaveOneVerdictThatMatchesTheFile(t *testing.
 }
 
 func TestRetriedUndoReplaysAndKeepsTheEvidence(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"c1","decision":"confirm"}`)
 	for i := range 2 {
 		if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"u1","decision":"undo"}`); rec.Code != http.StatusOK {
@@ -535,16 +535,16 @@ func TestRetriedUndoReplaysAndKeepsTheEvidence(t *testing.T) {
 }
 
 func TestAConfirmWhoseTagWasRemovedCanBeReopened(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"c1","decision":"confirm"}`)
 	if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"o1","decision":"reopen"}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"confirmed"`) {
 		t.Fatalf("reopen while the tag is on the file: %d %s", rec.Code, rec.Body)
 	}
 	// Someone removes the tag by hand.
 	untag, _ := json.Marshal(map[string]any{"ops": []any{map[string]any{"op": "unmark-tag", "tagId": "tag_release"}}})
-	if _, err := s.commitDocument(ctx, "MEETING1", "MEETING1.opus", annTestRecording, []string{"MEETING1.opus"}, "bob", mustWriteRequest(t, untag)); err != nil {
+	if _, err := s.commitDocument(ctx, "MEETING1", "MEETING1", annTestRecording, []string{"MEETING1"}, "bob", mustWriteRequest(t, untag)); err != nil {
 		t.Fatal(err)
 	}
 	if rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"o2","decision":"reopen"}`); rec.Code != http.StatusOK {
@@ -575,7 +575,7 @@ func TestAShareRemovedMeanwhileServesAndWritesNothing(t *testing.T) {
 	t.Cleanup(func() { topics.vectors.Close() })
 	s.rt.topics = topics
 	unlockTopicsPreview(t, topics)
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	nc.frontMu.Lock()
 	delete(nc.visible, "MEETING1.opus")
 	nc.frontMu.Unlock()
@@ -595,14 +595,14 @@ func TestAShareRemovedMeanwhileServesAndWritesNothing(t *testing.T) {
 // A topic needs no colour: one made without (or approved from a proposal,
 // which takes none) is confirmed like any other and makes a plain tag.
 func TestConfirmingATopicWithoutAColourMakesAPlainTag(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	mustExec(t, topics.store.db, `UPDATE topic_library SET color=NULL WHERE tag_id='tag_release'`)
 	rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"c1","decision":"confirm"}`)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("confirm: %d %s", rec.Code, rec.Body)
 	}
-	doc, err := s.rt.annotationReads().document(context.Background(), "MEETING1.opus")
+	doc, err := s.rt.annotationReads().document(context.Background(), "MEETING1")
 	if err != nil || !strings.Contains(string(doc.Annotations), `"tag_release"`) {
 		t.Fatalf("document %s %v", doc.Annotations, err)
 	}
@@ -612,11 +612,11 @@ func TestConfirmingATopicWithoutAColourMakesAPlainTag(t *testing.T) {
 // suggestion turns into a direct confirmation, as at scoring, and leaves the
 // review queue.
 func TestTaggingByHandSettlesThePendingSuggestion(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	tag, _ := json.Marshal(map[string]any{"ops": []any{map[string]any{"op": "mark", "tag": map[string]any{"label": "release planning"}, "target": map[string]any{"kind": "meeting"}}}})
-	if _, err := s.commitDocument(ctx, "MEETING1", "MEETING1.opus", annTestRecording, []string{"MEETING1.opus"}, "bob", mustWriteRequest(t, tag)); err != nil {
+	if _, err := s.commitDocument(ctx, "MEETING1", "MEETING1", annTestRecording, []string{"MEETING1"}, "bob", mustWriteRequest(t, tag)); err != nil {
 		t.Fatal(err)
 	}
 	view := meetingSuggestions(t, h, "alice")
@@ -624,7 +624,7 @@ func TestTaggingByHandSettlesThePendingSuggestion(t *testing.T) {
 		t.Fatalf("still pending after tagging by hand: %+v", view.Suggestions)
 	}
 	var verdict, source string
-	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`), &verdict, &source)
+	mustScan(t, topics.store.db.QueryRow(`SELECT verdict,source FROM topic_verdict WHERE meeting_id='MEETING1' AND tag_id='tag_release'`), &verdict, &source)
 	if verdict != "confirmed" || source != "direct" {
 		t.Fatalf("verdict %q source %q", verdict, source)
 	}
@@ -633,11 +633,11 @@ func TestTaggingByHandSettlesThePendingSuggestion(t *testing.T) {
 // Rejecting changes no file, so it does not wait for the meeting's
 // annotations to be imported (the review queue lists meetings nobody opened).
 func TestRejectingNeedsNoImportedAnnotations(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
 	db := s.rt.annotationReads().db
 	for _, table := range []string{"annotation_head", "meeting_annotations"} {
-		if _, err := db.Exec(`DELETE FROM ` + table + ` WHERE opus_name='MEETING1.opus'`); err != nil {
+		if _, err := db.Exec(`DELETE FROM ` + table + ` WHERE meeting_id='MEETING1'`); err != nil {
 			t.Fatal(err)
 		}
 	}

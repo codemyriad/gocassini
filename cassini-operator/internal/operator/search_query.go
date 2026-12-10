@@ -222,10 +222,10 @@ func (s *searchStore) match(ctx context.Context, expression string, visible []by
 		return nil, nil
 	}
 	inner := `
-SELECT r.rowid_, r.opus_name, r.segment_id, r.start_ms, r.end_ms, r.speaker_id, r.text, f.rank AS rnk
+SELECT r.rowid_, r.meeting_id, r.segment_id, r.start_ms, r.end_ms, r.speaker_id, r.text, f.rank AS rnk
   FROM segment_fts f
   JOIN segment_ref r    ON r.rowid_ = f.rowid
-  JOIN json_each(?1) v  ON v.value = r.opus_name
+  JOIN json_each(?1) v  ON v.value = r.meeting_id
  WHERE segment_fts MATCH ?2`
 	args := []any{string(visible), expression}
 	if speaker := strings.TrimSpace(speakerID); speaker != "" {
@@ -249,9 +249,9 @@ SELECT r.rowid_, r.opus_name, r.segment_id, r.start_ms, r.end_ms, r.speaker_id, 
 		// numbers each meeting's hits by rank, the outer WHERE drops the tail,
 		// and LIMIT then applies to what survives BOTH.
 		query = `
-SELECT rowid_, opus_name, segment_id, start_ms, end_ms, speaker_id, text FROM (
-  SELECT rowid_, opus_name, segment_id, start_ms, end_ms, speaker_id, text, rnk,
-         ROW_NUMBER() OVER (PARTITION BY opus_name ORDER BY rnk) AS per_meeting
+SELECT rowid_, meeting_id, segment_id, start_ms, end_ms, speaker_id, text FROM (
+  SELECT rowid_, meeting_id, segment_id, start_ms, end_ms, speaker_id, text, rnk,
+         ROW_NUMBER() OVER (PARTITION BY meeting_id ORDER BY rnk) AS per_meeting
     FROM (` + inner + `)
 )
  WHERE per_meeting <= ?` + strconv.Itoa(len(args)+1) + `
@@ -260,7 +260,7 @@ SELECT rowid_, opus_name, segment_id, start_ms, end_ms, speaker_id, text FROM (
 		args = append(args, perMeeting, limit)
 	} else {
 		query = `
-SELECT rowid_, opus_name, segment_id, start_ms, end_ms, speaker_id, text FROM (` + inner + `)
+SELECT rowid_, meeting_id, segment_id, start_ms, end_ms, speaker_id, text FROM (` + inner + `)
  ORDER BY rnk
  LIMIT ?` + strconv.Itoa(len(args)+1)
 		args = append(args, limit)

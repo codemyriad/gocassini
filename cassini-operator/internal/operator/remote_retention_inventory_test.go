@@ -3,6 +3,7 @@ package operator
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -42,12 +43,12 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 			}
 			defer metadata.Close()
 			raw, _ := json.Marshal(map[string]string{"audioPath": "./meetings/m.opus", "createdAtUtc": tc.created, "recordedAtLocal": tc.recorded, "recordedAtUtc": tc.recordedUTC})
-			if err := metadata.Put(ctx, 42, "m.opus", raw); err != nil {
+			if err := metadata.Put(ctx, 42, fileRef("m.opus"), raw); err != nil {
 				t.Fatal(err)
 			}
 			service := &annotationService{rt: rt, exapp: ExAppConfig{meetingMetadata: metadata, sharePaths: &recordingSharePathCache{ownerNames: map[int64]string{42: "m.opus"}, ownerExpires: time.Now().Add(time.Hour)}}}
 			if tc.legacy {
-				if err := rt.store.adoptMeetingLifecycle(ctx, meetingLifecycle{Name: "m.opus", FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2026-09-29T12:00:00Z", AnchorSource: "recording-completed"}); err != nil {
+				if err := rt.store.adoptMeetingLifecycle(ctx, meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2026-09-29T12:00:00Z", AnchorSource: "recording-completed"}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -65,7 +66,7 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 				t.Fatalf("wrong published age: %+v %+v", meetings, skipped)
 			}
 			// Preview inventory is read-only, including legacy migration.
-			before, exists, err := rt.store.meetingLifecycle(ctx, "m.opus")
+			before, exists, err := rt.store.meetingLifecycle(ctx, "m")
 			if err != nil || exists != tc.legacy {
 				t.Fatal(before, exists, err)
 			}
@@ -75,13 +76,13 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 			if _, err := service.reconcileRetentionInventory(ctx); err != nil {
 				t.Fatal(err)
 			}
-			saved, _, err := rt.store.meetingLifecycle(ctx, "m.opus")
+			saved, _, err := rt.store.meetingLifecycle(ctx, "m")
 			if err != nil || saved.Anchor != tc.want || saved.AnchorSource != tc.source || saved.CreatedAtUTC != tc.created || saved.RecordedAtLocal != tc.recorded || saved.RecordedAtUTC != tc.recordedUTC {
 				t.Fatal(saved, err)
 			}
 			// A republish, or the recordedAtUtc backfill stamping the entry
 			// with an instant, never moves an adopted age.
-			if err := metadata.Put(ctx, 42, "m.opus", json.RawMessage(`{"audioPath":"./meetings/m.opus","createdAtUtc":"2026-10-01T00:00:00Z","recordedAtUtc":"2026-01-01T00:00:00.000Z"}`)); err != nil {
+			if err := metadata.Put(ctx, 42, fileRef("m.opus"), json.RawMessage(`{"audioPath":"./meetings/m.opus","createdAtUtc":"2026-10-01T00:00:00Z","recordedAtUtc":"2026-01-01T00:00:00.000Z"}`)); err != nil {
 				t.Fatal(err)
 			}
 			meetings, _, err = service.retentionInventory(ctx)
@@ -91,9 +92,126 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 			if _, err := service.reconcileRetentionInventory(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if again, _, err := rt.store.meetingLifecycle(ctx, "m.opus"); err != nil || again != saved {
+			if again, _, err := rt.store.meetingLifecycle(ctx, "m"); err != nil || again != saved {
 				t.Fatal("reconcile moved an adopted age", again, err)
 			}
 		})
+	}
+}
+
+// A copy of a meeting's file made in Files carries the original's tags, so
+// only its tags tie it to the meeting: it does not make the meeting
+// ambiguous, and retention keeps managing the original.
+func TestRetentionIgnoresACopyOnlyItsTagsTieToTheMeeting(t *testing.T) {
+	rt, close := newBareSealRuntime(t)
+	defer close()
+	ctx := context.Background()
+	insertJob(t, rt.store.db, "m", "2026-09-29T12:00:00Z")
+	if _, err := rt.store.db.Exec(`UPDATE job_attempts SET stage='done',state='succeeded',record_finished_at='2026-09-29T12:00:00Z' WHERE job_id='m'`); err != nil {
+		t.Fatal(err)
+	}
+	metadata, err := openMeetingMetadataStore(filepath.Join(t.TempDir(), "meetings.sqlite3"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer metadata.Close()
+	raw, _ := json.Marshal(map[string]string{"audioPath": "./meetings/m.opus", "createdAtUtc": "2026-03-05T13:38:29Z"})
+	if err := metadata.Put(ctx, 42, fileRef("m.opus"), raw); err != nil {
+		t.Fatal(err)
+	}
+	archiveTagReads.Store(int64(43), archiveTagRead{ref: meetingRef{ID: "m", Format: meetingFormatOpus}, at: time.Now()})
+	defer archiveTagReads.Delete(int64(43))
+	names := map[int64]string{42: "m.opus", 43: "Copy of m.opus"}
+	service := &annotationService{rt: rt, exapp: ExAppConfig{meetingMetadata: metadata, sharePaths: &recordingSharePathCache{ownerNames: names, ownerExpires: time.Now().Add(time.Hour)}}}
+	meetings, skipped, err := service.retentionInventory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(meetings) != 1 || meetings[0].FileID != 42 || len(skipped) != 0 {
+		t.Fatalf("inventory = %+v, skipped %+v", meetings, skipped)
+	}
+}
+
+// Retention reads the ledger after listing the archive, so a meeting whose
+// file was renamed in Files is managed at its current path, not failed as
+// "identity changed" until the next sweep.
+func TestRetentionSeesTheCurrentPathOfARenamedFile(t *testing.T) {
+	rt, close := newBareSealRuntime(t)
+	defer close()
+	ctx := context.Background()
+	if err := rt.store.adoptMeetingLifecycle(ctx, meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2026-09-29T12:00:00Z", AnchorSource: "recording-completed"}); err != nil {
+		t.Fatal(err)
+	}
+	metadata, err := openMeetingMetadataStore(filepath.Join(t.TempDir(), "meetings.sqlite3"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer metadata.Close()
+	raw, _ := json.Marshal(map[string]string{"audioPath": "./meetings/m.opus", "createdAtUtc": "2026-09-29T12:00:00Z"})
+	if err := metadata.Put(ctx, 42, fileRef("m.opus"), raw); err != nil {
+		t.Fatal(err)
+	}
+	names := map[int64]string{42: "Renamed in Files.opus"}
+	exapp := ExAppConfig{lifecycle: rt.store, meetingMetadata: metadata, sharePaths: &recordingSharePathCache{ownerNames: names, ownerExpires: time.Now().Add(time.Hour)}}
+	service := &annotationService{rt: rt, exapp: exapp}
+	meetings, _, err := service.retentionInventory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(meetings) != 1 || meetings[0].Path != ncRecordingsRoot+"/meetings/Renamed in Files.opus" {
+		t.Fatalf("inventory = %+v", meetings)
+	}
+}
+
+// The listing retention reads can be minutes old: a file renamed in Files
+// since is looked up again by id before it is retired, not failed as
+// missing at the path the ledger still has.
+func TestRetentionRetiresAFileRenamedSinceItsListing(t *testing.T) {
+	archive := &movingArchive{files: map[string]int64{"Renamed in Files.opus": 42}}
+	rt, close := newBareSealRuntime(t)
+	defer close()
+	ctx := context.Background()
+	rt.retention = newRetentionConfig(filepath.Join(t.TempDir(), "settings.json"))
+	annotations, err := openAnnotationStore(filepath.Join(t.TempDir(), "annotations.db"), rt.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer annotations.Close()
+	rt.annotations = annotations
+	metadata, err := openMeetingMetadataStore(filepath.Join(t.TempDir(), "meetings.sqlite3"), rt.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer metadata.Close()
+	rt.meetingMetadata = metadata
+	search, err := openSearchStore(filepath.Join(t.TempDir(), "search.db"), rt.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer search.Close()
+	rt.searchStore = search
+	insertJob(t, rt.store.db, "m", nowUTCString())
+	if _, err := rt.store.db.Exec(`UPDATE jobs SET stage='done',state='succeeded' WHERE id='m'`); err != nil {
+		t.Fatal(err)
+	}
+	m := meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2020-01-01T00:00:00Z", CreatedAtUTC: "2020-01-01T00:00:00Z", AnchorSource: "createdAtUtc"}
+	if err := rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	srv := archive.server(t)
+	cfg := testExAppConfig(srv.URL)
+	cfg.lifecycle = rt.store
+	cfg.sharePaths.ownerNames = map[int64]string{42: "m.opus"}
+	cfg.sharePaths.ownerExpires = time.Now().Add(time.Hour)
+	service := &annotationService{rt: rt, exapp: cfg, client: srv.Client()}
+	if err := service.prepareRemoteRetention(ctx, m, "retire", rt.retention.settings.Revision); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := rt.store.meetingLifecycle(ctx, "m")
+	if err != nil || got.State != "retired" {
+		t.Fatalf("lifecycle = %+v, %v", got, err)
+	}
+	if fmt.Sprint(archive.deleted) != "[Renamed in Files.opus]" {
+		t.Fatalf("deleted = %v", archive.deleted)
 	}
 }

@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -181,4 +182,83 @@ func TestAnUnrecognisedReIndexFailureKeepsItsStepsAndAddsTheLog(t *testing.T) {
 	if last := check.Steps[1]; len(last.Commands) != 1 || !strings.Contains(last.Commands[0], "search backfill") {
 		t.Fatalf("steps = %+v; the log should be one copyable command away", check.Steps)
 	}
+}
+
+// The start-up refill runs while Nextcloud may still refuse the app (401 on
+// staging after the #549 upgrade). A refused or partial run is tried again
+// after a wait, and the refill stops at the first run that reads everything.
+func TestSearchRefillRetriesUntilTheArchiveIsRead(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	outcomes := []struct {
+		report searchBackfillReport
+		err    error
+	}{
+		{err: searchRepairFailure(searchRepairArchiveUnreadable, errors.New("401 Unauthorized"))},
+		{report: searchBackfillReport{Indexed: 3, Failed: 2}},
+		{report: searchBackfillReport{Indexed: 2, Unchanged: 3}},
+	}
+	runs := 0
+	rt.searchBackfillRun = func() (searchBackfillReport, error) {
+		out := outcomes[runs]
+		runs++
+		return out.report, out.err
+	}
+	var waits []time.Duration
+	rt.searchRefillWait = func(_ context.Context, d time.Duration) bool {
+		waits = append(waits, d)
+		return true
+	}
+	rt.refillSearchIndex([]time.Duration{time.Second, 2 * time.Second, 3 * time.Second})
+	if runs != 3 {
+		t.Fatalf("refill ran %d times, want 3 (refused, partial, whole)", runs)
+	}
+	if len(waits) != 2 || waits[0] != time.Second || waits[1] != 2*time.Second {
+		t.Fatalf("waits = %v, want [1s 2s]", waits)
+	}
+	running, ran, report, err, _ := rt.searchRepair.snapshot()
+	if running || !ran || err != nil || report.Indexed != 2 {
+		t.Fatalf("health state after refill: running=%v ran=%v report=%+v err=%v", running, ran, report, err)
+	}
+}
+
+// The refill gives up after its last wait, and stops when the operator stops.
+func TestSearchRefillStopsWhenOutOfAttemptsOrStopped(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	runs := 0
+	rt.searchBackfillRun = func() (searchBackfillReport, error) {
+		runs++
+		return searchBackfillReport{}, errors.New("401 Unauthorized")
+	}
+	rt.searchRefillWait = func(context.Context, time.Duration) bool { return true }
+	rt.refillSearchIndex([]time.Duration{time.Second, time.Second})
+	if runs != 3 {
+		t.Fatalf("refill ran %d times with two waits, want 3", runs)
+	}
+	runs = 0
+	rt.searchRefillWait = func(context.Context, time.Duration) bool { return false }
+	rt.refillSearchIndex([]time.Duration{time.Second, time.Second})
+	if runs != 1 {
+		t.Fatalf("refill ran %d times after the operator stopped, want 1", runs)
+	}
+}
+
+// A re-index somebody started from the health panel takes over the refill.
+func TestSearchRefillLeavesARunningReindexAlone(t *testing.T) {
+	rt, cleanup := readinessRuntime(t)
+	defer cleanup()
+	rt.searchRepair.mu.Lock()
+	rt.searchRepair.running = true
+	rt.searchRepair.mu.Unlock()
+	defer func() {
+		rt.searchRepair.mu.Lock()
+		rt.searchRepair.running = false
+		rt.searchRepair.mu.Unlock()
+	}()
+	rt.searchBackfillRun = func() (searchBackfillReport, error) {
+		t.Fatal("refill ran alongside a running re-index")
+		return searchBackfillReport{}, nil
+	}
+	rt.refillSearchIndex([]time.Duration{time.Second})
 }

@@ -104,7 +104,7 @@ func replayStoredAnswer(r topicReceipt) (*topicReplayed, error) {
 // the receipt is about ("" for none): retiring that meeting deletes it.
 func insertTopicReceipt(ctx context.Context, tx *sql.Tx, caller, requestID, hash, opusName string, response []byte, now int64) error {
 	opus := sql.NullString{String: opusName, Valid: opusName != ""}
-	_, err := tx.ExecContext(ctx, `INSERT INTO topic_receipt(caller,request_id,request_hash,opus_name,response,created_at) VALUES(?,?,?,?,?,?)`, caller, requestID, hash, opus, response, now)
+	_, err := tx.ExecContext(ctx, `INSERT INTO topic_receipt(caller,request_id,request_hash,meeting_id,response,created_at) VALUES(?,?,?,?,?,?)`, caller, requestID, hash, opus, response, now)
 	return err
 }
 
@@ -112,7 +112,7 @@ func insertTopicReceipt(ctx context.Context, tx *sql.Tx, caller, requestID, hash
 // retiring one scrubs it from the answer.
 func addTopicReceiptTargets(ctx context.Context, tx *sql.Tx, caller, requestID string, names ...string) error {
 	for _, name := range names {
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_receipt_target(caller,request_id,opus_name) VALUES(?,?,?)`, caller, requestID, name); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_receipt_target(caller,request_id,meeting_id) VALUES(?,?,?)`, caller, requestID, name); err != nil {
 			return err
 		}
 	}

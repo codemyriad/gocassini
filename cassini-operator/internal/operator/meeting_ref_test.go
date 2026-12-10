@@ -1,0 +1,121 @@
+package operator
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+)
+
+// A file name of the form <id>.<ext> reads back as the meeting it was
+// written from, whatever the id is made of: historical export ids carry dots
+// and colons.
+func TestMeetingRefFileNameRoundTrips(t *testing.T) {
+	for _, ref := range []meetingRef{
+		{ID: "01M8PSRZG4SYS2FM9HCKYVZ885", Format: meetingFormatOpus},
+		{ID: "01M8PSRZG4SYS2FM9HCKYVZ885", Format: meetingFormatJSON},
+		{ID: "2026-03-11T10:00:00.weekly", Format: meetingFormatOpus},
+	} {
+		got, ok := meetingRefFromFileName(ref.fileName())
+		if !ok || got != ref {
+			t.Fatalf("meetingRefFromFileName(%q) = %+v, %v; want %+v", ref.fileName(), got, ok, ref)
+		}
+	}
+}
+
+func TestMeetingRefFromFileNameRefusesWhatIsNotAMeetingFile(t *testing.T) {
+	for _, name := range []string{"", ".opus", ".json", "a/b.opus", "/a.opus", "notes.txt", "talk.mp3", "a.opus.bak"} {
+		if ref, ok := meetingRefFromFileName(name); ok {
+			t.Errorf("meetingRefFromFileName(%q) = %+v, want refused", name, ref)
+		}
+		if id := meetingIDFromFileName(name); id != "" {
+			t.Errorf("meetingIDFromFileName(%q) = %q, want empty", name, id)
+		}
+	}
+}
+
+// Every store keys a meeting by its id, so a key is never a path, and never
+// a file name: a store write keyed by one is refused.
+func TestMeetingIDIsNeitherAPathNorAFileName(t *testing.T) {
+	for _, id := range []string{"01M8PSRZG4SYS2FM9HCKYVZ885", "2026-03-11T10:00:00.weekly"} {
+		if err := checkMeetingID(id); err != nil {
+			t.Fatalf("checkMeetingID(%q) = %v", id, err)
+		}
+	}
+	for _, bad := range []string{"", ".", "..", "a/b", "a\\b", "JOB1.opus", "JOB1.json"} {
+		if err := checkMeetingID(bad); err == nil {
+			t.Fatalf("checkMeetingID(%q) accepted", bad)
+		}
+	}
+}
+
+func TestMeetingFormatSetsContentType(t *testing.T) {
+	if got := meetingContentType("CassiniRecordings/meetings/x.json"); got != "application/json" {
+		t.Fatalf("json content type = %q", got)
+	}
+	if got := meetingContentType("CassiniRecordings/meetings/x.opus"); got != ncRecordingsContentType {
+		t.Fatalf("opus content type = %q", got)
+	}
+}
+
+// Only a recording has speakers to edit. A transcript-only meeting used to
+// come back with its whole file name as the job id.
+func TestSpeakerJobIDIsARecordingsJob(t *testing.T) {
+	if got := speakerJobID(fileRef("JOB1.opus")); got != "JOB1" {
+		t.Fatalf("speakerJobID(JOB1.opus) = %q", got)
+	}
+	for _, ref := range []meetingRef{{ID: "JOB1", Format: meetingFormatJSON}, {ID: "JOB1"}, {ID: "a/b", Format: meetingFormatOpus}} {
+		if got := speakerJobID(ref); got != "" {
+			t.Fatalf("speakerJobID(%+v) = %q, want empty", ref, got)
+		}
+	}
+}
+
+func TestIsSealedAssetForMatchesOnlyThatJobsMeetingFile(t *testing.T) {
+	for asset, want := range map[string]bool{
+		"meetings/JOB1.opus":       true,
+		"meetings/JOB1.json":       true,
+		"meetings/JOB2.opus":       false,
+		"other/JOB1.opus":          false,
+		"meetings/sub/JOB1.opus":   false,
+		"meetings/JOB1.opus.extra": false,
+	} {
+		if got := isSealedAssetFor(asset, "JOB1"); got != want {
+			t.Errorf("isSealedAssetFor(%q, JOB1) = %v, want %v", asset, got, want)
+		}
+	}
+}
+
+// A meeting is retired by id: its tombstone answers whatever the format, an active row does not, and a malformed id is refused rather than read
+// as "not retired".
+func TestMeetingNotRetiredByIDReadsEitherFormat(t *testing.T) {
+	jobs, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer jobs.Close()
+	for name, row := range map[string][3]string{"GONE": {"json", "retired", meetingRetireReasonDeleted}, "LIVE": {"opus", "active", ""}} {
+		if _, err := jobs.db.Exec(`INSERT INTO meeting_lifecycle(name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
+VALUES(?,?,?,?,?,'2026-01-01T00:00:00Z','test','','',?)`, name, row[0], testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name+"."+row[0], row[1], row[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := ExAppConfig{lifecycle: jobs}
+	ctx := context.Background()
+	if err := cfg.meetingNotRetiredByID(ctx, "GONE"); !errors.Is(err, errMeetingRetired) {
+		t.Fatalf("GONE: %v, want errMeetingRetired", err)
+	}
+	if got := cfg.retiredMeetingReasonByID(ctx, "GONE"); got != meetingRetireReasonDeleted {
+		t.Fatalf("GONE reason = %q", got)
+	}
+	for _, id := range []string{"LIVE", "NEVER"} {
+		if err := cfg.meetingNotRetiredByID(ctx, id); err != nil {
+			t.Fatalf("%s: %v, want served", id, err)
+		}
+	}
+	for _, id := range []string{"", "a/b"} {
+		if err := cfg.meetingNotRetiredByID(ctx, id); err == nil || errors.Is(err, errMeetingRetired) {
+			t.Fatalf("%q: %v, want an invalid-name error", id, err)
+		}
+	}
+}

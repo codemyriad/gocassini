@@ -134,3 +134,18 @@ func (c ExAppConfig) ownerRecordingInventory(ctx context.Context, client *http.C
 	}
 	return names, folder, nil
 }
+
+// cachedOwnerName is what the last archive listing, while still fresh, calls
+// the file with this Nextcloud id. It never lists the archive itself.
+func (c ExAppConfig) cachedOwnerName(fileID int64) (string, bool) {
+	if c.sharePaths == nil || fileID <= 0 {
+		return "", false
+	}
+	c.sharePaths.mu.Lock()
+	defer c.sharePaths.mu.Unlock()
+	if !time.Now().Before(c.sharePaths.ownerExpires) {
+		return "", false
+	}
+	name, ok := c.sharePaths.ownerNames[fileID]
+	return name, ok && name != ""
+}

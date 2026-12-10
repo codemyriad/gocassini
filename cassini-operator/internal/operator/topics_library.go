@@ -499,7 +499,7 @@ func (s *annotationService) createTopic(w http.ResponseWriter, r *http.Request, 
 		// Describing a tag keeps its name: no job renames the files here,
 		// so another label would give one tag id two names.
 		var named bool
-		if err := scope.store.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM annotation_tag WHERE tag_id=? AND label_folded=? AND opus_name IN (SELECT value FROM json_each(?)))`,
+		if err := scope.store.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM annotation_tag WHERE tag_id=? AND label_folded=? AND meeting_id IN (SELECT value FROM json_each(?)))`,
 			in.FromTagID, foldTagLabel(label), namesJSON(scope.visible)).Scan(&named); err != nil {
 			s.tagIndexFailed(w, caller, err)
 			return
@@ -1435,15 +1435,15 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 		} else if target.Status != topicStatusActive {
 			return nil
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
- SELECT opus_name,?1,verdict,?6,?2,?3,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin FROM topic_verdict
- WHERE tag_id=?4 AND verdict=?7 AND opus_name IN (SELECT value FROM json_each(?5)) ON CONFLICT(opus_name,tag_id) DO NOTHING`,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin)
+ SELECT meeting_id,?1,verdict,?6,?2,?3,payload_sha256,definition_sha,scorer_key,rule,support_words,peak,min_margin FROM topic_verdict
+ WHERE tag_id=?4 AND verdict=?7 AND meeting_id IN (SELECT value FROM json_each(?5)) ON CONFLICT(meeting_id,tag_id) DO NOTHING`,
 			into, caller, now, from, namesJSON(visible), topicVerdictSourceMerge, topicVerdictRejected); err != nil {
 			return err
 		}
 		// A copied rejection decides into's suggestion on that meeting.
 		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE tag_id=? AND state=?
- AND EXISTS(SELECT 1 FROM topic_verdict v WHERE v.opus_name=topic_suggestion.opus_name AND v.tag_id=topic_suggestion.tag_id)`, topicSuggestionDecided, now, into, topicSuggestionPending); err != nil {
+ AND EXISTS(SELECT 1 FROM topic_verdict v WHERE v.meeting_id=topic_suggestion.meeting_id AND v.tag_id=topic_suggestion.tag_id)`, topicSuggestionDecided, now, into, topicSuggestionPending); err != nil {
 			return err
 		}
 		rescore = true

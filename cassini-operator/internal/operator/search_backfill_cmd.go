@@ -128,7 +128,7 @@ Flags:
 	if *dryRun {
 		fmt.Fprintf(stdout, "would consider %d meeting(s):\n", len(targets))
 		for _, target := range targets {
-			fmt.Fprintf(stdout, "  %s  (job %s)\n", target.OpusName, target.JobID)
+			fmt.Fprintf(stdout, "  %s  (%s)\n", target.JobID, target.Format)
 		}
 		return backfillSearchExitOK
 	}
@@ -182,24 +182,31 @@ Flags:
 // archiveBackfillTargets reads the owner archive. The local metadata database
 // is disposable and may be empty after a volume restore.
 func (c ExAppConfig) archiveBackfillTargets(ctx context.Context) ([]searchBackfillTarget, error) {
-	names, err := c.ownerRecordingNames(ctx, &http.Client{Timeout: ncProvisionTimeout})
+	client := &http.Client{Timeout: ncProvisionTimeout}
+	names, err := c.ownerRecordingNames(ctx, client)
 	if err != nil {
 		return nil, err
 	}
-	return backfillTargetsFromNames(names), nil
+	return backfillTargetsFromRefs(c.archiveMeetingRefs(ctx, client, names)), nil
 }
 
-// backfillTargetsFromNames turns an owner listing into targets, in name
-// order, leaving out names that make no job id.
-func backfillTargetsFromNames(names map[int64]string) []searchBackfillTarget {
-	targets := make([]searchBackfillTarget, 0, len(names))
-	for _, name := range names {
-		jobID := meetingStem(name)
-		if jobID == "" || strings.ContainsAny(jobID, "/\\\x00\r\n") {
+// backfillTargetsFromRefs turns the archive's meetings into targets, one per
+// meeting id in id order. An id with a file in both formats is one meeting,
+// read from its recording, as the key migrations decided.
+func backfillTargetsFromRefs(refs map[int64]meetingRef) []searchBackfillTarget {
+	formats := make(map[string]meetingFormat, len(refs))
+	for _, ref := range refs {
+		if !validMeetingID(ref.ID) || strings.ContainsAny(ref.ID, "\r\n") {
 			continue
 		}
-		targets = append(targets, searchBackfillTarget{JobID: jobID, OpusName: name})
+		if formats[ref.ID] != meetingFormatOpus {
+			formats[ref.ID] = ref.Format
+		}
 	}
-	sort.Slice(targets, func(i, j int) bool { return targets[i].OpusName < targets[j].OpusName })
+	targets := make([]searchBackfillTarget, 0, len(formats))
+	for id, format := range formats {
+		targets = append(targets, searchBackfillTarget{JobID: id, Format: format})
+	}
+	sort.Slice(targets, func(i, j int) bool { return targets[i].JobID < targets[j].JobID })
 	return targets
 }

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
-	"path"
 	"path/filepath"
 	"time"
 )
@@ -74,7 +73,7 @@ func (s *annotationService) annotationWorker() {
 	}
 }
 func (s *annotationService) nextAnnotation() (string, error) {
-	rows, err := s.rt.annotationReads().db.QueryContext(s.rt.ctx, `SELECT h.opus_name FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired WHERE (h.desired!=h.confirmed OR h.republish_json IS NOT NULL) AND h.blocked=0 AND h.retry_at<=unixepoch() ORDER BY CASE WHEN h.retry_at=0 THEN s.created_at ELSE h.retry_at END,h.desired LIMIT 100`)
+	rows, err := s.rt.annotationReads().db.QueryContext(s.rt.ctx, `SELECT h.meeting_id FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired WHERE (h.desired!=h.confirmed OR h.republish_json IS NOT NULL) AND h.blocked=0 AND h.retry_at<=unixepoch() ORDER BY CASE WHEN h.retry_at=0 THEN s.created_at ELSE h.retry_at END,h.desired LIMIT 100`)
 	if err != nil {
 		return "", err
 	}
@@ -108,14 +107,14 @@ func (s *annotationService) retryAnnotation(name string, err error) {
 		message = b.reason
 	}
 	var attempts int
-	_ = store.db.QueryRowContext(ctx, `SELECT attempts FROM annotation_head WHERE opus_name=?`, name).Scan(&attempts)
+	_ = store.db.QueryRowContext(ctx, `SELECT attempts FROM annotation_head WHERE meeting_id=?`, name).Scan(&attempts)
 	delay := min(300, 5*(1<<min(attempts, 6)))
 	wait := time.Duration(min(300.0, float64(delay)*(0.8+rand.Float64()*0.4))) * time.Second
 	retry := time.Now().Add(wait).Unix()
 	if blocked == 0 {
 		time.AfterFunc(wait, s.wakeAnnotations)
 	}
-	if _, e := store.db.ExecContext(ctx, `UPDATE annotation_head SET attempts=attempts+1,retry_at=?,last_error=?,blocked=? WHERE opus_name=? AND (desired!=confirmed OR republish_json IS NOT NULL)`, retry, message, blocked, name); e != nil {
+	if _, e := store.db.ExecContext(ctx, `UPDATE annotation_head SET attempts=attempts+1,retry_at=?,last_error=?,blocked=? WHERE meeting_id=? AND (desired!=confirmed OR republish_json IS NOT NULL)`, retry, message, blocked, name); e != nil {
 		s.logf("annotations: persist retry: %v", e)
 	}
 }
@@ -156,10 +155,9 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	}
 	defer release()
 	if s.exapp.lifecycle != nil {
-		var pending int
-		if err := s.exapp.lifecycle.db.QueryRowContext(ctx, `SELECT count(*) FROM remote_retention_operation WHERE name=? AND status!='completed'`, name).Scan(&pending); err != nil {
+		if pending, err := s.exapp.lifecycle.remoteOperationPending(ctx, name); err != nil {
 			return err
-		} else if pending > 0 {
+		} else if pending {
 			return &annotationBlocked{"retention transition is awaiting recovery"}
 		}
 	}
@@ -168,14 +166,18 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	var flight sql.NullInt64
 	var rel string
 	var republish []byte
-	if err = store.db.QueryRowContext(ctx, `SELECT desired,confirmed,in_flight,rel_path,republish_json FROM annotation_head WHERE opus_name=?`, name).Scan(&desired, &confirmed, &flight, &rel, &republish); err != nil {
+	if err = store.db.QueryRowContext(ctx, `SELECT desired,confirmed,in_flight,rel_path,republish_json FROM annotation_head WHERE meeting_id=?`, name).Scan(&desired, &confirmed, &flight, &rel, &republish); err != nil {
 		return err
 	}
 	if desired == confirmed && republish == nil {
 		return nil
 	}
 	// The storage root can move after acceptance; ownership is the catalog ID.
-	rel, err = s.exapp.currentOwnerMeetingPath(ctx, path.Base(name))
+	rel, err = s.exapp.ownerMeetingFileNow(ctx, s.client, name)
+	if errors.Is(err, errMeetingFileGone) {
+		s.logf("annotations: meeting %s: %v", name, err)
+		return &annotationBlocked{"recording is missing; restore it and retry"}
+	}
 	if err != nil {
 		return err
 	}
@@ -220,7 +222,7 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 			if err := store.recordAnnotationDelivery(ctx, name, remote); err != nil {
 				return err
 			}
-			if err := store.db.QueryRowContext(ctx, `SELECT desired,confirmed FROM annotation_head WHERE opus_name=?`, name).Scan(&desired, &confirmed); err != nil {
+			if err := store.db.QueryRowContext(ctx, `SELECT desired,confirmed FROM annotation_head WHERE meeting_id=?`, name).Scan(&desired, &confirmed); err != nil {
 				return err
 			}
 			if desired == confirmed {
@@ -230,7 +232,7 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 			flight.Valid = false
 		} else if remote.AudioOpusSHA256 == previous.AudioOpusSHA256 && sameAnnotationDocument(remote.Annotations, previous.Annotations) {
 			// The attempted replacement did not land; the old baseline remains.
-			if _, err := store.db.ExecContext(ctx, `UPDATE annotation_head SET republish_json=NULL WHERE opus_name=?`, name); err != nil {
+			if _, err := store.db.ExecContext(ctx, `UPDATE annotation_head SET republish_json=NULL WHERE meeting_id=?`, name); err != nil {
 				return err
 			}
 			if desired == confirmed {
@@ -263,7 +265,7 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	if err = store.inTx(ctx, func(tx *sql.Tx) error { return refreshAnnotationAudio(ctx, tx, name, remote) }); err != nil {
 		return err
 	}
-	if err = store.db.QueryRowContext(ctx, `SELECT desired FROM annotation_head WHERE opus_name=?`, name).Scan(&desired); err != nil {
+	if err = store.db.QueryRowContext(ctx, `SELECT desired FROM annotation_head WHERE meeting_id=?`, name).Scan(&desired); err != nil {
 		return err
 	}
 	if desired == confirmed {
@@ -296,7 +298,7 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	if err != nil {
 		return err
 	}
-	if _, err = store.db.ExecContext(ctx, `UPDATE annotation_head SET in_flight=?,input_etag=?,output_sha256=?,output_size=? WHERE opus_name=?`, desired, state.ETag, digest, info.Size(), name); err != nil {
+	if _, err = store.db.ExecContext(ctx, `UPDATE annotation_head SET in_flight=?,input_etag=?,output_sha256=?,output_size=? WHERE meeting_id=?`, desired, state.ETag, digest, info.Size(), name); err != nil {
 		return err
 	}
 	if _, _, err = s.exapp.davPutFileIfMatch(ctx, s.client, ncRecordingsOwner, rel, out, meetingContentType(rel), state.ETag); err != nil {
@@ -317,9 +319,14 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	if actual != digest {
 		return &annotationBlocked{"uploaded recording could not be verified"}
 	}
-	return s.confirmAnnotation(ctx, name, desired)
+	if err := s.confirmAnnotation(ctx, name, desired); err != nil {
+		return err
+	}
+	// A rename in Cassini has just landed in the file: the name follows.
+	s.renameAfterSync(ctx, name)
+	return nil
 }
 func (s *annotationService) confirmAnnotation(ctx context.Context, name string, id int64) error {
-	_, err := s.rt.annotationReads().db.ExecContext(ctx, `UPDATE annotation_head SET confirmed=?,in_flight=NULL,input_etag='',output_sha256='',output_size=0,attempts=0,retry_at=0,last_error='',blocked=0 WHERE opus_name=?`, id, name)
+	_, err := s.rt.annotationReads().db.ExecContext(ctx, `UPDATE annotation_head SET confirmed=?,in_flight=NULL,input_etag='',output_sha256='',output_size=0,attempts=0,retry_at=0,last_error='',blocked=0 WHERE meeting_id=?`, id, name)
 	return err
 }

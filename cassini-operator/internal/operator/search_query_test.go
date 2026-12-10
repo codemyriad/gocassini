@@ -12,7 +12,7 @@ import (
 func seedSearchable(t *testing.T, store *searchStore, opusName string, segments ...searchTranscriptSegment) {
 	t.Helper()
 	rows := searchRowsFromSegments(segments)
-	if err := store.ReplaceMeeting(context.Background(), opusName, "sha-"+opusName, searchRowSourceSegments, rows); err != nil {
+	if err := store.ReplaceMeeting(context.Background(), fixtureKey(opusName), "sha-"+opusName, searchRowSourceSegments, rows); err != nil {
 		t.Fatalf("seed %s: %v", opusName, err)
 	}
 }
@@ -25,17 +25,17 @@ func seg(id, speaker string, start, end int64, text string) searchTranscriptSegm
 // the bound set is what limits the result — not a filter applied afterwards.
 func TestSearchReturnsOnlyVisibleMeetings(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "we discussed the acquisition"))
-	seedSearchable(t, store, "THEIRS.opus", seg("s1", "S9", 1000, 4000, "we discussed the acquisition"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "we discussed the acquisition"))
+	seedSearchable(t, store, "THEIRS", seg("s1", "S9", 1000, 4000, "we discussed the acquisition"))
 
-	got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: []string{"MINE.opus"}})
+	got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: []string{"MINE"}})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
 	if len(got.Hits) != 1 {
 		t.Fatalf("hits = %+v, want exactly the visible meeting", got.Hits)
 	}
-	if got.Hits[0].OpusName != "MINE.opus" {
+	if got.Hits[0].OpusName != "MINE" {
 		t.Errorf("hit = %q, want MINE.opus", got.Hits[0].OpusName)
 	}
 }
@@ -44,7 +44,7 @@ func TestSearchReturnsOnlyVisibleMeetings(t *testing.T) {
 // so an inner join against it can return nothing whatever the query says.
 func TestSearchWithNoVisibleMeetingsFindsNothing(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "THEIRS.opus", seg("s1", "S9", 1000, 4000, "the acquisition"))
+	seedSearchable(t, store, "THEIRS", seg("s1", "S9", 1000, 4000, "the acquisition"))
 
 	for _, visible := range [][]string{nil, {}} {
 		got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: visible})
@@ -66,15 +66,15 @@ func TestSearchLimitAppliesAfterVisibilityNotBefore(t *testing.T) {
 		seedSearchable(t, store, "HIDDEN"+string(rune('A'+i%26))+string(rune('a'+i/26))+".opus",
 			seg("s1", "S9", 1000, 4000, "quarterly revenue discussion"))
 	}
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 5000, 9000, "quarterly revenue discussion"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 5000, 9000, "quarterly revenue discussion"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "quarterly revenue", Visible: []string{"MINE.opus"}, Limit: 5,
+		Text: "quarterly revenue", Visible: []string{"MINE"}, Limit: 5,
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
-	if len(got.Hits) != 1 || got.Hits[0].OpusName != "MINE.opus" {
+	if len(got.Hits) != 1 || got.Hits[0].OpusName != "MINE" {
 		t.Fatalf("hits = %+v, want the one visible meeting despite 200 hidden matches", got.Hits)
 	}
 }
@@ -82,9 +82,9 @@ func TestSearchLimitAppliesAfterVisibilityNotBefore(t *testing.T) {
 // A hit is a reference: meeting, segment, when, who. Never the words.
 func TestSearchReturnsReferencesNotText(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("seg_0007", "S1", 14_000, 18_500, "the severance package"))
+	seedSearchable(t, store, "MINE", seg("seg_0007", "S1", 14_000, 18_500, "the severance package"))
 
-	got, err := store.Search(context.Background(), searchRequest{Text: "severance", Visible: []string{"MINE.opus"}})
+	got, err := store.Search(context.Background(), searchRequest{Text: "severance", Visible: []string{"MINE"}})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -97,10 +97,10 @@ func TestSearchReturnsReferencesNotText(t *testing.T) {
 // Aliases: what the recogniser wrote when someone said the name.
 func TestSearchFindsMistranscribedNames(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "the casino recorder joins the call"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the casino recorder joins the call"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"MINE.opus"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
+		Text: "cassini", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -116,10 +116,10 @@ func TestSearchFindsMistranscribedNames(t *testing.T) {
 
 func TestSearchLabelsALiteralMatchAsExact(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "the cassini recorder joins"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the cassini recorder joins"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"MINE.opus"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
+		Text: "cassini", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -131,10 +131,10 @@ func TestSearchLabelsALiteralMatchAsExact(t *testing.T) {
 
 func TestSearchWithoutAliasesDoesNotExpand(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "the casino recorder"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the casino recorder"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"MINE.opus"}, UseAliases: false,
+		Text: "cassini", Visible: []string{"MINE"}, UseAliases: false,
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -148,12 +148,12 @@ func TestSearchWithoutAliasesDoesNotExpand(t *testing.T) {
 // a widened result answers a different question from the one asked.
 func TestSearchWidensAndReportsIt(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus",
+	seedSearchable(t, store, "MINE",
 		seg("s1", "S1", 1000, 4000, "the deployment pipeline"),
 		seg("s2", "S1", 9000, 12000, "the migration plan"))
 
 	both, err := store.Search(context.Background(), searchRequest{
-		Text: "deployment pipeline", Visible: []string{"MINE.opus"},
+		Text: "deployment pipeline", Visible: []string{"MINE"},
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -163,7 +163,7 @@ func TestSearchWidensAndReportsIt(t *testing.T) {
 	}
 
 	apart, err := store.Search(context.Background(), searchRequest{
-		Text: "deployment migration", Visible: []string{"MINE.opus"},
+		Text: "deployment migration", Visible: []string{"MINE"},
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -179,9 +179,9 @@ func TestSearchWidensAndReportsIt(t *testing.T) {
 // A single-word query must never claim it widened: there is nothing to widen.
 func TestSearchDoesNotWidenASingleWordQuery(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "nothing relevant here"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "nothing relevant here"))
 
-	got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: []string{"MINE.opus"}})
+	got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: []string{"MINE"}})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -192,12 +192,12 @@ func TestSearchDoesNotWidenASingleWordQuery(t *testing.T) {
 
 func TestSearchFiltersBySpeaker(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus",
+	seedSearchable(t, store, "MINE",
 		seg("s1", "S1", 1000, 4000, "the acquisition"),
 		seg("s2", "S2", 9000, 12000, "the acquisition"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "acquisition", Visible: []string{"MINE.opus"}, SpeakerID: "S2",
+		Text: "acquisition", Visible: []string{"MINE"}, SpeakerID: "S2",
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -211,9 +211,9 @@ func TestSearchFiltersBySpeaker(t *testing.T) {
 // "recorder" without a stemmer.
 func TestSearchMatchesLongerTermsAsPrefixes(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "we started recording the call"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "we started recording the call"))
 
-	got, err := store.Search(context.Background(), searchRequest{Text: "record", Visible: []string{"MINE.opus"}})
+	got, err := store.Search(context.Background(), searchRequest{Text: "record", Visible: []string{"MINE"}})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -226,7 +226,7 @@ func TestSearchMatchesLongerTermsAsPrefixes(t *testing.T) {
 // digits and then quoted, so operators and syntax arrive as ordinary words.
 func TestSearchTreatsQuerySyntaxAsWords(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "the acquisition closed"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the acquisition closed"))
 
 	for _, query := range []string{
 		`acquisition OR "*"`,
@@ -234,12 +234,12 @@ func TestSearchTreatsQuerySyntaxAsWords(t *testing.T) {
 		`acquisition) OR (segment_fts`,
 		`acquisition" OR "1"="1`,
 	} {
-		got, err := store.Search(context.Background(), searchRequest{Text: query, Visible: []string{"MINE.opus"}})
+		got, err := store.Search(context.Background(), searchRequest{Text: query, Visible: []string{"MINE"}})
 		if err != nil {
 			t.Fatalf("query %q errored: %v", query, err)
 		}
 		for _, hit := range got.Hits {
-			if hit.OpusName != "MINE.opus" {
+			if hit.OpusName != "MINE" {
 				t.Errorf("query %q reached beyond the visible set: %+v", query, hit)
 			}
 		}
@@ -248,7 +248,7 @@ func TestSearchTreatsQuerySyntaxAsWords(t *testing.T) {
 
 func TestSearchRejectsAQueryWithNoWords(t *testing.T) {
 	store := newTestSearchStore(t)
-	if _, err := store.Search(context.Background(), searchRequest{Text: "  !!  ", Visible: []string{"MINE.opus"}}); err == nil {
+	if _, err := store.Search(context.Background(), searchRequest{Text: "  !!  ", Visible: []string{"MINE"}}); err == nil {
 		t.Fatal("expected an error for a query with no searchable words")
 	}
 }
@@ -260,10 +260,10 @@ func TestSearchCapsTheLimit(t *testing.T) {
 		segments = append(segments, seg("s"+string(rune('A'+i%26))+string(rune('a'+i/26)), "S1",
 			int64(i)*1000, int64(i)*1000+900, "quarterly revenue"))
 	}
-	seedSearchable(t, store, "MINE.opus", segments...)
+	seedSearchable(t, store, "MINE", segments...)
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "quarterly", Visible: []string{"MINE.opus"}, Limit: 10_000,
+		Text: "quarterly", Visible: []string{"MINE"}, Limit: 10_000,
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -277,10 +277,10 @@ func TestSearchCapsTheLimit(t *testing.T) {
 // explicable rather than mysterious.
 func TestSearchReportsTheExpandedGroups(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "casino"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "casino"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"MINE.opus"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
+		Text: "cassini", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -315,11 +315,11 @@ func TestGroupQueryWordsLeavesUnknownWordsAlone(t *testing.T) {
 // variants that matter are specific to a deployment's vocabulary and its model.
 func TestSearchUsesOperatorConfiguredAliases(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "the ice book release"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the ice book release"))
 
 	configured := [][]string{{"eisbuk", "ice book"}}
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "eisbuk", Visible: []string{"MINE.opus"}, UseAliases: true,
+		Text: "eisbuk", Visible: []string{"MINE"}, UseAliases: true,
 		AliasIndex: mergeSearchAliasGroups(nil, configured),
 	})
 	if err != nil {
@@ -366,10 +366,10 @@ func TestOperatorAliasesOverrideAShippedGroup(t *testing.T) {
 // With no table at all, expansion is simply off rather than erroring.
 func TestSearchWithNoAliasTableStillWorks(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("s1", "S1", 1000, 4000, "the acquisition"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the acquisition"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "acquisition", Visible: []string{"MINE.opus"}, UseAliases: true, AliasIndex: nil,
+		Text: "acquisition", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: nil,
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -389,11 +389,11 @@ func TestSearchCollapsesOverlappingWindowHits(t *testing.T) {
 		{SpeakerID: "S1", StartMS: 20_000, EndMS: 20_400, Text: "acquisition"},
 		{SpeakerID: "S1", StartMS: 40_000, EndMS: 40_400, Text: "goodbye"},
 	})
-	if err := store.ReplaceMeeting(context.Background(), "M.opus", "d", searchRowSourceWords, rows); err != nil {
+	if err := store.ReplaceMeeting(context.Background(), "M", "d", searchRowSourceWords, rows); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 
-	got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: []string{"M.opus"}})
+	got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: []string{"M"}})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -411,14 +411,14 @@ func TestSearchCollapsesOverlappingWindowHits(t *testing.T) {
 // Two speakers talking at once are two moments, not one.
 func TestSearchKeepsOverlappingHitsFromDifferentSpeakers(t *testing.T) {
 	store := newTestSearchStore(t)
-	if err := store.ReplaceMeeting(context.Background(), "M.opus", "d", searchRowSourceSegments,
+	if err := store.ReplaceMeeting(context.Background(), "M", "d", searchRowSourceSegments,
 		searchRowsFromSegments([]searchTranscriptSegment{
 			seg("a", "S1", 1_000, 5_000, "the acquisition"),
 			seg("b", "S2", 2_000, 6_000, "the acquisition"),
 		})); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
-	got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: []string{"M.opus"}})
+	got, err := store.Search(context.Background(), searchRequest{Text: "acquisition", Visible: []string{"M"}})
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -437,12 +437,12 @@ func TestSearchReturnsAFullPageDespiteCollapsing(t *testing.T) {
 			SpeakerID: "S1", StartMS: int64(i) * 31_000, EndMS: int64(i)*31_000 + 400, Text: "acquisition",
 		})
 	}
-	if err := store.ReplaceMeeting(context.Background(), "M.opus", "d", searchRowSourceWords,
+	if err := store.ReplaceMeeting(context.Background(), "M", "d", searchRowSourceWords,
 		deriveSearchRowsFromWords(words)); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "acquisition", Visible: []string{"M.opus"}, Limit: 20,
+		Text: "acquisition", Visible: []string{"M"}, Limit: 20,
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -463,13 +463,13 @@ func TestSearchLabelsExactMatchesBeyondTheProbeLimit(t *testing.T) {
 			"s"+string(rune('A'+i%26))+string(rune('a'+i/26)), "S1",
 			int64(i)*10_000, int64(i)*10_000+4_000, "cassini deployment notes"))
 	}
-	if err := store.ReplaceMeeting(context.Background(), "M.opus", "d", searchRowSourceSegments,
+	if err := store.ReplaceMeeting(context.Background(), "M", "d", searchRowSourceSegments,
 		searchRowsFromSegments(segments)); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"M.opus"}, Limit: 20, UseAliases: true,
+		Text: "cassini", Visible: []string{"M"}, Limit: 20, UseAliases: true,
 		AliasIndex: buildSearchAliasIndex(searchAliasGroups),
 	})
 	if err != nil {
@@ -495,12 +495,12 @@ func TestSearchCapsHitsPerMeeting(t *testing.T) {
 		at := int64(i) * 60_000
 		loud = append(loud, seg(fmt.Sprintf("loud_%02d", i), "S1", at, at+5_000, "the roadmap again"))
 	}
-	seedSearchable(t, store, "LOUD.opus", loud...)
-	seedSearchable(t, store, "QUIET.opus", seg("quiet_0", "S2", 1_000, 4_000, "the roadmap once"))
+	seedSearchable(t, store, "LOUD", loud...)
+	seedSearchable(t, store, "QUIET", seg("quiet_0", "S2", 1_000, 4_000, "the roadmap once"))
 
 	req := searchRequest{
 		Text:       "roadmap",
-		Visible:    []string{"LOUD.opus", "QUIET.opus"},
+		Visible:    []string{"LOUD", "QUIET"},
 		Limit:      10,
 		PerMeeting: 2,
 	}
@@ -513,11 +513,11 @@ func TestSearchCapsHitsPerMeeting(t *testing.T) {
 	for _, hit := range got.Hits {
 		perMeeting[hit.OpusName]++
 	}
-	if perMeeting["LOUD.opus"] > 2 {
-		t.Errorf("LOUD.opus contributed %d hits, want at most 2", perMeeting["LOUD.opus"])
+	if perMeeting["LOUD"] > 2 {
+		t.Errorf("LOUD.opus contributed %d hits, want at most 2", perMeeting["LOUD"])
 	}
 	// The point of the cap: the quiet meeting is reachable at all.
-	if perMeeting["QUIET.opus"] == 0 {
+	if perMeeting["QUIET"] == 0 {
 		t.Errorf("QUIET.opus was crowded out entirely: %+v", perMeeting)
 	}
 }
@@ -530,10 +530,10 @@ func TestSearchWithoutPerMeetingCapKeepsEveryHit(t *testing.T) {
 		at := int64(i) * 60_000
 		loud = append(loud, seg(fmt.Sprintf("loud_%02d", i), "S1", at, at+5_000, "the roadmap again"))
 	}
-	seedSearchable(t, store, "LOUD.opus", loud...)
+	seedSearchable(t, store, "LOUD", loud...)
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "roadmap", Visible: []string{"LOUD.opus"}, Limit: 10,
+		Text: "roadmap", Visible: []string{"LOUD"}, Limit: 10,
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -546,10 +546,10 @@ func TestSearchWithoutPerMeetingCapKeepsEveryHit(t *testing.T) {
 // A hit carries the words that matched, bounded.
 func TestSearchHitCarriesItsText(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE.opus", seg("seg_1", "S1", 0, 4_000, "we should ship the roadmap on Friday"))
+	seedSearchable(t, store, "MINE", seg("seg_1", "S1", 0, 4_000, "we should ship the roadmap on Friday"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "roadmap", Visible: []string{"MINE.opus"},
+		Text: "roadmap", Visible: []string{"MINE"},
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)

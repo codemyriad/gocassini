@@ -21,7 +21,7 @@ func TestRoomNameEndpointFreshReadAccessAndConflicts(t *testing.T) {
 	}
 	defer s.Close()
 	raw := json.RawMessage(`{"id":"A","audioPath":"./meetings/A.opus","roomId":"rm_one","roomName":"Alice"}`)
-	if err := s.Put(ctx, 1, "A.opus", raw); err != nil {
+	if err := s.Put(ctx, 1, fileRef("A.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.registerRoom(ctx, "hidden", "Secret"); err != nil {
@@ -124,14 +124,14 @@ func TestRoomNameRetirementDoesNotDeleteOverride(t *testing.T) {
 	defer cleanup()
 	ctx := context.Background()
 	raw := json.RawMessage(`{"id":"A","audioPath":"./meetings/A.opus","roomId":"one","roomName":"Alice"}`)
-	if err := rt.meetingMetadata.Put(ctx, 1, "A.opus", raw); err != nil {
+	if err := rt.meetingMetadata.Put(ctx, 1, fileRef("A.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	name := "Planning"
 	if _, err := rt.meetingMetadata.saveRoomName(ctx, "one", &name, 1, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('A.opus',1,'CassiniRecordings/meetings/A.opus','retired','2026-10-21T00:00:00Z','test')`); err != nil {
+	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('A',1,'CassiniRecordings/meetings/A.opus','retired','2026-10-21T00:00:00Z','test')`); err != nil {
 		t.Fatal(err)
 	}
 	nc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

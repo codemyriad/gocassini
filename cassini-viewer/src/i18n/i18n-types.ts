@@ -7474,6 +7474,14 @@ export type NamespaceViewerTranslation = {
 			 */
 			failed_invalid_file: string
 			/**
+			 * Y​o​u​ ​a​l​r​e​a​d​y​ ​h​a​v​e​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g
+			 */
+			failed_duplicate: string
+			/**
+			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​a​l​r​e​a​d​y​ ​i​n​ ​C​a​s​s​i​n​i​,​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​ ​y​o​u​ ​c​a​n​'​t​ ​o​p​e​n
+			 */
+			failed_duplicate_hidden: string
+			/**
 			 * T​h​i​s​ ​a​u​d​i​o​ ​c​a​n​'​t​ ​b​e​ ​u​s​e​d​:​ ​i​t​ ​c​a​n​'​t​ ​b​e​ ​r​e​a​d​,​ ​o​r​ ​i​t​ ​i​s​ ​l​o​n​g​e​r​ ​t​h​a​n​ ​1​2​ ​h​o​u​r​s
 			 */
 			failed_invalid_audio: string
@@ -7632,9 +7640,53 @@ export type NamespaceViewerTranslation = {
 			 */
 			file_newer: string
 			/**
+			 * Y​o​u​ ​a​l​r​e​a​d​y​ ​h​a​v​e​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 */
+			file_duplicate: string
+			/**
+			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​a​l​r​e​a​d​y​ ​i​n​ ​C​a​s​s​i​n​i​,​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​ ​y​o​u​ ​c​a​n​'​t​ ​o​p​e​n​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 */
+			file_duplicate_hidden: string
+			/**
 			 * U​n​t​i​t​l​e​d​ ​m​e​e​t​i​n​g
 			 */
 			untitled: string
+			/**
+			 * A​s​k​ ​f​o​r​ ​a​c​c​e​s​s
+			 */
+			ask_access: string
+			/**
+			 * A​s​k​e​d​.​ ​Y​o​u​'​l​l​ ​s​e​e​ ​t​h​e​ ​m​e​e​t​i​n​g​ ​i​f​ ​t​h​e​y​ ​s​h​a​r​e​ ​i​t​ ​w​i​t​h​ ​y​o​u​.
+			 */
+			access_asked: string
+			/**
+			 * Y​o​u​ ​a​l​r​e​a​d​y​ ​a​s​k​e​d​ ​t​h​i​s​ ​w​e​e​k​.
+			 */
+			access_already_asked: string
+			/**
+			 * Y​o​u​ ​c​a​n​ ​o​p​e​n​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​n​o​w​.
+			 */
+			access_visible: string
+			/**
+			 * C​a​s​s​i​n​i​ ​n​o​ ​l​o​n​g​e​r​ ​h​a​s​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​.​ ​Y​o​u​ ​c​a​n​ ​i​m​p​o​r​t​ ​i​t​ ​a​g​a​i​n​.
+			 */
+			access_gone: string
+			/**
+			 * C​a​s​s​i​n​i​ ​c​a​n​'​t​ ​t​e​l​l​ ​w​h​o​ ​h​a​s​ ​t​h​i​s​ ​m​e​e​t​i​n​g​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
+			 */
+			access_no_one: string
+			/**
+			 * Y​o​u​'​v​e​ ​a​s​k​e​d​ ​f​o​r​ ​a​c​c​e​s​s​ ​m​a​n​y​ ​t​i​m​e​s​ ​t​o​d​a​y​.​ ​T​r​y​ ​a​g​a​i​n​ ​t​o​m​o​r​r​o​w​.
+			 */
+			access_limited: string
+			/**
+			 * C​a​s​s​i​n​i​ ​c​a​n​'​t​ ​s​e​n​d​ ​n​o​t​i​f​i​c​a​t​i​o​n​s​ ​h​e​r​e​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
+			 */
+			access_unavailable: string
+			/**
+			 * C​o​u​l​d​n​'​t​ ​a​s​k​ ​f​o​r​ ​a​c​c​e​s​s​.​ ​T​r​y​ ​a​g​a​i​n​.
+			 */
+			access_error: string
 		}
 		tags: {
 			/**
@@ -18189,6 +18241,14 @@ export type TranslationFunctions = {
 				 */
 				failed_invalid_file: () => LocalizedString
 				/**
+				 * You already have this recording
+				 */
+				failed_duplicate: () => LocalizedString
+				/**
+				 * This recording is already in Cassini, in a meeting you can't open
+				 */
+				failed_duplicate_hidden: () => LocalizedString
+				/**
 				 * This audio can't be used: it can't be read, or it is longer than 12 hours
 				 */
 				failed_invalid_audio: () => LocalizedString
@@ -18337,9 +18397,53 @@ export type TranslationFunctions = {
 				 */
 				file_newer: () => LocalizedString
 				/**
+				 * You already have this recording, so it was skipped.
+				 */
+				file_duplicate: () => LocalizedString
+				/**
+				 * This recording is already in Cassini, in a meeting you can't open, so it was skipped.
+				 */
+				file_duplicate_hidden: () => LocalizedString
+				/**
 				 * Untitled meeting
 				 */
 				untitled: () => LocalizedString
+				/**
+				 * Ask for access
+				 */
+				ask_access: () => LocalizedString
+				/**
+				 * Asked. You'll see the meeting if they share it with you.
+				 */
+				access_asked: () => LocalizedString
+				/**
+				 * You already asked this week.
+				 */
+				access_already_asked: () => LocalizedString
+				/**
+				 * You can open this meeting now.
+				 */
+				access_visible: () => LocalizedString
+				/**
+				 * Cassini no longer has this recording. You can import it again.
+				 */
+				access_gone: () => LocalizedString
+				/**
+				 * Cassini can't tell who has this meeting. Ask your administrator.
+				 */
+				access_no_one: () => LocalizedString
+				/**
+				 * You've asked for access many times today. Try again tomorrow.
+				 */
+				access_limited: () => LocalizedString
+				/**
+				 * Cassini can't send notifications here. Ask your administrator.
+				 */
+				access_unavailable: () => LocalizedString
+				/**
+				 * Couldn't ask for access. Try again.
+				 */
+				access_error: () => LocalizedString
 			}
 			tags: {
 				/**

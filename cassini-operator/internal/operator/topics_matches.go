@@ -345,8 +345,8 @@ func (t *topicsService) checkedPreviewMeetings(ctx context.Context, visibleNames
 	if err != nil {
 		return nil, err
 	}
-	rows, err := t.store.db.QueryContext(ctx, `SELECT opus_name,embed_key FROM topic_meeting WHERE state=? AND embed_key IS NOT NULL AND model_revision=?
- AND chunker_version=? AND recipe_version=? AND opus_name IN (SELECT value FROM json_each(?))`, topicStateDone, v.ModelRevision, v.ChunkerVersion, v.RecipeVersion, string(visible))
+	rows, err := t.store.db.QueryContext(ctx, `SELECT meeting_id,embed_key FROM topic_meeting WHERE state=? AND embed_key IS NOT NULL AND model_revision=?
+ AND chunker_version=? AND recipe_version=? AND meeting_id IN (SELECT value FROM json_each(?))`, topicStateDone, v.ModelRevision, v.ChunkerVersion, v.RecipeVersion, string(visible))
 	if err != nil {
 		return nil, err
 	}

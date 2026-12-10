@@ -80,7 +80,11 @@ func runImportMeetingMetadata(ctx context.Context, args []string, stdout, stderr
 	defer store.Close()
 	store.lifecycle = jobs
 	for _, row := range rows {
-		if err := store.Put(ctx, row.id, row.name, row.entry); err != nil {
+		ref, ok := meetingRefFromFileName(row.name)
+		if !ok {
+			return fail(fmt.Errorf("%q is not a meeting file", row.name))
+		}
+		if err := store.Put(ctx, row.id, ref, row.entry); err != nil {
 			return fail(err)
 		}
 	}

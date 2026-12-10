@@ -19,10 +19,10 @@ type topicLibraryCounts struct {
 func (s *topicsStore) libraryUsage(ctx context.Context, visible []string, tagID string) (counts map[string]topicLibraryCounts, checked int, err error) {
 	set, _ := json.Marshal(uniqueNames(visible))
 	rows, err := s.db.QueryContext(ctx, `WITH v(name) AS (SELECT value FROM json_each(?1))
-SELECT 'carriers',tag_id,COUNT(DISTINCT opus_name) FROM annotation_tag WHERE opus_name IN (SELECT name FROM v) AND (?2='' OR tag_id=?2) GROUP BY tag_id
-UNION ALL SELECT 'pending',tag_id,COUNT(*) FROM topic_suggestion WHERE state='pending' AND opus_name IN (SELECT name FROM v) AND (?2='' OR tag_id=?2) GROUP BY tag_id
-UNION ALL SELECT 'confirmed',tag_id,COUNT(*) FROM topic_verdict WHERE verdict='confirmed' AND opus_name IN (SELECT name FROM v) AND (?2='' OR tag_id=?2) GROUP BY tag_id
-UNION ALL SELECT 'checked','',COUNT(*) FROM topic_meeting WHERE state=?3 AND opus_name IN (SELECT name FROM v)`, string(set), tagID, topicStateDone)
+SELECT 'carriers',tag_id,COUNT(DISTINCT meeting_id) FROM annotation_tag WHERE meeting_id IN (SELECT name FROM v) AND (?2='' OR tag_id=?2) GROUP BY tag_id
+UNION ALL SELECT 'pending',tag_id,COUNT(*) FROM topic_suggestion WHERE state='pending' AND meeting_id IN (SELECT name FROM v) AND (?2='' OR tag_id=?2) GROUP BY tag_id
+UNION ALL SELECT 'confirmed',tag_id,COUNT(*) FROM topic_verdict WHERE verdict='confirmed' AND meeting_id IN (SELECT name FROM v) AND (?2='' OR tag_id=?2) GROUP BY tag_id
+UNION ALL SELECT 'checked','',COUNT(*) FROM topic_meeting WHERE state=?3 AND meeting_id IN (SELECT name FROM v)`, string(set), tagID, topicStateDone)
 	if err != nil {
 		return nil, 0, err
 	}

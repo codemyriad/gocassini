@@ -50,6 +50,21 @@ Imported meetings all sit in one **Imported meetings** room in Browse — the
 ones you imported and the ones shared with you alike. The room the meeting was
 recorded in on its source installation is not shown.
 
+A recording is in Cassini only once. Importing a file that is already in
+Cassini adds nothing:
+
+- If you can already open that meeting, the **Import** tab says so and offers
+  to open it.
+- If it is in a meeting you can't open, the tab says only that: not its title,
+  and not who has it. You can press **Ask for access**: Cassini sends a
+  Nextcloud notification to the person who has the meeting (who recorded it,
+  or imported it), and they decide whether to share it with you. You are not
+  told who that is. You can ask for the same meeting once a week.
+
+Either way, nothing is uploaded or shared. Holding a copy of the file doesn't
+give you the meeting's transcript, summary or marks; whoever shares the
+meeting decides who sees those.
+
 An audio recording made anywhere can be added in the same **Import** tab:
 give it a title and when it started, choose who sees it, and Cassini
 transcribes and summarises it into a meeting, with one speaker for the whole
@@ -70,6 +85,18 @@ Every recording belongs to the `cassini` service account, in its private
 else is mounted there, and Cassini checks the folder is private before it
 publishes. The `cassini` account can read every recording because it owns them;
 no other account can, unless the recording is shared with it.
+
+Each file is named after the day of the meeting, its title and the end of its
+id, such as `2026-11-29 Weekly standup (YDHBCM).opus`, so people can tell
+recordings apart in Files and in share notifications. The name is only a
+label: Cassini knows each file by its Nextcloud file id, so renaming it in
+Files doesn't lose the meeting, its marks or its shares. When you rename a
+meeting in Cassini, its file is renamed to match. Recordings from before
+readable names are renamed once, in the background, when Cassini starts.
+
+People keep the name a recording had when it was shared with them: Nextcloud
+doesn't rename their copy when the file is renamed. Anyone it is shared with
+later gets the new name.
 
 ## Changing who can see a recording
 

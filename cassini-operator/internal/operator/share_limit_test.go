@@ -438,14 +438,14 @@ func TestTheCompletionPassFinishesWaitingImports(t *testing.T) {
 
 	// A meeting retired meanwhile is not shared, and stops waiting.
 	add("IMP3", "user/dave")
-	lifecycle := meetingLifecycle{Name: "IMP3.opus", FileID: 7, Path: ncRecordingsRoot + "/meetings/IMP3.opus", State: "active", CreatedAtUTC: "2026-11-01T10:00:00Z", RecordedAtUTC: "2026-11-01T10:00:00Z"}
+	lifecycle := meetingLifecycle{Name: "IMP3", Format: meetingFormatOpus, FileID: 7, Path: ncRecordingsRoot + "/meetings/IMP3.opus", State: "active", CreatedAtUTC: "2026-11-01T10:00:00Z", RecordedAtUTC: "2026-11-01T10:00:00Z"}
 	if err := setMeetingRetentionAge(&lifecycle); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.adoptMeetingLifecycle(ctx, lifecycle); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.Exec(`UPDATE meeting_lifecycle SET state='retired' WHERE name='IMP3.opus'`); err != nil {
+	if _, err := store.db.Exec(`UPDATE meeting_lifecycle SET state='retired' WHERE name='IMP3'`); err != nil {
 		t.Fatal(err)
 	}
 	f.posts = nil

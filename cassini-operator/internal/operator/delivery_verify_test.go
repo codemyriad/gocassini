@@ -46,7 +46,7 @@ func TestDeliveryCheckHashesTheReadBackWithoutWritingIt(t *testing.T) {
 		return resp, err
 	})
 	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, cassiniBin: s.bin, rt: s.rt}
-	item := upload{local: local, remote: annTestRecording, size: int64(len(data))}
+	item := upload{meetingID: "MEETING1", local: local, remote: annTestRecording, size: int64(len(data))}
 
 	if err := sink.putAssetBytes(ctx, item, ""); err != nil {
 		t.Fatalf("delivery: %v", err)
@@ -123,7 +123,7 @@ func TestAnUploadThatLandedIsStillVerifiedAndRecorded(t *testing.T) {
 		return resp, err
 	})
 	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, cassiniBin: s.bin, rt: s.rt}
-	item := upload{local: local, remote: annTestRecording, size: int64(len(data))}
+	item := upload{meetingID: "MEETING1", local: local, remote: annTestRecording, size: int64(len(data))}
 	pending := func() bool {
 		t.Helper()
 		var n int
@@ -163,8 +163,8 @@ func TestIndexingADeliveredImportOutlivesACancel(t *testing.T) {
 	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: &Runtime{searchStore: newTestSearchStore(t)}}}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	item := upload{local: "MEETING1.opus", remote: annTestRecording}
-	if !imp.indexDelivered(ctx, item, "MEETING1.opus", "MEETING1.opus", "digest") {
+	item := upload{meetingID: "MEETING1", local: "MEETING1.opus", remote: annTestRecording}
+	if !imp.indexDelivered(ctx, item, "MEETING1", "MEETING1.opus", "digest") {
 		t.Fatal("a canceled import's delivered meeting was left out of search")
 	}
 }

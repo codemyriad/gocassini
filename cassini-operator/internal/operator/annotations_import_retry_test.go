@@ -46,7 +46,7 @@ func TestAnnotationImportWaitsForCapacity(t *testing.T) {
 		t.Fatal("queued import never completed")
 	}
 	// No second read/list request should be needed to start the import.
-	if _, err := store.document(context.Background(), "MEETING1.opus"); err != nil {
+	if _, err := store.document(context.Background(), "MEETING1"); err != nil {
 		t.Fatalf("queued document missing: %v", err)
 	}
 }
@@ -54,17 +54,17 @@ func TestAnnotationImportWaitsForCapacity(t *testing.T) {
 func TestAnnotationBackfillRetriesTransientFailuresBeforeMarkingBuilt(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	archive := newFakeAnnotationArchive()
-	archive.put("JOB1.opus", "c1", hiringFile(t, testTagNamespaceA))
-	archive.put("JOB2.opus", "c2", hiringFile(t, testTagNamespaceA))
-	archive.readErr["JOB2.opus"] = errors.New("download interrupted")
-	if report := archive.rebuild(t, store, "JOB1.opus", "JOB2.opus"); report.Indexed != 1 || report.Failed != 1 {
+	archive.put("JOB1", "c1", hiringFile(t, testTagNamespaceA))
+	archive.put("JOB2", "c2", hiringFile(t, testTagNamespaceA))
+	archive.readErr["JOB2"] = errors.New("download interrupted")
+	if report := archive.rebuild(t, store, "JOB1", "JOB2"); report.Indexed != 1 || report.Failed != 1 {
 		t.Fatalf("partial pass: %+v", report)
 	}
 	if built, err := store.builtOnce(context.Background()); err != nil || built {
 		t.Fatalf("partial initial pass marked built: %v %v", built, err)
 	}
-	delete(archive.readErr, "JOB2.opus")
-	if report := archive.rebuild(t, store, "JOB1.opus", "JOB2.opus"); report.Unchanged != 1 || report.Indexed != 1 || report.Failed != 0 {
+	delete(archive.readErr, "JOB2")
+	if report := archive.rebuild(t, store, "JOB1", "JOB2"); report.Unchanged != 1 || report.Indexed != 1 || report.Failed != 0 {
 		t.Fatalf("retry: %+v", report)
 	}
 	if built, err := store.builtOnce(context.Background()); err != nil || !built {
@@ -78,9 +78,9 @@ func TestAnnotationSkippedImportRecoversOnListOrOpen(t *testing.T) {
 			nc := newAnnotationsNextcloud(t, "MEETING1.opus")
 			store := newTestAnnotationStore(t)
 			archive := newFakeAnnotationArchive()
-			archive.put("MEETING1.opus", "bb", hiringFile(t, testTagNamespaceA))
-			archive.readErr["MEETING1.opus"] = errors.New("temporary download failure")
-			if report := archive.rebuild(t, store, "MEETING1.opus"); report.Failed != 1 {
+			archive.put("MEETING1", "bb", hiringFile(t, testTagNamespaceA))
+			archive.readErr["MEETING1"] = errors.New("temporary download failure")
+			if report := archive.rebuild(t, store, "MEETING1"); report.Failed != 1 {
 				t.Fatalf("initial import: %+v", report)
 			}
 			bin := fakeCassini(t, annTestCLIPrints(annTestApplied))
@@ -105,7 +105,7 @@ func TestAnnotationSkippedImportRecoversOnListOrOpen(t *testing.T) {
 			if rec.Code != http.StatusOK {
 				t.Fatalf("recovered: %d %s", rec.Code, rec.Body.String())
 			}
-			if _, err := store.document(context.Background(), "SECRET.opus"); !errors.Is(err, sql.ErrNoRows) {
+			if _, err := store.document(context.Background(), "SECRET"); !errors.Is(err, sql.ErrNoRows) {
 				t.Fatalf("invisible recording imported: %v", err)
 			}
 		})

@@ -291,6 +291,8 @@
       "failed_stalled": "Le téléchargement depuis vos Fichiers s’est interrompu. Réessayez.",
       "failed_timed_out": "L’importation a pris trop de temps. Réessayez.",
       "failed_invalid_file": "Ce n’est pas un fichier de réunion Cassini valide",
+      "failed_duplicate": "",
+      "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Cet audio est inutilisable : il est illisible ou dure plus de 12 heures",
       "settled_staged": "Téléversé, pas démarré",
       "staged_hint": "",
@@ -328,7 +330,18 @@
       "file_unreadable": "Ce fichier n’a pas pu être lu, il a donc été ignoré. Essayez de l’ajouter à nouveau.",
       "file_damaged": "Ce fichier est endommagé ou incomplet, il a donc été ignoré. S’il provient de Cassini, téléchargez-le à nouveau et réessayez.",
       "file_newer": "Ce fichier a été créé par une version plus récente de Cassini, il a donc été ignoré. Demandez à votre administrateur de mettre Cassini à jour.",
-      "untitled": "Réunion sans titre"
+      "file_duplicate": "",
+      "file_duplicate_hidden": "",
+      "untitled": "Réunion sans titre",
+      "ask_access": "",
+      "access_asked": "",
+      "access_already_asked": "",
+      "access_visible": "",
+      "access_gone": "",
+      "access_no_one": "",
+      "access_limited": "",
+      "access_unavailable": "",
+      "access_error": ""
     },
     "tags": {
       "picker_label": "Étiquette",

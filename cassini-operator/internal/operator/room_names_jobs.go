@@ -25,17 +25,14 @@ func (rt *Runtime) projectJobRoomNames(ctx context.Context, jobs []Job) {
 		marks := []string{}
 		positions := map[string]int{}
 		for i := start; i < end; i++ {
-			for _, ext := range []string{".opus", ".json"} {
-				name := jobs[i].ID + ext
-				args = append(args, name)
-				marks = append(marks, "?")
-				positions[name] = i
-			}
+			args = append(args, jobs[i].ID)
+			marks = append(marks, "?")
+			positions[jobs[i].ID] = i
 		}
-		rows, err := rt.meetingMetadata.db.QueryContext(ctx, `SELECT m.opus_name,
+		rows, err := rt.meetingMetadata.db.QueryContext(ctx, `SELECT m.meeting_id,
  COALESCE(r.custom_name,NULLIF(r.default_name,''),r.room_id)
  FROM meeting_metadata m JOIN room_names r ON r.room_id=json_extract(m.entry_json,'$.roomId')
- WHERE m.opus_name IN (`+strings.Join(marks, ",")+`) ORDER BY m.indexed_at,m.file_id`, args...)
+ WHERE m.meeting_id IN (`+strings.Join(marks, ",")+`) ORDER BY m.indexed_at,m.file_id`, args...)
 		if err != nil {
 			return
 		}

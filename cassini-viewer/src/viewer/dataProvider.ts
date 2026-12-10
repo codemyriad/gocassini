@@ -50,7 +50,7 @@ import {
   type MeetingSearchOptions,
   type MeetingSearchOutcome,
 } from "./meetingSearch";
-import type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "./imports";
+import type { ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "./imports";
 
 // Re-exported so a provider implemented outside this package (cassini-app's,
 // which has an operator behind it) can type its methods without reaching past
@@ -58,7 +58,7 @@ import type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportShar
 export type { MeetingCatalogEntry, InsightRecord, MeetingSearchOptions, MeetingSearchOutcome };
 // The import types, for the same reason: cassini-app's provider implements the
 // optional import methods below.
-export type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest };
+export type { ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest };
 // The speaker-edit types and their error, for the same reason: a provider with
 // an operator behind it implements the two optional methods below.
 export { SpeakerEditsError } from "./speakerEdits";
@@ -313,6 +313,14 @@ export interface DataProvider {
   // named by its staged path only; sharing was decided at registration.
   startImports?(files: ImportFileRequest[]): Promise<ImportJobRecord[]>;
   listImports?(): Promise<ImportJobRecord[]>;
+  // findImportDuplicates says which of these content ids the archive already
+  // holds, before their files are uploaded (#475). The import re-checks, so
+  // a provider without it only costs the upload.
+  findImportDuplicates?(contentIds: string[]): Promise<ImportDuplicate[]>;
+  // askImportAccess asks the owner of the meeting holding this recording,
+  // which the person cannot open, to share it with them (#475). Without it
+  // the Import sheet offers no way to ask.
+  askImportAccess?(contentId: string): Promise<ImportAccessState>;
   // The largest file this server imports, as the last listImports said; until
   // then, undefined (the panel assumes the most any server takes).
   importMaxFileBytes?(): number | undefined;

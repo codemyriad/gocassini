@@ -35,8 +35,8 @@ func TestRemoteRetentionIsolatesRecoveryConflicts(t *testing.T) {
 			}
 			now := time.Now().UTC()
 			root := ncRecordingsRoot + "/meetings"
-			a := meetingLifecycle{Name: "a.opus", FileID: 42, Path: root + "/a.opus", State: "active", Anchor: now.AddDate(0, 0, -2).Format(time.RFC3339), CreatedAtUTC: now.AddDate(0, 0, -2).Format(time.RFC3339), AnchorSource: "createdAtUtc"}
-			b := meetingLifecycle{Name: "b.opus", FileID: 43, Path: root + "/b.opus", State: "active", Anchor: now.AddDate(0, 0, -120).Format(time.RFC3339), CreatedAtUTC: now.Format(time.RFC3339), RecordedAtLocal: now.AddDate(0, 0, -120).Format("2006-01-02T15:04:05"), AnchorSource: "recordedAtLocal"}
+			a := meetingLifecycle{Name: "a", Format: meetingFormatOpus, FileID: 42, Path: root + "/a.opus", State: "active", Anchor: now.AddDate(0, 0, -2).Format(time.RFC3339), CreatedAtUTC: now.AddDate(0, 0, -2).Format(time.RFC3339), AnchorSource: "createdAtUtc"}
+			b := meetingLifecycle{Name: "b", Format: meetingFormatOpus, FileID: 43, Path: root + "/b.opus", State: "active", Anchor: now.AddDate(0, 0, -120).Format(time.RFC3339), CreatedAtUTC: now.Format(time.RFC3339), RecordedAtLocal: now.AddDate(0, 0, -120).Format("2006-01-02T15:04:05"), AnchorSource: "recordedAtLocal"}
 			for _, m := range []meetingLifecycle{a, b} {
 				insertJob(t, rt.store.db, strings.TrimSuffix(m.Name, ".opus"), m.Anchor)
 				if _, err := rt.store.db.Exec(`UPDATE jobs SET stage='done',state='succeeded' WHERE id=?`, strings.TrimSuffix(m.Name, ".opus")); err != nil {
@@ -181,7 +181,7 @@ func TestRemoteRetentionRecoveryRejectsUnreadableJournal(t *testing.T) {
 	rt, close := newBareSealRuntime(t)
 	defer close()
 	ctx := context.Background()
-	if err := rt.store.saveRemoteOperation(ctx, remoteRetentionOperation{Name: "m.opus"}, "prepared"); err != nil {
+	if err := rt.store.saveRemoteOperation(ctx, remoteRetentionOperation{Name: "m"}, "prepared"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rt.store.db.Exec(`UPDATE remote_retention_operation SET operation_json='{'`); err != nil {

@@ -16,11 +16,11 @@ import (
 // meetings only, maps its errors to answers, and is refused like every other
 // topic write while the preview is locked or switched off.
 func TestTopicMatchesRouteReadsTheCallersMeetingsOnly(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	// Two checked meetings with the same passages; alice reads MEETING1 only.
 	var v topicVersions
-	for _, name := range []string{"MEETING1.opus", "SECRET.opus"} {
+	for _, name := range []string{"MEETING1", "SECRET"} {
 		seedSuggestion(t, topics, "tag_release", "Release planning", name)
 		v = seedScoring(t, topics, name)
 	}

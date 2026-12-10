@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 )
@@ -95,7 +94,7 @@ func (rt *Runtime) indexPublishedMeeting(ctx context.Context, task publishTask, 
 	}
 	bundleDir := attemptMeetingPath(rt.cfg.WorkRoot, task.JobID, task.AttemptNumber)
 
-	opusName, err := deliveredOpusName(attemptSiteDir, task.JobID)
+	opusName, err := deliveredMeetingID(attemptSiteDir, task.JobID)
 	if err != nil {
 		// Without the join key there is nothing to record the failure AGAINST —
 		// meeting_index is keyed by it. Nothing is written, and the meeting is
@@ -174,12 +173,13 @@ func emptyBundleTranscriptReason(bundleDir string) string {
 	}
 }
 
-// deliveredOpusName reads the join key out of the attempt site's catalog.
+// deliveredMeetingID reads the join key, the meeting id its file names, out
+// of the attempt site's catalog.
 //
 // The site holds exactly one meeting — the exporter writes one entry per
 // publish — so the job id is used only to prefer the right entry if that ever
 // stops being true, never to construct the name.
-func deliveredOpusName(attemptSiteDir, jobID string) (string, error) {
+func deliveredMeetingID(attemptSiteDir, jobID string) (string, error) {
 	raw, err := os.ReadFile(filepath.Join(attemptSiteDir, "catalog.json"))
 	if err != nil {
 		return "", fmt.Errorf("read attempt catalog: %w", err)
@@ -213,11 +213,11 @@ func deliveredOpusName(attemptSiteDir, jobID string) (string, error) {
 		// rather than index a meeting no caller can be granted.
 		return "", fmt.Errorf("catalog entry %q has no audioPath", chosen.ID)
 	}
-	name := path.Base(filepath.ToSlash(ref))
-	if name == "" || name == "." || name == "/" {
+	id := catalogEntryMeetingID(filepath.ToSlash(ref), "")
+	if id == "" {
 		return "", fmt.Errorf("catalog entry %q has an unusable audioPath %q", chosen.ID, ref)
 	}
-	return name, nil
+	return id, nil
 }
 
 // readBundleTranscript loads the attempt bundle's word transcript.

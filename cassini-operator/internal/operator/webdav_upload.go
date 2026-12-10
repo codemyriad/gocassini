@@ -363,7 +363,7 @@ func (c ExAppConfig) ncFilesProxy(logger *log.Logger, search searchDeps) ncFiles
 			http.NotFound(w, r)
 			return true
 		}
-		davRelPath, resolveErr := c.recipientRecordingPath(r.Context(), client, caller, path.Base(relPath), c.meetingMetadata)
+		davRelPath, resolveErr := c.recipientRecordingPath(r.Context(), client, caller, meetingIDFromFileName(path.Base(relPath)), c.meetingMetadata)
 		if resolveErr != nil {
 			if errors.Is(resolveErr, errRecordingNotShared) {
 				http.NotFound(w, r)

@@ -816,7 +816,7 @@ func TestSpeakersPostIsAdmittedLikeARerun(t *testing.T) {
 	}
 
 	// A Nextcloud retention operation on the published meeting, not completed.
-	if _, err := f.rt.store.db.Exec(`INSERT INTO remote_retention_operation (name, operation_json, status, updated_at) VALUES ('MEETING1.opus', '{}', 'prepared', ?)`, nowUTCString()); err != nil {
+	if _, err := f.rt.store.db.Exec(`INSERT INTO remote_retention_operation (name, operation_json, status, updated_at) VALUES ('MEETING1', '{}', 'prepared', ?)`, nowUTCString()); err != nil {
 		t.Fatal(err)
 	}
 	if rec := annTestCall(f.h, http.MethodPost, "MEETING1/speakers", "alice", body); rec.Code != http.StatusConflict || annTestError(t, rec) != "busy" {

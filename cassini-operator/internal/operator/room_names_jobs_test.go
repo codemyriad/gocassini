@@ -22,7 +22,7 @@ func TestRoomNamesJobAndSearchProjectionsPreserveOriginal(t *testing.T) {
 		t.Fatalf("%+v", pending[0])
 	}
 	raw := json.RawMessage(`{"id":"job","roomId":"one","roomName":"Alice","audioPath":"./meetings/job.opus"}`)
-	if err := rt.meetingMetadata.Put(ctx, 1, "job.opus", raw); err != nil {
+	if err := rt.meetingMetadata.Put(ctx, 1, fileRef("job.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	name := "Planning"

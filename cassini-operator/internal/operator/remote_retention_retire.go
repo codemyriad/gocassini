@@ -73,46 +73,28 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 	if _, err = s.rt.store.db.ExecContext(ctx, `UPDATE meeting_lifecycle SET state='retired',reason=? WHERE name=?`, reason, op.Name); err != nil {
 		return err
 	}
-	projectionRelease, err := meetingProjectionLocks.acquire(ctx, op.Name)
-	if err != nil {
+	// Every store keys the meeting by id, as the ledger does.
+	name := op.Name
+	if err = s.forgetRetiredProjections(ctx, name, op.FileID); err != nil {
 		return err
 	}
-	if s.rt.meetingMetadata != nil {
-		if err = s.rt.meetingMetadata.Forget(ctx, op.FileID); err != nil {
-			projectionRelease()
-			return err
-		}
-	}
-	if s.rt.searchStore != nil {
-		if err = s.rt.searchStore.ForgetMeeting(ctx, op.Name); err != nil {
-			projectionRelease()
-			return err
-		}
-	}
-	if s.rt.topics != nil {
-		if err = s.rt.topics.vectors.forgetMeeting(ctx, op.Name); err != nil {
-			projectionRelease()
-			return err
-		}
-	}
-	projectionRelease()
 	release, err = annotationMutationLocks.acquire(ctx, store.path)
 	if err != nil {
 		return err
 	}
 	defer release()
 	err = store.inTx(ctx, func(tx *sql.Tx) error {
-		if err := deleteAnnotationRows(ctx, tx, op.Name); err != nil {
+		if err := deleteAnnotationRows(ctx, tx, name); err != nil {
 			return err
 		}
-		if err := forgetTopicMeeting(ctx, tx, op.Name, reason); err != nil {
+		if err := forgetTopicMeeting(ctx, tx, name, reason); err != nil {
 			return err
 		}
 		// Keep single-request hashes and explicit terminal outcomes for idempotency.
-		if _, err := tx.ExecContext(ctx, `UPDATE annotation_receipt SET response=?,snapshot=0 WHERE opus_name=?`, terminalReceipt, op.Name); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE annotation_receipt SET response=?,snapshot=0 WHERE meeting_id=?`, terminalReceipt, name); err != nil {
 			return err
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT caller,request_id,response FROM annotation_batch_receipt WHERE (caller,request_id) IN (SELECT caller,request_id FROM annotation_batch_target WHERE opus_name=?)`, op.Name)
+		rows, err := tx.QueryContext(ctx, `SELECT caller,request_id,response FROM annotation_batch_receipt WHERE (caller,request_id) IN (SELECT caller,request_id FROM annotation_batch_target WHERE meeting_id=?)`, name)
 		if err != nil {
 			return err
 		}
@@ -133,7 +115,7 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 			return err
 		}
 		for _, r := range receipts {
-			raw, err := scrubRetiredResult(r.raw, op.Name, reason)
+			raw, err := scrubRetiredResult(r.raw, name, reason)
 			if err != nil {
 				return err
 			}
@@ -141,11 +123,11 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 				return err
 			}
 		}
-		if err := s.scrubRetiredTagJobs(ctx, tx, op.Name, reason); err != nil {
+		if err := s.scrubRetiredTagJobs(ctx, tx, name, reason); err != nil {
 			return err
 		}
-		for _, query := range []string{`DELETE FROM annotation_batch_target WHERE opus_name=?`, `DELETE FROM annotation_head WHERE opus_name=?`, `DELETE FROM annotation_snapshot WHERE opus_name=?`} {
-			if _, err := tx.ExecContext(ctx, query, op.Name); err != nil {
+		for _, query := range []string{`DELETE FROM annotation_batch_target WHERE meeting_id=?`, `DELETE FROM annotation_head WHERE meeting_id=?`, `DELETE FROM annotation_snapshot WHERE meeting_id=?`} {
+			if _, err := tx.ExecContext(ctx, query, name); err != nil {
 				return err
 			}
 		}
@@ -161,7 +143,40 @@ func (s *annotationService) resumeRemoteRetirement(ctx context.Context, op remot
 	// is optional: if it cannot run or we crash here, the worker finds the row.
 	// Expiry leaves the working copy to container retention.
 	if op.Action == remoteRetentionActionDelete {
-		s.rt.cleanupMediaAfterStage(meetingStem(op.Name))
+		s.rt.cleanupMediaAfterStage(op.Name)
+	}
+	return nil
+}
+
+// forgetRetiredProjections drops a meeting's rows from the metadata, search
+// and topic-vector projections, under the lock their writers take.
+func (s *annotationService) forgetRetiredProjections(ctx context.Context, meetingID string, fileID int64) error {
+	release, err := meetingProjectionLocks.acquire(ctx, meetingID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	if s.rt.meetingMetadata != nil {
+		if err := s.rt.meetingMetadata.Forget(ctx, fileID); err != nil {
+			return err
+		}
+	}
+	// A deleted meeting no longer holds its recording, which may be
+	// imported again.
+	if s.rt.store != nil {
+		if err := s.rt.store.forgetMeetingContent(ctx, meetingID); err != nil {
+			return err
+		}
+	}
+	if s.rt.searchStore != nil {
+		if err := s.rt.searchStore.ForgetMeeting(ctx, meetingID); err != nil {
+			return err
+		}
+	}
+	if s.rt.topics != nil {
+		if err := s.rt.topics.vectors.forgetMeeting(ctx, meetingID); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -231,12 +246,13 @@ func (s *annotationService) scrubRetiredTagJobs(ctx context.Context, tx *sql.Tx,
 }
 
 // Remove this meeting's response content without touching other batch targets.
+// name is the meeting's annotations key; a target matches by it or by its id.
 func scrubRetiredResult(raw []byte, name, reason string) ([]byte, error) {
 	var value any
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return nil, err
 	}
-	id := meetingStem(name)
+	id := name
 	var scrub func(any) any
 	scrub = func(v any) any {
 		switch item := v.(type) {

@@ -12,7 +12,7 @@
 import { get } from "svelte/store";
 import { LL } from "cassini-viewer/i18n";
 import { resolvePublishedUrl } from "cassini-viewer/dataProvider";
-import type { ImportAudioDetails, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
+import type { ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
 import { formatImportFileLimit, maxImportFileBytes } from "cassini-viewer/imports";
 
 // The staging folder inside the caller's Files. Must match the operator's
@@ -236,6 +236,21 @@ export async function listImports(): Promise<ImportJobRecord[]> {
   return listed.imports;
 }
 
+// findImportDuplicates asks which picked files the archive already holds
+// (#475), so they are not uploaded only to be refused.
+export async function findImportDuplicates(contentIds: string[]): Promise<ImportDuplicate[]> {
+  if (contentIds.length === 0) return [];
+  const result = await importsRequest<{ duplicates: ImportDuplicate[] }>("/duplicates", { contentIds });
+  return result.duplicates;
+}
+
+// askImportAccess asks the owner of the meeting holding this recording to
+// share it (#475). Every outcome is a 200; anything else is an error.
+export async function askImportAccess(contentId: string): Promise<ImportAccessState> {
+  const result = await importsRequest<{ state: ImportAccessState }>("/ask-access", { contentId });
+  return result.state;
+}
+
 export async function cancelImport(id: string): Promise<void> {
   await importsRequest(`/${encodeURIComponent(id)}/cancel`, {});
 }
@@ -289,7 +304,7 @@ async function describeImportFailure(response: Response, path = ""): Promise<{ m
   if (served) return { message: served, code };
   switch (response.status) {
     case 404: {
-      const isJobPath = path !== "" && !path.startsWith("/staging/");
+      const isJobPath = /^\/[^/]+\/(?:heartbeat|staged|upload-failed|cancel|remove|retry)$/.test(path);
       return { message: isJobPath ? t.import_not_found() : t.imports_not_served(), code };
     }
     case 502:

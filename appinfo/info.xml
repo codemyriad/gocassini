@@ -552,7 +552,12 @@ Summaries and questions use whichever language model you connect, so their ratin
         (GET imports), read one (GET imports/<id>), cancel or retry one
         (POST imports/<id>/cancel, POST imports/<id>/retry), track upload
         heartbeats/completion/failure, remove a staged attempt, or clear the
-        caller's inactive staging files (POST imports/staging/clear).
+        caller's inactive staging files (POST imports/staging/clear), or ask
+        which picked files the archive already holds before uploading them
+        (POST imports/duplicates, #475), or ask the owner of a meeting that
+        already holds the caller's recording for access to it (POST
+        imports/ask-access, #475: the owner gets a Nextcloud notification and
+        decides; the caller learns nothing about the meeting).
 
         USER is right even though these mutate, for the insights reasons: the
         request body is small JSON naming files staged in the CALLER'S OWN
@@ -572,6 +577,11 @@ Summaries and questions use whichever language model you connect, so their ratin
       <route>
         <url>^imports\/[^\/]+\/?$</url>
         <verb>GET</verb>
+        <access_level>USER</access_level>
+      </route>
+      <route>
+        <url>^imports\/(duplicates|ask-access)\/?$</url>
+        <verb>POST</verb>
         <access_level>USER</access_level>
       </route>
       <route>

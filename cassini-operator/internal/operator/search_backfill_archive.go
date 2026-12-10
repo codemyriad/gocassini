@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -34,14 +35,14 @@ type searchArchiveCopy struct {
 // searchArchiveReader reads one published recording; release removes the copy.
 // A function so backfill is testable without a Nextcloud, and nil where there is
 // no archive access.
-type searchArchiveReader func(ctx context.Context, opusName string) (read searchArchiveCopy, release func(), err error)
+type searchArchiveReader func(ctx context.Context, meeting meetingRef) (read searchArchiveCopy, release func(), err error)
 
 // searchDeliveredStateReader reports what the archive itself holds for one
 // recording: whether the published leaf exists, and the sha256 the delivery
 // stamped onto it. An empty digest with exists=true is a recording uploaded
 // before deliveries carried checksums — present, but with no recorded digest
 // to verify a local copy against.
-type searchDeliveredStateReader func(ctx context.Context, opusName string) (digest string, exists bool, err error)
+type searchDeliveredStateReader func(ctx context.Context, meeting meetingRef) (digest string, exists bool, err error)
 
 // archiveDeliveredState reads the published leaf's own checksum in one Depth-0
 // PROPFIND, as the recordings owner.
@@ -56,8 +57,8 @@ type searchDeliveredStateReader func(ctx context.Context, opusName string) (dige
 // here, so this digest describes the bytes callers can actually play.
 func (c ExAppConfig) archiveDeliveredState() searchDeliveredStateReader {
 	client := &http.Client{Timeout: ncFilesUploadTimeout}
-	return func(ctx context.Context, opusName string) (string, bool, error) {
-		rel, err := c.currentOwnerMeetingPath(ctx, opusName)
+	return func(ctx context.Context, meeting meetingRef) (string, bool, error) {
+		rel, err := c.ownerMeetingFileAs(ctx, meeting)
 		if err != nil {
 			return "", false, err
 		}
@@ -81,15 +82,14 @@ func (c ExAppConfig) archiveDeliveredState() searchDeliveredStateReader {
 // index it fills grants nobody anything.
 func (c ExAppConfig) archiveOpusReader(cassiniBin, workDir string) searchArchiveReader {
 	client := &http.Client{Timeout: archiveOpusReadTimeout}
-	return func(ctx context.Context, opusName string) (searchArchiveCopy, func(), error) {
+	return func(ctx context.Context, meeting meetingRef) (searchArchiveCopy, func(), error) {
 		tmp, err := os.MkdirTemp(workDir, "search-backfill-")
 		if err != nil {
 			return searchArchiveCopy{}, nil, fmt.Errorf("temp dir: %w", err)
 		}
 		release := func() { _ = os.RemoveAll(tmp) }
 
-		local := filepath.Join(tmp, opusName)
-		digest, err := c.downloadArchiveOpus(ctx, client, opusName, local)
+		local, digest, err := c.downloadArchiveOpus(ctx, client, meeting, tmp)
 		if err != nil {
 			release()
 			return searchArchiveCopy{}, nil, err
@@ -114,22 +114,25 @@ const archiveOpusReadTimeout = 10 * time.Minute
 // and a backfill walks the whole archive. The digest is computed from the same
 // bytes that are written, so what gets recorded is the artifact that was
 // actually indexed rather than one the caller was told about.
-func (c ExAppConfig) downloadArchiveOpus(ctx context.Context, client *http.Client, opusName, destPath string) (string, error) {
-	rel, err := c.currentOwnerMeetingPath(ctx, opusName)
+func (c ExAppConfig) downloadArchiveOpus(ctx context.Context, client *http.Client, meeting meetingRef, dir string) (string, string, error) {
+	meetingID := meeting.ID
+	rel, err := c.ownerMeetingFileAs(ctx, meeting)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	digest, _, status, err := c.davDownloadFile(ctx, client, ncRecordingsOwner, rel, destPath, 0)
+	// The copy keeps the file's name, so its extension still says its format.
+	local := filepath.Join(dir, path.Base(rel))
+	digest, _, status, err := c.davDownloadFile(ctx, client, ncRecordingsOwner, rel, local, 0)
 	// Branch on STATUS first: absence is a statement about the archive, and
 	// reading it off the error text would report a missing recording as a
 	// transport failure the operator would retry forever.
 	if status == http.StatusNotFound {
-		return "", fmt.Errorf("%s is not in the archive", opusName)
+		return "", "", fmt.Errorf("%s is not in the archive", meetingID)
 	}
 	if err != nil {
-		return "", fmt.Errorf("fetch %s: %w", opusName, err)
+		return "", "", fmt.Errorf("fetch %s: %w", meetingID, err)
 	}
-	return digest, nil
+	return local, digest, nil
 }
 
 // transcriptWordsFromOpus asks the cassini CLI to read the transcript back out

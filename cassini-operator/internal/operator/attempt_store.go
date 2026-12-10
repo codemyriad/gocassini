@@ -191,7 +191,7 @@ func (s *Store) artifactAdmission(ctx context.Context, jobID string) (pending, s
 	var n int
 	if err := s.db.QueryRowContext(ctx, `SELECT
  (SELECT count(*) FROM artifact_operations WHERE job_id=?) +
- (SELECT count(*) FROM remote_retention_operation WHERE name IN (?,?) AND status!='completed')`, jobID, jobID+".opus", jobID+".json").Scan(&n); err != nil || n != 0 {
+ (SELECT count(*) FROM remote_retention_operation WHERE name=? AND status!='completed')`, jobID, jobID).Scan(&n); err != nil || n != 0 {
 		return true, false
 	}
 	return false, s.artifactSourceExpired(ctx, jobID)

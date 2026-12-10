@@ -156,11 +156,10 @@ func (s *annotationService) routeSpeakers(w http.ResponseWriter, r *http.Request
 func (s *annotationService) readSpeakers(w http.ResponseWriter, r *http.Request, caller, meetingID string) {
 	ctx, cancel := context.WithTimeout(r.Context(), speakerEditsReadTimeout)
 	defer cancel()
-	opusName, ok := s.authorizedSpeakersRecording(ctx, w, r, caller, meetingID)
+	jobID, ok := s.authorizedSpeakersRecording(ctx, w, r, caller, meetingID)
 	if !ok {
 		return
 	}
-	jobID := speakerJobID(opusName)
 	state, err := s.rt.speakerEditsState(ctx, jobID)
 	if err != nil {
 		s.logf("annotations: speakers meeting=%s: %v", meetingID, err)
@@ -179,11 +178,10 @@ func (s *annotationService) writeSpeakers(w http.ResponseWriter, r *http.Request
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), speakerEditsReadTimeout)
 	defer cancel()
-	opusName, ok := s.authorizedSpeakersRecording(ctx, w, r, caller, meetingID)
+	jobID, ok := s.authorizedSpeakersRecording(ctx, w, r, caller, meetingID)
 	if !ok {
 		return
 	}
-	jobID := speakerJobID(opusName)
 	state, err := s.rt.speakerEditsState(ctx, jobID)
 	if err != nil {
 		s.logf("annotations: speakers meeting=%s: %v", meetingID, err)
@@ -284,17 +282,20 @@ func (s *annotationService) writeSpeakers(w http.ResponseWriter, r *http.Request
 // the way marks do: in their readable set, and readable by them in Nextcloud
 // right now. A POST republishes the recording for every reader with the
 // caller's names in it, so a share Nextcloud stopped honouring must not do
-// here what it cannot do to a mark.
+// here what it cannot do to a mark. It answers the job the recording was
+// published from, "" for a meeting that is no job's recording.
 func (s *annotationService) authorizedSpeakersRecording(ctx context.Context, w http.ResponseWriter, r *http.Request, caller, meetingID string) (string, bool) {
-	_, opusName, _, ok := s.visibleRecording(ctx, w, r, caller, meetingID)
+	_, key, _, ok := s.visibleRecording(ctx, w, r, caller, meetingID)
 	if !ok {
 		return "", false
 	}
-	if _, err := s.authorizeRecording(ctx, caller, opusName); err != nil {
+	current, err := s.authorizeRecording(ctx, caller, key)
+	if err != nil {
 		s.answerFailure(w, r, "speakers meeting="+meetingID, err)
 		return "", false
 	}
-	return opusName, true
+	format, _ := meetingFormatOf(current)
+	return speakerJobID(meetingRef{ID: key, Format: format}), true
 }
 
 // dispatchQueuedRefine hands the job's freshly queued attempt to a build
@@ -355,14 +356,14 @@ func readSpeakerEditsRequest(w http.ResponseWriter, r *http.Request) (int, speak
 	return *request.ExpectRevision, doc, summaryMode, ""
 }
 
-// speakerJobID is the job a visible recording was published from: the direct
-// shares sink delivers exactly meetings/<jobID>.opus.
-func speakerJobID(opusName string) string {
-	jobID := strings.TrimSuffix(opusName, ".opus")
-	if !isPlainMeetingID(jobID) {
+// speakerJobID is the job a visible recording was published from. Only a
+// recording has speakers to edit: a transcript-only meeting answers "", as
+// one that is not a job's does.
+func speakerJobID(ref meetingRef) string {
+	if ref.Format != meetingFormatOpus || !isPlainMeetingID(ref.ID) {
 		return ""
 	}
-	return jobID
+	return ref.ID
 }
 
 // speakerEditsState is what the page is told about one job's speakers.

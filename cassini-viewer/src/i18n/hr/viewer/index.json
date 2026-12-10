@@ -291,6 +291,8 @@
       "failed_stalled": "Preuzimanje iz tvojih Datoteka je prekinuto. Pokušaj ponovno.",
       "failed_timed_out": "Uvoz je trajao predugo. Pokušaj ponovno.",
       "failed_invalid_file": "Nije valjana datoteka sastanka iz Cassinija",
+      "failed_duplicate": "",
+      "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Ovaj zvuk nije moguće koristiti: ne može se pročitati ili je dulji od 12 sati",
       "settled_staged": "Preneseno, nije pokrenuto",
       "staged_hint": "",
@@ -328,7 +330,18 @@
       "file_unreadable": "Ovu datoteku nije bilo moguće pročitati pa je preskočena. Pokušaj je ponovno dodati.",
       "file_damaged": "Ova datoteka je oštećena ili nepotpuna pa je preskočena. Ako je iz Cassinija, ponovno je preuzmi i pokušaj opet.",
       "file_newer": "Ova datoteka izrađena je novijom verzijom Cassinija pa je preskočena. Zamoli administratora da ažurira Cassini.",
-      "untitled": "Sastanak bez naslova"
+      "file_duplicate": "",
+      "file_duplicate_hidden": "",
+      "untitled": "Sastanak bez naslova",
+      "ask_access": "",
+      "access_asked": "",
+      "access_already_asked": "",
+      "access_visible": "",
+      "access_gone": "",
+      "access_no_one": "",
+      "access_limited": "",
+      "access_unavailable": "",
+      "access_error": ""
     },
     "tags": {
       "picker_label": "Oznaka",

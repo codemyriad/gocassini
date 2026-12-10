@@ -41,7 +41,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 	}
 	entry := incoming.Meetings[0]
 	assets, err := catalogEntryAssets(entry)
-	if err != nil || len(assets) != 1 || (assets[0] != "meetings/"+d.JobID+".opus" && assets[0] != "meetings/"+d.JobID+".json") {
+	if err != nil || len(assets) != 1 || !isSealedAssetFor(assets[0], d.JobID) {
 		return "", fmt.Errorf("attempt site does not describe the sealed recording for %s", d.JobID)
 	}
 	local := filepath.Join(d.AttemptSitePath, assets[0])
@@ -65,14 +65,28 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 			return "", fmt.Errorf("create private archive directory %s: %w", dir, err)
 		}
 	}
-	release, err := annotationWriteLocks.acquire(ctx, path.Base(remote))
+	format, ok := meetingFormatOf(remote)
+	if !ok {
+		return "", fmt.Errorf("%s is not a meeting file", remote)
+	}
+	meeting := meetingRef{ID: d.JobID, Format: format}
+	release, err := annotationWriteLocks.acquire(ctx, meeting.ID)
 	if err != nil {
 		return "", err
 	}
 	defer release()
-	if err := s.cfg.meetingNotRetired(ctx, path.Base(remote)); err != nil {
+	if err := s.cfg.meetingNotRetiredByID(ctx, d.JobID); err != nil {
 		return "", err
 	}
+	// A meeting published before goes back over its own file, wherever and
+	// whatever it is called now: found by its Nextcloud id. A first publish
+	// gets a readable name (#475).
+	ours := func(_, jobID string) bool { return jobID == d.JobID }
+	target, err := s.rt.meetingDeliveryTarget(ctx, s.cfg, s.client, entry, meeting, ours)
+	if err != nil {
+		return "", err
+	}
+	remote = target.remote
 
 	before, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)
 	if err != nil {
@@ -82,7 +96,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 	if err != nil {
 		return "", err
 	}
-	item := upload{local: local, remote: remote, size: info.Size()}
+	item := upload{meetingID: meeting.ID, local: local, remote: remote, size: info.Size()}
 	// Only a refine or a summarize re-seals the same meeting.webm, so only they
 	// can be sure the audio identity is unchanged. A rerun replaying speaker
 	// edits re-encodes the audio like any rerun, and keeps today's rerun rule.
@@ -114,7 +128,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 		if err != nil {
 			return "", err
 		}
-		if err := s.rt.meetingMetadata.Put(ctx, after.FileID, path.Base(remote), overlaid); err != nil {
+		if err := s.rt.meetingMetadata.Put(ctx, after.FileID, meeting, overlaid); err != nil {
 			return "", fmt.Errorf("index recording metadata: %w", err)
 		}
 		// An entry whose file does not state recordedAtUtc gets the instant the
@@ -122,10 +136,21 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 		// failure costs the instant until the next startup pass, never the
 		// meeting. Runs under the recording's write lock, so no file rewrite
 		// for this meeting is in flight.
-		if err := s.rt.stampPublishedRecordedAt(ctx, after.FileID, path.Base(remote)); err != nil {
+		if err := s.rt.stampPublishedRecordedAt(ctx, after.FileID, meeting.ID); err != nil {
 			s.rt.logger.Printf("recorded-at: stamp published job=%s: %v (the startup pass will retry)", d.JobID, err)
 		}
 	}
+	// Best-effort: a meeting whose content id is not recorded goes
+	// unrecognised as a duplicate until the next start's backfill reads it.
+	s.rt.recordPublishedContent(ctx, meeting, local)
+	if target.replaces != nil {
+		if err := s.rt.replaceMeetingFile(ctx, s.cfg, s.client, *target.replaces, meeting, after.FileID, remote); err != nil {
+			return "", err
+		}
+	}
+	// Best-effort as well: the retention pass adopts a published meeting it
+	// finds, but only this run knows for certain which file it is.
+	s.rt.adoptPublishedMeeting(ctx, meeting, after.FileID, remote, entry)
 	// Best-effort, like the room stamp at build time: a failed registration
 	// costs the room default, never the meeting. The reconcile worker's next
 	// pass retries it from the indexed entry.
@@ -183,6 +208,13 @@ func (s *directSharesPublishSink) recordShareOutcome(ctx context.Context, jobID,
 	if err := s.rt.store.RecordJobShareOutcome(ctx, jobID, status, skipped); err != nil {
 		s.rt.logger.Printf("ERROR: record share outcome job=%s: %v", jobID, err)
 	}
+}
+
+// isSealedAssetFor reports whether a sealed site's one asset is the meeting
+// file of jobID, in either format.
+func isSealedAssetFor(asset, jobID string) bool {
+	ref, ok := meetingRefFromFileName(path.Base(asset))
+	return ok && ref.ID == jobID && asset == "meetings/"+ref.fileName()
 }
 
 func overlayMeetingEntry(entry json.RawMessage, roomName, audience string) (json.RawMessage, error) {
@@ -285,4 +317,33 @@ func (s *directSharesPublishSink) audienceForJob(ctx context.Context, jobID stri
 	// A public room's recipients may pass the recording on. Not in moderator
 	// mode: the point of it is that the room does not receive the recording.
 	return audience, binding.Public && mode != shareAudienceModerators, nil
+}
+
+// adoptPublishedMeeting writes the lifecycle row of a just-published
+// recording: its id, its file's Nextcloud id and path, and its age from the
+// meeting's own dates. From then on its file is found by id, whatever it is
+// called. An entry without dates is aged from now, which can only keep a
+// meeting longer, never retire it early. A meeting that already has a row
+// keeps it.
+func (rt *Runtime) adoptPublishedMeeting(ctx context.Context, meeting meetingRef, fileID int64, remote string, entry json.RawMessage) {
+	if _, ok, err := rt.store.meetingLifecycleByID(ctx, meeting.ID); err != nil || ok {
+		if err != nil {
+			rt.logger.Printf("lifecycle: meeting=%s: %v (the retention pass will adopt it)", meeting.ID, err)
+		}
+		return
+	}
+	var times meetingTimes
+	_ = json.Unmarshal(entry, &times)
+	if times.CreatedAtUTC == "" {
+		times.CreatedAtUTC = nowUTCString()
+	}
+	m := meetingLifecycle{Name: meeting.ID, Format: meeting.Format, FileID: fileID, Path: remote, State: "active"}
+	times.applyTo(&m)
+	err := setMeetingRetentionAge(&m)
+	if err == nil {
+		err = rt.store.adoptMeetingLifecycle(ctx, m)
+	}
+	if err != nil {
+		rt.logger.Printf("lifecycle: meeting=%s: %v (the retention pass will adopt it)", meeting.ID, err)
+	}
 }

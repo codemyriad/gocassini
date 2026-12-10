@@ -11,7 +11,7 @@ import (
 // may read the whole archive, for tests written before lookups took one.
 func allRecorded(t *testing.T, store *annotationStore) []string {
 	t.Helper()
-	rows, err := store.db.Query(`SELECT opus_name FROM meeting_annotations`)
+	rows, err := store.db.Query(`SELECT meeting_id FROM meeting_annotations`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,12 +43,12 @@ func guardTestDoc(revision int, tagID, label string) annotateResult {
 func TestRecordKeepsTheNewerRevision(t *testing.T) {
 	ctx := context.Background()
 	store := openTestAnnotationStore(t)
-	mine := []string{"M.opus"}
-	if err := store.Record(ctx, "M.opus", guardTestDoc(6, "tag_new", "newer")); err != nil {
+	mine := []string{"M"}
+	if err := store.Record(ctx, "M", guardTestDoc(6, "tag_new", "newer")); err != nil {
 		t.Fatal(err)
 	}
 	// A slower write of revision 5 lands after 6.
-	if err := store.Record(ctx, "M.opus", guardTestDoc(5, "tag_old", "older")); err != nil {
+	if err := store.Record(ctx, "M", guardTestDoc(5, "tag_old", "older")); err != nil {
 		t.Fatal(err)
 	}
 	if id, ok, _ := store.ResolveLabel(ctx, "newer", mine); !ok || id != "tag_new" {
@@ -58,7 +58,7 @@ func TestRecordKeepsTheNewerRevision(t *testing.T) {
 		t.Fatal("the older revision's tag must not have been recorded")
 	}
 	// The rebuild read the file itself, so it replaces whatever is recorded.
-	if _, err := store.record(ctx, "M.opus", guardTestDoc(5, "tag_old", "older"), false); err != nil {
+	if _, err := store.record(ctx, "M", guardTestDoc(5, "tag_old", "older"), false); err != nil {
 		t.Fatal(err)
 	}
 	if id, ok, _ := store.ResolveLabel(ctx, "older", mine); !ok || id != "tag_old" {
@@ -69,19 +69,19 @@ func TestRecordKeepsTheNewerRevision(t *testing.T) {
 func TestResolveLabelConsultsOnlyTheCallersMeetings(t *testing.T) {
 	ctx := context.Background()
 	store := openTestAnnotationStore(t)
-	if err := store.Record(ctx, "HIDDEN.opus", guardTestDoc(1, "tag_secret", "layoffs")); err != nil {
+	if err := store.Record(ctx, "HIDDEN", guardTestDoc(1, "tag_secret", "layoffs")); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Record(ctx, "MINE.opus", guardTestDoc(1, "tag_mine", "budget")); err != nil {
+	if err := store.Record(ctx, "MINE", guardTestDoc(1, "tag_mine", "budget")); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, _ := store.ResolveLabel(ctx, "layoffs", []string{"MINE.opus"}); ok {
+	if _, ok, _ := store.ResolveLabel(ctx, "layoffs", []string{"MINE"}); ok {
 		t.Fatal("a label carried only by a meeting the caller cannot open must not resolve")
 	}
 	if _, ok, _ := store.ResolveLabel(ctx, "layoffs", nil); ok {
 		t.Fatal("an empty visible set must resolve nothing")
 	}
-	if id, ok, _ := store.ResolveLabel(ctx, "layoffs", []string{"HIDDEN.opus"}); !ok || id != "tag_secret" {
+	if id, ok, _ := store.ResolveLabel(ctx, "layoffs", []string{"HIDDEN"}); !ok || id != "tag_secret" {
 		t.Fatal("a label on a meeting the caller can open must resolve")
 	}
 }

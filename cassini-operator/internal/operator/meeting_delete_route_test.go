@@ -40,10 +40,10 @@ func TestDeleteMeetingRoute(t *testing.T) {
 	cfg := testExAppConfig(nc.url)
 	cfg.lifecycle = rt.store
 	cfg.meetingMetadata = metadata
-	if err := metadata.Put(ctx, 42, "MEETING1.opus", []byte(`{"id":"MEETING1","meetingPath":"meetings/MEETING1.opus"}`)); err != nil {
+	if err := metadata.Put(ctx, 42, fileRef("MEETING1.opus"), []byte(`{"id":"MEETING1","meetingPath":"meetings/MEETING1.opus"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if err := metadata.Put(ctx, 43, "SECRET.opus", []byte(`{"id":"SECRET","meetingPath":"meetings/SECRET.opus"}`)); err != nil {
+	if err := metadata.Put(ctx, 43, fileRef("SECRET.opus"), []byte(`{"id":"SECRET","meetingPath":"meetings/SECRET.opus"}`)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -79,11 +79,11 @@ func TestDeleteMeetingRoute(t *testing.T) {
 	if nc.recording(annTestRecording) != "" {
 		t.Fatal("recording still in the owner archive")
 	}
-	if err := cfg.meetingNotRetired(ctx, "MEETING1.opus"); err == nil {
+	if err := cfg.meetingNotRetiredByID(ctx, "MEETING1"); err == nil {
 		t.Fatal("no tombstone after delete")
 	}
 	var rows int
-	if err := metadata.db.QueryRow(`SELECT COUNT(*) FROM meeting_metadata WHERE opus_name='MEETING1.opus'`).Scan(&rows); err != nil || rows != 0 {
+	if err := metadata.db.QueryRow(`SELECT COUNT(*) FROM meeting_metadata WHERE meeting_id='MEETING1'`).Scan(&rows); err != nil || rows != 0 {
 		t.Fatalf("metadata rows=%d err=%v", rows, err)
 	}
 	// A replay: the meeting is out of every visible set, so the terminal

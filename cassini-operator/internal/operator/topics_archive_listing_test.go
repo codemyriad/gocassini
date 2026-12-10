@@ -32,7 +32,7 @@ func TestTopicsArchiveListingCarriesTheFolderItWasListedFrom(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if listing.folderID != 41 || len(listing.targets) != 1 || listing.targets[0].OpusName != "01JOBA.opus" {
+	if listing.folderID != 41 || len(listing.targets) != 1 || listing.targets[0].JobID != "01JOBA" || listing.targets[0].Format != meetingFormatOpus {
 		t.Fatalf("listing = %+v, want 01JOBA.opus from folder 41", listing)
 	}
 	folder = "42"

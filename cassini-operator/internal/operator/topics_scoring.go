@@ -249,7 +249,7 @@ func (s *topicsStore) finishMeeting(ctx context.Context, row topicMeetingRow, ge
 		if requeued {
 			// The vectors stay in the sidecar under their key, so the next run
 			// skips the embed when the transcript did not change.
-			_, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET embed_key=?,payload_sha256=? WHERE opus_name=?`, result.EmbedKey, result.PayloadSHA256, row.OpusName)
+			_, err := tx.ExecContext(ctx, `UPDATE topic_meeting SET embed_key=?,payload_sha256=? WHERE meeting_id=?`, result.EmbedKey, result.PayloadSHA256, row.OpusName)
 			return err
 		}
 		if err := s.notRetired(ctx, row.OpusName); err != nil {
@@ -282,7 +282,7 @@ func (s *topicsStore) finishMeeting(ctx context.Context, row topicMeetingRow, ge
 		}
 		_, err = tx.ExecContext(ctx, `UPDATE topic_meeting SET state=?,claim=NULL,reason='',last_error='',attempts=0,retry_at=0,finished_at=?,
  embed_key=?,payload_sha256=?,language=?,language_confidence=?,detector_version=?,vectors_generation=?,scorer_key=?,
- model_revision=?,chunker_version=?,recipe_version=?,passages=?,tokens=? WHERE opus_name=?`,
+ model_revision=?,chunker_version=?,recipe_version=?,passages=?,tokens=? WHERE meeting_id=?`,
 			topicStateDone, s.unix(), result.EmbedKey, result.PayloadSHA256, result.Language, result.LanguageConfidence, result.DetectorVersion,
 			generation, topicsScorerKey(), result.Versions.ModelRevision, result.Versions.ChunkerVersion, result.Versions.RecipeVersion,
 			result.Passages, result.Tokens, row.OpusName)
@@ -303,7 +303,7 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 	for _, sc := range scores {
 		t := sc.Topic
 		var verdict string
-		err := tx.QueryRowContext(ctx, `SELECT verdict FROM topic_verdict WHERE opus_name=? AND tag_id=?`, name, t.TagID).Scan(&verdict)
+		err := tx.QueryRowContext(ctx, `SELECT verdict FROM topic_verdict WHERE meeting_id=? AND tag_id=?`, name, t.TagID).Scan(&verdict)
 		if err == nil {
 			continue
 		}
@@ -320,17 +320,17 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 		if has, err := carried.has(ctx, tx, t); err != nil {
 			return err
 		} else if has {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,?,?,?,?,?,?)`,
+			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,?,?,?,?,?,?)`,
 				name, t.TagID, topicVerdictConfirmed, topicVerdictSourceDirect, now, payload, t.DefinitionSHA, t.scorerKey()); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=? AND state=?`, topicSuggestionWithdrawn, now, name, t.TagID, topicSuggestionPending); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE meeting_id=? AND tag_id=? AND state=?`, topicSuggestionWithdrawn, now, name, t.TagID, topicSuggestionPending); err != nil {
 				return err
 			}
 			continue
 		}
 		var state string
-		err = tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id=?`, name, t.TagID).Scan(&state)
+		err = tx.QueryRowContext(ctx, `SELECT state FROM topic_suggestion WHERE meeting_id=? AND tag_id=?`, name, t.TagID).Scan(&state)
 		exists := err == nil
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
@@ -341,7 +341,7 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 		d := sc.Decision
 		if !d.qualifies() {
 			if exists && state == topicSuggestionPending {
-				if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=?`, topicSuggestionWithdrawn, now, name, t.TagID); err != nil {
+				if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE meeting_id=? AND tag_id=?`, topicSuggestionWithdrawn, now, name, t.TagID); err != nil {
 					return err
 				}
 			}
@@ -354,18 +354,18 @@ func (s *topicsStore) applyScores(ctx context.Context, tx *sql.Tx, name, payload
 		} else if d.Reason == topicReasonStarter {
 			rule = topicReasonStarter
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,peak,min_margin,definition_sha,scorer_key,created_at,updated_at)
- VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(opus_name,tag_id) DO UPDATE SET state=excluded.state,rule=excluded.rule,support_words=excluded.support_words,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO topic_suggestion(meeting_id,tag_id,state,rule,support_words,peak,min_margin,definition_sha,scorer_key,created_at,updated_at)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(meeting_id,tag_id) DO UPDATE SET state=excluded.state,rule=excluded.rule,support_words=excluded.support_words,
  peak=excluded.peak,min_margin=excluded.min_margin,definition_sha=excluded.definition_sha,scorer_key=excluded.scorer_key,updated_at=excluded.updated_at`,
 			name, t.TagID, topicSuggestionPending, rule, words, peak, minMargin, t.DefinitionSHA, t.scorerKey(), now, now); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM topic_evidence WHERE opus_name=? AND tag_id=?`, name, t.TagID); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM topic_evidence WHERE meeting_id=? AND tag_id=?`, name, t.TagID); err != nil {
 			return err
 		}
 		for i, span := range d.Spans {
 			counted := d.counts(span)
-			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES(?,?,?,?,?,?,?)`,
+			if _, err := tx.ExecContext(ctx, `INSERT INTO topic_evidence(meeting_id,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES(?,?,?,?,?,?,?)`,
 				name, t.TagID, i, span.StartMS, span.EndMS, span.WordCount, counted); err != nil {
 				return err
 			}
@@ -426,7 +426,7 @@ func settleCarriedSuggestions(ctx context.Context, tx *sql.Tx, name string, now 
 		err := scan(&p.tagID, &p.label, &p.definition, &p.scorer)
 		return p, err
 	}, `SELECT s.tag_id,l.label_folded,s.definition_sha,s.scorer_key FROM topic_suggestion s
- JOIN topic_library l ON l.tag_id=s.tag_id WHERE s.opus_name=? AND s.state=?`, name, topicSuggestionPending)
+ JOIN topic_library l ON l.tag_id=s.tag_id WHERE s.meeting_id=? AND s.state=?`, name, topicSuggestionPending)
 	if err != nil || len(open) == 0 {
 		return err
 	}
@@ -435,7 +435,7 @@ func settleCarriedSuggestions(ctx context.Context, tx *sql.Tx, name string, now 
 		return err
 	}
 	var payload sql.NullString
-	if err := tx.QueryRowContext(ctx, `SELECT payload_sha256 FROM topic_meeting WHERE opus_name=?`, name).Scan(&payload); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRowContext(ctx, `SELECT payload_sha256 FROM topic_meeting WHERE meeting_id=?`, name).Scan(&payload); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 	for _, p := range open {
@@ -444,11 +444,11 @@ func settleCarriedSuggestions(ctx context.Context, tx *sql.Tx, name string, now 
 		} else if !has {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_verdict(opus_name,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,?,?,?,?,?,?)`,
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO topic_verdict(meeting_id,tag_id,verdict,source,at,payload_sha256,definition_sha,scorer_key) VALUES(?,?,?,?,?,?,?,?)`,
 			name, p.tagID, topicVerdictConfirmed, topicVerdictSourceDirect, now, payload, p.definition, p.scorer); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE opus_name=? AND tag_id=? AND state=?`, topicSuggestionWithdrawn, now, name, p.tagID, topicSuggestionPending); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE topic_suggestion SET state=?,updated_at=? WHERE meeting_id=? AND tag_id=? AND state=?`, topicSuggestionWithdrawn, now, name, p.tagID, topicSuggestionPending); err != nil {
 			return err
 		}
 	}
@@ -460,7 +460,7 @@ func settleCarriedSuggestions(ctx context.Context, tx *sql.Tx, name string, now 
 func carriedTopicTags(ctx context.Context, tx *sql.Tx, name string) (topicCarried, error) {
 	c := topicCarried{ids: map[string]bool{}, labels: map[string]bool{}}
 	var data []byte
-	err := tx.QueryRowContext(ctx, `SELECT s.result_json FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired WHERE h.opus_name=?`, name).Scan(&data)
+	err := tx.QueryRowContext(ctx, `SELECT s.result_json FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired WHERE h.meeting_id=?`, name).Scan(&data)
 	if err == nil {
 		var result annotateResult
 		if err := json.Unmarshal(data, &result); err != nil {
@@ -487,7 +487,7 @@ func carriedTopicTags(ctx context.Context, tx *sql.Tx, name string) (topicCarrie
 	if !errors.Is(err, sql.ErrNoRows) {
 		return c, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT t.tag_id,t.label_folded FROM annotation_tag t JOIN annotation_item i ON i.opus_name=t.opus_name AND i.tag_id=t.tag_id WHERE t.opus_name=?`, name)
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT t.tag_id,t.label_folded FROM annotation_tag t JOIN annotation_item i ON i.meeting_id=t.meeting_id AND i.tag_id=t.tag_id WHERE t.meeting_id=?`, name)
 	if err != nil {
 		return c, err
 	}

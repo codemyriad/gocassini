@@ -14,7 +14,7 @@ import (
 // queuedTopicMeetings are the names with a row, in name order.
 func queuedTopicMeetings(t *testing.T, s *topicsService) []string {
 	t.Helper()
-	rows, err := s.store.db.Query(`SELECT opus_name FROM topic_meeting ORDER BY opus_name`)
+	rows, err := s.store.db.Query(`SELECT meeting_id FROM topic_meeting ORDER BY meeting_id`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,9 +49,9 @@ func TestBoundedTopicBackfillTakesTheMostRecentMeetings(t *testing.T) {
 	// last week's.
 	dated := ulid.MustNew(ulid.Timestamp(time.Date(2026, 8, 20, 10, 0, 0, 0, time.UTC)), ulid.DefaultEntropy()).String()
 	targets := []searchBackfillTarget{
-		{dated, dated + ".opus"}, {"b-first-day", "b-first-day.opus"},
-		{"c-last-month", "c-last-month.opus"}, {"d-last-year", "d-last-year.opus"},
-		{"undated", "undated.opus"}, {"z-last-week", "z-last-week.opus"},
+		{dated, meetingFormatOpus}, {"b-first-day", meetingFormatOpus},
+		{"c-last-month", meetingFormatOpus}, {"d-last-year", meetingFormatOpus},
+		{"undated", meetingFormatOpus}, {"z-last-week", meetingFormatOpus},
 	}
 	batch := func(since string, limit int, want ...string) {
 		t.Helper()
@@ -95,7 +95,7 @@ func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 	for _, q := range []string{
 		`CREATE TABLE artifact_availability(job_id TEXT PRIMARY KEY, published_attempt INTEGER)`,
 		`INSERT INTO artifact_availability(job_id,published_attempt) VALUES('job-a',2)`,
-		`INSERT INTO topic_meeting(opus_name,job_id,state,priority,published_attempt,queued_at) VALUES('job-a.opus','job-a','done',2,1,1)`,
+		`INSERT INTO topic_meeting(meeting_id,job_id,state,priority,published_attempt,queued_at) VALUES('job-a','job-a','done',2,1,1)`,
 	} {
 		if _, err := store.db.Exec(q); err != nil {
 			t.Fatal(err)
@@ -108,7 +108,7 @@ func TestTopicsStaleScanFreesTheStoreBeforeAskingTheJobDatabase(t *testing.T) {
 	if err != nil || len(work) != 1 {
 		t.Fatalf("stale work %+v: %v", work, err)
 	}
-	if w := work[0]; w.name != "job-a.opus" || w.priority != topicPriorityPublish || w.attempt != 2 || !w.unblock {
+	if w := work[0]; w.name != "job-a" || w.priority != topicPriorityPublish || w.attempt != 2 || !w.unblock {
 		t.Fatalf("the rerun was not found: %+v", w)
 	}
 }
@@ -133,18 +133,18 @@ func TestTopicsMeetingsPublishedWhileOffComeBackAsPastMeetings(t *testing.T) {
 		}
 	}
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"before-enable", "before-enable.opus"}, {"lost-hook", "lost-hook.opus"}, {"while-off", "while-off.opus"}}, nil
+		return []searchBackfillTarget{{"before-enable", meetingFormatOpus}, {"lost-hook", meetingFormatOpus}, {"while-off", meetingFormatOpus}}, nil
 	}
 	if err := s.reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprint(queuedTopicMeetings(t, s)); got != "[lost-hook.opus while-off.opus]" {
+	if got := fmt.Sprint(queuedTopicMeetings(t, s)); got != "[lost-hook while-off]" {
 		t.Fatalf("queued %s", got)
 	}
-	if row := topicRow(t, s, "lost-hook.opus"); row.Priority != topicPriorityPublish {
+	if row := topicRow(t, s, "lost-hook"); row.Priority != topicPriorityPublish {
 		t.Fatalf("a publish whose hook was lost: %+v", row)
 	}
-	if row := topicRow(t, s, "while-off.opus"); row.Priority != topicPriorityBackfill {
+	if row := topicRow(t, s, "while-off"); row.Priority != topicPriorityBackfill {
 		t.Fatalf("a meeting published while suggestions were off: %+v", row)
 	}
 }
@@ -156,10 +156,10 @@ func TestTopicsMeetingsPublishedWhileOffComeBackAsPastMeetings(t *testing.T) {
 func TestTopicBackfillQueuesABatchInOneTransaction(t *testing.T) {
 	ctx := context.Background()
 	store := newTopicsStore(newTestAnnotationStore(t))
-	if _, err := store.db.Exec(`CREATE TRIGGER refuse_one BEFORE INSERT ON topic_meeting WHEN NEW.opus_name='b.opus' BEGIN SELECT RAISE(ABORT,'refused'); END`); err != nil {
+	if _, err := store.db.Exec(`CREATE TRIGGER refuse_one BEFORE INSERT ON topic_meeting WHEN NEW.meeting_id='b' BEGIN SELECT RAISE(ABORT,'refused'); END`); err != nil {
 		t.Fatal(err)
 	}
-	targets := []searchBackfillTarget{{"a", "a.opus"}, {"b", "b.opus"}, {"c", "c.opus"}}
+	targets := []searchBackfillTarget{{"a", meetingFormatOpus}, {"b", meetingFormatOpus}, {"c", meetingFormatOpus}}
 	if _, err := queueTopicBackfill(ctx, store, targets, time.Time{}, 0); err == nil {
 		t.Fatal("the refused insert was expected to fail the batch")
 	}
@@ -189,19 +189,19 @@ func TestTopicBackfillLooksUpTombstonesBeforeItsTransaction(t *testing.T) {
 	if err := jobs.ensureMeetingLifecycleSchema(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('gone.opus',1,'meetings/gone.opus','retired','2026-01-01T00:00:00Z','test')`); err != nil {
+	if _, err := store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('gone',1,'meetings/gone.opus','retired','2026-01-01T00:00:00Z','test')`); err != nil {
 		t.Fatal(err)
 	}
 	store.lifecycle = jobs
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	targets := []searchBackfillTarget{{"kept", "kept.opus"}, {"gone", "gone.opus"}}
+	targets := []searchBackfillTarget{{"kept", meetingFormatOpus}, {"gone", meetingFormatOpus}}
 	queued, err := store.queueMissing(ctx, targets, topicPriorityBackfill, 0)
 	if err != nil || queued != 1 {
 		t.Fatalf("queued %d: %v", queued, err)
 	}
 	names, err := store.meetingNames(context.Background())
-	if err != nil || len(names) != 1 || !names["kept.opus"] {
+	if err != nil || len(names) != 1 || !names["kept"] {
 		t.Fatalf("queued %v: %v", names, err)
 	}
 }
@@ -215,7 +215,7 @@ func TestTopicsACheckedMeetingWhoseVectorsAreGoneIsEmbeddedAgain(t *testing.T) {
 	s.runOnce(ctx)
 	held := publishTopicTestMeeting(t, s, "job-held", "transcript B", 1)
 	s.runOnce(ctx)
-	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set WHERE opus_name=?`, lost); err != nil {
+	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set WHERE meeting_id=?`, lost); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.reconcile(ctx); err != nil {
@@ -259,7 +259,7 @@ func TestTopicsAMeetingFinishedDuringTheStaleScanStaysChecked(t *testing.T) {
 		t.Fatalf("a meeting finished during the scan was queued again: %+v", row)
 	}
 	// A file that still disagrees after the second read is stale.
-	if _, err := s.vectors.db.Exec(`UPDATE passage_set SET embed_key='an-older-copy' WHERE opus_name=?`, name); err != nil {
+	if _, err := s.vectors.db.Exec(`UPDATE passage_set SET embed_key='an-older-copy' WHERE meeting_id=?`, name); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := s.vectors.embedKeys(ctx)
@@ -294,7 +294,7 @@ func topicTestStaleScorer(t *testing.T, s *topicsService) string {
 	if err := s.store.putTextVector(ctx, topicTextDefinition, sha, versions, []float32{1, 0, 0, 0}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET scorer_key='another release' WHERE opus_name=?`, name); err != nil {
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET scorer_key='another release' WHERE meeting_id=?`, name); err != nil {
 		t.Fatal(err)
 	}
 	return name
@@ -302,7 +302,7 @@ func topicTestStaleScorer(t *testing.T, s *topicsService) string {
 
 func topicTestScorerKey(t *testing.T, s *topicsService, name string) (key string) {
 	t.Helper()
-	if err := s.store.db.QueryRow(`SELECT COALESCE(scorer_key,'') FROM topic_meeting WHERE opus_name=?`, name).Scan(&key); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COALESCE(scorer_key,'') FROM topic_meeting WHERE meeting_id=?`, name).Scan(&key); err != nil {
 		t.Fatal(err)
 	}
 	return key
@@ -326,7 +326,7 @@ func TestTopicsAChangedScorerRescoresCheckedMeetingsFromTheirStoredVectors(t *te
 		t.Fatalf("scorer key %q", key)
 	}
 	var state string
-	if err := s.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE opus_name=? AND tag_id='tag_x'`, name).Scan(&state); err != nil || state != "pending" {
+	if err := s.store.db.QueryRow(`SELECT state FROM topic_suggestion WHERE meeting_id=? AND tag_id='tag_x'`, name).Scan(&state); err != nil || state != "pending" {
 		t.Fatalf("the meeting was not scored again: %q %v", state, err)
 	}
 	if got := len(cli.calls()); got != calls {
@@ -364,7 +364,7 @@ func TestTopicsAChangedScorerQueuesWhatCannotBeRescoredInPlace(t *testing.T) {
 			}
 		},
 		"the stored vectors were cut by another chunker": func(t *testing.T, s *topicsService, meeting string) {
-			if _, err := s.vectors.db.Exec(`UPDATE passage_set SET chunker_version='older' WHERE opus_name=?`, meeting); err != nil {
+			if _, err := s.vectors.db.Exec(`UPDATE passage_set SET chunker_version='older' WHERE meeting_id=?`, meeting); err != nil {
 				t.Fatal(err)
 			}
 		},

@@ -141,9 +141,17 @@ type Runtime struct {
 	topicsMu sync.Mutex
 	// topicsOpenErr is why topics is nil although topic suggestions could run
 	// here: the vectors file did not open.
-	topicsOpenErr   error
-	searchRepair    searchRepairState
-	archiveCoverage archiveCoverageState
+	topicsOpenErr error
+	searchRepair  searchRepairState
+	// searchBackfillRun replaces runSearchBackfill (tests only);
+	// searchRefillWait is the wait between two attempts of the start-up
+	// refill (sleepCtx when nil).
+	searchBackfillRun func() (searchBackfillReport, error)
+	searchRefillWait  func(ctx context.Context, d time.Duration) bool
+	// meetingContentWait is the wait between two passes of the content id
+	// backfill (sleepCtx when nil).
+	meetingContentWait func(ctx context.Context, d time.Duration) bool
+	archiveCoverage    archiveCoverageState
 	// meetingMetadata is a disposable description index. Visibility always
 	// comes from the caller's current Nextcloud shares, never from these rows.
 	meetingMetadata *meetingMetadataStore
@@ -589,6 +597,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	runtime.dataOnEphemeralStorage = dataEphemeral || (siteEphemeral && sink.Name() == publishSinkLocal)
 
 	runtime.startTopics(exappCfg, logger)
+	runtime.refillReplacedSearchIndex()
+	runtime.startMeetingContentBackfill(exappCfg)
+	runtime.startReadableNamesPass(exappCfg)
 	server := &http.Server{
 		Handler:           newHTTPHandler(logger, runtime, exappCfg),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -2529,17 +2540,12 @@ func missingStepOutcomes(a JobAttempt) bool {
 // Nextcloud Files sink gives it. A failed lookup only costs the Files link, so
 // it is logged and the detail is still served.
 func (rt *Runtime) recordingFileID(ctx context.Context, id string) int64 {
-	for _, name := range []string{id + ".opus", id + ".json"} {
-		fileID, err := rt.meetingMetadata.FileIDFor(ctx, name)
-		if err != nil {
-			rt.logger.Printf("recording file id lookup failed id=%s: %v", id, err)
-			return 0
-		}
-		if fileID > 0 {
-			return fileID
-		}
+	fileID, err := rt.meetingMetadata.FileIDFor(ctx, id)
+	if err != nil {
+		rt.logger.Printf("recording file id lookup failed id=%s: %v", id, err)
+		return 0
 	}
-	return 0
+	return fileID
 }
 
 func requestLogger(logger *log.Logger, next http.Handler) http.Handler {

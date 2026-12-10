@@ -182,7 +182,7 @@ func (s *meetingMetadataStore) recordedAtFileStates(ctx context.Context, names [
 	out := make(map[string]string, len(names))
 	for _, name := range names {
 		var state string
-		err := s.db.QueryRowContext(ctx, `SELECT state FROM recorded_at_file_backfill WHERE opus_name=?`, name).Scan(&state)
+		err := s.db.QueryRowContext(ctx, `SELECT state FROM recorded_at_file_backfill WHERE meeting_id=?`, name).Scan(&state)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -213,10 +213,10 @@ func setRecordedAtFilesPausedTx(ctx context.Context, tx *sql.Tx, paused bool) er
 }
 
 func (s *meetingMetadataStore) recordedAtBlockedFiles(ctx context.Context, limit int) ([]recordedAtBlockedFile, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT b.opus_name, b.last_error, b.last_error_code, b.last_error_params,
- COALESCE((SELECT CASE WHEN json_valid(m.entry_json) THEN json_extract(m.entry_json, '$.title') END FROM meeting_metadata m WHERE m.opus_name=b.opus_name LIMIT 1), ''),
- COALESCE((SELECT m.date_label FROM meeting_metadata m WHERE m.opus_name=b.opus_name LIMIT 1), '')
- FROM recorded_at_file_backfill b WHERE b.state='blocked' ORDER BY b.opus_name LIMIT ?`, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT b.meeting_id, b.last_error, b.last_error_code, b.last_error_params,
+ COALESCE((SELECT CASE WHEN json_valid(m.entry_json) THEN json_extract(m.entry_json, '$.title') END FROM meeting_metadata m WHERE m.meeting_id=b.meeting_id LIMIT 1), ''),
+ COALESCE((SELECT m.date_label FROM meeting_metadata m WHERE m.meeting_id=b.meeting_id LIMIT 1), '')
+ FROM recorded_at_file_backfill b WHERE b.state='blocked' ORDER BY b.meeting_id LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}

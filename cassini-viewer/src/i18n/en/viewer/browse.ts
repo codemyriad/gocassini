@@ -411,6 +411,11 @@ const browse = {
     failed_stalled: "The download from your Files stopped. Try again.",
     failed_timed_out: "The import took too long. Try again.",
     failed_invalid_file: "Not a valid meeting file from Cassini",
+    // An import of a recording Cassini already holds (#475), which is not
+    // imported twice. The person can already open that meeting.
+    failed_duplicate: "You already have this recording",
+    // The same, but the meeting is someone else's: nothing more is said of it.
+    failed_duplicate_hidden: "This recording is already in Cassini, in a meeting you can't open",
     // The same for an audio recording: unreadable, or longer than allowed.
     failed_invalid_audio: "This audio can't be used: it can't be read, or it is longer than 12 hours",
     settled_staged: "Uploaded, not started",
@@ -468,7 +473,24 @@ const browse = {
     file_unreadable: "This file couldn't be read, so it was skipped. Try adding it again.",
     file_damaged: "This file is damaged or incomplete, so it was skipped. If it came from Cassini, download it again and retry.",
     file_newer: "This file was made by a newer version of Cassini, so it was skipped. Ask your administrator to update Cassini.",
+    // A picked file whose recording Cassini already holds (#475): it is not
+    // uploaded. The person can already open that meeting.
+    file_duplicate: "You already have this recording, so it was skipped.",
+    // The same, but the meeting is someone else's: nothing more is said of it.
+    file_duplicate_hidden: "This recording is already in Cassini, in a meeting you can't open, so it was skipped.",
     untitled: "Untitled meeting",
+    // Asking the owner of the meeting that holds a recording the person can't
+    // open to share it (#475). The owner gets a notification and decides;
+    // the person is never told who that is.
+    ask_access: "Ask for access",
+    access_asked: "Asked. You'll see the meeting if they share it with you.",
+    access_already_asked: "You already asked this week.",
+    access_visible: "You can open this meeting now.",
+    access_gone: "Cassini no longer has this recording. You can import it again.",
+    access_no_one: "Cassini can't tell who has this meeting. Ask your administrator.",
+    access_limited: "You've asked for access many times today. Try again tomorrow.",
+    access_unavailable: "Cassini can't send notifications here. Ask your administrator.",
+    access_error: "Couldn't ask for access. Try again.",
   },
 
   // Tags: picking, the chip, and the Manage tags sheet.

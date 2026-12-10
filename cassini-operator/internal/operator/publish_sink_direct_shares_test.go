@@ -47,7 +47,7 @@ func testDirectSharePublishStoresPrivateFileAndVerifiedShares(t *testing.T, exte
 	if err := os.WriteFile(filepath.Join(attempt, "meetings", jobID+extension), []byte("sealed bytes"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(attempt, "catalog.json"), []byte(`{"version":"cassini.viewer.catalog.v1","meetings":[{"id":"DIRECT1","title":"Planning","meetingPath":"./meetings/DIRECT1`+extension+`"}]}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(attempt, "catalog.json"), []byte(`{"version":"cassini.viewer.catalog.v1","meetings":[{"id":"DIRECT1","title":"Planning","createdAtUtc":"2026-09-23T10:00:00Z","meetingPath":"./meetings/DIRECT1`+extension+`"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -88,7 +88,15 @@ func testDirectSharePublishStoresPrivateFileAndVerifiedShares(t *testing.T, exte
 	if _, err := sink.Deliver(ctx, publishDelivery{AttemptSitePath: attempt, JobID: jobID, RoomName: "Room One"}); err != nil {
 		t.Fatal(err)
 	}
-	remote := ncRecordingsRoot + "/meetings/" + jobID + extension
+	// The file gets a readable name (#475), and the ledger finds it by id.
+	row, adopted, err := rt.store.meetingLifecycle(ctx, jobID)
+	if err != nil || !adopted {
+		t.Fatalf("publish did not adopt the meeting: %v", err)
+	}
+	remote := row.Path
+	if want := ncRecordingsRoot + "/meetings/2026-09-23 Planning (IRECT1)" + extension; remote != want {
+		t.Fatalf("published at %q, want %q", remote, want)
+	}
 	if got := string(files.files[remote]); got != "sealed bytes" {
 		t.Fatalf("remote bytes = %q", got)
 	}

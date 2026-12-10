@@ -47,7 +47,7 @@ function audioExtension(path: string, mime: string): string {
   return Object.entries(AUDIO_EXTENSIONS).find(([, value]) => value === type)?.[0] ?? "opus";
 }
 
-export async function loadAudioFile(entry: Pick<MeetingCatalogEntry, "id" | "title" | "audioPath" | "meetingPath">): Promise<AudioFile> {
+export async function loadAudioFile(entry: Pick<MeetingCatalogEntry, "id" | "title" | "audioPath" | "meetingPath"> & Partial<Pick<MeetingCatalogEntry, "dateLabel" | "recordedAtUtc">>): Promise<AudioFile> {
   const filePath = entry.meetingPath ?? entry.audioPath;
   if (!filePath) throw new Error(get(LL).viewer.browse.export_transfer.no_file({ title: entry.title }));
   const response = await fetch(filePath, { cache: "no-store" });

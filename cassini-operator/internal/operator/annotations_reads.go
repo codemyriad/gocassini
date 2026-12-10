@@ -9,7 +9,7 @@ import (
 )
 
 func (s *annotationService) readDocument(ctx context.Context, caller, meetingID, opusName, relPath string) (annotateResult, error) {
-	if err := s.exapp.meetingNotRetired(ctx, opusName); err != nil {
+	if err := s.exapp.meetingNotRetiredByID(ctx, opusName); err != nil {
 		return annotateResult{}, annotateNotFound(err)
 	}
 	store := s.rt.annotationReads()
@@ -23,7 +23,7 @@ func (s *annotationService) readDocument(ctx context.Context, caller, meetingID,
 	result, err := store.document(ctx, opusName)
 	if errors.Is(err, sql.ErrNoRows) {
 		var state string
-		if e := store.db.QueryRowContext(ctx, `SELECT state FROM meeting_annotations WHERE opus_name=?`, opusName).Scan(&state); e == nil && state == annotationsStateUnavailable {
+		if e := store.db.QueryRowContext(ctx, `SELECT state FROM meeting_annotations WHERE meeting_id=?`, opusName).Scan(&state); e == nil && state == annotationsStateUnavailable {
 			return annotateResult{}, &annotateFailure{status: 502, public: "the recording's annotations could not be read", cause: err}
 		}
 		s.importDocument(caller, meetingID, opusName, relPath)
@@ -79,9 +79,9 @@ func (s *annotationService) importListedDocuments(ctx context.Context, caller st
 		return
 	}
 	rows, err := store.db.QueryContext(ctx, `SELECT v.value FROM json_each(?) v
- LEFT JOIN annotation_head h ON h.opus_name=v.value
- LEFT JOIN meeting_annotations m ON m.opus_name=v.value
- WHERE h.opus_name IS NULL AND (m.state IS NULL OR m.state!=?)`, namesJSON(visibleOpusNames(entries)), annotationsStateUnavailable)
+ LEFT JOIN annotation_head h ON h.meeting_id=v.value
+ LEFT JOIN meeting_annotations m ON m.meeting_id=v.value
+ WHERE h.meeting_id IS NULL AND (m.state IS NULL OR m.state!=?)`, namesJSON(visibleOpusNames(entries)), annotationsStateUnavailable)
 	if err != nil {
 		s.logf("annotations: find missing imports: %v", err)
 		return
@@ -103,7 +103,7 @@ func (s *annotationService) importListedDocuments(ctx context.Context, caller st
 		return
 	}
 	for _, entry := range entries {
-		if missing[entry.opusName] && isMeetingFile(entry.opusName) {
+		if missing[entry.opusName] && validMeetingID(entry.opusName) {
 			rel, err := s.exapp.recipientRecordingPath(ctx, s.client, caller, entry.opusName, s.exapp.meetingMetadata)
 			if err != nil {
 				continue
@@ -143,7 +143,7 @@ func (s *annotationService) importDocument(caller, meetingID, opusName, relPath 
 			return
 		}
 		defer unlock()
-		if err := s.exapp.meetingNotRetired(ctx, opusName); err != nil {
+		if err := s.exapp.meetingNotRetiredByID(ctx, opusName); err != nil {
 			return
 		}
 		result, err := s.showMeeting(ctx, caller, meetingID, relPath)

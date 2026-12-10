@@ -18,7 +18,7 @@ func TestAnnotationRepublishReconcilesRepairedAndChangedAudio(t *testing.T) {
 				nc, s, h, store := asyncFixture(t)
 				ctx := context.Background()
 				postAsync(t, h, markRequest("archived", "first"))
-				if err := s.syncAnnotation(ctx, "MEETING1.opus"); err != nil {
+				if err := s.syncAnnotation(ctx, "MEETING1"); err != nil {
 					t.Fatal(err)
 				}
 				latest := postAsync(t, h, markRequest("pending", "second"))
@@ -39,10 +39,10 @@ func TestAnnotationRepublishReconcilesRepairedAndChangedAudio(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err = sink.putOverDeliveredCopy(ctx, upload{local: local, remote: annTestRecording, size: int64(len(data))}, state); err != nil {
+				if _, err = sink.putOverDeliveredCopy(ctx, upload{meetingID: "MEETING1", local: local, remote: annTestRecording, size: int64(len(data))}, state); err != nil {
 					t.Fatal(err)
 				}
-				got, err := store.document(ctx, "MEETING1.opus")
+				got, err := store.document(ctx, "MEETING1")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -50,17 +50,17 @@ func TestAnnotationRepublishReconcilesRepairedAndChangedAudio(t *testing.T) {
 					if got.Sync.State != "saved" || !sameAnnotationDocument(got.Annotations, nil) || got.AudioOpusSHA256 != sealed.AudioOpusSHA256 {
 						t.Fatalf("old annotations survived replacement: %+v", got)
 					}
-					tags, err := store.Vocabulary(ctx, []string{"MEETING1.opus"})
+					tags, err := store.Vocabulary(ctx, []string{"MEETING1"})
 					if err != nil || len(tags) != 0 {
 						t.Fatalf("stale query rows: %+v %v", tags, err)
 					}
 				} else if got.Sync.State != "pending" || !sameAnnotationDocument(got.Annotations, latest.Annotations) {
 					t.Fatalf("repair lost latest desired: %+v", got)
 				}
-				if err := s.syncAnnotation(ctx, "MEETING1.opus"); err != nil {
+				if err := s.syncAnnotation(ctx, "MEETING1"); err != nil {
 					t.Fatal(err)
 				}
-				got, _ = store.document(ctx, "MEETING1.opus")
+				got, _ = store.document(ctx, "MEETING1")
 				var remote annotateResult
 				json.Unmarshal([]byte(nc.recording(annTestRecording)), &remote)
 				if got.Sync.State != "saved" || !sameAnnotationDocument(remote.Annotations, got.Annotations) {
@@ -75,7 +75,7 @@ func TestAnnotationCleanRepublishRecoversLostUploadResponse(t *testing.T) {
 	nc, s, h, store := asyncFixture(t)
 	ctx := context.Background()
 	latest := postAsync(t, h, markRequest("archived", "first"))
-	if err := s.syncAnnotation(ctx, "MEETING1.opus"); err != nil {
+	if err := s.syncAnnotation(ctx, "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
 	nc.seed(annTestRecording, "truncated", nil)
@@ -94,7 +94,7 @@ func TestAnnotationCleanRepublishRecoversLostUploadResponse(t *testing.T) {
 		return resp, err
 	})
 	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, cassiniBin: s.bin, rt: s.rt}
-	if err := sink.putAssetBytes(ctx, upload{local: local, remote: annTestRecording, size: int64(len(data))}, ""); err == nil {
+	if err := sink.putAssetBytes(ctx, upload{meetingID: "MEETING1", local: local, remote: annTestRecording, size: int64(len(data))}, ""); err == nil {
 		t.Fatal("expected lost response")
 	}
 	s.client.Transport = transport
@@ -108,12 +108,12 @@ func TestAnnotationCleanRepublishRecoversLostUploadResponse(t *testing.T) {
 	}
 	defer reopened.Close()
 	s.rt.annotations = reopened
-	got, _ := reopened.document(ctx, "MEETING1.opus")
+	got, _ := reopened.document(ctx, "MEETING1")
 	if got.Sync.State != "pending" {
 		t.Fatalf("unknown replacement reported saved: %+v", got.Sync)
 	}
 	name, err := s.nextAnnotation()
-	if err != nil || name != "MEETING1.opus" {
+	if err != nil || name != "MEETING1" {
 		t.Fatalf("restart skipped clean repair: %q %v", name, err)
 	}
 	s.claimed.Delete(name)
@@ -140,7 +140,7 @@ func TestAnnotationRepublishMigrationPreservesPendingHead(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	got, err := reopened.document(context.Background(), "MEETING1.opus")
+	got, err := reopened.document(context.Background(), "MEETING1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,14 +169,14 @@ func TestPortableStyleMigrationPreservesPendingHead(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer reopened.Close()
-			got, err := reopened.document(context.Background(), "MEETING1.opus")
+			got, err := reopened.document(context.Background(), "MEETING1")
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got.StateToken != latest.StateToken || got.Sync.State != "pending" || !sameAnnotationDocument(got.Annotations, latest.Annotations) {
 				t.Fatalf("migration changed pending head: %+v", got)
 			}
-			if _, err := reopened.Vocabulary(context.Background(), []string{"MEETING1.opus"}); err != nil {
+			if _, err := reopened.Vocabulary(context.Background(), []string{"MEETING1"}); err != nil {
 				t.Fatal(err)
 			}
 			version, err := reopened.userVersion()

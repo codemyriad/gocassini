@@ -55,6 +55,14 @@ func (s *Store) pendingRemoteOperations(ctx context.Context) ([]remoteRetentionO
 // Reconcile only identities already tied to successful Cassini publication.
 // Unknown Files entries are not adopted based on a filename alone.
 func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLifecycle, []remoteRetentionEffect, error) {
+	// List the archive first: resolving it records where renamed files are
+	// now, so the ledger rows read next carry their current paths. The
+	// listing may be minutes old: prepareRemoteRetention looks again.
+	names, err := s.exapp.ownerRecordingNames(ctx, s.client)
+	if err != nil {
+		return nil, nil, err
+	}
+	refs, fromTags := s.exapp.archiveMeetingRefsBySource(ctx, s.client, names)
 	existing, err := s.rt.store.retainedMeetings(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -67,23 +75,49 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 	if err != nil {
 		return nil, nil, err
 	}
-	names, err := s.exapp.ownerRecordingNames(ctx, s.client)
-	if err != nil {
-		return nil, nil, err
-	}
 	ids := map[string]int64{}
-	for id, name := range names {
-		logical := logicalMeetingName(name)
-		if previous, ok := ids[logical]; ok && previous != id {
-			return nil, nil, fmt.Errorf("ambiguous managed file identity")
+	formats := map[int64]meetingFormat{}
+	// Two files for one meeting, one per format, leave it unclear which one
+	// retention manages. That meeting is left alone; the others go ahead.
+	// A meeting the ledger already tracks is managed by its file id, so no
+	// other file makes it unclear; and a file only its tags tie to a meeting
+	// (a copy made in Files) does not compete with one its name ties to.
+	ambiguous := map[string]bool{}
+	// Which meeting a file holds comes from its Nextcloud id (or, before
+	// readable names, its name, or else its tags); a file none of those
+	// names has no provenance to establish.
+	byMeeting := map[string][]int64{}
+	for id, ref := range refs {
+		formats[id] = ref.Format
+		byMeeting[ref.ID] = append(byMeeting[ref.ID], id)
+	}
+	for logical, files := range byMeeting {
+		if _, tracked := byName[logical]; tracked {
+			continue
 		}
-		ids[logical] = id
+		strong := files[:0:0]
+		for _, id := range files {
+			if !fromTags[id] {
+				strong = append(strong, id)
+			}
+		}
+		if len(strong) > 0 {
+			files = strong
+		}
+		if len(files) > 1 {
+			ambiguous[logical] = true
+		}
+		ids[logical] = files[0]
 	}
 	skipped := []remoteRetentionEffect{}
+	for logical := range ambiguous {
+		delete(ids, logical)
+		skipped = append(skipped, remoteRetentionEffect{Name: logical, Decision: "keep", Action: "skip", Reason: "The meeting has a file in each format, so which one retention manages is unclear; both left unchanged."})
+	}
 	for _, job := range jobs {
-		name := job.ID + ".opus"
-		if ids[name] == 0 {
-			name = job.ID + ".json"
+		name := job.ID
+		if !validMeetingID(name) || ambiguous[name] {
+			continue
 		}
 		if _, ok := byName[name]; ok {
 			continue
@@ -99,22 +133,18 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		if !published {
 			continue
 		}
-		byName[name] = meetingLifecycle{Name: name, FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
+		byName[name] = meetingLifecycle{Name: name, Format: formats[id], FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
 	}
 	// Imports are the second provenance source (D-828): a done import row is
 	// this installation's own record that it deliberately placed that file in
 	// the archive, exactly as a successful publish is for a recording job. The
 	// import engine adopts the lifecycle row eagerly, so this matters after a
 	// rebuild of the lifecycle ledger, when adoption has to be re-established.
-	imports, err := s.rt.store.doneImportDeliveries(ctx)
+	imports, err := s.rt.store.doneImportIDs(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, imported := range imports {
-		name := logicalMeetingName(imported)
-		if name == "" {
-			continue
-		}
+	for _, name := range imports {
 		if _, ok := byName[name]; ok {
 			continue
 		}
@@ -122,7 +152,7 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		if id == 0 {
 			continue
 		}
-		byName[name] = meetingLifecycle{Name: name, FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
+		byName[name] = meetingLifecycle{Name: name, Format: formats[id], FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
 	}
 	meetings := []meetingLifecycle{}
 	for name, m := range byName {
@@ -237,7 +267,7 @@ func (s *annotationService) prepareRemoteRetention(ctx context.Context, m meetin
 	if action != "retire" {
 		return fmt.Errorf("unsupported retention action")
 	}
-	unlock, ok := s.rt.store.tryLockArtifacts(meetingStem(m.Name))
+	unlock, ok := s.rt.store.tryLockArtifacts(m.Name)
 	if !ok {
 		return nil
 	}
@@ -249,7 +279,7 @@ func (s *annotationService) prepareRemoteRetention(ctx context.Context, m meetin
 	if pending {
 		return nil
 	}
-	job, err := s.rt.store.GetJob(ctx, meetingStem(m.Name))
+	job, err := s.rt.store.GetJob(ctx, m.Name)
 	if err != nil {
 		return err
 	}
@@ -268,14 +298,22 @@ func (s *annotationService) prepareRemoteRetention(ctx context.Context, m meetin
 	if !ok || (current.State != "active" && current.State != "retired") || current.FileID != m.FileID || current.Path != m.Path {
 		return fmt.Errorf("meeting identity or state changed")
 	}
-	state, err := s.exapp.davRetentionLeaf(ctx, s.client, m.Path)
+	// The file may have been renamed in Files since the listing above was
+	// read; a file found nowhere fails the identity check below.
+	source := m.Path
+	if now, err := s.exapp.currentMeetingPath(ctx, s.client, current); err == nil {
+		source = now
+	} else if !errors.Is(err, errMeetingFileGone) {
+		return err
+	}
+	state, err := s.exapp.davRetentionLeaf(ctx, s.client, source)
 	if err != nil {
 		return err
 	}
 	if !state.Exists || state.FileID != m.FileID {
 		return fmt.Errorf("managed file identity changed or is missing")
 	}
-	op := remoteRetentionOperation{Name: m.Name, Action: "retire", Source: m.Path, FileID: m.FileID, InputETag: state.ETag, Revision: revision}
+	op := remoteRetentionOperation{Name: m.Name, Action: "retire", Source: source, FileID: m.FileID, InputETag: state.ETag, Revision: revision}
 	// Serialize tombstone installation with annotation acceptance, and refuse a
 	// stale settings snapshot before recording irreversible work.
 	store := s.rt.annotationReads()
@@ -343,7 +381,7 @@ func (s *annotationService) recoverRemoteRetentionPass(ctx context.Context) (rem
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		unlock, ok := s.rt.store.tryLockArtifacts(meetingStem(op.Name))
+		unlock, ok := s.rt.store.tryLockArtifacts(op.Name)
 		if !ok {
 			continue
 		}
@@ -372,7 +410,7 @@ func (s *annotationService) recoverRemoteRetentionPass(ctx context.Context) (rem
 }
 
 func (s *annotationService) resumeRemoteRetention(ctx context.Context, op remoteRetentionOperation) error {
-	if logicalMeetingName(op.Name) != op.Name || op.Name == "" || (op.Action != "retire" && op.Action != remoteRetentionActionDelete) {
+	if !validMeetingID(op.Name) || (op.Action != "retire" && op.Action != remoteRetentionActionDelete) {
 		return fmt.Errorf("invalid retirement intent")
 	}
 	if err := retentionLeafPath(op.Source); err != nil {

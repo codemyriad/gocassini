@@ -24,12 +24,12 @@ func TestClearMeetingMetadataPreservesNamesAndRequiresOfflineLock(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err := s.Put(ctx, 1, "A.opus", json.RawMessage(`{"id":"A","audioPath":"./meetings/A.opus","roomId":"one","roomName":"Alice"}`)); err != nil {
+	if err := s.Put(ctx, 1, fileRef("A.opus"), json.RawMessage(`{"id":"A","audioPath":"./meetings/A.opus","roomId":"one","roomName":"Alice"}`)); err != nil {
 		t.Fatal(err)
 	}
 	// The file backfill already re-tagged A.opus; a restore may bring back a
 	// file that predates it, so its progress must go with the index rows.
-	if _, err := s.db.Exec(`INSERT INTO recorded_at_file_backfill(opus_name, recorded_at_utc, state, updated_at) VALUES('A.opus', '2026-07-17T10:33:05.000Z', 'done', '')`); err != nil {
+	if _, err := s.db.Exec(`INSERT INTO recorded_at_file_backfill(meeting_id, recorded_at_utc, state, updated_at) VALUES('A.opus', '2026-07-17T10:33:05.000Z', 'done', '')`); err != nil {
 		t.Fatal(err)
 	}
 	name := "Planning"

@@ -409,11 +409,11 @@ type topicGateVerdictKey struct{ TagID, DefinitionSHA string }
 // checked. Rejections copied by a merge are left out too: the merged topic's
 // confirms are not copied, so they would pull the other way.
 func (t *topicsService) gateVerdicts(ctx context.Context, v topicVersions) (map[topicGateVerdictKey][]topicGateVerdict, error) {
-	rows, err := t.store.db.QueryContext(ctx, `SELECT v.tag_id,v.definition_sha,v.opus_name,v.verdict,
+	rows, err := t.store.db.QueryContext(ctx, `SELECT v.tag_id,v.definition_sha,v.meeting_id,v.verdict,
  COALESCE(m.state=? AND m.model_revision=? AND m.recipe_version=?,0)
  FROM topic_verdict v JOIN topic_library l ON l.tag_id=v.tag_id AND l.definition_sha=v.definition_sha AND l.status='active'
- LEFT JOIN topic_meeting m ON m.opus_name=v.opus_name
- WHERE v.source=? ORDER BY v.tag_id,v.opus_name`, topicStateDone, v.ModelRevision, v.RecipeVersion, topicVerdictSourceReview)
+ LEFT JOIN topic_meeting m ON m.meeting_id=v.meeting_id
+ WHERE v.source=? ORDER BY v.tag_id,v.meeting_id`, topicStateDone, v.ModelRevision, v.RecipeVersion, topicVerdictSourceReview)
 	if err != nil {
 		return nil, err
 	}

@@ -210,8 +210,8 @@ func TestReshareRefusesAnExpiredMeetingAndItsNoticeGoes(t *testing.T) {
 	}
 	f.markJobSucceeded(t)
 	f.sink.cfg.lifecycle = f.rt.store
-	if _, err := f.rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
-VALUES(?,42,?,'retired','2026-01-01T00:00:00Z','test','','',?)`, directPublishJob+".opus", ncRecordingsRoot+"/meetings/"+directPublishJob+".opus", meetingRetireReasonExpired); err != nil {
+	// Publishing adopted the meeting; it has expired since.
+	if _, err := f.rt.store.db.Exec(`UPDATE meeting_lifecycle SET state='retired', reason=? WHERE name=?`, meetingRetireReasonExpired, directPublishJob); err != nil {
 		t.Fatal(err)
 	}
 	f.setRefused()

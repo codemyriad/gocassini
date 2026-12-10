@@ -19,16 +19,16 @@ import (
 // "Disposable: topics.sqlite3"). Like search.sqlite3 it is deleted and
 // rebuilt on a schema change; its random generation tells the reconciler that
 // every meeting must be embedded again. It holds no titles, rooms, user ids
-// or text.
+// or text. Version 4 keys meetings by id, not file name (#475).
 const (
 	topicsVectorsFilename      = "topics.sqlite3"
-	topicsVectorsSchemaVersion = 3
+	topicsVectorsSchemaVersion = 4
 )
 
 const topicsVectorsSchemaSQL = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS passage_set (
-  opus_name TEXT PRIMARY KEY, embed_key TEXT NOT NULL, model_revision TEXT NOT NULL,
+  meeting_id TEXT PRIMARY KEY, embed_key TEXT NOT NULL, model_revision TEXT NOT NULL,
   chunker_version TEXT NOT NULL, recipe_version TEXT NOT NULL, built_at INTEGER NOT NULL,
   -- What the embed reported with these vectors, so a skipped embed reports
   -- the same: the transcript digest and the detected language.
@@ -39,11 +39,11 @@ CREATE TABLE IF NOT EXISTS passage_set (
   -- draft topic names; never the names themselves.
   speaker_terms TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE IF NOT EXISTS passage (
-  opus_name TEXT NOT NULL REFERENCES passage_set ON DELETE CASCADE,
+  meeting_id TEXT NOT NULL REFERENCES passage_set ON DELETE CASCADE,
   ordinal INTEGER NOT NULL, start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL,
   word_count INTEGER NOT NULL, token_count INTEGER NOT NULL, boundary TEXT NOT NULL, starter_cues INTEGER NOT NULL DEFAULT 0,
   vector BLOB NOT NULL,
-  PRIMARY KEY (opus_name, ordinal));
+  PRIMARY KEY (meeting_id, ordinal));
 `
 
 type topicsVectorStore struct {
@@ -120,7 +120,7 @@ func (s *topicsVectorStore) lockMeeting(ctx context.Context, name string) (func(
 		return nil, err
 	}
 	if s.lifecycle != nil {
-		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetired(ctx, name); err != nil {
+		if err := (ExAppConfig{lifecycle: s.lifecycle}).meetingNotRetiredByID(ctx, name); err != nil {
 			release()
 			return nil, err
 		}
@@ -130,20 +130,23 @@ func (s *topicsVectorStore) lockMeeting(ctx context.Context, name string) (func(
 
 // replaceMeeting makes the meeting's passages exactly set, in one transaction.
 func (s *topicsVectorStore) replaceMeeting(ctx context.Context, name string, set topicPassageSet) error {
+	if err := checkMeetingID(name); err != nil {
+		return err
+	}
 	release, err := s.lockMeeting(ctx, name)
 	if err != nil {
 		return err
 	}
 	defer release()
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM passage_set WHERE opus_name=?`, name); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM passage_set WHERE meeting_id=?`, name); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO passage_set(opus_name,embed_key,model_revision,chunker_version,recipe_version,built_at,payload_sha256,language,language_confidence,detector_version,speaker_terms) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO passage_set(meeting_id,embed_key,model_revision,chunker_version,recipe_version,built_at,payload_sha256,language,language_confidence,detector_version,speaker_terms) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
 			name, set.EmbedKey, set.ModelRevision, set.ChunkerVersion, set.RecipeVersion, time.Now().Unix(), set.PayloadSHA256, set.Language, set.LanguageConfidence, set.DetectorVersion, speakerTermsJSON(set.SpeakerTermHashes)); err != nil {
 			return err
 		}
-		stmt, err := tx.PrepareContext(ctx, `INSERT INTO passage(opus_name,ordinal,start_ms,end_ms,word_count,token_count,boundary,starter_cues,vector) VALUES(?,?,?,?,?,?,?,?,?)`)
+		stmt, err := tx.PrepareContext(ctx, `INSERT INTO passage(meeting_id,ordinal,start_ms,end_ms,word_count,token_count,boundary,starter_cues,vector) VALUES(?,?,?,?,?,?,?,?,?)`)
 		if err != nil {
 			return err
 		}
@@ -167,7 +170,7 @@ func (s *topicsVectorStore) meeting(ctx context.Context, name string) (topicPass
 	}
 	defer tx.Rollback()
 	var speakers string
-	err = tx.QueryRowContext(ctx, `SELECT embed_key,model_revision,chunker_version,recipe_version,payload_sha256,language,language_confidence,detector_version,speaker_terms FROM passage_set WHERE opus_name=?`, name).
+	err = tx.QueryRowContext(ctx, `SELECT embed_key,model_revision,chunker_version,recipe_version,payload_sha256,language,language_confidence,detector_version,speaker_terms FROM passage_set WHERE meeting_id=?`, name).
 		Scan(&set.EmbedKey, &set.ModelRevision, &set.ChunkerVersion, &set.RecipeVersion, &set.PayloadSHA256, &set.Language, &set.LanguageConfidence, &set.DetectorVersion, &speakers)
 	_ = json.Unmarshal([]byte(speakers), &set.SpeakerTermHashes)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -176,7 +179,7 @@ func (s *topicsVectorStore) meeting(ctx context.Context, name string) (topicPass
 	if err != nil {
 		return set, false, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT ordinal,start_ms,end_ms,word_count,token_count,boundary,starter_cues,vector FROM passage WHERE opus_name=? ORDER BY ordinal`, name)
+	rows, err := tx.QueryContext(ctx, `SELECT ordinal,start_ms,end_ms,word_count,token_count,boundary,starter_cues,vector FROM passage WHERE meeting_id=? ORDER BY ordinal`, name)
 	if err != nil {
 		return set, false, err
 	}
@@ -198,7 +201,7 @@ func (s *topicsVectorStore) meeting(ctx context.Context, name string) (topicPass
 // embedKey is the stored key of a meeting's passages, "" when none.
 func (s *topicsVectorStore) embedKey(ctx context.Context, name string) (string, error) {
 	var key string
-	err := s.db.QueryRowContext(ctx, `SELECT embed_key FROM passage_set WHERE opus_name=?`, name).Scan(&key)
+	err := s.db.QueryRowContext(ctx, `SELECT embed_key FROM passage_set WHERE meeting_id=?`, name).Scan(&key)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -207,7 +210,7 @@ func (s *topicsVectorStore) embedKey(ctx context.Context, name string) (string, 
 
 // embedKeys are the stored keys of every meeting that has passages.
 func (s *topicsVectorStore) embedKeys(ctx context.Context) (map[string]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,embed_key FROM passage_set`)
+	rows, err := s.db.QueryContext(ctx, `SELECT meeting_id,embed_key FROM passage_set`)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +229,7 @@ func (s *topicsVectorStore) embedKeys(ctx context.Context) (map[string]string, e
 // forgetMeeting drops a meeting's passages. The caller holds the meeting's
 // projection lock (retirement takes it once for every projection).
 func (s *topicsVectorStore) forgetMeeting(ctx context.Context, name string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM passage_set WHERE opus_name=?`, name)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM passage_set WHERE meeting_id=?`, name)
 	return err
 }
 
@@ -277,6 +280,6 @@ func (s *topicsVectorStore) setSpeakerTerms(ctx context.Context, name, embedKey 
 		return err
 	}
 	defer release()
-	_, err = s.db.ExecContext(ctx, `UPDATE passage_set SET speaker_terms=? WHERE opus_name=? AND embed_key=?`, speakerTermsJSON(hashes), name, embedKey)
+	_, err = s.db.ExecContext(ctx, `UPDATE passage_set SET speaker_terms=? WHERE meeting_id=? AND embed_key=?`, speakerTermsJSON(hashes), name, embedKey)
 	return err
 }

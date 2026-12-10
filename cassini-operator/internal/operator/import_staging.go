@@ -34,7 +34,7 @@ type uploadInspectRetry struct {
 func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, job ImportJob, action string) {
 	lockErr := s.withUserLock(r.Context(), job.CreatedBy, func(ctx context.Context) error {
 		// Re-read under the lock: another tab may have settled the row.
-		job, ok, err := s.rt.store.ImportJob(ctx, job.ID)
+		current, ok, err := s.rt.store.ImportJob(ctx, job.ID)
 		if err != nil {
 			s.writeImportError(w, "read job "+job.ID, err)
 			return nil
@@ -43,6 +43,7 @@ func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, jo
 			http.NotFound(w, r)
 			return nil
 		}
+		job = current
 		if job.ClearedAt != "" {
 			if action == "remove" {
 				// Removing an attempt that was already removed is idempotent

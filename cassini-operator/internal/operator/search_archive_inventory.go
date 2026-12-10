@@ -19,8 +19,8 @@ import (
 // indexed and never how much was missed — which is the only question archive
 // coverage is asked.
 type searchArchiveInventory struct {
-	OpusNames []string
-	CheckedAt string
+	MeetingIDs []string
+	CheckedAt  string
 }
 
 // searchInventory lists the archive, or reports that it could not.
@@ -41,22 +41,27 @@ func (rt *Runtime) searchInventory(ctx context.Context) (searchArchiveInventory,
 		if err != nil || !cfg.Active {
 			return searchArchiveInventory{}, false, nil
 		}
+		cfg.lifecycle = rt.store
 		client := &http.Client{Timeout: ncProvisionTimeout}
 		names, err := cfg.ownerRecordingNames(ctx, client)
 		if err != nil {
 			return searchArchiveInventory{}, false, err
 		}
 		inventory := searchArchiveInventory{
-			OpusNames: make([]string, 0, len(names)),
+			MeetingIDs: make([]string, 0, len(names)),
 			// RFC3339, as every other checked_at in this response is.
 			// nowUTCString carries nanoseconds, which is right for a sortable
 			// internal stamp and wrong for a field the panel renders as an age.
 			CheckedAt: time.Now().UTC().Format(time.RFC3339),
 		}
-		// Keyed by Nextcloud file id, which is what makes it a recovery lookup
-		// elsewhere. Coverage joins on the name, as the index does.
-		for _, name := range names {
-			inventory.OpusNames = append(inventory.OpusNames, name)
+		// Coverage joins on the meeting id, as the index does; which meeting
+		// a file holds comes from its Nextcloud id, not its name.
+		seen := map[string]bool{}
+		for _, ref := range cfg.archiveMeetingRefs(ctx, client, names) {
+			if !seen[ref.ID] {
+				seen[ref.ID] = true
+				inventory.MeetingIDs = append(inventory.MeetingIDs, ref.ID)
+			}
 		}
 		return inventory, true, nil
 	}
@@ -86,12 +91,12 @@ func (rt *Runtime) searchInventory(ctx context.Context) (searchArchiveInventory,
 			return searchArchiveInventory{}, false, fmt.Errorf("parse local archive meeting: %w", err)
 		}
 		asset, valid := siteRelativeAsset(meetingPath(entry.AudioPath, entry.MeetingPath))
-		name := filepath.Base(asset)
-		if !valid || !isMeetingFile(strings.ToLower(asset)) || seen[name] {
+		id := meetingIDFromFileName(filepath.Base(asset))
+		if !valid || id == "" || seen[id] {
 			continue
 		}
-		inventory.OpusNames = append(inventory.OpusNames, name)
-		seen[name] = true
+		inventory.MeetingIDs = append(inventory.MeetingIDs, id)
+		seen[id] = true
 	}
 	return inventory, true, nil
 }

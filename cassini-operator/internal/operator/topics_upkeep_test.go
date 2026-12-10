@@ -28,14 +28,14 @@ func TestTopicsUpkeepForgetsGoneMeetingsWhileOffOrLocked(t *testing.T) {
 			retired := topicTestLeftovers(t, s, "job-retired")
 			// Retired with only its vectors left: what an operator that
 			// stopped half-way through retirement leaves.
-			if _, err := s.store.db.Exec(`DELETE FROM topic_meeting WHERE opus_name=?`, retired); err != nil {
+			if _, err := s.store.db.Exec(`DELETE FROM topic_meeting WHERE meeting_id=?`, retired); err != nil {
 				t.Fatal(err)
 			}
 			retireTopicTestMeeting(t, s, retired)
 			s.targets = func(context.Context) ([]searchBackfillTarget, error) {
-				return []searchBackfillTarget{{"job-kept", kept}, {"job-retired", retired}}, nil
+				return []searchBackfillTarget{{"job-kept", fileFormat(kept)}, {"job-retired", fileFormat(retired)}}, nil
 			}
-			s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
+			s.delivered = func(context.Context, meetingRef) (string, bool, error) { return "", false, nil }
 			// An earlier pass listed it and a later one found it gone.
 			seenInTopicTestFolder(t, s, 0, gone, kept)
 			if err := s.vectors.markMeetingsMissing(ctx, []string{gone}, time.Now().Add(-topicsVanishedConfirmAfter)); err != nil {
@@ -51,7 +51,7 @@ func TestTopicsUpkeepForgetsGoneMeetingsWhileOffOrLocked(t *testing.T) {
 				t.Fatalf("the deleted recording's topic data waits for suggestions to come back: %s", held)
 			}
 			var passages int
-			if err := s.vectors.db.QueryRow(`SELECT COUNT(*) FROM passage WHERE opus_name=?`, retired).Scan(&passages); err != nil || passages != 0 {
+			if err := s.vectors.db.QueryRow(`SELECT COUNT(*) FROM passage WHERE meeting_id=?`, retired).Scan(&passages); err != nil || passages != 0 {
 				t.Fatalf("the retired meeting keeps %d passages: %v", passages, err)
 			}
 			if held := topicTestHoldings(t, s, kept); held != topicTestAllHoldings {
@@ -62,7 +62,7 @@ func TestTopicsUpkeepForgetsGoneMeetingsWhileOffOrLocked(t *testing.T) {
 			}
 			// Not again within the hour.
 			s.targets = func(context.Context) ([]searchBackfillTarget, error) {
-				return []searchBackfillTarget{{"job-retired", retired}}, nil
+				return []searchBackfillTarget{{"job-retired", fileFormat(retired)}}, nil
 			}
 			s.upkeep(ctx, &u)
 			if held := topicTestHoldings(t, s, kept); held != topicTestAllHoldings {
@@ -104,9 +104,9 @@ func TestTopicsReconcileGivesOldBlocksANewTry(t *testing.T) {
 		job, sql string
 		args     []any
 	}{
-		{"job-failed-old", `UPDATE topic_meeting SET reason=?,attempts=?,finished_at=? WHERE opus_name=?`, []any{topicReasonFailed, topicMaxAttempts, now.Add(-topicBlockedRetryAfter - time.Minute).Unix()}},
-		{"job-failed-new", `UPDATE topic_meeting SET reason=?,attempts=?,finished_at=? WHERE opus_name=?`, []any{topicReasonFailed, topicMaxAttempts, now.Add(-time.Hour).Unix()}},
-		{"job-fault-other", `UPDATE topic_meeting SET model_revision=? WHERE opus_name=?`, []any{"a-replaced-model"}},
+		{"job-failed-old", `UPDATE topic_meeting SET reason=?,attempts=?,finished_at=? WHERE meeting_id=?`, []any{topicReasonFailed, topicMaxAttempts, now.Add(-topicBlockedRetryAfter - time.Minute).Unix()}},
+		{"job-failed-new", `UPDATE topic_meeting SET reason=?,attempts=?,finished_at=? WHERE meeting_id=?`, []any{topicReasonFailed, topicMaxAttempts, now.Add(-time.Hour).Unix()}},
+		{"job-fault-other", `UPDATE topic_meeting SET model_revision=? WHERE meeting_id=?`, []any{"a-replaced-model"}},
 	} {
 		if _, err := s.store.db.Exec(q.sql, append(q.args, names[q.job])...); err != nil {
 			t.Fatal(err)
@@ -116,7 +116,7 @@ func TestTopicsReconcileGivesOldBlocksANewTry(t *testing.T) {
 		t.Fatalf("setup: %+v", row)
 	}
 	var model string
-	if err := s.store.db.QueryRow(`SELECT model_revision FROM topic_meeting WHERE opus_name=?`, names["job-fault-same"]).Scan(&model); err != nil || model != v.ModelRevision {
+	if err := s.store.db.QueryRow(`SELECT model_revision FROM topic_meeting WHERE meeting_id=?`, names["job-fault-same"]).Scan(&model); err != nil || model != v.ModelRevision {
 		t.Fatalf("a model fault does not record its model: %q %v", model, err)
 	}
 	if err := s.reconcile(ctx); err != nil {
@@ -145,7 +145,7 @@ func TestTopicsReconcileGoesOnWhenStartersCannotBeInstalled(t *testing.T) {
 	ctx := context.Background()
 	lost := publishTopicTestMeeting(t, s, "job-lost", "transcript A", 1)
 	s.runOnce(ctx)
-	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set WHERE opus_name=?`, lost); err != nil {
+	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set WHERE meeting_id=?`, lost); err != nil {
 		t.Fatal(err)
 	}
 	for _, q := range []string{

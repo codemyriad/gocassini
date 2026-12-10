@@ -1,7 +1,7 @@
 import { get } from "svelte/store";
 import { afterEach, expect, it, vi } from "vitest";
 import { LL } from "cassini-viewer/i18n";
-import { cancelImport, clearImportStaging, listImports, removeImport, retryImport, stageImportUpload, startImports } from "./client";
+import { askImportAccess, cancelImport, clearImportStaging, findImportDuplicates, listImports, removeImport, retryImport, stageImportUpload, startImports } from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
 function mockUpload(putStatus = 201, prepareStatus = 202) {
@@ -83,6 +83,8 @@ it("words server timeouts without leaking raw Go context errors, and handles ite
   vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
   await expect(listImports()).rejects.toThrow(t.imports_not_served());
   await expect(clearImportStaging()).rejects.toThrow(t.imports_not_served());
+  await expect(findImportDuplicates(["mtg_" + "a".repeat(64)])).rejects.toThrow(t.imports_not_served());
+  await expect(askImportAccess("mtg_" + "a".repeat(64))).rejects.toThrow(t.imports_not_served());
   await expect(retryImport("gone")).rejects.toThrow(t.import_not_found());
   await expect(removeImport("gone")).resolves.toBeUndefined();
 });

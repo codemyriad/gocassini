@@ -17,7 +17,7 @@ import (
 // (forgetVanishedMeetings) reads both.
 const topicsMeetingFolderSQL = `
 CREATE TABLE IF NOT EXISTS meeting_folder (
-  opus_name TEXT PRIMARY KEY,
+  meeting_id TEXT PRIMARY KEY,
   folder_id INTEGER NOT NULL,
   missing_since INTEGER);
 `
@@ -37,7 +37,7 @@ type topicMeetingFolder struct {
 
 // meetingFolders reads every row of meeting_folder.
 func (s *topicsVectorStore) meetingFolders(ctx context.Context) (map[string]topicMeetingFolder, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name,folder_id,COALESCE(missing_since,0) FROM meeting_folder`)
+	rows, err := s.db.QueryContext(ctx, `SELECT meeting_id,folder_id,COALESCE(missing_since,0) FROM meeting_folder`)
 	if err != nil {
 		return nil, err
 	}
@@ -58,24 +58,24 @@ func (s *topicsVectorStore) meetingFolders(ctx context.Context) (map[string]topi
 // meetings: it is now the folder each was last seen in, and nothing says it
 // is gone.
 func (s *topicsVectorStore) markMeetingsListed(ctx context.Context, names []string, folder int64) error {
-	return s.eachMeetingFolder(ctx, names, `INSERT INTO meeting_folder(opus_name,folder_id,missing_since) VALUES(?1,?2,NULL)
- ON CONFLICT(opus_name) DO UPDATE SET folder_id=excluded.folder_id, missing_since=NULL`, folder)
+	return s.eachMeetingFolder(ctx, names, `INSERT INTO meeting_folder(meeting_id,folder_id,missing_since) VALUES(?1,?2,NULL)
+ ON CONFLICT(meeting_id) DO UPDATE SET folder_id=excluded.folder_id, missing_since=NULL`, folder)
 }
 
 // markMeetingsFound records that a lookup found the recordings.
 func (s *topicsVectorStore) markMeetingsFound(ctx context.Context, names []string) error {
-	return s.eachMeetingFolder(ctx, names, `UPDATE meeting_folder SET missing_since=NULL WHERE opus_name=?1`)
+	return s.eachMeetingFolder(ctx, names, `UPDATE meeting_folder SET missing_since=NULL WHERE meeting_id=?1`)
 }
 
 // markMeetingsMissing records the first pass that found the recordings gone
 // from the folder they were last seen in; a later pass keeps that time.
 func (s *topicsVectorStore) markMeetingsMissing(ctx context.Context, names []string, at time.Time) error {
-	return s.eachMeetingFolder(ctx, names, `UPDATE meeting_folder SET missing_since=?2 WHERE opus_name=?1 AND missing_since IS NULL`, at.Unix())
+	return s.eachMeetingFolder(ctx, names, `UPDATE meeting_folder SET missing_since=?2 WHERE meeting_id=?1 AND missing_since IS NULL`, at.Unix())
 }
 
 // forgetMeetingFolders drops the rows of the meetings.
 func (s *topicsVectorStore) forgetMeetingFolders(ctx context.Context, names []string) error {
-	return s.eachMeetingFolder(ctx, names, `DELETE FROM meeting_folder WHERE opus_name=?1`)
+	return s.eachMeetingFolder(ctx, names, `DELETE FROM meeting_folder WHERE meeting_id=?1`)
 }
 
 // eachMeetingFolder runs query once per name, in one transaction: ?1 is the

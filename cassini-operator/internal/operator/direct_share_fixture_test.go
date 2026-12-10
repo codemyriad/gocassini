@@ -13,7 +13,14 @@ import (
 
 var testCatalogRegistry sync.Map // test server URL -> metadata index
 
+// testMeetingFileID is a fixture's Nextcloud file id for a meeting file,
+// named by its file name or by its id (a recording).
 func testMeetingFileID(name string) int64 {
+	if ref, ok := meetingRefFromFileName(name); ok {
+		name = ref.fileName()
+	} else if validMeetingID(name) {
+		name = fileRef(name).fileName()
+	}
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(name))
 	return int64(h.Sum32()) + 1
@@ -34,9 +41,9 @@ func registerTestCatalog(t *testing.T, serverURL, raw string) {
 			if json.Unmarshal(entry, &probe) != nil {
 				continue
 			}
-			name := catalogEntryOpusName(probe.AudioPath, "")
+			name := catalogEntryMeetingID(probe.AudioPath, "")
 			if name != "" {
-				if err := metadata.Put(context.Background(), testMeetingFileID(name), name, entry); err != nil {
+				if err := metadata.Put(context.Background(), testMeetingFileID(name), fileRef(name), entry); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -56,6 +63,9 @@ func serveTestShares(w http.ResponseWriter, r *http.Request, visible []string, f
 	}
 	rows := make([]map[string]any, 0, len(visible))
 	for _, name := range visible {
+		if validMeetingID(name) {
+			name = fileRef(name).fileName()
+		}
 		rows = append(rows, map[string]any{
 			"id": testMeetingFileID(name), "share_type": 0,
 			"file_source": testMeetingFileID(name), "permissions": 1, "uid_file_owner": ncRecordingsOwner,

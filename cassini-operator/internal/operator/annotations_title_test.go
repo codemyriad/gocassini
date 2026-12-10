@@ -45,14 +45,14 @@ func TestProjectAnnotationsReadsMeetingTitle(t *testing.T) {
 
 func TestAnnotationStoreTitles(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "TITLED.opus", titledFile(t, "cc", testTagNamespaceA, "Q4 hiring sync"))
-	recordMarks(t, store, "PLAIN.opus", annotatedFile(t, "dd", testTagNamespaceA, []testTag{{id: "tag_a", label: "hiring"}}, meetingMark("mk_1", "tag_a")))
+	recordMarks(t, store, "TITLED", titledFile(t, "cc", testTagNamespaceA, "Q4 hiring sync"))
+	recordMarks(t, store, "PLAIN", annotatedFile(t, "dd", testTagNamespaceA, []testTag{{id: "tag_a", label: "hiring"}}, meetingMark("mk_1", "tag_a")))
 
-	titles, err := store.Titles(context.Background(), []string{"TITLED.opus", "PLAIN.opus", "ABSENT.opus"})
+	titles, err := store.Titles(context.Background(), []string{"TITLED", "PLAIN", "ABSENT"})
 	if err != nil {
 		t.Fatalf("Titles() error = %v", err)
 	}
-	if len(titles) != 1 || titles["TITLED.opus"] != "Q4 hiring sync" {
+	if len(titles) != 1 || titles["TITLED"] != "Q4 hiring sync" {
 		t.Fatalf("Titles() = %v, want only the renamed meeting", titles)
 	}
 	if titles, err := store.Titles(context.Background(), nil); err != nil || len(titles) != 0 {
@@ -99,8 +99,8 @@ func TestAnnotationSetTitleCommitsProjectsAndSyncs(t *testing.T) {
 
 	// The projection is current the moment the write commits, so catalog
 	// resolution can overlay the rename before the write-behind lands.
-	titles, err := store.Titles(context.Background(), []string{"MEETING1.opus"})
-	if err != nil || titles["MEETING1.opus"] != "Q4 hiring sync" {
+	titles, err := store.Titles(context.Background(), []string{"MEETING1"})
+	if err != nil || titles["MEETING1"] != "Q4 hiring sync" {
 		t.Fatalf("Titles() = %v, %v; want the committed rename", titles, err)
 	}
 
@@ -111,7 +111,7 @@ func TestAnnotationSetTitleCommitsProjectsAndSyncs(t *testing.T) {
 	}
 
 	// The write-behind lands the rename in the archive copy.
-	if err := s.syncAnnotation(context.Background(), "MEETING1.opus"); err != nil {
+	if err := s.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
 	var archived annotateResult
@@ -127,7 +127,7 @@ func TestAnnotationSetTitleCommitsProjectsAndSyncs(t *testing.T) {
 	if cleared.Revision <= first.Revision {
 		t.Fatalf("clear kept revision %d", cleared.Revision)
 	}
-	titles, err = store.Titles(context.Background(), []string{"MEETING1.opus"})
+	titles, err = store.Titles(context.Background(), []string{"MEETING1"})
 	if err != nil || len(titles) != 0 {
 		t.Fatalf("Titles() after clear = %v, %v; want empty", titles, err)
 	}

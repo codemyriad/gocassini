@@ -35,7 +35,7 @@ func TestRoomNamesRecoverAfterNextcloudStagingCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := json.RawMessage(`{"id":"old","roomId":"opaque-existing","roomName":"Alice","audioPath":"./meetings/old.opus"}`)
-	if err := rt.meetingMetadata.Put(ctx, 1, "old.opus", raw); err != nil {
+	if err := rt.meetingMetadata.Put(ctx, 1, fileRef("old.opus"), raw); err != nil {
 		t.Fatal(err)
 	}
 	calls := 0

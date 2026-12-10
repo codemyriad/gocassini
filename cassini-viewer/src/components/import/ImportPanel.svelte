@@ -13,7 +13,7 @@
   import { Check, ChevronDown, ChevronUp, CircleAlert, CloudUpload, FileAudio, FileText, Lock, Users, X } from "@lucide/svelte";
 
   import { LL } from "../../i18n";
-  import type { DataProvider } from "../../viewer/dataProvider";
+  import type { DataProvider, ImportAccessState } from "../../viewer/dataProvider";
   import {
     ImportFileError,
     formatImportFileLimit,
@@ -301,6 +301,13 @@
   async function parseOne(item: PendingItem) {
     try {
       const preview = await parseImportPreview(item.file, maxFileBytes);
+      // A recording Cassini already holds is not uploaded only to be refused
+      // (#475). The row stays "reading" until the check answers.
+      const duplicate = await duplicateProblem(preview.contentId);
+      if (duplicate) {
+        patch(item.key, { status: "invalid", problem: duplicate, detail: "", preview });
+        return;
+      }
       // An audio file starts with its name for a title and its last change
       // for a date, both editable before it is uploaded.
       const audio = preview.format === "audio"
@@ -315,6 +322,72 @@
         detail: error instanceof ImportFileError ? error.detail : error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  // duplicateProblem says whether Cassini already holds this recording: in a
+  // meeting this person can open (the catalog lists it, or the server says
+  // so), or in one they cannot. A check that fails lets the file through: the
+  // import checks again before it adds anything.
+  async function duplicateProblem(contentId: string | undefined): Promise<"duplicate" | "duplicate_hidden" | undefined> {
+    if (!contentId) return undefined;
+    if (openableIds.has(contentId)) return "duplicate";
+    if (!dataProvider.findImportDuplicates) return undefined;
+    try {
+      const found = (await dataProvider.findImportDuplicates([contentId])).find((dup) => dup.contentId === contentId);
+      if (!found) return undefined;
+      return found.visible ? "duplicate" : "duplicate_hidden";
+    } catch (error) {
+      console.warn("import: could not check whether Cassini already has this recording; the import will check", error);
+      return undefined;
+    }
+  }
+
+  // Asking for access to a duplicate in someone else's meeting (#475), by
+  // content id: what the last ask answered, "asking" while one is out, or
+  // "error" when it could not be decided.
+  let accessAsks = new Map<string, ImportAccessState | "asking" | "error">();
+
+  async function askAccess(contentId: string) {
+    if (!dataProvider.askImportAccess || accessAsks.get(contentId) === "asking") return;
+    accessAsks = new Map(accessAsks).set(contentId, "asking");
+    let outcome: ImportAccessState | "error";
+    try {
+      outcome = await dataProvider.askImportAccess(contentId);
+    } catch (error) {
+      console.warn("import: could not ask for access to the meeting holding this recording", error);
+      outcome = "error";
+    }
+    accessAsks = new Map(accessAsks).set(contentId, outcome);
+  }
+
+  // canAskAccess: a recording in a meeting this person cannot open, which
+  // nobody has answered for yet, or whose last ask failed.
+  function canAskAccess(contentId: string | undefined, asks: Map<string, string>): boolean {
+    if (!contentId || !dataProvider.askImportAccess) return false;
+    const state = asks.get(contentId);
+    return state === undefined || state === "asking" || state === "error";
+  }
+
+  function accessLine(contentId: string | undefined, asks: Map<string, string>): string {
+    switch (contentId ? asks.get(contentId) : undefined) {
+      case "asked":
+        return text.access_asked();
+      case "already_asked":
+        return text.access_already_asked();
+      case "visible":
+        return text.access_visible();
+      case "gone":
+        return text.access_gone();
+      case "no_one":
+        return text.access_no_one();
+      case "limited":
+        return text.access_limited();
+      case "unavailable":
+        return text.access_unavailable();
+      case "error":
+        return text.access_error();
+    }
+    return "";
   }
 
   function patch(key: string, changes: Partial<PendingItem>) {
@@ -365,6 +438,8 @@
     not_cassini: text.not_a_meeting,
     newer: text.file_newer,
     damaged: text.file_damaged,
+    duplicate: text.file_duplicate,
+    duplicate_hidden: text.file_duplicate_hidden,
   } satisfies Record<ImportFileProblem, (limitBytes?: number) => string>;
 
   $: shareeGroups = [
@@ -480,7 +555,7 @@
       submitting = false;
       syncPolling();
     }
-    if (uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq && submitError !== definitiveError) {
+    if (uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq) {
       pendingStartCheck = {
         errorSeq: ownErrorSeq,
         paths: [...uncertainStarts],
@@ -494,7 +569,7 @@
 
   // If startImports timed out after the server already queued or ran the upload,
   // a subsequent list refresh sees it past "staged" and clears that submission's
-  // warning (or restores an earlier definitive refusal from the same batch).
+  // warning (or preserves/restores a definitive refusal from the same batch).
   // A "staged" snapshot keeps polling briefly (pollsLeft) in case the server
   // commits shortly after the client timed out, then stops polling while still
   // allowing any later refresh to clear the warning if it moves forward.
@@ -513,12 +588,12 @@
       setSubmitError(fallback);
       return;
     }
-    const cannotStart = pendingStartCheck.paths.some((path) => {
+    const stillWaiting = pendingStartCheck.paths.some((path) => {
       const match = listed.find((job) => job.stagedPath === path);
-      if (!match) return seq > pendingStartCheck!.afterRefreshSeq;
-      return match.state === "upload_failed" || (match.state === "staged" && match.stagingState === "removed");
+      if (!match) return seq <= pendingStartCheck!.afterRefreshSeq;
+      return match.state === "uploading" || (match.state === "staged" && match.stagingState !== "removed");
     });
-    if (cannotStart) {
+    if (!stillWaiting) {
       pendingStartCheck.pollsLeft = 0;
       return;
     }
@@ -685,10 +760,12 @@
   }
 
   const isCLI = (job: ImportJobRecord) => job.origin === "cli" || job.stagedPath.startsWith("local:");
-  // A file the server found invalid would fail the same way again.
+  // A file the server found invalid, or already holds, would fail the same
+  // way again.
+  const refusedForGood = new Set(["invalid_file", "duplicate", "duplicate_hidden"]);
   const canRetry = (job: ImportJobRecord) =>
     !isCLI(job) && (job.state === "failed" || job.state === "canceled" || job.state === "staged") && job.stagingState !== "removed" &&
-    !(job.state === "failed" && job.errorCode === "invalid_file");
+    !(job.state === "failed" && refusedForGood.has(job.errorCode ?? ""));
   const canRemove = (job: ImportJobRecord) =>
     !!dataProvider.removeImport &&
     (job.state === "upload_failed" || job.state === "failed" || job.state === "canceled" || job.state === "staged") &&
@@ -755,6 +832,10 @@
             return text.failed_timed_out();
           case "invalid_file":
             return job.kind === "audio" ? text.failed_invalid_audio() : text.failed_invalid_file();
+          case "duplicate":
+            return text.failed_duplicate();
+          case "duplicate_hidden":
+            return text.failed_duplicate_hidden();
         }
         return isCLI(job) ? text.settled_server_failed() : text.settled_failed();
       case "staged":
@@ -919,6 +1000,16 @@
                   {#if expanded}<ChevronUp size={12} aria-hidden="true" />{:else}<ChevronDown size={12} aria-hidden="true" />{/if}
                 </button>
               {/if}
+              {#if item.status === "invalid" && item.problem === "duplicate" && item.preview?.contentId && openableIds.has(item.preview.contentId)}
+                <button type="button" class="import-link" on:click={() => dispatch("openMeeting", item.preview?.contentId ?? "")}>{text.open()}</button>
+              {/if}
+              {#if item.status === "invalid" && item.problem === "duplicate_hidden" && item.preview?.contentId}
+                {@const contentId = item.preview.contentId}
+                {#if accessLine(contentId, accessAsks)}<span class="import-meta" role="status">{accessLine(contentId, accessAsks)}</span>{/if}
+                {#if canAskAccess(contentId, accessAsks)}
+                  <button type="button" class="import-link" disabled={accessAsks.get(contentId) === "asking"} on:click={() => void askAccess(contentId)}>{text.ask_access()}</button>
+                {/if}
+              {/if}
               {#if item.status !== "staging"}
                 <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={text.remove_named({ name: item.file.name })} on:click={() => removePending(item.key)}>
                   <X size={14} aria-hidden="true" />
@@ -982,7 +1073,8 @@
           {#each shownJobs as job (job.id)}
             {@const fromCLI = isCLI(job)}
             {@const running = !importJobTerminal(job.state)}
-            {@const canOpen = job.state === "done" && !!job.contentId && openableIds.has(job.contentId)}
+            <!-- A duplicate opens the meeting that already holds its recording. -->
+            {@const canOpen = (job.state === "done" || (job.state === "failed" && job.errorCode === "duplicate")) && !!job.contentId && openableIds.has(job.contentId)}
             {@const busy = busyActions.get(job.id)}
             {@const hint = stagedHint(job, duplicateIndex)}
             <li class="import-item" class:import-item-error={isFailure(job)}>
@@ -1039,6 +1131,13 @@
                     {/if}
                     {#if canOpen}
                       <button type="button" class="import-link" on:click={() => dispatch("openMeeting", job.contentId ?? "")}>{text.open()}</button>
+                    {/if}
+                    {#if job.state === "failed" && job.errorCode === "duplicate_hidden" && job.contentId}
+                      {@const contentId = job.contentId}
+                      {#if accessLine(contentId, accessAsks)}<span class="import-meta" role="status">{accessLine(contentId, accessAsks)}</span>{/if}
+                      {#if canAskAccess(contentId, accessAsks)}
+                        <button type="button" class="import-link" disabled={accessAsks.get(contentId) === "asking"} on:click={() => void askAccess(contentId)}>{text.ask_access()}</button>
+                      {/if}
                     {/if}
                     {#if dismissable(job)}
                       <button type="button" class="import-link import-link-quiet" title={text.dismiss_title()} on:click={() => dismiss(job)}>{$LL.common.action.dismiss()}</button>

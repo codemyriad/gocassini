@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path"
 	"sort"
 	"sync"
 	"time"
@@ -88,12 +87,13 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 			break
 		}
 	}
-	var ownerNames map[int64]string
+	var ownerRefs map[int64]meetingRef
 	if missing {
-		ownerNames, err = c.ownerRecordingNames(ctx, client)
+		ownerNames, err := c.ownerRecordingNames(ctx, client)
 		if err != nil {
 			return directShareSnapshot{}, fmt.Errorf("recover meeting names: %w", err)
 		}
+		ownerRefs = c.archiveMeetingRefs(ctx, client, ownerNames)
 	}
 	result := directShareSnapshot{entries: []json.RawMessage{}, paths: map[string]string{}}
 	type datedEntry struct {
@@ -123,34 +123,35 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 			if json.Unmarshal(entry, &probe) != nil {
 				continue
 			}
-			name = catalogEntryOpusName(meetingPath(probe.AudioPath, probe.MeetingPath), "")
+			name = catalogEntryMeetingID(meetingPath(probe.AudioPath, probe.MeetingPath), "")
 			sortKey = meetingSortKey(probe.DateLabel, probe.RecordedAtUTC)
 		} else {
-			// The owner's current archive inventory gives the original name
+			// The owner's current archive says which meeting the file holds,
 			// even if the recipient renamed their share mount. It also keeps
 			// unrelated files owned by the service account out of Cassini.
-			name = ownerNames[share.FileSource]
-			if name == "" {
+			ref, ok := ownerRefs[share.FileSource]
+			if !ok {
 				continue
 			}
 			fileField := "audioPath"
-			if meetingExtension(name) == ".json" {
+			if ref.Format == meetingFormatJSON {
 				fileField = "meetingPath"
 			}
 			fallback, marshalErr := json.Marshal(map[string]any{
-				"id":      meetingStem(name),
-				"title":   meetingStem(name),
-				fileField: "./meetings/" + name,
+				"id":      ref.ID,
+				"title":   ref.ID,
+				fileField: "./meetings/" + ref.fileName(),
 			})
 			if marshalErr != nil {
 				return directShareSnapshot{}, marshalErr
 			}
 			entry = fallback
+			name = ref.ID
 		}
-		if !isMeetingFile(name) || path.Base(name) != name {
+		if !validMeetingID(name) {
 			continue
 		}
-		if err := c.meetingNotRetired(ctx, name); err != nil {
+		if err := c.meetingNotRetiredByID(ctx, name); err != nil {
 			if errors.Is(err, errMeetingRetired) {
 				continue
 			}
@@ -222,10 +223,10 @@ func overlayEntryTitle(entry json.RawMessage, title string) (json.RawMessage, er
 }
 
 func (c ExAppConfig) recipientRecordingPath(ctx context.Context, client *http.Client, caller, opusName string, metadata *meetingMetadataStore) (string, error) {
-	if err := c.meetingNotRetired(ctx, opusName); err != nil {
+	if err := c.meetingNotRetiredByID(ctx, opusName); err != nil {
 		return "", errRecordingNotShared
 	}
-	if path.Base(opusName) != opusName || !isMeetingFile(opusName) {
+	if !validMeetingID(opusName) {
 		return "", fmt.Errorf("invalid recording name")
 	}
 	if cached, ok := c.sharePaths.get(caller, opusName); ok {

@@ -226,7 +226,7 @@ func (rt *Runtime) startMediaCleanupWorker() {
 
 func (rt *Runtime) runMediaCleanupPass() {
 	// Only admitted disposal obligations, not an orphan scan or age-policy sweep.
-	rows, err := rt.store.db.QueryContext(rt.ctx, `SELECT c.job_id FROM media_cleanup c JOIN jobs j ON j.id=c.job_id WHERE c.status!='completed' AND c.retry_at<=? AND (j.state='interrupted' OR (j.stage='done' AND j.state IN ('succeeded','failed')) OR EXISTS(SELECT 1 FROM meeting_lifecycle l WHERE l.name IN (j.id||'.opus',j.id||'.json') AND l.reason='deleted' AND l.state IN ('retiring','retired'))) ORDER BY c.retry_at,c.job_id LIMIT 100`, time.Now().Unix())
+	rows, err := rt.store.db.QueryContext(rt.ctx, `SELECT c.job_id FROM media_cleanup c JOIN jobs j ON j.id=c.job_id WHERE c.status!='completed' AND c.retry_at<=? AND (j.state='interrupted' OR (j.stage='done' AND j.state IN ('succeeded','failed')) OR EXISTS(SELECT 1 FROM meeting_lifecycle l WHERE l.name=j.id AND l.reason='deleted' AND l.state IN ('retiring','retired'))) ORDER BY c.retry_at,c.job_id LIMIT 100`, time.Now().Unix())
 	if err != nil {
 		if rt.ctx.Err() == nil {
 			rt.logger.Printf("media cleanup scan failed: %v", err)
