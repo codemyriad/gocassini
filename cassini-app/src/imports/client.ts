@@ -207,8 +207,13 @@ async function importsRequest<T>(path: string, body?: object, signal?: AbortSign
   // polled for progress.
   const response = await fetch(importsUrl(path), { ...init, cache: "no-store", signal });
   if (!response.ok) {
-    // The status rides along for callers that decide by it (the heartbeat).
-    throw Object.assign(new Error(await describeImportFailure(response)), { status: response.status });
+    // The status and refusal code ride along for callers that decide by them
+    // (the heartbeat, remove, uncertain start reconciliation).
+    const failure = await describeImportFailure(response, path);
+    throw Object.assign(new Error(failure.message), {
+      status: response.status,
+      ...(failure.code ? { errorCode: failure.code } : {}),
+    });
   }
   return (await response.json()) as T;
 }
@@ -251,7 +256,13 @@ export async function cancelImport(id: string): Promise<void> {
 }
 
 export async function removeImport(id: string): Promise<void> {
-  await importsRequest(`/${encodeURIComponent(id)}/remove`, {});
+  try {
+    await importsRequest(`/${encodeURIComponent(id)}/remove`, {});
+  } catch (error) {
+    // Another click or tab already removed this attempt.
+    if (requestStatus(error) === 404) return;
+    throw error;
+  }
 }
 
 export async function clearImportStaging(): Promise<void> {
@@ -262,7 +273,7 @@ export async function retryImport(id: string): Promise<void> {
   await importsRequest(`/${encodeURIComponent(id)}/retry`, {});
 }
 
-async function describeImportFailure(response: Response): Promise<string> {
+async function describeImportFailure(response: Response, path = ""): Promise<{ message: string; code: string }> {
   const t = get(LL).app.shell.imports_client;
   let served = "";
   let code = "";
@@ -278,21 +289,30 @@ async function describeImportFailure(response: Response): Promise<string> {
   // A refusal the operator coded is worded in the reader's language (#510).
   const refusals: Record<string, () => string> = {
     import_busy: t.refused_busy,
+    import_timed_out: t.refused_timed_out,
     import_too_large: () => t.refused_too_large({ limit: formatImportFileLimit(maxFileBytes) }),
     import_add_again: t.refused_add_again,
     import_uploading: t.refused_uploading,
     import_cancel_too_late: t.refused_cancel_too_late,
   };
-  if (Object.hasOwn(refusals, code)) return refusals[code]();
+  if (Object.hasOwn(refusals, code)) return { message: refusals[code](), code };
+  // Never surface raw Go context/client timeout text from an older server or proxy.
+  if (!code && /\bcontext deadline exceeded\b|Client\.Timeout/i.test(served)) {
+    return { message: t.refused_timed_out(), code: "import_timed_out" };
+  }
   // Any other: the operator's own sentence, shown as it was sent.
-  if (served) return served;
+  if (served) return { message: served, code };
   switch (response.status) {
-    case 404:
-      return t.imports_not_served();
+    case 404: {
+      const isJobPath = /^\/[^/]+\/(?:heartbeat|staged|upload-failed|cancel|remove|retry)$/.test(path);
+      return { message: isJobPath ? t.import_not_found() : t.imports_not_served(), code };
+    }
     case 502:
-      return t.identity_unverified();
+      return { message: t.identity_unverified(), code };
+    case 504:
+      return { message: t.refused_timed_out(), code: code || "import_timed_out" };
     default:
-      return t.request_failed({ status: response.status });
+      return { message: t.request_failed({ status: response.status }), code };
   }
 }
 

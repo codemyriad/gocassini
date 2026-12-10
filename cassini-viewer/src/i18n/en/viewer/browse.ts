@@ -368,7 +368,9 @@ const browse = {
     // After the row's status, for a meeting with no recording.
     transcript_only_suffix: "transcript only",
     cancel_named: "Cancel {name}",
+    canceling: "Canceling…",
     remove_title: "Delete the temporary upload and remove this attempt.",
+    removing: "Removing…",
     open: "Open",
     dismiss_title: "Hide this row. It stays in the server's import history.",
     // Plural; see the translator guide. {count}: files ready to import.
@@ -417,6 +419,11 @@ const browse = {
     // The same for an audio recording: unreadable, or longer than allowed.
     failed_invalid_audio: "This audio can't be used: it can't be read, or it is longer than 12 hours",
     settled_staged: "Uploaded, not started",
+    // Shown under "Uploaded, not started" so the person knows what Retry and Remove do.
+    staged_hint: "Upload finished, import didn't start. Retry starts it without uploading again; Remove deletes the upload.",
+    staged_duplicate_hint: "An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry starts another import attempt.",
+    staged_active_hint: "An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry starts another import attempt.",
+    staged_removed_hint: "The temporary upload was cleaned up before the import started. Add the file again to import it.",
     settled_canceled: "Canceled",
     settled_imported: "Imported",
     // An audio recording that has become a meeting.

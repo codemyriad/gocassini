@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -130,6 +131,14 @@ func TestPartialUploadCannotRetryAndRemovalIsDurable(t *testing.T) {
 	}
 	if w := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "alice", ""); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
+	}
+	// A second Remove click from the owner is idempotent rather than a 404, while
+	// another user still learns nothing about the row.
+	if w := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "alice", ""); w.Code != 200 {
+		t.Fatalf("repeat remove: %d %s", w.Code, w.Body.String())
+	}
+	if w := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "bob", ""); w.Code != 404 {
+		t.Fatalf("stranger repeat remove: %d", w.Code)
 	}
 	jobs, _ := s.rt.store.ImportJobsFor(context.Background(), "alice")
 	if len(jobs) != 0 || len(files) != 0 {
@@ -260,5 +269,315 @@ func TestStagingWorkForOneUserDoesNotBlockAnother(t *testing.T) {
 	}
 	if waited := time.Since(started); waited > 2*time.Second {
 		t.Fatalf("alice waited %s behind bob's staging work", waited)
+	}
+}
+
+func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
+	s, files, _ := stagingFixture(t)
+	prevLock, prevOp, prevBackoff, prevTries := stagingLockTimeout, stagingOpTimeout, uploadInspectBackoff, uploadInspectMaxTries
+	stagingLockTimeout = 120 * time.Millisecond
+	stagingOpTimeout = 400 * time.Millisecond
+	uploadInspectBackoff = 40 * time.Millisecond
+	uploadInspectMaxTries = 2
+	t.Cleanup(func() {
+		stagingLockTimeout = prevLock
+		stagingOpTimeout = prevOp
+		uploadInspectBackoff = prevBackoff
+		uploadInspectMaxTries = prevTries
+	})
+
+	job := prepareUpload(t, s, "alice", "large.opus")
+	files["alice/"+job.StagedPath] = 10
+
+	// Hold alice's staging lock for half of stagingLockTimeout, then let
+	// PROPFIND take longer than stagingLockTimeout (but within stagingOpTimeout).
+	// Previously both shared one 10 s context and failed with raw "context deadline exceeded".
+	release, err := s.userLocks.acquire(context.Background(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		release()
+	}()
+
+	var propfindDelay time.Duration = 150 * time.Millisecond
+	var propfindStatus int
+	var propfindCalls atomic.Int32
+	base := s.client.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			propfindCalls.Add(1)
+			if propfindStatus != 0 {
+				return &http.Response{
+					StatusCode: propfindStatus,
+					Body:       http.NoBody,
+					Header:     make(http.Header),
+				}, nil
+			}
+			select {
+			case <-time.After(propfindDelay):
+			case <-r.Context().Done():
+				return nil, r.Context().Err()
+			}
+		}
+		return base.RoundTrip(r)
+	})}
+
+	if w := importDo(t, s, "POST", "/imports/"+job.ID+"/staged", "alice", ""); w.Code != 200 {
+		t.Fatalf("staged after lock wait + slow PROPFIND: %d %s", w.Code, w.Body.String())
+	}
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), job.ID); current.State != importStateStaged {
+		t.Fatalf("expected staged, got %s", current.State)
+	}
+
+	// Polling GET /imports while no upload lease has expired does not wait on userLocks.
+	holdRelease, err := s.userLocks.acquire(context.Background(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pollStart := time.Now()
+	listResp := importDo(t, s, "GET", "/imports", "alice", "")
+	pollWait := time.Since(pollStart)
+	holdRelease()
+	if listResp.Code != 200 || pollWait >= stagingLockTimeout {
+		t.Fatalf("poll waited on staging lock (%s): %d %s", pollWait, listResp.Code, listResp.Body.String())
+	}
+
+	// When Nextcloud genuinely exceeds stagingOpTimeout, the response carries
+	// import_timed_out (504) and never leaks raw Go "context deadline exceeded" or internal URLs.
+	slow := prepareUpload(t, s, "alice", "stalled-dav.opus")
+	files["alice/"+slow.StagedPath] = 10
+	stagingOpTimeout = 40 * time.Millisecond
+	propfindDelay = 250 * time.Millisecond
+	w := importDo(t, s, "POST", "/imports/"+slow.ID+"/staged", "alice", "")
+	if w.Code != http.StatusGatewayTimeout {
+		t.Fatalf("expected 504 on DAV timeout, got %d %s", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `"error_code":"import_timed_out"`) {
+		t.Fatalf("missing import_timed_out code: %s", body)
+	}
+	for _, leaked := range []string{"context deadline exceeded", "127.0.0.1", "Propfind"} {
+		if strings.Contains(body, leaked) {
+			t.Fatalf("leaked internal error detail %q in %s", leaked, body)
+		}
+	}
+
+	// Lease-expiry reconciliation that times out must leave uninspected complete
+	// uploads pending rather than permanently failing them, so the next check confirms them.
+	_, err = s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), slow.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.reconcileUploads(context.Background(), "alice")
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), slow.ID); current.State != importStateUploading {
+		t.Fatalf("timed-out reconciliation failed a complete upload: %+v", current)
+	}
+	// Backoff keeps immediate polls off DAV and off userLocks until uploadInspectBackoff elapses.
+	callsBefore := propfindCalls.Load()
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != 200 {
+		t.Fatalf("list during backoff: %d %s", w.Code, w.Body.String())
+	}
+	if propfindCalls.Load() != callsBefore {
+		t.Fatalf("poll retried PROPFIND before uploadInspectBackoff elapsed")
+	}
+	time.Sleep(uploadInspectBackoff + 15*time.Millisecond)
+	stagingOpTimeout = 400 * time.Millisecond
+	propfindDelay = 0
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"`+slow.ID+`"`) {
+		t.Fatalf("list after recovery: %d %s", w.Code, w.Body.String())
+	}
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), slow.ID); current.State != importStateStaged {
+		t.Fatalf("expected staged once DAV recovered, got %+v", current)
+	}
+
+	// An upstream HTTP 504 from Nextcloud's proxy is also coded as import_timed_out,
+	// whereas a permanent DAV refusal (403) settles an expired upload to upload_failed
+	// so it does not stay stuck in uploading forever.
+	upstream504 := prepareUpload(t, s, "alice", "proxy-timeout.opus")
+	propfindStatus = http.StatusGatewayTimeout
+	if gw := importDo(t, s, "POST", "/imports/"+upstream504.ID+"/staged", "alice", ""); gw.Code != http.StatusGatewayTimeout || !strings.Contains(gw.Body.String(), `"error_code":"import_timed_out"`) {
+		t.Fatalf("expected 504 import_timed_out for upstream 504, got %d %s", gw.Code, gw.Body.String())
+	}
+	forbidden := prepareUpload(t, s, "alice", "forbidden.opus")
+	_, err = s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), forbidden.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	propfindStatus = http.StatusForbidden
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != 200 {
+		t.Fatalf("list with 403 upload: %d %s", w.Code, w.Body.String())
+	}
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), forbidden.ID); current.State != importStateUploadFailed {
+		t.Fatalf("permanent 403 should settle expired upload to upload_failed, got %+v", current)
+	}
+
+	// Persistent transient DAV failures also eventually settle to upload_failed
+	// after uploadInspectMaxTries so the row never remains unremovable forever.
+	persistent504 := prepareUpload(t, s, "alice", "persistent-504.opus")
+	_, err = s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), persistent504.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	propfindStatus = http.StatusGatewayTimeout
+	s.reconcileUploads(context.Background(), "alice")
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), persistent504.ID); current.State != importStateUploading {
+		t.Fatalf("first transient 504 should stay uploading, got %+v", current)
+	}
+	time.Sleep(uploadInspectBackoff + 15*time.Millisecond)
+	s.reconcileUploads(context.Background(), "alice")
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), persistent504.ID); current.State != importStateUploadFailed {
+		t.Fatalf("exhausted transient 504s should settle to upload_failed, got %+v", current)
+	}
+}
+
+func TestReconcileMultipleSlowExpiredUploadsYieldsToHeartbeat(t *testing.T) {
+	s, files, _ := stagingFixture(t)
+	prevLock, prevOp, prevBackoff := stagingLockTimeout, stagingOpTimeout, uploadInspectBackoff
+	stagingLockTimeout = 250 * time.Millisecond
+	stagingOpTimeout = 800 * time.Millisecond
+	uploadInspectBackoff = 80 * time.Millisecond
+	t.Cleanup(func() {
+		stagingLockTimeout = prevLock
+		stagingOpTimeout = prevOp
+		uploadInspectBackoff = prevBackoff
+	})
+
+	exp1 := prepareUpload(t, s, "alice", "expired-1.opus")
+	exp2 := prepareUpload(t, s, "alice", "expired-2.opus")
+	live := prepareUpload(t, s, "alice", "live.opus")
+	oldLiveLease := time.Now().Add(-30 * time.Second).UTC().Format(time.RFC3339Nano)
+	if _, err := s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, oldLiveLease, live.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, job := range []ImportJob{exp1, exp2} {
+		files["alice/"+job.StagedPath] = 10
+		if _, err := s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), job.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var propfindCalls atomic.Int32
+	var heartbeatBeforeSecond atomic.Bool
+	firstPropfind := make(chan struct{})
+	var propfindDelay atomic.Int64
+	propfindDelay.Store(int64(160 * time.Millisecond))
+
+	base := s.client.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			n := propfindCalls.Add(1)
+			if n == 1 {
+				close(firstPropfind)
+			} else if n == 2 {
+				if current, ok, _ := s.rt.store.ImportJob(context.Background(), live.ID); ok && current.UpdatedAt != oldLiveLease {
+					heartbeatBeforeSecond.Store(true)
+				}
+			}
+			select {
+			case <-time.After(time.Duration(propfindDelay.Load())):
+			case <-r.Context().Done():
+				return nil, r.Context().Err()
+			}
+		}
+		return base.RoundTrip(r)
+	})}
+
+	// Two 160 ms inspections exceed stagingLockTimeout (250 ms) together, so holding
+	// userLocks across the whole loop would starve a concurrent heartbeat (503).
+	// Releasing userLocks between items lets the heartbeat interleave cleanly.
+	listDone := make(chan int, 1)
+	go func() {
+		w := importDo(t, s, "GET", "/imports", "alice", "")
+		listDone <- w.Code
+	}()
+	select {
+	case <-firstPropfind:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first PROPFIND never started")
+	}
+
+	hb := importDo(t, s, "POST", "/imports/"+live.ID+"/heartbeat", "alice", "")
+	if hb.Code != http.StatusOK {
+		t.Fatalf("heartbeat starved by multi-upload reconciliation: %d %s", hb.Code, hb.Body.String())
+	}
+	if code := <-listDone; code != http.StatusOK {
+		t.Fatalf("GET /imports failed: %d", code)
+	}
+	if !heartbeatBeforeSecond.Load() {
+		t.Fatalf("expected heartbeat to acquire userLocks before second PROPFIND (calls=%d)", propfindCalls.Load())
+	}
+	for _, id := range []string{exp1.ID, exp2.ID} {
+		if current, _, _ := s.rt.store.ImportJob(context.Background(), id); current.State != importStateStaged {
+			t.Fatalf("expected %s staged, got %+v", id, current)
+		}
+	}
+
+	// When one inspection holds userLocks past stagingLockTimeout, the pass stops
+	// after that upload and cools down for uploadInspectBackoff so back-to-back polls
+	// cannot chain multi-timeout lock holds against a live upload.
+	exp3 := prepareUpload(t, s, "alice", "expired-3.opus")
+	exp4 := prepareUpload(t, s, "alice", "expired-4.opus")
+	for _, job := range []ImportJob{exp3, exp4} {
+		files["alice/"+job.StagedPath] = 10
+		if _, err := s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), job.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	propfindDelay.Store(int64(300 * time.Millisecond))
+	callsBefore := propfindCalls.Load()
+	slowPoll1 := make(chan int, 1)
+	slowPoll2 := make(chan int, 1)
+	go func() {
+		slowPoll1 <- importDo(t, s, "GET", "/imports", "alice", "").Code
+	}()
+	// Start an overlapping poll while exp3's PROPFIND has < stagingLockTimeout left:
+	// it passes the pre-lock check, waits for userLocks, and must honor the cooldown
+	// poll 1 sets upon finishing rather than immediately inspecting exp4.
+	time.Sleep(150 * time.Millisecond)
+	go func() {
+		slowPoll2 <- importDo(t, s, "GET", "/imports", "alice", "").Code
+	}()
+	if code := <-slowPoll1; code != http.StatusOK {
+		t.Fatalf("first slow poll failed: %d", code)
+	}
+	if code := <-slowPoll2; code != http.StatusOK {
+		t.Fatalf("overlapping slow poll failed: %d", code)
+	}
+	if got := propfindCalls.Load() - callsBefore; got != 1 {
+		t.Fatalf("expected slow pass + overlapping poll to stop after 1 inspection, ran %d", got)
+	}
+	// Immediate poll during cooldown stays off DAV so heartbeats run uncontested.
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != http.StatusOK {
+		t.Fatalf("list during cooldown: %d %s", w.Code, w.Body.String())
+	}
+	if got := propfindCalls.Load() - callsBefore; got != 1 {
+		t.Fatalf("poll during cooldown ran another PROPFIND (%d)", got)
+	}
+	if hb2 := importDo(t, s, "POST", "/imports/"+live.ID+"/heartbeat", "alice", ""); hb2.Code != http.StatusOK {
+		t.Fatalf("heartbeat during cooldown failed: %d %s", hb2.Code, hb2.Body.String())
+	}
+	time.Sleep(uploadInspectBackoff + 20*time.Millisecond)
+	propfindDelay.Store(0)
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != http.StatusOK {
+		t.Fatalf("list after cooldown: %d %s", w.Code, w.Body.String())
+	}
+	for _, id := range []string{exp3.ID, exp4.ID} {
+		if current, _, _ := s.rt.store.ImportJob(context.Background(), id); current.State != importStateStaged {
+			t.Fatalf("expected %s staged after cooldown, got %+v", id, current)
+		}
+	}
+	s.mu.Lock()
+	remainingCooldowns := len(s.userInspectCooldown)
+	s.mu.Unlock()
+	if remainingCooldowns != 0 {
+		t.Fatalf("expected expired userInspectCooldown entries evicted, got %d", remainingCooldowns)
 	}
 }

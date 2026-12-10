@@ -1,7 +1,9 @@
 import { mount, unmount } from "svelte";
+import { get } from "svelte/store";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import ImportPanel from "./ImportPanel.svelte";
+import { LL } from "../../i18n";
 import { StaticCatalogProvider } from "../../viewer/dataProvider";
 import type { DataProvider } from "../../viewer/dataProvider";
 import type { ImportJobRecord } from "../../viewer/imports";
@@ -375,6 +377,362 @@ it("says what an audio import is doing", async () => {
  await expect.element(page.getByText("Waiting for a recording to finish…")).toBeVisible();
  await expect.element(page.getByText("Weekly sync")).toBeVisible();
  await expect.element(page.getByText("Meeting created")).toBeVisible();
+});
+
+it("shows Removing… while Remove runs, prevents repeat clicks, and refreshes even on failure", async () => {
+ const text = get(LL).viewer.browse.import;
+ let jobs = [job("stalled", "staged")];
+ let finishRemove!: () => void;
+ const removeImport = vi.fn(() => new Promise<void>((resolve) => { finishRemove = resolve; }));
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: vi.fn(async () => [...jobs]),
+  retryImport: vi.fn(async () => {}),
+  removeImport,
+ });
+ open(provider);
+ await expect.element(page.getByRole("button", { name: "Remove" })).toBeVisible();
+ await page.getByRole("button", { name: "Remove" }).click();
+ await expect.element(page.getByText(text.removing(), { exact: true })).toBeVisible();
+ expect(page.getByRole("button", { name: "Remove" }).elements()).toHaveLength(0);
+ expect(page.getByRole("button", { name: "Retry" }).elements()).toHaveLength(0);
+ expect(removeImport).toHaveBeenCalledTimes(1);
+
+ jobs = [];
+ finishRemove();
+ await expect.element(page.getByText("stalled.json", { exact: true })).not.toBeInTheDocument();
+});
+
+it("explains Retry and Remove on staged uploads, warning when another import of the file ran or finished", async () => {
+ const text = get(LL).viewer.browse.import;
+ let jobs: ImportJobRecord[] = [{ ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" }];
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => jobs,
+  retryImport: vi.fn(async () => {}),
+  removeImport: vi.fn(async () => {}),
+ });
+ open(provider);
+ await expect.element(page.getByText(text.staged_hint(), { exact: true })).toBeVisible();
+
+ // Another unconfirmed upload still in flight does not claim the import is already running.
+ jobs = [
+  { ...job("attempt-2", "uploading"), sourceName: "Chris - Talk.opus" },
+  { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" },
+ ];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_hint(), { exact: true })).toBeVisible();
+
+ jobs = [
+  { ...job("attempt-2", "validating"), sourceName: "Chris - Talk.opus" },
+  { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" },
+ ];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_active_hint(), { exact: true })).toBeVisible();
+
+ jobs = [
+  { ...job("attempt-2", "done"), sourceName: "Chris - Talk.opus", expectedBytes: 17000000 },
+  { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus", expectedBytes: 17000000 },
+ ];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_duplicate_hint(), { exact: true })).toBeVisible();
+
+ // Different byte sizes with the same generic filename are distinct files.
+ jobs = [
+  { ...job("attempt-2", "done"), sourceName: "recording.opus", expectedBytes: 5000000 },
+  { ...job("attempt-1", "staged"), sourceName: "recording.opus", expectedBytes: 17000000 },
+ ];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_hint(), { exact: true })).toBeVisible();
+
+ // A staged upload whose temporary file was swept does not offer Retry or tell the reader to Retry.
+ jobs = [{ ...job("attempt-1", "staged"), stagingState: "removed" }];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_removed_hint(), { exact: true })).toBeVisible();
+ expect(page.getByRole("button", { name: "Retry" }).elements()).toHaveLength(0);
+});
+
+it("suppresses a start timeout when the refreshed list shows the upload already started, and lets alerts be dismissed", async () => {
+ let jobs: ImportJobRecord[] = [];
+ let failStartWithStartedJob = true;
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => jobs,
+  stageImportUpload: vi.fn(async () => ".CassiniImports/started.json"),
+  startImports: vi.fn(async () => {
+   if (failStartWithStartedJob) {
+    jobs = [{ ...job("started", "done"), stagedPath: ".CassiniImports/started.json" }];
+    throw new Error("Cassini took too long to answer.");
+   }
+   jobs = [{ ...job("stranded", "staged"), stagedPath: ".CassiniImports/started.json" }];
+   throw new Error("Cassini took too long to answer.");
+  }),
+ });
+ open(provider);
+ const drop = async () => {
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+  const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+  input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+  await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ };
+
+ await drop();
+ await expect.element(page.getByText("started.json", { exact: true })).toBeVisible();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+
+ failStartWithStartedJob = false;
+ await drop();
+ await expect.element(page.getByText("Cassini took too long to answer.", { exact: true })).toBeVisible();
+ await page.getByRole("button", { name: get(LL).common.action.dismiss(), exact: true }).click();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+
+ // A later action's error raised while post-submit refreshJobs() is still in flight is preserved.
+ let finishPostSubmitList!: (value: ImportJobRecord[]) => void;
+ let holdNextList = false;
+ const raceProvider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: vi.fn(() =>
+   holdNextList
+    ? new Promise<ImportJobRecord[]>((resolve) => { holdNextList = false; finishPostSubmitList = resolve; })
+    : Promise.resolve([job("other", "failed"), { ...job("started", "done"), stagedPath: ".CassiniImports/race.json" }]),
+  ),
+  stageImportUpload: vi.fn(async () => ".CassiniImports/race.json"),
+  startImports: vi.fn(async () => {
+   holdNextList = true;
+   throw new Error("Start timed out");
+  }),
+  retryImport: vi.fn(async () => { throw new Error("Newer retry failure"); }),
+ });
+ await unmount(app!); app = undefined; host.remove(); open(raceProvider);
+ await expect.element(page.getByText("other.json", { exact: true })).toBeVisible();
+ const transfer = new DataTransfer();
+ transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ await vi.waitFor(() => expect(finishPostSubmitList).toBeTypeOf("function"));
+ await page.getByRole("button", { name: "Retry", exact: true }).click();
+ await expect.element(page.getByText("Newer retry failure", { exact: true })).toBeVisible();
+ finishPostSubmitList([job("other", "failed"), { ...job("started", "done"), stagedPath: ".CassiniImports/race.json" }]);
+ await expect.element(page.getByText("started.json", { exact: true })).toBeVisible();
+ await expect.element(page.getByText("Newer retry failure", { exact: true })).toBeVisible();
+
+ // If the immediate post-submit refresh also fails, clicking Try again reconciles and clears the start timeout.
+ let failNextList = false;
+ let recoveredJobs: ImportJobRecord[] = [];
+ const delayedRefreshProvider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: vi.fn(async () => {
+   if (failNextList) {
+    failNextList = false;
+    throw new Error("List temporarily unavailable");
+   }
+   return recoveredJobs;
+  }),
+  stageImportUpload: vi.fn(async () => ".CassiniImports/delayed.json"),
+  startImports: vi.fn(async () => {
+   recoveredJobs = [{ ...job("delayed", "done"), stagedPath: ".CassiniImports/delayed.json" }];
+   failNextList = true;
+   throw new Error("Start timed out");
+  }),
+ });
+ await unmount(app!); app = undefined; host.remove(); open(delayedRefreshProvider);
+ const delayedTransfer = new DataTransfer();
+ delayedTransfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+ const delayedInput = host.querySelector('input[type="file"]') as HTMLInputElement;
+ delayedInput.files = delayedTransfer.files; delayedInput.dispatchEvent(new Event("change", { bubbles: true }));
+ await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ await expect.element(page.getByText("List temporarily unavailable", { exact: true })).toBeVisible();
+ await page.getByRole("button", { name: get(LL).common.action.try_again(), exact: true }).click();
+ await expect.element(page.getByText("delayed.json", { exact: true })).toBeVisible();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("polls for late starts only when the start failure is uncertain, not on definitive refusals", async () => {
+ const activePollCallbacks = new Map<ReturnType<typeof setInterval>, () => void>();
+ const origSetInterval = window.setInterval.bind(window);
+ const origClearInterval = window.clearInterval.bind(window);
+ const setSpy = vi.spyOn(window, "setInterval").mockImplementation(((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+  const id = origSetInterval(handler, timeout, ...args);
+  if (timeout === 2500 && typeof handler === "function") {
+   activePollCallbacks.set(id, handler as () => void);
+  }
+  return id;
+ }) as typeof window.setInterval);
+ const clearSpy = vi.spyOn(window, "clearInterval").mockImplementation(((id?: number) => {
+  if (id !== undefined) activePollCallbacks.delete(id as unknown as ReturnType<typeof setInterval>);
+  origClearInterval(id);
+ }) as typeof window.clearInterval);
+
+ try {
+  let listedJobs: ImportJobRecord[] = [];
+  let startQueue: Array<() => never> = [];
+  let stagedSeq = 0;
+  const listImports = vi.fn(async () => listedJobs);
+  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+   listImports,
+   stageImportUpload: vi.fn(async (file: File) => `.CassiniImports/${++stagedSeq}-${file.name}`),
+   startImports: vi.fn(async (files: Array<{ stagedPath: string }>) => {
+    const stagedPath = files[0]!.stagedPath;
+    if (!listedJobs.some((existing) => existing.stagedPath === stagedPath)) {
+     listedJobs = [...listedJobs, { ...job(`attempt-${stagedSeq}`, "staged"), stagedPath }];
+    }
+    const fail = startQueue.shift();
+    if (fail) fail();
+    return [];
+   }),
+  });
+  open(provider);
+  await vi.waitFor(() => expect(listImports).toHaveBeenCalled());
+
+  const dropAndSubmit = async (names = ["meeting.json"]) => {
+   const transfer = new DataTransfer();
+   for (const name of names) {
+    transfer.items.add(new File([JSON.stringify(fixture)], name, { type: "application/json" }));
+   }
+   const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+   input.files = transfer.files;
+   input.dispatchEvent(new Event("change", { bubbles: true }));
+   const label = names.length === 1 ? "Import 1 meeting" : `Import ${names.length} meetings`;
+   await page.getByRole("button", { name: label, exact: true }).click();
+  };
+
+  // A definitive 409 refusal leaves no active follow-up polling timer.
+  startQueue = [() => {
+   throw Object.assign(new Error("The upload could not be used. Add the file again."), {
+    status: 409,
+    errorCode: "import_add_again",
+   });
+  }];
+  await dropAndSubmit();
+  await expect.element(page.getByText("The upload could not be used. Add the file again.", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("attempt-1.json", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(0);
+
+  // A coded 503 import_busy refusal (returned before taking the staging lock) is definitive,
+  // whereas an uncoded gateway 503 (proxy lost upstream mid-request) still reconciles late starts.
+  startQueue = [() => {
+   throw Object.assign(new Error("Cassini is busy right now. Try again in a moment."), {
+    status: 503,
+    errorCode: "import_busy",
+   });
+  }];
+  await dropAndSubmit();
+  await expect.element(page.getByText("Cassini is busy right now. Try again in a moment.", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(0);
+
+  startQueue = [() => {
+   throw Object.assign(new Error("Request failed (HTTP 503)."), { status: 503 });
+  }];
+  await dropAndSubmit(["gateway503.json"]);
+  await expect.element(page.getByText("Request failed (HTTP 503).", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(1);
+  listedJobs = listedJobs.map((existing) =>
+   existing.stagedPath.endsWith("gateway503.json") ? { ...existing, state: "done" } : existing,
+  );
+  const [gatewayPollTick] = activePollCallbacks.values();
+  gatewayPollTick();
+  await vi.waitFor(() => expect(host.querySelector('[role="alert"]')).toBeNull());
+  expect(activePollCallbacks.size).toBe(0);
+
+  // An uncertain 504 timeout schedules bounded follow-up polling and clears once the server commits late.
+  startQueue = [() => {
+   throw Object.assign(new Error("Cassini took too long to answer."), {
+    status: 504,
+    errorCode: "import_timed_out",
+   });
+  }];
+  await dropAndSubmit(["timeout504.json"]);
+  await expect.element(page.getByText("Cassini took too long to answer.", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(1);
+
+  listedJobs = listedJobs.map((existing) =>
+   existing.stagedPath.endsWith("timeout504.json") ? { ...existing, state: "done" } : existing,
+  );
+  const [pollTick] = activePollCallbacks.values();
+  pollTick();
+  await vi.waitFor(() => expect(host.querySelector('[role="alert"]')).toBeNull());
+  expect(activePollCallbacks.size).toBe(0);
+
+  // In a mixed batch (definitive 409 on file 1, uncertain 504 on file 2 that committed late),
+  // confirming file 2 clears the timeout warning and restores file 1's actionable refusal.
+  startQueue = [
+   () => {
+    throw Object.assign(new Error("The upload could not be used. Add the file again."), {
+     status: 409,
+     errorCode: "import_add_again",
+    });
+   },
+   () => {
+    throw Object.assign(new Error("Cassini took too long to answer."), {
+     status: 504,
+     errorCode: "import_timed_out",
+    });
+   },
+  ];
+  await dropAndSubmit(["first.json", "second.json"]);
+  await expect.element(page.getByText("Cassini took too long to answer.", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(1);
+
+  listedJobs = listedJobs.map((existing) =>
+   existing.stagedPath.endsWith("second.json") ? { ...existing, state: "done" } : existing,
+  );
+  const [mixedPollTick] = activePollCallbacks.values();
+  mixedPollTick();
+  await expect.element(page.getByText("The upload could not be used. Add the file again.", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(0);
+
+  // Reverse mixed batch (uncertain 504 on file 1, definitive 409 on file 2):
+  // follow-up polling still runs for file 1 so Recent imports refreshes its late commit,
+  // while keeping file 2's refusal displayed.
+  startQueue = [
+   () => {
+    throw Object.assign(new Error("Cassini took too long to answer."), {
+     status: 504,
+     errorCode: "import_timed_out",
+    });
+   },
+   () => {
+    throw Object.assign(new Error("The upload could not be used. Add the file again."), {
+     status: 409,
+     errorCode: "import_add_again",
+    });
+   },
+  ];
+  await dropAndSubmit(["third.json", "fourth.json"]);
+  await expect.element(page.getByText("The upload could not be used. Add the file again.", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(1);
+
+  listedJobs = listedJobs.map((existing) =>
+   existing.stagedPath.endsWith("third.json") ? { ...existing, state: "done" } : existing,
+  );
+  const [reverseMixedPollTick] = activePollCallbacks.values();
+  reverseMixedPollTick();
+  await vi.waitFor(() => expect(activePollCallbacks.size).toBe(0));
+  await expect.element(page.getByText("The upload could not be used. Add the file again.", { exact: true })).toBeVisible();
+
+  // An older initial listImports snapshot still populates active jobs and starts polling
+  // even if an overlapping newer refresh rejected earlier.
+  let resolveInitial!: (value: ImportJobRecord[]) => void;
+  let callCount = 0;
+  const overlapProvider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+   listImports: vi.fn(() => {
+    callCount += 1;
+    if (callCount === 1) {
+     return new Promise<ImportJobRecord[]>((resolve) => { resolveInitial = resolve; });
+    }
+    if (callCount === 2) {
+     return Promise.reject(new Error("Transient list glitch"));
+    }
+    return Promise.resolve([job("recovered-active", "done")]);
+   }),
+  });
+  await unmount(app!); app = undefined; host.remove();
+  open(overlapProvider);
+  await expect.element(page.getByText("Transient list glitch", { exact: true })).toBeVisible();
+  resolveInitial([job("recovered-active", "validating")]);
+  await expect.element(page.getByText("recovered-active.json", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(1);
+ } finally {
+  setSpy.mockRestore();
+  clearSpy.mockRestore();
+ }
 });
 
 // #475: a picked file whose recording Cassini already holds is not uploaded.

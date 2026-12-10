@@ -230,7 +230,25 @@ func (s *Store) CreateImportJobs(ctx context.Context, jobs []ImportJob) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for i := range jobs {
+		j := &jobs[i]
+		if j.State != importStateUploading {
+			j.State = importStateQueued
+		}
+		if j.Kind == "" {
+			j.Kind = importKindMeeting
+		}
+		j.CreatedAt = now
+		j.UpdatedAt = now
+		j.Origin = "upload"
+		if j.isCLI() {
+			j.Origin = "cli"
+		}
+	}
+	return nil
 }
 
 // ImportJobsFor lists one caller's import jobs, newest first. The list surface
@@ -491,17 +509,27 @@ func (s *Store) CancelImportJob(ctx context.Context, id string) error {
 // RetryImportJob queues a staged file or re-queues a failed/canceled import.
 // Upload failures are deliberately excluded: they require a new upload.
 func (s *Store) RetryImportJob(ctx context.Context, id string) error {
+	_, _, err := s.retryImportJob(ctx, id)
+	return err
+}
+
+func (s *Store) retryImportJob(ctx context.Context, id string) (bool, string, error) {
 	job, _, err := s.ImportJob(ctx, id)
 	if err != nil {
-		return err
+		return false, "", err
 	}
 	if job.isCLI() {
-		return errors.New(importCLIRecovery)
+		return false, "", errors.New(importCLIRecovery)
 	}
-	_, err = s.db.ExecContext(ctx,
+	now := nowUTCString()
+	result, err := s.db.ExecContext(ctx,
 		`UPDATE import_jobs SET state=?,phase='',error='',updated_at=? WHERE id=? AND state IN (?,?,?) AND staging_state!='removed' AND cleared_at=''`,
-		importStateQueued, nowUTCString(), id, importStateFailed, importStateCanceled, importStateStaged)
-	return err
+		importStateQueued, now, id, importStateFailed, importStateCanceled, importStateStaged)
+	if err != nil {
+		return false, "", err
+	}
+	n, err := result.RowsAffected()
+	return n > 0, now, err
 }
 
 // doneImportDeliveries lists the delivered names of completed imports: the
@@ -561,10 +589,19 @@ func (s *Store) TouchImportUpload(ctx context.Context, id string) (bool, error) 
 // whole in the caller's Files. A row that left uploading meanwhile is left as
 // it is.
 func (s *Store) ConfirmImportUpload(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx,
+	_, err := s.confirmImportUpload(ctx, id)
+	return err
+}
+
+func (s *Store) confirmImportUpload(ctx context.Context, id string) (bool, error) {
+	result, err := s.db.ExecContext(ctx,
 		`UPDATE import_jobs SET state=?,staging_state='present',error='',updated_at=? WHERE id=? AND state=?`,
 		importStateStaged, nowUTCString(), id, importStateUploading)
-	return err
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n > 0, err
 }
 
 // MarkImportStagingRemoved records that the staged file is gone. The row stays

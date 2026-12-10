@@ -91,6 +91,56 @@ func TestCreateImportRefusesABadRequest(t *testing.T) {
 	}
 }
 
+func TestSubmitBatchValidatesAllPathsBeforeQueueingAny(t *testing.T) {
+	s := importHandlerService(t)
+	ctx := context.Background()
+	w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/one.opus","sourceName":"one.opus","expectedBytes":10}]}`)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("prepare: %d %s", w.Code, w.Body.String())
+	}
+	var prepared struct {
+		Imports []ImportJob `json:"imports"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &prepared); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.rt.store.ConfirmImportUpload(ctx, prepared.Imports[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	refused := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":".CassiniImports/one.opus"},{"stagedPath":".CassiniImports/missing.opus"}]}`)
+	if refused.Code != http.StatusConflict || !strings.Contains(refused.Body.String(), `"error_code":"import_add_again"`) {
+		t.Fatalf("expected 409 import_add_again, got %d %s", refused.Code, refused.Body.String())
+	}
+	current, _, _ := s.rt.store.ImportJob(ctx, prepared.Imports[0].ID)
+	if current.State != importStateStaged {
+		t.Fatalf("valid sibling was queued despite batch refusal: %s", current.State)
+	}
+
+	// A staged upload whose temporary file was swept cannot be submitted as queued.
+	if err := s.rt.store.MarkImportStagingRemoved(ctx, prepared.Imports[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	swept := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":".CassiniImports/one.opus"}]}`)
+	if swept.Code != http.StatusConflict || !strings.Contains(swept.Body.String(), `"error_code":"import_add_again"`) {
+		t.Fatalf("expected 409 import_add_again on swept staged upload, got %d %s", swept.Code, swept.Body.String())
+	}
+	if after, _, _ := s.rt.store.ImportJob(ctx, prepared.Imports[0].ID); after.State != importStateStaged {
+		t.Fatalf("swept staged upload changed state: %s", after.State)
+	}
+
+	// Once an import is done, completion removes its spent staging file; a
+	// repeat submit or retry must report the finished row rather than 409 add_again.
+	if err := s.rt.store.SetImportJobOutcome(ctx, prepared.Imports[0].ID, "done.opus", 99, nowUTCString()); err != nil {
+		t.Fatal(err)
+	}
+	if repeat := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":".CassiniImports/one.opus"}]}`); repeat.Code != http.StatusAccepted {
+		t.Fatalf("repeat submit on done job with removed staging: %d %s", repeat.Code, repeat.Body.String())
+	}
+	if retryDone := importDo(t, s, http.MethodPost, importsURLPath+"/"+prepared.Imports[0].ID+"/retry", "alice", ""); retryDone.Code != http.StatusOK {
+		t.Fatalf("repeat retry on done job with removed staging: %d %s", retryDone.Code, retryDone.Body.String())
+	}
+}
+
 // #508: a file over the administrator's size limit is refused when it is
 // asked for, before any upload, and the refusal says what the limit is.
 func TestCreateImportRefusesAFileOverTheSizeSetting(t *testing.T) {

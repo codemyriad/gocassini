@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -14,6 +15,18 @@ import (
 )
 
 const ncFilesACLMediaType = "application/xml; charset=utf-8"
+
+type davStatusError struct {
+	method string
+	path   string
+	status int
+}
+
+func (e davStatusError) Error() string {
+	return fmt.Sprintf("%s %s -> %d", e.method, e.path, e.status)
+}
+
+var errDAVInvalidMultistatus = errors.New("invalid WebDAV multistatus")
 
 // The compatibility catalog is assembled for each caller from current shares.
 func (c ExAppConfig) resolveCatalogForCaller(ctx context.Context, client *http.Client, caller string, logger *log.Logger) ([]byte, error) {
@@ -73,7 +86,7 @@ func (c ExAppConfig) davPropfindLeafState(ctx context.Context, client *http.Clie
 		return ncLeafState{}, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return ncLeafState{}, fmt.Errorf("PROPFIND %s -> %d", relPath, resp.StatusCode)
+		return ncLeafState{}, davStatusError{method: "PROPFIND", path: relPath, status: resp.StatusCode}
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
@@ -90,10 +103,10 @@ func (c ExAppConfig) davPropfindLeafState(ctx context.Context, client *http.Clie
 		} `xml:"response"`
 	}
 	if err := xml.Unmarshal(body, &ms); err != nil {
-		return ncLeafState{}, fmt.Errorf("parse leaf multistatus for %s: %w", relPath, err)
+		return ncLeafState{}, fmt.Errorf("%w: parse leaf multistatus for %s: %w", errDAVInvalidMultistatus, relPath, err)
 	}
 	if len(ms.Responses) == 0 {
-		return ncLeafState{}, fmt.Errorf("PROPFIND %s: multistatus named no resource", relPath)
+		return ncLeafState{}, fmt.Errorf("%w: PROPFIND %s: multistatus named no resource", errDAVInvalidMultistatus, relPath)
 	}
 	state := ncLeafState{Exists: true}
 	// A property the resource does not carry comes back in its own 404 propstat

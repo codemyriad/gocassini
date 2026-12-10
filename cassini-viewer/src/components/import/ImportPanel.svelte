@@ -76,6 +76,25 @@
   let jobs: ImportJobRecord[] = [];
   let jobsError = "";
   let submitError = "";
+  let submitErrorSeq = 0;
+  // How many follow-up 2.5 s polls to run after a timed-out start request
+  // still reads "staged", catching a late server commit without polling forever.
+  const PENDING_START_POLLS = 6;
+  let pendingStartCheck: {
+    errorSeq: number;
+    paths: string[];
+    fallbackError: string;
+    pollsLeft: number;
+    afterRefreshSeq: number;
+  } | null = null;
+  function setSubmitError(message: string): number {
+    submitError = message;
+    const seq = ++submitErrorSeq;
+    if (pendingStartCheck !== null && pendingStartCheck.errorSeq !== seq) {
+      pendingStartCheck = null;
+    }
+    return seq;
+  }
   let jobsLoaded = false;
   let submitting = false;
   let dragOver = false;
@@ -112,6 +131,9 @@
   // --- the jobs poll -------------------------------------------------------
 
   let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let refreshSeq = 0;
+  let appliedDataSeq = 0;
+  let latestRefreshSeq = 0;
   // The largest file this server imports (#508), from the last list.
   let maxFileBytes = maxImportFileBytes;
   let previousStates = new Map<string, string>();
@@ -122,34 +144,49 @@
 
   async function refreshJobs() {
     if (!dataProvider.listImports) return;
+    const seq = ++refreshSeq;
     try {
       const listed = await dataProvider.listImports();
-      const limit = dataProvider.importMaxFileBytes?.() ?? maxImportFileBytes;
-      if (limit !== maxFileBytes) {
-        maxFileBytes = limit;
-        recheckSizes();
+      if (seq >= appliedDataSeq) {
+        appliedDataSeq = seq;
+        const limit = dataProvider.importMaxFileBytes?.() ?? maxImportFileBytes;
+        if (limit !== maxFileBytes) {
+          maxFileBytes = limit;
+          recheckSizes();
+        }
+        let landed = 0;
+        for (const job of listed) {
+          const before = previousStates.get(job.id);
+          if (before && before !== "done" && job.state === "done") landed++;
+        }
+        if (landed > 0) {
+          // A meeting just landed: the list should not wait a minute for its
+          // poll to notice, and the button says so for a few seconds.
+          dispatch("imported");
+          justImported += landed;
+          if (justImportedTimer !== null) clearTimeout(justImportedTimer);
+          justImportedTimer = setTimeout(() => {
+            justImported = 0;
+            justImportedTimer = null;
+          }, JUST_IMPORTED_MS);
+        }
+        previousStates = new Map(listed.map((job) => [job.id, job.state]));
+        jobs = listed;
+        reconcilePendingStartCheck(listed, seq);
       }
-      let landed = 0;
-      for (const job of listed) {
-        const before = previousStates.get(job.id);
-        if (before && before !== "done" && job.state === "done") landed++;
+      if (seq >= latestRefreshSeq) {
+        latestRefreshSeq = seq;
+        jobsError = "";
       }
-      if (landed > 0) {
-        // A meeting just landed: the list should not wait a minute for its
-        // poll to notice, and the button says so for a few seconds.
-        dispatch("imported");
-        justImported += landed;
-        if (justImportedTimer !== null) clearTimeout(justImportedTimer);
-        justImportedTimer = setTimeout(() => {
-          justImported = 0;
-          justImportedTimer = null;
-        }, JUST_IMPORTED_MS);
-      }
-      previousStates = new Map(listed.map((job) => [job.id, job.state]));
-      jobs = listed;
-      jobsError = "";
     } catch (error) {
-      jobsError = error instanceof Error ? error.message : String(error);
+      if (seq >= latestRefreshSeq) {
+        latestRefreshSeq = seq;
+        jobsError = error instanceof Error ? error.message : String(error);
+        if (pendingStartCheck !== null) {
+          if (pendingStartCheck.errorSeq !== submitErrorSeq) pendingStartCheck = null;
+          else if (seq > pendingStartCheck.afterRefreshSeq && pendingStartCheck.pollsLeft > 0) pendingStartCheck.pollsLeft -= 1;
+        }
+      }
     } finally {
       jobsLoaded = true;
     }
@@ -159,7 +196,10 @@
   function syncPolling() {
     // refreshJobs calls this before Svelte recomputes activeJobs. Read the
     // fresh jobs directly so retrying an idle job immediately restarts polling.
-    const wanted = jobs.some((job) => !importJobTerminal(job.state)) || submitting;
+    const wanted =
+      jobs.some((job) => !importJobTerminal(job.state)) ||
+      submitting ||
+      (pendingStartCheck !== null && pendingStartCheck.pollsLeft > 0);
     if (wanted && pollTimer === null) {
       // A hidden tab skips the poll: the server counts a recent poll as the
       // person watching, and does not send them a notification (#523).
@@ -233,7 +273,8 @@
   // --- drop & parse --------------------------------------------------------
 
   function acceptFiles(files: FileList | File[] | null) {
-    if (!files) return;
+    if (!files || files.length === 0) return;
+    setSubmitError("");
     for (const file of Array.from(files)) {
       const item: PendingItem = {
         key: `pf_${++keySequence}`,
@@ -429,13 +470,39 @@
   $: blocked = pending.some((item) => item.status === "ready" && audioProblem(item) !== "");
   $: skippedCount = pending.filter((item) => item.status === "invalid").length;
 
+  const DEFINITIVE_START_REFUSAL_CODES = new Set([
+    "import_busy",
+    "import_too_large",
+    "import_add_again",
+    "import_uploading",
+    "import_cancel_too_late",
+  ]);
+
+  // Only timeouts, uncoded 5xx gateway errors, and transport failures leave it
+  // uncertain whether the server queued the staged file; explicit refusals
+  // (409, 400, coded 503 import_busy before taking the lock, etc.) never commit late.
+  function isUncertainStartFailure(error: unknown): boolean {
+    if (typeof error === "object" && error !== null) {
+      const code = (error as { errorCode?: unknown }).errorCode;
+      if (typeof code === "string") {
+        if (DEFINITIVE_START_REFUSAL_CODES.has(code)) return false;
+        if (code === "import_timed_out") return true;
+      }
+      const status = (error as { status?: unknown }).status;
+      if (typeof status === "number" && status > 0) {
+        return status === 408 || status >= 500;
+      }
+    }
+    return true;
+  }
+
   async function submit() {
     if (submitting || readyCount === 0 || blocked) return;
     if (!dataProvider.stageImportUpload || !dataProvider.startImports) return;
     submitting = true;
     expandedKey = "";
     syncPolling();
-    submitError = "";
+    let ownErrorSeq = setSubmitError("");
     // The batch can outlive the sheet. Guard the work this tab still owns,
     // not the server jobs we continue to poll after the last handoff.
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
@@ -443,9 +510,12 @@
       event.returnValue = true; // Older browsers use this to request their native prompt.
     };
     window.addEventListener("beforeunload", warnBeforeLeaving);
+    const uncertainStarts = new Set<string>();
+    let definitiveError = "";
     try {
       for (const item of pending.filter((candidate) => candidate.status === "ready")) {
         patch(item.key, { status: "staging", sentBytes: 0 });
+        let stagedPath = "";
         try {
           // Sharing travels with the registration, so a retry of this attempt
           // reuses it; the submit below names the staged path only.
@@ -458,7 +528,7 @@
           const audio = item.preview?.format === "audio"
             ? { title: cleanAudioTitle(item.audioTitle ?? ""), recordedAt: audioRecordedAtUTC(item.audioStart ?? "") || undefined }
             : undefined;
-          const stagedPath = await dataProvider.stageImportUpload(item.file, (sent) => {
+          stagedPath = await dataProvider.stageImportUpload(item.file, (sent) => {
             patch(item.key, { sentBytes: sent });
           }, sharing, audio);
           // This upload is already durable. Queue it independently so a large
@@ -466,22 +536,76 @@
           removePending(item.key);
           await dataProvider.startImports([{ stagedPath }]);
         } catch (error) {
-          submitError = error instanceof Error ? error.message : String(error);
-          if (error instanceof Error && "importJobId" in error) removePending(item.key);
-          else patch(item.key, {
-            status: "failed",
-            reason: error instanceof Error ? error.message : String(error),
-          });
+          const message = error instanceof Error ? error.message : String(error);
+          ownErrorSeq = setSubmitError(message);
+          if (stagedPath !== "" && isUncertainStartFailure(error)) {
+            uncertainStarts.add(stagedPath);
+          } else {
+            definitiveError = message;
+            if (stagedPath === "") {
+              if (error instanceof Error && "importJobId" in error) removePending(item.key);
+              else patch(item.key, {
+                status: "failed",
+                reason: message,
+              });
+            }
+          }
         }
       }
     } catch (error) {
-      submitError = error instanceof Error ? error.message : String(error);
+      const message = error instanceof Error ? error.message : String(error);
+      definitiveError = message;
+      ownErrorSeq = setSubmitError(message);
     } finally {
       window.removeEventListener("beforeunload", warnBeforeLeaving);
       submitting = false;
       syncPolling();
     }
+    if (uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq) {
+      pendingStartCheck = {
+        errorSeq: ownErrorSeq,
+        paths: [...uncertainStarts],
+        fallbackError: definitiveError,
+        pollsLeft: PENDING_START_POLLS + 1,
+        afterRefreshSeq: refreshSeq,
+      };
+    }
     await refreshJobs();
+  }
+
+  // If startImports timed out after the server already queued or ran the upload,
+  // a subsequent list refresh sees it past "staged" and clears that submission's
+  // warning (or preserves/restores a definitive refusal from the same batch).
+  // A "staged" snapshot keeps polling briefly (pollsLeft) in case the server
+  // commits shortly after the client timed out, then stops polling while still
+  // allowing any later refresh to clear the warning if it moves forward.
+  function reconcilePendingStartCheck(listed: ImportJobRecord[], seq: number) {
+    if (pendingStartCheck === null) return;
+    if (pendingStartCheck.errorSeq !== submitErrorSeq) {
+      pendingStartCheck = null;
+      return;
+    }
+    const allStarted = pendingStartCheck.paths.every((path) =>
+      listed.some((job) => job.stagedPath === path && job.state !== "staged" && job.state !== "uploading" && job.state !== "upload_failed"),
+    );
+    if (allStarted) {
+      const fallback = pendingStartCheck.fallbackError;
+      pendingStartCheck = null;
+      setSubmitError(fallback);
+      return;
+    }
+    const stillWaiting = pendingStartCheck.paths.some((path) => {
+      const match = listed.find((job) => job.stagedPath === path);
+      if (!match) return seq <= pendingStartCheck!.afterRefreshSeq;
+      return match.state === "uploading" || (match.state === "staged" && match.stagingState !== "removed");
+    });
+    if (!stillWaiting) {
+      pendingStartCheck.pollsLeft = 0;
+      return;
+    }
+    if (seq > pendingStartCheck.afterRefreshSeq && pendingStartCheck.pollsLeft > 0) {
+      pendingStartCheck.pollsLeft -= 1;
+    }
   }
 
   // --- recent imports -------------------------------------------------------
@@ -503,34 +627,142 @@
     persistSet(CLEARED_KEY, cleared);
   }
 
+  type RowAction = "retrying" | "removing" | "canceling";
+  let busyActions = new Map<string, RowAction>();
+
+  function setBusyAction(id: string, action: RowAction | null) {
+    if (action === null) busyActions.delete(id);
+    else busyActions.set(id, action);
+    busyActions = new Map(busyActions);
+  }
+
+  function busyActionLabel(action: RowAction): string {
+    switch (action) {
+      case "removing":
+        return text.removing();
+      case "canceling":
+        return text.canceling();
+      default:
+        return $LL.common.action.retrying();
+    }
+  }
+
   async function cancelJob(job: ImportJobRecord) {
-    if (!dataProvider.cancelImport) return;
+    if (!dataProvider.cancelImport || busyActions.has(job.id)) return;
+    setBusyAction(job.id, "canceling");
     try {
       await dataProvider.cancelImport(job.id);
-      submitError = "";
+      setSubmitError("");
     } catch (error) {
-      submitError = error instanceof Error ? error.message : String(error);
+      setSubmitError(error instanceof Error ? error.message : String(error));
+    } finally {
+      await refreshJobs();
+      setBusyAction(job.id, null);
     }
-    await refreshJobs();
   }
 
   async function retryJob(job: ImportJobRecord) {
-    if (!dataProvider.retryImport) return;
+    if (!dataProvider.retryImport || busyActions.has(job.id)) return;
+    setBusyAction(job.id, "retrying");
     try {
       await dataProvider.retryImport(job.id);
-      submitError = "";
+      setSubmitError("");
       cleared.delete(job.id);
       persistSet(CLEARED_KEY, cleared);
     } catch (error) {
-      submitError = error instanceof Error ? error.message : String(error);
+      setSubmitError(error instanceof Error ? error.message : String(error));
+    } finally {
+      await refreshJobs();
+      setBusyAction(job.id, null);
     }
-    await refreshJobs();
   }
 
   async function removeJob(job: ImportJobRecord) {
-    if (!dataProvider.removeImport) return;
-    try { await dataProvider.removeImport(job.id); submitError = ""; await refreshJobs(); }
-    catch (error) { submitError = error instanceof Error ? error.message : String(error); }
+    if (!dataProvider.removeImport || busyActions.has(job.id)) return;
+    setBusyAction(job.id, "removing");
+    try {
+      await dataProvider.removeImport(job.id);
+      setSubmitError("");
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : String(error));
+    } finally {
+      await refreshJobs();
+      setBusyAction(job.id, null);
+    }
+  }
+
+  interface DuplicateCandidate {
+    id: string;
+    contentId?: string;
+    expectedBytes?: number;
+    done: boolean;
+  }
+
+  interface DuplicateCandidateIndex {
+    byContentId: Map<string, DuplicateCandidate[]>;
+    bySource: Map<string, DuplicateCandidate[]>;
+    byTitle: Map<string, DuplicateCandidate[]>;
+  }
+
+  function pushCandidate(map: Map<string, DuplicateCandidate[]>, key: string, entry: DuplicateCandidate) {
+    if (!key) return;
+    const list = map.get(key);
+    if (list) list.push(entry);
+    else map.set(key, [entry]);
+  }
+
+  function buildDuplicateIndex(allJobs: ImportJobRecord[]): DuplicateCandidateIndex {
+    const index: DuplicateCandidateIndex = {
+      byContentId: new Map(),
+      bySource: new Map(),
+      byTitle: new Map(),
+    };
+    for (const candidate of allJobs) {
+      const done = candidate.state === "done";
+      const active = !importJobTerminal(candidate.state) && candidate.state !== "uploading";
+      if (!done && !active) continue;
+      const entry: DuplicateCandidate = {
+        id: candidate.id,
+        contentId: candidate.contentId,
+        expectedBytes: candidate.expectedBytes,
+        done,
+      };
+      if (candidate.contentId) pushCandidate(index.byContentId, candidate.contentId, entry);
+      pushCandidate(index.bySource, candidate.sourceName.trim().toLowerCase(), entry);
+      pushCandidate(index.byTitle, (candidate.audioTitle ?? "").trim().toLowerCase(), entry);
+    }
+    return index;
+  }
+
+  $: duplicateIndex = buildDuplicateIndex(jobs);
+
+  // Explains what Retry and Remove will do on an "Uploaded, not started" row,
+  // calling out when the staged upload was swept or when a matching import ran.
+  function stagedHint(job: ImportJobRecord, index: DuplicateCandidateIndex): string {
+    if (job.state !== "staged") return "";
+    if (job.stagingState === "removed") return text.staged_removed_hint();
+    let sawDone = false;
+    let sawActive = false;
+    const consider = (entries: DuplicateCandidate[] | undefined, matchedByContentId: boolean) => {
+      if (!entries) return;
+      for (const entry of entries) {
+        if (entry.id === job.id) continue;
+        if (!matchedByContentId) {
+          if (job.contentId && entry.contentId) continue;
+          if (job.expectedBytes && entry.expectedBytes && job.expectedBytes !== entry.expectedBytes) continue;
+        }
+        if (entry.done) sawDone = true;
+        else sawActive = true;
+      }
+    };
+    if (job.contentId) {
+      consider(index.byContentId.get(job.contentId), true);
+    }
+    consider(index.bySource.get(job.sourceName.trim().toLowerCase()), false);
+    consider(index.byTitle.get((job.audioTitle ?? "").trim().toLowerCase()), false);
+    if (sawDone) return text.staged_duplicate_hint();
+    if (sawActive) return text.staged_active_hint();
+    return text.staged_hint();
   }
 
   const isCLI = (job: ImportJobRecord) => job.origin === "cli" || job.stagedPath.startsWith("local:");
@@ -821,10 +1053,18 @@
     {/if}
 
     {#if submitError}
-      <p role="alert" class="alert alert-warning alert-soft py-2 text-sm">{submitError}</p>
+      <div role="alert" class="alert alert-warning alert-soft py-2 text-sm import-alert">
+        <span>{submitError}</span>
+        <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={$LL.common.action.dismiss()} on:click={() => setSubmitError("")}>
+          <X size={14} aria-hidden="true" />
+        </button>
+      </div>
     {/if}
     {#if jobsError}
-      <p role="alert" class="alert alert-warning alert-soft py-2 text-sm">{jobsError}</p>
+      <div role="alert" class="alert alert-warning alert-soft py-2 text-sm import-alert">
+        <span>{jobsError}</span>
+        <button type="button" class="import-link" on:click={() => void refreshJobs()}>{$LL.common.action.try_again()}</button>
+      </div>
     {/if}
 
     {#if jobsLoaded && shownJobs.length > 0}
@@ -841,6 +1081,8 @@
             {@const running = !importJobTerminal(job.state)}
             <!-- A duplicate opens the meeting that already holds its recording. -->
             {@const canOpen = (job.state === "done" || (job.state === "failed" && job.errorCode === "duplicate")) && !!job.contentId && openableIds.has(job.contentId)}
+            {@const busy = busyActions.get(job.id)}
+            {@const hint = stagedHint(job, duplicateIndex)}
             <li class="import-item" class:import-item-error={isFailure(job)}>
               <div class="import-row">
                 {#if isFailure(job)}
@@ -872,33 +1114,40 @@
                       {settledLine(job)}{job.format === "json" ? ` · ${text.transcript_only_suffix()}` : ""} ·
                       <span class="import-sharing" title={sharing.title}>{sharing.line}</span>
                     </span>
+                    {#if hint && !busy}
+                      <span class="import-hint">{hint}</span>
+                    {/if}
                   {/if}
                 </div>
                 <span class="import-actions">
-                  <!-- Indexing comes after the meeting is added and shared: too late to cancel. -->
-                  {#if running && !fromCLI && job.state !== "uploading" && job.state !== "indexing"}
-                    <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={text.cancel_named({ name: job.sourceName })} on:click={() => void cancelJob(job)}>
-                      <X size={14} aria-hidden="true" />
-                    </button>
-                  {/if}
-                  {#if canRetry(job)}
-                    <button type="button" class="import-link" on:click={() => void retryJob(job)}>{$LL.common.action.retry()}</button>
-                  {/if}
-                  {#if canRemove(job)}
-                    <button type="button" class="import-link import-link-quiet" title={text.remove_title()} on:click={() => void removeJob(job)}>{$LL.common.action.remove()}</button>
-                  {/if}
-                  {#if canOpen}
-                    <button type="button" class="import-link" on:click={() => dispatch("openMeeting", job.contentId ?? "")}>{text.open()}</button>
-                  {/if}
-                  {#if job.state === "failed" && job.errorCode === "duplicate_hidden" && job.contentId}
-                    {@const contentId = job.contentId}
-                    {#if accessLine(contentId, accessAsks)}<span class="import-meta" role="status">{accessLine(contentId, accessAsks)}</span>{/if}
-                    {#if canAskAccess(contentId, accessAsks)}
-                      <button type="button" class="import-link" disabled={accessAsks.get(contentId) === "asking"} on:click={() => void askAccess(contentId)}>{text.ask_access()}</button>
+                  {#if busy}
+                    <span class="import-busy" role="status">{busyActionLabel(busy)}</span>
+                  {:else}
+                    <!-- Indexing comes after the meeting is added and shared: too late to cancel. -->
+                    {#if running && !fromCLI && job.state !== "uploading" && job.state !== "indexing"}
+                      <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={text.cancel_named({ name: job.sourceName })} on:click={() => void cancelJob(job)}>
+                        <X size={14} aria-hidden="true" />
+                      </button>
                     {/if}
-                  {/if}
-                  {#if dismissable(job)}
-                    <button type="button" class="import-link import-link-quiet" title={text.dismiss_title()} on:click={() => dismiss(job)}>{$LL.common.action.dismiss()}</button>
+                    {#if canRetry(job)}
+                      <button type="button" class="import-link" on:click={() => void retryJob(job)}>{$LL.common.action.retry()}</button>
+                    {/if}
+                    {#if canRemove(job)}
+                      <button type="button" class="import-link import-link-quiet" title={text.remove_title()} on:click={() => void removeJob(job)}>{$LL.common.action.remove()}</button>
+                    {/if}
+                    {#if canOpen}
+                      <button type="button" class="import-link" on:click={() => dispatch("openMeeting", job.contentId ?? "")}>{text.open()}</button>
+                    {/if}
+                    {#if job.state === "failed" && job.errorCode === "duplicate_hidden" && job.contentId}
+                      {@const contentId = job.contentId}
+                      {#if accessLine(contentId, accessAsks)}<span class="import-meta" role="status">{accessLine(contentId, accessAsks)}</span>{/if}
+                      {#if canAskAccess(contentId, accessAsks)}
+                        <button type="button" class="import-link" disabled={accessAsks.get(contentId) === "asking"} on:click={() => void askAccess(contentId)}>{text.ask_access()}</button>
+                      {/if}
+                    {/if}
+                    {#if dismissable(job)}
+                      <button type="button" class="import-link import-link-quiet" title={text.dismiss_title()} on:click={() => dismiss(job)}>{$LL.common.action.dismiss()}</button>
+                    {/if}
                   {/if}
                 </span>
               </div>
@@ -1056,6 +1305,28 @@
   }
   .import-meta-error {
     color: var(--color-error);
+  }
+  .import-hint {
+    margin-top: 2px;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: color-mix(in oklch, var(--color-base-content) 72%, transparent);
+    white-space: normal;
+  }
+  .import-alert {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .import-alert span {
+    flex: 1;
+    min-width: 0;
+  }
+  .import-busy {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: color-mix(in oklch, var(--color-base-content) 65%, transparent);
   }
   .import-bar {
     height: 3px;

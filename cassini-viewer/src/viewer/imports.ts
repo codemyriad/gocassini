@@ -72,6 +72,7 @@ export interface ImportJobRecord {
     | "done"
     | "failed"
     | "canceled";
+  expectedBytes?: number;
   stagingState?: string;
   phase?: string;
   error?: string;
