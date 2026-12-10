@@ -13,22 +13,35 @@ import (
 const importUploadLease = 2 * time.Minute
 
 // Staging work — confirming an upload, removing a staged file, sweeping the
-// folder — is serialized per user through userLocks, bounded by a deadline so a
-// failed Nextcloud cannot hold a lock indefinitely. The service mutex is taken
-// here only for a moment, to read which jobs the workers are running.
-const stagingLockTimeout = 10 * time.Second
+// folder — is serialized per user through userLocks. Waiting to take the lock
+// is bounded by stagingLockTimeout; once held, the WebDAV and database calls
+// inside run under stagingOpTimeout (sized above ncFilesProxyHeadersTTL so a
+// slow Nextcloud response after a large upload is not cut off at 10 s).
+// Variables so tests can shorten them.
+var (
+	stagingLockTimeout = 10 * time.Second
+	stagingOpTimeout   = 45 * time.Second
+)
 
 func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, job ImportJob, action string) {
-	ctx, cancel := context.WithTimeout(r.Context(), stagingLockTimeout)
-	defer cancel()
-	lockErr := s.withUserLock(ctx, job.CreatedBy, func(ctx context.Context) error {
+	lockErr := s.withUserLock(r.Context(), job.CreatedBy, func(ctx context.Context) error {
 		// Re-read under the lock: another tab may have settled the row.
 		job, ok, err := s.rt.store.ImportJob(ctx, job.ID)
 		if err != nil {
-			writeJSONError(w, 500, err.Error())
+			s.writeImportError(w, "read job "+job.ID, err)
 			return nil
 		}
-		if !ok || job.ClearedAt != "" {
+		if !ok {
+			http.NotFound(w, r)
+			return nil
+		}
+		if job.ClearedAt != "" {
+			if action == "remove" {
+				// Removing an attempt that was already removed is idempotent
+				// for its owner (ownJob already verified CreatedBy).
+				writeJSON(w, 200, map[string]bool{"accepted": true})
+				return nil
+			}
 			http.NotFound(w, r)
 			return nil
 		}
@@ -40,7 +53,7 @@ func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, jo
 				return nil
 			}
 			if err != nil {
-				writeJSONError(w, 500, err.Error())
+				s.writeImportError(w, "heartbeat upload "+job.ID, err)
 				return nil
 			}
 		case "staged":
@@ -52,23 +65,19 @@ func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, jo
 				writeImportRefusal(w, 409, importRefusalAddAgain, "upload is no longer active")
 				return nil
 			}
-			if err := s.inspectUpload(ctx, job); err != nil {
-				writeJSONError(w, 500, err.Error())
-				return nil
-			}
-			current, _, err := s.rt.store.ImportJob(ctx, job.ID)
+			staged, err := s.inspectUpload(ctx, job)
 			if err != nil {
-				writeJSONError(w, 500, err.Error())
+				s.writeImportError(w, "confirm staged upload "+job.ID, err)
 				return nil
 			}
-			if current.State != importStateStaged {
+			if !staged {
 				writeImportRefusal(w, 409, importRefusalAddAgain, "upload is incomplete; add the file again")
 				return nil
 			}
 		case "upload-failed":
 			if job.State == importStateUploading {
-				if err := s.inspectUpload(ctx, job); err != nil {
-					writeJSONError(w, 500, err.Error())
+				if _, err := s.inspectUpload(ctx, job); err != nil {
+					s.writeImportError(w, "settle failed upload "+job.ID, err)
 					return nil
 				}
 			}
@@ -82,7 +91,7 @@ func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, jo
 				return nil
 			}
 			if err := s.removeStaging(ctx, job); err != nil {
-				writeJSONError(w, 500, err.Error())
+				s.writeImportError(w, "remove staged file "+job.ID, err)
 				return nil
 			}
 		}
@@ -102,37 +111,68 @@ func importUsesStaging(job ImportJob) bool {
 	return false
 }
 
+func uploadLeaseExpired(job ImportJob) bool {
+	if job.State != importStateUploading {
+		return false
+	}
+	updated, err := time.Parse(time.RFC3339Nano, job.UpdatedAt)
+	return err == nil && time.Since(updated) >= importUploadLease
+}
+
 // inspectUpload settles an uploading row from what is actually in the caller's
-// Files: the whole file means staged, anything else means upload_failed.
-func (s *importService) inspectUpload(ctx context.Context, job ImportJob) error {
+// Files: the whole file means staged, anything else means upload_failed. It
+// reports whether the row is now staged.
+func (s *importService) inspectUpload(ctx context.Context, job ImportJob) (bool, error) {
 	leaf, err := s.exapp.davPropfindLeafState(ctx, s.client, job.CreatedBy, job.StagedPath)
 	if err != nil {
-		return err
+		return false, err
 	}
+	// Once Nextcloud has answered, record the verdict on a fresh local deadline
+	// so a slow PROPFIND cannot expire right between confirming and reading back.
+	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
 	if !leaf.Exists || leaf.Size != job.ExpectedBytes {
-		return s.rt.store.SetImportJobState(ctx, job.ID, importStateUploadFailed, "", "Upload did not complete. Add the file again to import it.")
+		return false, s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload did not complete. Add the file again to import it.")
 	}
-	return s.rt.store.ConfirmImportUpload(ctx, job.ID)
+	if err := s.rt.store.ConfirmImportUpload(dbCtx, job.ID); err != nil {
+		return false, err
+	}
+	current, ok, err := s.rt.store.ImportJob(dbCtx, job.ID)
+	if err != nil {
+		return false, err
+	}
+	return ok && current.State == importStateStaged, nil
 }
 
 // reconcileUploads settles the caller's uploads whose lease has lapsed — the
 // browser went away without reporting the PUT's outcome, so the file decides.
 func (s *importService) reconcileUploads(ctx context.Context, caller string) {
-	ctx, cancel := context.WithTimeout(ctx, stagingLockTimeout)
-	defer cancel()
+	if jobs, err := s.rt.store.ImportJobsFor(ctx, caller); err == nil {
+		expired := false
+		for _, job := range jobs {
+			if uploadLeaseExpired(job) {
+				expired = true
+				break
+			}
+		}
+		if !expired {
+			return
+		}
+	}
 	_ = s.withUserLock(ctx, caller, func(ctx context.Context) error {
 		jobs, err := s.rt.store.ImportJobsFor(ctx, caller)
 		if err != nil {
 			return nil
 		}
 		for _, job := range jobs {
-			updated, err := time.Parse(time.RFC3339Nano, job.UpdatedAt)
-			if job.State != importStateUploading || err != nil || time.Since(updated) < importUploadLease {
+			if !uploadLeaseExpired(job) {
 				continue
 			}
-			if err := s.inspectUpload(ctx, job); err != nil {
+			if _, err := s.inspectUpload(ctx, job); err != nil {
 				s.logf("inspect upload %s: %v", job.ID, err)
-				_ = s.rt.store.SetImportJobState(ctx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
+				dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				_ = s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
+				cancel()
 			}
 		}
 		return nil
@@ -145,10 +185,12 @@ func (s *importService) removeStaging(ctx context.Context, job ImportJob) error 
 	if err := s.exapp.davDeleteUserFile(ctx, s.client, job.CreatedBy, job.StagedPath); err != nil {
 		return err
 	}
-	if err := s.rt.store.MarkImportStagingRemoved(ctx, job.ID); err != nil {
+	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := s.rt.store.MarkImportStagingRemoved(dbCtx, job.ID); err != nil {
 		return err
 	}
-	return s.rt.store.ClearImportJob(ctx, job.ID)
+	return s.rt.store.ClearImportJob(dbCtx, job.ID)
 }
 
 func nextImportStagingSweep(now time.Time) time.Time {
@@ -247,8 +289,6 @@ func (s *importService) sweepImportStaging(ctx context.Context) error {
 // A row whose file was deleted is marked so (no Retry), and remains listed
 // with its error until its owner removes it.
 func (s *importService) clearUserStaging(ctx context.Context, user string) error {
-	ctx, cancel := context.WithTimeout(ctx, stagingLockTimeout)
-	defer cancel()
 	return s.withUserLock(ctx, user, func(ctx context.Context) error {
 		entries, _, err := s.exapp.davListSizes(ctx, s.client, user, importStagingDir)
 		if err != nil {

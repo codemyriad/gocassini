@@ -131,6 +131,14 @@ func TestPartialUploadCannotRetryAndRemovalIsDurable(t *testing.T) {
 	if w := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "alice", ""); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	// A second Remove click from the owner is idempotent rather than a 404, while
+	// another user still learns nothing about the row.
+	if w := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "alice", ""); w.Code != 200 {
+		t.Fatalf("repeat remove: %d %s", w.Code, w.Body.String())
+	}
+	if w := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "bob", ""); w.Code != 404 {
+		t.Fatalf("stranger repeat remove: %d", w.Code)
+	}
 	jobs, _ := s.rt.store.ImportJobsFor(context.Background(), "alice")
 	if len(jobs) != 0 || len(files) != 0 {
 		t.Fatal(jobs, files)
@@ -260,5 +268,87 @@ func TestStagingWorkForOneUserDoesNotBlockAnother(t *testing.T) {
 	}
 	if waited := time.Since(started); waited > 2*time.Second {
 		t.Fatalf("alice waited %s behind bob's staging work", waited)
+	}
+}
+
+func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
+	s, files, _ := stagingFixture(t)
+	prevLock, prevOp := stagingLockTimeout, stagingOpTimeout
+	stagingLockTimeout = 120 * time.Millisecond
+	stagingOpTimeout = 400 * time.Millisecond
+	t.Cleanup(func() {
+		stagingLockTimeout = prevLock
+		stagingOpTimeout = prevOp
+	})
+
+	job := prepareUpload(t, s, "alice", "large.opus")
+	files["alice/"+job.StagedPath] = 10
+
+	// Hold alice's staging lock for half of stagingLockTimeout, then let
+	// PROPFIND take longer than stagingLockTimeout (but within stagingOpTimeout).
+	// Previously both shared one 10 s context and failed with raw "context deadline exceeded".
+	release, err := s.userLocks.acquire(context.Background(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		release()
+	}()
+
+	var propfindDelay time.Duration = 150 * time.Millisecond
+	base := s.client.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			select {
+			case <-time.After(propfindDelay):
+			case <-r.Context().Done():
+				return nil, r.Context().Err()
+			}
+		}
+		return base.RoundTrip(r)
+	})}
+
+	if w := importDo(t, s, "POST", "/imports/"+job.ID+"/staged", "alice", ""); w.Code != 200 {
+		t.Fatalf("staged after lock wait + slow PROPFIND: %d %s", w.Code, w.Body.String())
+	}
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), job.ID); current.State != importStateStaged {
+		t.Fatalf("expected staged, got %s", current.State)
+	}
+
+	// Polling GET /imports while no upload lease has expired does not wait on userLocks.
+	holdRelease, err := s.userLocks.acquire(context.Background(), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pollStart := time.Now()
+	listResp := importDo(t, s, "GET", "/imports", "alice", "")
+	pollWait := time.Since(pollStart)
+	holdRelease()
+	if listResp.Code != 200 || pollWait >= stagingLockTimeout {
+		t.Fatalf("poll waited on staging lock (%s): %d %s", pollWait, listResp.Code, listResp.Body.String())
+	}
+
+	// When Nextcloud genuinely exceeds stagingOpTimeout, the response carries
+	// import_timed_out (504) and never leaks raw Go "context deadline exceeded" or internal URLs.
+	slow := prepareUpload(t, s, "alice", "stalled-dav.opus")
+	files["alice/"+slow.StagedPath] = 10
+	stagingOpTimeout = 40 * time.Millisecond
+	propfindDelay = 250 * time.Millisecond
+	w := importDo(t, s, "POST", "/imports/"+slow.ID+"/staged", "alice", "")
+	if w.Code != http.StatusGatewayTimeout {
+		t.Fatalf("expected 504 on DAV timeout, got %d %s", w.Code, w.Body.String())
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `"error_code":"import_timed_out"`) {
+		t.Fatalf("missing import_timed_out code: %s", body)
+	}
+	for _, leaked := range []string{"context deadline exceeded", "127.0.0.1", "Propfind"} {
+		if strings.Contains(body, leaked) {
+			t.Fatalf("leaked internal error detail %q in %s", leaked, body)
+		}
 	}
 }

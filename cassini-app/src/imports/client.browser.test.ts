@@ -1,5 +1,7 @@
+import { get } from "svelte/store";
 import { afterEach, expect, it, vi } from "vitest";
-import { cancelImport, stageImportUpload, startImports } from "./client";
+import { LL } from "cassini-viewer/i18n";
+import { cancelImport, listImports, removeImport, retryImport, stageImportUpload, startImports } from "./client";
 
 afterEach(() => vi.unstubAllGlobals());
 function mockUpload(putStatus = 201, prepareStatus = 202) {
@@ -57,4 +59,21 @@ it("words a refusal the operator coded", async () => {
 it("keeps the operator's sentence for a refusal it has no words for", async () => {
   vi.stubGlobal("fetch", refuse({ error: "something new", error_code: "import_something_new" }));
   await expect(cancelImport("a1")).rejects.toThrow("something new");
+});
+
+it("words server timeouts without leaking raw Go context errors, and handles item 404s cleanly", async () => {
+  const t = get(LL).app.shell.imports_client;
+  vi.stubGlobal("fetch", refuse({ error: "Cassini timed out", error_code: "import_timed_out" }, 504));
+  await expect(startImports([{ stagedPath: ".CassiniImports/a.opus" }])).rejects.toThrow(t.refused_timed_out());
+
+  // Defense against an older operator or proxy returning raw Go deadline text without error_code.
+  vi.stubGlobal("fetch", refuse({ error: "context deadline exceeded" }, 500));
+  await expect(startImports([{ stagedPath: ".CassiniImports/a.opus" }])).rejects.toThrow(t.refused_timed_out());
+
+  // 404 on the root collection means imports aren't served; 404 on an item means that row is gone;
+  // 404 on remove resolves cleanly because the row was already removed.
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+  await expect(listImports()).rejects.toThrow(t.imports_not_served());
+  await expect(retryImport("gone")).rejects.toThrow(t.import_not_found());
+  await expect(removeImport("gone")).resolves.toBeUndefined();
 });

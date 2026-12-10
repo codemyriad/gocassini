@@ -1,7 +1,9 @@
 import { mount, unmount } from "svelte";
+import { get } from "svelte/store";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import ImportPanel from "./ImportPanel.svelte";
+import { LL } from "../../i18n";
 import { StaticCatalogProvider } from "../../viewer/dataProvider";
 import type { DataProvider } from "../../viewer/dataProvider";
 import type { ImportJobRecord } from "../../viewer/imports";
@@ -372,4 +374,88 @@ it("says what an audio import is doing", async () => {
  await expect.element(page.getByText("Waiting for a recording to finish…")).toBeVisible();
  await expect.element(page.getByText("Weekly sync")).toBeVisible();
  await expect.element(page.getByText("Meeting created")).toBeVisible();
+});
+
+it("shows Removing… while Remove runs, prevents repeat clicks, and refreshes even on failure", async () => {
+ const text = get(LL).viewer.browse.import;
+ let jobs = [job("stalled", "staged")];
+ let finishRemove!: () => void;
+ const removeImport = vi.fn(() => new Promise<void>((resolve) => { finishRemove = resolve; }));
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: vi.fn(async () => [...jobs]),
+  retryImport: vi.fn(async () => {}),
+  removeImport,
+ });
+ open(provider);
+ await expect.element(page.getByRole("button", { name: "Remove" })).toBeVisible();
+ await page.getByRole("button", { name: "Remove" }).click();
+ await expect.element(page.getByText(text.removing(), { exact: true })).toBeVisible();
+ expect(page.getByRole("button", { name: "Remove" }).elements()).toHaveLength(0);
+ expect(page.getByRole("button", { name: "Retry" }).elements()).toHaveLength(0);
+ expect(removeImport).toHaveBeenCalledTimes(1);
+
+ jobs = [];
+ finishRemove();
+ await expect.element(page.getByText("stalled.json", { exact: true })).not.toBeInTheDocument();
+});
+
+it("explains Retry and Remove on staged uploads, warning when another import of the file ran or finished", async () => {
+ const text = get(LL).viewer.browse.import;
+ let jobs: ImportJobRecord[] = [{ ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" }];
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => jobs,
+  retryImport: vi.fn(async () => {}),
+  removeImport: vi.fn(async () => {}),
+ });
+ open(provider);
+ await expect.element(page.getByText(text.staged_hint(), { exact: true })).toBeVisible();
+
+ jobs = [
+  { ...job("attempt-2", "validating"), sourceName: "Chris - Talk.opus" },
+  { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" },
+ ];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_active_hint(), { exact: true })).toBeVisible();
+
+ jobs = [
+  { ...job("attempt-2", "done"), sourceName: "Chris - Talk.opus" },
+  { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" },
+ ];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_duplicate_hint(), { exact: true })).toBeVisible();
+});
+
+it("suppresses a start timeout when the refreshed list shows the upload already started, and lets alerts be dismissed", async () => {
+ let jobs: ImportJobRecord[] = [];
+ let failStartWithStartedJob = true;
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => jobs,
+  stageImportUpload: vi.fn(async () => ".CassiniImports/started.json"),
+  startImports: vi.fn(async () => {
+   if (failStartWithStartedJob) {
+    jobs = [{ ...job("started", "done"), stagedPath: ".CassiniImports/started.json" }];
+    throw new Error("Cassini took too long to answer.");
+   }
+   jobs = [{ ...job("stranded", "staged"), stagedPath: ".CassiniImports/started.json" }];
+   throw new Error("Cassini took too long to answer.");
+  }),
+ });
+ open(provider);
+ const drop = async () => {
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+  const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+  input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+  await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ };
+
+ await drop();
+ await expect.element(page.getByText("started.json", { exact: true })).toBeVisible();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+
+ failStartWithStartedJob = false;
+ await drop();
+ await expect.element(page.getByText("Cassini took too long to answer.", { exact: true })).toBeVisible();
+ await page.getByRole("button", { name: get(LL).common.action.dismiss(), exact: true }).click();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
 });

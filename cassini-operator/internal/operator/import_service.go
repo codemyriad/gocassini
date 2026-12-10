@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path"
@@ -397,6 +398,7 @@ func importFailureCode(errText string) string {
 // The sheet falls back to the English for any other refusal.
 const (
 	importRefusalBusy          = "import_busy"            // try again in a moment
+	importRefusalTimedOut      = "import_timed_out"       // Nextcloud or staging timed out; check the list or try again
 	importRefusalTooLarge      = "import_too_large"       // over the size setting; carries max_file_bytes
 	importRefusalAddAgain      = "import_add_again"       // the upload cannot be used: add the file again
 	importRefusalUploading     = "import_uploading"       // the file is still uploading or importing
@@ -409,6 +411,25 @@ const (
 // are worded by the Import sheet instead.
 func writeImportRefusal(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, map[string]string{"error": message, "error_code": code})
+}
+
+func isImportTimeout(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
+// writeImportError logs the raw failure for the administrator and answers the
+// caller without leaking raw Go context or internal URL errors into the sheet.
+func (s *importService) writeImportError(w http.ResponseWriter, what string, err error) {
+	s.logf("imports: %s: %v", what, err)
+	if isImportTimeout(err) {
+		writeImportRefusal(w, http.StatusGatewayTimeout, importRefusalTimedOut, "Cassini timed out waiting for the server; check Recent imports or try again in a moment")
+		return
+	}
+	writeJSONError(w, http.StatusInternalServerError, "Cassini could not finish that import request; try again in a moment")
 }
 
 // importDiskWaiter is one import's place in the line for disk space.
@@ -459,15 +480,22 @@ func (s *importService) runningIDs() map[string]bool {
 	return ids
 }
 
-// withUserLock runs fn holding the caller's staging lock, bounded by the
-// deadline on ctx so a failed Nextcloud cannot hold it indefinitely.
+var errStagingBusy = errors.New("staging is busy")
+
+// withUserLock runs fn holding the caller's staging lock. Waiting for the lock
+// is bounded separately from the work inside it, so waiting behind another
+// request never leaves fn with only milliseconds for its WebDAV and DB calls.
 func (s *importService) withUserLock(ctx context.Context, user string, fn func(ctx context.Context) error) error {
-	release, err := s.userLocks.acquire(ctx, user)
+	lockCtx, cancelLock := context.WithTimeout(ctx, stagingLockTimeout)
+	release, err := s.userLocks.acquire(lockCtx, user)
+	cancelLock()
 	if err != nil {
-		return fmt.Errorf("staging is busy for %s: %w", user, err)
+		return fmt.Errorf("%w for %s: %w", errStagingBusy, user, err)
 	}
 	defer release()
-	return fn(ctx)
+	opCtx, cancelOp := context.WithTimeout(ctx, stagingOpTimeout)
+	defer cancelOp()
+	return fn(opCtx)
 }
 
 // newImportService wires the Import surface, or reports (nil) that it cannot be
@@ -541,7 +569,11 @@ func (s *importService) serveItem(w http.ResponseWriter, r *http.Request) {
 		}
 		s.reconcileUploads(r.Context(), caller)
 		if err := s.clearUserStaging(r.Context(), caller); err != nil {
-			writeJSONError(w, 500, err.Error())
+			if errors.Is(err, errStagingBusy) {
+				writeImportRefusal(w, http.StatusServiceUnavailable, importRefusalBusy, "staging is busy; try again")
+				return
+			}
+			s.writeImportError(w, "clear staging for "+caller, err)
 			return
 		}
 		writeJSON(w, 200, map[string]bool{"accepted": true})
@@ -597,7 +629,7 @@ func (s *importService) caller(w http.ResponseWriter, r *http.Request) (string, 
 func (s *importService) ownJob(w http.ResponseWriter, r *http.Request, caller, id string) (ImportJob, bool) {
 	job, ok, err := s.rt.store.ImportJob(r.Context(), id)
 	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		s.writeImportError(w, "read job "+id, err)
 		return ImportJob{}, false
 	}
 	if !ok || job.CreatedBy != caller {
@@ -609,11 +641,21 @@ func (s *importService) ownJob(w http.ResponseWriter, r *http.Request, caller, i
 
 func (s *importService) list(w http.ResponseWriter, r *http.Request, caller string) {
 	s.watchers.saw(caller)
-	s.reconcileUploads(r.Context(), caller)
 	jobs, err := s.rt.store.ImportJobsFor(r.Context(), caller)
 	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		s.writeImportError(w, "list imports", err)
 		return
+	}
+	for _, job := range jobs {
+		if uploadLeaseExpired(job) {
+			s.reconcileUploads(r.Context(), caller)
+			jobs, err = s.rt.store.ImportJobsFor(r.Context(), caller)
+			if err != nil {
+				s.writeImportError(w, "list imports after upload reconciliation", err)
+				return
+			}
+			break
+		}
 	}
 	setImportQueuePositions(jobs, s.runningIDs())
 	// The size limit rides along so the browser can skip a file that is too
@@ -695,15 +737,6 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 		writeJSONError(w, http.StatusBadRequest, fmt.Sprintf("an import names between 1 and %d staged files", importBatchLimit))
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-	release, err := s.userLocks.acquire(ctx, caller)
-	if err != nil {
-		writeImportRefusal(w, http.StatusServiceUnavailable, importRefusalBusy, "staging is busy; try again")
-		return
-	}
-	defer release()
-	r = r.WithContext(ctx)
 	batchID := ulid.Make().String()
 	jobs := make([]ImportJob, 0, len(request.Files))
 	for _, file := range request.Files {
@@ -752,81 +785,107 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 		}
 		state, stagingState := "", ""
 		if request.Prepare {
-			taken, err := s.rt.store.HasImportJobForPath(r.Context(), caller, staged)
-			if err != nil {
-				writeJSONError(w, 500, err.Error())
-				return
-			}
-			if taken {
-				writeImportRefusal(w, 409, importRefusalAddAgain, "staging path already belongs to an upload; add the file again")
-				return
-			}
 			state, stagingState = importStateUploading, "pending"
 		}
 		jobs = append(jobs, ImportJob{
-			State: state, StagingState: stagingState, ExpectedBytes: file.ExpectedBytes,
+			Origin: "upload", State: state, StagingState: stagingState, ExpectedBytes: file.ExpectedBytes,
 			ID: ulid.Make().String(), BatchID: batchID, CreatedBy: caller,
 			SourceName: sourceName, StagedPath: staged, Sharing: sharing,
 			Kind: kind, AudioTitle: audioTitle, AudioRecordedAtUTC: audioRecordedAt,
 		})
 	}
-	if !request.Prepare {
-		// A submit queues what prepare registered, with the sharing that was
-		// chosen then. Nothing is created here: a path without a registered
-		// upload is a client that skipped prepare, not a file to import.
-		existing, err := s.rt.store.ImportJobsFor(r.Context(), caller)
-		if err != nil {
-			writeJSONError(w, 500, err.Error())
-			return
-		}
-		for i := range jobs {
-			found := false
-			for _, old := range existing {
-				if old.StagedPath != jobs[i].StagedPath {
+	lockErr := s.withUserLock(r.Context(), caller, func(ctx context.Context) error {
+		if request.Prepare {
+			for _, job := range jobs {
+				taken, err := s.rt.store.HasImportJobForPath(ctx, caller, job.StagedPath)
+				if err != nil {
+					s.writeImportError(w, "check staged path "+job.StagedPath, err)
+					return nil
+				}
+				if taken {
+					writeImportRefusal(w, 409, importRefusalAddAgain, "staging path already belongs to an upload; add the file again")
+					return nil
+				}
+			}
+			if err := s.rt.store.CreateImportJobs(ctx, jobs); err != nil {
+				s.writeImportError(w, "create import jobs", err)
+				return nil
+			}
+		} else {
+			// A submit queues what prepare registered, with the sharing that was
+			// chosen then. Nothing is created here: a path without a registered
+			// upload is a client that skipped prepare, not a file to import.
+			existing, err := s.rt.store.ImportJobsFor(ctx, caller)
+			if err != nil {
+				s.writeImportError(w, "list existing imports for submit", err)
+				return nil
+			}
+			for i := range jobs {
+				found := false
+				for _, old := range existing {
+					if old.StagedPath != jobs[i].StagedPath {
+						continue
+					}
+					found = true
+					if old.State == importStateUploading || old.State == importStateUploadFailed {
+						writeImportRefusal(w, 409, importRefusalAddAgain, "upload is not complete")
+						return nil
+					}
+					jobs[i] = old
+					break
+				}
+				if !found {
+					writeImportRefusal(w, 409, importRefusalAddAgain, fmt.Sprintf("no registered upload at %s; add the file again", jobs[i].StagedPath))
+					return nil
+				}
+			}
+			for i := range jobs {
+				if jobs[i].State != importStateStaged {
+					// Already queued, running or settled — the submit is a
+					// repeat, answered with the row as it is.
 					continue
 				}
-				found = true
-				switch old.State {
-				case importStateStaged:
-					if err := s.rt.store.RetryImportJob(r.Context(), old.ID); err != nil {
-						writeJSONError(w, 500, err.Error())
-						return
-					}
-				case importStateUploading, importStateUploadFailed:
-					writeImportRefusal(w, 409, importRefusalAddAgain, "upload is not complete")
-					return
+				if err := s.rt.store.RetryImportJob(ctx, jobs[i].ID); err != nil {
+					s.writeImportError(w, "queue staged import "+jobs[i].ID, err)
+					return nil
 				}
-				// Any other state: already queued, running or settled — the
-				// submit is a repeat, answered with the row as it is.
-				jobs[i] = old
-				break
-			}
-			if !found {
-				writeImportRefusal(w, 409, importRefusalAddAgain, fmt.Sprintf("no registered upload at %s; add the file again", jobs[i].StagedPath))
-				return
+				jobs[i].State = importStateQueued
+				jobs[i].Phase = ""
+				jobs[i].Error = ""
+				jobs[i].ErrorCode = ""
 			}
 		}
-	} else if err := s.rt.store.CreateImportJobs(r.Context(), jobs); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
-		return
+		// The mutation has committed; read back on a fresh detached deadline
+		// and fall back to the in-memory rows so a late timeout never reports
+		// a queued or registered upload as failed.
+		readCtx, cancelRead := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+		defer cancelRead()
+		response := jobs
+		if created, err := s.rt.store.ImportJobsFor(readCtx, caller); err != nil {
+			s.logf("imports: read back batch %s after commit: %v", batchID, err)
+		} else {
+			byID := make(map[string]ImportJob, len(created))
+			for _, job := range created {
+				byID[job.ID] = job
+			}
+			response = make([]ImportJob, 0, len(jobs))
+			for _, job := range jobs {
+				if fresh, ok := byID[job.ID]; ok {
+					response = append(response, fresh)
+				} else {
+					response = append(response, job)
+				}
+			}
+		}
+		// 202, not 201 with a Location: under AppAPI a Location header turns into a
+		// 302 out of the proxy (see modelsHandler), and the dialog polls the
+		// collection anyway.
+		writeJSON(w, http.StatusAccepted, map[string]any{"batchId": batchID, "imports": response})
+		return nil
+	})
+	if lockErr != nil {
+		writeImportRefusal(w, http.StatusServiceUnavailable, importRefusalBusy, "staging is busy; try again")
 	}
-	created, err := s.rt.store.ImportJobsFor(r.Context(), caller)
-	if err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-	byID := map[string]ImportJob{}
-	for _, job := range created {
-		byID[job.ID] = job
-	}
-	response := make([]ImportJob, 0, len(jobs))
-	for _, job := range jobs {
-		response = append(response, byID[job.ID])
-	}
-	// 202, not 201 with a Location: under AppAPI a Location header turns into a
-	// 302 out of the proxy (see modelsHandler), and the dialog polls the
-	// collection anyway.
-	writeJSON(w, http.StatusAccepted, map[string]any{"batchId": batchID, "imports": response})
 }
 
 func (s *importService) cancel(w http.ResponseWriter, r *http.Request, job ImportJob) {
@@ -847,7 +906,7 @@ func (s *importService) cancel(w http.ResponseWriter, r *http.Request, job Impor
 		return
 	}
 	if err := s.rt.store.CancelImportJob(r.Context(), job.ID); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		s.writeImportError(w, "cancel import "+job.ID, err)
 		return
 	}
 	s.mu.Lock()
@@ -861,7 +920,7 @@ func (s *importService) cancel(w http.ResponseWriter, r *http.Request, job Impor
 func (s *importService) retry(w http.ResponseWriter, r *http.Request, job ImportJob) {
 	current, ok, err := s.rt.store.ImportJob(r.Context(), job.ID)
 	if err != nil {
-		writeJSONError(w, 500, err.Error())
+		s.writeImportError(w, "read import for retry "+job.ID, err)
 		return
 	}
 	if !ok {
@@ -888,7 +947,7 @@ func (s *importService) retry(w http.ResponseWriter, r *http.Request, job Import
 		return
 	}
 	if err := s.rt.store.RetryImportJob(r.Context(), job.ID); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, err.Error())
+		s.writeImportError(w, "retry import "+job.ID, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]bool{"accepted": true})
