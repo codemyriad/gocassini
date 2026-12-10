@@ -437,6 +437,10 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 		// Expired or deleted: there is no file to fix, now or later.
 		return w.setState(ctx, name, "done")
 	}
+	if errors.Is(err, errMeetingFileGone) {
+		w.logf("recorded-at: meeting %s: %v", name, err)
+		return &recordedAtFileBlocked{code: "recording_missing", reason: "recording is missing; restore it and retry"}
+	}
 	if err != nil {
 		return err
 	}

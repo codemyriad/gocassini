@@ -56,7 +56,8 @@ func (s *Store) pendingRemoteOperations(ctx context.Context) ([]remoteRetentionO
 // Unknown Files entries are not adopted based on a filename alone.
 func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLifecycle, []remoteRetentionEffect, error) {
 	// List the archive first: resolving it records where renamed files are
-	// now, so the ledger rows read next carry their current paths.
+	// now, so the ledger rows read next carry their current paths. The
+	// listing may be minutes old: prepareRemoteRetention looks again.
 	names, err := s.exapp.ownerRecordingNames(ctx, s.client)
 	if err != nil {
 		return nil, nil, err
@@ -297,14 +298,22 @@ func (s *annotationService) prepareRemoteRetention(ctx context.Context, m meetin
 	if !ok || (current.State != "active" && current.State != "retired") || current.FileID != m.FileID || current.Path != m.Path {
 		return fmt.Errorf("meeting identity or state changed")
 	}
-	state, err := s.exapp.davRetentionLeaf(ctx, s.client, m.Path)
+	// The file may have been renamed in Files since the listing above was
+	// read; a file found nowhere fails the identity check below.
+	source := m.Path
+	if now, err := s.exapp.currentMeetingPath(ctx, s.client, current); err == nil {
+		source = now
+	} else if !errors.Is(err, errMeetingFileGone) {
+		return err
+	}
+	state, err := s.exapp.davRetentionLeaf(ctx, s.client, source)
 	if err != nil {
 		return err
 	}
 	if !state.Exists || state.FileID != m.FileID {
 		return fmt.Errorf("managed file identity changed or is missing")
 	}
-	op := remoteRetentionOperation{Name: m.Name, Action: "retire", Source: m.Path, FileID: m.FileID, InputETag: state.ETag, Revision: revision}
+	op := remoteRetentionOperation{Name: m.Name, Action: "retire", Source: source, FileID: m.FileID, InputETag: state.ETag, Revision: revision}
 	// Serialize tombstone installation with annotation acceptance, and refuse a
 	// stale settings snapshot before recording irreversible work.
 	store := s.rt.annotationReads()

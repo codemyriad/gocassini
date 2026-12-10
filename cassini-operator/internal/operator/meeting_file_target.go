@@ -50,8 +50,9 @@ func (c ExAppConfig) currentMeetingPath(ctx context.Context, client *http.Client
 // ownerMeetingFileNow is ownerMeetingFile for a caller about to read, write
 // or share the file: a meeting the ledger tracks is looked up where its file
 // is now, by Nextcloud id, since people can rename it in Files at any time.
-// A file found nowhere answers its recorded path, so the caller meets it as
-// missing, as before. Without a ledger row it is ownerMeetingFile.
+// A file found nowhere answers errMeetingFileGone, never its recorded path:
+// another file may sit at that path now. Without a ledger row it is
+// ownerMeetingFile.
 func (c ExAppConfig) ownerMeetingFileNow(ctx context.Context, client *http.Client, meetingID string) (string, error) {
 	if c.lifecycle == nil || !validMeetingID(meetingID) {
 		return c.ownerMeetingFile(ctx, meetingID)
@@ -66,12 +67,7 @@ func (c ExAppConfig) ownerMeetingFileNow(ctx context.Context, client *http.Clien
 	if row.State == "retiring" || row.State == "retired" {
 		return "", errMeetingRetired
 	}
-	now, err := c.currentMeetingPath(ctx, client, row)
-	if errors.Is(err, errMeetingFileGone) {
-		log.Printf("archive: meeting %s: %v", meetingID, err)
-		return row.Path, nil
-	}
-	return now, err
+	return c.currentMeetingPath(ctx, client, row)
 }
 
 // deliveryTarget is where a delivery of a meeting goes. replaces is set when

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -318,8 +319,8 @@ func TestADeliveryFindsTheMeetingsRenamedFile(t *testing.T) {
 
 // Writing marks or a title into a meeting's file looks for it where it is
 // now: renamed in Files, it is found by its Nextcloud id and the ledger
-// follows; found nowhere, its recorded path comes back for the caller to
-// meet as missing, as before.
+// follows; found nowhere, the caller is told it is gone, never handed the
+// recorded path, where another file may sit now.
 func TestAFileWriteFindsTheFileRenamedInFiles(t *testing.T) {
 	archive := &movingArchive{files: map[string]int64{"Marco test renamed in Files.opus": 1713}}
 	rt, cfg, client, _ := renameFixture(t, archive)
@@ -333,7 +334,23 @@ func TestAFileWriteFindsTheFileRenamedInFiles(t *testing.T) {
 		t.Fatalf("the ledger did not follow the file: %q", rowPath(t, rt))
 	}
 	archive.files = map[string]int64{}
-	if got, err := cfg.ownerMeetingFileNow(ctx, client, "01KWBR2JG1Q61ZD5FWYDAAVQ63"); err != nil || got != ncRecordingsRoot+"/meetings/Marco test renamed in Files.opus" {
-		t.Fatalf("gone: path = %q, %v", got, err)
+	if got, err := cfg.ownerMeetingFileNow(ctx, client, "01KWBR2JG1Q61ZD5FWYDAAVQ63"); !errors.Is(err, errMeetingFileGone) {
+		t.Fatalf("gone: path = %q, %v; want errMeetingFileGone", got, err)
+	}
+}
+
+// A meeting whose file was deleted, with another meeting's file since
+// renamed to the name it had, is gone: the file at its path is not its file,
+// and a write or a share must not reach it.
+func TestAFileWriteNeverTakesAnotherFileAtTheMeetingsPath(t *testing.T) {
+	archive := &movingArchive{files: map[string]int64{"2026-12-09 Standup (AAVQ63).opus": 9999}}
+	rt, cfg, client, _ := renameFixture(t, archive)
+	ctx := context.Background()
+	adoptTestMeeting(t, rt.store, "01KWBR2JG1Q61ZD5FWYDAAVQ63", 1713, "2026-12-09 Standup (AAVQ63).opus")
+	if got, err := cfg.ownerMeetingFileNow(ctx, client, "01KWBR2JG1Q61ZD5FWYDAAVQ63"); !errors.Is(err, errMeetingFileGone) {
+		t.Fatalf("path = %q, %v; want errMeetingFileGone", got, err)
+	}
+	if got := rowPath(t, rt); got != ncRecordingsRoot+"/meetings/2026-12-09 Standup (AAVQ63).opus" {
+		t.Fatalf("row path = %q", got)
 	}
 }

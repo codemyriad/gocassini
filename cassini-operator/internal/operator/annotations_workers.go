@@ -174,6 +174,10 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	}
 	// The storage root can move after acceptance; ownership is the catalog ID.
 	rel, err = s.exapp.ownerMeetingFileNow(ctx, s.client, name)
+	if errors.Is(err, errMeetingFileGone) {
+		s.logf("annotations: meeting %s: %v", name, err)
+		return &annotationBlocked{"recording is missing; restore it and retry"}
+	}
 	if err != nil {
 		return err
 	}
