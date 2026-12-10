@@ -470,7 +470,7 @@ func meetingDownloadDisposition(requested, relPath string) string {
 	ext := path.Ext(relPath)
 	var b strings.Builder
 	for _, r := range requested {
-		if r == utf8.RuneError || unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r) {
+		if r == utf8.RuneError || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || strings.ContainsRune(`/\:*?"<>|`, r) {
 			r = ' '
 		}
 		b.WriteRune(r)
@@ -487,8 +487,27 @@ func meetingDownloadDisposition(requested, relPath string) string {
 	if stem == "" {
 		stem = strings.TrimSuffix(path.Base(relPath), ext)
 	}
-	if v := mime.FormatMediaType("attachment", map[string]string{"filename": stem + ext}); v != "" {
-		return v
+	name = stem + ext
+	// A plain filename= with a % in it can be percent-decoded by Chrome on
+	// save; such a name, like any non-ASCII one, is sent encoded (RFC 5987).
+	if !strings.Contains(name, "%") {
+		if v := mime.FormatMediaType("attachment", map[string]string{"filename": name}); v != "" {
+			return v
+		}
 	}
-	return "attachment"
+	return "attachment; filename*=utf-8''" + rfc5987Encode(name)
+}
+
+// rfc5987Encode percent-encodes every byte of s that is not an attr-char.
+func rfc5987Encode(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || ('0' <= c && c <= '9') || strings.IndexByte("!#$&+-.^_`|~", c) >= 0 {
+			b.WriteByte(c)
+			continue
+		}
+		fmt.Fprintf(&b, "%%%02X", c)
+	}
+	return b.String()
 }

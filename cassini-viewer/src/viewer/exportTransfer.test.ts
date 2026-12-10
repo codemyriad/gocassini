@@ -105,6 +105,17 @@ describe("browser-handled download (#568)", () => {
     expect(clicked).toEqual([]);
   });
 
+  it("accepts a server that ignores the byte range, and leaves an empty file to the page", async () => {
+    const clicked = page();
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("Ogg!", { status: 200, headers: { "Content-Disposition": "attachment" } }))
+      .mockResolvedValueOnce(new Response("", { status: 416 }));
+    expect(await startBrowserDownload(entry)).toBe(true);
+    expect(clicked).toHaveLength(1);
+    expect(await startBrowserDownload(entry)).toBe(false);
+    expect(clicked).toHaveLength(1);
+  });
+
   it("does not ask another site, or a file opened from disk", async () => {
     page();
     const fetcher = vi.spyOn(globalThis, "fetch");

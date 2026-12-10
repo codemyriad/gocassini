@@ -78,6 +78,8 @@ export async function startBrowserDownload(entry: AudioEntry): Promise<boolean> 
   url.searchParams.set("download", name);
   const probe = await fetch(url.toString(), { cache: "no-store", headers: { Range: "bytes=0-0" } });
   void probe.body?.cancel().catch(() => {});
+  // 416: an empty file has no first byte to give; reading it whole works.
+  if (probe.status === 416) return false;
   if (!probe.ok) throw new Error(get(LL).viewer.browse.export_transfer.download_failed({ title: entry.title, status: probe.status }));
   if (!/^\s*attachment\b/i.test(probe.headers.get("Content-Disposition") ?? "")) return false;
   const anchor = document.createElement("a");

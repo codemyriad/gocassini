@@ -51,6 +51,10 @@ func TestAMeetingFileDownloadIsNamedAndAttached(t *testing.T) {
 	if got := w.Header().Get("Content-Type"); got != "application/octet-stream" {
 		t.Fatalf("Content-Type = %q", got)
 	}
+	// AppAPI's proxy caches a GET for an hour unless told not to.
+	if got := w.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control = %q", got)
+	}
 
 	// The viewer's check before it hands the link to the browser: one byte.
 	w = serve("/published/meetings/01KWBR2JG1Q61ZD5FWYDAAVQ63.opus?download=x", "bytes=0-0")
@@ -82,6 +86,10 @@ func TestADownloadNameIsMadeSafe(t *testing.T) {
 		{" . ", opus, `attachment; filename=01KWBR2JG1Q61ZD5FWYDAAVQ63.opus`},
 		// Not ASCII: RFC 2231 encoded.
 		{"Riunione è finita", opus, `attachment; filename*=utf-8''Riunione%20%C3%A8%20finita.opus`},
+		// A % is sent encoded, never as a plain filename Chrome may decode.
+		{"Q3 100%25 done", opus, `attachment; filename*=utf-8''Q3%20100%2525%20done.opus`},
+		// Invisible format characters (a right-to-left override) are dropped.
+		{"abc\u202Eexe", opus, `attachment; filename="abc exe.opus"`},
 	} {
 		if got := meetingDownloadDisposition(tc.requested, tc.relPath); got != tc.want {
 			t.Errorf("%q: got %q, want %q", tc.requested, got, tc.want)
