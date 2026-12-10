@@ -468,11 +468,9 @@ func (rt *Runtime) admitTranscription(ctx context.Context, settings STTSettings,
 		settings.StandInFor, settings.StandInReason, settings.StandInDetail = selected.ID, reason, detail
 		return device, settings, nil
 	}
-	var installJob modelJob
-	hasInstallJob := false
+	staleInstall := false
 	if !selected.Installed {
 		job, hasJob := rt.modelJobFor(ctx, selected.ID, selected.Revision, device)
-		installJob, hasInstallJob = job, hasJob
 		if hasJob && modelJobRunning(job) {
 			// Being installed (after an upgrade replaced the model, typically):
 			// waiting is what makes this transcript possible.
@@ -488,27 +486,24 @@ func (rt *Runtime) admitTranscription(ctx context.Context, settings STTSettings,
 					selected = m
 				}
 			}
+			staleInstall = true
 		}
 	}
 	if !selected.Installed {
-		// An install job that ended without the model's files is a model this
-		// installation chose and installed before: an upgrade that changed a
-		// pinned component (the VAD, #530) leaves its job "ready" with the
-		// files incomplete until the startup check queues it again, and a
-		// failed install waits for its retry. Keeping the audio at once would
-		// publish a meeting with no transcript for good, so the build waits
-		// for the install like a running one, up to the retry ceiling. A
-		// model with no install job still keeps its audio at once: waiting
-		// would not install it.
-		awaitsInstall := hasInstallJob && !rt.cfg.DisallowModelDownload
+		// A "ready" install job whose model is not installed is a model this
+		// installation installed before, now missing a component: an upgrade
+		// that changed a pinned one (the VAD, #530) leaves it so until the
+		// startup check queues the install again. Keeping the audio at once
+		// would publish the meeting with no transcript for good, so the build
+		// waits for that install, which awaitModelInstall queues again. A
+		// failed or cancelled install, or a model with no install job, still
+		// keeps the audio at once: nothing would install it by waiting.
+		awaitsInstall := staleInstall && !rt.cfg.DisallowModelDownload
 		if retiredPin != "" || dispose || awaitsInstall {
 			// Nothing else installs the replacement when the global settings
 			// have moved on since this job saved its pin, and nothing may
 			// install a model that is missing for any other reason. Neither is
 			// this recording's fault: wait for the model, never fail it.
-			if awaitsInstall && retiredPin == "" && !dispose {
-				rt.logger.Printf("resource governor: speech model %s (%s) is not installed; its install job is %s, so this build waits for it", selected.ID, selected.Revision, installJob.State)
-			}
 			wait := rt.awaitModelInstall(ctx, selected, device, retiredPin)
 			reason, detail := rt.notInstalledReason(ctx, selected, device)
 			return standIn(wait, reason, detail)

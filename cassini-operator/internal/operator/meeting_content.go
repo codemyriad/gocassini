@@ -35,12 +35,14 @@ func (s *Store) meetingsWithContent(ctx context.Context, contentID string) ([]st
 
 // importHoldersOfContent is meetingsWithContent without the meetings of
 // imports that ended cancelled or failed. Such an import can have delivered
-// its meeting before it stopped, and shared it with nobody: counting it would
-// refuse every later import of the recording, the importer's own included, as
-// held by a meeting nobody can open, and leave nobody to ask for access. A
-// retried import counts again once it is no longer cancelled or failed. Only
-// the import duplicate check and access requests use it; which meeting a file
-// belongs to still counts every holder.
+// its meeting before it stopped, usually shared with nobody: counting it
+// would refuse every later import of the recording, the importer's own
+// included, as held by a meeting nobody can open, and leave nobody to ask for
+// access. One whose sharing failed partway may be open to some people
+// already; importing the recording again then makes a second meeting, which
+// is the lesser harm. A retried import counts again once it is no longer
+// cancelled or failed. Only the import duplicate check and access requests
+// use it; which meeting a file belongs to still counts every holder.
 func (s *Store) importHoldersOfContent(ctx context.Context, contentID string) ([]string, error) {
 	return s.queryMeetingsWithContent(ctx, contentID, `
 AND NOT EXISTS (SELECT 1 FROM import_jobs j WHERE j.id=c.meeting_id AND j.state IN ('`+importStateCanceled+`','`+importStateFailed+`'))`)

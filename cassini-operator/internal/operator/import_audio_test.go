@@ -400,9 +400,9 @@ func TestAnUploadStopsWaitingForTranscriptionInTheEnd(t *testing.T) {
 }
 
 // An upload waiting for a recording, the build lock or transcription is not
-// waiting for an import slot: it gives its slot back meanwhile, so other
-// people's imports run, and takes one again, behind those waiting for one,
-// before it goes on to deliver the meeting.
+// waiting for an import slot: it gives its slot back when its build starts,
+// so other people's imports run, and finishes without taking one again, so a
+// built meeting never queues behind other imports and runs out its time.
 func TestAnUploadGivesItsImportSlotBackWhileItsBuildWaits(t *testing.T) {
 	rt := audioBuildRuntime(t)
 	bin := fakeBuild(t, "")
@@ -412,7 +412,7 @@ func TestAnUploadGivesItsImportSlotBackWhileItsBuildWaits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	slot := &importSlotHold{held: true, release: release, acquire: pool.acquire}
+	slot := &importSlotHold{held: true, release: release}
 	if !rt.reserveRecordSlot() {
 		t.Fatal("reserve")
 	}
@@ -429,27 +429,22 @@ func TestAnUploadGivesItsImportSlotBackWhileItsBuildWaits(t *testing.T) {
 	if err != nil {
 		t.Fatalf("no slot for another import while the upload waited: %v", err)
 	}
+	defer other()
+	// The upload builds and finishes while the other import holds the slot.
 	rt.releaseRecordSlot()
-	time.Sleep(300 * time.Millisecond)
-	select {
-	case err := <-done:
-		t.Fatalf("the upload went on without a slot: %v", err)
-	default:
-	}
-	other()
 	select {
 	case err := <-done:
 		if err != nil {
 			t.Fatal(err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("the upload did not take a slot again")
+		t.Fatal("the upload waited for a slot after its build")
 	}
-	if !slot.held || pool.inUse() != 1 {
-		t.Fatalf("held=%v in use=%d; want the upload holding the one slot", slot.held, pool.inUse())
+	if slot.held || pool.inUse() != 1 {
+		t.Fatalf("held=%v in use=%d; want only the other import holding a slot", slot.held, pool.inUse())
 	}
-	slot.yield()
-	if pool.inUse() != 0 {
-		t.Fatalf("in use=%d after the run gave its slot back", pool.inUse())
+	slot.yield() // the run's own deferred yield: a no-op now
+	if pool.inUse() != 1 {
+		t.Fatalf("in use=%d; the slot was given back twice", pool.inUse())
 	}
 }

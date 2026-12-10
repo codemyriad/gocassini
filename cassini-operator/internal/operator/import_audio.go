@@ -245,21 +245,17 @@ func (e errAudioTranscriptionWait) Error() string { return e.cause.Error() }
 // buildAudioMeeting runs `cassini build` over the prepared input until it
 // finishes, waiting out recordings and transcription that cannot run yet.
 // report is told when it is waiting and when it is transcribing.
-func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, title, recordedAt string, duration time.Duration, report importPhaseFunc) (err error) {
+func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, title, recordedAt string, duration time.Duration, report importPhaseFunc) error {
 	if report == nil {
 		report = func(string, string) {}
 	}
 	// The build waits for recordings, the build lock and transcription, for
 	// hours on a busy server: none of that is an import slot's to wait for, so
-	// the slot goes back meanwhile and is taken again before the meeting is
-	// delivered. The disk it reserved stays reserved: its files are on disk.
-	slot := importSlotHoldFrom(ctx)
-	slot.yield()
-	defer func() {
-		if err == nil {
-			err = slot.resume(ctx)
-		}
-	}()
+	// the slot goes back now (see importSlotHold). It is not taken again: a
+	// built meeting queued behind other imports could run out its time limit
+	// and lose its transcript. The disk it reserved stays reserved: its files
+	// are on disk.
+	importSlotHoldFrom(ctx).yield()
 	rt := imp.sink.rt
 	if rt == nil || strings.TrimSpace(imp.sink.cassiniBin) == "" {
 		return fmt.Errorf("build the meeting: the operator cannot run builds here")

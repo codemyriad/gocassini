@@ -265,16 +265,16 @@ func TestOrdinaryJobDoesNotWaitForAMissingModel(t *testing.T) {
 // An upgrade that changes a model's pinned VAD (#530) leaves the model
 // installed by 0.4.1 not installed, with its install job "ready", until the
 // startup check queues it again. A build admitted in that window waits for the
-// install instead of publishing audio-only for good, and a failed install waits
-// for its retry the same way. With downloads disabled nothing can install it,
-// so the build keeps its audio at once, as before.
+// install, which it queues again, instead of publishing audio-only for good.
+// A failed install is not retried by waiting, and with downloads disabled
+// nothing can install the model: both keep the audio at once, as before.
 func TestOrdinaryJobWaitsForAModelItsInstallJobLeftIncomplete(t *testing.T) {
 	for _, tc := range []struct {
 		name, jobState, wantState, detail string
 		disallow, wantWait                bool
 	}{
 		{name: "stale ready job", jobState: "ready", wantState: "queued", detail: "being installed (queued)", wantWait: true},
-		{name: "failed install", jobState: "failed", wantState: "failed", detail: "its install ended failed (network down); retry it in Settings", wantWait: true},
+		{name: "failed install", jobState: "failed", wantState: "failed"},
 		{name: "downloads disabled", jobState: "ready", wantState: "ready", disallow: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

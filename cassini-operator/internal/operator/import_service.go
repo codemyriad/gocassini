@@ -1199,7 +1199,7 @@ func (s *importService) runImportJob(job ImportJob) importRunOutcome {
 		s.settleInterrupted(job)
 		return importSettled
 	}
-	slot := &importSlotHold{held: true, release: release, acquire: s.acquireImportSlot}
+	slot := &importSlotHold{held: true, release: release}
 	defer slot.yield()
 	// Promise the import its disk space before anything is written. Short of
 	// space while other imports run, it gives back its slot and waits for
