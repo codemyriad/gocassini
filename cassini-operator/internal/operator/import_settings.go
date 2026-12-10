@@ -252,6 +252,52 @@ func (p *importSlotPool) limitNow() int {
 	return p.limit
 }
 
+// importSlotHold is one running import's slot, which an import may give back
+// while it waits for something that is not an import's to give, and take
+// again before it goes on (an uploaded recording waiting for the build lock
+// and its transcription, #505: it could otherwise hold a slot for hours and
+// keep everyone else's imports waiting). Only the import's own goroutine
+// uses it, so it takes no lock. Its methods do nothing on a nil hold.
+type importSlotHold struct {
+	held    bool
+	release func()
+	acquire func(context.Context) (func(), error)
+}
+
+type importSlotHoldKey struct{}
+
+func withImportSlotHold(ctx context.Context, h *importSlotHold) context.Context {
+	return context.WithValue(ctx, importSlotHoldKey{}, h)
+}
+
+func importSlotHoldFrom(ctx context.Context) *importSlotHold {
+	h, _ := ctx.Value(importSlotHoldKey{}).(*importSlotHold)
+	return h
+}
+
+// yield gives the slot back, if held.
+func (h *importSlotHold) yield() {
+	if h == nil || !h.held {
+		return
+	}
+	h.held = false
+	h.release()
+}
+
+// resume takes a slot again, if yielded, waiting behind the imports queued
+// for one meanwhile.
+func (h *importSlotHold) resume(ctx context.Context) error {
+	if h == nil || h.held {
+		return nil
+	}
+	release, err := h.acquire(ctx)
+	if err != nil {
+		return err
+	}
+	h.release, h.held = release, true
+	return nil
+}
+
 // inUse is how many slots are held: running imports.
 func (p *importSlotPool) inUse() int {
 	p.mu.Lock()

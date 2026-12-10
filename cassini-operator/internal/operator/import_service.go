@@ -1199,7 +1199,8 @@ func (s *importService) runImportJob(job ImportJob) importRunOutcome {
 		s.settleInterrupted(job)
 		return importSettled
 	}
-	defer release()
+	slot := &importSlotHold{held: true, release: release, acquire: s.acquireImportSlot}
+	defer slot.yield()
 	// Promise the import its disk space before anything is written. Short of
 	// space while other imports run, it gives back its slot and waits for
 	// them; short with nothing else running, waiting would not help.
@@ -1232,7 +1233,7 @@ func (s *importService) runImportJob(job ImportJob) importRunOutcome {
 	errTooLong := fmt.Errorf("%s %s", importTimedOutPrefix, limit.Round(time.Minute))
 	runCtx, cancelRun := context.WithTimeoutCause(ctx, limit, errTooLong)
 	defer cancelRun()
-	result, err := perform(runCtx, job)
+	result, err := perform(withImportSlotHold(runCtx, slot), job)
 	// A run that returned a result has put the meeting in Nextcloud: a
 	// cancel or shutdown that arrived meanwhile came too late to stop it, so
 	// the import is recorded as done rather than canceled or queued again.

@@ -347,3 +347,48 @@ func TestBackfillRecordsTheArchivesContentIDs(t *testing.T) {
 		}
 	}
 }
+
+// An import cancelled or failed after it delivered its meeting leaves that
+// meeting shared with nobody. The import duplicate check and access requests
+// do not count it, so the recording can be imported again; which meeting the
+// file belongs to still does. A retry counts it again.
+func TestImportHoldersSkipAbandonedImports(t *testing.T) {
+	store, err := openTestStore(t, filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	a := contentID('a')
+	if err := store.CreateImportJobs(ctx, []ImportJob{queueTestJob("IMPCANCEL", "alice"), queueTestJob("IMPFAIL", "alice"), queueTestJob("IMPDONE", "bob")}); err != nil {
+		t.Fatal(err)
+	}
+	for id, state := range map[string]string{"IMPFAIL": importStateFailed, "IMPDONE": importStateDone} {
+		if err := store.SetImportJobState(ctx, id, state, "", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.CancelImportJob(ctx, "IMPCANCEL"); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"IMPCANCEL", "IMPFAIL"} {
+		if err := store.recordMeetingContent(ctx, id, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if held, err := store.importHoldersOfContent(ctx, a); err != nil || len(held) != 0 {
+		t.Fatalf("import holders = %v, %v; want none: both imports were abandoned", held, err)
+	}
+	if held, _ := store.meetingsWithContent(ctx, a); !reflect.DeepEqual(held, []string{"IMPCANCEL", "IMPFAIL"}) {
+		t.Fatalf("holders = %v; the files still belong to their meetings", held)
+	}
+	if err := store.recordMeetingContent(ctx, "IMPDONE", a); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetImportJobState(ctx, "IMPFAIL", importStateQueued, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if held, _ := store.importHoldersOfContent(ctx, a); !reflect.DeepEqual(held, []string{"IMPDONE", "IMPFAIL"}) {
+		t.Fatalf("import holders = %v; want the done import and the retried one", held)
+	}
+}

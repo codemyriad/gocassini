@@ -30,12 +30,29 @@ ON CONFLICT(meeting_id) DO UPDATE SET content_id=excluded.content_id`, meetingID
 // meetingsWithContent lists the meetings, oldest id first, that hold this
 // recording and have not been deleted or expired.
 func (s *Store) meetingsWithContent(ctx context.Context, contentID string) ([]string, error) {
+	return s.queryMeetingsWithContent(ctx, contentID, "")
+}
+
+// importHoldersOfContent is meetingsWithContent without the meetings of
+// imports that ended cancelled or failed. Such an import can have delivered
+// its meeting before it stopped, and shared it with nobody: counting it would
+// refuse every later import of the recording, the importer's own included, as
+// held by a meeting nobody can open, and leave nobody to ask for access. A
+// retried import counts again once it is no longer cancelled or failed. Only
+// the import duplicate check and access requests use it; which meeting a file
+// belongs to still counts every holder.
+func (s *Store) importHoldersOfContent(ctx context.Context, contentID string) ([]string, error) {
+	return s.queryMeetingsWithContent(ctx, contentID, `
+AND NOT EXISTS (SELECT 1 FROM import_jobs j WHERE j.id=c.meeting_id AND j.state IN ('`+importStateCanceled+`','`+importStateFailed+`'))`)
+}
+
+func (s *Store) queryMeetingsWithContent(ctx context.Context, contentID, filter string) ([]string, error) {
 	if !validContentID(contentID) {
 		return nil, nil
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT c.meeting_id FROM meeting_content c
 LEFT JOIN meeting_lifecycle l ON l.name=c.meeting_id
-WHERE c.content_id=? AND COALESCE(l.state,'active')='active'
+WHERE c.content_id=? AND COALESCE(l.state,'active')='active'`+filter+`
 ORDER BY c.meeting_id`, contentID)
 	if err != nil {
 		return nil, err

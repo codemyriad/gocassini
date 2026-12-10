@@ -219,6 +219,17 @@ func (rt *Runtime) renameLegacyFiles(ctx context.Context, cfg ExAppConfig, clien
 	for _, id := range imports {
 		imported[id] = true
 	}
+	// A meeting with an <id>.opus and an <id>.json (0.4 never removed the
+	// other format when a meeting was built again) leaves it unclear which
+	// file is the meeting's. Map order would pick one at random, and the other
+	// would never be retired, so such a meeting is left alone unless the
+	// ledger already names its file; retention reports it the same way.
+	legacy := map[string]int{}
+	for _, name := range names {
+		if ref, ok := meetingRefFromFileName(name); ok {
+			legacy[ref.ID]++
+		}
+	}
 	var renamed, skipped, failed int
 	for fileID, name := range names {
 		ref, ok := meetingRefFromFileName(name)
@@ -227,6 +238,15 @@ func (rt *Runtime) renameLegacyFiles(ctx context.Context, cfg ExAppConfig, clien
 		}
 		if ctx.Err() != nil {
 			return failed, ctx.Err()
+		}
+		if legacy[ref.ID] > 1 {
+			if _, tracked, err := rt.store.meetingLifecycleByID(ctx, ref.ID); err != nil {
+				return failed, err
+			} else if !tracked {
+				skipped++
+				rt.logger.Printf("readable names: %s: the meeting has a file in each format, so which one is its file is unclear; both left unchanged", name)
+				continue
+			}
 		}
 		published, err := rt.store.HasSuccessfulPublish(ctx, ref.ID)
 		if err != nil {
@@ -253,6 +273,36 @@ func (rt *Runtime) renameLegacyFiles(ctx context.Context, cfg ExAppConfig, clien
 	return failed, nil
 }
 
+// anchorSourceLegacyRename marks a lifecycle row adopted by the one-time
+// rename for a meeting whose catalog entry carries none of its dates. Its
+// anchor is the adoption time, never an original age: like a delete request's
+// row it is not frozen, so retention reads the dates from the file itself
+// before it ages the meeting, and never ages it from the upgrade day.
+const anchorSourceLegacyRename = "legacyRename"
+
+// adoptLegacyMeeting adopts the lifecycle row of a meeting published before
+// readable names, so its file is still found by id once renamed. An entry
+// with a date ages it as a publish does; one without leaves its age to
+// retention (anchorSourceLegacyRename) rather than starting it today.
+func (rt *Runtime) adoptLegacyMeeting(ctx context.Context, ref meetingRef, fileID int64, remote string, entry json.RawMessage) {
+	var times meetingTimes
+	_ = json.Unmarshal(entry, &times)
+	if times.CreatedAtUTC != "" || times.RecordedAtUTC != "" || times.RecordedAtLocal != "" {
+		rt.adoptPublishedMeeting(ctx, ref, fileID, remote, entry)
+		return
+	}
+	if _, ok, err := rt.store.meetingLifecycleByID(ctx, ref.ID); err != nil || ok {
+		if err != nil {
+			rt.logger.Printf("lifecycle: meeting=%s: %v (the retention pass will adopt it)", ref.ID, err)
+		}
+		return
+	}
+	m := meetingLifecycle{Name: ref.ID, Format: ref.Format, FileID: fileID, Path: remote, State: "active", Anchor: nowUTCString(), AnchorSource: anchorSourceLegacyRename}
+	if err := rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
+		rt.logger.Printf("lifecycle: meeting=%s: %v (the retention pass will adopt it)", ref.ID, err)
+	}
+}
+
 func (rt *Runtime) renameLegacyFile(ctx context.Context, cfg ExAppConfig, client *http.Client, ref meetingRef, fileID int64, remote string) (bool, error) {
 	release, err := annotationWriteLocks.acquire(ctx, ref.ID)
 	if err != nil {
@@ -271,7 +321,7 @@ func (rt *Runtime) renameLegacyFile(ctx context.Context, cfg ExAppConfig, client
 	if entry == nil {
 		return false, nil // the index does not know the meeting yet
 	}
-	rt.adoptPublishedMeeting(ctx, ref, fileID, remote, entry)
+	rt.adoptLegacyMeeting(ctx, ref, fileID, remote, entry)
 	row, ok, err := rt.store.meetingLifecycleByID(ctx, ref.ID)
 	if err != nil {
 		return false, err

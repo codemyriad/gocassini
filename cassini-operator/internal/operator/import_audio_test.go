@@ -398,3 +398,58 @@ func TestAnUploadStopsWaitingForTranscriptionInTheEnd(t *testing.T) {
 		t.Fatalf("env:\n%s", env)
 	}
 }
+
+// An upload waiting for a recording, the build lock or transcription is not
+// waiting for an import slot: it gives its slot back meanwhile, so other
+// people's imports run, and takes one again, behind those waiting for one,
+// before it goes on to deliver the meeting.
+func TestAnUploadGivesItsImportSlotBackWhileItsBuildWaits(t *testing.T) {
+	rt := audioBuildRuntime(t)
+	bin := fakeBuild(t, "")
+	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
+	pool := newImportSlotPool(1)
+	release, err := pool.acquire(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	slot := &importSlotHold{held: true, release: release, acquire: pool.acquire}
+	if !rt.reserveRecordSlot() {
+		t.Fatal("reserve")
+	}
+	var phases phaseLog
+	done := make(chan error, 1)
+	dir := t.TempDir()
+	go func() {
+		done <- imp.buildAudioMeeting(withImportSlotHold(context.Background(), slot), filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", time.Minute, phases.report)
+	}()
+	// Another import gets the only slot while the upload waits.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	other, err := pool.acquire(ctx)
+	if err != nil {
+		t.Fatalf("no slot for another import while the upload waited: %v", err)
+	}
+	rt.releaseRecordSlot()
+	time.Sleep(300 * time.Millisecond)
+	select {
+	case err := <-done:
+		t.Fatalf("the upload went on without a slot: %v", err)
+	default:
+	}
+	other()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the upload did not take a slot again")
+	}
+	if !slot.held || pool.inUse() != 1 {
+		t.Fatalf("held=%v in use=%d; want the upload holding the one slot", slot.held, pool.inUse())
+	}
+	slot.yield()
+	if pool.inUse() != 0 {
+		t.Fatalf("in use=%d after the run gave its slot back", pool.inUse())
+	}
+}

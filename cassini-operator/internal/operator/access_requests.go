@@ -131,7 +131,7 @@ func (s *importService) serveAccessRequest(w http.ResponseWriter, r *http.Reques
 }
 
 func (s *importService) askForAccess(ctx context.Context, caller, contentID string) (string, int) {
-	held, err := s.rt.store.meetingsWithContent(ctx, contentID)
+	held, err := s.rt.store.importHoldersOfContent(ctx, contentID)
 	if err != nil {
 		s.logf("access request: %v", err)
 		return "", http.StatusInternalServerError
