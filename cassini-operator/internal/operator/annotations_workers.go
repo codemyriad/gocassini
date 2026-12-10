@@ -315,7 +315,12 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	if actual != digest {
 		return &annotationBlocked{"uploaded recording could not be verified"}
 	}
-	return s.confirmAnnotation(ctx, name, desired)
+	if err := s.confirmAnnotation(ctx, name, desired); err != nil {
+		return err
+	}
+	// A rename in Cassini has just landed in the file: the name follows.
+	s.renameAfterSync(ctx, name)
+	return nil
 }
 func (s *annotationService) confirmAnnotation(ctx context.Context, name string, id int64) error {
 	_, err := s.rt.annotationReads().db.ExecContext(ctx, `UPDATE annotation_head SET confirmed=?,in_flight=NULL,input_etag='',output_sha256='',output_size=0,attempts=0,retry_at=0,last_error='',blocked=0 WHERE meeting_id=?`, id, name)
