@@ -468,6 +468,7 @@ func (rt *Runtime) admitTranscription(ctx context.Context, settings STTSettings,
 		settings.StandInFor, settings.StandInReason, settings.StandInDetail = selected.ID, reason, detail
 		return device, settings, nil
 	}
+	staleInstall := false
 	if !selected.Installed {
 		job, hasJob := rt.modelJobFor(ctx, selected.ID, selected.Revision, device)
 		if hasJob && modelJobRunning(job) {
@@ -485,10 +486,20 @@ func (rt *Runtime) admitTranscription(ctx context.Context, settings STTSettings,
 					selected = m
 				}
 			}
+			staleInstall = true
 		}
 	}
 	if !selected.Installed {
-		if retiredPin != "" || dispose {
+		// A "ready" install job whose model is not installed is a model this
+		// installation installed before, now missing a component: an upgrade
+		// that changed a pinned one (the VAD, #530) leaves it so until the
+		// startup check queues the install again. Keeping the audio at once
+		// would publish the meeting with no transcript for good, so the build
+		// waits for that install, which awaitModelInstall queues again. A
+		// failed or cancelled install, or a model with no install job, still
+		// keeps the audio at once: nothing would install it by waiting.
+		awaitsInstall := staleInstall && !rt.cfg.DisallowModelDownload
+		if retiredPin != "" || dispose || awaitsInstall {
 			// Nothing else installs the replacement when the global settings
 			// have moved on since this job saved its pin, and nothing may
 			// install a model that is missing for any other reason. Neither is

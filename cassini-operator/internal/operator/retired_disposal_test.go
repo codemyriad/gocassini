@@ -262,6 +262,53 @@ func TestOrdinaryJobDoesNotWaitForAMissingModel(t *testing.T) {
 	}
 }
 
+// An upgrade that changes a model's pinned VAD (#530) leaves the model
+// installed by 0.4.1 not installed, with its install job "ready", until the
+// startup check queues it again. A build admitted in that window waits for the
+// install, which it queues again, instead of publishing audio-only for good.
+// A failed install is not retried by waiting, and with downloads disabled
+// nothing can install the model: both keep the audio at once, as before.
+func TestOrdinaryJobWaitsForAModelItsInstallJobLeftIncomplete(t *testing.T) {
+	for _, tc := range []struct {
+		name, jobState, wantState, detail string
+		disallow, wantWait                bool
+	}{
+		{name: "stale ready job", jobState: "ready", wantState: "queued", detail: "being installed (queued)", wantWait: true},
+		{name: "failed install", jobState: "failed", wantState: "failed"},
+		{name: "downloads disabled", jobState: "ready", wantState: "ready", disallow: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rt := modelTestRuntime(t)
+			cpuOnly(t)
+			rt.cfg.DisallowModelDownload = tc.disallow
+			setUltraInt8(t, rt, false, false)
+			job, err := rt.enqueueModel(rt.ctx, modelInfo{ID: modelParakeetUltraInt8, Revision: ultraInt8Rev}, deviceCPU)
+			if err != nil {
+				t.Fatal(err)
+			}
+			job.State = tc.jobState
+			if tc.jobState == "failed" {
+				job.Error = "network down"
+			}
+			if err := rt.updateModelJob(job); err != nil {
+				t.Fatal(err)
+			}
+			settings := STTSettings{TranscriptionEnabled: true, ActiveModel: modelParakeetUltraInt8, ActiveRevision: ultraInt8Rev, Quality: sttQualityBalanced, DeviceOverride: deviceCPU}
+			_, _, err = rt.admitTranscription(rt.ctx, settings, resourceLimitsFromEnv(), false)
+			if tc.wantWait {
+				if !transientResourceError(err) || !strings.Contains(err.Error(), tc.detail) {
+					t.Fatalf("admission = %v, want a wait that says %q", err, tc.detail)
+				}
+			} else if err == nil || transientResourceError(err) || !strings.Contains(err.Error(), "is not installed") {
+				t.Fatalf("admission = %v, want the audio kept at once", err)
+			}
+			if got := onlyModelJob(t, rt); got.State != tc.wantState {
+				t.Fatalf("install job %s, want %s", got.State, tc.wantState)
+			}
+		})
+	}
+}
+
 // An install that reaches "ready" between admission's inventory read and its
 // look at the install jobs is not mistaken for a missing model: admission reads
 // the inventory again and runs the build, without running the install again.
