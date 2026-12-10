@@ -296,6 +296,7 @@
       "staged_hint": "",
       "staged_duplicate_hint": "",
       "staged_active_hint": "",
+      "staged_removed_hint": "",
       "settled_canceled": "Abgebrochen",
       "settled_imported": "Importiert",
       "settled_created": "Besprechung erstellt",

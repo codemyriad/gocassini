@@ -351,4 +351,23 @@ func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 			t.Fatalf("leaked internal error detail %q in %s", leaked, body)
 		}
 	}
+
+	// Lease-expiry reconciliation that times out must leave uninspected complete
+	// uploads pending rather than permanently failing them, so the next check confirms them.
+	_, err = s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), slow.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.reconcileUploads(context.Background(), "alice")
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), slow.ID); current.State != importStateUploading {
+		t.Fatalf("timed-out reconciliation failed a complete upload: %+v", current)
+	}
+	stagingOpTimeout = 400 * time.Millisecond
+	propfindDelay = 0
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"`+slow.ID+`"`) {
+		t.Fatalf("list after recovery: %d %s", w.Code, w.Body.String())
+	}
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), slow.ID); current.State != importStateStaged {
+		t.Fatalf("expected staged once DAV recovered, got %+v", current)
+	}
 }

@@ -510,7 +510,9 @@
     }
   }
 
-  function sameImportSource(a: ImportJobRecord, b: ImportJobRecord): boolean {
+  function sameImportCandidate(a: ImportJobRecord, b: ImportJobRecord): boolean {
+    if (a.contentId && b.contentId) return a.contentId === b.contentId;
+    if (a.expectedBytes && b.expectedBytes && a.expectedBytes !== b.expectedBytes) return false;
     const aSource = a.sourceName.trim().toLowerCase();
     const bSource = b.sourceName.trim().toLowerCase();
     if (aSource !== "" && aSource === bSource) return true;
@@ -520,10 +522,11 @@
   }
 
   // Explains what Retry and Remove will do on an "Uploaded, not started" row,
-  // calling out when another row for the same file already ran or finished.
+  // calling out when the staged upload was swept or when a matching import ran.
   function stagedHint(job: ImportJobRecord, allJobs: ImportJobRecord[]): string {
     if (job.state !== "staged") return "";
-    const others = allJobs.filter((other) => other.id !== job.id && sameImportSource(job, other));
+    if (job.stagingState === "removed") return text.staged_removed_hint();
+    const others = allJobs.filter((other) => other.id !== job.id && sameImportCandidate(job, other));
     if (others.some((other) => other.state === "done")) return text.staged_duplicate_hint();
     if (others.some((other) => !importJobTerminal(other.state))) return text.staged_active_hint();
     return text.staged_hint();

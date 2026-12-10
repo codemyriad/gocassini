@@ -7486,13 +7486,17 @@ export type NamespaceViewerTranslation = {
 			 */
 			staged_hint: string
 			/**
-			 * A​n​o​t​h​e​r​ ​i​m​p​o​r​t​ ​o​f​ ​t​h​i​s​ ​f​i​l​e​ ​a​l​r​e​a​d​y​ ​f​i​n​i​s​h​e​d​.​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​i​m​p​o​r​t​s​ ​a​ ​s​e​c​o​n​d​ ​c​o​p​y​.
+			 * A​n​ ​i​m​p​o​r​t​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​ ​a​l​r​e​a​d​y​ ​f​i​n​i​s​h​e​d​.​ ​I​f​ ​i​t​ ​w​a​s​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​,​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​i​m​p​o​r​t​s​ ​a​n​o​t​h​e​r​ ​c​o​p​y​.
 			 */
 			staged_duplicate_hint: string
 			/**
-			 * A​n​o​t​h​e​r​ ​i​m​p​o​r​t​ ​o​f​ ​t​h​i​s​ ​f​i​l​e​ ​i​s​ ​a​l​r​e​a​d​y​ ​r​u​n​n​i​n​g​.​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​i​m​p​o​r​t​s​ ​a​ ​s​e​c​o​n​d​ ​c​o​p​y​.
+			 * A​n​ ​i​m​p​o​r​t​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​ ​i​s​ ​a​l​r​e​a​d​y​ ​r​u​n​n​i​n​g​.​ ​I​f​ ​i​t​ ​i​s​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​,​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​i​m​p​o​r​t​s​ ​a​n​o​t​h​e​r​ ​c​o​p​y​.
 			 */
 			staged_active_hint: string
+			/**
+			 * T​h​e​ ​t​e​m​p​o​r​a​r​y​ ​u​p​l​o​a​d​ ​w​a​s​ ​c​l​e​a​n​e​d​ ​u​p​ ​b​e​f​o​r​e​ ​t​h​e​ ​i​m​p​o​r​t​ ​s​t​a​r​t​e​d​.​ ​A​d​d​ ​t​h​e​ ​f​i​l​e​ ​a​g​a​i​n​ ​t​o​ ​i​m​p​o​r​t​ ​i​t​.
+			 */
+			staged_removed_hint: string
 			/**
 			 * C​a​n​c​e​l​e​d
 			 */
@@ -18197,13 +18201,17 @@ export type TranslationFunctions = {
 				 */
 				staged_hint: () => LocalizedString
 				/**
-				 * Another import of this file already finished. Remove deletes this extra upload; Retry imports a second copy.
+				 * An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry imports another copy.
 				 */
 				staged_duplicate_hint: () => LocalizedString
 				/**
-				 * Another import of this file is already running. Remove deletes this extra upload; Retry imports a second copy.
+				 * An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry imports another copy.
 				 */
 				staged_active_hint: () => LocalizedString
+				/**
+				 * The temporary upload was cleaned up before the import started. Add the file again to import it.
+				 */
+				staged_removed_hint: () => LocalizedString
 				/**
 				 * Canceled
 				 */

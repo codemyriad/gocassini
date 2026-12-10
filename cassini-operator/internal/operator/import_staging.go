@@ -134,8 +134,12 @@ func (s *importService) inspectUpload(ctx context.Context, job ImportJob) (bool,
 	if !leaf.Exists || leaf.Size != job.ExpectedBytes {
 		return false, s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload did not complete. Add the file again to import it.")
 	}
-	if err := s.rt.store.ConfirmImportUpload(dbCtx, job.ID); err != nil {
+	confirmed, err := s.rt.store.confirmImportUpload(dbCtx, job.ID)
+	if err != nil {
 		return false, err
+	}
+	if confirmed {
+		return true, nil
 	}
 	current, ok, err := s.rt.store.ImportJob(dbCtx, job.ID)
 	if err != nil {
@@ -146,6 +150,8 @@ func (s *importService) inspectUpload(ctx context.Context, job ImportJob) (bool,
 
 // reconcileUploads settles the caller's uploads whose lease has lapsed — the
 // browser went away without reporting the PUT's outcome, so the file decides.
+// A transient DAV/context failure leaves the row pending for the next check
+// rather than failing an upload whose file was never inspected.
 func (s *importService) reconcileUploads(ctx context.Context, caller string) {
 	if jobs, err := s.rt.store.ImportJobsFor(ctx, caller); err == nil {
 		expired := false
@@ -165,14 +171,17 @@ func (s *importService) reconcileUploads(ctx context.Context, caller string) {
 			return nil
 		}
 		for _, job := range jobs {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
 			if !uploadLeaseExpired(job) {
 				continue
 			}
 			if _, err := s.inspectUpload(ctx, job); err != nil {
 				s.logf("inspect upload %s: %v", job.ID, err)
-				dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-				_ = s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
-				cancel()
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
 			}
 		}
 		return nil

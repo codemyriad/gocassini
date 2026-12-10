@@ -418,11 +418,25 @@ it("explains Retry and Remove on staged uploads, warning when another import of 
  await expect.element(page.getByText(text.staged_active_hint(), { exact: true })).toBeVisible();
 
  jobs = [
-  { ...job("attempt-2", "done"), sourceName: "Chris - Talk.opus" },
-  { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" },
+  { ...job("attempt-2", "done"), sourceName: "Chris - Talk.opus", expectedBytes: 17000000 },
+  { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus", expectedBytes: 17000000 },
  ];
  await unmount(app!); app = undefined; host.remove(); open(provider);
  await expect.element(page.getByText(text.staged_duplicate_hint(), { exact: true })).toBeVisible();
+
+ // Different byte sizes with the same generic filename are distinct files.
+ jobs = [
+  { ...job("attempt-2", "done"), sourceName: "recording.opus", expectedBytes: 5000000 },
+  { ...job("attempt-1", "staged"), sourceName: "recording.opus", expectedBytes: 17000000 },
+ ];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_hint(), { exact: true })).toBeVisible();
+
+ // A staged upload whose temporary file was swept does not offer Retry or tell the reader to Retry.
+ jobs = [{ ...job("attempt-1", "staged"), stagingState: "removed" }];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_removed_hint(), { exact: true })).toBeVisible();
+ expect(page.getByRole("button", { name: "Retry" }).elements()).toHaveLength(0);
 });
 
 it("suppresses a start timeout when the refreshed list shows the upload already started, and lets alerts be dismissed", async () => {

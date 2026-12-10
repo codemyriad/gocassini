@@ -831,6 +831,10 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 						writeImportRefusal(w, 409, importRefusalAddAgain, "upload is not complete")
 						return nil
 					}
+					if old.State == importStateStaged && (old.ClearedAt != "" || old.StagingState == "removed" || (old.ExpectedBytes > 0 && old.StagingState != "present")) {
+						writeImportRefusal(w, 409, importRefusalAddAgain, "staged file was removed; upload the file again")
+						return nil
+					}
 					jobs[i] = old
 					break
 				}
@@ -845,14 +849,28 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 					// repeat, answered with the row as it is.
 					continue
 				}
-				if err := s.rt.store.RetryImportJob(ctx, jobs[i].ID); err != nil {
+				queued, err := s.rt.store.retryImportJob(ctx, jobs[i].ID)
+				if err != nil {
 					s.writeImportError(w, "queue staged import "+jobs[i].ID, err)
 					return nil
 				}
-				jobs[i].State = importStateQueued
-				jobs[i].Phase = ""
-				jobs[i].Error = ""
-				jobs[i].ErrorCode = ""
+				if queued {
+					jobs[i].State = importStateQueued
+					jobs[i].Phase = ""
+					jobs[i].Error = ""
+					jobs[i].ErrorCode = ""
+					continue
+				}
+				current, ok, readErr := s.rt.store.ImportJob(ctx, jobs[i].ID)
+				if readErr != nil {
+					s.writeImportError(w, "read staged import after no-op queue "+jobs[i].ID, readErr)
+					return nil
+				}
+				if !ok || current.ClearedAt != "" || current.StagingState == "removed" || (current.ExpectedBytes > 0 && current.StagingState != "present") {
+					writeImportRefusal(w, 409, importRefusalAddAgain, "staged file was removed; upload the file again")
+					return nil
+				}
+				jobs[i] = current
 			}
 		}
 		// The mutation has committed; read back on a fresh detached deadline
@@ -946,8 +964,22 @@ func (s *importService) retry(w http.ResponseWriter, r *http.Request, job Import
 		writeImportRefusal(w, http.StatusConflict, importRefusalBusy, "cancellation is still finishing; retry in a moment")
 		return
 	}
-	if err := s.rt.store.RetryImportJob(r.Context(), job.ID); err != nil {
+	queued, err := s.rt.store.retryImportJob(r.Context(), job.ID)
+	if err != nil {
 		s.writeImportError(w, "retry import "+job.ID, err)
+		return
+	}
+	if !queued {
+		after, ok, readErr := s.rt.store.ImportJob(r.Context(), job.ID)
+		if readErr != nil {
+			s.writeImportError(w, "read import after no-op retry "+job.ID, readErr)
+			return
+		}
+		if !ok || after.ClearedAt != "" || after.StagingState == "removed" || (after.ExpectedBytes > 0 && after.StagingState != "present") {
+			writeImportRefusal(w, 409, importRefusalAddAgain, "staged file was removed; upload the file again")
+			return
+		}
+		writeJSON(w, http.StatusOK, after)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]bool{"accepted": true})

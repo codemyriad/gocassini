@@ -115,6 +115,18 @@ func TestSubmitBatchValidatesAllPathsBeforeQueueingAny(t *testing.T) {
 	if current.State != importStateStaged {
 		t.Fatalf("valid sibling was queued despite batch refusal: %s", current.State)
 	}
+
+	// A staged upload whose temporary file was swept cannot be submitted as queued.
+	if err := s.rt.store.MarkImportStagingRemoved(ctx, prepared.Imports[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	swept := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":".CassiniImports/one.opus"}]}`)
+	if swept.Code != http.StatusConflict || !strings.Contains(swept.Body.String(), `"error_code":"import_add_again"`) {
+		t.Fatalf("expected 409 import_add_again on swept staged upload, got %d %s", swept.Code, swept.Body.String())
+	}
+	if after, _, _ := s.rt.store.ImportJob(ctx, prepared.Imports[0].ID); after.State != importStateStaged {
+		t.Fatalf("swept staged upload changed state: %s", after.State)
+	}
 }
 
 // #508: a file over the administrator's size limit is refused when it is

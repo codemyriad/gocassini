@@ -281,8 +281,10 @@ async function describeImportFailure(response: Response, path = ""): Promise<str
   // Any other: the operator's own sentence, shown as it was sent.
   if (served) return served;
   switch (response.status) {
-    case 404:
-      return path === "" ? t.imports_not_served() : t.import_not_found();
+    case 404: {
+      const isJobPath = path !== "" && !path.startsWith("/staging/");
+      return isJobPath ? t.import_not_found() : t.imports_not_served();
+    }
     case 502:
       return t.identity_unverified();
     case 504:
