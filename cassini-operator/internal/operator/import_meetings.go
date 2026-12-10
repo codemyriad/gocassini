@@ -221,19 +221,24 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		snap := ncAccessSubstrate.snapshot(publishSinkNextcloudFiles)
 		return result, fmt.Errorf("Nextcloud recording shares are not ready (%s: %s)", snap.Step, snap.Detail)
 	}
-	name := req.ImportID + ext
-	remote := ncRecordingsRoot + "/meetings/" + name
+	format, ok := meetingFormatOf(ext)
+	if !ok {
+		return result, fmt.Errorf("unsupported meeting format %q", ext)
+	}
+	ref := meetingRef{ID: req.ImportID, Format: format}
+	name := ref.fileName()
+	remote := ref.legacyArchivePath()
 	for _, dir := range recordingsTreeDirs(ncRecordingsRoot) {
 		if err := s.cfg.davMkcol(ctx, s.client, ncRecordingsOwner, dir); err != nil {
 			return result, fmt.Errorf("create private archive directory %s: %w", dir, err)
 		}
 	}
-	release, err := annotationWriteLocks.acquire(ctx, name)
+	release, err := annotationWriteLocks.acquire(ctx, ref.ID)
 	if err != nil {
 		return result, err
 	}
 	defer release()
-	if err := s.cfg.meetingNotRetired(ctx, name); err != nil {
+	if err := s.cfg.meetingNotRetiredByID(ctx, req.ImportID); err != nil {
 		return result, err
 	}
 	info, err := os.Stat(staged)
@@ -248,7 +253,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	if err != nil {
 		return result, fmt.Errorf("inspect delivered recording: %w", err)
 	}
-	item := upload{local: staged, remote: remote, size: info.Size()}
+	item := upload{meetingID: ref.ID, local: staged, remote: remote, size: info.Size()}
 	// A pre-existing leaf under a minted stem can only be this import's own
 	// interrupted attempt, so equal bytes are already delivered and different
 	// bytes are a truncated upload to replace. Marks cannot have accrued on it
@@ -278,7 +283,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		if err != nil {
 			return result, err
 		}
-		if err := s.rt.meetingMetadata.Put(ctx, after.FileID, name, stamped); err != nil {
+		if err := s.rt.meetingMetadata.Put(ctx, after.FileID, ref, stamped); err != nil {
 			return result, fmt.Errorf("index recording metadata: %w", err)
 		}
 	}
@@ -289,7 +294,8 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		CreatedAtUTC:    times.CreatedAtUTC,
 		RecordedAtLocal: times.RecordedAtLocal,
 		RecordedAtUTC:   times.RecordedAtUTC,
-		Name:            name,
+		Name:            ref.ID,
+		Format:          ref.Format,
 		FileID:          after.FileID,
 		Path:            remote,
 		State:           "active",
@@ -329,7 +335,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 
 	// --- index ------------------------------------------------------------
 	report(importStateIndexing, "indexing")
-	result.SearchIndexed = imp.indexDelivered(ctx, item, name, staged, localDigest)
+	result.SearchIndexed = imp.indexDelivered(ctx, item, ref.ID, staged, localDigest)
 	return result, nil
 }
 
@@ -344,17 +350,22 @@ func (imp *meetingImporter) completeShares(ctx context.Context, job ImportJob) (
 	if name == "" || len(job.Sharing.Waiting) == 0 {
 		return nil, nil, nil
 	}
-	if s.cfg.retiredMeetingReason(ctx, name) != "" {
+	id := meetingIDFromFileName(name)
+	if id == "" {
+		// Not one of ours: say so, rather than fail on a blank id below.
+		return nil, nil, fmt.Errorf("import %s delivered %q, which names no meeting", job.ID, name)
+	}
+	if s.cfg.retiredMeetingReasonByID(ctx, id) != "" {
 		return nil, nil, nil
 	}
 	// The lock publication, re-share and retirement take, so the meeting
 	// cannot be retired between the check below and the shares being made.
-	release, err := annotationWriteLocks.acquire(ctx, name)
+	release, err := annotationWriteLocks.acquire(ctx, id)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer release()
-	remote, err := s.cfg.currentOwnerMeetingPath(ctx, name)
+	remote, err := s.cfg.ownerMeetingFile(ctx, id)
 	if errors.Is(err, errMeetingRetired) {
 		return nil, nil, nil
 	}

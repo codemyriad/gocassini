@@ -81,7 +81,7 @@ func newFileWorkerFixture(t *testing.T, exitCode int) *fileWorkerFixture {
 	delivered := annotateResult{Format: annotateResultFormat, AudioOpusSHA256: testAudioDigest, DurationMS: 60000}
 	data, _ := json.Marshal(delivered)
 	f.nc.seed(annTestRecording, string(data), nil)
-	recordMarks(t, f.store, "MEETING1.opus", delivered)
+	recordMarks(t, f.store, "MEETING1", delivered)
 
 	dir := t.TempDir()
 	metadata, err := openMeetingMetadataStore(filepath.Join(dir, meetingMetadataFilename), nil)
@@ -110,14 +110,14 @@ func newFileWorkerFixture(t *testing.T, exitCode int) *fileWorkerFixture {
 	}
 	f.clock = time.Now()
 	f.w.now = func() time.Time { return f.clock }
-	if err := metadata.Put(ctx, 42, "MEETING1.opus", json.RawMessage(`{"id":"MEETING1","dateLabel":"2026-11-09 11:31","audioPath":"./meetings/MEETING1.opus"}`)); err != nil {
+	if err := metadata.Put(ctx, 42, fileRef("MEETING1.opus"), json.RawMessage(`{"id":"MEETING1","dateLabel":"2026-11-09 11:31","audioPath":"./meetings/MEETING1.opus"}`)); err != nil {
 		t.Fatal(err)
 	}
 	tx, err := metadata.db.Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := queueRecordedAtFileTx(ctx, tx, "MEETING1.opus", testRecordedAt, recordedAtStatePending); err != nil {
+	if err := queueRecordedAtFileTx(ctx, tx, "MEETING1", testRecordedAt, recordedAtStatePending); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -135,7 +135,7 @@ type fileRow struct {
 func (f *fileWorkerFixture) row(t *testing.T) fileRow {
 	t.Helper()
 	var r fileRow
-	if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT state, attempts, retry_at, last_error FROM recorded_at_file_backfill WHERE opus_name='MEETING1.opus'`).Scan(&r.state, &r.attempts, &r.retryAt, &r.lastError); err != nil {
+	if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT state, attempts, retry_at, last_error FROM recorded_at_file_backfill WHERE meeting_id='MEETING1'`).Scan(&r.state, &r.attempts, &r.retryAt, &r.lastError); err != nil {
 		t.Fatal(err)
 	}
 	return r
@@ -152,7 +152,7 @@ func (f *fileWorkerFixture) remote(t *testing.T) map[string]any {
 
 func (f *fileWorkerFixture) indexedContainer(t *testing.T) string {
 	t.Helper()
-	return readAnnotationRow(t, f.store, "MEETING1.opus").container
+	return readAnnotationRow(t, f.store, "MEETING1").container
 }
 
 func TestRecordedAtFileWorkerRetagsVerifiesAndReconciles(t *testing.T) {
@@ -175,7 +175,7 @@ func TestRecordedAtFileWorkerRetagsVerifiesAndReconciles(t *testing.T) {
 	if want := fileSHA256Of(t, f.nc.recording(annTestRecording)); f.indexedContainer(t) != want {
 		t.Fatalf("index container = %q, want %q", f.indexedContainer(t), want)
 	}
-	doc, err := f.store.document(ctx, "MEETING1.opus")
+	doc, err := f.store.document(ctx, "MEETING1")
 	if err != nil || doc.Sync.State != "saved" {
 		t.Fatalf("annotation sync = %+v %v", doc.Sync, err)
 	}
@@ -295,7 +295,7 @@ func TestRecordedAtFileWorkerVerifyFailureDoesNotAdvance(t *testing.T) {
 func TestRecordedAtFileWorkerDefersToInFlightWrites(t *testing.T) {
 	t.Run("annotation write pending", func(t *testing.T) {
 		f := newFileWorkerFixture(t, 0)
-		if _, err := f.store.db.Exec(`UPDATE annotation_head SET in_flight=confirmed WHERE opus_name='MEETING1.opus'`); err != nil {
+		if _, err := f.store.db.Exec(`UPDATE annotation_head SET in_flight=confirmed WHERE meeting_id='MEETING1'`); err != nil {
 			t.Fatal(err)
 		}
 		f.w.drain(context.Background())
@@ -309,10 +309,10 @@ func TestRecordedAtFileWorkerDefersToInFlightWrites(t *testing.T) {
 	})
 	t.Run("retention transition pending", func(t *testing.T) {
 		f := newFileWorkerFixture(t, 0)
-		if _, err := f.jobsDB.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('MEETING1.opus',42,?,'active','2026-11-09T11:31:00Z','createdAtUtc')`, annTestRecording); err != nil {
+		if _, err := f.jobsDB.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('MEETING1',42,?,'active','2026-11-09T11:31:00Z','createdAtUtc')`, annTestRecording); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.jobsDB.db.Exec(`INSERT INTO remote_retention_operation(name,operation_json,status,updated_at) VALUES('MEETING1.opus','{}','pending','now')`); err != nil {
+		if _, err := f.jobsDB.db.Exec(`INSERT INTO remote_retention_operation(name,operation_json,status,updated_at) VALUES('MEETING1','{}','pending','now')`); err != nil {
 			t.Fatal(err)
 		}
 		f.w.drain(context.Background())
@@ -357,7 +357,7 @@ func TestRecordedAtFileWorkerBlocksOnUnsupportedCLI(t *testing.T) {
 	}
 	// Beside the English, the code the app words it by (D-921).
 	var code string
-	if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT last_error_code FROM recorded_at_file_backfill WHERE opus_name='MEETING1.opus'`).Scan(&code); err != nil || code != "cli_too_old" {
+	if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT last_error_code FROM recorded_at_file_backfill WHERE meeting_id='MEETING1'`).Scan(&code); err != nil || code != "cli_too_old" {
 		t.Fatalf("last_error_code = %q, %v", code, err)
 	}
 	if n := f.w.drain(context.Background()); n != 0 {
@@ -392,7 +392,7 @@ func TestRecordedAtFileWorkerOutcomeCannotOverwriteAPublishRequeue(t *testing.T)
 			}
 			defer release()
 			db := f.w.rt.meetingMetadata.db
-			if _, err := db.Exec(`DELETE FROM recorded_at_file_backfill WHERE opus_name=?`, name); err != nil {
+			if _, err := db.Exec(`DELETE FROM recorded_at_file_backfill WHERE meeting_id=?`, name); err != nil {
 				published <- err
 				return
 			}
@@ -409,7 +409,7 @@ func TestRecordedAtFileWorkerOutcomeCannotOverwriteAPublishRequeue(t *testing.T)
 			published <- tx.Commit()
 		}()
 	}
-	f.w.processOne(ctx, "MEETING1.opus")
+	f.w.processOne(ctx, "MEETING1")
 	if err := <-published; err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +431,7 @@ func TestRecordedAtFileWorkerRequeuesBlockedOnStart(t *testing.T) {
 		t.Fatalf("row = %+v, want blocked", r)
 	}
 	db := f.w.rt.meetingMetadata.db
-	if _, err := db.Exec(`INSERT INTO recorded_at_file_backfill(opus_name, recorded_at_utc, state, updated_at) VALUES('DONE.opus', ?, 'done', 'now')`, testRecordedAt); err != nil {
+	if _, err := db.Exec(`INSERT INTO recorded_at_file_backfill(meeting_id, recorded_at_utc, state, updated_at) VALUES('DONE', ?, 'done', 'now')`, testRecordedAt); err != nil {
 		t.Fatal(err)
 	}
 	n, err := f.w.requeueBlocked(ctx)
@@ -442,7 +442,7 @@ func TestRecordedAtFileWorkerRequeuesBlockedOnStart(t *testing.T) {
 		t.Fatalf("row = %+v, want pending and due", r)
 	}
 	var done string
-	if err := db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE opus_name='DONE.opus'`).Scan(&done); err != nil || done != "done" {
+	if err := db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE meeting_id='DONE'`).Scan(&done); err != nil || done != "done" {
 		t.Fatalf("done row = %q %v", done, err)
 	}
 }
@@ -453,8 +453,8 @@ func TestRecordedAtFileWorkerPacesBetweenFiles(t *testing.T) {
 	f := newFileWorkerFixture(t, 2)
 	ctx := context.Background()
 	db := f.w.rt.meetingMetadata.db
-	for _, name := range []string{"OTHER1.opus", "OTHER2.opus"} {
-		if _, err := db.Exec(`INSERT INTO recorded_at_file_backfill(opus_name, recorded_at_utc, state, updated_at) VALUES(?, ?, 'pending', 'now')`, name, testRecordedAt); err != nil {
+	for _, name := range []string{"OTHER1", "OTHER2"} {
+		if _, err := db.Exec(`INSERT INTO recorded_at_file_backfill(meeting_id, recorded_at_utc, state, updated_at) VALUES(?, ?, 'pending', 'now')`, name, testRecordedAt); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -576,7 +576,7 @@ func TestRecordedAtFileWorkerLeavesAnUnreadableIndexAlone(t *testing.T) {
 	r["recordedAtUtc"] = testRecordedAt
 	ours, _ := json.Marshal(r)
 	f.nc.seed(annTestRecording, string(ours), nil)
-	if err := f.store.MarkUnavailable(ctx, path.Base(annTestRecording), ""); err != nil {
+	if err := f.store.MarkUnavailable(ctx, fixtureKey(path.Base(annTestRecording)), ""); err != nil {
 		t.Fatal(err)
 	}
 	f.w.drain(ctx)
@@ -643,7 +643,7 @@ func TestRecordedAtFileWorkerFinishesAFileWithUnreadableMarks(t *testing.T) {
 func (f *fileWorkerFixture) requireUnavailable(t *testing.T) {
 	t.Helper()
 	var state string
-	if err := f.store.db.QueryRow(`SELECT state FROM meeting_annotations WHERE opus_name=?`, path.Base(annTestRecording)).Scan(&state); err != nil {
+	if err := f.store.db.QueryRow(`SELECT state FROM meeting_annotations WHERE meeting_id=?`, fixtureKey(path.Base(annTestRecording))).Scan(&state); err != nil {
 		t.Fatal(err)
 	}
 	if state != annotationsStateUnavailable {

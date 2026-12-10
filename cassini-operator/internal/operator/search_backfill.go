@@ -40,13 +40,13 @@ const (
 
 // searchBackfillTarget is one published meeting to consider.
 //
-// OpusName is the join key, and it comes from the archive's own catalog entry —
-// the same string the per-caller visibility scan returns. It is passed in
-// rather than derived here so the caller owns that read, and so this is
-// testable without a Nextcloud.
+// JobID is the meeting's id, the join key every store uses, and Format the
+// format of its published file. Both come from the archive's own listing,
+// passed in rather than read here so the caller owns that read, and so this
+// is testable without a Nextcloud.
 type searchBackfillTarget struct {
-	JobID    string
-	OpusName string
+	JobID  string
+	Format meetingFormat
 }
 
 // searchBackfillReport is what a run did, in the terms an operator acts on.
@@ -86,10 +86,10 @@ func (rt *Runtime) backfillSearchIndex(ctx context.Context, targets []searchBack
 	}
 
 	for _, target := range targets {
-		name := strings.TrimSpace(target.OpusName)
-		if name == "" {
+		name := strings.TrimSpace(target.JobID)
+		if !validMeetingID(name) {
 			// Nothing to key a row or a failure on.
-			rt.logger.Printf("search backfill: job %s has no join key; skipped", target.JobID)
+			rt.logger.Printf("search backfill: %q is not a meeting id; skipped", target.JobID)
 			report.Failed++
 			continue
 		}
@@ -139,7 +139,7 @@ func (rt *Runtime) forgetVanishedMeetings(ctx context.Context, targets []searchB
 	}
 	present := make(map[string]struct{}, len(targets))
 	for _, target := range targets {
-		if name := strings.TrimSpace(target.OpusName); name != "" {
+		if name := strings.TrimSpace(target.JobID); name != "" {
 			present[name] = struct{}{}
 		}
 	}
@@ -164,7 +164,7 @@ func (rt *Runtime) forgetVanishedMeetings(ctx context.Context, targets []searchB
 // indexedNames lists every meeting the index holds a record for, in any state,
 // so convergence can tell which the archive has stopped carrying.
 func (s *searchStore) indexedNames(ctx context.Context) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT opus_name FROM meeting_index`)
+	rows, err := s.db.QueryContext(ctx, `SELECT meeting_id FROM meeting_index`)
 	if err != nil {
 		return nil, fmt.Errorf("list indexed meetings: %w", err)
 	}
@@ -201,7 +201,7 @@ func (rt *Runtime) backfillOneMeeting(
 	// cannot answer it — its digest is written at seal time, in the same step
 	// that promotes current/, so the two move together across attempts and
 	// comparing them proves nothing about delivery (archiveDeliveredState).
-	deliveredDigest, exists, err := delivered(ctx, opusName)
+	deliveredDigest, exists, err := delivered(ctx, meetingRef{ID: opusName, Format: target.Format})
 	if err != nil {
 		// A failure to ask, not a verdict: nothing is written, existing rows
 		// stay, re-running is the fix.
@@ -265,7 +265,7 @@ func (rt *Runtime) indexFromArchive(
 		// meeting is known-unsearchable rather than merely absent.
 		return rt.recordUnavailable(ctx, opusName, localReason)
 	}
-	read, release, err := archive(ctx, opusName)
+	read, release, err := archive(ctx, meetingRef{ID: opusName, Format: target.Format})
 	if err != nil {
 		// A failed READ is not a verdict: recordUnavailable would drop the rows
 		// the meeting already has, so one timeout would un-index a searchable
@@ -316,7 +316,7 @@ func (rt *Runtime) indexFromLocalBundle(
 	ctx context.Context, target searchBackfillTarget, opusName, delivered, deliveredCopy string,
 ) (searchBackfillOutcome, string, bool) {
 	localOpus := canonicalOpusPath(rt.cfg.WorkRoot, target.JobID)
-	if meetingExtension(opusName) == ".json" {
+	if target.Format == meetingFormatJSON {
 		localOpus = filepath.Join(currentRoot(rt.cfg.WorkRoot), target.JobID+".json")
 	}
 	localDigest, err := fileSHA256(localOpus)
@@ -386,7 +386,7 @@ type searchIndexedState struct {
 // what is already current and upgrade what is not.
 func (s *searchStore) indexedState(ctx context.Context) (map[string]searchIndexedState, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT opus_name, opus_sha256, row_source FROM meeting_index WHERE state = ?`, searchStateIndexed)
+		`SELECT meeting_id, opus_sha256, row_source FROM meeting_index WHERE state = ?`, searchStateIndexed)
 	if err != nil {
 		return nil, fmt.Errorf("read indexed state: %w", err)
 	}

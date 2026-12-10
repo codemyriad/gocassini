@@ -12,18 +12,18 @@ import (
 // A confirm whose verdict was written meanwhile is refused as decided, and
 // leaves the standing verdict and the file alone.
 func TestAConfirmOverAStandingVerdictIsAlreadyDecided(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	mustExec(t, topics.store.db, `INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,at) VALUES('MEETING1.opus','tag_release','rejected','review',1)`)
+	s, h, topics := topicLibraryService(t, "MEETING1")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	mustExec(t, topics.store.db, `INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,at) VALUES('MEETING1','tag_release','rejected','review',1)`)
 	rec := reviewCall(h, http.MethodPost, "meetings/MEETING1/tag_release", "alice", `{"requestId":"c1","decision":"confirm"}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"already-decided"`) {
 		t.Fatalf("confirm over a verdict: %d %s", rec.Code, rec.Body)
 	}
 	var verdict string
-	if err := topics.store.db.QueryRow(`SELECT verdict FROM topic_verdict WHERE opus_name='MEETING1.opus' AND tag_id='tag_release'`).Scan(&verdict); err != nil || verdict != "rejected" {
+	if err := topics.store.db.QueryRow(`SELECT verdict FROM topic_verdict WHERE meeting_id='MEETING1' AND tag_id='tag_release'`).Scan(&verdict); err != nil || verdict != "rejected" {
 		t.Fatalf("the standing verdict: %q %v", verdict, err)
 	}
-	doc, err := s.rt.annotationReads().document(context.Background(), "MEETING1.opus")
+	doc, err := s.rt.annotationReads().document(context.Background(), "MEETING1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,11 +35,11 @@ func TestAConfirmOverAStandingVerdictIsAlreadyDecided(t *testing.T) {
 // A request id used again for another write is refused with a cause the
 // confirm route can recognise without reading the public sentence.
 func TestAnAnnotationRequestCollisionIsRecognisable(t *testing.T) {
-	s, _, _ := topicLibraryService(t, "MEETING1.opus")
+	s, _, _ := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
 	write := func(label string) error {
 		raw, _ := json.Marshal(map[string]any{"requestId": "same", "ops": []any{map[string]any{"op": "mark", "tag": map[string]any{"label": label}, "target": map[string]any{"kind": "meeting"}}}})
-		_, err := s.commitDocument(ctx, "MEETING1", "MEETING1.opus", annTestRecording, []string{"MEETING1.opus"}, "bob", mustWriteRequest(t, raw))
+		_, err := s.commitDocument(ctx, "MEETING1", "MEETING1", annTestRecording, []string{"MEETING1"}, "bob", mustWriteRequest(t, raw))
 		return err
 	}
 	if err := write("first"); err != nil {
@@ -54,9 +54,9 @@ func TestAnAnnotationRequestCollisionIsRecognisable(t *testing.T) {
 // otherwise its request id is freed, so a retry runs the failed meetings
 // again.
 func TestABatchReceiptIsKeptOnlyWhenEveryFailureIsFinal(t *testing.T) {
-	_, _, topics := topicLibraryService(t, "MEETING1.opus")
+	_, _, topics := topicLibraryService(t, "MEETING1")
 	ctx := context.Background()
-	byID := map[string]catalogHydration{"MEETING1": {id: "MEETING1", opusName: "MEETING1.opus"}}
+	byID := map[string]catalogHydration{"MEETING1": {id: "MEETING1", opusName: "MEETING1"}}
 	outcome := func(err error) topicBatchResult { return batchOutcome("MEETING1", topicDecisionReject, err) }
 	for _, c := range []struct {
 		result topicBatchResult

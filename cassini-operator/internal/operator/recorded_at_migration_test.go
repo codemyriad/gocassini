@@ -23,7 +23,7 @@ func (f *fileWorkerFixture) setState(t *testing.T, state string) {
 
 func (f *fileWorkerFixture) addRow(t *testing.T, name, state string) {
 	t.Helper()
-	if _, err := f.w.rt.meetingMetadata.db.Exec(`INSERT INTO recorded_at_file_backfill(opus_name, recorded_at_utc, state, updated_at) VALUES(?, ?, ?, 'now')`, name, testRecordedAt, state); err != nil {
+	if _, err := f.w.rt.meetingMetadata.db.Exec(`INSERT INTO recorded_at_file_backfill(meeting_id, recorded_at_utc, state, updated_at) VALUES(?, ?, ?, 'now')`, name, testRecordedAt, state); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -43,7 +43,7 @@ func TestRecordedAtFilesWaitForTheAdministrator(t *testing.T) {
 	}
 	// Even processed directly (a claim taken before the state changed), a
 	// needed row is left alone.
-	f.w.processOne(ctx, "MEETING1.opus")
+	f.w.processOne(ctx, "MEETING1")
 	if r := f.row(t); r.state != recordedAtStateNeeded || cliRuns(t, f.bin, "retag") != 0 {
 		t.Fatalf("row = %+v", r)
 	}
@@ -68,11 +68,11 @@ func TestRecordedAtMigrationStartRetriesBlockedAndWakes(t *testing.T) {
 	f := newFileWorkerFixture(t, 0)
 	ctx := context.Background()
 	f.setState(t, recordedAtStateBlocked)
-	if _, err := f.w.rt.meetingMetadata.db.Exec(`UPDATE recorded_at_file_backfill SET last_error='x', last_error_code='recording_missing', last_error_params='{"a":1}' WHERE opus_name='MEETING1.opus'`); err != nil {
+	if _, err := f.w.rt.meetingMetadata.db.Exec(`UPDATE recorded_at_file_backfill SET last_error='x', last_error_code='recording_missing', last_error_params='{"a":1}' WHERE meeting_id='MEETING1'`); err != nil {
 		t.Fatal(err)
 	}
-	f.addRow(t, "DONE.opus", recordedAtStateDone)
-	f.addRow(t, "NEEDED.opus", recordedAtStateNeeded)
+	f.addRow(t, "DONE", recordedAtStateDone)
+	f.addRow(t, "NEEDED", recordedAtStateNeeded)
 	n, err := f.w.startMigration(ctx)
 	if err != nil || n != 2 {
 		t.Fatalf("started %d %v, want 2", n, err)
@@ -83,14 +83,14 @@ func TestRecordedAtMigrationStartRetriesBlockedAndWakes(t *testing.T) {
 	// The reason's code goes with its English, so a later block is not
 	// worded by a stale one.
 	var code, params string
-	if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT last_error_code, last_error_params FROM recorded_at_file_backfill WHERE opus_name='MEETING1.opus'`).Scan(&code, &params); err != nil || code != "" || params != "" {
+	if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT last_error_code, last_error_params FROM recorded_at_file_backfill WHERE meeting_id='MEETING1'`).Scan(&code, &params); err != nil || code != "" || params != "" {
 		t.Fatalf("code = %q, params = %q, %v", code, params, err)
 	}
 	if len(f.w.wake) != recordedAtFileWorkers {
 		t.Fatalf("woke %d workers, want %d", len(f.w.wake), recordedAtFileWorkers)
 	}
 	var done string
-	if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE opus_name='DONE.opus'`).Scan(&done); err != nil || done != recordedAtStateDone {
+	if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE meeting_id='DONE'`).Scan(&done); err != nil || done != recordedAtStateDone {
 		t.Fatalf("done row = %q %v", done, err)
 	}
 }
@@ -153,7 +153,7 @@ func TestRecordedAtMigrationPauseWritesNoNewVersion(t *testing.T) {
 				}
 			} else {
 				// Claimed before the pause: processed directly.
-				f.w.processOne(ctx, "MEETING1.opus")
+				f.w.processOne(ctx, "MEETING1")
 			}
 			if matches := f.nc.ifMatches(); len(matches) != 0 {
 				t.Fatalf("a paused migration uploaded: %v", matches)
@@ -181,7 +181,7 @@ func TestRecordedAtMigrationPauseLetsTheCurrentFileFinish(t *testing.T) {
 	t.Run("during a file", func(t *testing.T) {
 		f := newFileWorkerFixture(t, 0)
 		ctx := context.Background()
-		f.addRow(t, "OTHER.opus", recordedAtStatePending)
+		f.addRow(t, "OTHER", recordedAtStatePending)
 		f.w.pause = func(context.Context) bool { return true }
 		// Paused as the upload goes out: the file is past the last pause
 		// check, so it runs to its outcome.
@@ -203,7 +203,7 @@ func TestRecordedAtMigrationPauseLetsTheCurrentFileFinish(t *testing.T) {
 			t.Fatalf("the file in progress did not finish: %+v", r)
 		}
 		var other string
-		if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE opus_name='OTHER.opus'`).Scan(&other); err != nil || other != recordedAtStatePending {
+		if err := f.w.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE meeting_id='OTHER'`).Scan(&other); err != nil || other != recordedAtStatePending {
 			t.Fatalf("other = %q %v", other, err)
 		}
 		if got := f.w.status(ctx, false); got.State != "paused" || got.Queued != 1 || got.InProgress != 0 {
@@ -213,7 +213,7 @@ func TestRecordedAtMigrationPauseLetsTheCurrentFileFinish(t *testing.T) {
 	t.Run("during the pace", func(t *testing.T) {
 		f := newFileWorkerFixture(t, 0)
 		ctx := context.Background()
-		f.addRow(t, "OTHER.opus", recordedAtStatePending)
+		f.addRow(t, "OTHER", recordedAtStatePending)
 		f.w.pause = func(ctx context.Context) bool {
 			if err := f.w.pauseMigration(ctx); err != nil {
 				t.Error(err)
@@ -243,7 +243,7 @@ func TestStampPublishedRecordedAtKeepsTheRequest(t *testing.T) {
 	}
 	state := func() string {
 		var s string
-		if err := f.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE opus_name=?`, name).Scan(&s); err != nil {
+		if err := f.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE meeting_id=?`, fixtureKey(name)).Scan(&s); err != nil {
 			t.Fatal(err)
 		}
 		return s
@@ -252,7 +252,7 @@ func TestStampPublishedRecordedAtKeepsTheRequest(t *testing.T) {
 		t.Fatalf("index pass queued %q, want needed", got)
 	}
 	f.put(t, 3, name, entry)
-	if err := f.rt.stampPublishedRecordedAt(ctx, 3, name); err != nil {
+	if err := f.rt.stampPublishedRecordedAt(ctx, 3, fixtureKey(name)); err != nil {
 		t.Fatal(err)
 	}
 	if got := state(); got != recordedAtStateNeeded {
@@ -263,7 +263,7 @@ func TestStampPublishedRecordedAtKeepsTheRequest(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.put(t, 3, name, entry)
-		if err := f.rt.stampPublishedRecordedAt(ctx, 3, name); err != nil {
+		if err := f.rt.stampPublishedRecordedAt(ctx, 3, fixtureKey(name)); err != nil {
 			t.Fatal(err)
 		}
 		if got := state(); got != recordedAtStatePending {
@@ -291,11 +291,11 @@ func TestStampPublishedRecordedAtKeepsAStartThatRaced(t *testing.T) {
 			t.Errorf("start during the republish = %d %v", n, err)
 		}
 	}
-	if err := f.rt.stampPublishedRecordedAt(ctx, 3, name); err != nil {
+	if err := f.rt.stampPublishedRecordedAt(ctx, 3, fixtureKey(name)); err != nil {
 		t.Fatal(err)
 	}
 	var state string
-	if err := f.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE opus_name=?`, name).Scan(&state); err != nil {
+	if err := f.rt.meetingMetadata.db.QueryRow(`SELECT state FROM recorded_at_file_backfill WHERE meeting_id=?`, fixtureKey(name)).Scan(&state); err != nil {
 		t.Fatal(err)
 	}
 	if state != recordedAtStatePending {
@@ -340,13 +340,13 @@ func TestRecordedAtMigrationStatusCountsAndNotices(t *testing.T) {
 		return nextcloudChangeCapabilities{Version: "33.0.9", ActivityApp: true, NotificationsApp: true, Versioning: true}, nil
 	}
 	f.setState(t, recordedAtStateNeeded)
-	f.addRow(t, "NEEDED2.opus", recordedAtStateNeeded)
-	f.addRow(t, "DONE.opus", recordedAtStateDone)
-	f.addRow(t, "BLOCKED.opus", recordedAtStateBlocked)
-	if _, err := f.w.rt.meetingMetadata.db.Exec(`UPDATE recorded_at_file_backfill SET last_error='Nextcloud changed the file id from 41 to 42; existing shares must be repaired', last_error_code='file_id_changed', last_error_params='{"from":41,"to":42}' WHERE opus_name='BLOCKED.opus'`); err != nil {
+	f.addRow(t, "NEEDED2", recordedAtStateNeeded)
+	f.addRow(t, "DONE", recordedAtStateDone)
+	f.addRow(t, "BLOCKED", recordedAtStateBlocked)
+	if _, err := f.w.rt.meetingMetadata.db.Exec(`UPDATE recorded_at_file_backfill SET last_error='Nextcloud changed the file id from 41 to 42; existing shares must be repaired', last_error_code='file_id_changed', last_error_params='{"from":41,"to":42}' WHERE meeting_id='BLOCKED'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.w.rt.meetingMetadata.Put(ctx, 43, "BLOCKED.opus", json.RawMessage(`{"id":"BLOCKED","title":"Weekly sync","dateLabel":"2026-07-01 09:00","audioPath":"./meetings/BLOCKED.opus"}`)); err != nil {
+	if err := f.w.rt.meetingMetadata.Put(ctx, 43, fileRef("BLOCKED.opus"), json.RawMessage(`{"id":"BLOCKED","title":"Weekly sync","dateLabel":"2026-07-01 09:00","audioPath":"./meetings/BLOCKED.opus"}`)); err != nil {
 		t.Fatal(err)
 	}
 	s := f.w.status(ctx, true)
@@ -355,7 +355,7 @@ func TestRecordedAtMigrationStatusCountsAndNotices(t *testing.T) {
 	}
 	// The English reason for the log and older apps, and its code and params
 	// for the app to word (D-921).
-	if want := (recordedAtBlockedFile{Meeting: "BLOCKED.opus", Title: "Weekly sync", DateLabel: "2026-07-01 09:00",
+	if want := (recordedAtBlockedFile{Meeting: "BLOCKED", Title: "Weekly sync", DateLabel: "2026-07-01 09:00",
 		Reason:     "Nextcloud changed the file id from 41 to 42; existing shares must be repaired",
 		ReasonCode: "file_id_changed", ReasonParams: map[string]any{"from": float64(41), "to": float64(42)}}); len(s.BlockedItems) != 1 || !reflect.DeepEqual(s.BlockedItems[0], want) {
 		t.Fatalf("blocked = %+v", s.BlockedItems)
@@ -606,7 +606,7 @@ func TestRecordedAtMigrationPauseSettlesABackedOffUpload(t *testing.T) {
 			f := newFileWorkerFixture(t, 0)
 			ctx := context.Background()
 			f.w.rt.recordedAtIndexChecked.Store(true)
-			f.addRow(t, "OTHER.opus", recordedAtStateDone)
+			f.addRow(t, "OTHER", recordedAtStateDone)
 			puts := 0
 			f.w.client.Transport = annotationRoundTripper(func(r *http.Request) (*http.Response, error) {
 				if r.Method != http.MethodPut {

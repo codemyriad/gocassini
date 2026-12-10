@@ -65,7 +65,7 @@ func visibleProposalsIn(ctx context.Context, q topicQuerier, visible []string, r
 	found, err := loadProposals(ctx, q, `state IN ('open','dismissed','linked') AND draft_name IS NOT NULL
  AND (?1='' OR room_id=?1) AND (?2='' OR id=?2)
  AND EXISTS(SELECT 1 FROM topic_proposal_member m WHERE m.proposal_id=topic_proposal.id)
- AND NOT EXISTS(SELECT 1 FROM topic_proposal_member m WHERE m.proposal_id=topic_proposal.id AND m.opus_name NOT IN (SELECT value FROM json_each(?3)))`, roomID, id, string(set))
+ AND NOT EXISTS(SELECT 1 FROM topic_proposal_member m WHERE m.proposal_id=topic_proposal.id AND m.meeting_id NOT IN (SELECT value FROM json_each(?3)))`, roomID, id, string(set))
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +240,7 @@ func (t *topicsService) routineFor(ctx context.Context, p storedProposal, roomID
 		}
 	}
 	set, _ := json.Marshal(uniqueNames(visible))
-	rows, err := t.store.db.QueryContext(ctx, `SELECT opus_name FROM topic_meeting WHERE state='done' AND opus_name IN (SELECT value FROM json_each(?))`, string(set))
+	rows, err := t.store.db.QueryContext(ctx, `SELECT meeting_id FROM topic_meeting WHERE state='done' AND meeting_id IN (SELECT value FROM json_each(?))`, string(set))
 	if err != nil {
 		return false, err
 	}

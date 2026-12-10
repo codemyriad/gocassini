@@ -24,7 +24,7 @@ func TestATagJobThatCannotBeSavedLeavesTheRetiredTitleScrubbed(t *testing.T) {
 
 	previous := &tagJob{ID: "job_before", Kind: tagJobRename, TagID: "tag_hiring", Actor: "alice", State: tagJobFinished, Total: 1, Done: 1,
 		Failed: []tagJobFailure{{Meeting: "Quarterly planning", Error: "could not be changed"}}}
-	if err := s.persistTagJob(previous, []string{"m.opus"}, json.RawMessage(`{"ops":[]}`), map[string]string{"m.opus": "Quarterly planning"}); err != nil {
+	if err := s.persistTagJob(previous, []string{"m"}, json.RawMessage(`{"ops":[]}`), map[string]string{"m": "Quarterly planning"}); err != nil {
 		t.Fatal(err)
 	}
 	s.jobs.start(previous)
@@ -59,7 +59,7 @@ func TestATagJobThatCannotBeSavedLeavesTheRetiredTitleScrubbed(t *testing.T) {
 		}
 	}
 
-	if err := s.scrubRetiredTagJobs(ctx, tx, "m.opus", meetingRetireReasonDeleted); err != nil {
+	if err := s.scrubRetiredTagJobs(ctx, tx, "m", meetingRetireReasonDeleted); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -74,7 +74,7 @@ func TestATagJobThatCannotBeSavedLeavesTheRetiredTitleScrubbed(t *testing.T) {
 	if last == nil || last.ID != previous.ID {
 		t.Fatalf("alice's last job is still the one before: %+v", last)
 	}
-	if len(last.Failed) != 1 || last.Failed[0].Meeting != "m.opus" || last.Failed[0].Error != meetingRetireReasonDeleted {
+	if len(last.Failed) != 1 || last.Failed[0].Meeting != "m" || last.Failed[0].Error != meetingRetireReasonDeleted {
 		t.Fatalf("the retired meeting's title is back in alice's last job: %+v", last.Failed)
 	}
 	if s.jobs.running("alice") {
@@ -89,7 +89,7 @@ func TestATagJobThatCannotBeSavedLeavesTheRetiredTitleScrubbed(t *testing.T) {
 // not carry it either: its failure line names the file, never the title.
 func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	for i, name := range []string{"kept.opus", "gone.opus"} {
+	for i, name := range []string{"kept", "gone"} {
 		recordMarks(t, store, name, annotatedFile(t, fmt.Sprintf("c%d", i), testTagNamespaceA,
 			[]testTag{{"tag_budget", "budget"}}, meetingMark("m1", "tag_budget")))
 	}
@@ -128,9 +128,9 @@ func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) 
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		scope := tagScope{store: store, caller: "alice", visible: []string{"kept.opus", "gone.opus"}, entries: []catalogHydration{
-			{opusName: "kept.opus", title: "Weekly sync"},
-			{opusName: "gone.opus", title: "Quarterly planning"},
+		scope := tagScope{store: store, caller: "alice", visible: []string{"kept", "gone"}, entries: []catalogHydration{
+			{opusName: "kept", title: "Weekly sync"},
+			{opusName: "gone", title: "Quarterly planning"},
 		}}
 		job, status, _ := s.startTagJobFor(ctx, scope, tagJob{Kind: tagJobDelete, TagID: "tag_budget"}, map[string]any{"ops": []any{}})
 		done <- outcome{job, status}
@@ -143,8 +143,8 @@ func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) 
 
 	// Retention's order: the tombstone in the job database, then the scrub
 	// of the annotations database.
-	retireMeeting(t, s.rt, "gone.opus")
-	if err := s.scrubRetiredTagJobs(ctx, tx, "gone.opus", meetingRetireReasonExpired); err != nil {
+	retireMeeting(t, s.rt, "gone")
+	if err := s.scrubRetiredTagJobs(ctx, tx, "gone", meetingRetireReasonExpired); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -163,7 +163,7 @@ func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) 
 	if err := json.Unmarshal(raw, &titles); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := titles["gone.opus"]; ok || titles["kept.opus"] != "Weekly sync" {
+	if _, ok := titles["gone"]; ok || titles["kept"] != "Weekly sync" {
 		t.Fatalf("the saved titles carry the retired meeting or lost the live one: %v", titles)
 	}
 	if got.job.Total != 2 {
@@ -174,7 +174,7 @@ func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) 
 	for _, failure := range finished.Failed {
 		labels[failure.Meeting] = true
 	}
-	if len(finished.Failed) != 2 || !labels["Weekly sync"] || !labels["gone.opus"] {
+	if len(finished.Failed) != 2 || !labels["Weekly sync"] || !labels["gone"] {
 		t.Fatalf("the running job carries the retired meeting's title or lost the live one: %+v", finished.Failed)
 	}
 	last, _ := json.Marshal(s.jobs.snapshot("alice"))
@@ -191,13 +191,14 @@ func TestRetiredAmongReadsOnlyTheGivenMeetings(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer jobs.Close()
-	for name, state := range map[string]string{"a.json": "retired", "b.opus": "retiring", "c.opus": "active", "z.opus": "retired"} {
-		if _, err := jobs.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
-VALUES(?,?,?,?,'2026-01-01T00:00:00Z','test','','','')`, name, testMeetingFileID(name), ncRecordingsRoot+"/meetings/"+name, state); err != nil {
+	for name, state := range map[string]string{"a": "retired", "b": "retiring", "c": "active", "z": "retired"} {
+		ref := fileRef(name)
+		if _, err := jobs.db.Exec(`INSERT INTO meeting_lifecycle(name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
+VALUES(?,?,?,?,?,'2026-01-01T00:00:00Z','test','','','')`, ref.ID, ref.Format, testMeetingFileID(name), ref.legacyArchivePath(), state); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := jobs.retiredAmong(context.Background(), []string{"a.opus", "b.opus", "c.opus"})
+	got, err := jobs.retiredAmong(context.Background(), []string{"a", "b", "c"})
 	if err != nil {
 		t.Fatal(err)
 	}

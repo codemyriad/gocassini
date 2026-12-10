@@ -21,15 +21,15 @@ func topicTestLeftovers(t *testing.T, s *topicsService, job string) string {
 		t.Fatalf("%s was not checked: %+v", name, row)
 	}
 	for _, q := range []string{
-		`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES(?1,'tag_x','pending','supporting-words',90,'d','s',1,1)`,
-		`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES(?1,'tag_x',0,0,9000,90,1)`,
-		`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES(?1,'tag_y','rejected','review','alice',1)`,
-		`INSERT INTO topic_receipt(caller,request_id,request_hash,opus_name,response,created_at) VALUES('alice','single-'||?2,'h',?1,'{"verdict":"rejected"}',1)`,
+		`INSERT INTO topic_suggestion(meeting_id,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES(?1,'tag_x','pending','supporting-words',90,'d','s',1,1)`,
+		`INSERT INTO topic_evidence(meeting_id,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES(?1,'tag_x',0,0,9000,90,1)`,
+		`INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at) VALUES(?1,'tag_y','rejected','review','alice',1)`,
+		`INSERT INTO topic_receipt(caller,request_id,request_hash,meeting_id,response,created_at) VALUES('alice','single-'||?2,'h',?1,'{"verdict":"rejected"}',1)`,
 		`INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES('alice','batch-'||?2,'h','{"results":[{"meetingId":"'||?2||'","status":"confirmed"}]}',1)`,
-		`INSERT INTO topic_receipt_target(caller,request_id,opus_name) VALUES('alice','batch-'||?2,?1)`,
+		`INSERT INTO topic_receipt_target(caller,request_id,meeting_id) VALUES('alice','batch-'||?2,?1)`,
 		`INSERT INTO topic_proposal(id,room_id,state,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('proposal-'||?2,'room','open','m','r','c','words from the meeting','["hint"]','{}',1,1,1,1,1)`,
-		`INSERT INTO topic_proposal_member(proposal_id,opus_name,start_ms,end_ms,sim) VALUES('proposal-'||?2,?1,0,9000,0.9)`,
+		`INSERT INTO topic_proposal_member(proposal_id,meeting_id,start_ms,end_ms,sim) VALUES('proposal-'||?2,?1,0,9000,0.9)`,
 	} {
 		if _, err := s.store.db.Exec(q, name, job); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -45,7 +45,7 @@ func topicTestHoldings(t *testing.T, s *topicsService, name string) string {
 	var held []string
 	for _, table := range []string{"topic_meeting", "topic_suggestion", "topic_evidence", "topic_verdict", "topic_proposal_member", "topic_receipt_target"} {
 		var n int
-		if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM `+table+` WHERE opus_name=?`, name).Scan(&n); err != nil {
+		if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM `+table+` WHERE meeting_id=?`, name).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		if n > 0 {
@@ -53,7 +53,7 @@ func topicTestHoldings(t *testing.T, s *topicsService, name string) string {
 		}
 	}
 	var passages int
-	if err := s.vectors.db.QueryRow(`SELECT COUNT(*) FROM passage WHERE opus_name=?`, name).Scan(&passages); err != nil {
+	if err := s.vectors.db.QueryRow(`SELECT COUNT(*) FROM passage WHERE meeting_id=?`, name).Scan(&passages); err != nil {
 		t.Fatal(err)
 	}
 	if passages > 0 {
@@ -107,7 +107,7 @@ func reconcileTopicTestTwice(t *testing.T, s *topicsService) {
 func topicTestMissingSince(t *testing.T, s *topicsService, name string) int64 {
 	t.Helper()
 	var since sql.NullInt64
-	err := s.vectors.db.QueryRow(`SELECT missing_since FROM meeting_folder WHERE opus_name=?`, name).Scan(&since)
+	err := s.vectors.db.QueryRow(`SELECT missing_since FROM meeting_folder WHERE meeting_id=?`, name).Scan(&since)
 	if errors.Is(err, sql.ErrNoRows) {
 		return -1
 	}
@@ -126,10 +126,11 @@ func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
 	ctx := context.Background()
 	gone := topicTestLeftovers(t, s, "job-gone")
 	kept := topicTestLeftovers(t, s, "job-kept")
-	listing := []searchBackfillTarget{{"job-gone", gone}, {"job-kept", kept}}
+	listing := []searchBackfillTarget{{"job-gone", fileFormat(gone)}, {"job-kept", fileFormat(kept)}}
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return listing, nil })
 	var asked []string
-	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+	s.delivered = func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		asked = append(asked, name)
 		return "", false, nil
 	}
@@ -210,9 +211,9 @@ func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
 // must not name the meeting, and the recording itself must then be found
 // gone.
 func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
-	notThere := func(context.Context, string) (string, bool, error) { return "", false, nil }
+	notThere := func(context.Context, meetingRef) (string, bool, error) { return "", false, nil }
 	other := func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+		return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 	}
 	empty := func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
 	folderThere := func(context.Context) (int64, error) { return 7, nil }
@@ -220,16 +221,16 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 	folderNotThere := func(context.Context) (int64, error) { return 0, nil }
 	for name, tc := range map[string]struct {
 		targets   func(context.Context) ([]searchBackfillTarget, error)
-		delivered func(context.Context, string) (string, bool, error)
+		delivered func(context.Context, meetingRef) (string, bool, error)
 		folder    func(context.Context) (int64, error)
 	}{
 		"the archive cannot be listed": {func(context.Context) ([]searchBackfillTarget, error) {
 			return nil, errors.New("owner recording inventory returned 503")
 		}, notThere, folderThere},
 		"the listing is empty and the recording is there": {empty,
-			func(context.Context, string) (string, bool, error) { return "digest", true, nil }, folderThere},
+			func(context.Context, meetingRef) (string, bool, error) { return "digest", true, nil }, folderThere},
 		"the listing is empty and the recording cannot be looked up": {empty,
-			func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }, folderThere},
+			func(context.Context, meetingRef) (string, bool, error) { return "", false, errors.New("timeout") }, folderThere},
 		"the listing is empty and its meetings folder is not there": {empty, notThere, folderNotThere},
 		"the listing is empty and its meetings folder cannot be looked up": {empty, notThere,
 			func(context.Context) (int64, error) {
@@ -242,10 +243,10 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 				return 0, errors.New("PROPFIND CassiniRecordings/meetings -> 503")
 			}},
 		"the listing names it": {func(context.Context) ([]searchBackfillTarget, error) {
-			return []searchBackfillTarget{{"job-a", "job-a.opus"}}, nil
+			return []searchBackfillTarget{{"job-a", meetingFormatOpus}}, nil
 		}, notThere, folderThere},
-		"the listing is minutes old and the recording is there": {other, func(context.Context, string) (string, bool, error) { return "digest", true, nil }, folderThere},
-		"the recording cannot be looked up":                     {other, func(context.Context, string) (string, bool, error) { return "", false, errors.New("timeout") }, folderThere},
+		"the listing is minutes old and the recording is there": {other, func(context.Context, meetingRef) (string, bool, error) { return "digest", true, nil }, folderThere},
+		"the recording cannot be looked up":                     {other, func(context.Context, meetingRef) (string, bool, error) { return "", false, errors.New("timeout") }, folderThere},
 		"the archive is not reachable from here":                {nil, notThere, folderThere},
 		"the recording cannot be looked up from here":           {other, nil, folderThere},
 	} {
@@ -275,7 +276,7 @@ func TestTopicsReconcileForgetsARowLeftAfterRetirement(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
 	name := topicTestLeftovers(t, s, "job-a")
-	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set WHERE opus_name=?`, name); err != nil {
+	if _, err := s.vectors.db.Exec(`DELETE FROM passage_set WHERE meeting_id=?`, name); err != nil {
 		t.Fatal(err)
 	}
 	retireTopicTestMeeting(t, s, name)
@@ -283,9 +284,9 @@ func TestTopicsReconcileForgetsARowLeftAfterRetirement(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+		return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 	}
-	s.delivered = func(context.Context, string) (string, bool, error) {
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) {
 		return "", false, errMeetingRetired
 	}
 	if err := s.reconcile(ctx); err != nil {
@@ -319,10 +320,11 @@ func TestTopicsReconcileScrubsReceiptsLeftAloneForADeletedMeeting(t *testing.T) 
 		t.Fatalf("setup: %s", held)
 	}
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+		return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 	}
 	var asked []string
-	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+	s.delivered = func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		asked = append(asked, name)
 		return "", false, nil
 	}
@@ -359,7 +361,7 @@ func TestTopicsReconcileForgetsTheLastRecordingDeletedOutsideCassini(t *testing.
 	seenInTopicTestFolder(t, s, 7, gone)
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
-	s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) { return "", false, nil }
 	reconcileTopicTestTwice(t, s)
 	if held := topicTestHoldings(t, s, gone); held != "" {
 		t.Fatalf("the deleted recording's topic data is still there: %s", held)
@@ -377,7 +379,8 @@ func TestTopicsReconcileStopsOnAnEmptyListingALookupContradicts(t *testing.T) {
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
-	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+	s.delivered = func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		asked = append(asked, name)
 		return "digest", name == there, nil
 	}
@@ -405,7 +408,8 @@ func TestTopicsReconcileKeepsEarlierMeetingsWhenALaterLookupContradictsAnEmptyLi
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
-	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+	s.delivered = func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		asked = append(asked, name)
 		return "digest", name == there, nil
 	}
@@ -433,7 +437,8 @@ func TestTopicsReconcileStopsOnAnEmptyListingWhenALookupFails(t *testing.T) {
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	var asked []string
-	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+	s.delivered = func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		asked = append(asked, name)
 		if name == failed {
 			return "", false, errors.New("timeout")
@@ -462,7 +467,7 @@ func TestTopicsReconcileStopsOnAnEmptyListingWhenALookupFails(t *testing.T) {
 func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(t *testing.T) {
 	empty := func(context.Context) ([]searchBackfillTarget, error) { return nil, nil }
 	stale := func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+		return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 	}
 	noAnswer := errors.New("PROPFIND CassiniRecordings/meetings -> 503")
 	type after struct {
@@ -488,7 +493,7 @@ func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(
 			s.listing = listedFrom(7, tc.targets)
 			moved := false
 			probes := 0
-			s.delivered = func(context.Context, string) (string, bool, error) {
+			s.delivered = func(context.Context, meetingRef) (string, bool, error) {
 				moved = true
 				return "", false, nil
 			}
@@ -529,7 +534,10 @@ func TestTopicsReconcileForgetsARetiredMeetingWhenTheLookupsAreNotTrusted(t *tes
 	}
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) { return nil, nil })
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
-	s.delivered = func(_ context.Context, name string) (string, bool, error) { return "digest", name == there, nil }
+	s.delivered = func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
+		return "digest", name == there, nil
+	}
 	if err := s.reconcile(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -549,7 +557,7 @@ func TestTopicsReconcileForgetsARetiredMeetingWhenTheLookupsAreNotTrusted(t *tes
 func TestTopicsReconcileKeepsTopicDataWhenTheListingCameFromAnotherFolder(t *testing.T) {
 	for name, targets := range map[string]func(context.Context) ([]searchBackfillTarget, error){
 		"a cached listing that lacks the recording": func(context.Context) ([]searchBackfillTarget, error) {
-			return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+			return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 		},
 		"an empty cached listing": func(context.Context) ([]searchBackfillTarget, error) { return nil, nil },
 	} {
@@ -559,7 +567,7 @@ func TestTopicsReconcileKeepsTopicDataWhenTheListingCameFromAnotherFolder(t *tes
 			seenInTopicTestFolder(t, s, 7, moved)
 			s.listing = listedFrom(7, targets)
 			s.meetingsFolderID = func(context.Context) (int64, error) { return 8, nil }
-			s.delivered = func(context.Context, string) (string, bool, error) { return "", false, nil }
+			s.delivered = func(context.Context, meetingRef) (string, bool, error) { return "", false, nil }
 			reconcileTopicTestTwice(t, s)
 			if held := topicTestHoldings(t, s, moved); held != topicTestAllHoldings {
 				t.Fatalf("a recording in the renamed folder lost topic data: %s", held)
@@ -574,12 +582,12 @@ func TestTopicsReconcileKeepsTopicDataOnAListingOfNoFolder(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	name := topicTestLeftovers(t, s, "job-a")
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+		return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 	}
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	seenInTopicTestFolder(t, s, 0, name)
 	asked := 0
-	s.delivered = func(context.Context, string) (string, bool, error) { asked++; return "", false, nil }
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) { asked++; return "", false, nil }
 	reconcileTopicTestTwice(t, s)
 	if held := topicTestHoldings(t, s, name); held != topicTestAllHoldings || asked != 0 {
 		t.Fatalf("lookups=%d, held: %s", asked, held)
@@ -598,17 +606,17 @@ func TestTopicsReconcileKeepsMeetingsLastListedInAReplacedFolder(t *testing.T) {
 	old := topicTestLeftovers(t, s, "job-old")
 	fresh := topicTestLeftovers(t, s, "job-new")
 	folder := int64(7)
-	listing := []searchBackfillTarget{{"job-old", old}}
+	listing := []searchBackfillTarget{{"job-old", fileFormat(old)}}
 	s.listing = func(context.Context) (topicsArchiveListing, error) {
 		return topicsArchiveListing{targets: listing, folderID: folder}, nil
 	}
 	s.meetingsFolderID = func(context.Context) (int64, error) { return folder, nil }
 	asked := 0
-	s.delivered = func(context.Context, string) (string, bool, error) { asked++; return "", false, nil }
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) { asked++; return "", false, nil }
 	if err := s.reconcile(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	folder, listing = 8, []searchBackfillTarget{{"job-new", fresh}}
+	folder, listing = 8, []searchBackfillTarget{{"job-new", fileFormat(fresh)}}
 	for range 3 {
 		reconcileTopicTestTwice(t, s)
 	}
@@ -619,7 +627,7 @@ func TestTopicsReconcileKeepsMeetingsLastListedInAReplacedFolder(t *testing.T) {
 		t.Fatalf("looked up %d recordings in a folder they were never listed in", asked)
 	}
 	var last int64
-	if err := s.vectors.db.QueryRow(`SELECT folder_id FROM meeting_folder WHERE opus_name=?`, fresh).Scan(&last); err != nil || last != 8 {
+	if err := s.vectors.db.QueryRow(`SELECT folder_id FROM meeting_folder WHERE meeting_id=?`, fresh).Scan(&last); err != nil || last != 8 {
 		t.Fatalf("the new folder's meeting was not recorded as seen in it: %d %v", last, err)
 	}
 }
@@ -635,11 +643,11 @@ func TestTopicsReconcileKeepsTopicDataWhenTheFolderIsAwayOnlyDuringTheLookups(t 
 	name := topicTestLeftovers(t, s, "job-a")
 	seenInTopicTestFolder(t, s, 7, name)
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+		return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 	})
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	away := true
-	s.delivered = func(context.Context, string) (string, bool, error) { return "digest", !away, nil }
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) { return "digest", !away, nil }
 	now := time.Now()
 	s.store.now = func() time.Time { return now }
 	if err := s.reconcile(context.Background()); err != nil {
@@ -676,15 +684,15 @@ func TestTopicsReconcileKeepsTopicDataWhenAListingNamesItBetweenTwoAwayLookups(t
 	seenInTopicTestFolder(t, s, 7, name)
 	listed := false
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) {
-		out := []searchBackfillTarget{{"job-other", "job-other.opus"}}
+		out := []searchBackfillTarget{{"job-other", meetingFormatOpus}}
 		if listed {
-			out = append(out, searchBackfillTarget{"job-a", name})
+			out = append(out, searchBackfillTarget{"job-a", fileFormat(name)})
 		}
 		return out, nil
 	})
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	asked := 0
-	s.delivered = func(context.Context, string) (string, bool, error) { asked++; return "", false, nil }
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) { asked++; return "", false, nil }
 	now := time.Now()
 	s.store.now = func() time.Time { return now }
 	if err := s.reconcile(context.Background()); err != nil {
@@ -723,13 +731,13 @@ func TestTopicsReconcileKeepsAMeetingNoListingHasNamed(t *testing.T) {
 	var logged strings.Builder
 	s.logger = log.New(&logged, "", 0)
 	unseen := topicTestLeftovers(t, s, "job-a")
-	seenInTopicTestFolder(t, s, 7, "job-forgotten.opus")
+	seenInTopicTestFolder(t, s, 7, "job-forgotten")
 	s.listing = listedFrom(7, func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"job-other", "job-other.opus"}}, nil
+		return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 	})
 	s.meetingsFolderID = func(context.Context) (int64, error) { return 7, nil }
 	asked := 0
-	s.delivered = func(context.Context, string) (string, bool, error) { asked++; return "", false, nil }
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) { asked++; return "", false, nil }
 	reconcileTopicTestTwice(t, s)
 	if held := topicTestHoldings(t, s, unseen); held != topicTestAllHoldings || asked != 0 {
 		t.Fatalf("lookups=%d, held: %s", asked, held)
@@ -737,7 +745,7 @@ func TestTopicsReconcileKeepsAMeetingNoListingHasNamed(t *testing.T) {
 	if topicTestMissingSince(t, s, unseen) != -1 {
 		t.Fatal("a meeting the listing does not name was recorded as seen")
 	}
-	if topicTestMissingSince(t, s, "job-forgotten.opus") != -1 {
+	if topicTestMissingSince(t, s, "job-forgotten") != -1 {
 		t.Fatal("the folder row of a meeting with no topic data is still there")
 	}
 	if n := strings.Count(logged.String(), "no listing has named them yet"); n != 1 {

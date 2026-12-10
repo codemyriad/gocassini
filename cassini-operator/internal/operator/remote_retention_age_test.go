@@ -45,7 +45,7 @@ func TestLegacyRetentionReadsDeliveredTimestamps(t *testing.T) {
 			}))
 			defer server.Close()
 			service := &annotationService{rt: rt, exapp: testExAppConfig(server.URL), client: server.Client()}
-			m := meetingLifecycle{Name: "m.opus", FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2026-09-29T12:00:00Z", AnchorSource: "recording-completed"}
+			m := meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2026-09-29T12:00:00Z", AnchorSource: "recording-completed"}
 			err := service.loadMeetingRetentionAge(context.Background(), &m)
 			if scenario != "success" {
 				if err == nil {

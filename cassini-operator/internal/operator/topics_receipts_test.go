@@ -13,14 +13,14 @@ import (
 // the same bytes, whichever route wrote it, and a reused id with another body
 // with the same refusal.
 func TestTopicReceiptRepliesAreStableAcrossRoutes(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	topics.store.now = func() time.Time { return time.Unix(1_800_000_000, 0) }
 	db := topics.store.db
-	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1.opus")
-	seedSuggestion(t, topics, "tag_audio", "Audio bugs", "MEETING1.opus")
+	seedSuggestion(t, topics, "tag_release", "Release planning", "MEETING1")
+	seedSuggestion(t, topics, "tag_audio", "Audio bugs", "MEETING1")
 	mustExec(t, db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','open',x'00','m','r1','natural-1','plans / quarter','["plans"]','{}',3,3,3,1,1)`)
-	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	mustExec(t, db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1',0,500,1)`)
 
 	const collision = `{"error":"request-collision"}`
 	cases := []struct {
@@ -79,7 +79,7 @@ func TestTopicReceiptRepliesAreStableAcrossRoutes(t *testing.T) {
 // with only the documented fields, nothing after it, and no more than the
 // limit, which is refused as too large rather than cut short.
 func TestTopicRoutesReadTheirBodiesStrictly(t *testing.T) {
-	_, h, _ := topicLibraryService(t, "MEETING1.opus")
+	_, h, _ := topicLibraryService(t, "MEETING1")
 	for _, c := range []struct {
 		name, body string
 		status     int
@@ -103,7 +103,7 @@ func TestTopicRoutesReadTheirBodiesStrictly(t *testing.T) {
 
 // A failure of the topic store is answered as one, not as a tag index read.
 func TestATopicStoreFailureIsAnsweredAsOne(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	mustExec(t, topics.store.db, `DROP TABLE topic_library_event`)
 	rec := topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("r1", "Hiring", "Recruiting."))
 	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), topicsUnavailableMessage) {
@@ -114,10 +114,10 @@ func TestATopicStoreFailureIsAnsweredAsOne(t *testing.T) {
 // A failed read of the tag namespace is a tag-index failure, answered and
 // logged as one, on a create and on a proposal approval alike.
 func TestANamespaceReadFailureIsATagIndexFailure(t *testing.T) {
-	s, h, topics := topicLibraryService(t, "MEETING1.opus")
+	s, h, topics := topicLibraryService(t, "MEETING1")
 	mustExec(t, topics.store.db, `INSERT INTO topic_proposal(id,room_id,state,centroid,model_revision,recipe_version,chunker_version,draft_name,hints_json,flags_json,meeting_count,day_count,passage_count,created_at,updated_at)
  VALUES('tp1','r1','open',x'00','m','r1','natural-1','plans / quarter','["plans"]','{}',3,3,3,1,1)`)
-	mustExec(t, topics.store.db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1.opus',0,500,1)`)
+	mustExec(t, topics.store.db, `INSERT INTO topic_proposal_member VALUES('tp1','MEETING1',0,500,1)`)
 	var logged strings.Builder
 	s.logger = log.New(&logged, "", 0)
 	mustExec(t, s.rt.annotationReads().db, `DROP TABLE meeting_annotations`)

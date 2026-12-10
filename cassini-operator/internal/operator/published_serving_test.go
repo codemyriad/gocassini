@@ -138,7 +138,7 @@ func TestNCProxyServesADeniedReadAsNotFound(t *testing.T) {
 
 		var logs bytes.Buffer
 		cfg := testExAppConfig(srv.URL)
-		cfg.sharePaths.put("alice", map[string]string{"secret.opus": "Cassini/Recordings/meetings/secret.opus"})
+		cfg.sharePaths.put("alice", map[string]string{"secret": "Cassini/Recordings/meetings/secret.opus"})
 		proxy := cfg.ncFilesProxy(log.New(&logs, "", 0), searchDeps{})
 		if proxy == nil {
 			t.Fatalf("expected a proxy for an AppAPI-active config")

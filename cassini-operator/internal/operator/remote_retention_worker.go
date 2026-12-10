@@ -72,18 +72,33 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		return nil, nil, err
 	}
 	ids := map[string]int64{}
+	formats := map[int64]meetingFormat{}
+	// Two files for one meeting, one per format, leave it unclear which one
+	// retention manages. That meeting is left alone; the others go ahead.
+	ambiguous := map[string]bool{}
 	for id, name := range names {
-		logical := logicalMeetingName(name)
+		ref, ok := meetingRefFromFileName(name)
+		if !ok {
+			// The inventory lists meeting files only; anything else has no
+			// provenance to establish.
+			continue
+		}
+		logical := ref.ID
+		formats[id] = ref.Format
 		if previous, ok := ids[logical]; ok && previous != id {
-			return nil, nil, fmt.Errorf("ambiguous managed file identity")
+			ambiguous[logical] = true
 		}
 		ids[logical] = id
 	}
 	skipped := []remoteRetentionEffect{}
+	for logical := range ambiguous {
+		delete(ids, logical)
+		skipped = append(skipped, remoteRetentionEffect{Name: logical, Decision: "keep", Action: "skip", Reason: "The meeting has a file in each format, so which one retention manages is unclear; both left unchanged."})
+	}
 	for _, job := range jobs {
-		name := job.ID + ".opus"
-		if ids[name] == 0 {
-			name = job.ID + ".json"
+		name := job.ID
+		if !validMeetingID(name) || ambiguous[name] {
+			continue
 		}
 		if _, ok := byName[name]; ok {
 			continue
@@ -99,7 +114,7 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		if !published {
 			continue
 		}
-		byName[name] = meetingLifecycle{Name: name, FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
+		byName[name] = meetingLifecycle{Name: name, Format: formats[id], FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
 	}
 	// Imports are the second provenance source (D-828): a done import row is
 	// this installation's own record that it deliberately placed that file in
@@ -111,10 +126,11 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		return nil, nil, err
 	}
 	for _, imported := range imports {
-		name := logicalMeetingName(imported)
-		if name == "" {
+		ref, ok := meetingRefFromFileName(imported)
+		if !ok {
 			continue
 		}
+		name := ref.ID
 		if _, ok := byName[name]; ok {
 			continue
 		}
@@ -122,7 +138,7 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 		if id == 0 {
 			continue
 		}
-		byName[name] = meetingLifecycle{Name: name, FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
+		byName[name] = meetingLifecycle{Name: name, Format: formats[id], FileID: id, Path: ncRecordingsRoot + "/meetings/" + names[id], State: "active"}
 	}
 	meetings := []meetingLifecycle{}
 	for name, m := range byName {
@@ -237,7 +253,7 @@ func (s *annotationService) prepareRemoteRetention(ctx context.Context, m meetin
 	if action != "retire" {
 		return fmt.Errorf("unsupported retention action")
 	}
-	unlock, ok := s.rt.store.tryLockArtifacts(meetingStem(m.Name))
+	unlock, ok := s.rt.store.tryLockArtifacts(m.Name)
 	if !ok {
 		return nil
 	}
@@ -249,7 +265,7 @@ func (s *annotationService) prepareRemoteRetention(ctx context.Context, m meetin
 	if pending {
 		return nil
 	}
-	job, err := s.rt.store.GetJob(ctx, meetingStem(m.Name))
+	job, err := s.rt.store.GetJob(ctx, m.Name)
 	if err != nil {
 		return err
 	}
@@ -343,7 +359,7 @@ func (s *annotationService) recoverRemoteRetentionPass(ctx context.Context) (rem
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		unlock, ok := s.rt.store.tryLockArtifacts(meetingStem(op.Name))
+		unlock, ok := s.rt.store.tryLockArtifacts(op.Name)
 		if !ok {
 			continue
 		}
@@ -372,7 +388,7 @@ func (s *annotationService) recoverRemoteRetentionPass(ctx context.Context) (rem
 }
 
 func (s *annotationService) resumeRemoteRetention(ctx context.Context, op remoteRetentionOperation) error {
-	if logicalMeetingName(op.Name) != op.Name || op.Name == "" || (op.Action != "retire" && op.Action != remoteRetentionActionDelete) {
+	if !validMeetingID(op.Name) || (op.Action != "retire" && op.Action != remoteRetentionActionDelete) {
 		return fmt.Errorf("invalid retirement intent")
 	}
 	if err := retentionLeafPath(op.Source); err != nil {

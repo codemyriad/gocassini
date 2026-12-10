@@ -42,12 +42,12 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 			}
 			defer metadata.Close()
 			raw, _ := json.Marshal(map[string]string{"audioPath": "./meetings/m.opus", "createdAtUtc": tc.created, "recordedAtLocal": tc.recorded, "recordedAtUtc": tc.recordedUTC})
-			if err := metadata.Put(ctx, 42, "m.opus", raw); err != nil {
+			if err := metadata.Put(ctx, 42, fileRef("m.opus"), raw); err != nil {
 				t.Fatal(err)
 			}
 			service := &annotationService{rt: rt, exapp: ExAppConfig{meetingMetadata: metadata, sharePaths: &recordingSharePathCache{ownerNames: map[int64]string{42: "m.opus"}, ownerExpires: time.Now().Add(time.Hour)}}}
 			if tc.legacy {
-				if err := rt.store.adoptMeetingLifecycle(ctx, meetingLifecycle{Name: "m.opus", FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2026-09-29T12:00:00Z", AnchorSource: "recording-completed"}); err != nil {
+				if err := rt.store.adoptMeetingLifecycle(ctx, meetingLifecycle{Name: "m", Format: meetingFormatOpus, FileID: 42, Path: ncRecordingsRoot + "/meetings/m.opus", State: "active", Anchor: "2026-09-29T12:00:00Z", AnchorSource: "recording-completed"}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -65,7 +65,7 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 				t.Fatalf("wrong published age: %+v %+v", meetings, skipped)
 			}
 			// Preview inventory is read-only, including legacy migration.
-			before, exists, err := rt.store.meetingLifecycle(ctx, "m.opus")
+			before, exists, err := rt.store.meetingLifecycle(ctx, "m")
 			if err != nil || exists != tc.legacy {
 				t.Fatal(before, exists, err)
 			}
@@ -75,13 +75,13 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 			if _, err := service.reconcileRetentionInventory(ctx); err != nil {
 				t.Fatal(err)
 			}
-			saved, _, err := rt.store.meetingLifecycle(ctx, "m.opus")
+			saved, _, err := rt.store.meetingLifecycle(ctx, "m")
 			if err != nil || saved.Anchor != tc.want || saved.AnchorSource != tc.source || saved.CreatedAtUTC != tc.created || saved.RecordedAtLocal != tc.recorded || saved.RecordedAtUTC != tc.recordedUTC {
 				t.Fatal(saved, err)
 			}
 			// A republish, or the recordedAtUtc backfill stamping the entry
 			// with an instant, never moves an adopted age.
-			if err := metadata.Put(ctx, 42, "m.opus", json.RawMessage(`{"audioPath":"./meetings/m.opus","createdAtUtc":"2026-10-01T00:00:00Z","recordedAtUtc":"2026-01-01T00:00:00.000Z"}`)); err != nil {
+			if err := metadata.Put(ctx, 42, fileRef("m.opus"), json.RawMessage(`{"audioPath":"./meetings/m.opus","createdAtUtc":"2026-10-01T00:00:00Z","recordedAtUtc":"2026-01-01T00:00:00.000Z"}`)); err != nil {
 				t.Fatal(err)
 			}
 			meetings, _, err = service.retentionInventory(ctx)
@@ -91,7 +91,7 @@ func TestRemoteRetentionUsesPublishedDates(t *testing.T) {
 			if _, err := service.reconcileRetentionInventory(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if again, _, err := rt.store.meetingLifecycle(ctx, "m.opus"); err != nil || again != saved {
+			if again, _, err := rt.store.meetingLifecycle(ctx, "m"); err != nil || again != saved {
 				t.Fatal("reconcile moved an adopted age", again, err)
 			}
 		})

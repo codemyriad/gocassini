@@ -33,8 +33,8 @@ func queueTopicBackfillRows(t *testing.T, s *topicsService, n int) []string {
 	names := make([]string, n)
 	for i := range n {
 		job := fmt.Sprintf("job-%02d", i)
-		names[i] = job + ".opus"
-		if queued, err := s.store.queueIfMissing(context.Background(), searchBackfillTarget{JobID: job, OpusName: names[i]}, topicPriorityBackfill); err != nil || queued != 1 {
+		names[i] = job
+		if queued, err := s.store.queueIfMissing(context.Background(), searchBackfillTarget{JobID: job, Format: fileFormat(names[i])}, topicPriorityBackfill); err != nil || queued != 1 {
 			t.Fatalf("queue %s: %d %v", job, queued, err)
 		}
 	}
@@ -79,7 +79,7 @@ func TestTopicsAnArchiveOutageHoldsTheWorkerAndUsesNoAttempt(t *testing.T) {
 	down := true
 	unavailable := errors.New("PROPFIND Recordings/meetings -> 503")
 	reads, probes := 0, 0
-	s.delivered = func(context.Context, string) (string, bool, error) {
+	s.delivered = func(context.Context, meetingRef) (string, bool, error) {
 		reads++
 		if down {
 			return "", false, unavailable
@@ -136,7 +136,8 @@ func TestTopicsOneUnreadableRecordingTakesItsOwnAttempt(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	embedTopicTestControls(t, s)
 	names := queueTopicBackfillRows(t, s, 3)
-	s.delivered = func(_ context.Context, name string) (string, bool, error) {
+	s.delivered = func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		if name == names[0] {
 			return "", false, errors.New("PROPFIND -> 500")
 		}

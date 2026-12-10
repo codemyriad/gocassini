@@ -57,7 +57,7 @@ func TestNCFilesProxyRelaysAndForwardsRange(t *testing.T) {
 	defer srv.Close()
 
 	cfg := testExAppConfig(srv.URL)
-	cfg.sharePaths.put("alice", map[string]string{"demo.opus": "Cassini/Recordings/meetings/demo.opus"})
+	cfg.sharePaths.put("alice", map[string]string{"demo": "Cassini/Recordings/meetings/demo.opus"})
 	proxy := cfg.ncFilesProxy(nil, searchDeps{})
 	if proxy == nil {
 		t.Fatal("proxy nil with full ExApp config")
@@ -101,7 +101,7 @@ func TestNCFilesProxyMakesFilesMissAuthoritative(t *testing.T) {
 	defer srv.Close()
 
 	cfg := testExAppConfig(srv.URL)
-	cfg.sharePaths.put("alice", map[string]string{"nope.opus": "Cassini/Recordings/meetings/nope.opus"})
+	cfg.sharePaths.put("alice", map[string]string{"nope": "Cassini/Recordings/meetings/nope.opus"})
 	proxy := cfg.ncFilesProxy(nil, searchDeps{})
 	rec := httptest.NewRecorder()
 	req := callerReq(http.MethodGet, "/published/meetings/nope.opus", "alice")

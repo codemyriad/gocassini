@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -26,11 +27,11 @@ func newTestSearchStore(t *testing.T) *searchStore {
 func matches(t *testing.T, store *searchStore, expression string) []searchRow {
 	t.Helper()
 	rows, err := store.db.Query(`
-SELECT r.opus_name, r.segment_id, r.start_ms, r.end_ms, r.speaker_id
+SELECT r.meeting_id, r.segment_id, r.start_ms, r.end_ms, r.speaker_id
   FROM segment_fts f
   JOIN segment_ref r ON r.rowid_ = f.rowid
  WHERE segment_fts MATCH ?
- ORDER BY r.opus_name, r.start_ms`, expression)
+ ORDER BY r.meeting_id, r.start_ms`, expression)
 	if err != nil {
 		t.Fatalf("match %q: %v", expression, err)
 	}
@@ -59,7 +60,7 @@ func TestSearchStoreIndexesAndResolvesReferences(t *testing.T) {
 		{ID: "seg_0008", SpeakerID: "S2", StartMS: 62_000, EndMS: 64_500,
 			Text: "and then the roadmap"},
 	})
-	if err := store.ReplaceMeeting(ctx, "JOB1.opus", "sha-1", searchRowSourceSegments, rows); err != nil {
+	if err := store.ReplaceMeeting(ctx, "JOB1", "sha-1", searchRowSourceSegments, rows); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
 
@@ -69,7 +70,7 @@ func TestSearchStoreIndexesAndResolvesReferences(t *testing.T) {
 	}
 	// A hit names the producer's own segment and its real bounds, so it points
 	// at the same unit the viewer renders.
-	if hits[0].Text != "JOB1.opus" || hits[0].SegmentID != "seg_0007" {
+	if hits[0].Text != "JOB1" || hits[0].SegmentID != "seg_0007" {
 		t.Errorf("hit = %+v, want JOB1.opus / seg_0007", hits[0])
 	}
 	if hits[0].StartMS != 1_000 || hits[0].EndMS != 4_200 {
@@ -98,7 +99,7 @@ func TestSearchStoreIndexesAWordDerivedFallback(t *testing.T) {
 		{SpeakerID: "S1", StartMS: 1_400, EndMS: 1_700, Text: "discussed"},
 		{SpeakerID: "S1", StartMS: 1_900, EndMS: 2_100, Text: "acquisition"},
 	})
-	if err := store.ReplaceMeeting(ctx, "JOB2.opus", "sha-2", searchRowSourceWords, rows); err != nil {
+	if err := store.ReplaceMeeting(ctx, "JOB2", "sha-2", searchRowSourceWords, rows); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
 
@@ -112,7 +113,7 @@ func TestSearchStoreIndexesAWordDerivedFallback(t *testing.T) {
 	}
 	var source string
 	if err := store.db.QueryRow(
-		`SELECT row_source FROM meeting_index WHERE opus_name = 'JOB2.opus'`).Scan(&source); err != nil {
+		`SELECT row_source FROM meeting_index WHERE meeting_id = 'JOB2'`).Scan(&source); err != nil {
 		t.Fatalf("read row_source: %v", err)
 	}
 	if source != searchRowSourceWords {
@@ -124,7 +125,7 @@ func TestSearchStoreIndexesAWordDerivedFallback(t *testing.T) {
 // has to remember.
 func TestSearchStoreCannotEmitIndexedText(t *testing.T) {
 	store := newTestSearchStore(t)
-	if err := store.ReplaceMeeting(context.Background(), "JOB1.opus", "", searchRowSourceSegments, []searchRow{
+	if err := store.ReplaceMeeting(context.Background(), "JOB1", "", searchRowSourceSegments, []searchRow{
 		{SegmentID: "s1", StartMS: 0, EndMS: 30_000, SpeakerID: "S1", Text: "severance package details"},
 	}); err != nil {
 		t.Fatalf("replace: %v", err)
@@ -152,12 +153,12 @@ func TestSearchStoreReplacesRatherThanAppends(t *testing.T) {
 	store := newTestSearchStore(t)
 	ctx := context.Background()
 
-	if err := store.ReplaceMeeting(ctx, "JOB1.opus", "sha-1", searchRowSourceSegments, []searchRow{
+	if err := store.ReplaceMeeting(ctx, "JOB1", "sha-1", searchRowSourceSegments, []searchRow{
 		{SegmentID: "s1", StartMS: 0, EndMS: 30_000, SpeakerID: "S1", Text: "original wording"},
 	}); err != nil {
 		t.Fatalf("first replace: %v", err)
 	}
-	if err := store.ReplaceMeeting(ctx, "JOB1.opus", "sha-2", searchRowSourceSegments, []searchRow{
+	if err := store.ReplaceMeeting(ctx, "JOB1", "sha-2", searchRowSourceSegments, []searchRow{
 		{SegmentID: "s1", StartMS: 0, EndMS: 30_000, SpeakerID: "S1", Text: "corrected wording"},
 	}); err != nil {
 		t.Fatalf("second replace: %v", err)
@@ -170,7 +171,7 @@ func TestSearchStoreReplacesRatherThanAppends(t *testing.T) {
 		t.Errorf("the current attempt is not searchable: %+v", got)
 	}
 	var count int
-	if err := store.db.QueryRow(`SELECT COUNT(*) FROM segment_ref WHERE opus_name = 'JOB1.opus'`).Scan(&count); err != nil {
+	if err := store.db.QueryRow(`SELECT COUNT(*) FROM segment_ref WHERE meeting_id = 'JOB1'`).Scan(&count); err != nil {
 		t.Fatalf("count windows: %v", err)
 	}
 	if count != 1 {
@@ -185,12 +186,12 @@ func TestSearchStoreForgetLeavesNoOrphanedPostings(t *testing.T) {
 	store := newTestSearchStore(t)
 	ctx := context.Background()
 
-	if err := store.ReplaceMeeting(ctx, "JOB1.opus", "", searchRowSourceSegments, []searchRow{
+	if err := store.ReplaceMeeting(ctx, "JOB1", "", searchRowSourceSegments, []searchRow{
 		{SegmentID: "s1", StartMS: 0, EndMS: 30_000, SpeakerID: "S1", Text: "quarterly numbers"},
 	}); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
-	if err := store.ForgetMeeting(ctx, "JOB1.opus"); err != nil {
+	if err := store.ForgetMeeting(ctx, "JOB1"); err != nil {
 		t.Fatalf("forget: %v", err)
 	}
 
@@ -212,14 +213,14 @@ func TestSearchStoreUnavailableDropsRowsAndCoverage(t *testing.T) {
 	store := newTestSearchStore(t)
 	ctx := context.Background()
 
-	for _, name := range []string{"JOB1.opus", "JOB2.opus"} {
+	for _, name := range []string{"JOB1", "JOB2"} {
 		if err := store.ReplaceMeeting(ctx, name, "", searchRowSourceSegments, []searchRow{
 			{SegmentID: "s1", StartMS: 0, EndMS: 30_000, SpeakerID: "S1", Text: "budget"},
 		}); err != nil {
 			t.Fatalf("replace %s: %v", name, err)
 		}
 	}
-	if err := store.MarkUnavailable(ctx, "JOB2.opus", "ingest-failed"); err != nil {
+	if err := store.MarkUnavailable(ctx, "JOB2", "ingest-failed"); err != nil {
 		t.Fatalf("mark unavailable: %v", err)
 	}
 
@@ -233,7 +234,7 @@ func TestSearchStoreUnavailableDropsRowsAndCoverage(t *testing.T) {
 	// Its rows go too: a meeting that is not indexed must not keep answering
 	// from whatever it held before.
 	for _, hit := range matches(t, store, "budget") {
-		if hit.Text == "JOB2.opus" {
+		if hit.Text == "JOB2" {
 			t.Error("an unavailable meeting is still searchable")
 		}
 	}
@@ -247,7 +248,7 @@ func TestSearchStoreRebuildsOnSchemaVersionMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := store.ReplaceMeeting(context.Background(), "JOB1.opus", "", searchRowSourceSegments, []searchRow{
+	if err := store.ReplaceMeeting(context.Background(), "JOB1", "", searchRowSourceSegments, []searchRow{
 		{SegmentID: "s1", StartMS: 0, EndMS: 30_000, SpeakerID: "S1", Text: "stale index content"},
 	}); err != nil {
 		t.Fatalf("replace: %v", err)
@@ -372,17 +373,17 @@ func TestSearchStoreOpensWithConcurrencyPragmas(t *testing.T) {
 func TestCoverageRetainsDistinctEmptyTranscriptOutcomes(t *testing.T) {
 	store := newTestSearchStore(t)
 	ctx := context.Background()
-	seedSearchable(t, store, "INDEXED.opus", seg("s1", "S1", 0, 1000, "words"))
+	seedSearchable(t, store, "INDEXED", seg("s1", "S1", 0, 1000, "words"))
 	for name, reason := range map[string]string{
-		"SILENT.opus":       searchIngestReasonCompletedEmpty,
-		"DISABLED.opus":     searchIngestReasonDisabled,
-		"NO-MODEL.opus":     searchIngestReasonModelUnavailable,
-		"FAILED.opus":       searchIngestReasonTranscriptionFail,
-		"LEGACY.opus":       searchIngestReasonNoSegments,
-		"MISSING.opus":      searchIngestReasonNoTranscript,
-		"UNREADABLE.opus":   searchIngestReasonUnreadable,
-		"NEEDS-COPY.opus":   searchBackfillReasonNoBundle,
-		"UNCLASSIFIED.opus": "some-reason-from-the-future",
+		"SILENT":       searchIngestReasonCompletedEmpty,
+		"DISABLED":     searchIngestReasonDisabled,
+		"NO-MODEL":     searchIngestReasonModelUnavailable,
+		"FAILED":       searchIngestReasonTranscriptionFail,
+		"LEGACY":       searchIngestReasonNoSegments,
+		"MISSING":      searchIngestReasonNoTranscript,
+		"UNREADABLE":   searchIngestReasonUnreadable,
+		"NEEDS-COPY":   searchBackfillReasonNoBundle,
+		"UNCLASSIFIED": "some-reason-from-the-future",
 	} {
 		if err := store.MarkUnavailable(ctx, name, reason); err != nil {
 			t.Fatalf("mark %s: %v", name, err)
@@ -412,11 +413,11 @@ func TestCoverageRetainsDistinctEmptyTranscriptOutcomes(t *testing.T) {
 func TestCoverageDoesNotTreatKnownSilenceOrDisabledTranscriptionAsFault(t *testing.T) {
 	store := newTestSearchStore(t)
 	ctx := context.Background()
-	seedSearchable(t, store, "A.opus", seg("s1", "S1", 0, 1000, "words"))
-	if err := store.MarkUnavailable(ctx, "SILENT.opus", searchIngestReasonCompletedEmpty); err != nil {
+	seedSearchable(t, store, "A", seg("s1", "S1", 0, 1000, "words"))
+	if err := store.MarkUnavailable(ctx, "SILENT", searchIngestReasonCompletedEmpty); err != nil {
 		t.Fatalf("mark: %v", err)
 	}
-	if err := store.MarkUnavailable(ctx, "DISABLED.opus", searchIngestReasonDisabled); err != nil {
+	if err := store.MarkUnavailable(ctx, "DISABLED", searchIngestReasonDisabled); err != nil {
 		t.Fatalf("mark: %v", err)
 	}
 	coverage, err := store.Coverage(ctx)
@@ -433,7 +434,7 @@ func TestCoverageDoesNotTreatKnownSilenceOrDisabledTranscriptionAsFault(t *testi
 func TestCoverageTreatsAnUnclassifiedReasonAsAFault(t *testing.T) {
 	store := newTestSearchStore(t)
 	ctx := context.Background()
-	if err := store.MarkUnavailable(ctx, "MYSTERY.opus", "some-reason-from-the-future"); err != nil {
+	if err := store.MarkUnavailable(ctx, "MYSTERY", "some-reason-from-the-future"); err != nil {
 		t.Fatalf("mark: %v", err)
 	}
 
@@ -449,13 +450,46 @@ func TestCoverageTreatsAnUnclassifiedReasonAsAFault(t *testing.T) {
 func TestCoverageForArchiveUsesNamesSoStaleRowsCannotHideUntrackedMeetings(t *testing.T) {
 	store := newTestSearchStore(t)
 	ctx := context.Background()
-	seedSearchable(t, store, "LIVE.opus", seg("s1", "S1", 0, 1000, "words"))
-	seedSearchable(t, store, "STALE.opus", seg("s1", "S1", 0, 1000, "old words"))
-	coverage, err := store.CoverageForArchive(ctx, []string{"LIVE.opus", "OLD.opus"})
+	seedSearchable(t, store, "LIVE", seg("s1", "S1", 0, 1000, "words"))
+	seedSearchable(t, store, "STALE", seg("s1", "S1", 0, 1000, "old words"))
+	coverage, err := store.CoverageForArchive(ctx, []string{"LIVE", "OLD"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if coverage.Indexed != 1 || coverage.Untracked != 1 || coverage.NeedsAttention() != 1 {
 		t.Fatalf("coverage = %+v, want only LIVE indexed and OLD untracked", coverage)
+	}
+}
+
+// Only an open that throws away an older build's index reports it replaced:
+// a new file and a current one have nothing to refill.
+func TestOpenSearchStoreReportsAReplacedIndex(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "search.sqlite3")
+	fresh, err := openSearchStore(file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh.replaced {
+		t.Fatal("a new index reported replaced")
+	}
+	if _, err := fresh.db.Exec(fmt.Sprintf("PRAGMA user_version=%d", searchSchemaVersion-1)); err != nil {
+		t.Fatal(err)
+	}
+	fresh.Close()
+	rebuilt, err := openSearchStore(file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rebuilt.replaced {
+		t.Fatal("an older index was not reported replaced")
+	}
+	rebuilt.Close()
+	current, err := openSearchStore(file, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer current.Close()
+	if current.replaced {
+		t.Fatal("a current index reported replaced")
 	}
 }

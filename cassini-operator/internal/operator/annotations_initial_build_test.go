@@ -24,7 +24,7 @@ func openTestAnnotationStore(t *testing.T) *annotationStore {
 func TestNamespaceWaitsForTheFirstRebuild(t *testing.T) {
 	ctx := context.Background()
 	store := openTestAnnotationStore(t)
-	if err := store.Record(ctx, "M.opus", guardTestDoc(1, "tag_h", "hiring")); err != nil {
+	if err := store.Record(ctx, "M", guardTestDoc(1, "tag_h", "hiring")); err != nil {
 		t.Fatal(err)
 	}
 	store.rebuildPending.Store(true)
@@ -62,7 +62,7 @@ func TestInitialAnnotationBuildReturnsFailureForRetryableImports(t *testing.T) {
 	}
 	for _, row := range []struct{ name, id string }{{"MEETING1.opus", "MEETING1"}, {"SECRET.opus", "SECRET"}} {
 		entry := json.RawMessage(`{"id":"` + row.id + `","audioPath":"./meetings/` + row.name + `"}`)
-		if err := metadata.Put(context.Background(), testMeetingFileID(row.name), row.name, entry); err != nil {
+		if err := metadata.Put(context.Background(), testMeetingFileID(row.name), fileRef(row.name), entry); err != nil {
 			t.Fatal(err)
 		}
 	}

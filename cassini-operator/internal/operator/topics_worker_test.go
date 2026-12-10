@@ -216,7 +216,7 @@ func publishTopicTestMeeting(t *testing.T, s *topicsService, job, content string
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256([]byte(content))
-	name := job + ".opus"
+	name := job
 	if err := s.store.enqueuePublished(context.Background(), name, job, hex.EncodeToString(sum[:]), attempt); err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ type topicTestRow struct {
 func topicRow(t *testing.T, s *topicsService, name string) topicTestRow {
 	t.Helper()
 	var r topicTestRow
-	err := s.store.db.QueryRow(`SELECT state,reason,last_error,priority,attempts,retry_at,embed_key FROM topic_meeting WHERE opus_name=?`, name).
+	err := s.store.db.QueryRow(`SELECT state,reason,last_error,priority,attempts,retry_at,embed_key FROM topic_meeting WHERE meeting_id=?`, name).
 		Scan(&r.State, &r.Reason, &r.LastError, &r.Priority, &r.Attempts, &r.RetryAt, &r.EmbedKey)
 	if err != nil {
 		t.Fatalf("row %s: %v", name, err)
@@ -426,7 +426,7 @@ func TestTopicsFailuresBackOffThenBlockAndRetryRequeues(t *testing.T) {
 	cli.write("exit", "1")
 	cli.write("stderr", "cassini topics embed: onnx runtime crashed")
 	for i := 1; i <= topicMaxAttempts; i++ {
-		if _, err := s.store.db.Exec(`UPDATE topic_meeting SET retry_at=0 WHERE opus_name=?`, name); err != nil {
+		if _, err := s.store.db.Exec(`UPDATE topic_meeting SET retry_at=0 WHERE meeting_id=?`, name); err != nil {
 			t.Fatal(err)
 		}
 		s.runOnce(ctx)
@@ -495,7 +495,7 @@ func TestTopicsPublishDuringARunningEmbedQueuesItAgain(t *testing.T) {
 		t.Fatal("the stale result must not write suggestions")
 	}
 	var digest string
-	if err := s.store.db.QueryRow(`SELECT delivered_digest FROM topic_meeting WHERE opus_name=?`, name).Scan(&digest); err != nil {
+	if err := s.store.db.QueryRow(`SELECT delivered_digest FROM topic_meeting WHERE meeting_id=?`, name).Scan(&digest); err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256([]byte("transcript B"))
@@ -508,7 +508,7 @@ func TestTopicsCrashLeftoversAreQueuedAgain(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
-	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET state='running',claim='otherboot-1' WHERE opus_name=?`, name); err != nil {
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET state='running',claim='otherboot-1' WHERE meeting_id=?`, name); err != nil {
 		t.Fatal(err)
 	}
 	other := publishTopicTestMeeting(t, s, "job-b", "transcript B", 1)
@@ -635,7 +635,7 @@ func TestTopicsRetiredMeetingsAreNeverWritten(t *testing.T) {
 		t.Fatal("vectors were written for a retired meeting")
 	}
 	var n int
-	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE opus_name=?`, name).Scan(&n); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE meeting_id=?`, name).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {
@@ -645,7 +645,7 @@ func TestTopicsRetiredMeetingsAreNeverWritten(t *testing.T) {
 	if err := s.store.enqueuePublished(ctx, name, "job-a", "d", 2); !errors.Is(err, errMeetingRetired) {
 		t.Fatalf("publish hook: %v", err)
 	}
-	if n, err := s.store.queueIfMissing(ctx, searchBackfillTarget{JobID: "job-a", OpusName: name}, topicPriorityBackfill); err != nil || n != 0 {
+	if n, err := s.store.queueIfMissing(ctx, searchBackfillTarget{JobID: "job-a", Format: fileFormat(name)}, topicPriorityBackfill); err != nil || n != 0 {
 		t.Fatalf("backfill: %d %v", n, err)
 	}
 }
@@ -688,13 +688,13 @@ func TestTopicsASkippedEmbedKeepsTheDigestAndLanguage(t *testing.T) {
 	s.runOnce(ctx)
 	// The durable row forgets them (the meeting was unavailable once); the
 	// vectors still hold the same transcript.
-	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET payload_sha256=NULL,language=NULL,detector_version=NULL WHERE opus_name=?`, name); err != nil {
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET payload_sha256=NULL,language=NULL,detector_version=NULL WHERE meeting_id=?`, name); err != nil {
 		t.Fatal(err)
 	}
 	publishTopicTestMeeting(t, s, "job-a", "transcript A", 2)
 	s.runOnce(ctx)
 	var payload, language, detector sql.NullString
-	if err := s.store.db.QueryRow(`SELECT payload_sha256,language,detector_version FROM topic_meeting WHERE opus_name=?`, name).Scan(&payload, &language, &detector); err != nil {
+	if err := s.store.db.QueryRow(`SELECT payload_sha256,language,detector_version FROM topic_meeting WHERE meeting_id=?`, name).Scan(&payload, &language, &detector); err != nil {
 		t.Fatal(err)
 	}
 	if payload.String == "" || language.String != "en" || detector.String != "d1" {
@@ -817,7 +817,7 @@ func retireTopicTestMeeting(t *testing.T, s *topicsService, name string) {
 		t.Fatal(err)
 	}
 	if _, err := s.rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES(?,?,?,?,?,?)`,
-		name, 7+n, "/Cassini/meetings/"+name, "retired", time.Now().UTC().Format(time.RFC3339Nano), "test"); err != nil {
+		fixtureKey(name), 7+n, fileRef(name).legacyArchivePath(), "retired", time.Now().UTC().Format(time.RFC3339Nano), "test"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -829,12 +829,12 @@ func TestTopicsRetirementScrubsBothStores(t *testing.T) {
 	s.runOnce(ctx)
 	db := s.store.db
 	for _, q := range []string{
-		`INSERT INTO topic_suggestion(opus_name,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('job-a.opus','tag_x','pending','supporting-words',90,'d','s',1,1)`,
-		`INSERT INTO topic_evidence(opus_name,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES('job-a.opus','tag_x',0,0,9000,90,1)`,
-		`INSERT INTO topic_verdict(opus_name,tag_id,verdict,source,actor_id,at) VALUES('job-a.opus','tag_y','rejected','review','alice',1)`,
-		`INSERT INTO topic_receipt(caller,request_id,request_hash,opus_name,response,created_at) VALUES('alice','r1','h','job-a.opus','{"verdict":"rejected"}',1)`,
+		`INSERT INTO topic_suggestion(meeting_id,tag_id,state,rule,support_words,definition_sha,scorer_key,created_at,updated_at) VALUES('job-a','tag_x','pending','supporting-words',90,'d','s',1,1)`,
+		`INSERT INTO topic_evidence(meeting_id,tag_id,ordinal,start_ms,end_ms,word_count,counted) VALUES('job-a','tag_x',0,0,9000,90,1)`,
+		`INSERT INTO topic_verdict(meeting_id,tag_id,verdict,source,actor_id,at) VALUES('job-a','tag_y','rejected','review','alice',1)`,
+		`INSERT INTO topic_receipt(caller,request_id,request_hash,meeting_id,response,created_at) VALUES('alice','r1','h','job-a','{"verdict":"rejected"}',1)`,
 		`INSERT INTO topic_receipt(caller,request_id,request_hash,response,created_at) VALUES('alice','b1','h','{"results":[{"meetingId":"job-a","status":"confirmed"},{"meetingId":"job-b","status":"confirmed"}]}',1)`,
-		`INSERT INTO topic_receipt_target(caller,request_id,opus_name) VALUES('alice','b1','job-a.opus'),('alice','b1','job-b.opus')`,
+		`INSERT INTO topic_receipt_target(caller,request_id,meeting_id) VALUES('alice','b1','job-a'),('alice','b1','job-b')`,
 	} {
 		if _, err := db.Exec(q); err != nil {
 			t.Fatal(err)
@@ -848,7 +848,7 @@ func TestTopicsRetirementScrubsBothStores(t *testing.T) {
 	}
 	for _, table := range []string{"topic_meeting", "topic_suggestion", "topic_evidence", "topic_verdict"} {
 		var n int
-		if err := db.QueryRow(`SELECT COUNT(*) FROM `+table+` WHERE opus_name=?`, name).Scan(&n); err != nil {
+		if err := db.QueryRow(`SELECT COUNT(*) FROM `+table+` WHERE meeting_id=?`, name).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		if n != 0 {
@@ -861,7 +861,7 @@ func TestTopicsRetirementScrubsBothStores(t *testing.T) {
 	// The meeting's own receipt goes; the batch receipt keeps its other meeting.
 	var single int
 	var batch string
-	if err := db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE request_id='r1' OR opus_name=?`, name).Scan(&single); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM topic_receipt WHERE request_id='r1' OR meeting_id=?`, name).Scan(&single); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRow(`SELECT response FROM topic_receipt WHERE request_id='b1'`).Scan(&batch); err != nil {
@@ -871,7 +871,7 @@ func TestTopicsRetirementScrubsBothStores(t *testing.T) {
 		t.Fatalf("receipts: %d of the meeting's own / %s", single, batch)
 	}
 	var targets int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE opus_name=?`, name).Scan(&targets); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM topic_receipt_target WHERE meeting_id=?`, name).Scan(&targets); err != nil {
 		t.Fatal(err)
 	}
 	if targets != 0 {
@@ -944,7 +944,7 @@ func TestTopicsBackfillQueuesOnlyMeetingsWithNoRowSinceADate(t *testing.T) {
 		}
 	}
 	done := publishTopicTestMeeting(t, s, "done", "transcript", 1)
-	targets := []searchBackfillTarget{{"old", "old.opus"}, {"new", "new.opus"}, {"done", done}, {"unknown", "unknown.opus"}}
+	targets := []searchBackfillTarget{{"old", "old.opus"}, {"new", "new.opus"}, {"done", fileFormat(done)}, {"unknown", "unknown.opus"}}
 	since, _ := parseTopicSince("2026-06-01")
 	result, err := queueTopicBackfill(ctx, s.store, targets, since, 0)
 	if err != nil {
@@ -954,13 +954,13 @@ func TestTopicsBackfillQueuesOnlyMeetingsWithNoRowSinceADate(t *testing.T) {
 		t.Fatalf("result %+v", result)
 	}
 	var n int
-	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE opus_name='old.opus'`).Scan(&n); err != nil {
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_meeting WHERE meeting_id='old'`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {
 		t.Fatal("a meeting from before the date is not queued")
 	}
-	if row := topicRow(t, s, "new.opus"); row.Priority != topicPriorityBackfill {
+	if row := topicRow(t, s, "new"); row.Priority != topicPriorityBackfill {
 		t.Fatalf("backfill priority: %+v", row)
 	}
 	if v, _ := s.store.meta(ctx, topicMetaBackfillSince); v != "2026-06-01" {
@@ -971,7 +971,7 @@ func TestTopicsBackfillQueuesOnlyMeetingsWithNoRowSinceADate(t *testing.T) {
 func TestBoundedTopicBackfillLeavesTheRestForAnotherBatch(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	s.targets = func(context.Context) ([]searchBackfillTarget, error) {
-		return []searchBackfillTarget{{"one", "one.opus"}, {"two", "two.opus"}}, nil
+		return []searchBackfillTarget{{"one", "one"}, {"two", "two"}}, nil
 	}
 	post := func(body string, want int) topicBackfillResult {
 		t.Helper()
@@ -1103,7 +1103,7 @@ func TestTopicsRerunWhoseHookNeverRanIsQueuedByTheReconciler(t *testing.T) {
 	}
 	var attempt int
 	var digest sql.NullString
-	if err := s.store.db.QueryRow(`SELECT published_attempt,delivered_digest FROM topic_meeting WHERE opus_name=?`, name).Scan(&attempt, &digest); err != nil {
+	if err := s.store.db.QueryRow(`SELECT published_attempt,delivered_digest FROM topic_meeting WHERE meeting_id=?`, name).Scan(&attempt, &digest); err != nil {
 		t.Fatal(err)
 	}
 	if attempt != 2 || digest.Valid {
@@ -1176,7 +1176,7 @@ func TestADraftReadFromItsBundleIsRescoredAfterTheBundleIsGone(t *testing.T) {
 	// Retention removes the bundle; then the scorer changes and the meeting
 	// is queued to be scored again.
 	os.RemoveAll(bundle)
-	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET state='queued',scorer_key='older' WHERE opus_name=?`, name); err != nil {
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET state='queued',scorer_key='older' WHERE meeting_id=?`, name); err != nil {
 		t.Fatal(err)
 	}
 	s.runOnce(ctx)

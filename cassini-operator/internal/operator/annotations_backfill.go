@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -30,7 +29,7 @@ import (
 
 // annotationArchiveReader fetches one delivered recording and reports what
 // `cassini annotate show` read out of it, plus the digest of the bytes fetched.
-type annotationArchiveReader func(ctx context.Context, opusName string) (annotateResult, string, error)
+type annotationArchiveReader func(ctx context.Context, meeting meetingRef) (annotateResult, string, error)
 
 // annotationsUnreadableError is a recording that was fetched but could not be
 // read — a verdict about those bytes, unlike a download that failed.
@@ -44,15 +43,14 @@ func (e *annotationsUnreadableError) Unwrap() error { return e.err }
 // visibility — and asks the CLI for its annotations.
 func (c ExAppConfig) archiveAnnotationReader(cassiniBin, workDir string) annotationArchiveReader {
 	client := &http.Client{Timeout: archiveOpusReadTimeout}
-	return func(ctx context.Context, opusName string) (annotateResult, string, error) {
+	return func(ctx context.Context, meeting meetingRef) (annotateResult, string, error) {
 		tmp, err := os.MkdirTemp(workDir, "annotations-backfill-")
 		if err != nil {
 			return annotateResult{}, "", fmt.Errorf("temp dir: %w", err)
 		}
 		defer os.RemoveAll(tmp)
 
-		local := filepath.Join(tmp, opusName)
-		digest, err := c.downloadArchiveOpus(ctx, client, opusName, local)
+		local, digest, err := c.downloadArchiveOpus(ctx, client, meeting, tmp)
 		if err != nil {
 			return annotateResult{}, "", err
 		}
@@ -110,13 +108,13 @@ func backfillAnnotationIndex(
 	}
 
 	for _, target := range targets {
-		name := strings.TrimSpace(target.OpusName)
-		if name == "" {
-			logger.Printf("annotations backfill: job %s has no join key; skipped", target.JobID)
+		name := strings.TrimSpace(target.JobID)
+		if !validMeetingID(name) {
+			logger.Printf("annotations backfill: %q is not a meeting id; skipped", target.JobID)
 			report.Failed++
 			continue
 		}
-		outcome, reason := backfillOneAnnotation(ctx, store, name, recorded, delivered, archive)
+		outcome, reason := backfillOneAnnotation(ctx, store, meetingRef{ID: name, Format: target.Format}, recorded, delivered, archive)
 		switch outcome {
 		case annotationBackfillIndexed:
 			report.Indexed++
@@ -146,9 +144,10 @@ func backfillAnnotationIndex(
 }
 
 func backfillOneAnnotation(
-	ctx context.Context, store *annotationStore, opusName string, recorded map[string]string,
+	ctx context.Context, store *annotationStore, meeting meetingRef, recorded map[string]string,
 	delivered searchDeliveredStateReader, archive annotationArchiveReader,
 ) (annotationBackfillOutcome, string) {
+	opusName := meeting.ID
 	release, err := annotationWriteLocks.acquire(ctx, opusName)
 	if err != nil {
 		return annotationBackfillFailed, err.Error()
@@ -162,7 +161,7 @@ func backfillOneAnnotation(
 	}); err != nil {
 		return annotationBackfillFailed, fmt.Sprintf("rebuild desired query rows: %v", err)
 	}
-	checksum, exists, err := delivered(ctx, opusName)
+	checksum, exists, err := delivered(ctx, meeting)
 	if err != nil {
 		return annotationBackfillFailed, fmt.Sprintf("read delivered state: %v", err)
 	}
@@ -175,7 +174,7 @@ func backfillOneAnnotation(
 		return annotationBackfillUnchanged, ""
 	}
 
-	result, digest, err := archive(ctx, opusName)
+	result, digest, err := archive(ctx, meeting)
 	if err != nil {
 		var unreadable *annotationsUnreadableError
 		if errors.As(err, &unreadable) {
@@ -227,7 +226,7 @@ func forgetVanishedAnnotations(
 	}
 	present := make(map[string]bool, len(targets))
 	for _, target := range targets {
-		present[strings.TrimSpace(target.OpusName)] = true
+		present[strings.TrimSpace(target.JobID)] = true
 	}
 	forgotten := 0
 	for name := range recorded {
@@ -236,13 +235,13 @@ func forgetVanishedAnnotations(
 		}
 		if err := store.inTx(ctx, func(tx *sql.Tx) error {
 			var pending int
-			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM annotation_head WHERE opus_name=? AND (desired!=confirmed OR republish_json IS NOT NULL)`, name).Scan(&pending); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM annotation_head WHERE meeting_id=? AND (desired!=confirmed OR republish_json IS NOT NULL)`, name).Scan(&pending); err != nil {
 				return err
 			}
 			if pending > 0 {
 				return nil
 			}
-			if _, err := tx.ExecContext(ctx, `DELETE FROM annotation_head WHERE opus_name=?`, name); err != nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM annotation_head WHERE meeting_id=?`, name); err != nil {
 				return err
 			}
 			return deleteAnnotationRows(ctx, tx, name)

@@ -11,28 +11,28 @@ import (
 func TestARescoreOfOneMeetingSkipsVectorsOfAnotherRecipe(t *testing.T) {
 	f := newGateFixture(t)
 	ctx := context.Background()
-	f.seed(t, "old.opus", 0.80, "", "", false)
-	set := topicPassageSet{EmbedKey: "kold.opus", ModelRevision: f.v.ModelRevision, ChunkerVersion: f.v.ChunkerVersion, RecipeVersion: "r0",
+	f.seed(t, "old", 0.80, "", "", false)
+	set := topicPassageSet{EmbedKey: "kold", ModelRevision: f.v.ModelRevision, ChunkerVersion: f.v.ChunkerVersion, RecipeVersion: "r0",
 		Passages: []topicStoredPassage{{topicPassage: topicPassage{StartMS: 0, EndMS: 60000, WordCount: 120, Vector: gateVector(0.80)}}}}
-	if err := f.s.vectors.replaceMeeting(ctx, "old.opus", set); err != nil {
+	if err := f.s.vectors.replaceMeeting(ctx, "old", set); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.rescoreMeetingTopic(ctx, "old.opus", "tag_x"); err != nil {
+	if err := f.s.rescoreMeetingTopic(ctx, "old", "tag_x"); err != nil {
 		t.Fatal(err)
 	}
 	var n int
-	if err := f.s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name='old.opus'`).Scan(&n); err != nil {
+	if err := f.s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE meeting_id='old'`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 0 {
 		t.Fatal("vectors of an older recipe were scored")
 	}
 	// The same meeting with vectors under the current recipe is scored.
-	f.addVectors(t, "old.opus", 0.80)
-	if err := f.s.rescoreMeetingTopic(ctx, "old.opus", "tag_x"); err != nil {
+	f.addVectors(t, "old", 0.80)
+	if err := f.s.rescoreMeetingTopic(ctx, "old", "tag_x"); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE opus_name='old.opus' AND state='pending'`).Scan(&n); err != nil {
+	if err := f.s.store.db.QueryRow(`SELECT COUNT(*) FROM topic_suggestion WHERE meeting_id='old' AND state='pending'`).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 1 {

@@ -34,7 +34,7 @@ func (rt *Runtime) searchReadinessCheck(ctx context.Context) readinessCheck {
 	var coverage searchCoverage
 	var err error
 	if known {
-		coverage, err = rt.searchStore.CoverageForArchive(ctx, inventory.OpusNames)
+		coverage, err = rt.searchStore.CoverageForArchive(ctx, inventory.MeetingIDs)
 		check.CheckedAt = inventory.CheckedAt
 	} else {
 		coverage, err = rt.searchStore.Coverage(ctx)
@@ -68,7 +68,7 @@ func (rt *Runtime) searchReadinessCheck(ctx context.Context) readinessCheck {
 
 	check.Message = describeSearchCoverage(coverage)
 	check.Params = withParams(readinessParams{"variant": "coverage"}, searchCoverageParams(coverage))
-	if len(inventory.OpusNames) == 0 && coverage.TotalKnown() == 0 && coverage.NeedsAttention() == 0 {
+	if len(inventory.MeetingIDs) == 0 && coverage.TotalKnown() == 0 && coverage.NeedsAttention() == 0 {
 		// An archive nobody has recorded into yet is healthy, not unresolved.
 		// The listing succeeded and found nothing, which is a finding.
 		check.State, check.Code = "passed", "search_archive_empty"

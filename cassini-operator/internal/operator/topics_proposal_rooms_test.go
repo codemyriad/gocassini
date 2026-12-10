@@ -42,7 +42,7 @@ func seedProposalInRoom(t *testing.T, db *sql.DB, id, room, state string) {
 // rebuilt, is reclustered early when the library changes. Rooms that hold
 // only decided or stale proposals wait for the nightly pass.
 func TestALibraryChangeMarksOnlyRoomsWithAnOpenProposal(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	for room, state := range map[string]string{"r-open": proposalOpen, "r-recompute": proposalRecompute, "r-dismissed": proposalDismissed, "r-stale": proposalStale, "r-approved": proposalApproved} {
 		seedProposalInRoom(t, db, "tp_"+room, room, state)
@@ -56,7 +56,7 @@ func TestALibraryChangeMarksOnlyRoomsWithAnOpenProposal(t *testing.T) {
 // A Tag manager merge retires the source topic: the proposal rooms are
 // reclustered at their next pass, as for a retirement in the topic editor.
 func TestATagManagerMergeOfATopicMarksTheProposalRoomsDirty(t *testing.T) {
-	_, h, topics := topicLibraryService(t, "MEETING1.opus")
+	_, h, topics := topicLibraryService(t, "MEETING1")
 	db := topics.store.db
 	seedProposalInRoom(t, db, "tp_r1", "r1", proposalOpen)
 	seedProposalInRoom(t, db, "tp_r2", "r2", proposalOpen)
@@ -64,7 +64,7 @@ func TestATagManagerMergeOfATopicMarksTheProposalRoomsDirty(t *testing.T) {
 	if _, err := db.Exec(`DELETE FROM topic_room_dirty`); err != nil {
 		t.Fatal(err)
 	}
-	if err := topics.libraryFollowMerge(context.Background(), topic.TagID, "tag_plain", "plain", "alice", []string{"MEETING1.opus"}); err != nil {
+	if err := topics.libraryFollowMerge(context.Background(), topic.TagID, "tag_plain", "plain", "alice", []string{"MEETING1"}); err != nil {
 		t.Fatal(err)
 	}
 	var status string

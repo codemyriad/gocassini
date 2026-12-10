@@ -100,8 +100,8 @@ func (rt *Runtime) publishedStorageCategory(ctx context.Context, c ExAppConfig, 
 		result.Files++
 		date := ""
 		name := path.Base(entry.relPath)
-		if isMeetingFile(name) && path.Base(path.Dir(entry.relPath)) == "meetings" && lookupErr == nil {
-			publication, knownJob := publications[strings.TrimSuffix(name, path.Ext(name))]
+		if ref, isMeeting := meetingRefFromFileName(name); isMeeting && path.Base(path.Dir(entry.relPath)) == "meetings" && lookupErr == nil {
+			publication, knownJob := publications[ref.ID]
 			if knownJob {
 				// A different root or format may contain an older retained copy. Never
 				// date that copy using a later publication's timestamp.
@@ -152,7 +152,7 @@ func (rt *Runtime) orphanStorageDate(ctx context.Context, c ExAppConfig, entry d
 		if date := storageRawMetadataDate(raw); date != "" {
 			return date, nil
 		}
-		m, ok, err := rt.store.meetingLifecycle(ctx, path.Base(entry.relPath))
+		m, ok, err := rt.store.meetingLifecycleByID(ctx, meetingIDFromFileName(path.Base(entry.relPath)))
 		if err != nil {
 			return "", err
 		}

@@ -282,7 +282,7 @@ func applyMeetingsListFilter(entries []json.RawMessage, filter meetingsListFilte
 		}
 		// Tag before date, for the same reason room is: the undated count must
 		// mean meetings that would otherwise have been listed.
-		if filter.tag != "" && !filter.tagged[catalogEntryOpusName(meetingPath(probe.AudioPath, probe.MeetingPath), probe.ArtifactPath)] {
+		if filter.tag != "" && !filter.tagged[catalogEntryMeetingID(meetingPath(probe.AudioPath, probe.MeetingPath), probe.ArtifactPath)] {
 			excluded.Total++
 			continue
 		}

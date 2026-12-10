@@ -16,8 +16,8 @@ func TestTopicsStoredMeetingNamesSkipRetiredReceipts(t *testing.T) {
 		retiredReceipt(meetingRetireReasonExpired),
 		[]byte(`{"verdict":"rejected"}`),
 	} {
-		if _, err := s.store.db.Exec(`INSERT INTO topic_receipt(caller,request_id,request_hash,opus_name,response,created_at) VALUES('alice',?,'h',?,?,1)`,
-			fmt.Sprintf("r%d", i), fmt.Sprintf("m%d.opus", i), response); err != nil {
+		if _, err := s.store.db.Exec(`INSERT INTO topic_receipt(caller,request_id,request_hash,meeting_id,response,created_at) VALUES('alice',?,'h',?,?,1)`,
+			fmt.Sprintf("r%d", i), fmt.Sprintf("m%d", i), response); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -25,7 +25,7 @@ func TestTopicsStoredMeetingNamesSkipRetiredReceipts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(names) != "[m2.opus]" {
+	if fmt.Sprint(names) != "[m2]" {
 		t.Fatalf("stored meeting names: %v", names)
 	}
 }

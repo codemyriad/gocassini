@@ -54,8 +54,7 @@ func (s *Store) shareOutcomeRows(ctx context.Context, statuses ...string) ([]sha
 	query := `
 SELECT o.job_id, o.status, o.skipped, o.updated_at, COALESCE(j.record_started_at, ''),
   COALESCE((SELECT l.created_at_utc FROM meeting_lifecycle l
-            WHERE l.name IN (o.job_id || '.opus', o.job_id || '.json')
-            ORDER BY l.name LIMIT 1), '')
+            WHERE l.name = o.job_id), '')
 FROM job_share_outcomes o LEFT JOIN jobs j ON j.id = o.job_id
 WHERE o.status IN (?` + strings.Repeat(",?", len(statuses)-1) + `)
 ORDER BY o.job_id`

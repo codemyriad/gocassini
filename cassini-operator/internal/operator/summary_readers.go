@@ -172,11 +172,10 @@ func (s *annotationService) routeSummary(w http.ResponseWriter, r *http.Request,
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), speakerEditsReadTimeout)
 	defer cancel()
-	opusName, ok := s.authorizedSpeakersRecording(ctx, w, r, caller, meetingID)
+	jobID, ok := s.authorizedSpeakersRecording(ctx, w, r, caller, meetingID)
 	if !ok {
 		return
 	}
-	jobID := speakerJobID(opusName)
 	job, err := s.rt.store.GetJob(ctx, jobID)
 	if jobID == "" || errors.Is(err, sql.ErrNoRows) {
 		// As for speaker edits: a recording with no job is a meeting this

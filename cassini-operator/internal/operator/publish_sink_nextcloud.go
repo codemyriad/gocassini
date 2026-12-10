@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 )
@@ -27,6 +26,8 @@ type nextcloudFilesPublishSink struct {
 }
 
 type upload struct {
+	// meetingID keys the meeting's marks in the annotations database.
+	meetingID     string
 	local, remote string
 	size          int64
 	// keepMarks is set when this upload only changes who spoke: a refine
@@ -105,7 +106,7 @@ func (s *nextcloudFilesPublishSink) stageDeliveredMarks(ctx context.Context, ite
 		sealed, err := runAnnotateShow(ctx, s.cassiniBin, item.local)
 		return item, sealed, err
 	}
-	return upload{local: staged, remote: item.remote, size: info.Size()}, result, nil
+	return upload{meetingID: item.meetingID, local: staged, remote: item.remote, size: info.Size()}, result, nil
 }
 
 func (s *nextcloudFilesPublishSink) sealedIfDeliveredIsUnreadable(ctx context.Context, item upload, delivered string, carryErr error) (upload, annotateResult, error) {
@@ -146,7 +147,7 @@ func (s *nextcloudFilesPublishSink) indexDeliveredMarks(ctx context.Context, upl
 		if !s.carriesMarks(item) {
 			continue
 		}
-		name := path.Base(item.remote)
+		name := item.meetingID
 		result, ok := carried[item.remote]
 		if !ok {
 			var err error
@@ -183,7 +184,7 @@ func (s *nextcloudFilesPublishSink) putAssetBytes(ctx context.Context, item uplo
 		if err != nil || delivered.Unsupported {
 			return fmt.Errorf("cannot inspect replacement annotations: %v", err)
 		}
-		if err = store.prepareAnnotationRepublish(ctx, path.Base(item.remote), delivered); err != nil {
+		if err = store.prepareAnnotationRepublish(ctx, item.meetingID, delivered); err != nil {
 			return err
 		}
 	}
@@ -231,7 +232,7 @@ func (s *nextcloudFilesPublishSink) recordVerifiedDelivery(ctx context.Context, 
 	if digest != delivered.ContainerSHA256 {
 		return fmt.Errorf("replacement recording content verification failed")
 	}
-	return store.recordAnnotationDelivery(ctx, path.Base(item.remote), delivered)
+	return store.recordAnnotationDelivery(ctx, item.meetingID, delivered)
 }
 
 // readBackLimit bounds the delivery check's read-back by the size just

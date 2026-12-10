@@ -160,7 +160,7 @@ type topicsService struct {
 
 	// Seams for tests.
 	archive   func(ctx context.Context, opusName, dir string) (path, digest string, err error)
-	delivered func(ctx context.Context, opusName string) (digest string, exists bool, err error)
+	delivered func(ctx context.Context, meeting meetingRef) (digest string, exists bool, err error)
 	targets   func(ctx context.Context) ([]searchBackfillTarget, error)
 	// listing is targets with the file id of the meetings folder the
 	// recordings were listed from; reconcile reads the archive through it.
@@ -270,10 +270,8 @@ func openTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) (*top
 		s.delivered = client
 		s.targets = exapp.archiveBackfillTargets
 		s.listing = exapp.topicsArchiveListing
-		s.archive = func(ctx context.Context, opusName, dir string) (string, string, error) {
-			local := filepath.Join(dir, opusName)
-			digest, err := exapp.downloadArchiveOpus(ctx, &http.Client{Timeout: archiveOpusReadTimeout}, opusName, local)
-			return local, digest, err
+		s.archive = func(ctx context.Context, meetingID, dir string) (string, string, error) {
+			return exapp.downloadArchiveOpus(ctx, &http.Client{Timeout: archiveOpusReadTimeout}, meetingRef{ID: meetingID}, dir)
 		}
 		probe := &http.Client{Timeout: topicsArchiveProbeTimeout}
 		s.archiveAnswers = func(ctx context.Context) error {
@@ -950,7 +948,7 @@ func (t *topicsService) transcriptSource(ctx context.Context, row topicMeetingRo
 	digest := row.DeliveredDigest
 	if digest == "" && t.delivered != nil {
 		var exists bool
-		digest, exists, err = t.delivered(ctx, row.OpusName)
+		digest, exists, err = t.delivered(ctx, meetingRef{ID: row.OpusName})
 		if err != nil {
 			return "", false, "", &topicsArchiveError{fmt.Errorf("read delivered state: %w", err)}
 		}
@@ -985,15 +983,17 @@ func (t *topicsService) localCopy(row topicMeetingRow, digest, dir string) (stri
 		unlock := t.rt.store.lockArtifacts(row.JobID)
 		defer unlock()
 	}
+	// The working copy of a recording, or else of a transcript-only meeting.
+	// Whichever it is, it must be the delivered bytes.
 	local := canonicalOpusPath(t.rt.cfg.WorkRoot, row.JobID)
-	if meetingExtension(row.OpusName) == ".json" {
+	if _, err := os.Stat(local); errors.Is(err, os.ErrNotExist) {
 		local = filepath.Join(currentRoot(t.rt.cfg.WorkRoot), row.JobID+".json")
 	}
 	sum, err := fileSHA256(local)
 	if err != nil || !strings.EqualFold(sum, digest) {
 		return "", false, nil
 	}
-	dest := filepath.Join(dir, row.OpusName)
+	dest := filepath.Join(dir, filepath.Base(local))
 	if err := os.Link(local, dest); err != nil {
 		if err := copyFile(local, dest, 0o600); err != nil {
 			return "", false, err

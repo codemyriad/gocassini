@@ -16,8 +16,8 @@ func TestAnnotationD773KeepsMultipleTagsAcrossNamespaces(t *testing.T) {
 			first := annotatedFile(t, "", testTagNamespaceA, []testTag{{"tag_Test", "Test"}}, meetingMark("original", "tag_Test"))
 			raw, _ := json.Marshal(first)
 			nc.seed(annTestRecording, string(raw), nil)
-			recordMarks(t, store, "MEETING1.opus", first)
-			recordMarks(t, store, "SECRET.opus", annotatedFile(t, "", testTagNamespaceB, []testTag{{"tag_test", "test"}}, meetingMark("other", "tag_test")))
+			recordMarks(t, store, "MEETING1", first)
+			recordMarks(t, store, "SECRET", annotatedFile(t, "", testTagNamespaceB, []testTag{{"tag_test", "test"}}, meetingMark("other", "tag_test")))
 			nc.frontMu.Lock()
 			nc.visible["SECRET.opus"] = true
 			nc.frontMu.Unlock()
@@ -33,7 +33,7 @@ func TestAnnotationD773KeepsMultipleTagsAcrossNamespaces(t *testing.T) {
 			if len(doc.Tags) != 2 || len(doc.Items) != 2 {
 				t.Fatalf("second tag lost: %s", result.Annotations)
 			}
-			if err := service.syncAnnotation(context.Background(), "MEETING1.opus"); err != nil {
+			if err := service.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 				t.Fatal(err)
 			}
 			var archived annotateResult
@@ -60,7 +60,7 @@ func TestAnnotationD773KeepsMultipleTagsAcrossNamespaces(t *testing.T) {
 					t.Fatalf("wrong counts: %+v", tag)
 				}
 			}
-			hidden, err := store.Vocabulary(context.Background(), []string{"MEETING1.opus"})
+			hidden, err := store.Vocabulary(context.Background(), []string{"MEETING1"})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -43,7 +44,7 @@ func newBackfillFixture(t *testing.T) *backfillFixture {
 // deliveredState stands in for the archive's own record of one delivery: the
 // leaf exists and carries the checksum of the given bytes.
 func deliveredState(opusBytes string) searchDeliveredStateReader {
-	return func(context.Context, string) (string, bool, error) {
+	return func(context.Context, meetingRef) (string, bool, error) {
 		return digestOf(opusBytes), true, nil
 	}
 }
@@ -51,14 +52,15 @@ func deliveredState(opusBytes string) searchDeliveredStateReader {
 // deliveredNoChecksum is a recording uploaded before deliveries carried
 // checksums: present, digest unknown.
 func deliveredNoChecksum() searchDeliveredStateReader {
-	return func(context.Context, string) (string, bool, error) {
+	return func(context.Context, meetingRef) (string, bool, error) {
 		return "", true, nil
 	}
 }
 
 // deliveredStates records one delivery per opus name; anything else is absent.
 func deliveredStates(byName map[string]string) searchDeliveredStateReader {
-	return func(_ context.Context, opusName string) (string, bool, error) {
+	return func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		opusName := meeting.ID
 		opusBytes, ok := byName[opusName]
 		if !ok {
 			return "", false, nil
@@ -99,7 +101,7 @@ func reasonFor(t *testing.T, index *searchStore, opusName string) string {
 	t.Helper()
 	var reason string
 	if err := index.db.QueryRow(
-		`SELECT reason FROM meeting_index WHERE opus_name = ?`, opusName).Scan(&reason); err != nil {
+		`SELECT reason FROM meeting_index WHERE meeting_id = ?`, opusName).Scan(&reason); err != nil {
 		t.Fatalf("read reason for %s: %v", opusName, err)
 	}
 	return reason
@@ -110,7 +112,7 @@ func TestBackfillIndexesAPublishedMeeting(t *testing.T) {
 	f.writeCurrent(t, "JOB1", "sealed-audio-bytes", ingestTranscript)
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}},
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}},
 		deliveredState("sealed-audio-bytes"), nil)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -132,7 +134,7 @@ func TestBackfillIndexesAPublishedJSONMeeting(t *testing.T) {
 		t.Fatal(err)
 	}
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.json"}},
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.json")}},
 		deliveredState("sealed-audio-bytes"), nil)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -148,10 +150,10 @@ func TestBackfillIndexesAPublishedJSONMeeting(t *testing.T) {
 
 func TestBackfillReportsEmptyTranscriptSeparatelyFromReadFailure(t *testing.T) {
 	f := newBackfillFixture(t)
-	archive := func(context.Context, string) (searchArchiveCopy, func(), error) {
+	archive := func(context.Context, meetingRef) (searchArchiveCopy, func(), error) {
 		return searchArchiveCopy{Digest: digestOf("empty")}, func() {}, nil
 	}
-	report, err := f.rt.backfillSearchIndex(context.Background(), []searchBackfillTarget{{JobID: "EMPTY", OpusName: "EMPTY.opus"}}, deliveredNoChecksum(), archive)
+	report, err := f.rt.backfillSearchIndex(context.Background(), []searchBackfillTarget{{JobID: "EMPTY", Format: fileFormat("EMPTY.opus")}}, deliveredNoChecksum(), archive)
 	if err != nil || report.Empty != 1 || report.Unavailable != 1 || report.Failed != 0 {
 		t.Fatalf("report=%+v err=%v", report, err)
 	}
@@ -171,7 +173,7 @@ func TestBackfillRefusesABundleNewerThanWhatWasDelivered(t *testing.T) {
 	  {"id":"seg_9999","speaker":"S1","startMs":1000,"endMs":2000,"text":"undelivered rewording","words":[]}]}`)
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}},
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}},
 		deliveredState("delivered-audio"), nil)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -179,7 +181,7 @@ func TestBackfillRefusesABundleNewerThanWhatWasDelivered(t *testing.T) {
 	if report.Unavailable != 1 || report.Indexed != 0 {
 		t.Fatalf("report = %+v, want unavailable=1", report)
 	}
-	if got := reasonFor(t, f.rt.searchStore, "JOB1.opus"); got != searchBackfillReasonStaleBundle {
+	if got := reasonFor(t, f.rt.searchStore, "JOB1"); got != searchBackfillReasonStaleBundle {
 		t.Errorf("reason = %q, want %q", got, searchBackfillReasonStaleBundle)
 	}
 	if got := matches(t, f.rt.searchStore, "undelivered"); len(got) != 0 {
@@ -194,7 +196,7 @@ func TestBackfillRecordsAMissingBundle(t *testing.T) {
 	f := newBackfillFixture(t)
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}},
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}},
 		deliveredState("gone"), nil)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -202,7 +204,7 @@ func TestBackfillRecordsAMissingBundle(t *testing.T) {
 	if report.Unavailable != 1 {
 		t.Fatalf("report = %+v, want unavailable=1", report)
 	}
-	if got := reasonFor(t, f.rt.searchStore, "JOB1.opus"); got != searchBackfillReasonNoBundle {
+	if got := reasonFor(t, f.rt.searchStore, "JOB1"); got != searchBackfillReasonNoBundle {
 		t.Errorf("reason = %q, want %q", got, searchBackfillReasonNoBundle)
 	}
 }
@@ -215,7 +217,7 @@ func TestBackfillRefusesWhenTheDeliveredDigestIsUnknown(t *testing.T) {
 	f.writeCurrent(t, "JOB1", "some-audio", ingestTranscript)
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}},
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}},
 		deliveredNoChecksum(), nil)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -223,7 +225,7 @@ func TestBackfillRefusesWhenTheDeliveredDigestIsUnknown(t *testing.T) {
 	if report.Unavailable != 1 || report.Indexed != 0 {
 		t.Fatalf("report = %+v, want unavailable=1", report)
 	}
-	if got := reasonFor(t, f.rt.searchStore, "JOB1.opus"); got != searchBackfillReasonNoDigest {
+	if got := reasonFor(t, f.rt.searchStore, "JOB1"); got != searchBackfillReasonNoDigest {
 		t.Errorf("reason = %q, want %q", got, searchBackfillReasonNoDigest)
 	}
 }
@@ -233,7 +235,7 @@ func TestBackfillRefusesWhenTheDeliveredDigestIsUnknown(t *testing.T) {
 func TestBackfillSkipsWhatIsAlreadyCurrent(t *testing.T) {
 	f := newBackfillFixture(t)
 	f.writeCurrent(t, "JOB1", "sealed-audio-bytes", ingestTranscript)
-	targets := []searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}}
+	targets := []searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}}
 	delivered := deliveredState("sealed-audio-bytes")
 
 	if _, err := f.rt.backfillSearchIndex(context.Background(), targets, delivered, nil); err != nil {
@@ -252,7 +254,7 @@ func TestBackfillSkipsWhatIsAlreadyCurrent(t *testing.T) {
 func TestBackfillReindexesWhenTheDeliveredArtifactChanged(t *testing.T) {
 	f := newBackfillFixture(t)
 	f.writeCurrent(t, "JOB1", "first-audio", ingestTranscript)
-	targets := []searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}}
+	targets := []searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}}
 	if _, err := f.rt.backfillSearchIndex(context.Background(), targets,
 		deliveredState("first-audio"), nil); err != nil {
 		t.Fatalf("first run: %v", err)
@@ -285,14 +287,14 @@ func TestBackfillContinuesPastOneFailure(t *testing.T) {
 	f.writeCurrent(t, "JOB2", "audio-two", "{not json")
 	f.writeCurrent(t, "JOB3", "audio-three", ingestTranscript)
 	delivered := deliveredStates(map[string]string{
-		"JOB1.opus": "audio-one", "JOB2.opus": "audio-two", "JOB3.opus": "audio-three",
+		"JOB1": "audio-one", "JOB2": "audio-two", "JOB3": "audio-three",
 	})
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
 		[]searchBackfillTarget{
-			{JobID: "JOB1", OpusName: "JOB1.opus"},
-			{JobID: "JOB2", OpusName: "JOB2.opus"},
-			{JobID: "JOB3", OpusName: "JOB3.opus"},
+			{JobID: "JOB1", Format: fileFormat("JOB1.opus")},
+			{JobID: "JOB2", Format: fileFormat("JOB2.opus")},
+			{JobID: "JOB3", Format: fileFormat("JOB3.opus")},
 		}, delivered, nil)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -300,7 +302,7 @@ func TestBackfillContinuesPastOneFailure(t *testing.T) {
 	if report.Indexed != 2 || report.Unavailable != 1 {
 		t.Fatalf("report = %+v, want indexed=2 unavailable=1", report)
 	}
-	if got := reasonFor(t, f.rt.searchStore, "JOB2.opus"); got != searchBackfillReasonUnreadable {
+	if got := reasonFor(t, f.rt.searchStore, "JOB2"); got != searchBackfillReasonUnreadable {
 		t.Errorf("reason = %q, want %q", got, searchBackfillReasonUnreadable)
 	}
 }
@@ -310,19 +312,19 @@ func TestBackfillContinuesPastOneFailure(t *testing.T) {
 func TestBackfillCountsATargetWithNoJoinKeyAsFailed(t *testing.T) {
 	f := newBackfillFixture(t)
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "  "}}, deliveredNoChecksum(), nil)
+		[]searchBackfillTarget{{JobID: "  ", Format: meetingFormatOpus}, {JobID: "JOB1.opus", Format: meetingFormatOpus}}, deliveredNoChecksum(), nil)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
 	}
-	if report.Failed != 1 {
-		t.Fatalf("report = %+v, want failed=1", report)
+	if report.Failed != 2 {
+		t.Fatalf("report = %+v, want failed=2", report)
 	}
 }
 
 // stubArchive stands in for reading a published recording out of Nextcloud.
 func stubArchive(words []searchTranscriptWord, digest string, err error) (searchArchiveReader, *int) {
 	calls := 0
-	return func(context.Context, string) (searchArchiveCopy, func(), error) {
+	return func(context.Context, meetingRef) (searchArchiveCopy, func(), error) {
 		calls++
 		return searchArchiveCopy{Words: words, Digest: digest}, func() {}, err
 	}, &calls
@@ -343,7 +345,7 @@ func TestBackfillFallsBackToTheArchiveWithoutALocalCopy(t *testing.T) {
 	archive, calls := stubArchive(archiveWords, "archive-digest", nil)
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "GONE", OpusName: "GONE.opus"}}, deliveredNoChecksum(), archive)
+		[]searchBackfillTarget{{JobID: "GONE", Format: fileFormat("GONE.opus")}}, deliveredNoChecksum(), archive)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
 	}
@@ -359,7 +361,7 @@ func TestBackfillFallsBackToTheArchiveWithoutALocalCopy(t *testing.T) {
 	// Coarser rows, and the index says so rather than implying otherwise.
 	var source, digest string
 	if err := f.rt.searchStore.db.QueryRow(
-		`SELECT row_source, opus_sha256 FROM meeting_index WHERE opus_name = 'GONE.opus'`).Scan(&source, &digest); err != nil {
+		`SELECT row_source, opus_sha256 FROM meeting_index WHERE meeting_id = 'GONE'`).Scan(&source, &digest); err != nil {
 		t.Fatalf("read row_source: %v", err)
 	}
 	if source != searchRowSourceWords {
@@ -379,7 +381,7 @@ func TestBackfillPrefersTheLocalBundleOverTheArchive(t *testing.T) {
 	archive, calls := stubArchive(archiveWords, "archive-digest", nil)
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}},
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}},
 		deliveredState("sealed-audio-bytes"), archive)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -392,7 +394,7 @@ func TestBackfillPrefersTheLocalBundleOverTheArchive(t *testing.T) {
 	}
 	var source string
 	if err := f.rt.searchStore.db.QueryRow(
-		`SELECT row_source FROM meeting_index WHERE opus_name = 'JOB1.opus'`).Scan(&source); err != nil {
+		`SELECT row_source FROM meeting_index WHERE meeting_id = 'JOB1'`).Scan(&source); err != nil {
 		t.Fatalf("read row_source: %v", err)
 	}
 	if source != searchRowSourceSegments {
@@ -410,7 +412,7 @@ func TestBackfillResolvesAStaleBundleFromTheArchive(t *testing.T) {
 	archive, _ := stubArchive(archiveWords, "delivered-digest", nil)
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}},
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}},
 		deliveredState("delivered-audio"), archive)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -433,11 +435,11 @@ func TestBackfillKeepsTheSpecificReasonWithoutAnArchive(t *testing.T) {
 	f := newBackfillFixture(t)
 
 	if _, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}},
+		[]searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}},
 		deliveredState("gone"), nil); err != nil {
 		t.Fatalf("backfill: %v", err)
 	}
-	if got := reasonFor(t, f.rt.searchStore, "JOB1.opus"); got != searchBackfillReasonNoBundle {
+	if got := reasonFor(t, f.rt.searchStore, "JOB1"); got != searchBackfillReasonNoBundle {
 		t.Errorf("reason = %q, want %q", got, searchBackfillReasonNoBundle)
 	}
 }
@@ -449,7 +451,7 @@ func TestBackfillCountsAnUnreadableArchiveRecordingAsFailed(t *testing.T) {
 	archive, _ := stubArchive(nil, "", errors.New("504 from Nextcloud"))
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "GONE", OpusName: "GONE.opus"}}, deliveredNoChecksum(), archive)
+		[]searchBackfillTarget{{JobID: "GONE", Format: fileFormat("GONE.opus")}}, deliveredNoChecksum(), archive)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
 	}
@@ -458,7 +460,7 @@ func TestBackfillCountsAnUnreadableArchiveRecordingAsFailed(t *testing.T) {
 	}
 	var rows int
 	if err := f.rt.searchStore.db.QueryRow(
-		`SELECT COUNT(*) FROM meeting_index WHERE opus_name = 'GONE.opus'`).Scan(&rows); err != nil {
+		`SELECT COUNT(*) FROM meeting_index WHERE meeting_id = 'GONE'`).Scan(&rows); err != nil {
 		t.Fatalf("count meeting_index: %v", err)
 	}
 	if rows != 0 {
@@ -471,7 +473,7 @@ func TestBackfillCountsAnUnreadableArchiveRecordingAsFailed(t *testing.T) {
 // keeps the previous rows; only evidence about the content may replace them.
 func TestBackfillKeepsRowsWhenTheArchiveReadFails(t *testing.T) {
 	f := newBackfillFixture(t)
-	targets := []searchBackfillTarget{{JobID: "GONE", OpusName: "GONE.opus"}}
+	targets := []searchBackfillTarget{{JobID: "GONE", Format: fileFormat("GONE.opus")}}
 	good, _ := stubArchive(archiveWords, "archive-digest", nil)
 	if _, err := f.rt.backfillSearchIndex(context.Background(), targets, deliveredNoChecksum(), good); err != nil {
 		t.Fatalf("seed run: %v", err)
@@ -491,7 +493,7 @@ func TestBackfillKeepsRowsWhenTheArchiveReadFails(t *testing.T) {
 	if got := matches(t, f.rt.searchStore, "acquisition"); len(got) != 1 {
 		t.Fatalf("hits = %+v — a transient failure deleted good rows", got)
 	}
-	if got := reasonFor(t, f.rt.searchStore, "GONE.opus"); got != "" {
+	if got := reasonFor(t, f.rt.searchStore, "GONE"); got != "" {
 		t.Errorf("reason = %q, want the indexed row left untouched", got)
 	}
 }
@@ -500,7 +502,7 @@ func TestBackfillKeepsRowsWhenTheArchiveReadFails(t *testing.T) {
 // evidence of anything wrong, so they survive a run that cannot verify them.
 func TestBackfillKeepsRowsWithoutArchiveAccess(t *testing.T) {
 	f := newBackfillFixture(t)
-	targets := []searchBackfillTarget{{JobID: "GONE", OpusName: "GONE.opus"}}
+	targets := []searchBackfillTarget{{JobID: "GONE", Format: fileFormat("GONE.opus")}}
 	good, _ := stubArchive(archiveWords, "archive-digest", nil)
 	if _, err := f.rt.backfillSearchIndex(context.Background(), targets, deliveredNoChecksum(), good); err != nil {
 		t.Fatalf("seed run: %v", err)
@@ -523,7 +525,7 @@ func TestBackfillKeepsRowsWithoutArchiveAccess(t *testing.T) {
 func TestBackfillSkipsAnArchiveMeetingAlreadyIndexed(t *testing.T) {
 	f := newBackfillFixture(t)
 	archive, calls := stubArchive(archiveWords, "archive-digest", nil)
-	targets := []searchBackfillTarget{{JobID: "GONE", OpusName: "GONE.opus"}}
+	targets := []searchBackfillTarget{{JobID: "GONE", Format: fileFormat("GONE.opus")}}
 
 	if _, err := f.rt.backfillSearchIndex(context.Background(), targets, deliveredNoChecksum(), archive); err != nil {
 		t.Fatalf("first run: %v", err)
@@ -546,7 +548,7 @@ func TestBackfillSkipsAnArchiveMeetingAlreadyIndexed(t *testing.T) {
 // PROPFIND and downloads nothing.
 func TestBackfillSkipsWithoutDownloadWhenTheDeliveryRecordsAChecksum(t *testing.T) {
 	f := newBackfillFixture(t)
-	targets := []searchBackfillTarget{{JobID: "GONE", OpusName: "GONE.opus"}}
+	targets := []searchBackfillTarget{{JobID: "GONE", Format: fileFormat("GONE.opus")}}
 	first, _ := stubArchive(archiveWords, digestOf("delivered-bytes"), nil)
 	if _, err := f.rt.backfillSearchIndex(context.Background(), targets, deliveredNoChecksum(), first); err != nil {
 		t.Fatalf("first run: %v", err)
@@ -573,11 +575,11 @@ func TestBackfillForgetsMeetingsTheArchiveNoLongerHolds(t *testing.T) {
 	f.writeCurrent(t, "JOB1", "audio-one", ingestTranscript)
 	f.writeCurrent(t, "JOB2", "audio-two", ingestTranscript)
 	delivered := deliveredStates(map[string]string{
-		"JOB1.opus": "audio-one", "JOB2.opus": "audio-two",
+		"JOB1": "audio-one", "JOB2": "audio-two",
 	})
 	both := []searchBackfillTarget{
-		{JobID: "JOB1", OpusName: "JOB1.opus"},
-		{JobID: "JOB2", OpusName: "JOB2.opus"},
+		{JobID: "JOB1", Format: fileFormat("JOB1.opus")},
+		{JobID: "JOB2", Format: fileFormat("JOB2.opus")},
 	}
 	if _, err := f.rt.backfillSearchIndex(context.Background(), both, delivered, nil); err != nil {
 		t.Fatalf("first run: %v", err)
@@ -591,7 +593,7 @@ func TestBackfillForgetsMeetingsTheArchiveNoLongerHolds(t *testing.T) {
 		t.Fatalf("report = %+v, want forgotten=1", report)
 	}
 	for _, hit := range matches(t, f.rt.searchStore, "acquisition") {
-		if hit.Text == "JOB2.opus" {
+		if hit.Text == "JOB2" {
 			t.Error("a deleted recording is still searchable")
 		}
 	}
@@ -602,7 +604,7 @@ func TestBackfillForgetsMeetingsTheArchiveNoLongerHolds(t *testing.T) {
 func TestBackfillDoesNotForgetEverythingOnAnEmptyTargetList(t *testing.T) {
 	f := newBackfillFixture(t)
 	f.writeCurrent(t, "JOB1", "audio-one", ingestTranscript)
-	targets := []searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}}
+	targets := []searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}}
 	if _, err := f.rt.backfillSearchIndex(context.Background(), targets, deliveredState("audio-one"), nil); err != nil {
 		t.Fatalf("first run: %v", err)
 	}
@@ -620,13 +622,13 @@ func TestBackfillDoesNotForgetEverythingOnAnEmptyTargetList(t *testing.T) {
 // download, because nothing downstream could be verified against anything.
 func TestBackfillTreatsADeliveredStateFailureAsRetryable(t *testing.T) {
 	f := newBackfillFixture(t)
-	targets := []searchBackfillTarget{{JobID: "GONE", OpusName: "GONE.opus"}}
+	targets := []searchBackfillTarget{{JobID: "GONE", Format: fileFormat("GONE.opus")}}
 	good, _ := stubArchive(archiveWords, "archive-digest", nil)
 	if _, err := f.rt.backfillSearchIndex(context.Background(), targets, deliveredNoChecksum(), good); err != nil {
 		t.Fatalf("seed run: %v", err)
 	}
 
-	failing := func(context.Context, string) (string, bool, error) {
+	failing := func(context.Context, meetingRef) (string, bool, error) {
 		return "", false, errors.New("propfind timeout")
 	}
 	archive, calls := stubArchive(archiveWords, "archive-digest", nil)
@@ -650,7 +652,7 @@ func TestBackfillTreatsADeliveredStateFailureAsRetryable(t *testing.T) {
 func TestBackfillCountsAMissingArchiveLeafAsFailed(t *testing.T) {
 	f := newBackfillFixture(t)
 	report, err := f.rt.backfillSearchIndex(context.Background(),
-		[]searchBackfillTarget{{JobID: "GONE", OpusName: "GONE.opus"}},
+		[]searchBackfillTarget{{JobID: "GONE", Format: fileFormat("GONE.opus")}},
 		deliveredStates(nil), nil)
 	if err != nil {
 		t.Fatalf("backfill: %v", err)
@@ -666,10 +668,10 @@ func TestBackfillCountsAMissingArchiveLeafAsFailed(t *testing.T) {
 func TestBackfillUpgradesArchiveRowsWhenTheBundleReturns(t *testing.T) {
 	f := newBackfillFixture(t)
 	f.writeCurrent(t, "JOB1", "sealed-audio-bytes", ingestTranscript)
-	targets := []searchBackfillTarget{{JobID: "JOB1", OpusName: "JOB1.opus"}}
+	targets := []searchBackfillTarget{{JobID: "JOB1", Format: fileFormat("JOB1.opus")}}
 
 	// Pretend an earlier run indexed it from the archive, at the same digest.
-	if err := f.rt.searchStore.ReplaceMeeting(context.Background(), "JOB1.opus",
+	if err := f.rt.searchStore.ReplaceMeeting(context.Background(), "JOB1",
 		digestOf("sealed-audio-bytes"), searchRowSourceWords,
 		deriveSearchRowsFromWords(archiveWords)); err != nil {
 		t.Fatalf("seed: %v", err)
@@ -685,7 +687,7 @@ func TestBackfillUpgradesArchiveRowsWhenTheBundleReturns(t *testing.T) {
 	}
 	var source string
 	if err := f.rt.searchStore.db.QueryRow(
-		`SELECT row_source FROM meeting_index WHERE opus_name = 'JOB1.opus'`).Scan(&source); err != nil {
+		`SELECT row_source FROM meeting_index WHERE meeting_id = 'JOB1'`).Scan(&source); err != nil {
 		t.Fatalf("read row_source: %v", err)
 	}
 	if source != searchRowSourceSegments {
@@ -697,11 +699,23 @@ func TestBackfillJSONAfterSourceMediaDeletion(t *testing.T) {
 	f := newBackfillFixture(t)
 	// Neither a .run nor a .meeting exists. The published JSON supplies words.
 	archive, calls := stubArchive(archiveWords, digestOf("json"), nil)
-	report, err := f.rt.backfillSearchIndex(context.Background(), []searchBackfillTarget{{JobID: "TEXT", OpusName: "TEXT.json"}}, deliveredState("json"), archive)
+	report, err := f.rt.backfillSearchIndex(context.Background(), []searchBackfillTarget{{JobID: "TEXT", Format: fileFormat("TEXT.json")}}, deliveredState("json"), archive)
 	if err != nil || report.Indexed != 1 || *calls != 1 {
 		t.Fatalf("report=%+v calls=%d err=%v", report, *calls, err)
 	}
 	if hits := matches(t, f.rt.searchStore, "acquisition"); len(hits) != 1 {
 		t.Fatalf("lost transcript search: %+v", hits)
+	}
+}
+
+// The owner listing makes one target per meeting: a meeting listed in both
+// formats is read once, from its recording; names that make no id are left out.
+func TestBackfillTargetsFromNamesOnePerMeeting(t *testing.T) {
+	got := backfillTargetsFromNames(map[int64]string{
+		1: "B.json", 2: "A.json", 3: "A.opus", 4: "notes.txt", 5: "C.opus",
+	})
+	want := []searchBackfillTarget{{"A", meetingFormatOpus}, {"B", meetingFormatJSON}, {"C", meetingFormatOpus}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("targets = %v, want %v", got, want)
 	}
 }

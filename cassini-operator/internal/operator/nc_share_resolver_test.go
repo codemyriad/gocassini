@@ -19,7 +19,7 @@ func TestDirectShareSnapshotIntersectsMetadataWithCurrentShares(t *testing.T) {
 	defer metadata.Close()
 	for id, name := range map[int64]string{11: "A.opus", 22: "SECRET.opus", 33: "ZERO.opus"} {
 		entry := json.RawMessage(`{"id":"` + name[:1] + `","title":"` + name + `","audioPath":"./meetings/` + name + `"}`)
-		if err := metadata.Put(context.Background(), id, name, entry); err != nil {
+		if err := metadata.Put(context.Background(), id, fileRef(name), entry); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -36,10 +36,10 @@ func TestDirectShareSnapshotIntersectsMetadataWithCurrentShares(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot.entries) != 1 || snapshot.paths["A.opus"] != "Shared/Renamed.opus" || snapshot.paths["SECRET.opus"] != "" || snapshot.paths["ZERO.opus"] != "" {
+	if len(snapshot.entries) != 1 || snapshot.paths["A"] != "Shared/Renamed.opus" || snapshot.paths["SECRET"] != "" || snapshot.paths["ZERO"] != "" {
 		t.Fatalf("snapshot = %+v", snapshot)
 	}
-	if p, ok := cfg.sharePaths.get("alice", "A.opus"); !ok || p != "Shared/Renamed.opus" {
+	if p, ok := cfg.sharePaths.get("alice", "A"); !ok || p != "Shared/Renamed.opus" {
 		t.Fatalf("cache = %q, %v", p, ok)
 	}
 }
@@ -50,9 +50,9 @@ func TestCurrentRecordingPathBypassesStaleMediaCache(t *testing.T) {
 	}))
 	defer server.Close()
 	cache := &recordingSharePathCache{}
-	cache.put("alice", map[string]string{"A.opus": "Shared/A.opus"})
+	cache.put("alice", map[string]string{"A": "Shared/A.opus"})
 	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret", sharePaths: cache}
-	if _, err := cfg.currentRecordingPath(context.Background(), server.Client(), "alice", "A.opus", nil); err != errRecordingNotShared {
+	if _, err := cfg.currentRecordingPath(context.Background(), server.Client(), "alice", "A", nil); err != errRecordingNotShared {
 		t.Fatalf("current path after revocation = %v", err)
 	}
 }
@@ -83,7 +83,7 @@ func TestDirectShareSnapshotRecoversOriginalNameAfterIndexLoss(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(snapshot.entries) != 1 || snapshot.paths["A.opus"] != "Shared/Renamed.opus" || !strings.Contains(string(snapshot.entries[0]), `"audioPath":"./meetings/A.opus"`) {
+		if len(snapshot.entries) != 1 || snapshot.paths["A"] != "Shared/Renamed.opus" || !strings.Contains(string(snapshot.entries[0]), `"audioPath":"./meetings/A.opus"`) {
 			t.Fatalf("recovered snapshot = %+v", snapshot)
 		}
 	}

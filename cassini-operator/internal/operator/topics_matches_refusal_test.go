@@ -15,11 +15,11 @@ func TestDraftPreviewSaysWhyItCannotRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedRoomMeeting(t, s, "shown.opus", "room", 1, 1, v, uvec(0, 0, 0, 1), "sample")
-	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='k' WHERE opus_name='shown.opus'`); err != nil {
+	seedRoomMeeting(t, s, "shown", "room", 1, 1, v, uvec(0, 0, 0, 1), "sample")
+	if _, err := s.store.db.Exec(`UPDATE topic_meeting SET embed_key='k' WHERE meeting_id='shown'`); err != nil {
 		t.Fatal(err)
 	}
-	scope := tagScope{visible: []string{"shown.opus"}, entries: []catalogHydration{{id: "shown", opusName: "shown.opus"}}}
+	scope := tagScope{visible: []string{"shown"}, entries: []catalogHydration{{id: "shown", opusName: "shown"}}}
 	for _, c := range topicControls {
 		if err := s.store.putTextVector(ctx, topicTextControl, topicTextSHA(c.Definition), v, uvec(0, 0, 1, 0)); err != nil {
 			t.Fatal(err)

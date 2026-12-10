@@ -22,7 +22,8 @@ const (
 	annotationsStoreFilename = "annotations.sqlite3"
 
 	// annotationsSchemaVersion is upgraded through managed migrations.
-	annotationsSchemaVersion = 9
+	// 10: meetings are keyed by id, not file name (#475).
+	annotationsSchemaVersion = 10
 
 	annotationsStateIndexed = "indexed"
 	// annotationsStateUnavailable: the meeting is known but its marks could not
@@ -59,7 +60,7 @@ CREATE TABLE IF NOT EXISTS annotations_meta (
 -- is projected here so catalog resolution can overlay it without reading the
 -- file.
 CREATE TABLE IF NOT EXISTS meeting_annotations (
-  opus_name        TEXT PRIMARY KEY, -- path.Base of the delivered .opus
+  meeting_id       TEXT PRIMARY KEY, -- the meeting id
   state            TEXT NOT NULL,
   revision         INTEGER NOT NULL DEFAULT 0,
   -- 0 when the marks were made against other audio: they still tag the
@@ -74,27 +75,27 @@ CREATE TABLE IF NOT EXISTS meeting_annotations (
 
 -- Per meeting, because relabel is per file: one id can carry several labels.
 CREATE TABLE IF NOT EXISTS annotation_tag (
-  opus_name    TEXT NOT NULL REFERENCES meeting_annotations(opus_name) ON DELETE CASCADE,
+  meeting_id    TEXT NOT NULL REFERENCES meeting_annotations(meeting_id) ON DELETE CASCADE,
   tag_id       TEXT NOT NULL,
   label        TEXT NOT NULL,
 	-- foldTagLabel(label): SQLite's NOCASE folds ASCII only.
 	label_folded TEXT NOT NULL,
 	color        TEXT,
 	icon         TEXT,
-  PRIMARY KEY (opus_name, tag_id)
+  PRIMARY KEY (meeting_id, tag_id)
 );
 
 CREATE TABLE IF NOT EXISTS annotation_item (
-  opus_name TEXT NOT NULL REFERENCES meeting_annotations(opus_name) ON DELETE CASCADE,
+  meeting_id TEXT NOT NULL REFERENCES meeting_annotations(meeting_id) ON DELETE CASCADE,
   tag_id    TEXT NOT NULL,
   kind      TEXT NOT NULL,
   start_ms  INTEGER,
   end_ms    INTEGER
 );
 
-CREATE INDEX IF NOT EXISTS annotation_item_by_meeting ON annotation_item(opus_name, tag_id);
+CREATE INDEX IF NOT EXISTS annotation_item_by_meeting ON annotation_item(meeting_id, tag_id);
 CREATE INDEX IF NOT EXISTS annotation_tag_by_label ON annotation_tag(label_folded);
-CREATE INDEX IF NOT EXISTS annotation_tag_by_id ON annotation_tag(tag_id, opus_name);
+CREATE INDEX IF NOT EXISTS annotation_tag_by_id ON annotation_tag(tag_id, meeting_id);
 `
 
 // annotationStore implements annotationIndex for the write paths, and serves
@@ -275,8 +276,8 @@ func (s *annotationStore) MarkUnavailable(ctx context.Context, opusName, _ strin
 // a mark removed from the file leaves the index too. "" state means skipped.
 func (s *annotationStore) replace(ctx context.Context, opusName string, m projectedMeeting, container string, onlyIfNewer bool, documents ...*annotateResult) (string, error) {
 	name := strings.TrimSpace(opusName)
-	if name == "" {
-		return "", errors.New("opus name must not be empty")
+	if err := checkMeetingID(name); err != nil {
+		return "", err
 	}
 	state := annotationsStateIndexed
 	if m.unreadable {
@@ -285,13 +286,13 @@ func (s *annotationStore) replace(ctx context.Context, opusName string, m projec
 	skipped := false
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		var pending int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM annotation_head WHERE opus_name=? AND (desired != confirmed OR republish_json IS NOT NULL)`, name).Scan(&pending); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM annotation_head WHERE meeting_id=? AND (desired != confirmed OR republish_json IS NOT NULL)`, name).Scan(&pending); err != nil {
 			return err
 		}
 		if pending != 0 {
 			skipped = true
 			var republishing bool
-			if err := tx.QueryRowContext(ctx, `SELECT republish_json IS NOT NULL FROM annotation_head WHERE opus_name=?`, name).Scan(&republishing); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT republish_json IS NOT NULL FROM annotation_head WHERE meeting_id=?`, name).Scan(&republishing); err != nil {
 				return err
 			}
 			if !republishing && len(documents) > 0 && documents[0] != nil && !m.unreadable {
@@ -304,7 +305,7 @@ func (s *annotationStore) replace(ctx context.Context, opusName string, m projec
 		if onlyIfNewer {
 			var current int
 			switch err := tx.QueryRowContext(ctx,
-				`SELECT revision FROM meeting_annotations WHERE opus_name = ?`, name).Scan(&current); {
+				`SELECT revision FROM meeting_annotations WHERE meeting_id = ?`, name).Scan(&current); {
 			case errors.Is(err, sql.ErrNoRows):
 			case err != nil:
 				return fmt.Errorf("read the recorded revision: %w", err)
@@ -319,7 +320,7 @@ func (s *annotationStore) replace(ctx context.Context, opusName string, m projec
 		if len(documents) > 0 && documents[0] != nil && !m.unreadable {
 			return importAnnotationSnapshot(ctx, tx, name, *documents[0])
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM annotation_head WHERE opus_name=? AND desired=confirmed`, name)
+		_, err := tx.ExecContext(ctx, `DELETE FROM annotation_head WHERE meeting_id=? AND desired=confirmed`, name)
 		return err
 	})
 	if err != nil || skipped {
@@ -338,9 +339,9 @@ func (s *annotationStore) Titles(ctx context.Context, names []string) (map[strin
 		return titles, nil
 	}
 	rows, err := s.db.QueryContext(ctx, `
-SELECT opus_name, title
+SELECT meeting_id, title
   FROM meeting_annotations
- WHERE title != '' AND opus_name IN (SELECT value FROM json_each(?1))`, namesJSON(names))
+ WHERE title != '' AND meeting_id IN (SELECT value FROM json_each(?1))`, namesJSON(names))
 	if err != nil {
 		return nil, err
 	}
@@ -359,9 +360,9 @@ SELECT opus_name, title
 // correctness does not hang on the per-connection foreign_keys pragma.
 func deleteAnnotationRows(ctx context.Context, tx *sql.Tx, opusName string) error {
 	for _, stmt := range []string{
-		`DELETE FROM annotation_item WHERE opus_name = ?`,
-		`DELETE FROM annotation_tag WHERE opus_name = ?`,
-		`DELETE FROM meeting_annotations WHERE opus_name = ?`,
+		`DELETE FROM annotation_item WHERE meeting_id = ?`,
+		`DELETE FROM annotation_tag WHERE meeting_id = ?`,
+		`DELETE FROM meeting_annotations WHERE meeting_id = ?`,
 	} {
 		if _, err := tx.ExecContext(ctx, stmt, opusName); err != nil {
 			return fmt.Errorf("drop meeting annotations: %w", err)
@@ -386,8 +387,8 @@ func (s *annotationStore) ResolveLabel(ctx context.Context, label string, visibl
 	query := `
 SELECT t.tag_id
   FROM annotation_tag t
-  JOIN meeting_annotations m ON m.opus_name = t.opus_name AND m.state = ?2
-  JOIN json_each(?3) v ON v.value = t.opus_name
+  JOIN meeting_annotations m ON m.meeting_id = t.meeting_id AND m.state = ?2
+  JOIN json_each(?3) v ON v.value = t.meeting_id
  WHERE t.label_folded = ?1`
 	args := []any{folded, annotationsStateIndexed, namesJSON(visible), strings.TrimSpace(label)}
 	query += `
@@ -471,7 +472,7 @@ func (s *annotationStore) Coverage(ctx context.Context, visible []string) (annot
 	}
 	if err := s.db.QueryRowContext(ctx, `
 SELECT COUNT(*) FROM meeting_annotations m
-  JOIN json_each(?1) v ON v.value = m.opus_name
+  JOIN json_each(?1) v ON v.value = m.meeting_id
  WHERE m.state = ?2`, namesJSON(names), annotationsStateIndexed).Scan(&coverage.Indexed); err != nil {
 		return annotationCoverage{}, fmt.Errorf("read annotations coverage: %w", err)
 	}
@@ -490,10 +491,10 @@ func (s *annotationStore) Vocabulary(ctx context.Context, visible []string) ([]t
 	rows, err := s.db.QueryContext(ctx, `
 SELECT m.namespace, t.tag_id, t.label, t.color, t.icon, COUNT(*)
   FROM annotation_item i
-  JOIN json_each(?1) v       ON v.value = i.opus_name
-  JOIN meeting_annotations m ON m.opus_name = i.opus_name AND m.state = ?2
-  JOIN annotation_tag t      ON t.opus_name = i.opus_name AND t.tag_id = i.tag_id
- GROUP BY i.opus_name, t.tag_id`, namesJSON(names), annotationsStateIndexed)
+  JOIN json_each(?1) v       ON v.value = i.meeting_id
+  JOIN meeting_annotations m ON m.meeting_id = i.meeting_id AND m.state = ?2
+  JOIN annotation_tag t      ON t.meeting_id = i.meeting_id AND t.tag_id = i.tag_id
+ GROUP BY i.meeting_id, t.tag_id`, namesJSON(names), annotationsStateIndexed)
 	if err != nil {
 		return nil, fmt.Errorf("read tag vocabulary: %w", err)
 	}
@@ -559,7 +560,7 @@ func (s *annotationStore) tagStyledOtherwise(ctx context.Context, tagID string, 
 	rows, err := s.db.QueryContext(ctx, `
 SELECT t.color, t.icon
   FROM annotation_tag t
-  JOIN json_each(?2) v ON v.value = t.opus_name
+  JOIN json_each(?2) v ON v.value = t.meeting_id
  WHERE t.tag_id = ?1`, tagID, namesJSON(visible))
 	if err != nil {
 		return false, fmt.Errorf("look up a tag's appearance: %w", err)
@@ -596,13 +597,13 @@ func (s *annotationStore) meetingTags(ctx context.Context, visible []string) (ma
 		return out, nil
 	}
 	rows, err := s.db.QueryContext(ctx, `
-SELECT i.opus_name, i.tag_id, MAX(i.kind = ?3), SUM(i.kind = ?4), t.color, t.icon
+SELECT i.meeting_id, i.tag_id, MAX(i.kind = ?3), SUM(i.kind = ?4), t.color, t.icon
   FROM annotation_item i
-  JOIN json_each(?1) v       ON v.value = i.opus_name
-  JOIN meeting_annotations m ON m.opus_name = i.opus_name AND m.state = ?2 AND m.resolved = 1
-  JOIN annotation_tag t      ON t.opus_name = i.opus_name AND t.tag_id = i.tag_id
- GROUP BY i.opus_name, i.tag_id
- ORDER BY i.opus_name, i.tag_id`, namesJSON(names), annotationsStateIndexed, annotationsTargetMeeting, annotationsTargetTimeRange)
+  JOIN json_each(?1) v       ON v.value = i.meeting_id
+  JOIN meeting_annotations m ON m.meeting_id = i.meeting_id AND m.state = ?2 AND m.resolved = 1
+  JOIN annotation_tag t      ON t.meeting_id = i.meeting_id AND t.tag_id = i.tag_id
+ GROUP BY i.meeting_id, i.tag_id
+ ORDER BY i.meeting_id, i.tag_id`, namesJSON(names), annotationsStateIndexed, annotationsTargetMeeting, annotationsTargetTimeRange)
 	if err != nil {
 		return nil, fmt.Errorf("read meeting tags: %w", err)
 	}
@@ -648,11 +649,11 @@ func (s *annotationStore) taggedMeetings(ctx context.Context, tag string, visibl
 		return out, nil
 	}
 	rows, err := s.db.QueryContext(ctx, `
-SELECT DISTINCT i.opus_name
+SELECT DISTINCT i.meeting_id
   FROM json_each(?4) v
- CROSS JOIN annotation_item i ON i.opus_name = v.value
-  JOIN annotation_tag t      ON t.opus_name = i.opus_name AND t.tag_id = i.tag_id
-  JOIN meeting_annotations m ON m.opus_name = i.opus_name AND m.state = ?3
+ CROSS JOIN annotation_item i ON i.meeting_id = v.value
+  JOIN annotation_tag t      ON t.meeting_id = i.meeting_id AND t.tag_id = i.tag_id
+  JOIN meeting_annotations m ON m.meeting_id = i.meeting_id AND m.state = ?3
  WHERE t.tag_id = ?1 OR t.label_folded = ?2`,
 		trimmed, foldTagLabel(trimmed), annotationsStateIndexed, namesJSON(names))
 	if err != nil {
@@ -696,11 +697,11 @@ func (s *annotationStore) marksOverlapping(ctx context.Context, spans []markSpan
 		names = append(names, span.opusName)
 	}
 	rows, err := s.db.QueryContext(ctx, `
-SELECT m.opus_name, i.tag_id, t.label, i.start_ms, i.end_ms
+SELECT m.meeting_id, i.tag_id, t.label, i.start_ms, i.end_ms
   FROM meeting_annotations m
-  JOIN json_each(?1) v        ON v.value = m.opus_name
-  LEFT JOIN annotation_item i ON i.opus_name = m.opus_name AND i.kind = ?3
-  LEFT JOIN annotation_tag t  ON t.opus_name = i.opus_name AND t.tag_id = i.tag_id
+  JOIN json_each(?1) v        ON v.value = m.meeting_id
+  LEFT JOIN annotation_item i ON i.meeting_id = m.meeting_id AND i.kind = ?3
+  LEFT JOIN annotation_tag t  ON t.meeting_id = i.meeting_id AND t.tag_id = i.tag_id
  WHERE m.state = ?2 AND m.resolved = 1`, namesJSON(names), annotationsStateIndexed, annotationsTargetTimeRange)
 	if err != nil {
 		return nil, fmt.Errorf("read marks for hits: %w", err)
@@ -757,11 +758,11 @@ SELECT m.opus_name, i.tag_id, t.label, i.start_ms, i.end_ms
 // tagCarriers is the recordings among visible that carry tagID.
 func (s *annotationStore) tagCarriers(ctx context.Context, tagID string, visible []string) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT DISTINCT t.opus_name
+SELECT DISTINCT t.meeting_id
   FROM annotation_tag t
-  JOIN json_each(?2) v ON v.value = t.opus_name
+  JOIN json_each(?2) v ON v.value = t.meeting_id
  WHERE t.tag_id = ?1
- ORDER BY t.opus_name`, tagID, namesJSON(visible))
+ ORDER BY t.meeting_id`, tagID, namesJSON(visible))
 	if err != nil {
 		return nil, fmt.Errorf("read the recordings carrying a tag: %w", err)
 	}
@@ -789,7 +790,7 @@ func (s *annotationStore) tagLabelledOtherwise(ctx context.Context, tagID, label
 	switch err := s.db.QueryRowContext(ctx, `
 SELECT 1
   FROM annotation_tag t
-  JOIN json_each(?3) v ON v.value = t.opus_name
+  JOIN json_each(?3) v ON v.value = t.meeting_id
  WHERE t.tag_id = ?1 AND t.label != ?2
  LIMIT 1`, tagID, label, namesJSON(visible)).Scan(&one); {
 	case errors.Is(err, sql.ErrNoRows):
@@ -806,7 +807,7 @@ func (s *annotationStore) labelOwner(ctx context.Context, label, except string, 
 	switch err := s.db.QueryRowContext(ctx, `
 SELECT t.tag_id
   FROM annotation_tag t
-  JOIN json_each(?3) v ON v.value = t.opus_name
+  JOIN json_each(?3) v ON v.value = t.meeting_id
  WHERE t.label_folded = ?1 AND t.tag_id != ?2
  ORDER BY t.tag_id
  LIMIT 1`, foldTagLabel(label), except, namesJSON(visible)).Scan(&tagID); {
@@ -836,7 +837,7 @@ func (s *annotationStore) tagInUse(ctx context.Context, tagID string) (bool, err
 // recordedContainers is each recorded meeting's container digest ("" when
 // unknown), for a rebuild deciding whether a file needs reading again.
 func (s *annotationStore) recordedContainers(ctx context.Context) (map[string]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT m.opus_name, CASE WHEN h.desired IS NULL AND m.state='indexed' THEN '' ELSE m.container_sha256 END FROM meeting_annotations m LEFT JOIN annotation_head h ON h.opus_name=m.opus_name`)
+	rows, err := s.db.QueryContext(ctx, `SELECT m.meeting_id, CASE WHEN h.desired IS NULL AND m.state='indexed' THEN '' ELSE m.container_sha256 END FROM meeting_annotations m LEFT JOIN annotation_head h ON h.meeting_id=m.meeting_id`)
 	if err != nil {
 		return nil, fmt.Errorf("read recorded annotations: %w", err)
 	}
@@ -901,7 +902,7 @@ func rebuildDesiredAnnotationProjection(ctx context.Context, tx *sql.Tx, name st
 	var container sql.NullString
 	err := tx.QueryRowContext(ctx, `SELECT s.result_json,m.container_sha256
  FROM annotation_head h JOIN annotation_snapshot s ON s.id=h.desired
- LEFT JOIN meeting_annotations m ON m.opus_name=h.opus_name WHERE h.opus_name=?`, name).Scan(&data, &container)
+ LEFT JOIN meeting_annotations m ON m.meeting_id=h.meeting_id WHERE h.meeting_id=?`, name).Scan(&data, &container)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -930,21 +931,21 @@ func replaceAnnotationProjection(ctx context.Context, tx *sql.Tx, name string, m
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `
-INSERT INTO meeting_annotations (opus_name, state, revision, resolved, namespace, container_sha256, title)
+INSERT INTO meeting_annotations (meeting_id, state, revision, resolved, namespace, container_sha256, title)
 VALUES (?, ?, ?, ?, ?, ?, ?)`, name, state, m.revision, m.resolved, m.namespace,
 		strings.ToLower(strings.TrimSpace(container)), m.title); err != nil {
 		return fmt.Errorf("record meeting annotations: %w", err)
 	}
 	for _, tag := range m.tags {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO annotation_tag (opus_name, tag_id, label, label_folded, color, icon) VALUES (?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO annotation_tag (meeting_id, tag_id, label, label_folded, color, icon) VALUES (?, ?, ?, ?, ?, ?)`,
 			name, tag.id, tag.label, foldTagLabel(tag.label), tag.color, tag.icon); err != nil {
 			return fmt.Errorf("insert tag: %w", err)
 		}
 	}
 	for _, item := range m.items {
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO annotation_item (opus_name, tag_id, kind, start_ms, end_ms) VALUES (?, ?, ?, ?, ?)`,
+			`INSERT INTO annotation_item (meeting_id, tag_id, kind, start_ms, end_ms) VALUES (?, ?, ?, ?, ?)`,
 			name, item.tagID, item.kind, item.startMS, item.endMS); err != nil {
 			return fmt.Errorf("insert mark: %w", err)
 		}

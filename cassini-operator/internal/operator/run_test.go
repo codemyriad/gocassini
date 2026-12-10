@@ -3349,7 +3349,7 @@ func TestJobDetailHandlerIncludesRecordingFileID(t *testing.T) {
 	}
 	name := resp.ID + ".opus"
 	entry := json.RawMessage(`{"id":"` + resp.ID + `","audioPath":"./meetings/` + name + `"}`)
-	if err := metadata.Put(context.Background(), 7301, name, entry); err != nil {
+	if err := metadata.Put(context.Background(), 7301, fileRef(name), entry); err != nil {
 		t.Fatal(err)
 	}
 	if got := detail().RecordingFileID; got != 7301 {

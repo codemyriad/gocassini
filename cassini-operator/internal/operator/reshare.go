@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path"
 	"strings"
 )
 
@@ -121,10 +120,8 @@ func (e *meetingRetiredError) message() string {
 // reached: it walks everyone again, so a re-share that gets through clears
 // them, and one that meets the limit again leaves the rest deferred.
 func (s *directSharesPublishSink) reshare(ctx context.Context, jobID string) (*jobShareOutcome, error) {
-	for _, name := range []string{jobID + ".opus", jobID + ".json"} {
-		if reason := s.cfg.retiredMeetingReason(ctx, name); reason != "" {
-			return nil, &meetingRetiredError{reason: reason}
-		}
+	if reason := s.cfg.retiredMeetingReasonByID(ctx, jobID); reason != "" {
+		return nil, &meetingRetiredError{reason: reason}
 	}
 	_, captured, err := s.rt.store.JobRoomAudience(ctx, jobID)
 	if err != nil {
@@ -151,14 +148,14 @@ func (s *directSharesPublishSink) reshare(ctx context.Context, jobID string) (*j
 	}
 	// The same lock publication and retirement take, so a retirement cannot
 	// start between the check below and the shares being made.
-	release, err := annotationWriteLocks.acquire(ctx, path.Base(remote))
+	release, err := annotationWriteLocks.acquire(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	if err := s.cfg.meetingNotRetired(ctx, path.Base(remote)); err != nil {
+	if err := s.cfg.meetingNotRetiredByID(ctx, jobID); err != nil {
 		if errors.Is(err, errMeetingRetired) {
-			return nil, &meetingRetiredError{reason: s.cfg.retiredMeetingReason(ctx, path.Base(remote))}
+			return nil, &meetingRetiredError{reason: s.cfg.retiredMeetingReasonByID(ctx, jobID)}
 		}
 		return nil, err
 	}
@@ -226,8 +223,8 @@ func (s *directSharesPublishSink) captureModeratorsForReshare(ctx context.Contex
 // deliveredMeetingPath is where publication put the job's meeting: an audio
 // recording or a transcript-only one.
 func (s *directSharesPublishSink) deliveredMeetingPath(ctx context.Context, jobID string) (string, error) {
-	for _, ext := range []string{".opus", ".json"} {
-		remote := ncRecordingsRoot + "/meetings/" + jobID + ext
+	for _, ref := range meetingRefsForID(jobID) {
+		remote := ref.legacyArchivePath()
 		state, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)
 		if err != nil {
 			return "", fmt.Errorf("inspect delivered recording: %w", err)

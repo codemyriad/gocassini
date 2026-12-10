@@ -215,7 +215,7 @@ func TestDirectShareSnapshotCarriesTheSummaryNotice(t *testing.T) {
 	if _, err := store.db.Exec(`UPDATE jobs SET summary_sent_host = 'flows.example.org' WHERE id = 'JOB1'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := metadata.Put(context.Background(), 11, "JOB1.opus", json.RawMessage(`{"id":"JOB1","title":"Planning","audioPath":"./meetings/JOB1.opus"}`)); err != nil {
+	if err := metadata.Put(context.Background(), 11, fileRef("JOB1.opus"), json.RawMessage(`{"id":"JOB1","title":"Planning","audioPath":"./meetings/JOB1.opus"}`)); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -78,41 +78,120 @@ func (rt *Runtime) canBackfillSearch() bool {
 // Returns false when a run is already in flight, so a second click joins the
 // first rather than starting a competing pass over the archive.
 func (rt *Runtime) startSearchBackfill() bool {
+	if !rt.claimSearchBackfill() {
+		return false
+	}
+	rt.workerWG.Add(1)
+	go func() {
+		defer rt.workerWG.Done()
+		rt.runClaimedSearchBackfill()
+	}()
+	return true
+}
+
+// claimSearchBackfill marks a run as started, or returns false when one
+// already is.
+func (rt *Runtime) claimSearchBackfill() bool {
 	state := &rt.searchRepair
 	state.mu.Lock()
+	defer state.mu.Unlock()
 	if state.running {
-		state.mu.Unlock()
 		return false
 	}
 	state.running = true
 	state.startedAt = time.Now()
 	state.err = nil
 	state.report = searchBackfillReport{}
-	state.mu.Unlock()
+	return true
+}
 
+// runClaimedSearchBackfill runs the backfill claimSearchBackfill claimed and
+// records how it went.
+func (rt *Runtime) runClaimedSearchBackfill() (searchBackfillReport, error) {
+	run := rt.searchBackfillRun
+	if run == nil {
+		run = rt.runSearchBackfill
+	}
+	report, err := run()
+	state := &rt.searchRepair
+	state.mu.Lock()
+	state.running = false
+	state.ran = true
+	state.finished = time.Now()
+	state.report = report
+	state.err = err
+	state.mu.Unlock()
+	// The coverage row is computed from the index, which has just changed.
+	// Retake it here rather than leaving a stale finding on screen until
+	// somebody presses the button again.
+	rt.recordArchiveCoverage(rt.ctx)
+	if err != nil {
+		rt.logger.Printf("ERROR: search backfill failed: %v", err)
+		return report, err
+	}
+	rt.logger.Printf("search backfill: indexed=%d unchanged=%d not-searchable=%d failed=%d",
+		report.Indexed, report.Unchanged, report.Unavailable, report.Failed)
+	return report, nil
+}
+
+// searchRefillDelays are the waits between attempts of the start-up refill,
+// about 25 minutes in all.
+var searchRefillDelays = []time.Duration{
+	15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute, 15 * time.Minute,
+}
+
+// refillReplacedSearchIndex starts the health panel's backfill when this
+// start replaced an index an older build wrote: a schema change empties
+// search, and nobody should have to notice that and press the button. If the
+// operator stops before the run ends, the health check still reports the gap
+// and the button is still there.
+//
+// The first attempt runs seconds after start, often while Nextcloud is still
+// registering the app after the upgrade and refuses its requests (401 on
+// staging, 2026-12-08). So a failed attempt, or one that left meetings out,
+// is tried again after a wait.
+func (rt *Runtime) refillReplacedSearchIndex() {
+	if rt.searchStore == nil || !rt.searchStore.replaced {
+		return
+	}
+	if !rt.canBackfillSearch() {
+		rt.logger.Printf("search index was rebuilt empty; it fills as meetings are published, or from the health panel's re-index")
+		return
+	}
+	rt.logger.Printf("search index was rebuilt empty; re-indexing the archive")
 	rt.workerWG.Add(1)
 	go func() {
 		defer rt.workerWG.Done()
-		report, err := rt.runSearchBackfill()
-		state.mu.Lock()
-		state.running = false
-		state.ran = true
-		state.finished = time.Now()
-		state.report = report
-		state.err = err
-		state.mu.Unlock()
-		// The coverage row is computed from the index, which has just changed.
-		// Retake it here rather than leaving a stale finding on screen until
-		// somebody presses the button again.
-		rt.recordArchiveCoverage(rt.ctx)
-		if err != nil {
-			rt.logger.Printf("ERROR: search backfill from the health panel failed: %v", err)
+		rt.refillSearchIndex(searchRefillDelays)
+	}()
+}
+
+// refillSearchIndex runs the backfill until a run reads the whole archive,
+// waiting delays[i] after the i-th failed attempt. A run somebody started
+// from the health panel takes over: this one stops.
+func (rt *Runtime) refillSearchIndex(delays []time.Duration) {
+	wait := rt.searchRefillWait
+	if wait == nil {
+		wait = sleepCtx
+	}
+	for attempt := 0; ; attempt++ {
+		if !rt.claimSearchBackfill() {
+			rt.logger.Printf("search refill: a re-index is already running; leaving it to that run")
 			return
 		}
-		rt.logger.Printf("search backfill: indexed=%d unchanged=%d not-searchable=%d failed=%d",
-			report.Indexed, report.Unchanged, report.Unavailable, report.Failed)
-	}()
-	return true
+		report, err := rt.runClaimedSearchBackfill()
+		if err == nil && report.Failed == 0 {
+			return
+		}
+		if attempt >= len(delays) {
+			rt.logger.Printf("WARNING: search refill gave up after %d attempts; re-index from the health panel once Nextcloud answers", attempt+1)
+			return
+		}
+		rt.logger.Printf("search refill: attempt %d did not read the whole archive; trying again in %s", attempt+1, delays[attempt])
+		if !wait(rt.ctx, delays[attempt]) {
+			return
+		}
+	}
 }
 
 func (rt *Runtime) runSearchBackfill() (searchBackfillReport, error) {

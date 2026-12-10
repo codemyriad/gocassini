@@ -19,7 +19,7 @@ func TestDirectShareProxyListsAndReadsAsCallerThenRevokes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer metadata.Close()
-	if err := metadata.Put(context.Background(), 11, "A.opus", json.RawMessage(`{"id":"A","title":"Planning","audioPath":"./meetings/A.opus"}`)); err != nil {
+	if err := metadata.Put(context.Background(), 11, fileRef("A.opus"), json.RawMessage(`{"id":"A","title":"Planning","audioPath":"./meetings/A.opus"}`)); err != nil {
 		t.Fatal(err)
 	}
 	shared := true

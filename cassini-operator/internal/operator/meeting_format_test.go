@@ -79,7 +79,7 @@ func TestMixedCatalogDiscoveryAndAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 2 || entries[1].opusName != "text.json" {
+	if len(entries) != 2 || entries[1].opusName != "text" {
 		t.Fatalf("%+v", entries)
 	}
 	assets, err := catalogEntryAssets(json.RawMessage(`{"id":"text","meetingPath":"./meetings/text.json"}`))
@@ -95,7 +95,7 @@ func TestJSONAnnotationQueuePersistsAndConfirms(t *testing.T) {
 	raw, _ := json.Marshal(empty)
 	const rel = ncRecordingsRoot + "/meetings/MEETING1.json"
 	nc.seed(rel, string(raw), nil)
-	recordMarks(t, store, "MEETING1.json", empty)
+	recordMarks(t, store, "MEETING1", empty)
 	s, h := tagChangeService(t, nc.url, snapshotCLI(t), store)
 	metadata, err := openMeetingMetadataStore(filepath.Join(t.TempDir(), meetingMetadataFilename), nil)
 	if err != nil {
@@ -103,7 +103,7 @@ func TestJSONAnnotationQueuePersistsAndConfirms(t *testing.T) {
 	}
 	defer metadata.Close()
 	s.exapp.meetingMetadata = metadata
-	if err := s.exapp.meetingMetadata.Put(context.Background(), 42, "MEETING1.json", json.RawMessage(`{"id":"MEETING1","title":"Meeting","meetingPath":"./meetings/MEETING1.json"}`)); err != nil {
+	if err := s.exapp.meetingMetadata.Put(context.Background(), 42, fileRef("MEETING1.json"), json.RawMessage(`{"id":"MEETING1","title":"Meeting","meetingPath":"./meetings/MEETING1.json"}`)); err != nil {
 		t.Fatal(err)
 	}
 	first := postAsync(t, h, markRequest("one", "json-1"))
@@ -111,10 +111,10 @@ func TestJSONAnnotationQueuePersistsAndConfirms(t *testing.T) {
 	if first.Sync.State != "pending" || last.Sync.Desired <= first.Sync.Desired || len(nc.ifMatches()) != 0 {
 		t.Fatal("request did not queue durably")
 	}
-	if err := s.syncAnnotation(context.Background(), "MEETING1.json"); err != nil {
+	if err := s.syncAnnotation(context.Background(), "MEETING1"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := store.document(context.Background(), "MEETING1.json")
+	got, err := store.document(context.Background(), "MEETING1")
 	if err != nil {
 		t.Fatal(err)
 	}

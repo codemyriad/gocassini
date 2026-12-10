@@ -41,7 +41,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 	}
 	entry := incoming.Meetings[0]
 	assets, err := catalogEntryAssets(entry)
-	if err != nil || len(assets) != 1 || (assets[0] != "meetings/"+d.JobID+".opus" && assets[0] != "meetings/"+d.JobID+".json") {
+	if err != nil || len(assets) != 1 || !isSealedAssetFor(assets[0], d.JobID) {
 		return "", fmt.Errorf("attempt site does not describe the sealed recording for %s", d.JobID)
 	}
 	local := filepath.Join(d.AttemptSitePath, assets[0])
@@ -65,12 +65,17 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 			return "", fmt.Errorf("create private archive directory %s: %w", dir, err)
 		}
 	}
-	release, err := annotationWriteLocks.acquire(ctx, path.Base(remote))
+	format, ok := meetingFormatOf(remote)
+	if !ok {
+		return "", fmt.Errorf("%s is not a meeting file", remote)
+	}
+	meeting := meetingRef{ID: d.JobID, Format: format}
+	release, err := annotationWriteLocks.acquire(ctx, meeting.ID)
 	if err != nil {
 		return "", err
 	}
 	defer release()
-	if err := s.cfg.meetingNotRetired(ctx, path.Base(remote)); err != nil {
+	if err := s.cfg.meetingNotRetiredByID(ctx, d.JobID); err != nil {
 		return "", err
 	}
 
@@ -82,7 +87,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 	if err != nil {
 		return "", err
 	}
-	item := upload{local: local, remote: remote, size: info.Size()}
+	item := upload{meetingID: meeting.ID, local: local, remote: remote, size: info.Size()}
 	// Only a refine or a summarize re-seals the same meeting.webm, so only they
 	// can be sure the audio identity is unchanged. A rerun replaying speaker
 	// edits re-encodes the audio like any rerun, and keeps today's rerun rule.
@@ -114,7 +119,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 		if err != nil {
 			return "", err
 		}
-		if err := s.rt.meetingMetadata.Put(ctx, after.FileID, path.Base(remote), overlaid); err != nil {
+		if err := s.rt.meetingMetadata.Put(ctx, after.FileID, meeting, overlaid); err != nil {
 			return "", fmt.Errorf("index recording metadata: %w", err)
 		}
 		// An entry whose file does not state recordedAtUtc gets the instant the
@@ -122,7 +127,7 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 		// failure costs the instant until the next startup pass, never the
 		// meeting. Runs under the recording's write lock, so no file rewrite
 		// for this meeting is in flight.
-		if err := s.rt.stampPublishedRecordedAt(ctx, after.FileID, path.Base(remote)); err != nil {
+		if err := s.rt.stampPublishedRecordedAt(ctx, after.FileID, meeting.ID); err != nil {
 			s.rt.logger.Printf("recorded-at: stamp published job=%s: %v (the startup pass will retry)", d.JobID, err)
 		}
 	}
@@ -183,6 +188,13 @@ func (s *directSharesPublishSink) recordShareOutcome(ctx context.Context, jobID,
 	if err := s.rt.store.RecordJobShareOutcome(ctx, jobID, status, skipped); err != nil {
 		s.rt.logger.Printf("ERROR: record share outcome job=%s: %v", jobID, err)
 	}
+}
+
+// isSealedAssetFor reports whether a sealed site's one asset is the meeting
+// file of jobID, in either format.
+func isSealedAssetFor(asset, jobID string) bool {
+	ref, ok := meetingRefFromFileName(path.Base(asset))
+	return ok && ref.ID == jobID && asset == "meetings/"+ref.fileName()
 }
 
 func overlayMeetingEntry(entry json.RawMessage, roomName, audience string) (json.RawMessage, error) {

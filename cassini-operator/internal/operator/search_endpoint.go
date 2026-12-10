@@ -404,10 +404,11 @@ func visibleOpusNames(entries []catalogHydration) []string {
 	return names
 }
 
-// catalogEntryOpusName is the join key of one catalog entry: the basename of
-// its audioPath, or of its artifactPath when it has none. The index, the
-// projection and the visibility scan all key on this string.
-func catalogEntryOpusName(audioPath, artifactPath string) string {
+// catalogEntryMeetingID is the join key of one catalog entry: the id of the
+// meeting its audioPath, or its artifactPath when it has none, points at.
+// Every store, and the visibility scan, key on this id. An entry that points
+// at no meeting file has none.
+func catalogEntryMeetingID(audioPath, artifactPath string) string {
 	ref := strings.TrimSpace(audioPath)
 	if ref == "" {
 		ref = strings.TrimSpace(artifactPath)
@@ -415,10 +416,7 @@ func catalogEntryOpusName(audioPath, artifactPath string) string {
 	if ref == "" {
 		return ""
 	}
-	if name := logicalMeetingName(path.Base(ref)); name != "" {
-		return name
-	}
-	return path.Base(ref)
+	return meetingIDFromFileName(path.Base(ref))
 }
 
 // catalogHydration is what the caller's own catalog says about one meeting.
@@ -456,7 +454,7 @@ func decodeCatalogEntries(raw []byte) ([]catalogHydration, error) {
 	entries := make([]catalogHydration, 0, len(catalog.Meetings))
 	for _, meeting := range catalog.Meetings {
 		entries = append(entries, catalogHydration{
-			id: strings.TrimSpace(meeting.ID), opusName: catalogEntryOpusName(meetingPath(meeting.AudioPath, meeting.MeetingPath), meeting.ArtifactPath),
+			id: strings.TrimSpace(meeting.ID), opusName: catalogEntryMeetingID(meetingPath(meeting.AudioPath, meeting.MeetingPath), meeting.ArtifactPath),
 			title: meeting.Title, dateLabel: meeting.DateLabel, recordedAtUTC: normalizedRecordedAtUTC(meeting.RecordedAtUTC),
 			roomID: meeting.RoomID, roomName: meeting.RoomName, roomDisplayName: meeting.RoomDisplayName,
 		})
@@ -481,7 +479,7 @@ func (s *searchStore) CoverageFor(ctx context.Context, visible []string) (int, e
 	var count int
 	if err := s.db.QueryRowContext(ctx, `
 SELECT COUNT(*) FROM meeting_index m
-  JOIN json_each(?1) v ON v.value = m.opus_name
+  JOIN json_each(?1) v ON v.value = m.meeting_id
  WHERE m.state = ?2`, string(encoded), searchStateIndexed).Scan(&count); err != nil {
 		return 0, err
 	}

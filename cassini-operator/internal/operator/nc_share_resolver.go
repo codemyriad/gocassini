@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path"
 	"sort"
 	"sync"
 	"time"
@@ -123,7 +122,7 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 			if json.Unmarshal(entry, &probe) != nil {
 				continue
 			}
-			name = catalogEntryOpusName(meetingPath(probe.AudioPath, probe.MeetingPath), "")
+			name = catalogEntryMeetingID(meetingPath(probe.AudioPath, probe.MeetingPath), "")
 			sortKey = meetingSortKey(probe.DateLabel, probe.RecordedAtUTC)
 		} else {
 			// The owner's current archive inventory gives the original name
@@ -133,24 +132,29 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 			if name == "" {
 				continue
 			}
+			ref, ok := meetingRefFromFileName(name)
+			if !ok {
+				continue
+			}
 			fileField := "audioPath"
-			if meetingExtension(name) == ".json" {
+			if ref.Format == meetingFormatJSON {
 				fileField = "meetingPath"
 			}
 			fallback, marshalErr := json.Marshal(map[string]any{
-				"id":      meetingStem(name),
-				"title":   meetingStem(name),
-				fileField: "./meetings/" + name,
+				"id":      ref.ID,
+				"title":   ref.ID,
+				fileField: "./meetings/" + ref.fileName(),
 			})
 			if marshalErr != nil {
 				return directShareSnapshot{}, marshalErr
 			}
 			entry = fallback
+			name = ref.ID
 		}
-		if !isMeetingFile(name) || path.Base(name) != name {
+		if !validMeetingID(name) {
 			continue
 		}
-		if err := c.meetingNotRetired(ctx, name); err != nil {
+		if err := c.meetingNotRetiredByID(ctx, name); err != nil {
 			if errors.Is(err, errMeetingRetired) {
 				continue
 			}
@@ -222,10 +226,10 @@ func overlayEntryTitle(entry json.RawMessage, title string) (json.RawMessage, er
 }
 
 func (c ExAppConfig) recipientRecordingPath(ctx context.Context, client *http.Client, caller, opusName string, metadata *meetingMetadataStore) (string, error) {
-	if err := c.meetingNotRetired(ctx, opusName); err != nil {
+	if err := c.meetingNotRetiredByID(ctx, opusName); err != nil {
 		return "", errRecordingNotShared
 	}
-	if path.Base(opusName) != opusName || !isMeetingFile(opusName) {
+	if !validMeetingID(opusName) {
 		return "", fmt.Errorf("invalid recording name")
 	}
 	if cached, ok := c.sharePaths.get(caller, opusName); ok {

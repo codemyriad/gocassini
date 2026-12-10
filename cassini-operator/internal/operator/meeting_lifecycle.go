@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"path"
+	"log"
 	"time"
 )
 
@@ -17,12 +17,14 @@ type meetingLifecycle struct {
 	CreatedAtUTC    string `json:"createdAtUtc"`
 	RecordedAtLocal string `json:"recordedAtLocal"`
 	RecordedAtUTC   string `json:"recordedAtUtc,omitempty"`
-	Name            string `json:"name"`
-	FileID          int64  `json:"fileId"`
-	Path            string `json:"documentPath"`
-	State           string `json:"state"`
-	Anchor          string `json:"ageAnchor"`
-	AnchorSource    string `json:"anchorSource"`
+	// Name is the meeting id (migration 0032), Format its file's format.
+	Name         string        `json:"name"`
+	Format       meetingFormat `json:"format"`
+	FileID       int64         `json:"fileId"`
+	Path         string        `json:"documentPath"`
+	State        string        `json:"state"`
+	Anchor       string        `json:"ageAnchor"`
+	AnchorSource string        `json:"anchorSource"`
 	// Reason distinguishes why a tombstone exists: "expired" for retention
 	// expiry, "deleted" for a user-initiated delete. Legacy rows carry "".
 	Reason string `json:"reason,omitempty"`
@@ -43,8 +45,10 @@ const (
 )
 
 func (s *Store) ensureMeetingLifecycleSchema() error {
+	// Migration 0032 creates these tables first on a real store; this keeps
+	// the same shape for one opened without the numbered migrations.
 	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS meeting_lifecycle(
- name TEXT PRIMARY KEY, file_id INTEGER NOT NULL UNIQUE, document_path TEXT NOT NULL UNIQUE,
+ name TEXT PRIMARY KEY, format TEXT NOT NULL DEFAULT 'opus', file_id INTEGER NOT NULL UNIQUE, document_path TEXT NOT NULL UNIQUE,
  state TEXT NOT NULL, age_anchor TEXT NOT NULL,
  anchor_source TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS remote_retention_operation(
@@ -67,22 +71,12 @@ func (s *Store) ensureMeetingLifecycleSchema() error {
 	return nil
 }
 
-func logicalMeetingName(name string) string {
-	if path.Base(name) != name {
-		return ""
-	}
-	if isMeetingFile(name) {
-		return name
-	}
-	return ""
-}
-
 func (s *Store) meetingLifecycle(ctx context.Context, name string) (meetingLifecycle, bool, error) {
 	var m meetingLifecycle
 	if s == nil {
 		return m, false, nil
 	}
-	err := s.db.QueryRowContext(ctx, `SELECT name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason FROM meeting_lifecycle WHERE name=?`, logicalMeetingName(name)).Scan(&m.Name, &m.FileID, &m.Path, &m.State, &m.Anchor, &m.AnchorSource, &m.CreatedAtUTC, &m.RecordedAtLocal, &m.RecordedAtUTC, &m.Reason)
+	err := s.db.QueryRowContext(ctx, `SELECT name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason FROM meeting_lifecycle WHERE name=?`, validLifecycleKeyOrEmpty(name)).Scan(&m.Name, &m.Format, &m.FileID, &m.Path, &m.State, &m.Anchor, &m.AnchorSource, &m.CreatedAtUTC, &m.RecordedAtLocal, &m.RecordedAtUTC, &m.Reason)
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, false, nil
 	}
@@ -92,7 +86,7 @@ func (s *Store) meetingLifecycle(ctx context.Context, name string) (meetingLifec
 // Adoption is an explicit operation after verifying managed provenance. A
 // conflicting file ID/anchor cannot silently replace an existing logical record.
 func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) error {
-	if logicalMeetingName(m.Name) != m.Name || m.FileID <= 0 || m.State != "active" || m.AnchorSource == "" {
+	if !validMeetingID(m.Name) || (m.Format != meetingFormatOpus && m.Format != meetingFormatJSON) || m.FileID <= 0 || m.State != "active" || m.AnchorSource == "" {
 		return fmt.Errorf("invalid managed meeting lifecycle")
 	}
 	if err := retentionLeafPath(m.Path); err != nil {
@@ -101,7 +95,7 @@ func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) e
 	if _, err := time.Parse(time.RFC3339Nano, m.Anchor); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(name) DO NOTHING`, m.Name, m.FileID, m.Path, m.State, m.Anchor, m.AnchorSource, m.CreatedAtUTC, m.RecordedAtLocal, m.RecordedAtUTC, m.Reason)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO meeting_lifecycle(name,format,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,recorded_at_utc,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(name) DO NOTHING`, m.Name, m.Format, m.FileID, m.Path, m.State, m.Anchor, m.AnchorSource, m.CreatedAtUTC, m.RecordedAtLocal, m.RecordedAtUTC, m.Reason)
 	if err != nil {
 		return err
 	}
@@ -115,35 +109,118 @@ func (s *Store) adoptMeetingLifecycle(ctx context.Context, m meetingLifecycle) e
 	return nil
 }
 
-func (c ExAppConfig) currentOwnerMeetingPath(ctx context.Context, name string) (string, error) {
-	name = logicalMeetingName(name)
-	if name == "" {
+// ownerMeetingFile is where the owner's archive keeps the meeting with this
+// id: the path its lifecycle row records, or else CassiniRecordings/meetings
+// in the format the metadata index records for it, a recording when neither
+// knows it. Part 1b of #475 looks the file up by its Nextcloud id instead.
+func (c ExAppConfig) ownerMeetingFile(ctx context.Context, meetingID string) (string, error) {
+	return c.ownerMeetingFileAs(ctx, meetingRef{ID: meetingID})
+}
+
+// ownerMeetingFileAs is ownerMeetingFile for a caller that already knows the
+// meeting's format from the archive's own listing: without a ledger row, that
+// format names the file, before the metadata index's guess. A process that
+// opens no metadata index (the backfill commands) relies on it to find a
+// transcript-only meeting.
+func (c ExAppConfig) ownerMeetingFileAs(ctx context.Context, meeting meetingRef) (string, error) {
+	meetingID := meeting.ID
+	if !validMeetingID(meetingID) {
 		return "", fmt.Errorf("invalid meeting name")
 	}
-	m, ok, err := c.lifecycle.meetingLifecycle(ctx, name)
-	if err != nil {
-		return "", err
-	}
-	if ok {
-		if m.State == "retiring" || m.State == "retired" {
-			return "", errMeetingRetired
+	if c.lifecycle != nil {
+		m, ok, err := c.lifecycle.meetingLifecycle(ctx, meetingID)
+		if err != nil {
+			return "", err
 		}
-		return m.Path, nil
+		if ok {
+			if m.State == "retiring" || m.State == "retired" {
+				return "", errMeetingRetired
+			}
+			return m.Path, nil
+		}
 	}
-	return ncRecordingsRoot + "/meetings/" + name, nil
+	if meeting.Format != "" {
+		return meeting.legacyArchivePath(), nil
+	}
+	ref := meetingRef{ID: meetingID, Format: meetingFormatOpus}
+	if c.meetingMetadata != nil {
+		format, ok, err := c.meetingMetadata.formatOf(ctx, meetingID)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			ref.Format = format
+		}
+	}
+	return ref.legacyArchivePath(), nil
 }
 
-func (c ExAppConfig) meetingNotRetired(ctx context.Context, name string) error {
-	_, err := c.currentOwnerMeetingPath(ctx, name)
-	return err
+// meetingNotRetiredByID answers errMeetingRetired while the meeting with this id
+// is expired or deleted, in whichever format it was published. After #475 a
+// meeting is one lifecycle row per id, so the check is per id already.
+func (c ExAppConfig) meetingNotRetiredByID(ctx context.Context, meetingID string) error {
+	_, retired, err := c.lifecycle.retiredMeeting(ctx, meetingID)
+	if err != nil {
+		return err
+	}
+	if retired {
+		return errMeetingRetired
+	}
+	return nil
 }
 
-// retiredMeetingReason answers why name is tombstoned — "expired" or
-// "deleted" — and "" while it is still served.
-func (c ExAppConfig) retiredMeetingReason(ctx context.Context, name string) string {
-	m, ok, err := c.lifecycle.meetingLifecycle(ctx, logicalMeetingName(name))
-	if err != nil || !ok || (m.State != "retiring" && m.State != "retired") {
+// retiredMeetingReasonByID answers why the meeting with this id is tombstoned —
+// "expired" or "deleted" — and "" while it is still served, or when the
+// ledger cannot be read (the caller is only labelling an outcome).
+func (c ExAppConfig) retiredMeetingReasonByID(ctx context.Context, meetingID string) string {
+	m, retired, err := c.lifecycle.retiredMeeting(ctx, meetingID)
+	if err != nil {
+		log.Printf("retired meeting reason meeting=%s: %v", meetingID, err)
+		return ""
+	}
+	if !retired {
 		return ""
 	}
 	return retireReasonLabel(m.Reason)
+}
+
+// retiredMeeting finds the tombstone of the meeting with this id, if any.
+func (s *Store) retiredMeeting(ctx context.Context, meetingID string) (meetingLifecycle, bool, error) {
+	if !validMeetingID(meetingID) {
+		return meetingLifecycle{}, false, fmt.Errorf("invalid meeting name")
+	}
+	m, ok, err := s.meetingLifecycle(ctx, meetingID)
+	if err != nil || !ok || (m.State != "retiring" && m.State != "retired") {
+		return meetingLifecycle{}, false, err
+	}
+	return m, true, nil
+}
+
+// meetingLifecycleByID is the lifecycle row of the meeting with this id, or
+// none for a malformed id.
+func (s *Store) meetingLifecycleByID(ctx context.Context, meetingID string) (meetingLifecycle, bool, error) {
+	if !validMeetingID(meetingID) {
+		return meetingLifecycle{}, false, nil
+	}
+	return s.meetingLifecycle(ctx, meetingID)
+}
+
+// remoteOperationPending reports whether a retention operation on the
+// meeting with this id is journalled and not completed.
+func (s *Store) remoteOperationPending(ctx context.Context, meetingID string) (bool, error) {
+	if !validMeetingID(meetingID) {
+		return false, nil
+	}
+	var pending bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM remote_retention_operation WHERE name=? AND status!='completed')`, meetingID).Scan(&pending)
+	return pending, err
+}
+
+// validLifecycleKeyOrEmpty passes a well-formed key through and turns
+// anything else into "", which no row has.
+func validLifecycleKeyOrEmpty(key string) string {
+	if !validMeetingID(key) {
+		return ""
+	}
+	return key
 }

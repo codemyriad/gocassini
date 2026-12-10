@@ -34,7 +34,8 @@ func (a *fakeAnnotationArchive) put(name, container string, result annotateResul
 }
 
 func (a *fakeAnnotationArchive) delivered() searchDeliveredStateReader {
-	return func(_ context.Context, name string) (string, bool, error) {
+	return func(_ context.Context, meeting meetingRef) (string, bool, error) {
+		name := meeting.ID
 		if err := a.stateErr[name]; err != nil {
 			return "", false, err
 		}
@@ -44,7 +45,8 @@ func (a *fakeAnnotationArchive) delivered() searchDeliveredStateReader {
 }
 
 func (a *fakeAnnotationArchive) reader() annotationArchiveReader {
-	return func(_ context.Context, name string) (annotateResult, string, error) {
+	return func(_ context.Context, meeting meetingRef) (annotateResult, string, error) {
+		name := meeting.ID
 		a.reads[name]++
 		if err := a.readErr[name]; err != nil {
 			return annotateResult{}, "", err
@@ -58,7 +60,7 @@ func (a *fakeAnnotationArchive) rebuild(t *testing.T, store *annotationStore, na
 	t.Helper()
 	targets := make([]searchBackfillTarget, 0, len(names))
 	for _, name := range names {
-		targets = append(targets, searchBackfillTarget{JobID: strings.TrimSuffix(name, ".opus"), OpusName: name})
+		targets = append(targets, searchBackfillTarget{JobID: name, Format: meetingFormatOpus})
 	}
 	report, err := backfillAnnotationIndex(context.Background(), store, nil, targets, a.delivered(), a.reader())
 	if err != nil {
@@ -76,17 +78,17 @@ func hiringFile(t *testing.T, namespace string) annotateResult {
 func TestAnnotationBackfillSkipsAnUnchangedRecordingWithoutDownloading(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	archive := newFakeAnnotationArchive()
-	archive.put("JOB1.opus", "c1", hiringFile(t, testTagNamespaceA))
+	archive.put("JOB1", "c1", hiringFile(t, testTagNamespaceA))
 
-	if report := archive.rebuild(t, store, "JOB1.opus"); report.Indexed != 1 {
+	if report := archive.rebuild(t, store, "JOB1"); report.Indexed != 1 {
 		t.Fatalf("first run = %+v, want indexed=1", report)
 	}
-	report := archive.rebuild(t, store, "JOB1.opus")
+	report := archive.rebuild(t, store, "JOB1")
 	if report.Unchanged != 1 || report.Indexed != 0 {
 		t.Fatalf("second run = %+v, want unchanged=1", report)
 	}
-	if archive.reads["JOB1.opus"] != 1 {
-		t.Fatalf("downloads = %d, want 1: an unchanged recording must not be fetched again", archive.reads["JOB1.opus"])
+	if archive.reads["JOB1"] != 1 {
+		t.Fatalf("downloads = %d, want 1: an unchanged recording must not be fetched again", archive.reads["JOB1"])
 	}
 }
 
@@ -94,14 +96,14 @@ func TestAnnotationBackfillSkipsAnUnchangedRecordingWithoutDownloading(t *testin
 func TestAnnotationBackfillRereadsAChangedRecording(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	archive := newFakeAnnotationArchive()
-	archive.put("JOB1.opus", "c1", hiringFile(t, testTagNamespaceA))
-	archive.rebuild(t, store, "JOB1.opus")
+	archive.put("JOB1", "c1", hiringFile(t, testTagNamespaceA))
+	archive.rebuild(t, store, "JOB1")
 
-	archive.put("JOB1.opus", "c2", annotatedFile(t, "", testTagNamespaceA, []testTag{{"tag_b", "budget"}}, meetingMark("m", "tag_b")))
-	if report := archive.rebuild(t, store, "JOB1.opus"); report.Indexed != 1 {
+	archive.put("JOB1", "c2", annotatedFile(t, "", testTagNamespaceA, []testTag{{"tag_b", "budget"}}, meetingMark("m", "tag_b")))
+	if report := archive.rebuild(t, store, "JOB1"); report.Indexed != 1 {
 		t.Fatalf("report = %+v, want indexed=1", report)
 	}
-	vocab, _ := store.Vocabulary(context.Background(), []string{"JOB1.opus"})
+	vocab, _ := store.Vocabulary(context.Background(), []string{"JOB1"})
 	if len(vocab) != 1 || vocab[0].Label != "budget" {
 		t.Fatalf("vocabulary = %+v, want the recording's current tag", vocab)
 	}
@@ -112,13 +114,13 @@ func TestAnnotationBackfillRereadsAChangedRecording(t *testing.T) {
 func TestAnnotationBackfillWithoutAChecksumDownloadsButDoesNotRewrite(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	archive := newFakeAnnotationArchive()
-	archive.put("JOB1.opus", "c1", hiringFile(t, testTagNamespaceA))
-	archive.checksums["JOB1.opus"] = ""
-	archive.rebuild(t, store, "JOB1.opus")
+	archive.put("JOB1", "c1", hiringFile(t, testTagNamespaceA))
+	archive.checksums["JOB1"] = ""
+	archive.rebuild(t, store, "JOB1")
 
-	report := archive.rebuild(t, store, "JOB1.opus")
-	if report.Unchanged != 1 || archive.reads["JOB1.opus"] != 2 {
-		t.Fatalf("report = %+v reads=%d, want unchanged=1 after a second download", report, archive.reads["JOB1.opus"])
+	report := archive.rebuild(t, store, "JOB1")
+	if report.Unchanged != 1 || archive.reads["JOB1"] != 2 {
+		t.Fatalf("report = %+v reads=%d, want unchanged=1 after a second download", report, archive.reads["JOB1"])
 	}
 }
 
@@ -128,44 +130,44 @@ func TestAnnotationBackfillRecordsFailuresAndCarriesOn(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	ctx := context.Background()
 	archive := newFakeAnnotationArchive()
-	archive.put("JOB1.opus", "c1", hiringFile(t, testTagNamespaceA))
-	archive.rebuild(t, store, "JOB1.opus")
+	archive.put("JOB1", "c1", hiringFile(t, testTagNamespaceA))
+	archive.rebuild(t, store, "JOB1")
 
 	// JOB1 changed, and its download fails: rows from before are kept.
-	archive.checksums["JOB1.opus"] = "c9"
-	archive.readErr["JOB1.opus"] = errors.New("connection reset")
+	archive.checksums["JOB1"] = "c9"
+	archive.readErr["JOB1"] = errors.New("connection reset")
 	// JOB2 was fetched and the CLI refused it.
-	archive.put("JOB2.opus", "c2", annotateResult{})
-	archive.readErr["JOB2.opus"] = &annotationsUnreadableError{err: errors.New("cassini annotate exited 4")}
+	archive.put("JOB2", "c2", annotateResult{})
+	archive.readErr["JOB2"] = &annotationsUnreadableError{err: errors.New("cassini annotate exited 4")}
 	// JOB3's PROPFIND fails.
-	archive.stateErr["JOB3.opus"] = errors.New("PROPFIND -> 503")
+	archive.stateErr["JOB3"] = errors.New("PROPFIND -> 503")
 	// JOB4 is fine.
-	archive.put("JOB4.opus", "c4", hiringFile(t, testTagNamespaceA))
+	archive.put("JOB4", "c4", hiringFile(t, testTagNamespaceA))
 	// JOB5 was never indexed, and its download fails.
-	archive.put("JOB5.opus", "c5", annotateResult{})
-	archive.readErr["JOB5.opus"] = errors.New("timeout")
+	archive.put("JOB5", "c5", annotateResult{})
+	archive.readErr["JOB5"] = errors.New("timeout")
 	// JOB6 is named by the catalog but not held by the archive.
 
-	report := archive.rebuild(t, store, "JOB1.opus", "JOB2.opus", "JOB3.opus", "JOB4.opus", "JOB5.opus", "JOB6.opus")
+	report := archive.rebuild(t, store, "JOB1", "JOB2", "JOB3", "JOB4", "JOB5", "JOB6")
 	if report.Indexed != 1 || report.Unavailable != 1 || report.Failed != 4 {
 		t.Fatalf("report = %+v, want indexed=1 unavailable=1 failed=4", report)
 	}
 	if got, ok, _ := store.ResolveLabel(ctx, "hiring", allRecorded(t, store)); !ok || got != "tag_h" {
 		t.Errorf("a failed download dropped JOB1's marks")
 	}
-	if row := readAnnotationRow(t, store, "JOB1.opus"); row.state != annotationsStateIndexed || row.marks != 1 {
+	if row := readAnnotationRow(t, store, "JOB1"); row.state != annotationsStateIndexed || row.marks != 1 {
 		t.Errorf("JOB1 = %+v, want its earlier rows kept", row)
 	}
-	for _, name := range []string{"JOB2.opus"} {
+	for _, name := range []string{"JOB2"} {
 		if row := readAnnotationRow(t, store, name); row.state != annotationsStateUnavailable || row.container != "" {
 			t.Errorf("%s = %+v, want unavailable with no digest, so the next run reads it again", name, row)
 		}
 	}
 	var unknown int
-	if err := store.db.QueryRow(`SELECT count(*) FROM meeting_annotations WHERE opus_name='JOB5.opus'`).Scan(&unknown); err != nil || unknown != 0 {
+	if err := store.db.QueryRow(`SELECT count(*) FROM meeting_annotations WHERE meeting_id='JOB5'`).Scan(&unknown); err != nil || unknown != 0 {
 		t.Fatalf("transient failure must remain eligible for on-demand import: rows=%d err=%v", unknown, err)
 	}
-	coverage, _ := store.Coverage(ctx, []string{"JOB1.opus", "JOB2.opus", "JOB3.opus", "JOB4.opus", "JOB5.opus", "JOB6.opus"})
+	coverage, _ := store.Coverage(ctx, []string{"JOB1", "JOB2", "JOB3", "JOB4", "JOB5", "JOB6"})
 	if coverage != (annotationCoverage{Visible: 6, Indexed: 2}) {
 		t.Errorf("coverage = %+v, want visible=6 indexed=2", coverage)
 	}
@@ -176,12 +178,12 @@ func TestAnnotationBackfillRecordsFailuresAndCarriesOn(t *testing.T) {
 func TestAnnotationBackfillCountsAnUnknownFormatAsUnreadable(t *testing.T) {
 	store := newTestAnnotationStore(t)
 	archive := newFakeAnnotationArchive()
-	archive.put("JOB1.opus", "c1", annotateResult{Annotations: json.RawMessage(`{"format":"cassini.annotations.v9"}`)})
-	if report := archive.rebuild(t, store, "JOB1.opus"); report.Unavailable != 1 {
+	archive.put("JOB1", "c1", annotateResult{Annotations: json.RawMessage(`{"format":"cassini.annotations.v9"}`)})
+	if report := archive.rebuild(t, store, "JOB1"); report.Unavailable != 1 {
 		t.Fatalf("report = %+v, want unavailable=1", report)
 	}
-	if report := archive.rebuild(t, store, "JOB1.opus"); report.Unchanged != 1 || archive.reads["JOB1.opus"] != 1 {
-		t.Fatalf("report = %+v reads=%d, want it skipped by checksum", report, archive.reads["JOB1.opus"])
+	if report := archive.rebuild(t, store, "JOB1"); report.Unchanged != 1 || archive.reads["JOB1"] != 1 {
+		t.Fatalf("report = %+v reads=%d, want it skipped by checksum", report, archive.reads["JOB1"])
 	}
 }
 
@@ -189,14 +191,14 @@ func TestAnnotationBackfillCountsAnUnknownFormatAsUnreadable(t *testing.T) {
 // archive read, which is indistinguishable from an outage.
 func TestAnnotationBackfillForgetsVanishedMeetings(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	recordMarks(t, store, "GONE.opus", hiringFile(t, testTagNamespaceA))
+	recordMarks(t, store, "GONE", hiringFile(t, testTagNamespaceA))
 	archive := newFakeAnnotationArchive()
 
 	if report := archive.rebuild(t, store); report.Forgotten != 0 {
 		t.Fatalf("an empty target list forgot %d meetings", report.Forgotten)
 	}
-	archive.put("JOB1.opus", "c1", hiringFile(t, testTagNamespaceA))
-	if report := archive.rebuild(t, store, "JOB1.opus"); report.Forgotten != 1 {
+	archive.put("JOB1", "c1", hiringFile(t, testTagNamespaceA))
+	if report := archive.rebuild(t, store, "JOB1"); report.Forgotten != 1 {
 		t.Fatalf("report = %+v, want forgotten=1", report)
 	}
 	if recorded, _ := store.recordedContainers(context.Background()); len(recorded) != 1 {
