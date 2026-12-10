@@ -297,12 +297,20 @@ func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 	}()
 
 	var propfindDelay time.Duration = 150 * time.Millisecond
+	var propfindStatus int
 	base := s.client.Transport
 	if base == nil {
 		base = http.DefaultTransport
 	}
 	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.Method == "PROPFIND" {
+			if propfindStatus != 0 {
+				return &http.Response{
+					StatusCode: propfindStatus,
+					Body:       http.NoBody,
+					Header:     make(http.Header),
+				}, nil
+			}
 			select {
 			case <-time.After(propfindDelay):
 			case <-r.Context().Done():
@@ -369,5 +377,26 @@ func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 	}
 	if current, _, _ := s.rt.store.ImportJob(context.Background(), slow.ID); current.State != importStateStaged {
 		t.Fatalf("expected staged once DAV recovered, got %+v", current)
+	}
+
+	// An upstream HTTP 504 from Nextcloud's proxy is also coded as import_timed_out,
+	// whereas a permanent DAV refusal (403) settles an expired upload to upload_failed
+	// so it does not stay stuck in uploading forever.
+	upstream504 := prepareUpload(t, s, "alice", "proxy-timeout.opus")
+	propfindStatus = http.StatusGatewayTimeout
+	if gw := importDo(t, s, "POST", "/imports/"+upstream504.ID+"/staged", "alice", ""); gw.Code != http.StatusGatewayTimeout || !strings.Contains(gw.Body.String(), `"error_code":"import_timed_out"`) {
+		t.Fatalf("expected 504 import_timed_out for upstream 504, got %d %s", gw.Code, gw.Body.String())
+	}
+	forbidden := prepareUpload(t, s, "alice", "forbidden.opus")
+	_, err = s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), forbidden.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	propfindStatus = http.StatusForbidden
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != 200 {
+		t.Fatalf("list with 403 upload: %d %s", w.Code, w.Body.String())
+	}
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), forbidden.ID); current.State != importStateUploadFailed {
+		t.Fatalf("permanent 403 should settle expired upload to upload_failed, got %+v", current)
 	}
 }

@@ -309,7 +309,7 @@ func (c ExAppConfig) davDeleteUserFile(ctx context.Context, client *http.Client,
 	if resp.StatusCode == http.StatusNotFound || (resp.StatusCode >= 200 && resp.StatusCode < 300) {
 		return nil
 	}
-	return fmt.Errorf("DELETE %s -> %d", relPath, resp.StatusCode)
+	return davStatusError{method: "DELETE", path: relPath, status: resp.StatusCode}
 }
 
 // ncFilesProxy serves the installed Nextcloud archive as the current caller.

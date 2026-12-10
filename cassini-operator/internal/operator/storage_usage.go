@@ -259,7 +259,7 @@ func (c ExAppConfig) davListSizes(ctx context.Context, client *http.Client, user
 		return nil, true, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, false, fmt.Errorf("PROPFIND %s -> %d", relDir, resp.StatusCode)
+		return nil, false, davStatusError{method: "PROPFIND", path: relDir, status: resp.StatusCode}
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, storageUsageMaxMultistatus+1))
 	if err != nil {

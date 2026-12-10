@@ -418,7 +418,11 @@ func isImportTimeout(err error) bool {
 		return true
 	}
 	var netErr net.Error
-	return errors.As(err, &netErr) && netErr.Timeout()
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return true
+	}
+	var statusErr davStatusError
+	return errors.As(err, &statusErr) && (statusErr.status == http.StatusGatewayTimeout || statusErr.status == http.StatusRequestTimeout)
 }
 
 // writeImportError logs the raw failure for the administrator and answers the
@@ -648,7 +652,7 @@ func (s *importService) list(w http.ResponseWriter, r *http.Request, caller stri
 	}
 	for _, job := range jobs {
 		if uploadLeaseExpired(job) {
-			s.reconcileUploads(r.Context(), caller)
+			s.reconcileExpiredUploads(r.Context(), caller)
 			jobs, err = s.rt.store.ImportJobsFor(r.Context(), caller)
 			if err != nil {
 				s.writeImportError(w, "list imports after upload reconciliation", err)

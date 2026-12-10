@@ -528,7 +528,7 @@
     if (job.stagingState === "removed") return text.staged_removed_hint();
     const others = allJobs.filter((other) => other.id !== job.id && sameImportCandidate(job, other));
     if (others.some((other) => other.state === "done")) return text.staged_duplicate_hint();
-    if (others.some((other) => !importJobTerminal(other.state))) return text.staged_active_hint();
+    if (others.some((other) => !importJobTerminal(other.state) && other.state !== "uploading")) return text.staged_active_hint();
     return text.staged_hint();
   }
 

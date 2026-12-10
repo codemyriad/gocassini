@@ -3,6 +3,7 @@ package operator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -148,10 +149,24 @@ func (s *importService) inspectUpload(ctx context.Context, job ImportJob) (bool,
 	return ok && current.State == importStateStaged, nil
 }
 
+func isPermanentDAVInspectError(err error) bool {
+	if errors.Is(err, errDAVInvalidMultistatus) {
+		return true
+	}
+	var statusErr davStatusError
+	if !errors.As(err, &statusErr) {
+		return false
+	}
+	return statusErr.status >= 400 && statusErr.status < 500 &&
+		statusErr.status != http.StatusRequestTimeout &&
+		statusErr.status != http.StatusLocked &&
+		statusErr.status != http.StatusTooManyRequests
+}
+
 // reconcileUploads settles the caller's uploads whose lease has lapsed — the
 // browser went away without reporting the PUT's outcome, so the file decides.
-// A transient DAV/context failure leaves the row pending for the next check
-// rather than failing an upload whose file was never inspected.
+// A transient DAV/context failure leaves the row pending for the next check;
+// a permanent DAV refusal marks it upload_failed so it does not stay stuck.
 func (s *importService) reconcileUploads(ctx context.Context, caller string) {
 	if jobs, err := s.rt.store.ImportJobsFor(ctx, caller); err == nil {
 		expired := false
@@ -165,6 +180,10 @@ func (s *importService) reconcileUploads(ctx context.Context, caller string) {
 			return
 		}
 	}
+	s.reconcileExpiredUploads(ctx, caller)
+}
+
+func (s *importService) reconcileExpiredUploads(ctx context.Context, caller string) {
 	_ = s.withUserLock(ctx, caller, func(ctx context.Context) error {
 		jobs, err := s.rt.store.ImportJobsFor(ctx, caller)
 		if err != nil {
@@ -179,6 +198,11 @@ func (s *importService) reconcileUploads(ctx context.Context, caller string) {
 			}
 			if _, err := s.inspectUpload(ctx, job); err != nil {
 				s.logf("inspect upload %s: %v", job.ID, err)
+				if isPermanentDAVInspectError(err) {
+					dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+					_ = s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
+					cancel()
+				}
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}

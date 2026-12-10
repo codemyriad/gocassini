@@ -410,6 +410,14 @@ it("explains Retry and Remove on staged uploads, warning when another import of 
  open(provider);
  await expect.element(page.getByText(text.staged_hint(), { exact: true })).toBeVisible();
 
+ // Another unconfirmed upload still in flight does not claim the import is already running.
+ jobs = [
+  { ...job("attempt-2", "uploading"), sourceName: "Chris - Talk.opus" },
+  { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" },
+ ];
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText(text.staged_hint(), { exact: true })).toBeVisible();
+
  jobs = [
   { ...job("attempt-2", "validating"), sourceName: "Chris - Talk.opus" },
   { ...job("attempt-1", "staged"), sourceName: "Chris - Talk.opus" },
