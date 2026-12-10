@@ -26,13 +26,28 @@ var errOpusTagNotFound = errors.New("tag not found in the recording's head")
 // to case, as Vorbis comments do. A stream cut off by the limit is read as
 // far as it goes.
 func readOpusTag(r io.Reader, key string, limit int64) (string, error) {
-	tags, err := opusTagsPacketHead(io.LimitReader(r, limit))
+	tags, err := readOpusTags(r, []string{key}, limit)
 	if err != nil {
 		return "", err
 	}
-	if len(tags) < 8 || string(tags[:8]) != "OpusTags" {
-		return "", fmt.Errorf("not an Ogg/Opus recording: the second packet is not OpusTags")
+	value, ok := tags[strings.ToUpper(key)]
+	if !ok {
+		return "", errOpusTagNotFound
 	}
+	return value, nil
+}
+
+// readOpusTags is readOpusTag for several keys at once: the ones found, by
+// upper-case key. A file holding none of them answers an empty map.
+func readOpusTags(r io.Reader, keys []string, limit int64) (map[string]string, error) {
+	tags, err := opusTagsPacketHead(io.LimitReader(r, limit))
+	if err != nil {
+		return nil, err
+	}
+	if len(tags) < 8 || string(tags[:8]) != "OpusTags" {
+		return nil, fmt.Errorf("not an Ogg/Opus recording: the second packet is not OpusTags")
+	}
+	found := map[string]string{}
 	rest := tags[8:]
 	next := func() ([]byte, bool) {
 		if len(rest) < 4 {
@@ -47,24 +62,32 @@ func readOpusTag(r io.Reader, key string, limit int64) (string, error) {
 		return field, true
 	}
 	if _, ok := next(); !ok { // vendor
-		return "", errOpusTagNotFound
+		return found, nil
 	}
 	if len(rest) < 4 {
-		return "", errOpusTagNotFound
+		return found, nil
 	}
 	count := binary.LittleEndian.Uint32(rest)
 	rest = rest[4:]
-	prefix := strings.ToUpper(key) + "="
-	for i := uint32(0); i < count; i++ {
+	wanted := map[string]bool{}
+	for _, key := range keys {
+		wanted[strings.ToUpper(key)] = true
+	}
+	for i := uint32(0); i < count && len(found) < len(wanted); i++ {
 		comment, ok := next()
 		if !ok {
 			break
 		}
-		if len(comment) >= len(prefix) && strings.ToUpper(string(comment[:len(prefix)])) == prefix {
-			return string(comment[len(prefix):]), nil
+		key, value, ok := strings.Cut(string(comment), "=")
+		if !ok {
+			continue
+		}
+		key = strings.ToUpper(key)
+		if _, seen := found[key]; wanted[key] && !seen {
+			found[key] = value
 		}
 	}
-	return "", errOpusTagNotFound
+	return found, nil
 }
 
 // opusTagsPacketHead is the start of the second packet of the stream's first

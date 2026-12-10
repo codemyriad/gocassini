@@ -182,22 +182,21 @@ Flags:
 // archiveBackfillTargets reads the owner archive. The local metadata database
 // is disposable and may be empty after a volume restore.
 func (c ExAppConfig) archiveBackfillTargets(ctx context.Context) ([]searchBackfillTarget, error) {
-	names, err := c.ownerRecordingNames(ctx, &http.Client{Timeout: ncProvisionTimeout})
+	client := &http.Client{Timeout: ncProvisionTimeout}
+	names, err := c.ownerRecordingNames(ctx, client)
 	if err != nil {
 		return nil, err
 	}
-	return backfillTargetsFromNames(names), nil
+	return backfillTargetsFromRefs(c.archiveMeetingRefs(ctx, client, names)), nil
 }
 
-// backfillTargetsFromNames turns an owner listing into targets, one per
-// meeting id in id order, leaving out names that make no job id. An id listed
-// in both formats is one meeting, read from its recording, as the key
-// migrations decided.
-func backfillTargetsFromNames(names map[int64]string) []searchBackfillTarget {
-	formats := make(map[string]meetingFormat, len(names))
-	for _, name := range names {
-		ref, ok := meetingRefFromFileName(name)
-		if !ok || !validMeetingID(ref.ID) || strings.ContainsAny(ref.ID, "\r\n") {
+// backfillTargetsFromRefs turns the archive's meetings into targets, one per
+// meeting id in id order. An id with a file in both formats is one meeting,
+// read from its recording, as the key migrations decided.
+func backfillTargetsFromRefs(refs map[int64]meetingRef) []searchBackfillTarget {
+	formats := make(map[string]meetingFormat, len(refs))
+	for _, ref := range refs {
+		if !validMeetingID(ref.ID) || strings.ContainsAny(ref.ID, "\r\n") {
 			continue
 		}
 		if formats[ref.ID] != meetingFormatOpus {

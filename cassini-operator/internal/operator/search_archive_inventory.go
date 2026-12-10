@@ -41,6 +41,7 @@ func (rt *Runtime) searchInventory(ctx context.Context) (searchArchiveInventory,
 		if err != nil || !cfg.Active {
 			return searchArchiveInventory{}, false, nil
 		}
+		cfg.lifecycle = rt.store
 		client := &http.Client{Timeout: ncProvisionTimeout}
 		names, err := cfg.ownerRecordingNames(ctx, client)
 		if err != nil {
@@ -53,11 +54,13 @@ func (rt *Runtime) searchInventory(ctx context.Context) (searchArchiveInventory,
 			// internal stamp and wrong for a field the panel renders as an age.
 			CheckedAt: time.Now().UTC().Format(time.RFC3339),
 		}
-		// Keyed by Nextcloud file id, which is what makes it a recovery lookup
-		// elsewhere. Coverage joins on the name, as the index does.
-		for _, name := range names {
-			if id := meetingIDFromFileName(name); id != "" {
-				inventory.MeetingIDs = append(inventory.MeetingIDs, id)
+		// Coverage joins on the meeting id, as the index does; which meeting
+		// a file holds comes from its Nextcloud id, not its name.
+		seen := map[string]bool{}
+		for _, ref := range cfg.archiveMeetingRefs(ctx, client, names) {
+			if !seen[ref.ID] {
+				seen[ref.ID] = true
+				inventory.MeetingIDs = append(inventory.MeetingIDs, ref.ID)
 			}
 		}
 		return inventory, true, nil

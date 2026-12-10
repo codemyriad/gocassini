@@ -711,9 +711,9 @@ func TestBackfillJSONAfterSourceMediaDeletion(t *testing.T) {
 // The owner listing makes one target per meeting: a meeting listed in both
 // formats is read once, from its recording; names that make no id are left out.
 func TestBackfillTargetsFromNamesOnePerMeeting(t *testing.T) {
-	got := backfillTargetsFromNames(map[int64]string{
+	got := backfillTargetsFromRefs(ExAppConfig{}.archiveMeetingRefs(context.Background(), nil, map[int64]string{
 		1: "B.json", 2: "A.json", 3: "A.opus", 4: "notes.txt", 5: "C.opus",
-	})
+	}))
 	want := []searchBackfillTarget{{"A", meetingFormatOpus}, {"B", meetingFormatJSON}, {"C", meetingFormatOpus}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("targets = %v, want %v", got, want)

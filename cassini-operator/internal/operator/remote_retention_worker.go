@@ -76,13 +76,10 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 	// Two files for one meeting, one per format, leave it unclear which one
 	// retention manages. That meeting is left alone; the others go ahead.
 	ambiguous := map[string]bool{}
-	for id, name := range names {
-		ref, ok := meetingRefFromFileName(name)
-		if !ok {
-			// The inventory lists meeting files only; anything else has no
-			// provenance to establish.
-			continue
-		}
+	// Which meeting a file holds comes from its Nextcloud id (or, before
+	// readable names, its name, or else its tags); a file none of those
+	// names has no provenance to establish.
+	for id, ref := range s.exapp.archiveMeetingRefs(ctx, s.client, names) {
 		logical := ref.ID
 		formats[id] = ref.Format
 		if previous, ok := ids[logical]; ok && previous != id {
@@ -121,16 +118,11 @@ func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLi
 	// the archive, exactly as a successful publish is for a recording job. The
 	// import engine adopts the lifecycle row eagerly, so this matters after a
 	// rebuild of the lifecycle ledger, when adoption has to be re-established.
-	imports, err := s.rt.store.doneImportDeliveries(ctx)
+	imports, err := s.rt.store.doneImportIDs(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, imported := range imports {
-		ref, ok := meetingRefFromFileName(imported)
-		if !ok {
-			continue
-		}
-		name := ref.ID
+	for _, name := range imports {
 		if _, ok := byName[name]; ok {
 			continue
 		}

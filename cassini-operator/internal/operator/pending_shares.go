@@ -138,7 +138,7 @@ func (rt *Runtime) sharingForCaller(ctx context.Context, caller string) setupSha
 	}
 	refused, dismissedRefused := splitDismissed(refused, dismissed)
 	refusedStarted, dismissedStarted := splitDismissed(refusedStarted, dismissed)
-	entries := groupPendingRecordingShares(pending, retired)
+	entries := groupPendingRecordingShares(pending, retired, rt.meetingIDsByFileID(ctx))
 	jobIDs := make([]string, 0, len(entries))
 	for _, entry := range entries {
 		jobIDs = append(jobIDs, entry.JobID)
@@ -215,8 +215,10 @@ func (rt *Runtime) recordingNotices(ctx context.Context, jobIDs []string) []reco
 // pendingRecordingJobID says which published meeting a pending share is for,
 // or false for any other pending share — a document a colleague shared, a
 // folder — which this never mentions. The file must be Cassini's: the
-// recordings owner's, and named like a meeting file.
-func pendingRecordingJobID(share ncShare) (string, bool) {
+// recordings owner's, and a meeting file. Which meeting is decided by its
+// Nextcloud id in the lifecycle ledger (byFileID), or for a file from before
+// readable names, by its <id>.<ext> name.
+func pendingRecordingJobID(share ncShare, byFileID map[int64]string) (string, bool) {
 	owner := strings.TrimSpace(share.UIDFileOwner)
 	if owner == "" {
 		owner = strings.TrimSpace(share.UIDOwner)
@@ -224,22 +226,43 @@ func pendingRecordingJobID(share ncShare) (string, bool) {
 	if owner != ncRecordingsOwner || (share.ItemType != "" && share.ItemType != "file") {
 		return "", false
 	}
+	if id := byFileID[share.FileSource]; share.FileSource > 0 && validMeetingID(id) {
+		return id, true
+	}
 	name := path.Base(strings.TrimSpace(share.Path))
 	id := meetingIDFromFileName(name)
-	if id == "" || strings.ContainsAny(id, "/\\\x00") {
+	if id == "" || strings.ContainsAny(id, "/\\\x00") || !looksLikeMeetingID(id) {
 		return "", false
 	}
 	return id, true
 }
 
+// meetingIDsByFileID is which meeting each archive file holds, from the
+// lifecycle ledger; empty (names decide) when it cannot be read.
+func (rt *Runtime) meetingIDsByFileID(ctx context.Context) map[int64]string {
+	out := map[int64]string{}
+	if rt.store == nil {
+		return out
+	}
+	rows, err := rt.store.meetingLifecyclesByFileID(ctx)
+	if err != nil {
+		rt.logger.Printf("pending shares: read the lifecycle ledger: %v (file names decide)", err)
+		return out
+	}
+	for fileID, row := range rows {
+		out[fileID] = row.Name
+	}
+	return out
+}
+
 // groupPendingRecordingShares keeps the pending shares that are recording
 // files, one entry per meeting, without the facts. Retired meetings — expired
 // or deleted — are left out: there is nothing left to accept.
-func groupPendingRecordingShares(shares []ncShare, retired map[string]bool) []pendingRecordingShare {
+func groupPendingRecordingShares(shares []ncShare, retired map[string]bool, byFileID map[int64]string) []pendingRecordingShare {
 	byJob := map[string]*pendingRecordingShare{}
 	order := []string{}
 	for _, share := range shares {
-		jobID, ok := pendingRecordingJobID(share)
+		jobID, ok := pendingRecordingJobID(share, byFileID)
 		if !ok || share.ID <= 0 || retired[jobID] {
 			continue
 		}

@@ -87,12 +87,13 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 			break
 		}
 	}
-	var ownerNames map[int64]string
+	var ownerRefs map[int64]meetingRef
 	if missing {
-		ownerNames, err = c.ownerRecordingNames(ctx, client)
+		ownerNames, err := c.ownerRecordingNames(ctx, client)
 		if err != nil {
 			return directShareSnapshot{}, fmt.Errorf("recover meeting names: %w", err)
 		}
+		ownerRefs = c.archiveMeetingRefs(ctx, client, ownerNames)
 	}
 	result := directShareSnapshot{entries: []json.RawMessage{}, paths: map[string]string{}}
 	type datedEntry struct {
@@ -125,14 +126,10 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 			name = catalogEntryMeetingID(meetingPath(probe.AudioPath, probe.MeetingPath), "")
 			sortKey = meetingSortKey(probe.DateLabel, probe.RecordedAtUTC)
 		} else {
-			// The owner's current archive inventory gives the original name
+			// The owner's current archive says which meeting the file holds,
 			// even if the recipient renamed their share mount. It also keeps
 			// unrelated files owned by the service account out of Cassini.
-			name = ownerNames[share.FileSource]
-			if name == "" {
-				continue
-			}
-			ref, ok := meetingRefFromFileName(name)
+			ref, ok := ownerRefs[share.FileSource]
 			if !ok {
 				continue
 			}

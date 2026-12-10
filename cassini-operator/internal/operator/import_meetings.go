@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -233,6 +234,13 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	ref := meetingRef{ID: req.ImportID, Format: format}
 	name := ref.fileName()
 	remote := ref.legacyArchivePath()
+	// A re-run goes back over the file the first run delivered, wherever it
+	// is now: the ledger row follows it by Nextcloud id.
+	if row, ok, err := s.rt.store.meetingLifecycleByID(ctx, ref.ID); err != nil {
+		return result, err
+	} else if ok && row.State == "active" && row.Format == format && row.Path != "" {
+		remote, name = row.Path, path.Base(row.Path)
+	}
 	for _, dir := range recordingsTreeDirs(ncRecordingsRoot) {
 		if err := s.cfg.davMkcol(ctx, s.client, ncRecordingsOwner, dir); err != nil {
 			return result, fmt.Errorf("create private archive directory %s: %w", dir, err)
@@ -356,15 +364,11 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 // meeting retired since has nobody left to share with.
 func (imp *meetingImporter) completeShares(ctx context.Context, job ImportJob) (waiting, refused []skippedShare, err error) {
 	s := imp.sink
-	name := job.DeliveredName
-	if name == "" || len(job.Sharing.Waiting) == 0 {
+	if job.DeliveredName == "" || len(job.Sharing.Waiting) == 0 {
 		return nil, nil, nil
 	}
-	id := meetingIDFromFileName(name)
-	if id == "" {
-		// Not one of ours: say so, rather than fail on a blank id below.
-		return nil, nil, fmt.Errorf("import %s delivered %q, which names no meeting", job.ID, name)
-	}
+	// An imported meeting's id is its import's, whatever its file is called.
+	id := job.ID
 	if s.cfg.retiredMeetingReasonByID(ctx, id) != "" {
 		return nil, nil, nil
 	}

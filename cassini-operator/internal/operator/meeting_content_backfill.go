@@ -26,26 +26,38 @@ func contentIDFrom(r io.Reader, format meetingFormat) (string, error) {
 	if format != meetingFormatJSON {
 		return readContentID(r)
 	}
+	tags, err := transcriptionTags(r)
+	if err != nil {
+		return "", err
+	}
+	value, ok := tags["CASSINI_MEETING_ID"]
+	if !ok {
+		return "", errOpusTagNotFound
+	}
+	id := strings.ToLower(strings.TrimSpace(value))
+	if !validContentID(id) {
+		return "", fmt.Errorf("the document's CASSINI_MEETING_ID %q is not a content id", value)
+	}
+	return id, nil
+}
+
+// transcriptionTags are a transcription document's tags, by upper-case key.
+func transcriptionTags(r io.Reader) (map[string]string, error) {
 	var doc struct {
 		Tags map[string]string `json:"tags"`
 	}
 	limited := &io.LimitedReader{R: r, N: maxTranscriptionContentRead + 1}
 	if err := json.NewDecoder(limited).Decode(&doc); err != nil {
 		if limited.N <= 0 {
-			return "", fmt.Errorf("the transcription document is larger than %d MiB", maxTranscriptionContentRead>>20)
+			return nil, fmt.Errorf("the transcription document is larger than %d MiB", maxTranscriptionContentRead>>20)
 		}
-		return "", fmt.Errorf("read the transcription document: %w", err)
+		return nil, fmt.Errorf("read the transcription document: %w", err)
 	}
+	tags := make(map[string]string, len(doc.Tags))
 	for key, value := range doc.Tags {
-		if strings.EqualFold(key, "CASSINI_MEETING_ID") {
-			id := strings.ToLower(strings.TrimSpace(value))
-			if !validContentID(id) {
-				return "", fmt.Errorf("the document's CASSINI_MEETING_ID %q is not a content id", value)
-			}
-			return id, nil
-		}
+		tags[strings.ToUpper(key)] = value
 	}
-	return "", errOpusTagNotFound
+	return tags, nil
 }
 
 // localContentID is the content id of a meeting file on this disk.
@@ -133,7 +145,7 @@ func (rt *Runtime) backfillMeetingContent(ctx context.Context, cfg ExAppConfig, 
 		return 0, err
 	}
 	var recorded, unreadable, failed int
-	for _, target := range backfillTargetsFromNames(names) {
+	for _, target := range backfillTargetsFromRefs(cfg.archiveMeetingRefs(ctx, client, names)) {
 		if known[target.JobID] {
 			continue
 		}

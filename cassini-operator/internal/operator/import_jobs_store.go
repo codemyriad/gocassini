@@ -583,3 +583,26 @@ func (s *Store) ClearImportJob(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE import_jobs SET cleared_at=?,updated_at=? WHERE id=? AND state!=? AND cleared_at=''`, now, now, id, importStateDone)
 	return err
 }
+
+// doneImportIDs lists the ids of completed imports that delivered a file:
+// the meetings this installation placed in the archive by importing, named
+// by id like every meeting, whatever their files are called.
+func (s *Store) doneImportIDs(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id FROM import_jobs WHERE state=? AND delivered_name!=''`, importStateDone)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		if validMeetingID(id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
+}

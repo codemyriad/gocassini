@@ -464,11 +464,12 @@ type topicsArchiveListing struct {
 // topicsArchiveListing lists the owner archive and the meetings folder the
 // listing came from, in one PROPFIND (or one cached reading of it).
 func (c ExAppConfig) topicsArchiveListing(ctx context.Context) (topicsArchiveListing, error) {
-	names, folder, err := c.ownerRecordingInventory(ctx, &http.Client{Timeout: ncProvisionTimeout})
+	client := &http.Client{Timeout: ncProvisionTimeout}
+	names, folder, err := c.ownerRecordingInventory(ctx, client)
 	if err != nil {
 		return topicsArchiveListing{}, err
 	}
-	return topicsArchiveListing{targets: backfillTargetsFromNames(names), folderID: folder}, nil
+	return topicsArchiveListing{targets: backfillTargetsFromRefs(c.archiveMeetingRefs(ctx, client, names)), folderID: folder}, nil
 }
 
 // archiveListing reads the archive's recordings once for a reconcile pass,
