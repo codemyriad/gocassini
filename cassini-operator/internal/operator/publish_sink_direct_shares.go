@@ -79,18 +79,14 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 		return "", err
 	}
 	// A meeting published before goes back over its own file, wherever and
-	// whatever it is now: the ledger row follows it by Nextcloud id. A first
-	// publish gets a readable name (#475).
-	if row, ok, err := s.rt.store.meetingLifecycleByID(ctx, d.JobID); err != nil {
+	// whatever it is called now: found by its Nextcloud id. A first publish
+	// gets a readable name (#475).
+	ours := func(_, jobID string) bool { return jobID == d.JobID }
+	target, err := s.rt.meetingDeliveryTarget(ctx, s.cfg, s.client, entry, meeting, ours)
+	if err != nil {
 		return "", err
-	} else if ok && row.State == "active" && row.Format == format && row.Path != "" {
-		remote = row.Path
-	} else {
-		ours := func(_, jobID string) bool { return jobID == d.JobID }
-		if remote, err = s.cfg.firstDeliveryRemote(ctx, s.client, entry, meeting, ours); err != nil {
-			return "", err
-		}
 	}
+	remote = target.remote
 
 	before, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)
 	if err != nil {
@@ -147,6 +143,11 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 	// Best-effort: a meeting whose content id is not recorded goes
 	// unrecognised as a duplicate until the next start's backfill reads it.
 	s.rt.recordPublishedContent(ctx, meeting, local)
+	if target.replaces != nil {
+		if err := s.rt.replaceMeetingFile(ctx, s.cfg, s.client, *target.replaces, meeting, after.FileID, remote); err != nil {
+			return "", err
+		}
+	}
 	// Best-effort as well: the retention pass adopts a published meeting it
 	// finds, but only this run knows for certain which file it is.
 	s.rt.adoptPublishedMeeting(ctx, meeting, after.FileID, remote, entry)

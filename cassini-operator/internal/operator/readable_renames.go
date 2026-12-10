@@ -3,6 +3,7 @@ package operator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"path"
@@ -43,30 +44,34 @@ func (c ExAppConfig) davMove(ctx context.Context, client *http.Client, userID, f
 }
 
 // readableNameEntry is what a meeting's file name is made of: its dates from
-// the metadata index and its title as Browse shows it, a rename first. nil
-// when the index has no entry for the file: the name would be a guess.
-func (rt *Runtime) readableNameEntry(ctx context.Context, meetingID string, fileID int64) json.RawMessage {
+// the metadata index and its title as Browse shows it, a rename first. nil,
+// without an error, when the index has no entry for the file: the name would
+// be a guess. A store it cannot read is an error, never a guess either.
+func (rt *Runtime) readableNameEntry(ctx context.Context, meetingID string, fileID int64) (json.RawMessage, error) {
 	if rt.meetingMetadata == nil {
-		return nil
+		return nil, nil
 	}
 	entries, err := rt.meetingMetadata.EntriesFor(ctx, []int64{fileID})
-	if err != nil || len(entries[fileID]) == 0 {
-		return nil
+	if err != nil {
+		return nil, fmt.Errorf("read the metadata of file %d: %w", fileID, err)
+	}
+	if len(entries[fileID]) == 0 {
+		return nil, nil
 	}
 	var fields map[string]any
 	if err := json.Unmarshal(entries[fileID], &fields); err != nil {
-		return nil
+		return nil, fmt.Errorf("read the metadata of file %d: %w", fileID, err)
 	}
 	if store := rt.annotationReads(); store != nil {
-		if titles, err := store.Titles(ctx, []string{meetingID}); err == nil && strings.TrimSpace(titles[meetingID]) != "" {
+		titles, err := store.Titles(ctx, []string{meetingID})
+		if err != nil {
+			return nil, fmt.Errorf("read the title of meeting %s: %w", meetingID, err)
+		}
+		if strings.TrimSpace(titles[meetingID]) != "" {
 			fields["title"] = titles[meetingID]
 		}
 	}
-	out, err := json.Marshal(fields)
-	if err != nil {
-		return nil
-	}
-	return out
+	return json.Marshal(fields)
 }
 
 // renameToReadable moves a meeting's file to the readable name it should
@@ -78,12 +83,24 @@ func (rt *Runtime) renameToReadable(ctx context.Context, cfg ExAppConfig, client
 	if err != nil || !ok || row.State != "active" || row.FileID <= 0 || row.Path == "" {
 		return false, err
 	}
-	entry := rt.readableNameEntry(ctx, meetingID, row.FileID)
-	if entry == nil {
-		return false, nil
+	entry, err := rt.readableNameEntry(ctx, meetingID, row.FileID)
+	if err != nil || entry == nil {
+		return false, err
+	}
+	// The file may have been renamed or moved in Files since: move it from
+	// where it is.
+	from, err := cfg.currentMeetingPath(ctx, client, row)
+	if err != nil {
+		return false, err
+	}
+	current := path.Base(from)
+	// A readable name keeps its day: only the title follows a rename.
+	if day := isoDatePrefix.FindString(current); day != "" && !looksLikeMeetingID(strings.TrimSuffix(current, path.Ext(current))) {
+		if entry, err = withNameDay(entry, day); err != nil {
+			return false, err
+		}
 	}
 	ref := meetingRef{ID: meetingID, Format: row.Format}
-	current := path.Base(row.Path)
 	for _, n := range append(append([]int(nil), readableShortIDLengths...), 0) {
 		if readableMeetingName(entry, ref, n) == current {
 			return false, nil
@@ -94,18 +111,29 @@ func (rt *Runtime) renameToReadable(ctx context.Context, cfg ExAppConfig, client
 	if err != nil {
 		return false, err
 	}
-	if err := cfg.davMove(ctx, client, ncRecordingsOwner, row.Path, target); err != nil {
+	if err := cfg.davMove(ctx, client, ncRecordingsOwner, from, target); err != nil {
 		return false, err
 	}
-	state, err := cfg.davPropfindLeafState(ctx, client, ncRecordingsOwner, target)
-	if err != nil || !state.Exists || state.FileID != row.FileID {
-		return true, fmt.Errorf("after moving %s to %s, Nextcloud does not show file %d there: %v", row.Path, target, row.FileID, err)
-	}
-	if err := rt.store.moveMeetingLifecyclePath(ctx, meetingID, row.FileID, row.Path, target); err != nil {
-		return true, fmt.Errorf("record the move of %s to %s: %w", row.Path, target, err)
-	}
+	// Nextcloud took the move: record it before anything else can fail, or
+	// the ledger would point at a path that no longer exists.
 	cfg.forgetOwnerListing()
+	if err := rt.store.moveMeetingLifecyclePath(ctx, meetingID, row.FileID, from, target); err != nil {
+		return true, fmt.Errorf("record the move of %s to %s: %w", from, target, err)
+	}
+	if state, err := cfg.davPropfindLeafState(ctx, client, ncRecordingsOwner, target); err != nil || !state.Exists || state.FileID != row.FileID {
+		rt.logger.Printf("WARNING: readable name: after moving %s to %s, Nextcloud does not show file %d there (%v); the next archive listing finds it by id", from, target, row.FileID, err)
+	}
 	return true, nil
+}
+
+// withNameDay fixes the day a name is made with (readableNameDayKey).
+func withNameDay(entry json.RawMessage, day string) (json.RawMessage, error) {
+	var fields map[string]any
+	if err := json.Unmarshal(entry, &fields); err != nil {
+		return nil, err
+	}
+	fields[readableNameDayKey] = day
+	return json.Marshal(fields)
 }
 
 // renameAfterSync renames a meeting's file once an annotation write has
@@ -231,16 +259,28 @@ func (rt *Runtime) renameLegacyFile(ctx context.Context, cfg ExAppConfig, client
 		return false, err
 	}
 	defer release()
-	if err := cfg.meetingNotRetiredByID(ctx, ref.ID); err != nil {
+	if err := cfg.meetingNotRetiredByID(ctx, ref.ID); errors.Is(err, errMeetingRetired) {
 		return false, nil
+	} else if err != nil {
+		return false, err
 	}
-	entry := rt.readableNameEntry(ctx, ref.ID, fileID)
+	entry, err := rt.readableNameEntry(ctx, ref.ID, fileID)
+	if err != nil {
+		return false, err
+	}
 	if entry == nil {
 		return false, nil // the index does not know the meeting yet
 	}
 	rt.adoptPublishedMeeting(ctx, ref, fileID, remote, entry)
-	if row, ok, err := rt.store.meetingLifecycleByID(ctx, ref.ID); err != nil || !ok || row.FileID != fileID {
-		return false, err // another file is this meeting's, or adoption failed (logged)
+	row, ok, err := rt.store.meetingLifecycleByID(ctx, ref.ID)
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		return false, fmt.Errorf("meeting %s could not be adopted (logged above)", ref.ID)
+	}
+	if row.FileID != fileID {
+		return false, nil // another file is this meeting's
 	}
 	return rt.renameToReadable(ctx, cfg, client, ref.ID)
 }

@@ -269,3 +269,29 @@ func (s *Store) moveMeetingLifecyclePath(ctx context.Context, meetingID string, 
 	_, err := s.db.ExecContext(ctx, `UPDATE meeting_lifecycle SET document_path=? WHERE name=? AND file_id=? AND document_path=?`, to, meetingID, fileID, from)
 	return err
 }
+
+// retargetMeetingLifecycle records that a meeting's file is now another
+// file: a re-run delivered it in the other format, or a delivery made a new
+// file for one deleted from the archive. Only an active row moves, and only
+// from the file the caller saw.
+func (s *Store) retargetMeetingLifecycle(ctx context.Context, meetingID string, fromFileID, toFileID int64, toPath string, format meetingFormat) error {
+	if err := checkMeetingID(meetingID); err != nil {
+		return err
+	}
+	if err := retentionLeafPath(toPath); err != nil {
+		return err
+	}
+	if toFileID <= 0 || (format != meetingFormatOpus && format != meetingFormatJSON) {
+		return fmt.Errorf("retarget meeting %s: invalid file %d or format %q", meetingID, toFileID, format)
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE meeting_lifecycle SET file_id=?, document_path=?, format=? WHERE name=? AND file_id=? AND state='active'`, toFileID, toPath, string(format), meetingID, fromFileID)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n != 1 {
+		return fmt.Errorf("retarget meeting %s: no active row for file %d", meetingID, fromFileID)
+	}
+	return nil
+}

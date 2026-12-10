@@ -2,7 +2,9 @@ package operator
 
 import (
 	"context"
+	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -42,7 +44,16 @@ const archiveUnknownTagsTTL = time.Hour
 // the meeting it holds. A file none of the three ways names is left out and
 // logged once.
 func (c ExAppConfig) archiveMeetingRefs(ctx context.Context, client *http.Client, names map[int64]string) map[int64]meetingRef {
+	refs, _ := c.archiveMeetingRefsBySource(ctx, client, names)
+	return refs
+}
+
+// archiveMeetingRefsBySource is archiveMeetingRefs, also answering which
+// files only their tags tie to a meeting: a copy made in Files carries its
+// original's tags, so those are the weakest claim.
+func (c ExAppConfig) archiveMeetingRefsBySource(ctx context.Context, client *http.Client, names map[int64]string) (map[int64]meetingRef, map[int64]bool) {
 	refs := make(map[int64]meetingRef, len(names))
+	fromTags := map[int64]bool{}
 	var rows map[int64]meetingLifecycle
 	if c.lifecycle != nil {
 		var err error
@@ -66,9 +77,10 @@ func (c ExAppConfig) archiveMeetingRefs(ctx context.Context, client *http.Client
 		}
 		if ref, ok := c.meetingFromTags(ctx, client, fileID, name, format); ok {
 			refs[fileID] = ref
+			fromTags[fileID] = true
 		}
 	}
-	return refs
+	return refs, fromTags
 }
 
 // looksLikeMeetingID is whether a file name's stem can be an id Cassini
@@ -107,14 +119,39 @@ func (c ExAppConfig) meetingFromTags(ctx context.Context, client *http.Client, f
 		if ctx.Err() != nil {
 			return meetingRef{}, false
 		}
+		if !errors.Is(err, errNoMeetingInTags) && !errors.Is(err, errUnreadableTags) {
+			// Nextcloud or the store failed, not the file: ask again next time.
+			log.Printf("archive: cannot read which meeting %s (file %d) is: %v", name, fileID, err)
+			return meetingRef{}, false
+		}
 		log.Printf("archive: %s (file %d) names no meeting Cassini knows: %v", name, fileID, err)
 	}
 	archiveTagReads.Store(fileID, archiveTagRead{ref: ref, at: time.Now()})
 	return ref, ref.ID != ""
 }
 
-// errNoMeetingInTags is a file whose tags name no meeting this Cassini has.
-var errNoMeetingInTags = errors.New("its tags name no meeting here")
+// errNoMeetingInTags is a file whose tags name no meeting this Cassini has,
+// and errUnreadableTags one whose tags cannot be read at all. Either is an
+// answer about the file, remembered for archiveUnknownTagsTTL.
+var (
+	errNoMeetingInTags = errors.New("its tags name no meeting here")
+	errUnreadableTags  = errors.New("its tags cannot be read")
+)
+
+// bodyErrReader remembers a failure reading a body, so a download cut short
+// is told apart from a file whose contents make no sense.
+type bodyErrReader struct {
+	r   io.Reader
+	err error
+}
+
+func (b *bodyErrReader) Read(p []byte) (int, error) {
+	n, err := b.r.Read(p)
+	if err != nil && err != io.EOF {
+		b.err = err
+	}
+	return n, err
+}
 
 func (c ExAppConfig) readMeetingFromTags(ctx context.Context, client *http.Client, name string, format meetingFormat) (meetingRef, error) {
 	resp, err := c.davGet(ctx, client, ncRecordingsOwner, ncRecordingsRoot+"/meetings/"+name)
@@ -122,9 +159,13 @@ func (c ExAppConfig) readMeetingFromTags(ctx context.Context, client *http.Clien
 		return meetingRef{}, err
 	}
 	defer drainClose(resp.Body)
-	contentID, jobID, err := meetingTagsFrom(resp.Body, format)
+	body := &bodyErrReader{r: resp.Body}
+	contentID, jobID, err := meetingTagsFrom(body, format)
+	if body.err != nil {
+		return meetingRef{}, fmt.Errorf("read %s: %w", name, body.err)
+	}
 	if err != nil {
-		return meetingRef{}, err
+		return meetingRef{}, fmt.Errorf("%w: %v", errUnreadableTags, err)
 	}
 	store := c.lifecycle
 	if contentID != "" {
@@ -144,6 +185,8 @@ func (c ExAppConfig) readMeetingFromTags(ctx context.Context, client *http.Clien
 	if jobID != "" && validMeetingID(jobID) {
 		if _, err := store.GetJob(ctx, jobID); err == nil {
 			return meetingRef{ID: jobID, Format: format}, nil
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return meetingRef{}, err
 		}
 	}
 	return meetingRef{}, errNoMeetingInTags

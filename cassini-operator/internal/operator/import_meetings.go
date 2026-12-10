@@ -232,21 +232,16 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		return result, fmt.Errorf("unsupported meeting format %q", ext)
 	}
 	ref := meetingRef{ID: req.ImportID, Format: format}
-	var remote string
 	// A re-run goes back over the file the first run delivered, wherever it
-	// is now: the ledger row follows it by Nextcloud id. A first delivery
-	// gets a readable name (#475).
-	if row, ok, err := s.rt.store.meetingLifecycleByID(ctx, ref.ID); err != nil {
+	// is now: found by its Nextcloud id. A first delivery gets a readable
+	// name (#475).
+	contentID := result.ContentID
+	ours := func(fileContent, _ string) bool { return contentID != "" && fileContent == contentID }
+	target, err := s.rt.meetingDeliveryTarget(ctx, s.cfg, s.client, entry, ref, ours)
+	if err != nil {
 		return result, err
-	} else if ok && row.State == "active" && row.Format == format && row.Path != "" {
-		remote = row.Path
-	} else {
-		contentID := result.ContentID
-		ours := func(fileContent, _ string) bool { return contentID != "" && fileContent == contentID }
-		if remote, err = s.cfg.firstDeliveryRemote(ctx, s.client, entry, ref, ours); err != nil {
-			return result, err
-		}
 	}
+	remote := target.remote
 	name := path.Base(remote)
 	for _, dir := range recordingsTreeDirs(ncRecordingsRoot) {
 		if err := s.cfg.davMkcol(ctx, s.client, ncRecordingsOwner, dir); err != nil {
@@ -294,6 +289,11 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 	}
 	if before.Exists && before.FileID > 0 && before.FileID != after.FileID {
 		return result, fmt.Errorf("Nextcloud changed %s from file ID %d to %d; re-run the import", remote, before.FileID, after.FileID)
+	}
+	if target.replaces != nil {
+		if err := s.rt.replaceMeetingFile(ctx, s.cfg, s.client, *target.replaces, ref, after.FileID, remote); err != nil {
+			return result, err
+		}
 	}
 	result.DeliveredName, result.FileID = name, after.FileID
 	result.ImportedAtUTC = nowUTCString()
@@ -386,7 +386,7 @@ func (imp *meetingImporter) completeShares(ctx context.Context, job ImportJob) (
 		return nil, nil, err
 	}
 	defer release()
-	remote, err := s.cfg.ownerMeetingFile(ctx, id)
+	remote, err := s.cfg.ownerMeetingFileNow(ctx, s.client, id)
 	if errors.Is(err, errMeetingRetired) {
 		return nil, nil, nil
 	}

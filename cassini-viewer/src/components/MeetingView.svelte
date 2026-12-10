@@ -97,7 +97,7 @@
     LoadedArtifact,
   } from "../viewer/loadArtifact";
   import type { PortableTranscriptDescriptor } from "../viewer/portable";
-  import { displaySegmentsForArtifact, formatNameList, safeMeetingStem, shownSpeakerLabel, transcriptMarkdown } from "../viewer/meetingExport";
+  import { displaySegmentsForArtifact, formatNameList, meetingExportName, shownSpeakerLabel, transcriptMarkdown } from "../viewer/meetingExport";
   import { loadAudioFile, saveBlob, saveTranscript } from "../viewer/exportTransfer";
   import type { MeetingCatalogEntry } from "../viewer/catalog";
   import { hasRoom, roomLabelOf } from "../viewer/rooms";
@@ -653,8 +653,8 @@
     speakerSession.showing(null);
   }
 
-  function exportStem(): string {
-    return safeMeetingStem(meeting ?? { title: "Meeting", id: "transcript" });
+  function exportName(kind: "transcript" | "summary"): string {
+    return meetingExportName(meeting ?? { title: "Meeting", id: "transcript" }, kind);
   }
 
   async function copyTranscript() {
@@ -679,14 +679,14 @@
 
   function downloadTranscript() {
     exportRequestId += 1;
-    saveTranscript(transcriptMarkdown(meetingWithStart, displaySegments), `${exportStem()}-transcript.md`);
+    saveTranscript(transcriptMarkdown(meetingWithStart, displaySegments), exportName("transcript"));
     exportStatus = get(LL).viewer.meeting.view.export_downloaded();
   }
 
   function downloadSummary() {
     if (!summaryMarkdown?.trim()) return;
     exportRequestId += 1;
-    saveTranscript(summaryMarkdown, `${exportStem()}-summary.md`);
+    saveTranscript(summaryMarkdown, exportName("summary"));
     exportStatus = get(LL).viewer.meeting.view.export_summary_downloaded();
   }
 
@@ -701,6 +701,8 @@
       const file = await loadAudioFile({
         id: meeting?.id ?? "meeting",
         title: meeting?.title ?? "Meeting",
+        dateLabel: meeting?.dateLabel,
+        recordedAtUtc: meeting?.recordedAtUtc,
         audioPath: source,
       });
       saveBlob(file.blob, file.name);
