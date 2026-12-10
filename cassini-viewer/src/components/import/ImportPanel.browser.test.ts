@@ -41,6 +41,36 @@ it("offers Retry only where the upload is still there, and removes attempts dura
  await expect.element(page.getByText("success.json", { exact: true })).toBeVisible();
  await expect.element(page.getByText("partial.json", { exact: true })).not.toBeInTheDocument();
 });
+it.each(["success", "failure"])("warns before leaving only during the local import (%s)", async (outcome) => {
+ let finishUpload!: (path: string) => void;
+ let finishHandoff!: () => void;
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [job("server", "validating")],
+  stageImportUpload: () => new Promise<string>((resolve) => { finishUpload = resolve; }),
+  startImports: vi.fn(async () => {
+   await new Promise<void>((resolve) => { finishHandoff = resolve; });
+   if (outcome === "failure") throw new Error("Could not start import");
+   return [];
+  }),
+ });
+ open(provider);
+ const wouldWarn = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+ const transfer = new DataTransfer();
+ transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json"));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ const submit = page.getByRole("button", { name: "Import 1 meeting", exact: true });
+ await expect.element(submit).toBeEnabled();
+ expect(wouldWarn()).toBe(false);
+ await submit.click();
+ expect(wouldWarn()).toBe(true);
+ finishUpload(".CassiniImports/meeting.json");
+ await vi.waitFor(() => expect(provider.startImports).toHaveBeenCalled());
+ expect(wouldWarn()).toBe(true);
+ finishHandoff();
+ await expect.poll(wouldWarn).toBe(false);
+});
+
 it("keeps staged imports recoverable when job submission fails and a new selection creates new uploads", async () => {
  let jobs: ImportJobRecord[] = [];
  let uploads = 0;

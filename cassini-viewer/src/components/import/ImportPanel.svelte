@@ -361,6 +361,13 @@
     expandedKey = "";
     syncPolling();
     submitError = "";
+    // The batch can outlive the sheet. Guard the work this tab still owns,
+    // not the server jobs we continue to poll after the last handoff.
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true; // Older browsers use this to request their native prompt.
+    };
+    window.addEventListener("beforeunload", warnBeforeLeaving);
     try {
       for (const item of pending.filter((candidate) => candidate.status === "ready")) {
         patch(item.key, { status: "staging", sentBytes: 0 });
@@ -392,13 +399,14 @@
           });
         }
       }
-      await refreshJobs();
     } catch (error) {
       submitError = error instanceof Error ? error.message : String(error);
     } finally {
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
       submitting = false;
       syncPolling();
     }
+    await refreshJobs();
   }
 
   // --- recent imports -------------------------------------------------------
