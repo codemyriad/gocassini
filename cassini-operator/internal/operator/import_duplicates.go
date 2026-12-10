@@ -52,7 +52,7 @@ func (e *duplicateImportError) Error() string {
 // than the import's own, or "" when none does. Of several it prefers one the
 // caller can read.
 func (s *nextcloudFilesPublishSink) existingMeetingFor(ctx context.Context, contentID, ownID, caller string) (meetingID string, visible bool, err error) {
-	held, err := s.rt.store.meetingsWithContent(ctx, contentID)
+	held, err := s.rt.store.importHoldersOfContent(ctx, contentID)
 	if err != nil {
 		return "", false, fmt.Errorf("look for the recording in the archive: %w", err)
 	}
@@ -184,7 +184,7 @@ func (s *importService) serveDuplicates(w http.ResponseWriter, r *http.Request, 
 		if _, seen := held[contentID]; seen {
 			continue
 		}
-		ids, err := s.rt.store.meetingsWithContent(ctx, contentID)
+		ids, err := s.rt.store.importHoldersOfContent(ctx, contentID)
 		if err != nil {
 			s.logf("import duplicates: %v", err)
 			writeJSONError(w, http.StatusInternalServerError, "could not look for the recordings in the archive")

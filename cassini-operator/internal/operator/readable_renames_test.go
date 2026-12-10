@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // movingArchive is the owner's meetings folder: files by name, each with a
@@ -352,5 +353,88 @@ func TestAFileWriteNeverTakesAnotherFileAtTheMeetingsPath(t *testing.T) {
 	}
 	if got := rowPath(t, rt); got != ncRecordingsRoot+"/meetings/2026-12-09 Standup (AAVQ63).opus" {
 		t.Fatalf("row path = %q", got)
+	}
+}
+
+// A meeting with a file in each format (0.4 never removed the other one when
+// a meeting was built again) is left alone, both files and no ledger row,
+// rather than adopting whichever file the listing gives first: the other would
+// never be retired. Once the ledger names its file, that file is renamed.
+func TestTheRenamePassLeavesAMeetingWithAFileInEachFormat(t *testing.T) {
+	const id = "01KWBR2JG1Q61ZD5FWYDAAVQ63"
+	archive := &movingArchive{files: map[string]int64{id + ".opus": 31, id + ".json": 32}}
+	rt, cfg, client, logs := renameFixture(t, archive)
+	ctx := context.Background()
+	seedJobRow(t, rt.store.db, seededJobRow{ID: id, Stage: "done", State: "succeeded", CreatedAt: "2026-11-02T09:00:00.000000000Z"})
+	indexRenameMeeting(t, rt, 31, id, "Board review")
+	indexRenameMeeting(t, rt, 32, id, "Board review")
+
+	for range 5 { // map order varies between runs
+		if failed, err := rt.renameLegacyFiles(ctx, cfg, client); err != nil || failed != 0 {
+			t.Fatalf("pass: failed=%d err=%v\n%s", failed, err, logs.String())
+		}
+		if len(archive.moves) != 0 {
+			t.Fatalf("moved %v; want both files left unchanged", archive.moves)
+		}
+		if _, ok, err := rt.store.meetingLifecycleByID(ctx, id); err != nil || ok {
+			t.Fatalf("ledger row adopted (%v, %v); want none", ok, err)
+		}
+	}
+	if !strings.Contains(logs.String(), "a file in each format") {
+		t.Fatalf("log does not say why:\n%s", logs.String())
+	}
+
+	m := meetingLifecycle{Name: id, Format: meetingFormatOpus, FileID: 31, Path: ncRecordingsRoot + "/meetings/" + id + ".opus", State: "active", CreatedAtUTC: "2026-11-02T09:00:00Z"}
+	if err := setMeetingRetentionAge(&m); err != nil {
+		t.Fatal(err)
+	}
+	if err := rt.store.adoptMeetingLifecycle(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	if failed, err := rt.renameLegacyFiles(ctx, cfg, client); err != nil || failed != 0 {
+		t.Fatalf("tracked pass: failed=%d err=%v\n%s", failed, err, logs.String())
+	}
+	if len(archive.moves) != 1 || !strings.HasPrefix(archive.moves[0], id+".opus -> ") {
+		t.Fatalf("moves = %v; want only the tracked .opus renamed", archive.moves)
+	}
+}
+
+// An old catalog entry with none of the meeting's dates does not age the
+// meeting from the upgrade day for good: its ledger row is adopted with an
+// age retention does not trust, so retention reads the dates from the file
+// first. An entry with a date ages it as before.
+func TestTheRenamePassLeavesTheAgeOfADatelessMeetingToRetention(t *testing.T) {
+	const dateless, dated = "01KWBR2JG1Q61ZD5FWYDAAVQ63", "01KWCTHAGYBB70CJJSV90RYAWR"
+	archive := &movingArchive{files: map[string]int64{dateless + ".opus": 41, dated + ".opus": 42}}
+	rt, cfg, client, logs := renameFixture(t, archive)
+	ctx := context.Background()
+	for _, id := range []string{dateless, dated} {
+		seedJobRow(t, rt.store.db, seededJobRow{ID: id, Stage: "done", State: "succeeded", CreatedAt: "2026-11-02T09:00:00.000000000Z"})
+	}
+	entry := fmt.Sprintf(`{"id":%q,"title":"Old call","audioPath":"./meetings/%s.opus"}`, dateless, dateless)
+	if err := rt.meetingMetadata.Put(ctx, 41, meetingRef{ID: dateless, Format: meetingFormatOpus}, json.RawMessage(entry)); err != nil {
+		t.Fatal(err)
+	}
+	entry = fmt.Sprintf(`{"id":%q,"title":"Dated call","recordedAtUtc":"2025-03-04T10:00:00Z","audioPath":"./meetings/%s.opus"}`, dated, dated)
+	if err := rt.meetingMetadata.Put(ctx, 42, meetingRef{ID: dated, Format: meetingFormatOpus}, json.RawMessage(entry)); err != nil {
+		t.Fatal(err)
+	}
+
+	if failed, err := rt.renameLegacyFiles(ctx, cfg, client); err != nil || failed != 0 {
+		t.Fatalf("pass: failed=%d err=%v\n%s", failed, err, logs.String())
+	}
+	row, ok, err := rt.store.meetingLifecycleByID(ctx, dateless)
+	if err != nil || !ok || row.AnchorSource != anchorSourceLegacyRename || meetingAgeSourceFrozen(row.AnchorSource) || row.FileID != 41 {
+		t.Fatalf("dateless row = %+v, %v, %v; want an unfrozen %s age", row, ok, err, anchorSourceLegacyRename)
+	}
+	if effect := evaluateRemoteRetention(row, nextcloudRetentionSettings{}, time.Now()); effect.Age != nil {
+		t.Fatalf("retention ages the dateless meeting: %+v", effect)
+	}
+	row, ok, err = rt.store.meetingLifecycleByID(ctx, dated)
+	if err != nil || !ok || row.AnchorSource != ageSourceRecordedAtUTC || !strings.HasPrefix(row.Anchor, "2025-03-04") {
+		t.Fatalf("dated row = %+v, %v, %v; want aged from its recording", row, ok, err)
+	}
+	if len(archive.moves) != 2 {
+		t.Fatalf("moves = %v; want both renamed", archive.moves)
 	}
 }

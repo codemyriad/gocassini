@@ -252,6 +252,40 @@ func (p *importSlotPool) limitNow() int {
 	return p.limit
 }
 
+// importSlotHold is one running import's slot, which the import may give
+// back before it ends. An uploaded recording gives it back when its build
+// starts (#505): the build waits for recordings, the build lock and
+// transcription, for hours on a busy server, and holding a slot meanwhile
+// would keep everyone else's imports waiting. Builds run one at a time behind
+// the build lock, so the limit on imports at once counts imports being
+// fetched, checked and delivered, not uploads being built or delivered after
+// their build. Only the import's own goroutine uses it, so it takes no lock.
+// yield does nothing on a nil hold.
+type importSlotHold struct {
+	held    bool
+	release func()
+}
+
+type importSlotHoldKey struct{}
+
+func withImportSlotHold(ctx context.Context, h *importSlotHold) context.Context {
+	return context.WithValue(ctx, importSlotHoldKey{}, h)
+}
+
+func importSlotHoldFrom(ctx context.Context) *importSlotHold {
+	h, _ := ctx.Value(importSlotHoldKey{}).(*importSlotHold)
+	return h
+}
+
+// yield gives the slot back, if held.
+func (h *importSlotHold) yield() {
+	if h == nil || !h.held {
+		return
+	}
+	h.held = false
+	h.release()
+}
+
 // inUse is how many slots are held: running imports.
 func (p *importSlotPool) inUse() int {
 	p.mu.Lock()

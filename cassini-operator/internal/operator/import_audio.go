@@ -249,6 +249,13 @@ func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, t
 	if report == nil {
 		report = func(string, string) {}
 	}
+	// The build waits for recordings, the build lock and transcription, for
+	// hours on a busy server: none of that is an import slot's to wait for, so
+	// the slot goes back now (see importSlotHold). It is not taken again: a
+	// built meeting queued behind other imports could run out its time limit
+	// and lose its transcript. The disk it reserved stays reserved: its files
+	// are on disk.
+	importSlotHoldFrom(ctx).yield()
 	rt := imp.sink.rt
 	if rt == nil || strings.TrimSpace(imp.sink.cassiniBin) == "" {
 		return fmt.Errorf("build the meeting: the operator cannot run builds here")
