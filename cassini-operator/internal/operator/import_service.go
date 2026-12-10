@@ -108,6 +108,9 @@ type importService struct {
 	// import, by import ID; guarded by mu. Lost on restart, which only
 	// starts the tries over.
 	shareRetries map[string]shareCompletionRetry
+	// inspectRetryAt backs off expired-upload DAV checks that failed
+	// transiently, by import ID; guarded by mu.
+	inspectRetryAt map[string]time.Time
 	// watchers is who has asked for their imports lately: they are watching,
 	// and are not notified (#523). notificationsOff remembers that AppAPI said
 	// the Notifications app is disabled, so it is logged once.
@@ -650,8 +653,9 @@ func (s *importService) list(w http.ResponseWriter, r *http.Request, caller stri
 		s.writeImportError(w, "list imports", err)
 		return
 	}
+	now := time.Now()
 	for _, job := range jobs {
-		if uploadLeaseExpired(job) {
+		if s.uploadInspectDue(job, now) {
 			s.reconcileExpiredUploads(r.Context(), caller)
 			jobs, err = s.rt.store.ImportJobsFor(r.Context(), caller)
 			if err != nil {
@@ -853,7 +857,7 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 					// repeat, answered with the row as it is.
 					continue
 				}
-				queued, err := s.rt.store.retryImportJob(ctx, jobs[i].ID)
+				queued, updatedAt, err := s.rt.store.retryImportJob(ctx, jobs[i].ID)
 				if err != nil {
 					s.writeImportError(w, "queue staged import "+jobs[i].ID, err)
 					return nil
@@ -863,6 +867,7 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 					jobs[i].Phase = ""
 					jobs[i].Error = ""
 					jobs[i].ErrorCode = ""
+					jobs[i].UpdatedAt = updatedAt
 					continue
 				}
 				current, ok, readErr := s.rt.store.ImportJob(ctx, jobs[i].ID)
@@ -968,7 +973,7 @@ func (s *importService) retry(w http.ResponseWriter, r *http.Request, job Import
 		writeImportRefusal(w, http.StatusConflict, importRefusalBusy, "cancellation is still finishing; retry in a moment")
 		return
 	}
-	queued, err := s.rt.store.retryImportJob(r.Context(), job.ID)
+	queued, _, err := s.rt.store.retryImportJob(r.Context(), job.ID)
 	if err != nil {
 		s.writeImportError(w, "retry import "+job.ID, err)
 		return

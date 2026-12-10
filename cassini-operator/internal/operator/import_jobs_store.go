@@ -226,7 +226,25 @@ func (s *Store) CreateImportJobs(ctx context.Context, jobs []ImportJob) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	for i := range jobs {
+		j := &jobs[i]
+		if j.State != importStateUploading {
+			j.State = importStateQueued
+		}
+		if j.Kind == "" {
+			j.Kind = importKindMeeting
+		}
+		j.CreatedAt = now
+		j.UpdatedAt = now
+		j.Origin = "upload"
+		if j.isCLI() {
+			j.Origin = "cli"
+		}
+	}
+	return nil
 }
 
 // ImportJobsFor lists one caller's import jobs, newest first. The list surface
@@ -475,26 +493,27 @@ func (s *Store) CancelImportJob(ctx context.Context, id string) error {
 // RetryImportJob queues a staged file or re-queues a failed/canceled import.
 // Upload failures are deliberately excluded: they require a new upload.
 func (s *Store) RetryImportJob(ctx context.Context, id string) error {
-	_, err := s.retryImportJob(ctx, id)
+	_, _, err := s.retryImportJob(ctx, id)
 	return err
 }
 
-func (s *Store) retryImportJob(ctx context.Context, id string) (bool, error) {
+func (s *Store) retryImportJob(ctx context.Context, id string) (bool, string, error) {
 	job, _, err := s.ImportJob(ctx, id)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	if job.isCLI() {
-		return false, errors.New(importCLIRecovery)
+		return false, "", errors.New(importCLIRecovery)
 	}
+	now := nowUTCString()
 	result, err := s.db.ExecContext(ctx,
 		`UPDATE import_jobs SET state=?,phase='',error='',updated_at=? WHERE id=? AND state IN (?,?,?) AND staging_state!='removed' AND cleared_at=''`,
-		importStateQueued, nowUTCString(), id, importStateFailed, importStateCanceled, importStateStaged)
+		importStateQueued, now, id, importStateFailed, importStateCanceled, importStateStaged)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	n, err := result.RowsAffected()
-	return n > 0, err
+	return n > 0, now, err
 }
 
 // doneImportDeliveries lists the delivered names of completed imports: the

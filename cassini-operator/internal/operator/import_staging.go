@@ -20,8 +20,9 @@ const importUploadLease = 2 * time.Minute
 // slow Nextcloud response after a large upload is not cut off at 10 s).
 // Variables so tests can shorten them.
 var (
-	stagingLockTimeout = 10 * time.Second
-	stagingOpTimeout   = 45 * time.Second
+	stagingLockTimeout   = 10 * time.Second
+	stagingOpTimeout     = 45 * time.Second
+	uploadInspectBackoff = 30 * time.Second
 )
 
 func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, job ImportJob, action string) {
@@ -120,6 +121,31 @@ func uploadLeaseExpired(job ImportJob) bool {
 	return err == nil && time.Since(updated) >= importUploadLease
 }
 
+func (s *importService) uploadInspectDue(job ImportJob, now time.Time) bool {
+	if !uploadLeaseExpired(job) {
+		return false
+	}
+	s.mu.Lock()
+	next := s.inspectRetryAt[job.ID]
+	s.mu.Unlock()
+	return !now.Before(next)
+}
+
+func (s *importService) deferUploadInspect(id string, until time.Time) {
+	s.mu.Lock()
+	if s.inspectRetryAt == nil {
+		s.inspectRetryAt = map[string]time.Time{}
+	}
+	s.inspectRetryAt[id] = until
+	s.mu.Unlock()
+}
+
+func (s *importService) clearUploadInspectDeferral(id string) {
+	s.mu.Lock()
+	delete(s.inspectRetryAt, id)
+	s.mu.Unlock()
+}
+
 // inspectUpload settles an uploading row from what is actually in the caller's
 // Files: the whole file means staged, anything else means upload_failed. It
 // reports whether the row is now staged.
@@ -169,14 +195,15 @@ func isPermanentDAVInspectError(err error) bool {
 // a permanent DAV refusal marks it upload_failed so it does not stay stuck.
 func (s *importService) reconcileUploads(ctx context.Context, caller string) {
 	if jobs, err := s.rt.store.ImportJobsFor(ctx, caller); err == nil {
-		expired := false
+		now := time.Now()
+		due := false
 		for _, job := range jobs {
-			if uploadLeaseExpired(job) {
-				expired = true
+			if s.uploadInspectDue(job, now) {
+				due = true
 				break
 			}
 		}
-		if !expired {
+		if !due {
 			return
 		}
 	}
@@ -193,7 +220,7 @@ func (s *importService) reconcileExpiredUploads(ctx context.Context, caller stri
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if !uploadLeaseExpired(job) {
+			if !s.uploadInspectDue(job, time.Now()) {
 				continue
 			}
 			if _, err := s.inspectUpload(ctx, job); err != nil {
@@ -202,11 +229,16 @@ func (s *importService) reconcileExpiredUploads(ctx context.Context, caller stri
 					dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 					_ = s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
 					cancel()
+					s.clearUploadInspectDeferral(job.ID)
+				} else {
+					s.deferUploadInspect(job.ID, time.Now().Add(uploadInspectBackoff))
 				}
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
+				continue
 			}
+			s.clearUploadInspectDeferral(job.ID)
 		}
 		return nil
 	})

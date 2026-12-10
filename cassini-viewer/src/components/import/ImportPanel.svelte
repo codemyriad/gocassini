@@ -76,6 +76,11 @@
   let jobs: ImportJobRecord[] = [];
   let jobsError = "";
   let submitError = "";
+  let submitErrorSeq = 0;
+  function setSubmitError(message: string): number {
+    submitError = message;
+    return ++submitErrorSeq;
+  }
   let jobsLoaded = false;
   let submitting = false;
   let dragOver = false;
@@ -234,7 +239,7 @@
 
   function acceptFiles(files: FileList | File[] | null) {
     if (!files || files.length === 0) return;
-    submitError = "";
+    setSubmitError("");
     for (const file of Array.from(files)) {
       const item: PendingItem = {
         key: `pf_${++keySequence}`,
@@ -361,7 +366,7 @@
     submitting = true;
     expandedKey = "";
     syncPolling();
-    submitError = "";
+    let ownErrorSeq = setSubmitError("");
     // The batch can outlive the sheet. Guard the work this tab still owns,
     // not the server jobs we continue to poll after the last handoff.
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
@@ -395,7 +400,7 @@
           removePending(item.key);
           await dataProvider.startImports([{ stagedPath }]);
         } catch (error) {
-          submitError = error instanceof Error ? error.message : String(error);
+          ownErrorSeq = setSubmitError(error instanceof Error ? error.message : String(error));
           if (stagedPath !== "") {
             uncertainStarts.add(stagedPath);
           } else {
@@ -410,7 +415,7 @@
       }
     } catch (error) {
       nonStartFailure = true;
-      submitError = error instanceof Error ? error.message : String(error);
+      ownErrorSeq = setSubmitError(error instanceof Error ? error.message : String(error));
     } finally {
       window.removeEventListener("beforeunload", warnBeforeLeaving);
       submitting = false;
@@ -418,12 +423,13 @@
     }
     await refreshJobs();
     // If the start request timed out after the server already queued or ran
-    // the upload, the refreshed list shows it past "staged" — clear the alarm.
-    if (!nonStartFailure && uncertainStarts.size > 0) {
+    // the upload, the refreshed list shows it past "staged" — clear this
+    // submission's alarm without erasing an error a later action raised.
+    if (!nonStartFailure && uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq) {
       const allStarted = [...uncertainStarts].every((path) =>
         jobs.some((job) => job.stagedPath === path && job.state !== "staged" && job.state !== "uploading" && job.state !== "upload_failed"),
       );
-      if (allStarted) submitError = "";
+      if (allStarted) setSubmitError("");
     }
   }
 
@@ -471,9 +477,9 @@
     setBusyAction(job.id, "canceling");
     try {
       await dataProvider.cancelImport(job.id);
-      submitError = "";
+      setSubmitError("");
     } catch (error) {
-      submitError = error instanceof Error ? error.message : String(error);
+      setSubmitError(error instanceof Error ? error.message : String(error));
     } finally {
       await refreshJobs();
       setBusyAction(job.id, null);
@@ -485,11 +491,11 @@
     setBusyAction(job.id, "retrying");
     try {
       await dataProvider.retryImport(job.id);
-      submitError = "";
+      setSubmitError("");
       cleared.delete(job.id);
       persistSet(CLEARED_KEY, cleared);
     } catch (error) {
-      submitError = error instanceof Error ? error.message : String(error);
+      setSubmitError(error instanceof Error ? error.message : String(error));
     } finally {
       await refreshJobs();
       setBusyAction(job.id, null);
@@ -501,9 +507,9 @@
     setBusyAction(job.id, "removing");
     try {
       await dataProvider.removeImport(job.id);
-      submitError = "";
+      setSubmitError("");
     } catch (error) {
-      submitError = error instanceof Error ? error.message : String(error);
+      setSubmitError(error instanceof Error ? error.message : String(error));
     } finally {
       await refreshJobs();
       setBusyAction(job.id, null);
@@ -806,7 +812,7 @@
     {#if submitError}
       <div role="alert" class="alert alert-warning alert-soft py-2 text-sm import-alert">
         <span>{submitError}</span>
-        <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={$LL.common.action.dismiss()} on:click={() => (submitError = "")}>
+        <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={$LL.common.action.dismiss()} on:click={() => setSubmitError("")}>
           <X size={14} aria-hidden="true" />
         </button>
       </div>

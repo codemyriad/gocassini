@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -273,12 +274,14 @@ func TestStagingWorkForOneUserDoesNotBlockAnother(t *testing.T) {
 
 func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 	s, files, _ := stagingFixture(t)
-	prevLock, prevOp := stagingLockTimeout, stagingOpTimeout
+	prevLock, prevOp, prevBackoff := stagingLockTimeout, stagingOpTimeout, uploadInspectBackoff
 	stagingLockTimeout = 120 * time.Millisecond
 	stagingOpTimeout = 400 * time.Millisecond
+	uploadInspectBackoff = 60 * time.Millisecond
 	t.Cleanup(func() {
 		stagingLockTimeout = prevLock
 		stagingOpTimeout = prevOp
+		uploadInspectBackoff = prevBackoff
 	})
 
 	job := prepareUpload(t, s, "alice", "large.opus")
@@ -298,12 +301,14 @@ func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 
 	var propfindDelay time.Duration = 150 * time.Millisecond
 	var propfindStatus int
+	var propfindCalls atomic.Int32
 	base := s.client.Transport
 	if base == nil {
 		base = http.DefaultTransport
 	}
 	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.Method == "PROPFIND" {
+			propfindCalls.Add(1)
 			if propfindStatus != 0 {
 				return &http.Response{
 					StatusCode: propfindStatus,
@@ -370,6 +375,15 @@ func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 	if current, _, _ := s.rt.store.ImportJob(context.Background(), slow.ID); current.State != importStateUploading {
 		t.Fatalf("timed-out reconciliation failed a complete upload: %+v", current)
 	}
+	// Backoff keeps immediate polls off DAV and off userLocks until uploadInspectBackoff elapses.
+	callsBefore := propfindCalls.Load()
+	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != 200 {
+		t.Fatalf("list during backoff: %d %s", w.Code, w.Body.String())
+	}
+	if propfindCalls.Load() != callsBefore {
+		t.Fatalf("poll retried PROPFIND before uploadInspectBackoff elapsed")
+	}
+	time.Sleep(uploadInspectBackoff + 15*time.Millisecond)
 	stagingOpTimeout = 400 * time.Millisecond
 	propfindDelay = 0
 	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"id":"`+slow.ID+`"`) {

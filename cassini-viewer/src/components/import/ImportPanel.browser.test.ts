@@ -480,4 +480,34 @@ it("suppresses a start timeout when the refreshed list shows the upload already 
  await expect.element(page.getByText("Cassini took too long to answer.", { exact: true })).toBeVisible();
  await page.getByRole("button", { name: get(LL).common.action.dismiss(), exact: true }).click();
  expect(host.querySelector('[role="alert"]')).toBeNull();
+
+ // A later action's error raised while post-submit refreshJobs() is still in flight is preserved.
+ let finishPostSubmitList!: (value: ImportJobRecord[]) => void;
+ let holdNextList = false;
+ const raceProvider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: vi.fn(() =>
+   holdNextList
+    ? new Promise<ImportJobRecord[]>((resolve) => { holdNextList = false; finishPostSubmitList = resolve; })
+    : Promise.resolve([job("other", "failed"), { ...job("started", "done"), stagedPath: ".CassiniImports/race.json" }]),
+  ),
+  stageImportUpload: vi.fn(async () => ".CassiniImports/race.json"),
+  startImports: vi.fn(async () => {
+   holdNextList = true;
+   throw new Error("Start timed out");
+  }),
+  retryImport: vi.fn(async () => { throw new Error("Newer retry failure"); }),
+ });
+ await unmount(app!); app = undefined; host.remove(); open(raceProvider);
+ await expect.element(page.getByText("other.json", { exact: true })).toBeVisible();
+ const transfer = new DataTransfer();
+ transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ await vi.waitFor(() => expect(finishPostSubmitList).toBeTypeOf("function"));
+ await page.getByRole("button", { name: "Retry", exact: true }).click();
+ await expect.element(page.getByText("Newer retry failure", { exact: true })).toBeVisible();
+ finishPostSubmitList([job("other", "failed"), { ...job("started", "done"), stagedPath: ".CassiniImports/race.json" }]);
+ await expect.element(page.getByText("started.json", { exact: true })).toBeVisible();
+ await expect.element(page.getByText("Newer retry failure", { exact: true })).toBeVisible();
 });
