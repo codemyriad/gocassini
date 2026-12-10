@@ -183,6 +183,13 @@ export interface ImportDuplicate {
   visible: boolean;
 }
 
+// What asking for access to a hidden duplicate did (#475): the meeting's
+// owner was notified (asked), or was this week (already_asked); the person can
+// open it now (visible); no meeting holds the recording any more (gone);
+// Cassini cannot tell whom to ask (no_one); they asked too many owners today
+// (limited); notifications cannot be sent here (unavailable).
+export type ImportAccessState = "asked" | "already_asked" | "visible" | "gone" | "no_one" | "limited" | "unavailable";
+
 // Why a dropped file was refused: empty, not a Cassini meeting file, written
 // by a newer Cassini, a Cassini file that is damaged or incomplete, or one
 // whose recording Cassini already holds, in a meeting the person can open

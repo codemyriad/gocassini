@@ -95,12 +95,15 @@ ORDER BY c.content_id,c.meeting_id`)
 	return dups, rows.Err()
 }
 
-// forgetMeetingContent drops a retired meeting's content id: the recording
-// may be imported again.
+// forgetMeetingContent drops a retired meeting's content id, so the recording
+// may be imported again, and the access requests for it.
 func (s *Store) forgetMeetingContent(ctx context.Context, meetingID string) error {
 	if err := checkMeetingID(meetingID); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM meeting_content WHERE meeting_id=?`, meetingID)
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM meeting_content WHERE meeting_id=?`, meetingID); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM access_requests WHERE meeting_id=?`, meetingID)
 	return err
 }

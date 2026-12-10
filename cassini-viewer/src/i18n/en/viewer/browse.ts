@@ -472,6 +472,18 @@ const browse = {
     // The same, but the meeting is someone else's: nothing more is said of it.
     file_duplicate_hidden: "This recording is already in Cassini, in a meeting you can't open, so it was skipped.",
     untitled: "Untitled meeting",
+    // Asking the owner of the meeting that holds a recording the person can't
+    // open to share it (#475). The owner gets a notification and decides;
+    // the person is never told who that is.
+    ask_access: "Ask for access",
+    access_asked: "Asked. You'll see the meeting if they share it with you.",
+    access_already_asked: "You already asked this week.",
+    access_visible: "You can open this meeting now.",
+    access_gone: "Cassini no longer has this recording. You can import it again.",
+    access_no_one: "Cassini can't tell who has this meeting. Ask your administrator.",
+    access_limited: "You've asked for access many times today. Try again tomorrow.",
+    access_unavailable: "Cassini can't send notifications here. Ask your administrator.",
+    access_error: "Couldn't ask for access. Try again.",
   },
 
   // Tags: picking, the chip, and the Manage tags sheet.

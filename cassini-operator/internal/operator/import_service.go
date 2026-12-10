@@ -555,6 +555,10 @@ func (s *importService) serveItem(w http.ResponseWriter, r *http.Request) {
 		s.serveDuplicates(w, r, caller)
 		return
 	}
+	if rest == "ask-access" {
+		s.serveAccessRequest(w, r, caller)
+		return
+	}
 	id, action, _ := strings.Cut(rest, "/")
 	job, ok := s.ownJob(w, r, caller, id)
 	if !ok {

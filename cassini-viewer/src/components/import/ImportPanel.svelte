@@ -13,7 +13,7 @@
   import { Check, ChevronDown, ChevronUp, CircleAlert, CloudUpload, FileAudio, FileText, Lock, Users, X } from "@lucide/svelte";
 
   import { LL } from "../../i18n";
-  import type { DataProvider } from "../../viewer/dataProvider";
+  import type { DataProvider, ImportAccessState } from "../../viewer/dataProvider";
   import {
     ImportFileError,
     formatImportFileLimit,
@@ -305,6 +305,54 @@
       console.warn("import: could not check whether Cassini already has this recording; the import will check", error);
       return undefined;
     }
+  }
+
+  // Asking for access to a duplicate in someone else's meeting (#475), by
+  // content id: what the last ask answered, "asking" while one is out, or
+  // "error" when it could not be decided.
+  let accessAsks = new Map<string, ImportAccessState | "asking" | "error">();
+
+  async function askAccess(contentId: string) {
+    if (!dataProvider.askImportAccess || accessAsks.get(contentId) === "asking") return;
+    accessAsks = new Map(accessAsks).set(contentId, "asking");
+    let outcome: ImportAccessState | "error";
+    try {
+      outcome = await dataProvider.askImportAccess(contentId);
+    } catch (error) {
+      console.warn("import: could not ask for access to the meeting holding this recording", error);
+      outcome = "error";
+    }
+    accessAsks = new Map(accessAsks).set(contentId, outcome);
+  }
+
+  // canAskAccess: a recording in a meeting this person cannot open, which
+  // nobody has answered for yet, or whose last ask failed.
+  function canAskAccess(contentId: string | undefined, asks: Map<string, string>): boolean {
+    if (!contentId || !dataProvider.askImportAccess) return false;
+    const state = asks.get(contentId);
+    return state === undefined || state === "asking" || state === "error";
+  }
+
+  function accessLine(contentId: string | undefined, asks: Map<string, string>): string {
+    switch (contentId ? asks.get(contentId) : undefined) {
+      case "asked":
+        return text.access_asked();
+      case "already_asked":
+        return text.access_already_asked();
+      case "visible":
+        return text.access_visible();
+      case "gone":
+        return text.access_gone();
+      case "no_one":
+        return text.access_no_one();
+      case "limited":
+        return text.access_limited();
+      case "unavailable":
+        return text.access_unavailable();
+      case "error":
+        return text.access_error();
+    }
+    return "";
   }
 
   function patch(key: string, changes: Partial<PendingItem>) {
@@ -729,6 +777,13 @@
               {#if item.status === "invalid" && item.problem === "duplicate" && item.preview?.contentId && openableIds.has(item.preview.contentId)}
                 <button type="button" class="import-link" on:click={() => dispatch("openMeeting", item.preview?.contentId ?? "")}>{text.open()}</button>
               {/if}
+              {#if item.status === "invalid" && item.problem === "duplicate_hidden" && item.preview?.contentId}
+                {@const contentId = item.preview.contentId}
+                {#if accessLine(contentId, accessAsks)}<span class="import-meta" role="status">{accessLine(contentId, accessAsks)}</span>{/if}
+                {#if canAskAccess(contentId, accessAsks)}
+                  <button type="button" class="import-link" disabled={accessAsks.get(contentId) === "asking"} on:click={() => void askAccess(contentId)}>{text.ask_access()}</button>
+                {/if}
+              {/if}
               {#if item.status !== "staging"}
                 <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={text.remove_named({ name: item.file.name })} on:click={() => removePending(item.key)}>
                   <X size={14} aria-hidden="true" />
@@ -834,6 +889,13 @@
                   {/if}
                   {#if canOpen}
                     <button type="button" class="import-link" on:click={() => dispatch("openMeeting", job.contentId ?? "")}>{text.open()}</button>
+                  {/if}
+                  {#if job.state === "failed" && job.errorCode === "duplicate_hidden" && job.contentId}
+                    {@const contentId = job.contentId}
+                    {#if accessLine(contentId, accessAsks)}<span class="import-meta" role="status">{accessLine(contentId, accessAsks)}</span>{/if}
+                    {#if canAskAccess(contentId, accessAsks)}
+                      <button type="button" class="import-link" disabled={accessAsks.get(contentId) === "asking"} on:click={() => void askAccess(contentId)}>{text.ask_access()}</button>
+                    {/if}
                   {/if}
                   {#if dismissable(job)}
                     <button type="button" class="import-link import-link-quiet" title={text.dismiss_title()} on:click={() => dismiss(job)}>{$LL.common.action.dismiss()}</button>

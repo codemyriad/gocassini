@@ -326,7 +326,16 @@
       "file_newer": "Diese Datei wurde mit einer neueren Version von Cassini erstellt und daher übersprungen. Bitte deine Administration, Cassini zu aktualisieren.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
-      "untitled": "Besprechung ohne Titel"
+      "untitled": "Besprechung ohne Titel",
+      "ask_access": "",
+      "access_asked": "",
+      "access_already_asked": "",
+      "access_visible": "",
+      "access_gone": "",
+      "access_no_one": "",
+      "access_limited": "",
+      "access_unavailable": "",
+      "access_error": ""
     },
     "tags": {
       "picker_label": "Schlagwort",

@@ -326,7 +326,16 @@
       "file_newer": "Ova datoteka izrađena je novijom verzijom Cassinija pa je preskočena. Zamoli administratora da ažurira Cassini.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
-      "untitled": "Sastanak bez naslova"
+      "untitled": "Sastanak bez naslova",
+      "ask_access": "",
+      "access_asked": "",
+      "access_already_asked": "",
+      "access_visible": "",
+      "access_gone": "",
+      "access_no_one": "",
+      "access_limited": "",
+      "access_unavailable": "",
+      "access_error": ""
     },
     "tags": {
       "picker_label": "Oznaka",

@@ -23,7 +23,15 @@ type searchUpstream struct {
 
 func (u searchUpstream) server(t *testing.T) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(u.handler())
+	registerTestCatalog(t, srv.URL, u.catalog)
+	return srv
+}
+
+// handler is the upstream's Nextcloud, for a test server that adds routes.
+// Register the catalog for the server's URL (registerTestCatalog).
+func (u searchUpstream) handler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		if serveTestShares(w, r, u.visible, max(u.catalogStatus, u.propfindStatus)) {
 			return
 		}
@@ -51,9 +59,7 @@ func (u searchUpstream) server(t *testing.T) *httptest.Server {
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
-	}))
-	registerTestCatalog(t, srv.URL, u.catalog)
-	return srv
+	}
 }
 
 const searchTestCatalog = `{"version":"cassini.viewer.catalog.v1","meetings":[

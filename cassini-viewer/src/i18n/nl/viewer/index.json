@@ -326,7 +326,16 @@
       "file_newer": "Dit bestand is gemaakt met een nieuwere versie van Cassini en is daarom overgeslagen. Vraag je beheerder om Cassini bij te werken.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
-      "untitled": "Vergadering zonder titel"
+      "untitled": "Vergadering zonder titel",
+      "ask_access": "",
+      "access_asked": "",
+      "access_already_asked": "",
+      "access_visible": "",
+      "access_gone": "",
+      "access_no_one": "",
+      "access_limited": "",
+      "access_unavailable": "",
+      "access_error": ""
     },
     "tags": {
       "picker_label": "Taggen",

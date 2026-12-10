@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestMigrationsRunContiguouslyThroughSpeakerEdits: loadMigrations refuses a
@@ -518,6 +519,7 @@ func TestNewestMigrationHasARollbackTest(t *testing.T) {
 		"summary_webhook_notice":   true,
 		"meeting_lifecycle_ids":    true,
 		"meeting_content":          true,
+		"access_requests":          true,
 	}
 	newest := migrations[len(migrations)-1].Name
 	if !covered[newest] {
@@ -1116,5 +1118,35 @@ func TestMigrateDownDropsMeetingContent(t *testing.T) {
 	}
 	if job, ok, err := store.ImportJob(ctx, "DUP1"); err != nil || !ok || job.duplicateOf != "" {
 		t.Fatalf("after re-upgrade job = %+v, %t, %v", job, ok, err)
+	}
+}
+
+// A rollback past 0034 drops the access requests; nothing else reads them.
+func TestMigrateDownDropsAccessRequests(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := migrationIndex(migrations, "access_requests")
+	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	if err := store.recordAccessRequest(ctx, "alice", "JOB1", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.migrateDownTo(migrations[at].Version - 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec(`SELECT 1 FROM access_requests`); err == nil {
+		t.Fatal("access_requests survived the down migration")
+	}
+	if err := store.migrateUp(migrations); err != nil {
+		t.Fatal(err)
+	}
+	if _, asked, err := store.accessRequestedAt(ctx, "alice", "JOB1"); err != nil || asked {
+		t.Fatalf("after re-upgrade: asked=%v err=%v", asked, err)
 	}
 }
