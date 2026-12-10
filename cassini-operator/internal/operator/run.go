@@ -148,7 +148,10 @@ type Runtime struct {
 	// refill (sleepCtx when nil).
 	searchBackfillRun func() (searchBackfillReport, error)
 	searchRefillWait  func(ctx context.Context, d time.Duration) bool
-	archiveCoverage   archiveCoverageState
+	// meetingContentWait is the wait between two passes of the content id
+	// backfill (sleepCtx when nil).
+	meetingContentWait func(ctx context.Context, d time.Duration) bool
+	archiveCoverage    archiveCoverageState
 	// meetingMetadata is a disposable description index. Visibility always
 	// comes from the caller's current Nextcloud shares, never from these rows.
 	meetingMetadata *meetingMetadataStore
@@ -595,6 +598,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 	runtime.startTopics(exappCfg, logger)
 	runtime.refillReplacedSearchIndex()
+	runtime.startMeetingContentBackfill(exappCfg)
 	server := &http.Server{
 		Handler:           newHTTPHandler(logger, runtime, exappCfg),
 		ReadHeaderTimeout: 10 * time.Second,

@@ -50,6 +50,18 @@ Imported meetings all sit in one **Imported meetings** room in Browse — the
 ones you imported and the ones shared with you alike. The room the meeting was
 recorded in on its source installation is not shown.
 
+A recording is in Cassini only once. Importing a file that is already in
+Cassini adds nothing:
+
+- If you can already open that meeting, the **Import** tab says so and offers
+  to open it.
+- If it is in a meeting you can't open, the tab says only that: not its title,
+  and not who has it.
+
+Either way, nothing is uploaded or shared. Holding a copy of the file doesn't
+give you the meeting's transcript, summary or marks; whoever shares the
+meeting decides who sees those.
+
 An audio recording made anywhere can be added in the same **Import** tab:
 give it a title and when it started, choose who sees it, and Cassini
 transcribes and summarises it into a meeting, with one speaker for the whole

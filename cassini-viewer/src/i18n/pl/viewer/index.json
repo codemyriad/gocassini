@@ -289,6 +289,8 @@
       "failed_stalled": "Pobieranie z twoich Plików zostało przerwane. Spróbuj ponownie.",
       "failed_timed_out": "Import trwał zbyt długo. Spróbuj ponownie.",
       "failed_invalid_file": "To nie jest prawidłowy plik spotkania z Cassini",
+      "failed_duplicate": "",
+      "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Tego dźwięku nie można użyć: nie da się go odczytać lub trwa dłużej niż 12 godzin",
       "settled_staged": "Przesłano, nie rozpoczęto",
       "settled_canceled": "Anulowano",
@@ -322,6 +324,8 @@
       "file_unreadable": "Nie udało się odczytać tego pliku, więc został pominięty. Spróbuj dodać go ponownie.",
       "file_damaged": "Ten plik jest uszkodzony lub niekompletny, więc został pominięty. Jeśli pochodzi z Cassini, pobierz go ponownie i spróbuj jeszcze raz.",
       "file_newer": "Ten plik został utworzony w nowszej wersji Cassini, więc został pominięty. Poproś administratora o aktualizację Cassini.",
+      "file_duplicate": "",
+      "file_duplicate_hidden": "",
       "untitled": "Spotkanie bez tytułu"
     },
     "tags": {

@@ -127,8 +127,12 @@ type ImportJob struct {
 	// ErrorCode says what kind of failure Error describes, so the sheet can
 	// say it in the reader's language. Not stored: read from Error, which the
 	// operator writes from fixed wording (importFailureCode).
-	ErrorCode string         `json:"errorCode,omitempty"`
-	Sharing   importAudience `json:"sharing"`
+	ErrorCode string `json:"errorCode,omitempty"`
+	// duplicateOf is the meeting a duplicate import found (#475). Never
+	// listed: the viewer opens a readable one by its content id, and of one
+	// the importer cannot read they learn nothing.
+	duplicateOf string
+	Sharing     importAudience `json:"sharing"`
 	// Kind is importKindMeeting (a portable Cassini file) or importKindAudio
 	// (a recording Cassini builds into a meeting, #505). For audio, the title
 	// and start the person entered; the start is RFC 3339 UTC, or empty.
@@ -162,7 +166,7 @@ const (
 	importKindAudio   = "audio"
 )
 
-const importJobColumns = `id,batch_id,created_by,source_name,staged_path,format,state,phase,error,audience_json,content_id,source_room_id,meeting_created_at_utc,meeting_recorded_at_local,delivered_name,file_id,imported_at,created_at,updated_at,expected_bytes,staging_state,cleared_at,kind,audio_title,audio_recorded_at_utc`
+const importJobColumns = `id,batch_id,created_by,source_name,staged_path,format,state,phase,error,audience_json,content_id,source_room_id,meeting_created_at_utc,meeting_recorded_at_local,delivered_name,file_id,imported_at,created_at,updated_at,expected_bytes,staging_state,cleared_at,kind,audio_title,audio_recorded_at_utc,duplicate_of`
 
 func scanImportJob(scan func(dest ...any) error) (ImportJob, error) {
 	var j ImportJob
@@ -170,7 +174,7 @@ func scanImportJob(scan func(dest ...any) error) (ImportJob, error) {
 	err := scan(&j.ID, &j.BatchID, &j.CreatedBy, &j.SourceName, &j.StagedPath, &j.Format, &j.State, &j.Phase, &j.Error, &audience,
 		&j.ContentID, &j.SourceRoomID, &j.MeetingCreatedAtUTC, &j.MeetingRecordedAtLocal,
 		&j.DeliveredName, &j.FileID, &j.ImportedAt, &j.CreatedAt, &j.UpdatedAt, &j.ExpectedBytes, &j.StagingState, &j.ClearedAt,
-		&j.Kind, &j.AudioTitle, &j.AudioRecordedAtUTC)
+		&j.Kind, &j.AudioTitle, &j.AudioRecordedAtUTC, &j.duplicateOf)
 	if err != nil {
 		return ImportJob{}, err
 	}
@@ -327,6 +331,18 @@ func (s *Store) nextQueuedImportFor(ctx context.Context, user string) (ImportJob
 		return ImportJob{}, false, err
 	}
 	return j, true, nil
+}
+
+// SetImportJobDuplicate records the meeting a failed import duplicates and
+// the content id they share, or clears the meeting for any other failure. The
+// content id is what the Import sheet opens the meeting by.
+func (s *Store) SetImportJobDuplicate(ctx context.Context, id string, dup *duplicateImportError) error {
+	if dup == nil {
+		_, err := s.db.ExecContext(ctx, `UPDATE import_jobs SET duplicate_of='' WHERE id=?`, id)
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE import_jobs SET duplicate_of=?,content_id=? WHERE id=?`, dup.MeetingID, dup.ContentID, id)
+	return err
 }
 
 // SetImportJobState advances a job unless it has been canceled meanwhile — the

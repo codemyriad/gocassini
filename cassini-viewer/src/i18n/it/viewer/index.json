@@ -289,6 +289,8 @@
       "failed_stalled": "Il download dai tuoi File si è interrotto. Riprova.",
       "failed_timed_out": "L’importazione ha richiesto troppo tempo. Riprova.",
       "failed_invalid_file": "Non è un file di riunione Cassini valido",
+      "failed_duplicate": "",
+      "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Questo audio non si può usare: non è leggibile o dura più di 12 ore",
       "settled_staged": "Caricato, non avviato",
       "settled_canceled": "Annullato",
@@ -322,6 +324,8 @@
       "file_unreadable": "Non è stato possibile leggere questo file, quindi è stato saltato. Prova ad aggiungerlo di nuovo.",
       "file_damaged": "Questo file è danneggiato o incompleto, quindi è stato saltato. Se viene da Cassini, scaricalo di nuovo e riprova.",
       "file_newer": "Questo file è stato creato da una versione più recente di Cassini, quindi è stato saltato. Chiedi al tuo amministratore di aggiornare Cassini.",
+      "file_duplicate": "",
+      "file_duplicate_hidden": "",
       "untitled": "Riunione senza titolo"
     },
     "tags": {

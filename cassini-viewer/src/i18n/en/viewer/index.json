@@ -289,6 +289,8 @@
       "failed_stalled": "The download from your Files stopped. Try again.",
       "failed_timed_out": "The import took too long. Try again.",
       "failed_invalid_file": "Not a valid meeting file from Cassini",
+      "failed_duplicate": "You already have this recording",
+      "failed_duplicate_hidden": "This recording is already in Cassini, in a meeting you can't open",
       "failed_invalid_audio": "This audio can't be used: it can't be read, or it is longer than 12 hours",
       "settled_staged": "Uploaded, not started",
       "settled_canceled": "Canceled",
@@ -322,6 +324,8 @@
       "file_unreadable": "This file couldn't be read, so it was skipped. Try adding it again.",
       "file_damaged": "This file is damaged or incomplete, so it was skipped. If it came from Cassini, download it again and retry.",
       "file_newer": "This file was made by a newer version of Cassini, so it was skipped. Ask your administrator to update Cassini.",
+      "file_duplicate": "You already have this recording, so it was skipped.",
+      "file_duplicate_hidden": "This recording is already in Cassini, in a meeting you can't open, so it was skipped.",
       "untitled": "Untitled meeting"
     },
     "tags": {

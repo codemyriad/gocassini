@@ -289,6 +289,8 @@
       "failed_stalled": "Het downloaden uit je Bestanden is gestopt. Probeer het opnieuw.",
       "failed_timed_out": "Het importeren duurde te lang. Probeer het opnieuw.",
       "failed_invalid_file": "Geen geldig vergaderbestand van Cassini",
+      "failed_duplicate": "",
+      "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Deze audio is niet bruikbaar: hij kan niet worden gelezen, of is langer dan 12 uur",
       "settled_staged": "Geüpload, niet gestart",
       "settled_canceled": "Geannuleerd",
@@ -322,6 +324,8 @@
       "file_unreadable": "Dit bestand kon niet worden gelezen en is daarom overgeslagen. Probeer het opnieuw toe te voegen.",
       "file_damaged": "Dit bestand is beschadigd of onvolledig en is daarom overgeslagen. Als het van Cassini komt, download het dan opnieuw en probeer het nog eens.",
       "file_newer": "Dit bestand is gemaakt met een nieuwere versie van Cassini en is daarom overgeslagen. Vraag je beheerder om Cassini bij te werken.",
+      "file_duplicate": "",
+      "file_duplicate_hidden": "",
       "untitled": "Vergadering zonder titel"
     },
     "tags": {

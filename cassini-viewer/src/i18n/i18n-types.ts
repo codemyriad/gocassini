@@ -7458,6 +7458,14 @@ export type NamespaceViewerTranslation = {
 			 */
 			failed_invalid_file: string
 			/**
+			 * Y​o​u​ ​a​l​r​e​a​d​y​ ​h​a​v​e​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g
+			 */
+			failed_duplicate: string
+			/**
+			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​a​l​r​e​a​d​y​ ​i​n​ ​C​a​s​s​i​n​i​,​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​ ​y​o​u​ ​c​a​n​'​t​ ​o​p​e​n
+			 */
+			failed_duplicate_hidden: string
+			/**
 			 * T​h​i​s​ ​a​u​d​i​o​ ​c​a​n​'​t​ ​b​e​ ​u​s​e​d​:​ ​i​t​ ​c​a​n​'​t​ ​b​e​ ​r​e​a​d​,​ ​o​r​ ​i​t​ ​i​s​ ​l​o​n​g​e​r​ ​t​h​a​n​ ​1​2​ ​h​o​u​r​s
 			 */
 			failed_invalid_audio: string
@@ -7599,6 +7607,14 @@ export type NamespaceViewerTranslation = {
 			 * T​h​i​s​ ​f​i​l​e​ ​w​a​s​ ​m​a​d​e​ ​b​y​ ​a​ ​n​e​w​e​r​ ​v​e​r​s​i​o​n​ ​o​f​ ​C​a​s​s​i​n​i​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​t​o​ ​u​p​d​a​t​e​ ​C​a​s​s​i​n​i​.
 			 */
 			file_newer: string
+			/**
+			 * Y​o​u​ ​a​l​r​e​a​d​y​ ​h​a​v​e​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 */
+			file_duplicate: string
+			/**
+			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​a​l​r​e​a​d​y​ ​i​n​ ​C​a​s​s​i​n​i​,​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​ ​y​o​u​ ​c​a​n​'​t​ ​o​p​e​n​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 */
+			file_duplicate_hidden: string
 			/**
 			 * U​n​t​i​t​l​e​d​ ​m​e​e​t​i​n​g
 			 */
@@ -18141,6 +18157,14 @@ export type TranslationFunctions = {
 				 */
 				failed_invalid_file: () => LocalizedString
 				/**
+				 * You already have this recording
+				 */
+				failed_duplicate: () => LocalizedString
+				/**
+				 * This recording is already in Cassini, in a meeting you can't open
+				 */
+				failed_duplicate_hidden: () => LocalizedString
+				/**
 				 * This audio can't be used: it can't be read, or it is longer than 12 hours
 				 */
 				failed_invalid_audio: () => LocalizedString
@@ -18272,6 +18296,14 @@ export type TranslationFunctions = {
 				 * This file was made by a newer version of Cassini, so it was skipped. Ask your administrator to update Cassini.
 				 */
 				file_newer: () => LocalizedString
+				/**
+				 * You already have this recording, so it was skipped.
+				 */
+				file_duplicate: () => LocalizedString
+				/**
+				 * This recording is already in Cassini, in a meeting you can't open, so it was skipped.
+				 */
+				file_duplicate_hidden: () => LocalizedString
 				/**
 				 * Untitled meeting
 				 */
