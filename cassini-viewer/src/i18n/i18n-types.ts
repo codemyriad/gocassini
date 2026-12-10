@@ -8307,6 +8307,10 @@ export type NamespaceViewerTranslation = {
 			 */
 			export_file_downloaded: string
 			/**
+			 * D​o​w​n​l​o​a​d​ ​s​t​a​r​t​e​d​ ​—​ ​y​o​u​r​ ​b​r​o​w​s​e​r​ ​s​h​o​w​s​ ​i​t​s​ ​p​r​o​g​r​e​s​s​.
+			 */
+			export_file_download_started: string
+			/**
 			 * C​o​u​l​d​n​'​t​ ​r​e​l​o​a​d​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​:​ ​{​e​r​r​o​r​}
 			 * @param {unknown} error
 			 */
@@ -9628,6 +9632,10 @@ export type NamespaceViewerTranslation = {
 			 * M​e​e​t​i​n​g​ ​f​i​l​e​ ​d​o​w​n​l​o​a​d​e​d​.
 			 */
 			file_downloaded: string
+			/**
+			 * D​o​w​n​l​o​a​d​ ​s​t​a​r​t​e​d​ ​—​ ​y​o​u​r​ ​b​r​o​w​s​e​r​ ​s​h​o​w​s​ ​i​t​s​ ​p​r​o​g​r​e​s​s​.
+			 */
+			file_download_started: string
 			/**
 			 * M​e​e​t​i​n​g​ ​f​i​l​e​s​ ​d​o​w​n​l​o​a​d​e​d​.
 			 */
@@ -18975,6 +18983,10 @@ export type TranslationFunctions = {
 				 */
 				export_file_downloaded: () => LocalizedString
 				/**
+				 * Download started — your browser shows its progress.
+				 */
+				export_file_download_started: () => LocalizedString
+				/**
 				 * Couldn't reload the recording: {error}
 				 */
 				reload_failed: (arg: { error: unknown }) => LocalizedString
@@ -20222,6 +20234,10 @@ export type TranslationFunctions = {
 				 * Meeting file downloaded.
 				 */
 				file_downloaded: () => LocalizedString
+				/**
+				 * Download started — your browser shows its progress.
+				 */
+				file_download_started: () => LocalizedString
 				/**
 				 * Meeting files downloaded.
 				 */

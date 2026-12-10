@@ -7,7 +7,7 @@
   import type { MeetingCatalogEntry } from "../viewer/catalog";
   import type { LoadedArtifact } from "../viewer/loadArtifact";
   import { displaySegmentsForArtifact, transcriptMarkdown } from "../viewer/meetingExport";
-  import { loadAudioFile, saveBlob, saveTranscript, zipAudioFiles } from "../viewer/exportTransfer";
+  import { loadAudioFile, saveBlob, saveTranscript, startBrowserDownload, zipAudioFiles } from "../viewer/exportTransfer";
   import {
     MAX_SELECTED_MEETINGS,
     formatSelectionWordCount,
@@ -167,6 +167,10 @@
     const key = selectionKey;
     const selected = [...entries];
     try {
+      if (selected.length === 1 && await startBrowserDownload(selected[0]!)) {
+        status = { tone: "ok", text: $LL.viewer.insights.prepare.file_download_started() };
+        return;
+      }
       const files = [];
       for (const entry of selected) {
         files.push(await loadAudioFile(entry));

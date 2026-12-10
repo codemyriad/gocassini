@@ -98,7 +98,7 @@
   } from "../viewer/loadArtifact";
   import type { PortableTranscriptDescriptor } from "../viewer/portable";
   import { displaySegmentsForArtifact, formatNameList, meetingExportName, shownSpeakerLabel, transcriptMarkdown } from "../viewer/meetingExport";
-  import { loadAudioFile, saveBlob, saveTranscript } from "../viewer/exportTransfer";
+  import { loadAudioFile, saveBlob, saveTranscript, startBrowserDownload } from "../viewer/exportTransfer";
   import type { MeetingCatalogEntry } from "../viewer/catalog";
   import { hasRoom, roomLabelOf } from "../viewer/rooms";
   import { withRecordedAtUtc } from "../viewer/meetingTime";
@@ -698,13 +698,18 @@
     audioExportBusy = true;
     exportStatus = get(LL).viewer.meeting.view.export_preparing_file();
     try {
-      const file = await loadAudioFile({
+      const entry = {
         id: meeting?.id ?? "meeting",
         title: meeting?.title ?? "Meeting",
         dateLabel: meeting?.dateLabel,
         recordedAtUtc: meeting?.recordedAtUtc,
         audioPath: source,
-      });
+      };
+      if (await startBrowserDownload(entry)) {
+        if (requestId === exportRequestId) exportStatus = get(LL).viewer.meeting.view.export_file_download_started();
+        return;
+      }
+      const file = await loadAudioFile(entry);
       saveBlob(file.blob, file.name);
       if (requestId === exportRequestId) exportStatus = get(LL).viewer.meeting.view.export_file_downloaded();
     } catch (error) {

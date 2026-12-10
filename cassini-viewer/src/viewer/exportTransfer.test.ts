@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadAudioFile, zipAudioFiles } from "./exportTransfer";
+import { loadAudioFile, startBrowserDownload, zipAudioFiles } from "./exportTransfer";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("meeting file download", () => {
   it("fetches the caller-accessible file bytes and reports a denied download", async () => {
@@ -54,5 +57,68 @@ describe("meeting file download", () => {
     const names = new TextDecoder().decode(bytes);
     expect(names).toContain("same.opus");
     expect(names).toContain("same-2.opus");
+  });
+});
+
+describe("browser-handled download (#568)", () => {
+  const id = "01M9G0VJMM3EXNX2B71Z06FHCT";
+  const entry = { id, title: "Weekly standup", dateLabel: "2026-12-10", audioPath: `/apps/app_api/proxy/gocassini/published/meetings/${id}.opus` };
+  const name = "2026-12-10 Weekly standup (06FHCT).opus";
+
+  function page(href = "https://cloud.example.com/apps/gocassini/") {
+    const clicked: { href: string; download: string }[] = [];
+    vi.stubGlobal("window", { location: new URL(href) });
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const anchor = { href: "", download: "", click: () => clicked.push({ href: anchor.href, download: anchor.download }), remove: () => {} };
+        return anchor;
+      },
+      body: { appendChild: () => {} },
+    });
+    return clicked;
+  }
+
+  it("asks for one byte, then hands the named link to the browser", async () => {
+    const clicked = page();
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response("O", { status: 206, headers: { "Content-Disposition": `attachment; filename="${name}"` } }),
+    );
+    expect(await startBrowserDownload(entry)).toBe(true);
+    const url = new URL(String(fetcher.mock.calls[0]![0]));
+    expect(url.origin + url.pathname).toBe(`https://cloud.example.com${entry.audioPath}`);
+    expect(url.searchParams.get("download")).toBe(name);
+    expect(fetcher.mock.calls[0]![1]).toEqual({ cache: "no-store", headers: { Range: "bytes=0-0" } });
+    expect(clicked).toEqual([{ href: url.toString(), download: name }]);
+  });
+
+  it("reports a file the reader cannot open in the page, not in the downloads list", async () => {
+    const clicked = page();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 404 }));
+    await expect(startBrowserDownload(entry)).rejects.toThrow("(404)");
+    expect(clicked).toEqual([]);
+  });
+
+  it("leaves a server that does not name downloads to the page's own read", async () => {
+    const clicked = page();
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("O", { status: 206, headers: { "Content-Type": "audio/ogg" } }));
+    expect(await startBrowserDownload(entry)).toBe(false);
+    expect(clicked).toEqual([]);
+  });
+
+  it("does not ask another site, or a file opened from disk", async () => {
+    page();
+    const fetcher = vi.spyOn(globalThis, "fetch");
+    expect(await startBrowserDownload({ ...entry, audioPath: "https://elsewhere.example/one.opus" })).toBe(false);
+    expect(await startBrowserDownload({ ...entry, audioPath: "blob:https://cloud.example.com/1234" })).toBe(false);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("names a transcript-only meeting's file .json", async () => {
+    page();
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response("{", { status: 206, headers: { "Content-Disposition": "attachment" } }),
+    );
+    expect(await startBrowserDownload({ id, title: "Notes", dateLabel: "2026-12-10", meetingPath: `/published/meetings/${id}.json` })).toBe(true);
+    expect(new URL(String(fetcher.mock.calls[0]![0])).searchParams.get("download")).toBe("2026-12-10 Notes (06FHCT).json");
   });
 });

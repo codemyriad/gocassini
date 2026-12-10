@@ -501,6 +501,7 @@
       "export_summary_downloaded": "Pobrano podsumowanie.",
       "export_preparing_file": "Przygotowywanie pliku spotkania…",
       "export_file_downloaded": "Pobrano plik spotkania.",
+      "export_file_download_started": "",
       "reload_failed": "Nie udało się ponownie wczytać nagrania: {error}",
       "playback_failed": "Nie udało się rozpocząć odtwarzania. Spróbuj ponownie lub pobierz plik dźwiękowy.",
       "playback_unsupported": "Ta przeglądarka nie potrafi odtworzyć pliku dźwiękowego. Możesz go pobrać i odsłuchać w odtwarzaczu Opus."
@@ -876,6 +877,7 @@
       "transcripts_downloaded": "Pobrano transkrypcje.",
       "preparing_files": "Przygotowywanie plików spotkań…",
       "file_downloaded": "Pobrano plik spotkania.",
+      "file_download_started": "",
       "files_downloaded": "Pobrano pliki spotkań.",
       "earlier_files_downloaded": "Pobrano pliki spotkań z wcześniejszego zaznaczenia.",
       "preparing": "Przygotowywanie…",

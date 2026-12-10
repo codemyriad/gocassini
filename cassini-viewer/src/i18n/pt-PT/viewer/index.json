@@ -501,6 +501,7 @@
       "export_summary_downloaded": "Resumo transferido.",
       "export_preparing_file": "A preparar o ficheiro da reunião…",
       "export_file_downloaded": "Ficheiro da reunião transferido.",
+      "export_file_download_started": "",
       "reload_failed": "Não foi possível recarregar a gravação: {error}",
       "playback_failed": "Não foi possível iniciar a reprodução. Tente novamente ou transfira o ficheiro de áudio.",
       "playback_unsupported": "Este navegador não conseguiu reproduzir o ficheiro de áudio. Pode transferi-lo para o ouvir num leitor de Opus."
@@ -876,6 +877,7 @@
       "transcripts_downloaded": "Transcrições transferidas.",
       "preparing_files": "A preparar ficheiros de reunião…",
       "file_downloaded": "Ficheiro da reunião transferido.",
+      "file_download_started": "",
       "files_downloaded": "Ficheiros de reunião transferidos.",
       "earlier_files_downloaded": "Ficheiros de reunião da seleção anterior transferidos.",
       "preparing": "A preparar…",

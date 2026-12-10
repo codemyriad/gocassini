@@ -501,6 +501,7 @@
       "export_summary_downloaded": "Résumé téléchargé.",
       "export_preparing_file": "Préparation du fichier de réunion…",
       "export_file_downloaded": "Fichier de réunion téléchargé.",
+      "export_file_download_started": "",
       "reload_failed": "Impossible de recharger l’enregistrement : {error}",
       "playback_failed": "Impossible de démarrer la lecture. Réessayez ou téléchargez le fichier audio.",
       "playback_unsupported": "Ce navigateur ne peut pas lire le fichier audio. Vous pouvez le télécharger pour l’écouter dans un lecteur Opus."
@@ -876,6 +877,7 @@
       "transcripts_downloaded": "Transcriptions téléchargées.",
       "preparing_files": "Préparation des fichiers de réunion…",
       "file_downloaded": "Fichier de réunion téléchargé.",
+      "file_download_started": "",
       "files_downloaded": "Fichiers de réunion téléchargés.",
       "earlier_files_downloaded": "Fichiers de réunion de la sélection précédente téléchargés.",
       "preparing": "Préparation…",

@@ -501,6 +501,7 @@
       "export_summary_downloaded": "Sažetak je preuzet.",
       "export_preparing_file": "Priprema datoteke sastanka…",
       "export_file_downloaded": "Datoteka sastanka je preuzeta.",
+      "export_file_download_started": "",
       "reload_failed": "Nije moguće ponovno učitati snimku: {error}",
       "playback_failed": "Reprodukcija se nije mogla pokrenuti. Pokušaj ponovno ili preuzmi zvučnu datoteku.",
       "playback_unsupported": "Ovaj preglednik ne može reproducirati zvučnu datoteku. Možeš je preuzeti i slušati u reproduktoru za Opus."
@@ -876,6 +877,7 @@
       "transcripts_downloaded": "Transkripti su preuzeti.",
       "preparing_files": "Priprema datoteka sastanaka…",
       "file_downloaded": "Datoteka sastanka je preuzeta.",
+      "file_download_started": "",
       "files_downloaded": "Datoteke sastanaka su preuzete.",
       "earlier_files_downloaded": "Preuzete su datoteke sastanaka iz prethodnog odabira.",
       "preparing": "Priprema…",

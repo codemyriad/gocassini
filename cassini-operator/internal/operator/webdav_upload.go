@@ -9,12 +9,15 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
 	"path"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"cassini-operator/internal/operator/appapi"
 )
@@ -402,6 +405,13 @@ func (c ExAppConfig) ncFilesProxy(logger *log.Logger, search searchDeps) ncFiles
 					w.Header().Set(h, v)
 				}
 			}
+			if requested, ok := r.URL.Query()["download"]; ok {
+				// A download the browser saves itself (#568): named here,
+				// and typed as plain bytes, or Firefox renames an audio/ogg
+				// .opus to .ogx.
+				w.Header().Set("Content-Disposition", meetingDownloadDisposition(firstOrEmpty(requested), relPath))
+				w.Header().Set("Content-Type", "application/octet-stream")
+			}
 			w.Header().Set(ncFilesSourceHeader, ncFilesSourceValue)
 			w.WriteHeader(resp.StatusCode)
 			if r.Method != http.MethodHead {
@@ -438,4 +448,47 @@ func drainClose(body io.ReadCloser) {
 	}
 	_, _ = io.Copy(io.Discard, io.LimitReader(body, 1<<16))
 	_ = body.Close()
+}
+
+func firstOrEmpty(values []string) string {
+	if len(values) == 0 {
+		return ""
+	}
+	return values[0]
+}
+
+// meetingDownloadMaxBytes bounds a download's file name: most file systems
+// refuse a name over 255 bytes.
+const meetingDownloadMaxBytes = 255
+
+// meetingDownloadDisposition is the Content-Disposition of a meeting file
+// downloaded as relPath under the name the viewer asked for: that name made
+// safe (no path, no control or reserved characters, at most 255 bytes) and
+// given the file's own extension, or the file's own name when nothing is
+// left of it.
+func meetingDownloadDisposition(requested, relPath string) string {
+	ext := path.Ext(relPath)
+	var b strings.Builder
+	for _, r := range requested {
+		if r == utf8.RuneError || unicode.IsControl(r) || strings.ContainsRune(`/\:*?"<>|`, r) {
+			r = ' '
+		}
+		b.WriteRune(r)
+	}
+	name := strings.Join(strings.Fields(b.String()), " ")
+	if !strings.EqualFold(path.Ext(name), ext) {
+		name += ext
+	}
+	stem := strings.TrimRight(strings.TrimSuffix(name, path.Ext(name)), ". ")
+	for len(stem)+len(ext) > meetingDownloadMaxBytes {
+		_, size := utf8.DecodeLastRuneInString(stem)
+		stem = strings.TrimRight(stem[:len(stem)-size], ". ")
+	}
+	if stem == "" {
+		stem = strings.TrimSuffix(path.Base(relPath), ext)
+	}
+	if v := mime.FormatMediaType("attachment", map[string]string{"filename": stem + ext}); v != "" {
+		return v
+	}
+	return "attachment"
 }
