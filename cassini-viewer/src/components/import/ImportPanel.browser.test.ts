@@ -559,59 +559,105 @@ it("polls for late starts only when the start failure is uncertain, not on defin
 
  try {
   let listedJobs: ImportJobRecord[] = [];
-  let nextError: Error = Object.assign(new Error("The upload could not be used. Add the file again."), {
-   status: 409,
-   errorCode: "import_add_again",
-  });
+  let startQueue: Array<() => never> = [];
+  let stagedSeq = 0;
   const listImports = vi.fn(async () => listedJobs);
   const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
    listImports,
-   stageImportUpload: vi.fn(async () => ".CassiniImports/check.json"),
-   startImports: vi.fn(async () => {
-    listedJobs = [{ ...job("attempt", "staged"), stagedPath: ".CassiniImports/check.json" }];
-    throw nextError;
+   stageImportUpload: vi.fn(async (file: File) => `.CassiniImports/${++stagedSeq}-${file.name}`),
+   startImports: vi.fn(async (files: Array<{ stagedPath: string }>) => {
+    const stagedPath = files[0]!.stagedPath;
+    if (!listedJobs.some((existing) => existing.stagedPath === stagedPath)) {
+     listedJobs = [...listedJobs, { ...job(`attempt-${stagedSeq}`, "staged"), stagedPath }];
+    }
+    const fail = startQueue.shift();
+    if (fail) fail();
+    return [];
    }),
   });
   open(provider);
   await vi.waitFor(() => expect(listImports).toHaveBeenCalled());
 
-  const dropAndSubmit = async () => {
+  const dropAndSubmit = async (names = ["meeting.json"]) => {
    const transfer = new DataTransfer();
-   transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+   for (const name of names) {
+    transfer.items.add(new File([JSON.stringify(fixture)], name, { type: "application/json" }));
+   }
    const input = host.querySelector('input[type="file"]') as HTMLInputElement;
    input.files = transfer.files;
    input.dispatchEvent(new Event("change", { bubbles: true }));
-   await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+   const label = names.length === 1 ? "Import 1 meeting" : `Import ${names.length} meetings`;
+   await page.getByRole("button", { name: label, exact: true }).click();
   };
 
   // A definitive 409 refusal leaves no active follow-up polling timer.
+  startQueue = [() => {
+   throw Object.assign(new Error("The upload could not be used. Add the file again."), {
+    status: 409,
+    errorCode: "import_add_again",
+   });
+  }];
   await dropAndSubmit();
   await expect.element(page.getByText("The upload could not be used. Add the file again.", { exact: true })).toBeVisible();
-  await expect.element(page.getByText("attempt.json", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("attempt-1.json", { exact: true })).toBeVisible();
   expect(activePollCallbacks.size).toBe(0);
 
   // A 503 import_busy refusal (returned before taking the staging lock) is also definitive.
-  nextError = Object.assign(new Error("Cassini is busy right now. Try again in a moment."), {
-   status: 503,
-   errorCode: "import_busy",
-  });
+  startQueue = [() => {
+   throw Object.assign(new Error("Cassini is busy right now. Try again in a moment."), {
+    status: 503,
+    errorCode: "import_busy",
+   });
+  }];
   await dropAndSubmit();
   await expect.element(page.getByText("Cassini is busy right now. Try again in a moment.", { exact: true })).toBeVisible();
   expect(activePollCallbacks.size).toBe(0);
 
   // An uncertain 504 timeout schedules bounded follow-up polling and clears once the server commits late.
-  nextError = Object.assign(new Error("Cassini took too long to answer."), {
-   status: 504,
-   errorCode: "import_timed_out",
-  });
+  startQueue = [() => {
+   throw Object.assign(new Error("Cassini took too long to answer."), {
+    status: 504,
+    errorCode: "import_timed_out",
+   });
+  }];
   await dropAndSubmit();
   await expect.element(page.getByText("Cassini took too long to answer.", { exact: true })).toBeVisible();
   expect(activePollCallbacks.size).toBe(1);
 
-  listedJobs = [{ ...job("attempt", "done"), stagedPath: ".CassiniImports/check.json" }];
+  listedJobs = listedJobs.map((existing) =>
+   existing.stagedPath.endsWith("3-meeting.json") ? { ...existing, state: "done" } : existing,
+  );
   const [pollTick] = activePollCallbacks.values();
   pollTick();
   await vi.waitFor(() => expect(host.querySelector('[role="alert"]')).toBeNull());
+  expect(activePollCallbacks.size).toBe(0);
+
+  // In a mixed batch (definitive 409 on file 1, uncertain 504 on file 2 that committed late),
+  // confirming file 2 clears the timeout warning and restores file 1's actionable refusal.
+  startQueue = [
+   () => {
+    throw Object.assign(new Error("The upload could not be used. Add the file again."), {
+     status: 409,
+     errorCode: "import_add_again",
+    });
+   },
+   () => {
+    throw Object.assign(new Error("Cassini took too long to answer."), {
+     status: 504,
+     errorCode: "import_timed_out",
+    });
+   },
+  ];
+  await dropAndSubmit(["first.json", "second.json"]);
+  await expect.element(page.getByText("Cassini took too long to answer.", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(1);
+
+  listedJobs = listedJobs.map((existing) =>
+   existing.stagedPath.endsWith("5-second.json") ? { ...existing, state: "done" } : existing,
+  );
+  const [mixedPollTick] = activePollCallbacks.values();
+  mixedPollTick();
+  await expect.element(page.getByText("The upload could not be used. Add the file again.", { exact: true })).toBeVisible();
   expect(activePollCallbacks.size).toBe(0);
  } finally {
   setSpy.mockRestore();

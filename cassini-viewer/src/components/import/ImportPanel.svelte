@@ -80,7 +80,13 @@
   // How many follow-up 2.5 s polls to run after a timed-out start request
   // still reads "staged", catching a late server commit without polling forever.
   const PENDING_START_POLLS = 6;
-  let pendingStartCheck: { errorSeq: number; paths: string[]; pollsLeft: number; afterRefreshSeq: number } | null = null;
+  let pendingStartCheck: {
+    errorSeq: number;
+    paths: string[];
+    fallbackError: string;
+    pollsLeft: number;
+    afterRefreshSeq: number;
+  } | null = null;
   function setSubmitError(message: string): number {
     submitError = message;
     const seq = ++submitErrorSeq;
@@ -424,7 +430,7 @@
     };
     window.addEventListener("beforeunload", warnBeforeLeaving);
     const uncertainStarts = new Set<string>();
-    let nonStartFailure = false;
+    let definitiveError = "";
     try {
       for (const item of pending.filter((candidate) => candidate.status === "ready")) {
         patch(item.key, { status: "staging", sentBytes: 0 });
@@ -449,33 +455,36 @@
           removePending(item.key);
           await dataProvider.startImports([{ stagedPath }]);
         } catch (error) {
-          ownErrorSeq = setSubmitError(error instanceof Error ? error.message : String(error));
+          const message = error instanceof Error ? error.message : String(error);
+          ownErrorSeq = setSubmitError(message);
           if (stagedPath !== "" && isUncertainStartFailure(error)) {
             uncertainStarts.add(stagedPath);
           } else {
-            nonStartFailure = true;
+            definitiveError = message;
             if (stagedPath === "") {
               if (error instanceof Error && "importJobId" in error) removePending(item.key);
               else patch(item.key, {
                 status: "failed",
-                reason: error instanceof Error ? error.message : String(error),
+                reason: message,
               });
             }
           }
         }
       }
     } catch (error) {
-      nonStartFailure = true;
-      ownErrorSeq = setSubmitError(error instanceof Error ? error.message : String(error));
+      const message = error instanceof Error ? error.message : String(error);
+      definitiveError = message;
+      ownErrorSeq = setSubmitError(message);
     } finally {
       window.removeEventListener("beforeunload", warnBeforeLeaving);
       submitting = false;
       syncPolling();
     }
-    if (!nonStartFailure && uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq) {
+    if (uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq && submitError !== definitiveError) {
       pendingStartCheck = {
         errorSeq: ownErrorSeq,
         paths: [...uncertainStarts],
+        fallbackError: definitiveError,
         pollsLeft: PENDING_START_POLLS + 1,
         afterRefreshSeq: refreshSeq,
       };
@@ -485,9 +494,10 @@
 
   // If startImports timed out after the server already queued or ran the upload,
   // a subsequent list refresh sees it past "staged" and clears that submission's
-  // warning. A "staged" snapshot keeps polling briefly (pollsLeft) in case the
-  // server commits shortly after the client timed out, then stops polling while
-  // still allowing any later refresh to clear the warning if it moves forward.
+  // warning (or restores an earlier definitive refusal from the same batch).
+  // A "staged" snapshot keeps polling briefly (pollsLeft) in case the server
+  // commits shortly after the client timed out, then stops polling while still
+  // allowing any later refresh to clear the warning if it moves forward.
   function reconcilePendingStartCheck(listed: ImportJobRecord[], seq: number) {
     if (pendingStartCheck === null) return;
     if (pendingStartCheck.errorSeq !== submitErrorSeq) {
@@ -498,8 +508,9 @@
       listed.some((job) => job.stagedPath === path && job.state !== "staged" && job.state !== "uploading" && job.state !== "upload_failed"),
     );
     if (allStarted) {
+      const fallback = pendingStartCheck.fallbackError;
       pendingStartCheck = null;
-      setSubmitError("");
+      setSubmitError(fallback);
       return;
     }
     const cannotStart = pendingStartCheck.paths.some((path) => {

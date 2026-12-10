@@ -533,11 +533,26 @@ func TestReconcileMultipleSlowExpiredUploadsYieldsToHeartbeat(t *testing.T) {
 	}
 	propfindDelay.Store(int64(300 * time.Millisecond))
 	callsBefore := propfindCalls.Load()
-	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != http.StatusOK {
-		t.Fatalf("list with very slow PROPFIND: %d %s", w.Code, w.Body.String())
+	slowPoll1 := make(chan int, 1)
+	slowPoll2 := make(chan int, 1)
+	go func() {
+		slowPoll1 <- importDo(t, s, "GET", "/imports", "alice", "").Code
+	}()
+	// Start an overlapping poll while exp3's PROPFIND has < stagingLockTimeout left:
+	// it passes the pre-lock check, waits for userLocks, and must honor the cooldown
+	// poll 1 sets upon finishing rather than immediately inspecting exp4.
+	time.Sleep(150 * time.Millisecond)
+	go func() {
+		slowPoll2 <- importDo(t, s, "GET", "/imports", "alice", "").Code
+	}()
+	if code := <-slowPoll1; code != http.StatusOK {
+		t.Fatalf("first slow poll failed: %d", code)
+	}
+	if code := <-slowPoll2; code != http.StatusOK {
+		t.Fatalf("overlapping slow poll failed: %d", code)
 	}
 	if got := propfindCalls.Load() - callsBefore; got != 1 {
-		t.Fatalf("expected slow pass to stop after 1 inspection, ran %d", got)
+		t.Fatalf("expected slow pass + overlapping poll to stop after 1 inspection, ran %d", got)
 	}
 	// Immediate poll during cooldown stays off DAV so heartbeats run uncontested.
 	if w := importDo(t, s, "GET", "/imports", "alice", ""); w.Code != http.StatusOK {
@@ -558,5 +573,11 @@ func TestReconcileMultipleSlowExpiredUploadsYieldsToHeartbeat(t *testing.T) {
 		if current, _, _ := s.rt.store.ImportJob(context.Background(), id); current.State != importStateStaged {
 			t.Fatalf("expected %s staged after cooldown, got %+v", id, current)
 		}
+	}
+	s.mu.Lock()
+	remainingCooldowns := len(s.userInspectCooldown)
+	s.mu.Unlock()
+	if remainingCooldowns != 0 {
+		t.Fatalf("expected expired userInspectCooldown entries evicted, got %d", remainingCooldowns)
 	}
 }

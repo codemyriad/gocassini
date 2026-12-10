@@ -183,9 +183,16 @@ func (s *importService) clearUploadInspectDeferral(id string) {
 
 func (s *importService) userUploadInspectDue(caller string, now time.Time) bool {
 	s.mu.Lock()
-	until := s.userInspectCooldown[caller]
-	s.mu.Unlock()
-	return !now.Before(until)
+	defer s.mu.Unlock()
+	until, ok := s.userInspectCooldown[caller]
+	if !ok {
+		return true
+	}
+	if !now.Before(until) {
+		delete(s.userInspectCooldown, caller)
+		return true
+	}
+	return false
 }
 
 func (s *importService) deferUserUploadInspect(caller string, now time.Time) {
@@ -194,6 +201,16 @@ func (s *importService) deferUserUploadInspect(caller string, now time.Time) {
 		s.userInspectCooldown = map[string]time.Time{}
 	}
 	s.userInspectCooldown[caller] = now.Add(uploadInspectBackoff)
+	s.mu.Unlock()
+}
+
+func (s *importService) pruneExpiredUserInspectCooldowns(now time.Time) {
+	s.mu.Lock()
+	for user, until := range s.userInspectCooldown {
+		if !now.Before(until) {
+			delete(s.userInspectCooldown, user)
+		}
+	}
 	s.mu.Unlock()
 }
 
@@ -305,6 +322,10 @@ func (s *importService) reconcileExpiredUpload(callerCtx context.Context, caller
 	release, lockErr := s.userLocks.acquire(lockCtx, caller)
 	cancelLock()
 	if lockErr != nil {
+		return false
+	}
+	if !s.userUploadInspectDue(caller, time.Now()) {
+		release()
 		return false
 	}
 	lockHeldAt := time.Now()
@@ -459,6 +480,7 @@ func (s *importService) sweepImportStaging(ctx context.Context) error {
 			s.logf("staging GC user %s: %v", user, err)
 		}
 	}
+	s.pruneExpiredUserInspectCooldowns(time.Now())
 	s.logf("staging GC: finished sweep across %d users", len(users))
 	return listErr
 }
