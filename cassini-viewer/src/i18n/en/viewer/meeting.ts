@@ -58,7 +58,6 @@ const meeting = {
     export_preparing_file: "Preparing meeting file…",
     export_file_downloaded: "Meeting file downloaded.",
     // The browser downloads the file itself and shows its progress.
-    export_file_download_started: "Download started — your browser shows its progress.",
     reload_failed: "Couldn't reload the recording: {error}",
     playback_failed: "Playback could not start. Try again or download the audio file.",
     playback_unsupported: "This browser could not play the audio file. You can download it to listen in an Opus player.",

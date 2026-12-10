@@ -501,7 +501,6 @@
       "export_summary_downloaded": "Opsummeringen er hentet.",
       "export_preparing_file": "Forbereder mødefil…",
       "export_file_downloaded": "Mødefilen er hentet.",
-      "export_file_download_started": "",
       "reload_failed": "Kunne ikke genindlæse optagelsen: {error}",
       "playback_failed": "Afspilningen kunne ikke starte. Prøv igen, eller hent lydfilen.",
       "playback_unsupported": "Denne browser kunne ikke afspille lydfilen. Du kan hente den og lytte i en Opus-afspiller."
@@ -877,7 +876,6 @@
       "transcripts_downloaded": "Transskriptionerne er hentet.",
       "preparing_files": "Forbereder mødefiler…",
       "file_downloaded": "Mødefilen er hentet.",
-      "file_download_started": "",
       "files_downloaded": "Mødefilerne er hentet.",
       "earlier_files_downloaded": "Mødefilerne fra det tidligere valg er hentet.",
       "preparing": "Forbereder…",

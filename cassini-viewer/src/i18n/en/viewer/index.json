@@ -501,7 +501,6 @@
       "export_summary_downloaded": "Summary downloaded.",
       "export_preparing_file": "Preparing meeting file…",
       "export_file_downloaded": "Meeting file downloaded.",
-      "export_file_download_started": "Download started — your browser shows its progress.",
       "reload_failed": "Couldn't reload the recording: {error}",
       "playback_failed": "Playback could not start. Try again or download the audio file.",
       "playback_unsupported": "This browser could not play the audio file. You can download it to listen in an Opus player."
@@ -877,7 +876,6 @@
       "transcripts_downloaded": "Transcripts downloaded.",
       "preparing_files": "Preparing meeting files…",
       "file_downloaded": "Meeting file downloaded.",
-      "file_download_started": "Download started — your browser shows its progress.",
       "files_downloaded": "Meeting files downloaded.",
       "earlier_files_downloaded": "Meeting files from the earlier selection downloaded.",
       "preparing": "Preparing…",

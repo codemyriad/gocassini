@@ -501,7 +501,6 @@
       "export_summary_downloaded": "Zusammenfassung heruntergeladen.",
       "export_preparing_file": "Besprechungsdatei wird vorbereitet…",
       "export_file_downloaded": "Besprechungsdatei heruntergeladen.",
-      "export_file_download_started": "",
       "reload_failed": "Die Aufnahme konnte nicht neu geladen werden: {error}",
       "playback_failed": "Die Wiedergabe konnte nicht starten. Versuche es erneut oder lade die Audiodatei herunter.",
       "playback_unsupported": "Dieser Browser konnte die Audiodatei nicht abspielen. Du kannst sie herunterladen und in einem Opus-Player anhören."
@@ -877,7 +876,6 @@
       "transcripts_downloaded": "Transkripte heruntergeladen.",
       "preparing_files": "Besprechungsdateien werden vorbereitet…",
       "file_downloaded": "Besprechungsdatei heruntergeladen.",
-      "file_download_started": "",
       "files_downloaded": "Besprechungsdateien heruntergeladen.",
       "earlier_files_downloaded": "Besprechungsdateien der vorherigen Auswahl heruntergeladen.",
       "preparing": "Wird vorbereitet…",

@@ -501,7 +501,6 @@
       "export_summary_downloaded": "Samenvatting gedownload.",
       "export_preparing_file": "Vergaderingsbestand voorbereiden…",
       "export_file_downloaded": "Vergaderingsbestand gedownload.",
-      "export_file_download_started": "",
       "reload_failed": "Kon de opname niet opnieuw laden: {error}",
       "playback_failed": "Afspelen kon niet starten. Probeer het opnieuw of download het audiobestand.",
       "playback_unsupported": "Deze browser kon het audiobestand niet afspelen. Je kunt het downloaden en in een Opus-speler beluisteren."
@@ -877,7 +876,6 @@
       "transcripts_downloaded": "Transcripties gedownload.",
       "preparing_files": "Vergaderingsbestanden voorbereiden…",
       "file_downloaded": "Vergaderingsbestand gedownload.",
-      "file_download_started": "",
       "files_downloaded": "Vergaderingsbestanden gedownload.",
       "earlier_files_downloaded": "Vergaderingsbestanden van de vorige selectie gedownload.",
       "preparing": "Voorbereiden…",

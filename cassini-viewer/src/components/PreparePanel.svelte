@@ -168,7 +168,8 @@
     const selected = [...entries];
     try {
       if (selected.length === 1 && await startBrowserDownload(selected[0]!)) {
-        status = { tone: "ok", text: $LL.viewer.insights.prepare.file_download_started() };
+        // The browser shows the download itself; just drop "Preparing…".
+        status = null;
         return;
       }
       const files = [];

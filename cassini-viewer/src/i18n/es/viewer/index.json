@@ -501,7 +501,6 @@
       "export_summary_downloaded": "Resumen descargado.",
       "export_preparing_file": "Preparando el archivo de reunión…",
       "export_file_downloaded": "Archivo de reunión descargado.",
-      "export_file_download_started": "",
       "reload_failed": "No se pudo volver a cargar la grabación: {error}",
       "playback_failed": "No se pudo iniciar la reproducción. Inténtalo de nuevo o descarga el archivo de audio.",
       "playback_unsupported": "Este navegador no pudo reproducir el archivo de audio. Puedes descargarlo para escucharlo en un reproductor de Opus."
@@ -877,7 +876,6 @@
       "transcripts_downloaded": "Transcripciones descargadas.",
       "preparing_files": "Preparando los archivos de reunión…",
       "file_downloaded": "Archivo de reunión descargado.",
-      "file_download_started": "",
       "files_downloaded": "Archivos de reunión descargados.",
       "earlier_files_downloaded": "Se descargaron los archivos de reunión de la selección anterior.",
       "preparing": "Preparando…",

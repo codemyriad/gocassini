@@ -706,7 +706,8 @@
         audioPath: source,
       };
       if (await startBrowserDownload(entry)) {
-        if (requestId === exportRequestId) exportStatus = get(LL).viewer.meeting.view.export_file_download_started();
+        // The browser shows the download itself; just drop "Preparing…".
+        if (requestId === exportRequestId) exportStatus = "";
         return;
       }
       const file = await loadAudioFile(entry);

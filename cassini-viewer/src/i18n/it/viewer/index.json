@@ -501,7 +501,6 @@
       "export_summary_downloaded": "Riassunto scaricato.",
       "export_preparing_file": "Preparazione del file della riunione…",
       "export_file_downloaded": "File della riunione scaricato.",
-      "export_file_download_started": "",
       "reload_failed": "Impossibile ricaricare la registrazione: {error}",
       "playback_failed": "Impossibile avviare la riproduzione. Riprova o scarica il file audio.",
       "playback_unsupported": "Questo browser non riesce a riprodurre il file audio. Puoi scaricarlo e ascoltarlo con un lettore Opus."
@@ -877,7 +876,6 @@
       "transcripts_downloaded": "Trascrizioni scaricate.",
       "preparing_files": "Preparazione dei file delle riunioni…",
       "file_downloaded": "File della riunione scaricato.",
-      "file_download_started": "",
       "files_downloaded": "File delle riunioni scaricati.",
       "earlier_files_downloaded": "File delle riunioni della selezione precedente scaricati.",
       "preparing": "Preparazione…",
