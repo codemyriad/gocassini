@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { get } from "svelte/store";
 
 import { LL } from "../i18n";
-import { transcriptMarkdown, safeMeetingStem } from "./meetingExport";
+import { meetingExportName, transcriptMarkdown, safeMeetingStem } from "./meetingExport";
 import type { JudgedDisplaySegment } from "../core/transcript";
 
 const segment = (id: string, speakerLabel: string, startMs: number, text: string): JudgedDisplaySegment => ({
@@ -55,5 +55,25 @@ describe("transcript export", () => {
     expect(safeMeetingStem({ title: "Review / launch", id: "id:2" })).not.toBe(
       safeMeetingStem({ title: "Review / launch", id: "id:1" }),
     );
+  });
+
+  it("names a Cassini meeting's downloads as its file in Nextcloud is named", () => {
+    const id = "01M9G0VJMM3EXNX2B71Z06FHCT";
+    const entry = { id, title: "Test meeting renames RENAMED", dateLabel: "2026-12-10 09:30", recordedAtUtc: "2026-12-10T08:30:00Z" };
+    expect(safeMeetingStem(entry)).toBe("2026-12-10 Test meeting renames RENAMED (06FHCT)");
+    expect(meetingExportName(entry, "transcript")).toBe("2026-12-10 Test meeting renames RENAMED (06FHCT) transcript.md");
+    expect(meetingExportName(entry, "summary")).toBe("2026-12-10 Test meeting renames RENAMED (06FHCT) summary.md");
+    // The same title rules as the operator: separators and emoji become
+    // spaces, runs of space one, no trailing dot.
+    expect(safeMeetingStem({ id, title: "Board: Q4 / review 🎉 ...", dateLabel: "2026-11-02" })).toBe("2026-11-02 Board Q4 review (06FHCT)");
+    expect(safeMeetingStem({ id, title: "", recordedAtUtc: "2026-11-02T23:00:00Z" })).toBe("2026-11-02 Meeting (06FHCT)");
+    expect(safeMeetingStem({ id, title: "Riunione" })).toBe("Riunione (06FHCT)");
+    // At most 80 characters and 160 bytes of title.
+    expect(safeMeetingStem({ id, title: "a".repeat(100), dateLabel: "2026-11-02" })).toBe(`2026-11-02 ${"a".repeat(80)} (06FHCT)`);
+    expect(safeMeetingStem({ id, title: "会".repeat(70), dateLabel: "2026-11-02" })).toBe(`2026-11-02 ${"会".repeat(53)} (06FHCT)`);
+  });
+
+  it("keeps the dashed name for a meeting that is not Cassini's", () => {
+    expect(meetingExportName({ title: "Daily Standup", id: "Daily-Standup--2026-03-13" }, "transcript")).toBe("Daily-Standup--2026-03-13-transcript.md");
   });
 });
