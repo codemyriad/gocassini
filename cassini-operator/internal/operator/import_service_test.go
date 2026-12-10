@@ -127,6 +127,18 @@ func TestSubmitBatchValidatesAllPathsBeforeQueueingAny(t *testing.T) {
 	if after, _, _ := s.rt.store.ImportJob(ctx, prepared.Imports[0].ID); after.State != importStateStaged {
 		t.Fatalf("swept staged upload changed state: %s", after.State)
 	}
+
+	// Once an import is done, completion removes its spent staging file; a
+	// repeat submit or retry must report the finished row rather than 409 add_again.
+	if err := s.rt.store.SetImportJobOutcome(ctx, prepared.Imports[0].ID, "done.opus", 99, nowUTCString()); err != nil {
+		t.Fatal(err)
+	}
+	if repeat := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":".CassiniImports/one.opus"}]}`); repeat.Code != http.StatusAccepted {
+		t.Fatalf("repeat submit on done job with removed staging: %d %s", repeat.Code, repeat.Body.String())
+	}
+	if retryDone := importDo(t, s, http.MethodPost, importsURLPath+"/"+prepared.Imports[0].ID+"/retry", "alice", ""); retryDone.Code != http.StatusOK {
+		t.Fatalf("repeat retry on done job with removed staging: %d %s", retryDone.Code, retryDone.Body.String())
+	}
 }
 
 // #508: a file over the administrator's size limit is refused when it is

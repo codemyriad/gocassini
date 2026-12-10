@@ -122,6 +122,10 @@ func uploadLeaseExpired(job ImportJob) bool {
 }
 
 func (s *importService) uploadInspectDue(job ImportJob, now time.Time) bool {
+	if job.State != importStateUploading {
+		s.clearUploadInspectDeferral(job.ID)
+		return false
+	}
 	if !uploadLeaseExpired(job) {
 		return false
 	}
@@ -159,12 +163,17 @@ func (s *importService) inspectUpload(ctx context.Context, job ImportJob) (bool,
 	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if !leaf.Exists || leaf.Size != job.ExpectedBytes {
-		return false, s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload did not complete. Add the file again to import it.")
+		err := s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload did not complete. Add the file again to import it.")
+		if err == nil {
+			s.clearUploadInspectDeferral(job.ID)
+		}
+		return false, err
 	}
 	confirmed, err := s.rt.store.confirmImportUpload(dbCtx, job.ID)
 	if err != nil {
 		return false, err
 	}
+	s.clearUploadInspectDeferral(job.ID)
 	if confirmed {
 		return true, nil
 	}
@@ -250,6 +259,7 @@ func (s *importService) removeStaging(ctx context.Context, job ImportJob) error 
 	if err := s.exapp.davDeleteUserFile(ctx, s.client, job.CreatedBy, job.StagedPath); err != nil {
 		return err
 	}
+	s.clearUploadInspectDeferral(job.ID)
 	dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	if err := s.rt.store.MarkImportStagingRemoved(dbCtx, job.ID); err != nil {

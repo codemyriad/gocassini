@@ -77,9 +77,14 @@
   let jobsError = "";
   let submitError = "";
   let submitErrorSeq = 0;
+  let pendingStartCheck: { errorSeq: number; paths: string[] } | null = null;
   function setSubmitError(message: string): number {
     submitError = message;
-    return ++submitErrorSeq;
+    const seq = ++submitErrorSeq;
+    if (pendingStartCheck !== null && pendingStartCheck.errorSeq !== seq) {
+      pendingStartCheck = null;
+    }
+    return seq;
   }
   let jobsLoaded = false;
   let submitting = false;
@@ -153,6 +158,7 @@
       previousStates = new Map(listed.map((job) => [job.id, job.state]));
       jobs = listed;
       jobsError = "";
+      reconcilePendingStartCheck(listed);
     } catch (error) {
       jobsError = error instanceof Error ? error.message : String(error);
     } finally {
@@ -421,15 +427,34 @@
       submitting = false;
       syncPolling();
     }
-    await refreshJobs();
-    // If the start request timed out after the server already queued or ran
-    // the upload, the refreshed list shows it past "staged" — clear this
-    // submission's alarm without erasing an error a later action raised.
     if (!nonStartFailure && uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq) {
-      const allStarted = [...uncertainStarts].every((path) =>
-        jobs.some((job) => job.stagedPath === path && job.state !== "staged" && job.state !== "uploading" && job.state !== "upload_failed"),
-      );
-      if (allStarted) setSubmitError("");
+      pendingStartCheck = { errorSeq: ownErrorSeq, paths: [...uncertainStarts] };
+    }
+    await refreshJobs();
+  }
+
+  // If startImports timed out after the server already queued or ran the upload,
+  // the next successful list refresh sees it past "staged" and clears that
+  // submission's warning (even if the immediate post-submit refresh also failed).
+  function reconcilePendingStartCheck(listed: ImportJobRecord[]) {
+    if (pendingStartCheck === null) return;
+    if (pendingStartCheck.errorSeq !== submitErrorSeq) {
+      pendingStartCheck = null;
+      return;
+    }
+    const allStarted = pendingStartCheck.paths.every((path) =>
+      listed.some((job) => job.stagedPath === path && job.state !== "staged" && job.state !== "uploading" && job.state !== "upload_failed"),
+    );
+    if (allStarted) {
+      pendingStartCheck = null;
+      setSubmitError("");
+      return;
+    }
+    const settledUnstarted = pendingStartCheck.paths.some((path) =>
+      listed.some((job) => job.stagedPath === path && (job.state === "staged" || job.state === "upload_failed")),
+    );
+    if (settledUnstarted) {
+      pendingStartCheck = null;
     }
   }
 
@@ -516,25 +541,77 @@
     }
   }
 
-  function sameImportCandidate(a: ImportJobRecord, b: ImportJobRecord): boolean {
-    if (a.contentId && b.contentId) return a.contentId === b.contentId;
-    if (a.expectedBytes && b.expectedBytes && a.expectedBytes !== b.expectedBytes) return false;
-    const aSource = a.sourceName.trim().toLowerCase();
-    const bSource = b.sourceName.trim().toLowerCase();
-    if (aSource !== "" && aSource === bSource) return true;
-    const aTitle = (a.audioTitle ?? "").trim().toLowerCase();
-    const bTitle = (b.audioTitle ?? "").trim().toLowerCase();
-    return aTitle !== "" && aTitle === bTitle;
+  interface DuplicateCandidate {
+    id: string;
+    contentId?: string;
+    expectedBytes?: number;
+    done: boolean;
   }
+
+  interface DuplicateCandidateIndex {
+    byContentId: Map<string, DuplicateCandidate[]>;
+    bySource: Map<string, DuplicateCandidate[]>;
+    byTitle: Map<string, DuplicateCandidate[]>;
+  }
+
+  function pushCandidate(map: Map<string, DuplicateCandidate[]>, key: string, entry: DuplicateCandidate) {
+    if (!key) return;
+    const list = map.get(key);
+    if (list) list.push(entry);
+    else map.set(key, [entry]);
+  }
+
+  function buildDuplicateIndex(allJobs: ImportJobRecord[]): DuplicateCandidateIndex {
+    const index: DuplicateCandidateIndex = {
+      byContentId: new Map(),
+      bySource: new Map(),
+      byTitle: new Map(),
+    };
+    for (const candidate of allJobs) {
+      const done = candidate.state === "done";
+      const active = !importJobTerminal(candidate.state) && candidate.state !== "uploading";
+      if (!done && !active) continue;
+      const entry: DuplicateCandidate = {
+        id: candidate.id,
+        contentId: candidate.contentId,
+        expectedBytes: candidate.expectedBytes,
+        done,
+      };
+      if (candidate.contentId) pushCandidate(index.byContentId, candidate.contentId, entry);
+      pushCandidate(index.bySource, candidate.sourceName.trim().toLowerCase(), entry);
+      pushCandidate(index.byTitle, (candidate.audioTitle ?? "").trim().toLowerCase(), entry);
+    }
+    return index;
+  }
+
+  $: duplicateIndex = buildDuplicateIndex(jobs);
 
   // Explains what Retry and Remove will do on an "Uploaded, not started" row,
   // calling out when the staged upload was swept or when a matching import ran.
-  function stagedHint(job: ImportJobRecord, allJobs: ImportJobRecord[]): string {
+  function stagedHint(job: ImportJobRecord, index: DuplicateCandidateIndex): string {
     if (job.state !== "staged") return "";
     if (job.stagingState === "removed") return text.staged_removed_hint();
-    const others = allJobs.filter((other) => other.id !== job.id && sameImportCandidate(job, other));
-    if (others.some((other) => other.state === "done")) return text.staged_duplicate_hint();
-    if (others.some((other) => !importJobTerminal(other.state) && other.state !== "uploading")) return text.staged_active_hint();
+    let sawDone = false;
+    let sawActive = false;
+    const consider = (entries: DuplicateCandidate[] | undefined, matchedByContentId: boolean) => {
+      if (!entries) return;
+      for (const entry of entries) {
+        if (entry.id === job.id) continue;
+        if (!matchedByContentId) {
+          if (job.contentId && entry.contentId) continue;
+          if (job.expectedBytes && entry.expectedBytes && job.expectedBytes !== entry.expectedBytes) continue;
+        }
+        if (entry.done) sawDone = true;
+        else sawActive = true;
+      }
+    };
+    if (job.contentId) {
+      consider(index.byContentId.get(job.contentId), true);
+    }
+    consider(index.bySource.get(job.sourceName.trim().toLowerCase()), false);
+    consider(index.byTitle.get((job.audioTitle ?? "").trim().toLowerCase()), false);
+    if (sawDone) return text.staged_duplicate_hint();
+    if (sawActive) return text.staged_active_hint();
     return text.staged_hint();
   }
 
@@ -838,7 +915,7 @@
             {@const running = !importJobTerminal(job.state)}
             {@const canOpen = job.state === "done" && !!job.contentId && openableIds.has(job.contentId)}
             {@const busy = busyActions.get(job.id)}
-            {@const hint = stagedHint(job, jobs)}
+            {@const hint = stagedHint(job, duplicateIndex)}
             <li class="import-item" class:import-item-error={isFailure(job)}>
               <div class="import-row">
                 {#if isFailure(job)}

@@ -510,4 +510,33 @@ it("suppresses a start timeout when the refreshed list shows the upload already 
  finishPostSubmitList([job("other", "failed"), { ...job("started", "done"), stagedPath: ".CassiniImports/race.json" }]);
  await expect.element(page.getByText("started.json", { exact: true })).toBeVisible();
  await expect.element(page.getByText("Newer retry failure", { exact: true })).toBeVisible();
+
+ // If the immediate post-submit refresh also fails, clicking Try again reconciles and clears the start timeout.
+ let failNextList = false;
+ let recoveredJobs: ImportJobRecord[] = [];
+ const delayedRefreshProvider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: vi.fn(async () => {
+   if (failNextList) {
+    failNextList = false;
+    throw new Error("List temporarily unavailable");
+   }
+   return recoveredJobs;
+  }),
+  stageImportUpload: vi.fn(async () => ".CassiniImports/delayed.json"),
+  startImports: vi.fn(async () => {
+   recoveredJobs = [{ ...job("delayed", "done"), stagedPath: ".CassiniImports/delayed.json" }];
+   failNextList = true;
+   throw new Error("Start timed out");
+  }),
+ });
+ await unmount(app!); app = undefined; host.remove(); open(delayedRefreshProvider);
+ const delayedTransfer = new DataTransfer();
+ delayedTransfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+ const delayedInput = host.querySelector('input[type="file"]') as HTMLInputElement;
+ delayedInput.files = delayedTransfer.files; delayedInput.dispatchEvent(new Event("change", { bubbles: true }));
+ await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ await expect.element(page.getByText("List temporarily unavailable", { exact: true })).toBeVisible();
+ await page.getByRole("button", { name: get(LL).common.action.try_again(), exact: true }).click();
+ await expect.element(page.getByText("delayed.json", { exact: true })).toBeVisible();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
 });

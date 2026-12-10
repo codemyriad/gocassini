@@ -875,7 +875,17 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 					s.writeImportError(w, "read staged import after no-op queue "+jobs[i].ID, readErr)
 					return nil
 				}
-				if !ok || current.ClearedAt != "" || current.StagingState == "removed" || (current.ExpectedBytes > 0 && current.StagingState != "present") {
+				if !ok {
+					writeImportRefusal(w, 409, importRefusalAddAgain, "staged file was removed; upload the file again")
+					return nil
+				}
+				// Another tab may have queued and finished the import meanwhile,
+				// removing its spent staging file as part of completion.
+				if current.State != importStateStaged && current.State != importStateUploading && current.State != importStateUploadFailed {
+					jobs[i] = current
+					continue
+				}
+				if current.ClearedAt != "" || current.StagingState == "removed" || (current.ExpectedBytes > 0 && current.StagingState != "present") {
 					writeImportRefusal(w, 409, importRefusalAddAgain, "staged file was removed; upload the file again")
 					return nil
 				}
@@ -959,6 +969,13 @@ func (s *importService) retry(w http.ResponseWriter, r *http.Request, job Import
 		writeJSONError(w, http.StatusConflict, importCLIRecovery)
 		return
 	}
+	if job.State != importStateFailed && job.State != importStateCanceled && job.State != importStateStaged &&
+		job.State != importStateUploading && job.State != importStateUploadFailed {
+		// Already queued, running or done (even if completion already deleted
+		// its spent staging file).
+		writeJSON(w, http.StatusOK, job)
+		return
+	}
 	if job.ClearedAt != "" || job.StagingState == "removed" || (job.ExpectedBytes > 0 && job.StagingState != "present") {
 		writeImportRefusal(w, 409, importRefusalAddAgain, "staged file was removed; upload the file again")
 		return
@@ -984,7 +1001,16 @@ func (s *importService) retry(w http.ResponseWriter, r *http.Request, job Import
 			s.writeImportError(w, "read import after no-op retry "+job.ID, readErr)
 			return
 		}
-		if !ok || after.ClearedAt != "" || after.StagingState == "removed" || (after.ExpectedBytes > 0 && after.StagingState != "present") {
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		if after.State != importStateFailed && after.State != importStateCanceled && after.State != importStateStaged &&
+			after.State != importStateUploading && after.State != importStateUploadFailed {
+			writeJSON(w, http.StatusOK, after)
+			return
+		}
+		if after.ClearedAt != "" || after.StagingState == "removed" || (after.ExpectedBytes > 0 && after.StagingState != "present") {
 			writeImportRefusal(w, 409, importRefusalAddAgain, "staged file was removed; upload the file again")
 			return
 		}
