@@ -80,7 +80,7 @@
   // How many follow-up 2.5 s polls to run after a timed-out start request
   // still reads "staged", catching a late server commit without polling forever.
   const PENDING_START_POLLS = 6;
-  let pendingStartCheck: { errorSeq: number; paths: string[]; pollsLeft: number } | null = null;
+  let pendingStartCheck: { errorSeq: number; paths: string[]; pollsLeft: number; afterRefreshSeq: number } | null = null;
   function setSubmitError(message: string): number {
     submitError = message;
     const seq = ++submitErrorSeq;
@@ -166,10 +166,15 @@
       previousStates = new Map(listed.map((job) => [job.id, job.state]));
       jobs = listed;
       jobsError = "";
-      reconcilePendingStartCheck(listed);
+      reconcilePendingStartCheck(listed, seq);
     } catch (error) {
       if (seq < appliedRefreshSeq) return;
+      appliedRefreshSeq = seq;
       jobsError = error instanceof Error ? error.message : String(error);
+      if (pendingStartCheck !== null) {
+        if (pendingStartCheck.errorSeq !== submitErrorSeq) pendingStartCheck = null;
+        else if (seq > pendingStartCheck.afterRefreshSeq && pendingStartCheck.pollsLeft > 0) pendingStartCheck.pollsLeft -= 1;
+      }
     } finally {
       jobsLoaded = true;
     }
@@ -440,7 +445,12 @@
       syncPolling();
     }
     if (!nonStartFailure && uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq) {
-      pendingStartCheck = { errorSeq: ownErrorSeq, paths: [...uncertainStarts], pollsLeft: PENDING_START_POLLS + 1 };
+      pendingStartCheck = {
+        errorSeq: ownErrorSeq,
+        paths: [...uncertainStarts],
+        pollsLeft: PENDING_START_POLLS + 1,
+        afterRefreshSeq: refreshSeq,
+      };
     }
     await refreshJobs();
   }
@@ -450,7 +460,7 @@
   // warning. A "staged" snapshot keeps polling briefly (pollsLeft) in case the
   // server commits shortly after the client timed out, then stops polling while
   // still allowing any later refresh to clear the warning if it moves forward.
-  function reconcilePendingStartCheck(listed: ImportJobRecord[]) {
+  function reconcilePendingStartCheck(listed: ImportJobRecord[], seq: number) {
     if (pendingStartCheck === null) return;
     if (pendingStartCheck.errorSeq !== submitErrorSeq) {
       pendingStartCheck = null;
@@ -468,7 +478,7 @@
       pendingStartCheck.pollsLeft = 0;
       return;
     }
-    if (pendingStartCheck.pollsLeft > 0) {
+    if (seq > pendingStartCheck.afterRefreshSeq && pendingStartCheck.pollsLeft > 0) {
       pendingStartCheck.pollsLeft -= 1;
     }
   }
