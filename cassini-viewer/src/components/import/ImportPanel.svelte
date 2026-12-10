@@ -77,7 +77,10 @@
   let jobsError = "";
   let submitError = "";
   let submitErrorSeq = 0;
-  let pendingStartCheck: { errorSeq: number; paths: string[] } | null = null;
+  // How many follow-up 2.5 s polls to run after a timed-out start request
+  // still reads "staged", catching a late server commit without polling forever.
+  const PENDING_START_POLLS = 6;
+  let pendingStartCheck: { errorSeq: number; paths: string[]; pollsLeft: number } | null = null;
   function setSubmitError(message: string): number {
     submitError = message;
     const seq = ++submitErrorSeq;
@@ -176,7 +179,10 @@
   function syncPolling() {
     // refreshJobs calls this before Svelte recomputes activeJobs. Read the
     // fresh jobs directly so retrying an idle job immediately restarts polling.
-    const wanted = jobs.some((job) => !importJobTerminal(job.state)) || submitting;
+    const wanted =
+      jobs.some((job) => !importJobTerminal(job.state)) ||
+      submitting ||
+      (pendingStartCheck !== null && pendingStartCheck.pollsLeft > 0);
     if (wanted && pollTimer === null) {
       // A hidden tab skips the poll: the server counts a recent poll as the
       // person watching, and does not send them a notification (#523).
@@ -434,15 +440,16 @@
       syncPolling();
     }
     if (!nonStartFailure && uncertainStarts.size > 0 && submitErrorSeq === ownErrorSeq) {
-      pendingStartCheck = { errorSeq: ownErrorSeq, paths: [...uncertainStarts] };
+      pendingStartCheck = { errorSeq: ownErrorSeq, paths: [...uncertainStarts], pollsLeft: PENDING_START_POLLS + 1 };
     }
     await refreshJobs();
   }
 
   // If startImports timed out after the server already queued or ran the upload,
   // a subsequent list refresh sees it past "staged" and clears that submission's
-  // warning. A "staged" snapshot keeps the check alive in case an overlapping
-  // poll read before the start committed or a retry later moves it forward.
+  // warning. A "staged" snapshot keeps polling briefly (pollsLeft) in case the
+  // server commits shortly after the client timed out, then stops polling while
+  // still allowing any later refresh to clear the warning if it moves forward.
   function reconcilePendingStartCheck(listed: ImportJobRecord[]) {
     if (pendingStartCheck === null) return;
     if (pendingStartCheck.errorSeq !== submitErrorSeq) {
@@ -455,6 +462,14 @@
     if (allStarted) {
       pendingStartCheck = null;
       setSubmitError("");
+      return;
+    }
+    if (pendingStartCheck.paths.some((path) => listed.some((job) => job.stagedPath === path && job.state === "upload_failed"))) {
+      pendingStartCheck.pollsLeft = 0;
+      return;
+    }
+    if (pendingStartCheck.pollsLeft > 0) {
+      pendingStartCheck.pollsLeft -= 1;
     }
   }
 

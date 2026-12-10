@@ -162,11 +162,28 @@ func (s *importService) recordUploadInspectFailure(id string, now time.Time) boo
 	return false
 }
 
+// deferUploadPersistRetry backs off a failed local DB write after DAV already
+// answered, resetting any prior DAV failure count so a verified upload is
+// never marked upload_failed because of transient database contention.
+func (s *importService) deferUploadPersistRetry(id string, now time.Time) {
+	s.mu.Lock()
+	if s.inspectRetries == nil {
+		s.inspectRetries = map[string]uploadInspectRetry{}
+	}
+	s.inspectRetries[id] = uploadInspectRetry{next: now.Add(uploadInspectBackoff)}
+	s.mu.Unlock()
+}
+
 func (s *importService) clearUploadInspectDeferral(id string) {
 	s.mu.Lock()
 	delete(s.inspectRetries, id)
 	s.mu.Unlock()
 }
+
+type davInspectError struct{ err error }
+
+func (e davInspectError) Error() string { return e.err.Error() }
+func (e davInspectError) Unwrap() error { return e.err }
 
 // inspectUpload settles an uploading row from what is actually in the caller's
 // Files: the whole file means staged, anything else means upload_failed. It
@@ -174,7 +191,7 @@ func (s *importService) clearUploadInspectDeferral(id string) {
 func (s *importService) inspectUpload(ctx context.Context, job ImportJob) (bool, error) {
 	leaf, err := s.exapp.davPropfindLeafState(ctx, s.client, job.CreatedBy, job.StagedPath)
 	if err != nil {
-		return false, err
+		return false, davInspectError{err: err}
 	}
 	// Once Nextcloud has answered, record the verdict on a fresh local deadline
 	// so a slow PROPFIND cannot expire right between confirming and reading back.
@@ -256,7 +273,12 @@ func (s *importService) reconcileExpiredUploads(callerCtx context.Context, calle
 				if callerCtx.Err() != nil {
 					return callerCtx.Err()
 				}
-				if isPermanentDAVInspectError(err) || s.recordUploadInspectFailure(job.ID, time.Now()) {
+				var davErr davInspectError
+				if !errors.As(err, &davErr) {
+					// DAV answered, so only persisting the verdict failed: back off
+					// without spending the DAV failure budget on a verified file.
+					s.deferUploadPersistRetry(job.ID, time.Now())
+				} else if isPermanentDAVInspectError(err) || s.recordUploadInspectFailure(job.ID, time.Now()) {
 					dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 					_ = s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
 					cancel()
