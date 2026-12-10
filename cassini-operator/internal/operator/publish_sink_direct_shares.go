@@ -79,11 +79,17 @@ func (s *directSharesPublishSink) Deliver(ctx context.Context, d publishDelivery
 		return "", err
 	}
 	// A meeting published before goes back over its own file, wherever and
-	// whatever it is now: the ledger row follows it by Nextcloud id.
+	// whatever it is now: the ledger row follows it by Nextcloud id. A first
+	// publish gets a readable name (#475).
 	if row, ok, err := s.rt.store.meetingLifecycleByID(ctx, d.JobID); err != nil {
 		return "", err
 	} else if ok && row.State == "active" && row.Format == format && row.Path != "" {
 		remote = row.Path
+	} else {
+		ours := func(_, jobID string) bool { return jobID == d.JobID }
+		if remote, err = s.cfg.firstDeliveryRemote(ctx, s.client, entry, meeting, ours); err != nil {
+			return "", err
+		}
 	}
 
 	before, err := s.cfg.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, remote)
@@ -315,8 +321,9 @@ func (s *directSharesPublishSink) audienceForJob(ctx context.Context, jobID stri
 // adoptPublishedMeeting writes the lifecycle row of a just-published
 // recording: its id, its file's Nextcloud id and path, and its age from the
 // meeting's own dates. From then on its file is found by id, whatever it is
-// called. A meeting whose dates are not in its entry, or that already has a
-// row, is left to the retention pass, which reads the file.
+// called. An entry without dates is aged from now, which can only keep a
+// meeting longer, never retire it early. A meeting that already has a row
+// keeps it.
 func (rt *Runtime) adoptPublishedMeeting(ctx context.Context, meeting meetingRef, fileID int64, remote string, entry json.RawMessage) {
 	if _, ok, err := rt.store.meetingLifecycleByID(ctx, meeting.ID); err != nil || ok {
 		if err != nil {
@@ -325,8 +332,9 @@ func (rt *Runtime) adoptPublishedMeeting(ctx context.Context, meeting meetingRef
 		return
 	}
 	var times meetingTimes
-	if err := json.Unmarshal(entry, &times); err != nil || times.CreatedAtUTC == "" {
-		return
+	_ = json.Unmarshal(entry, &times)
+	if times.CreatedAtUTC == "" {
+		times.CreatedAtUTC = nowUTCString()
 	}
 	m := meetingLifecycle{Name: meeting.ID, Format: meeting.Format, FileID: fileID, Path: remote, State: "active"}
 	times.applyTo(&m)
