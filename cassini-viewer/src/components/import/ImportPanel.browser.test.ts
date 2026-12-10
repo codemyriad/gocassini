@@ -605,7 +605,8 @@ it("polls for late starts only when the start failure is uncertain, not on defin
   await expect.element(page.getByText("attempt-1.json", { exact: true })).toBeVisible();
   expect(activePollCallbacks.size).toBe(0);
 
-  // A 503 import_busy refusal (returned before taking the staging lock) is also definitive.
+  // A coded 503 import_busy refusal (returned before taking the staging lock) is definitive,
+  // whereas an uncoded gateway 503 (proxy lost upstream mid-request) still reconciles late starts.
   startQueue = [() => {
    throw Object.assign(new Error("Cassini is busy right now. Try again in a moment."), {
     status: 503,
@@ -616,6 +617,20 @@ it("polls for late starts only when the start failure is uncertain, not on defin
   await expect.element(page.getByText("Cassini is busy right now. Try again in a moment.", { exact: true })).toBeVisible();
   expect(activePollCallbacks.size).toBe(0);
 
+  startQueue = [() => {
+   throw Object.assign(new Error("Request failed (HTTP 503)."), { status: 503 });
+  }];
+  await dropAndSubmit(["gateway503.json"]);
+  await expect.element(page.getByText("Request failed (HTTP 503).", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(1);
+  listedJobs = listedJobs.map((existing) =>
+   existing.stagedPath.endsWith("gateway503.json") ? { ...existing, state: "done" } : existing,
+  );
+  const [gatewayPollTick] = activePollCallbacks.values();
+  gatewayPollTick();
+  await vi.waitFor(() => expect(host.querySelector('[role="alert"]')).toBeNull());
+  expect(activePollCallbacks.size).toBe(0);
+
   // An uncertain 504 timeout schedules bounded follow-up polling and clears once the server commits late.
   startQueue = [() => {
    throw Object.assign(new Error("Cassini took too long to answer."), {
@@ -623,12 +638,12 @@ it("polls for late starts only when the start failure is uncertain, not on defin
     errorCode: "import_timed_out",
    });
   }];
-  await dropAndSubmit();
+  await dropAndSubmit(["timeout504.json"]);
   await expect.element(page.getByText("Cassini took too long to answer.", { exact: true })).toBeVisible();
   expect(activePollCallbacks.size).toBe(1);
 
   listedJobs = listedJobs.map((existing) =>
-   existing.stagedPath.endsWith("3-meeting.json") ? { ...existing, state: "done" } : existing,
+   existing.stagedPath.endsWith("timeout504.json") ? { ...existing, state: "done" } : existing,
   );
   const [pollTick] = activePollCallbacks.values();
   pollTick();
@@ -656,7 +671,7 @@ it("polls for late starts only when the start failure is uncertain, not on defin
   expect(activePollCallbacks.size).toBe(1);
 
   listedJobs = listedJobs.map((existing) =>
-   existing.stagedPath.endsWith("5-second.json") ? { ...existing, state: "done" } : existing,
+   existing.stagedPath.endsWith("second.json") ? { ...existing, state: "done" } : existing,
   );
   const [mixedPollTick] = activePollCallbacks.values();
   mixedPollTick();
@@ -685,12 +700,35 @@ it("polls for late starts only when the start failure is uncertain, not on defin
   expect(activePollCallbacks.size).toBe(1);
 
   listedJobs = listedJobs.map((existing) =>
-   existing.stagedPath.endsWith("6-third.json") ? { ...existing, state: "done" } : existing,
+   existing.stagedPath.endsWith("third.json") ? { ...existing, state: "done" } : existing,
   );
   const [reverseMixedPollTick] = activePollCallbacks.values();
   reverseMixedPollTick();
   await vi.waitFor(() => expect(activePollCallbacks.size).toBe(0));
   await expect.element(page.getByText("The upload could not be used. Add the file again.", { exact: true })).toBeVisible();
+
+  // An older initial listImports snapshot still populates active jobs and starts polling
+  // even if an overlapping newer refresh rejected earlier.
+  let resolveInitial!: (value: ImportJobRecord[]) => void;
+  let callCount = 0;
+  const overlapProvider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+   listImports: vi.fn(() => {
+    callCount += 1;
+    if (callCount === 1) {
+     return new Promise<ImportJobRecord[]>((resolve) => { resolveInitial = resolve; });
+    }
+    if (callCount === 2) {
+     return Promise.reject(new Error("Transient list glitch"));
+    }
+    return Promise.resolve([job("recovered-active", "done")]);
+   }),
+  });
+  await unmount(app!); app = undefined; host.remove();
+  open(overlapProvider);
+  await expect.element(page.getByText("Transient list glitch", { exact: true })).toBeVisible();
+  resolveInitial([job("recovered-active", "validating")]);
+  await expect.element(page.getByText("recovered-active.json", { exact: true })).toBeVisible();
+  expect(activePollCallbacks.size).toBe(1);
  } finally {
   setSpy.mockRestore();
   clearSpy.mockRestore();

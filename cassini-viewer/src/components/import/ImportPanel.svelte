@@ -132,7 +132,8 @@
 
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let refreshSeq = 0;
-  let appliedRefreshSeq = 0;
+  let appliedDataSeq = 0;
+  let latestRefreshSeq = 0;
   // The largest file this server imports (#508), from the last list.
   let maxFileBytes = maxImportFileBytes;
   let previousStates = new Map<string, string>();
@@ -146,40 +147,45 @@
     const seq = ++refreshSeq;
     try {
       const listed = await dataProvider.listImports();
-      if (seq < appliedRefreshSeq) return;
-      appliedRefreshSeq = seq;
-      const limit = dataProvider.importMaxFileBytes?.() ?? maxImportFileBytes;
-      if (limit !== maxFileBytes) {
-        maxFileBytes = limit;
-        recheckSizes();
+      if (seq >= appliedDataSeq) {
+        appliedDataSeq = seq;
+        const limit = dataProvider.importMaxFileBytes?.() ?? maxImportFileBytes;
+        if (limit !== maxFileBytes) {
+          maxFileBytes = limit;
+          recheckSizes();
+        }
+        let landed = 0;
+        for (const job of listed) {
+          const before = previousStates.get(job.id);
+          if (before && before !== "done" && job.state === "done") landed++;
+        }
+        if (landed > 0) {
+          // A meeting just landed: the list should not wait a minute for its
+          // poll to notice, and the button says so for a few seconds.
+          dispatch("imported");
+          justImported += landed;
+          if (justImportedTimer !== null) clearTimeout(justImportedTimer);
+          justImportedTimer = setTimeout(() => {
+            justImported = 0;
+            justImportedTimer = null;
+          }, JUST_IMPORTED_MS);
+        }
+        previousStates = new Map(listed.map((job) => [job.id, job.state]));
+        jobs = listed;
+        reconcilePendingStartCheck(listed, seq);
       }
-      let landed = 0;
-      for (const job of listed) {
-        const before = previousStates.get(job.id);
-        if (before && before !== "done" && job.state === "done") landed++;
+      if (seq >= latestRefreshSeq) {
+        latestRefreshSeq = seq;
+        jobsError = "";
       }
-      if (landed > 0) {
-        // A meeting just landed: the list should not wait a minute for its
-        // poll to notice, and the button says so for a few seconds.
-        dispatch("imported");
-        justImported += landed;
-        if (justImportedTimer !== null) clearTimeout(justImportedTimer);
-        justImportedTimer = setTimeout(() => {
-          justImported = 0;
-          justImportedTimer = null;
-        }, JUST_IMPORTED_MS);
-      }
-      previousStates = new Map(listed.map((job) => [job.id, job.state]));
-      jobs = listed;
-      jobsError = "";
-      reconcilePendingStartCheck(listed, seq);
     } catch (error) {
-      if (seq < appliedRefreshSeq) return;
-      appliedRefreshSeq = seq;
-      jobsError = error instanceof Error ? error.message : String(error);
-      if (pendingStartCheck !== null) {
-        if (pendingStartCheck.errorSeq !== submitErrorSeq) pendingStartCheck = null;
-        else if (seq > pendingStartCheck.afterRefreshSeq && pendingStartCheck.pollsLeft > 0) pendingStartCheck.pollsLeft -= 1;
+      if (seq >= latestRefreshSeq) {
+        latestRefreshSeq = seq;
+        jobsError = error instanceof Error ? error.message : String(error);
+        if (pendingStartCheck !== null) {
+          if (pendingStartCheck.errorSeq !== submitErrorSeq) pendingStartCheck = null;
+          else if (seq > pendingStartCheck.afterRefreshSeq && pendingStartCheck.pollsLeft > 0) pendingStartCheck.pollsLeft -= 1;
+        }
       }
     } finally {
       jobsLoaded = true;
@@ -472,9 +478,9 @@
     "import_cancel_too_late",
   ]);
 
-  // Only timeouts, gateway drops, and transport failures leave it uncertain
-  // whether the server queued the staged file; explicit refusals (409, 400, 503
-  // import_busy before taking the lock, etc.) never commit late.
+  // Only timeouts, uncoded 5xx gateway errors, and transport failures leave it
+  // uncertain whether the server queued the staged file; explicit refusals
+  // (409, 400, coded 503 import_busy before taking the lock, etc.) never commit late.
   function isUncertainStartFailure(error: unknown): boolean {
     if (typeof error === "object" && error !== null) {
       const code = (error as { errorCode?: unknown }).errorCode;
@@ -484,7 +490,7 @@
       }
       const status = (error as { status?: unknown }).status;
       if (typeof status === "number" && status > 0) {
-        return status === 408 || status === 500 || status === 502 || status === 504;
+        return status === 408 || status >= 500;
       }
     }
     return true;

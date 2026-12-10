@@ -7494,11 +7494,11 @@ export type NamespaceViewerTranslation = {
 			 */
 			staged_hint: string
 			/**
-			 * A​n​ ​i​m​p​o​r​t​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​ ​a​l​r​e​a​d​y​ ​f​i​n​i​s​h​e​d​.​ ​I​f​ ​i​t​ ​w​a​s​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​,​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​i​m​p​o​r​t​s​ ​a​n​o​t​h​e​r​ ​c​o​p​y​.
+			 * A​n​ ​i​m​p​o​r​t​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​ ​a​l​r​e​a​d​y​ ​f​i​n​i​s​h​e​d​.​ ​I​f​ ​i​t​ ​w​a​s​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​,​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​s​t​a​r​t​s​ ​a​n​o​t​h​e​r​ ​i​m​p​o​r​t​ ​a​t​t​e​m​p​t​.
 			 */
 			staged_duplicate_hint: string
 			/**
-			 * A​n​ ​i​m​p​o​r​t​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​ ​i​s​ ​a​l​r​e​a​d​y​ ​r​u​n​n​i​n​g​.​ ​I​f​ ​i​t​ ​i​s​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​,​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​i​m​p​o​r​t​s​ ​a​n​o​t​h​e​r​ ​c​o​p​y​.
+			 * A​n​ ​i​m​p​o​r​t​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​ ​i​s​ ​a​l​r​e​a​d​y​ ​r​u​n​n​i​n​g​.​ ​I​f​ ​i​t​ ​i​s​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​,​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​s​t​a​r​t​s​ ​a​n​o​t​h​e​r​ ​i​m​p​o​r​t​ ​a​t​t​e​m​p​t​.
 			 */
 			staged_active_hint: string
 			/**
@@ -18261,11 +18261,11 @@ export type TranslationFunctions = {
 				 */
 				staged_hint: () => LocalizedString
 				/**
-				 * An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry imports another copy.
+				 * An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry starts another import attempt.
 				 */
 				staged_duplicate_hint: () => LocalizedString
 				/**
-				 * An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry imports another copy.
+				 * An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry starts another import attempt.
 				 */
 				staged_active_hint: () => LocalizedString
 				/**

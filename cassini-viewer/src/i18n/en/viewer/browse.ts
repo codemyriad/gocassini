@@ -421,8 +421,8 @@ const browse = {
     settled_staged: "Uploaded, not started",
     // Shown under "Uploaded, not started" so the person knows what Retry and Remove do.
     staged_hint: "Upload finished, import didn't start. Retry starts it without uploading again; Remove deletes the upload.",
-    staged_duplicate_hint: "An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry imports another copy.",
-    staged_active_hint: "An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry imports another copy.",
+    staged_duplicate_hint: "An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry starts another import attempt.",
+    staged_active_hint: "An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry starts another import attempt.",
     staged_removed_hint: "The temporary upload was cleaned up before the import started. Add the file again to import it.",
     settled_canceled: "Canceled",
     settled_imported: "Imported",
