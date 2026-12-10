@@ -122,6 +122,8 @@
   // --- the jobs poll -------------------------------------------------------
 
   let pollTimer: ReturnType<typeof setInterval> | null = null;
+  let refreshSeq = 0;
+  let appliedRefreshSeq = 0;
   // The largest file this server imports (#508), from the last list.
   let maxFileBytes = maxImportFileBytes;
   let previousStates = new Map<string, string>();
@@ -132,8 +134,11 @@
 
   async function refreshJobs() {
     if (!dataProvider.listImports) return;
+    const seq = ++refreshSeq;
     try {
       const listed = await dataProvider.listImports();
+      if (seq < appliedRefreshSeq) return;
+      appliedRefreshSeq = seq;
       const limit = dataProvider.importMaxFileBytes?.() ?? maxImportFileBytes;
       if (limit !== maxFileBytes) {
         maxFileBytes = limit;
@@ -160,6 +165,7 @@
       jobsError = "";
       reconcilePendingStartCheck(listed);
     } catch (error) {
+      if (seq < appliedRefreshSeq) return;
       jobsError = error instanceof Error ? error.message : String(error);
     } finally {
       jobsLoaded = true;
@@ -434,8 +440,9 @@
   }
 
   // If startImports timed out after the server already queued or ran the upload,
-  // the next successful list refresh sees it past "staged" and clears that
-  // submission's warning (even if the immediate post-submit refresh also failed).
+  // a subsequent list refresh sees it past "staged" and clears that submission's
+  // warning. A "staged" snapshot keeps the check alive in case an overlapping
+  // poll read before the start committed or a retry later moves it forward.
   function reconcilePendingStartCheck(listed: ImportJobRecord[]) {
     if (pendingStartCheck === null) return;
     if (pendingStartCheck.errorSeq !== submitErrorSeq) {
@@ -448,13 +455,6 @@
     if (allStarted) {
       pendingStartCheck = null;
       setSubmitError("");
-      return;
-    }
-    const settledUnstarted = pendingStartCheck.paths.some((path) =>
-      listed.some((job) => job.stagedPath === path && (job.state === "staged" || job.state === "upload_failed")),
-    );
-    if (settledUnstarted) {
-      pendingStartCheck = null;
     }
   }
 

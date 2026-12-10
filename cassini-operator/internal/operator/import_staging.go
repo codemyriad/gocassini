@@ -20,10 +20,16 @@ const importUploadLease = 2 * time.Minute
 // slow Nextcloud response after a large upload is not cut off at 10 s).
 // Variables so tests can shorten them.
 var (
-	stagingLockTimeout   = 10 * time.Second
-	stagingOpTimeout     = 45 * time.Second
-	uploadInspectBackoff = 30 * time.Second
+	stagingLockTimeout    = 10 * time.Second
+	stagingOpTimeout      = 45 * time.Second
+	uploadInspectBackoff  = 30 * time.Second
+	uploadInspectMaxTries = 4
 )
+
+type uploadInspectRetry struct {
+	fails int
+	next  time.Time
+}
 
 func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, job ImportJob, action string) {
 	lockErr := s.withUserLock(r.Context(), job.CreatedBy, func(ctx context.Context) error {
@@ -84,7 +90,7 @@ func (s *importService) stagingAction(w http.ResponseWriter, r *http.Request, jo
 				}
 			}
 		case "remove":
-			if importUsesStaging(job) || s.isRunning(job.ID) {
+			if (importUsesStaging(job) && !uploadLeaseExpired(job)) || s.isRunning(job.ID) {
 				writeImportRefusal(w, 409, importRefusalUploading, "upload or import is still active")
 				return nil
 			}
@@ -130,23 +136,35 @@ func (s *importService) uploadInspectDue(job ImportJob, now time.Time) bool {
 		return false
 	}
 	s.mu.Lock()
-	next := s.inspectRetryAt[job.ID]
+	retry := s.inspectRetries[job.ID]
 	s.mu.Unlock()
-	return !now.Before(next)
+	return !now.Before(retry.next)
 }
 
-func (s *importService) deferUploadInspect(id string, until time.Time) {
+// recordUploadInspectFailure advances the backoff for job ID and reports
+// whether reconciliation has exhausted uploadInspectMaxTries and should settle
+// the upload as failed so the owner can remove it and staging GC can sweep it.
+func (s *importService) recordUploadInspectFailure(id string, now time.Time) bool {
 	s.mu.Lock()
-	if s.inspectRetryAt == nil {
-		s.inspectRetryAt = map[string]time.Time{}
+	defer s.mu.Unlock()
+	retry := s.inspectRetries[id]
+	retry.fails++
+	if retry.fails >= uploadInspectMaxTries {
+		delete(s.inspectRetries, id)
+		return true
 	}
-	s.inspectRetryAt[id] = until
-	s.mu.Unlock()
+	wait := uploadInspectBackoff << min(retry.fails-1, 3)
+	retry.next = now.Add(wait)
+	if s.inspectRetries == nil {
+		s.inspectRetries = map[string]uploadInspectRetry{}
+	}
+	s.inspectRetries[id] = retry
+	return false
 }
 
 func (s *importService) clearUploadInspectDeferral(id string) {
 	s.mu.Lock()
-	delete(s.inspectRetryAt, id)
+	delete(s.inspectRetries, id)
 	s.mu.Unlock()
 }
 
@@ -219,8 +237,8 @@ func (s *importService) reconcileUploads(ctx context.Context, caller string) {
 	s.reconcileExpiredUploads(ctx, caller)
 }
 
-func (s *importService) reconcileExpiredUploads(ctx context.Context, caller string) {
-	_ = s.withUserLock(ctx, caller, func(ctx context.Context) error {
+func (s *importService) reconcileExpiredUploads(callerCtx context.Context, caller string) {
+	_ = s.withUserLock(callerCtx, caller, func(ctx context.Context) error {
 		jobs, err := s.rt.store.ImportJobsFor(ctx, caller)
 		if err != nil {
 			return nil
@@ -234,13 +252,15 @@ func (s *importService) reconcileExpiredUploads(ctx context.Context, caller stri
 			}
 			if _, err := s.inspectUpload(ctx, job); err != nil {
 				s.logf("inspect upload %s: %v", job.ID, err)
-				if isPermanentDAVInspectError(err) {
+				// A caller canceling their own poll did not test DAV.
+				if callerCtx.Err() != nil {
+					return callerCtx.Err()
+				}
+				if isPermanentDAVInspectError(err) || s.recordUploadInspectFailure(job.ID, time.Now()) {
 					dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 					_ = s.rt.store.SetImportJobState(dbCtx, job.ID, importStateUploadFailed, "", "Upload could not be confirmed. Add the file again to import it.")
 					cancel()
 					s.clearUploadInspectDeferral(job.ID)
-				} else {
-					s.deferUploadInspect(job.ID, time.Now().Add(uploadInspectBackoff))
 				}
 				if ctx.Err() != nil {
 					return ctx.Err()

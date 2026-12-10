@@ -274,14 +274,16 @@ func TestStagingWorkForOneUserDoesNotBlockAnother(t *testing.T) {
 
 func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 	s, files, _ := stagingFixture(t)
-	prevLock, prevOp, prevBackoff := stagingLockTimeout, stagingOpTimeout, uploadInspectBackoff
+	prevLock, prevOp, prevBackoff, prevTries := stagingLockTimeout, stagingOpTimeout, uploadInspectBackoff, uploadInspectMaxTries
 	stagingLockTimeout = 120 * time.Millisecond
 	stagingOpTimeout = 400 * time.Millisecond
-	uploadInspectBackoff = 60 * time.Millisecond
+	uploadInspectBackoff = 40 * time.Millisecond
+	uploadInspectMaxTries = 2
 	t.Cleanup(func() {
 		stagingLockTimeout = prevLock
 		stagingOpTimeout = prevOp
 		uploadInspectBackoff = prevBackoff
+		uploadInspectMaxTries = prevTries
 	})
 
 	job := prepareUpload(t, s, "alice", "large.opus")
@@ -412,5 +414,23 @@ func TestStagingSeparateOperationDeadlineAndCodedTimeout(t *testing.T) {
 	}
 	if current, _, _ := s.rt.store.ImportJob(context.Background(), forbidden.ID); current.State != importStateUploadFailed {
 		t.Fatalf("permanent 403 should settle expired upload to upload_failed, got %+v", current)
+	}
+
+	// Persistent transient DAV failures also eventually settle to upload_failed
+	// after uploadInspectMaxTries so the row never remains unremovable forever.
+	persistent504 := prepareUpload(t, s, "alice", "persistent-504.opus")
+	_, err = s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, time.Now().Add(-3*time.Minute).UTC().Format(time.RFC3339Nano), persistent504.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	propfindStatus = http.StatusGatewayTimeout
+	s.reconcileUploads(context.Background(), "alice")
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), persistent504.ID); current.State != importStateUploading {
+		t.Fatalf("first transient 504 should stay uploading, got %+v", current)
+	}
+	time.Sleep(uploadInspectBackoff + 15*time.Millisecond)
+	s.reconcileUploads(context.Background(), "alice")
+	if current, _, _ := s.rt.store.ImportJob(context.Background(), persistent504.ID); current.State != importStateUploadFailed {
+		t.Fatalf("exhausted transient 504s should settle to upload_failed, got %+v", current)
 	}
 }

@@ -108,9 +108,10 @@ type importService struct {
 	// import, by import ID; guarded by mu. Lost on restart, which only
 	// starts the tries over.
 	shareRetries map[string]shareCompletionRetry
-	// inspectRetryAt backs off expired-upload DAV checks that failed
-	// transiently, by import ID; guarded by mu.
-	inspectRetryAt map[string]time.Time
+	// inspectRetries backs off expired-upload DAV checks that failed
+	// transiently, by import ID, and settles them after uploadInspectMaxTries;
+	// guarded by mu.
+	inspectRetries map[string]uploadInspectRetry
 	// watchers is who has asked for their imports lately: they are watching,
 	// and are not notified (#523). notificationsOff remembers that AppAPI said
 	// the Notifications app is disabled, so it is logged once.
