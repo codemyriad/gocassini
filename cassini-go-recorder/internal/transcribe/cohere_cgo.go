@@ -19,6 +19,7 @@ enum {
     CASSINI_TRANSCRIBE_ABI_WORD = 7,
 
     CASSINI_TRANSCRIBE_BACKEND_CPU = 1,
+    CASSINI_TRANSCRIBE_BACKEND_CUDA = 5,
     CASSINI_TRANSCRIBE_TIMESTAMPS_WORD = 3,
     CASSINI_TRANSCRIBE_STYLE_VERBATIM = 1,
 };
@@ -175,10 +176,10 @@ static const char* cassini_transcribe_status_str(cassini_transcribe_api *api, in
     return api->status_string(st);
 }
 
-static int cassini_transcribe_load_model(cassini_transcribe_api *api, const char *gguf_path, void **out_model) {
+static int cassini_transcribe_load_model(cassini_transcribe_api *api, const char *gguf_path, int backend, void **out_model) {
     cassini_transcribe_model_load_params params;
     api->model_load_params_init(&params);
-    params.backend = CASSINI_TRANSCRIBE_BACKEND_CPU;
+    params.backend = backend;
     return api->model_load_file(gguf_path, &params, out_model);
 }
 
@@ -295,8 +296,17 @@ type TranscribeCppEngine struct {
 
 // NewTranscribeCppEngine verifies the pinned Cohere Nano Q4_K_M SHA-256 hash,
 // loads libtranscribe.so with RTLD_LOCAL, checks ABI struct sizes, and creates
-// a CPU session.
-func NewTranscribeCppEngine(ggufPath, libPath string, numThreads int) (*TranscribeCppEngine, error) {
+// a session on the requested device.
+func NewTranscribeCppEngine(ggufPath, libPath, device string, numThreads int) (*TranscribeCppEngine, error) {
+	var backend C.int
+	switch device {
+	case "cpu":
+		backend = C.CASSINI_TRANSCRIBE_BACKEND_CPU
+	case "cuda":
+		backend = C.CASSINI_TRANSCRIBE_BACKEND_CUDA
+	default:
+		return nil, fmt.Errorf("unsupported Cohere device %q", device)
+	}
 	if os.Getenv("ORT_DISABLE_TELEMETRY") == "" {
 		_ = os.Setenv("ORT_DISABLE_TELEMETRY", "1")
 	}
@@ -323,6 +333,8 @@ func NewTranscribeCppEngine(ggufPath, libPath string, numThreads int) (*Transcri
 		eng.runtimeIdentity = fmt.Sprintf("transcribe.cpp-%s-%s", TranscribeCppVersion, TranscribeCppCommit[:12])
 	}
 
+	eng.runtimeIdentity += "/" + device
+
 	cLibPath := C.CString(libPath)
 	defer C.free(unsafe.Pointer(cLibPath))
 	if cErr := C.cassini_transcribe_open(cLibPath, &eng.api); cErr != nil {
@@ -335,10 +347,10 @@ func NewTranscribeCppEngine(ggufPath, libPath string, numThreads int) (*Transcri
 
 	cModelPath := C.CString(ggufPath)
 	defer C.free(unsafe.Pointer(cModelPath))
-	if st := C.cassini_transcribe_load_model(&eng.api, cModelPath, &eng.model); st != C.CASSINI_TRANSCRIBE_OK || eng.model == nil {
+	if st := C.cassini_transcribe_load_model(&eng.api, cModelPath, backend, &eng.model); st != C.CASSINI_TRANSCRIBE_OK || eng.model == nil {
 		msg := C.GoString(C.cassini_transcribe_status_str(&eng.api, st))
 		C.cassini_transcribe_close(&eng.api)
-		return nil, fmt.Errorf("load Cohere model %s: %s", ggufPath, msg)
+		return nil, fmt.Errorf("load Cohere model %s on %s: %s", ggufPath, device, msg)
 	}
 
 	if st := C.cassini_transcribe_init_session(&eng.api, eng.model, C.int(numThreads), &eng.session); st != C.CASSINI_TRANSCRIBE_OK || eng.session == nil {

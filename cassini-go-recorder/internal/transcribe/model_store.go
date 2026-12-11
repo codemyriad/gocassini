@@ -194,7 +194,7 @@ func ModelRuntimeFingerprint() string {
 		identity += "/" + string(b)
 	}
 	if dir := os.Getenv("CASSINI_LIB_DIR"); dir != "" {
-		for _, pattern := range []string{"libsherpa*", "libonnxruntime*"} {
+		for _, pattern := range []string{"libsherpa*", "libonnxruntime*", "libtranscribe.so*", "libggml*.so*"} {
 			paths, _ := filepath.Glob(filepath.Join(dir, pattern))
 			for _, p := range paths {
 				if st, e := os.Stat(p); e == nil {
@@ -215,7 +215,7 @@ func ProbeInstalledModel(ctx context.Context, s *modelstore.Store, m modelstore.
 		return fmt.Errorf("device must be cpu or cuda")
 	}
 	if device == "cuda" && !SupportsCUDA(ModelID(m.ID)) {
-		return fmt.Errorf("CUDA requires an fp32 Parakeet model")
+		return fmt.Errorf("model %s does not support CUDA", m.ID)
 	}
 	if err := ctx.Err(); err != nil {
 		return err

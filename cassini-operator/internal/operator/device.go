@@ -16,6 +16,8 @@ import (
 // selects it.
 
 const (
+	modelCohereNanoQ4KM = "cohere-transcribe-2-nano-q4km-v1"
+
 	deviceCPU  = "cpu"
 	deviceCUDA = "cuda"
 
@@ -64,7 +66,7 @@ func cudaCapableHost() bool {
 // gates below read it instead of comparing ids, so a model shares another one's
 // treatment by declaration.
 type speechModelSpec struct {
-	// cuda: an fp32 model the CUDA path installs and runs.
+	// cuda: a model the CUDA path installs and runs.
 	cuda bool
 	// runtimeMarkers are the native runtime markers the recorder needs before
 	// it loads this model; empty for a model without any. They mirror
@@ -84,7 +86,8 @@ const parakeetTDTJoinerMarker = ".parakeet-tdt-joiner-v1"
 var minRuntimeBase = [3]int{2, 0, 1}
 
 var speechModelSpecs = map[string]speechModelSpec{
-	modelParakeet110M: {buildPeakMB: 512, downloadMB: 100},
+	modelCohereNanoQ4KM: {cuda: true, buildPeakMB: 3584, downloadMB: 284},
+	modelParakeet110M:   {buildPeakMB: 512, downloadMB: 100},
 	// Both Ultra precisions load only where the joiner-size TDT detection is.
 	modelParakeetUltraInt8: {runtimeMarkers: []string{parakeetTDTJoinerMarker}, buildPeakMB: 2048, downloadMB: 465},
 	modelParakeetUltraFp32: {cuda: true, runtimeMarkers: []string{parakeetTDTJoinerMarker}, buildPeakMB: 3584, downloadMB: 1485},

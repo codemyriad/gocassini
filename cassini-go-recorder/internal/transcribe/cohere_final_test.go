@@ -400,7 +400,7 @@ func TestCohereFinalWeightAndVADHashVerification(t *testing.T) {
 	if err := os.WriteFile(badFile, []byte("not real weights"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewTranscribeCppEngine(badFile, "/nonexistent/libtranscribe.so", 1); err == nil || !strings.Contains(err.Error(), "hash mismatch") {
+	if _, err := NewTranscribeCppEngine(badFile, "/nonexistent/libtranscribe.so", "cpu", 1); err == nil || !strings.Contains(err.Error(), "hash mismatch") {
 		t.Fatalf("expected weight hash mismatch error, got %v", err)
 	}
 	if _, err := NewSileroSpeechDetector(badFile); err == nil || !strings.Contains(err.Error(), "hash mismatch") {
@@ -563,7 +563,11 @@ func TestCohereFinalItalianWAVParity(t *testing.T) {
 	}
 	defer detector.Close()
 
-	engine, err := NewTranscribeCppEngine(modelPath, "", 3)
+	device := os.Getenv("CASSINI_TEST_COHERE_DEVICE")
+	if device == "" {
+		device = "cpu"
+	}
+	engine, err := NewTranscribeCppEngine(modelPath, "", device, 3)
 	if err != nil {
 		t.Fatalf("NewTranscribeCppEngine: %v", err)
 	}

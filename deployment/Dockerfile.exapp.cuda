@@ -46,6 +46,13 @@ RUN apt-get update \
 COPY deployment/transcribe /tmp/cassini-transcribe-build
 RUN /tmp/cassini-transcribe-build/build.sh /out/transcribe
 
+# Add the CUDA module from the same upstream release as our ggml core.
+# Keep the CPU variants above for runtime dispatch when an admin selects CPU.
+ADD --checksum=sha256:aeb41e9c1dc8a05c77240da4a3700a912d8b4c3863e84792f5d6f8ff124b9a31 https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-linux-x86_64-cuda.tar.gz /tmp/cohere-cuda.tar.gz
+RUN tar -xzf /tmp/cohere-cuda.tar.gz -C /out/transcribe --strip-components=1 \
+      transcribe-native-linux-x86_64-cuda/libggml-cuda.so \
+      transcribe-native-linux-x86_64-cuda/licenses
+
 # ---- Stage: go-builder (recorder + operator, identical to CPU image) ----
 FROM golang:1.25-bookworm AS go-builder
 WORKDIR /src
