@@ -1203,16 +1203,6 @@ label a guest who joins at the moment the recording starts. Nextcloud's own
 announcement of that name is sent before the guest's signaling session exists,
 and the signaling server drops it.
 
-Roundtrip it end to end with the synthetic meeting roundtrip script by pointing
-at a real Talk room:
-
-```bash
-./harness/bin/roundtrip-synthetic-meeting.sh \
-  --scenario ./harness/scenarios/showcase-lantern-festival.v1.json \
-  --output-dir ./harness/media/processed/showcase-lantern-festival-v1 \
-  --call-url "https://cloud.example.com/call/<ROOM_TOKEN>"
-```
-
 ### 9.2 Harness synthetic fixture
 
 The original synthetic fixture remains useful for harness coverage. It gives us:
@@ -1277,22 +1267,7 @@ the scenario join delays both for room entry and media timeline alignment, so
 late-join playback lands on the intended absolute meeting time instead of being
 delayed twice.
 
-Run the full cloud/local roundtrip in one command:
-
-```bash
-./harness/bin/roundtrip-synthetic-meeting.sh \
-  --call-url "https://cloud.example.com/call/<ROOM_TOKEN>"
-```
-
-That flow will:
-
-- generate or reuse the synthetic meeting media
-- publish it into the real Talk room
-- record the meeting into one MKV with the actual Go recorder
-- run `cassini-publisher/bin/process-meeting.sh --bundle-viewer`
-- leave you with `meeting.webm`, `transcript.words.v1.json`, `captions.vtt`,
-  `manifest.json`, and a static viewer bundle rooted at `index.html` with
-  `catalog.json` plus `meetings/<meeting-id>/...` artifact files
+For the recording integration test, see [the Talk recording round trip](bin/ci-e2e-talk-record-roundtrip.sh).
 
 If you want to test the plumbing without installing the TTS model yet:
 
@@ -1716,8 +1691,6 @@ Do not delete source database rows or the manifest to bypass these checks.
   - `stream-video.sh`: basic player flow using the Go rotator and local sample
     assets; one participant audible at a time unless `--all-audible` or
     `ROTATOR_ALL_AUDIBLE=1`
-  - `roundtrip-synthetic-meeting.sh`: record a real Talk meeting MKV, then build
-    the transcriber + publisher + viewer artifact bundle
   - `stream-three-songs.sh`: three-client synchronized player flow
   - `stream-three-songs-until.sh`: retrying loop for continuous cloud/local soak
     until a wall-clock time

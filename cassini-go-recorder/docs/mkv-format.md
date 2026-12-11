@@ -7,7 +7,6 @@ This document covers the Matroska (`.mkv`) format as Cassini uses it — the con
 - The general MKV/Matroska format: brief primer below; for the full spec see [matroska.org](https://www.matroska.org/technical/elements.html) and [EBML RFC 8794](https://datatracker.ietf.org/doc/rfc8794/).
 - The capture-time formats that *feed* the MKV (`.rtplog`, session artifact): see [`formats.md`](formats.md).
 - The *process* of building the MKV from session artifacts: see [`muxing.md`](muxing.md).
-- Strategic direction for MKV as the primary artifact: see [`architecture-migration-status.md`](architecture-migration-status.md).
 
 ## Matroska in 90 seconds
 
@@ -232,7 +231,7 @@ Output filename defaults to `<input-without-ext>.v1.mkv`.
 
 ## What does *not* belong in the MKV
 
-Per [`architecture-migration-status.md:75-78`](architecture-migration-status.md#L75-L78), Cassini deliberately keeps host-local and privacy-sensitive details *out* of embedded metadata when they don't belong in a portable artifact. Concrete examples that are intentionally not embedded as tags:
+Cassini deliberately keeps host-local and privacy-sensitive details *out* of embedded metadata when they don't belong in a portable artifact. Concrete examples that are intentionally not embedded as tags:
 
 - Bot credentials, OAuth tokens, signaling URLs
 - Local filesystem paths from the recorder host
@@ -278,5 +277,4 @@ recorder runtime  →  session artifact  →  multitrack MKV  →  cassini build
 - [`formats.md`](formats.md) — `.rtplog` format that feeds the MKV
 - [`muxing.md`](muxing.md) — the remux process and offset planning
 - [`transcription-pipeline.md`](transcription-pipeline.md) — what consumes the MKV
-- [`architecture-migration-status.md`](architecture-migration-status.md) — strategic direction for the MKV as primary artifact
 - [`pkg/core/remux/metadata.go`](../pkg/core/remux/metadata.go) — the canonical source for tag/attachment schema

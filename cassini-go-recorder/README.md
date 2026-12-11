@@ -38,7 +38,6 @@ lower-level Go commands that still exist behind the product CLI.
 - `../cassini-player/`: suite-level room player wrappers
 - `../cassini-lab/`: suite-level local stack and validation wrappers
 - `../harness/`: local reproducible Nextcloud Talk lab implementation and E2E internals
-- `docs/architecture-migration-status.md`: current migration goals, effort, and status
 
 ## Internal Quickstart
 
