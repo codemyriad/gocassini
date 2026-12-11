@@ -898,6 +898,88 @@ else
 fi
 rm -rf "$GD"
 
+echo "backport.sh — a merged PR onto its release branch (gh stubbed)"
+BP="$(mktemp -d)"
+git init -q --bare "$BP/origin.git"
+git -C "$BP" init -q -b main repo
+BPR="$BP/repo"
+git -C "$BPR" config user.email t@t
+git -C "$BPR" config user.name t
+git -C "$BPR" remote add origin "$BP/origin.git"
+mkdir -p "$BPR/scripts" "$BPR/changelog.d"
+cp "$SCRIPT_DIR/backport.sh" "$BPR/scripts/"
+printf 'line one\n' > "$BPR/app.txt"
+git -C "$BPR" add -A; git -C "$BPR" commit -qm init
+git -C "$BPR" branch release/0.2
+# A squash-merged fix, with its fragment.
+printf 'line one\nfixed\n' > "$BPR/app.txt"
+printf '### Fixed\n- A fix.\n' > "$BPR/changelog.d/71.fix.md"
+git -C "$BPR" add -A; git -C "$BPR" commit -qm "Fix the thing (#71)"
+squash="$(git -C "$BPR" rev-parse HEAD)"
+# A PR merged with a merge commit.
+git -C "$BPR" switch -q -c topic
+printf 'other\n' > "$BPR/other.txt"; git -C "$BPR" add -A; git -C "$BPR" commit -qm "add other"
+git -C "$BPR" switch -q main
+git -C "$BPR" merge -q --no-ff -m "Merge pull request #72 from topic" topic
+merged="$(git -C "$BPR" rev-parse HEAD)"
+# A commit that only looks like part of a rebase merge.
+printf 'rebased\n' > "$BPR/rebased.txt"; git -C "$BPR" add -A; git -C "$BPR" commit -qm "a rebased commit"
+rebased="$(git -C "$BPR" rev-parse HEAD)"
+# A fix that conflicts with the release branch.
+printf 'line one\nmain version\n' > "$BPR/conflict.txt"; git -C "$BPR" add -A; git -C "$BPR" commit -qm "Conflicting fix (#74)"
+conflicting="$(git -C "$BPR" rev-parse HEAD)"
+git -C "$BPR" switch -q release/0.2
+printf 'line one\nbranch version\n' > "$BPR/conflict.txt"; git -C "$BPR" add -A; git -C "$BPR" commit -qm "branch-only change"
+git -C "$BPR" switch -q main
+git -C "$BPR" push -q origin main release/0.2
+
+BPSTUB="$BP/bin"; mkdir -p "$BPSTUB"
+cat >"$BPSTUB/gh" <<'STUB'
+#!/usr/bin/env bash
+# gh pr view <n> --json …: print $BP_JSON_<n>. gh pr create: log the call.
+case "$1 $2" in
+  "pr view") var="BP_JSON_$3"; [[ -n "${!var:-}" ]] || { echo "no PR $3" >&2; exit 1; }; printf '%s\n' "${!var}" ;;
+  "pr create") printf '%s\n' "$*" >>"$BP_LOG"; echo "https://example.test/pull/$((RANDOM % 900 + 100))" ;;
+  *) echo "unexpected gh $*" >&2; exit 1 ;;
+esac
+STUB
+chmod +x "$BPSTUB/gh"
+export BP_LOG="$BP/gh.log"; : >"$BP_LOG"
+# bp_json <title> <state> <merge-oid> [label…] — a gh pr view --json answer.
+bp_json() {
+  local title="$1" state="$2" oid="$3"; shift 3
+  python3 -I -c 'import json,sys; print(json.dumps({"number":1,"title":sys.argv[1],"state":sys.argv[2],"url":"u","mergeCommit":{"oid":sys.argv[3]} if sys.argv[3] else None,"labels":[{"name":n} for n in sys.argv[4:]]}))' "$title" "$state" "$oid" "$@"
+}
+BP_JSON_71="$(bp_json "Fix the thing" MERGED "$squash" "backport release/0.2" "bug")"; export BP_JSON_71
+BP_JSON_72="$(bp_json "Merged topic" MERGED "$merged")"; export BP_JSON_72
+BP_JSON_73="$(bp_json "Rebased" MERGED "$rebased" "backport release/0.2")"; export BP_JSON_73
+BP_JSON_74="$(bp_json "Conflicting fix" MERGED "$conflicting" "backport release/0.2")"; export BP_JSON_74
+BP_JSON_75="$(bp_json "Open" OPEN "" "backport release/0.2")"; export BP_JSON_75
+bp() { ( cd "$BPR" && PATH="$BPSTUB:$PATH" ./scripts/backport.sh "$@" ) 2>&1; }
+
+if out="$(bp 71)" && grep -qF "https://example.test/pull/" <<<"$out"; then ok "backport opens a PR for a labelled squash merge"; else bad "backport should open a PR for #71 (got: $out)"; fi
+picked="$(git -C "$BP/origin.git" log -1 --format=%B backport/71-release-0.2 2>/dev/null || true)"
+if grep -qF "(cherry picked from commit $squash)" <<<"$picked"; then ok "the branch carries the cherry-pick, with -x"; else bad "backport/71-release-0.2 should carry the -x cherry-pick (got: $picked)"; fi
+if git -C "$BP/origin.git" cat-file -e backport/71-release-0.2:changelog.d/71.fix.md 2>/dev/null; then ok "the fix's fragment travels with it"; else bad "the fragment should be on the backport branch"; fi
+if grep -qF -- "--base release/0.2 --head backport/71-release-0.2 --title [release/0.2] Fix the thing" "$BP_LOG"; then ok "the PR targets the release branch, titled for it"; else bad "gh pr create got the wrong arguments: $(cat "$BP_LOG")"; fi
+if [[ ! -d "$BPR-backport-71-0.2" ]]; then ok "the worktree is removed after the PR opens"; else bad "the worktree should be removed"; fi
+if ! out="$(bp 71)" && grep -qF "already has backport/71-release-0.2" <<<"$out"; then ok "a second backport of the same PR is refused"; else bad "a repeat backport should be refused (got: $out)"; fi
+
+if out="$(bp 72 --to release/0.2)" && git -C "$BP/origin.git" cat-file -e backport/72-release-0.2:other.txt 2>/dev/null; then ok "a merge commit is picked against main, with --to"; else bad "#72 should backport with --to (got: $out)"; fi
+if ! out="$(bp 72)" && grep -qF "has no 'backport release/X.Y' label" <<<"$out"; then ok "no label and no --to is refused"; else bad "#72 without a target should be refused (got: $out)"; fi
+if ! out="$(bp 73)" && grep -qF "looks rebase-merged" <<<"$out"; then ok "a rebase merge is refused"; else bad "#73 should be refused as rebase-merged (got: $out)"; fi
+if ! out="$(bp 75)" && grep -qF "#75 is not merged" <<<"$out"; then ok "an open PR is refused"; else bad "#75 should be refused as unmerged (got: $out)"; fi
+if ! out="$(bp abc)" && grep -qF "'abc' is not a pull request number" <<<"$out"; then ok "a non-number is refused"; else bad "abc should be refused (got: $out)"; fi
+if ! out="$(bp 71 --to main)" && grep -qF "must look like release/X.Y" <<<"$out"; then ok "a target that isn't a release branch is refused"; else bad "--to main should be refused (got: $out)"; fi
+
+if ! out="$(bp 74)" && grep -qF "doesn't apply cleanly to release/0.2" <<<"$out" && [[ -d "$BPR-backport-74-0.2" ]]; then ok "a conflict stops and leaves the worktree"; else bad "#74 should stop on its conflict (got: $out)"; fi
+if ! out="$(bp 74)" && grep -qF "isn't finished" <<<"$out"; then ok "a rerun before the conflict is resolved is refused"; else bad "a rerun mid-conflict should be refused (got: $out)"; fi
+printf 'line one\nbranch version\nmain version\n' > "$BPR-backport-74-0.2/conflict.txt"
+git -C "$BPR-backport-74-0.2" add conflict.txt
+GIT_EDITOR=true git -C "$BPR-backport-74-0.2" cherry-pick --continue >/dev/null 2>&1
+if out="$(bp 74)" && git -C "$BP/origin.git" cat-file -e backport/74-release-0.2:conflict.txt 2>/dev/null && [[ ! -d "$BPR-backport-74-0.2" ]]; then ok "after resolving, the same command pushes and opens the PR"; else bad "#74 should push once resolved (got: $out)"; fi
+rm -rf "$BP" "$BPR-backport-"*
+
 echo
 echo "passed: $PASS  failed: $FAIL"
 [[ "$FAIL" -eq 0 ]]

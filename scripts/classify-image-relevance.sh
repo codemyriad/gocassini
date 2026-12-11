@@ -45,7 +45,6 @@ DENY_GLOBS=(
 # that another workflow calls (`uses: ./.github/workflows/...`), nor anything
 # under .github/actions/: those run inside the suites.
 OTHER_WORKFLOWS=(
-  '.github/workflows/backport.yml'
   '.github/workflows/changelog-check.yml'
   '.github/workflows/deploy-preview.yml'
   '.github/workflows/deploy-sandbox.yml'
