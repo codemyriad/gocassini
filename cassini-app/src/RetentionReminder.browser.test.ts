@@ -143,6 +143,31 @@ async function openStorage() {
   await expect.element(save()).toBeEnabled();
 }
 
+it("shows progress on an Operator deep link and opens it while setup is still loading", async () => {
+  const respond = window.fetch;
+  const status = Promise.withResolvers<void>();
+  const setup = Promise.withResolvers<void>();
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), location.href).pathname;
+    if (path === "/operator/status") await status.promise;
+    if (path === "/operator/setup") await setup.promise;
+    return respond(input, init);
+  });
+  const hash = "#surface=operator&job=test-recording";
+  history.replaceState({}, "", location.pathname + location.search + hash);
+  try {
+    app = mount(App, { target: host });
+    await expect.element(page.getByRole("status").filter({ hasText: "Loading…" })).toBeVisible();
+    expect(host.querySelector(".op-shell")).toBeNull();
+    status.resolve();
+    await expect.poll(() => host.querySelector(".op-shell") !== null).toBe(true);
+    expect(location.hash).toBe(hash);
+  } finally {
+    status.resolve();
+    setup.resolve();
+  }
+});
+
 describe("retention reminder in the app", () => {
   it("leaves the app usable and confirms unchanged defaults in Storage", async () => {
     await open();
