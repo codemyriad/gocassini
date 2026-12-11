@@ -327,7 +327,7 @@ func (rt *Runtime) modelsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if in.Device == "cuda" && !modelSupportsCUDA(in.Model) {
-			writeJSONError(w, 400, "CUDA requires an fp32 model")
+			writeJSONError(w, 400, fmt.Sprintf("Model %s does not support CUDA", in.Model))
 			return
 		}
 		if rt.cfg.DisallowModelDownload && !m.Installed {

@@ -146,6 +146,34 @@ func TestModelPolicyAndActivation(t *testing.T) {
 		t.Fatal("cannot disable with unavailable model")
 	}
 }
+func TestCohereCUDAInstallAndActivation(t *testing.T) {
+	rt := modelTestRuntime(t)
+	t.Setenv(envSTTCUDACapable, "1")
+	stubNVIDIADevice(t, true)
+	m := modelInfo{ID: modelCohereNanoQ4KM, Kind: "speech", Revision: "r1", Device: "cuda", Installed: true, Ready: true}
+	inventory, err := json.Marshal([]modelInfo{m, {ID: modelParakeet110M, Kind: "speech", Revision: "r1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rt.cfg.ModelCacheRoot, "inventory.json"), inventory, 0644); err != nil {
+		t.Fatal(err)
+	}
+	rec := modelRequest(rt, "POST", "/settings/models/install", fmt.Sprintf(`{"model":%q,"device":"cuda"}`, m.ID))
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("CUDA install: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = modelRequest(rt, "POST", "/settings/models/install", fmt.Sprintf(`{"model":%q,"device":"cuda"}`, modelParakeet110M))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("CPU-only model accepted on CUDA: %d %s", rec.Code, rec.Body.String())
+	}
+	update := fmt.Sprintf(`{"quality":"balanced","transcription_enabled":true,"active_model":%q,"active_revision":%q,"device_override":"cuda"}`, m.ID, m.Revision)
+	rec = httptest.NewRecorder()
+	rt.handlePutSettings(rec, httptest.NewRequest("PUT", "/settings", strings.NewReader(update)))
+	if rec.Code != http.StatusOK || rt.currentSettings().ActiveModel != m.ID {
+		t.Fatalf("CUDA activation: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestModelCancelRetryAndRecovery(t *testing.T) {
 	rt := modelTestRuntime(t)
 	m := writeModelInventory(t, rt, false, false)

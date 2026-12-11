@@ -65,7 +65,7 @@ func listModelView(s *modelstore.Store, m modelstore.Model, device string) model
 		view.Ready = view.Installed && supported && s.Ready(m, "cpu", topics.ReadyFingerprint)
 		return view
 	}
-	view.Ready = s.Ready(m, device, transcribe.ModelRuntimeFingerprint())
+	view.Ready = s.Ready(m, device, transcribe.ModelRuntimeFingerprint(m, device))
 	return view
 }
 

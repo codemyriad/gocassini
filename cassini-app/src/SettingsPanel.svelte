@@ -46,7 +46,7 @@
   import { formatSearchAliases, parseSearchAliases } from "./operator/searchAliases";
   import { inUseModelState, pipelineStatus, retentionSpan, runningDownload, speechModelFor, type StepStatus } from "./operator/pipelineStatus";
   import { summaryStepLead } from "./operator/summaryAction";
-  import { jobRunning, modelJob } from "./speechModels";
+  import { COHERE_MODEL_ID, jobRunning, modelJob } from "./speechModels";
   import type { RetentionSettings } from "./operator/retention";
   import { onRetentionChanged } from "./operator/retentionSignal";
   import type {
@@ -200,6 +200,7 @@
   $: if (inventoryMounted && inventoryDevice !== selectedDevice) {
     inventoryDevice = selectedDevice;
     inventoryGeneration++;
+    pendingSelect = "";
     modelInventory = null;
     void refreshInventory();
   }
@@ -565,12 +566,13 @@
   // after a successful Save or load.
   $: savedKeep = savedSourceRetention === "delete-after-processing" ? "nothing" as const : savedRetainVideo ? "audio-video" as const : "audio-only" as const;
   $: savedDevice = settings?.effective?.device ?? "cpu";
-  $: savedModel = modelInventory?.models.find((m) => m.id === speechModelFor(savedQuality, savedDevice));
+  $: savedModel = modelInventory?.models.find((m) => m.id === (settings?.active_model || speechModelFor(savedQuality, savedDevice)));
   $: status = pipelineStatus({
     meetingFormat: savedMeetingFormat,
     transcriptionEnabled: settings?.transcription_enabled === true,
     quality: savedQuality,
     activeModel: settings?.active_model,
+    activeModelName: savedModel?.name,
     activeModelInstalled: modelInventory === null || !settings?.active_model ? null : modelInventory.models.find((m) => m.id === settings?.active_model)?.installed === true,
     device: savedDevice,
     modelInstalled: modelInventory === null ? null : savedModel?.installed === true,
@@ -631,6 +633,7 @@
   );
   // The tier rows. On the GPU every tier runs the same model, so the rows
   // then carry no model of their own and one model row follows them.
+  $: cohereModel = modelInventory?.models.find((model) => model.id === COHERE_MODEL_ID);
   $: tierModelIds = QUALITY_OPTIONS.map((option) => speechModelFor(option.value, selectedDevice));
   $: tiersShareModel = new Set(tierModelIds).size === 1;
   $: sharedModelId = tiersShareModel ? tierModelIds[0] : "";
@@ -872,6 +875,16 @@
                        row under the tiers rather than the same row three times. -->
                   <div class="q-opt q-opt-model">
                     <SpeechModelCell client={operatorClient} inventory={modelInventory} modelId={sharedModelId} device={selectedDevice} selected={transcriptionEnabled && activeModel === sharedModelId}
+                      on:queued={(event) => (pendingSelect = event.detail.id)} on:refresh={() => void refreshInventory()} />
+                  </div>
+                {/if}
+                {#if cohereModel}
+                  <div class="q-opt" class:selected={transcriptionEnabled && activeModel === cohereModel.id} class:unavailable={!cohereModel.ready}>
+                    <label class="q-pick">
+                      <input type="radio" name="stt-model" class="q-radio" value={cohereModel.id} checked={transcriptionEnabled && activeModel === cohereModel.id} disabled={!cohereModel.ready} on:change={() => cohereModel && useModel(cohereModel)} />
+                      <span class="q-label">{cohereModel.name}</span>
+                    </label>
+                    <SpeechModelCell client={operatorClient} inventory={modelInventory} modelId={cohereModel.id} device={selectedDevice} selected={transcriptionEnabled && activeModel === cohereModel.id}
                       on:queued={(event) => (pendingSelect = event.detail.id)} on:refresh={() => void refreshInventory()} />
                   </div>
                 {/if}
