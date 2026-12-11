@@ -18,10 +18,14 @@ with its `stableXX` branches.
   is cut from it. `release/0.2` is the exception: 0.2.0 shipped before this
   convention, so the branch starts at the `v0.2.0` tag.
 - **Fixes land on main first, then get cherry-picked.** Merge the fix to main,
-  then bring it over with `git cherry-pick -x` in a PR to `release/X.Y` (label
-  the main PR `backport release/X.Y` and the Backport workflow opens that PR
-  once it merges). Close and reopen that PR to start its checks, which must
-  pass before it can merge: a PR a workflow opens starts no checks itself.
+  then bring it over with `git cherry-pick -x` in a PR to `release/X.Y`. Label
+  the main PR `backport release/X.Y`, and once it merges run the Backport
+  workflow, which opens that PR: `gh workflow run backport.yml -f pr=<number>`
+  (or **Actions › Backport › Run workflow**; add `-f target=release/X.Y` to
+  skip the label). Each release branch needs its own label, so create
+  `backport release/X.Y` when you branch. Close and reopen the backport PR to
+  start its checks, which must pass before it can merge: a PR a workflow opens
+  starts no checks itself.
   That step is deliberate. As with release tags, CI holds no token that could
   start them, and a person does it instead. A fix goes straight to the release
   branch only when it doesn't apply to main, and its PR says why. The Release workflow refuses a
