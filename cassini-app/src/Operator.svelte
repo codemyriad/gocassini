@@ -1195,7 +1195,15 @@
   // A run that published without a transcript or a summary says so (D-854,
   // D-814), from the attempt it published.
   $: outcomeSource = selectedJob ? outcomeAttempt(selectedJob) : null;
-  $: runSpeed = selectedJob ? runProcessing(selectedJob) : null;
+  // While an attempt is still queued or running, the overview names its
+  // models. One that ended without publishing (blocked, failed, interrupted)
+  // made nothing users see: the overview keeps the meeting that was published.
+  $: attemptRunning = !!selectedJob && !jobFinished && (selectedJob.job.state === "queued" || selectedJob.job.state === "running");
+  $: overviewAttempt = attemptRunning ? selectedJob?.attempts.find((attempt) => attempt.attempt_number === selectedJob?.job.current_attempt_number) : outcomeSource;
+  // An attempt that transcribed nothing says whose transcript it reused.
+  $: overviewSpeech = selectedJob && overviewAttempt ? attemptSpeech(overviewAttempt, selectedJob.attempts) : null;
+  $: overviewSummary = overviewAttempt && attemptSummary(overviewAttempt);
+  $: runSpeed = selectedJob && !attemptRunning ? runProcessing(selectedJob) : null;
   $: meetingMs = selectedJob ? meetingLengthMs(selectedJob.job) : null;
   // Who it could not be shared with (D-885): the meeting's, not an attempt's,
   // because a rerun keeps the file and its shares.
@@ -1301,21 +1309,11 @@
      auto-placement puts whichever survives in the second column. -->
 <svelte:window on:keydown={handleNavKeydown} />
 
-<!-- The run detail shows a fixed set of fields in fixed places (D-816); one
-     with nothing to show says so rather than disappearing. -->
-{#snippet notAvailable()}
-  <span class="text-base-content/45">{$LL.app.operator.console.not_available()}</span>
-{/snippet}
-
-<!-- A known value, or a muted account of why there is none (reused,
-     skipped, kept); "Not available" only when nothing is known. -->
-{#snippet fieldValue(value: FieldValue | null)}
-  {#if value?.muted}
+{#snippet fieldValue(value: FieldValue)}
+  {#if value.muted}
     <span class="text-base-content/60">{value.text}</span>
-  {:else if value}
-    {value.text}
   {:else}
-    {@render notAvailable()}
+    {value.text}
   {/if}
 {/snippet}
 
@@ -1860,40 +1858,42 @@
                   <!-- What an administrator checks a run for. The rest is folded
                        into Technical details below (D-816). -->
                   <dl class="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-3">
-                    <div>
-                      <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.recorded()}</dt>
-                      <dd class="text-sm">
-                        {#if selectedJob.job.record_started_at}
+                    {#if selectedJob.job.record_started_at}
+                      <div>
+                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.recorded()}</dt>
+                        <dd class="text-sm">
                           {formatTimestamp(selectedJob.job.record_started_at)}{#if formatDuration(selectedJob.job.record_started_at, selectedJob.job.record_finished_at)}<span class="text-base-content/60">{" · "}{formatDuration(selectedJob.job.record_started_at, selectedJob.job.record_finished_at)}</span>{/if}
-                        {:else}
-                          {@render notAvailable()}
-                        {/if}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.processing()}</dt>
-                      <dd class="text-sm" class:text-warning={runSpeed !== null && runSpeed.factor !== null && runSpeed.factor < 1} title={runSpeed ? processingHint(runSpeed) : undefined}>
-                        {#if runSpeed}{describeProcessing(runSpeed)}{:else}{@render notAvailable()}{/if}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.completed()}</dt>
-                      <dd class="text-sm">
-                        {#if selectedJob.job.completed_at}{formatTimestamp(selectedJob.job.completed_at)}{:else}{@render notAvailable()}{/if}
-                      </dd>
-                    </div>
-                    <div class="min-w-0">
-                      <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.speech_model()}</dt>
-                      <dd class="text-sm break-words">
-                        {#if outcomeSource && speechModelLabel(outcomeSource)}{speechModelLabel(outcomeSource)}{:else}{@render notAvailable()}{/if}
-                      </dd>
-                    </div>
-                    <div class="min-w-0">
-                      <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.summary_model()}</dt>
-                      <dd class="text-sm break-words">
-                        {@render fieldValue(outcomeSource ? attemptSummary(outcomeSource) : null)}
-                      </dd>
-                    </div>
+                        </dd>
+                      </div>
+                    {/if}
+                    {#if runSpeed}
+                      <div>
+                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.processing()}</dt>
+                        <dd class="text-sm" class:text-warning={runSpeed !== null && runSpeed.factor !== null && runSpeed.factor < 1} title={runSpeed ? processingHint(runSpeed) : undefined}>
+                          {describeProcessing(runSpeed)}
+                        </dd>
+                      </div>
+                    {/if}
+                    {#if selectedJob.job.completed_at}
+                      <div>
+                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.completed()}</dt>
+                        <dd class="text-sm">
+                          {formatTimestamp(selectedJob.job.completed_at)}
+                        </dd>
+                      </div>
+                    {/if}
+                    {#if overviewSpeech}
+                      <div class="min-w-0">
+                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.speech_model()}</dt>
+                        <dd class="text-sm break-words">{@render fieldValue(overviewSpeech)}</dd>
+                      </div>
+                    {/if}
+                    {#if overviewSummary}
+                      <div class="min-w-0">
+                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.summary_model()}</dt>
+                        <dd class="text-sm break-words">{@render fieldValue(overviewSummary)}</dd>
+                      </div>
+                    {/if}
                     <div>
                       <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.capture()}</dt>
                       <dd class="text-sm">{captureModeLabel(selectedJob.job.request_json)}</dd>
@@ -1911,42 +1911,40 @@
                         </dd>
                       </div>
                     {/if}
-                    <div>
-                      <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.stopped_because()}</dt>
-                      <dd class="text-sm">
-                        {#if selectedJob.job.stop_reason}{formatStopReason(selectedJob.job.stop_reason)}{:else}{@render notAvailable()}{/if}
-                      </dd>
-                    </div>
-                    <div class="min-w-0">
-                      <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.conversation()}</dt>
-                      <dd class="text-sm">
-                        {#if isHttpUrl(requestUrlLabel(selectedJob.job.request_json))}
+                    {#if selectedJob.job.stop_reason}
+                      <div>
+                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.stopped_because()}</dt>
+                        <dd class="text-sm">
+                          {formatStopReason(selectedJob.job.stop_reason)}
+                        </dd>
+                      </div>
+                    {/if}
+                    {#if isHttpUrl(requestUrlLabel(selectedJob.job.request_json))}
+                      <div class="min-w-0">
+                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.conversation()}</dt>
+                        <dd class="text-sm">
                           <a
-                            class="link link-hover text-primary"
-                            href={requestUrlLabel(selectedJob.job.request_json)}
-                            title={requestUrlLabel(selectedJob.job.request_json)}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                          >
-                            {$LL.app.operator.console.open_in_talk()}
-                          </a>
-                        {:else}
-                          {@render notAvailable()}
-                        {/if}
-                      </dd>
-                    </div>
-                    <div class="min-w-0">
-                      <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.recording()}</dt>
-                      <dd class="text-sm">
-                        {#if recordingHref}
+                              class="link link-hover text-primary"
+                              href={requestUrlLabel(selectedJob.job.request_json)}
+                              title={requestUrlLabel(selectedJob.job.request_json)}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                            >
+                              {$LL.app.operator.console.open_in_talk()}
+                            </a>
+                        </dd>
+                      </div>
+                    {/if}
+                    {#if recordingHref}
+                      <div class="min-w-0">
+                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.recording()}</dt>
+                        <dd class="text-sm">
                           <a class="link link-hover text-primary" href={recordingHref} target="_blank" rel="noreferrer noopener">
-                            {$LL.app.operator.console.open_in_files()}
-                          </a>
-                        {:else}
-                          {@render notAvailable()}
-                        {/if}
-                      </dd>
-                    </div>
+                              {$LL.app.operator.console.open_in_files()}
+                            </a>
+                        </dd>
+                      </div>
+                    {/if}
                   </dl>
 
                   <details class="group">
@@ -1967,18 +1965,20 @@
                         <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.updated()}</dt>
                         <dd class="text-sm">{formatTimestamp(selectedJob.job.updated_at)}</dd>
                       </div>
-                      <div>
-                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.stop_requested()}</dt>
-                        <dd class="text-sm">
-                          {#if selectedJob.job.stop_requested_at}{formatTimestamp(selectedJob.job.stop_requested_at)}{:else}{@render notAvailable()}{/if}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.interrupted()}</dt>
-                        <dd class="text-sm">
-                          {#if selectedJob.job.interrupted_at}{formatTimestamp(selectedJob.job.interrupted_at)}{:else}{@render notAvailable()}{/if}
-                        </dd>
-                      </div>
+                      {#if selectedJob.job.stop_requested_at}
+                        <div>
+                          <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.stop_requested()}</dt>
+                          <dd class="text-sm">{formatTimestamp(selectedJob.job.stop_requested_at)}</dd>
+                        </div>
+                      {/if}
+                      {#if selectedJob.job.interrupted_at}
+                        <div>
+                          <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.interrupted()}</dt>
+                          <dd class="text-sm">
+                            {formatTimestamp(selectedJob.job.interrupted_at)}
+                          </dd>
+                        </div>
+                      {/if}
                     </dl>
                   </details>
                 </section>
@@ -1994,6 +1994,9 @@
                     {#each selectedJob.attempts as attempt (attempt.attempt_number)}
                       <!-- Only a transcription is timed against the meeting: a summary
                            written in a minute is not the server running at 58×. -->
+                      {@const speech = attemptSpeech(attempt, selectedJob.attempts)}
+                      {@const summary = attemptSummary(attempt)}
+                      {@const paths = attemptPaths(attempt).filter((entry) => entry.path)}
                       {@const attemptSpeed = attempt.state === "succeeded" ? processingSpeed(attempt, processesCapture(attempt) ? meetingMs : null) : null}
                       <details class="group overflow-hidden rounded-box border border-base-300">
                         <summary
@@ -2084,38 +2087,40 @@
                           {@render stageBar(stageProgress(attempt))}
 
                           <dl class="grid grid-cols-3 gap-x-6 gap-y-3">
-                            <div>
-                              <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.queued()}</dt>
-                              <dd class="text-sm">
-                                {#if attempt.record_queued_at ?? attempt.build_queued_at}{formatTimestamp(attempt.record_queued_at ?? attempt.build_queued_at)}{:else}{@render notAvailable()}{/if}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.processing()}</dt>
-                              <dd class="text-sm" class:text-warning={attemptSpeed !== null && attemptSpeed.factor !== null && attemptSpeed.factor < 1} title={attemptSpeed ? processingHint(attemptSpeed) : undefined}>
-                                {#if attemptSpeed}{describeProcessing(attemptSpeed)}{:else}{@render notAvailable()}{/if}
-                              </dd>
-                            </div>
-                            <div>
-                              <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.completed()}</dt>
-                              <dd class="text-sm">
-                                {#if attempt.completed_at}{formatTimestamp(attempt.completed_at)}{:else}{@render notAvailable()}{/if}
-                              </dd>
-                            </div>
+                            {#if attempt.record_queued_at ?? attempt.build_queued_at}
+                              <div>
+                                <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.queued()}</dt>
+                                <dd class="text-sm">{formatTimestamp(attempt.record_queued_at ?? attempt.build_queued_at)}</dd>
+                              </div>
+                            {/if}
+                            {#if attemptSpeed}
+                              <div>
+                                <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.processing()}</dt>
+                                <dd class="text-sm" class:text-warning={attemptSpeed !== null && attemptSpeed.factor !== null && attemptSpeed.factor < 1} title={attemptSpeed ? processingHint(attemptSpeed) : undefined}>{describeProcessing(attemptSpeed)}</dd>
+                              </div>
+                            {/if}
+                            {#if attempt.completed_at}
+                              <div>
+                                <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.completed()}</dt>
+                                <dd class="text-sm">{formatTimestamp(attempt.completed_at)}</dd>
+                              </div>
+                            {/if}
                             <div>
                               <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.reason()}</dt>
                               <dd class="text-sm">{attemptReason(attempt, formatStopReason)}</dd>
                             </div>
-                            <div class="min-w-0">
-                              <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.speech_model()}</dt>
-                              <dd class="text-sm break-words" title={attempt.transcription_revision && speechModelLabel(attempt) ? $LL.app.operator.console.revision({ revision: attempt.transcription_revision }) : undefined}>
-                                {@render fieldValue(attemptSpeech(attempt, selectedJob.attempts))}
-                              </dd>
-                            </div>
-                            <div class="min-w-0">
-                              <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.summary_model()}</dt>
-                              <dd class="text-sm break-words">{@render fieldValue(attemptSummary(attempt))}</dd>
-                            </div>
+                            {#if speech}
+                              <div class="min-w-0">
+                                <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.speech_model()}</dt>
+                                <dd class="text-sm break-words" title={attempt.transcription_revision && speechModelLabel(attempt) ? $LL.app.operator.console.revision({ revision: attempt.transcription_revision }) : undefined}>{@render fieldValue(speech)}</dd>
+                              </div>
+                            {/if}
+                            {#if summary}
+                              <div class="min-w-0">
+                                <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{$LL.app.operator.console.field.summary_model()}</dt>
+                                <dd class="text-sm break-words">{@render fieldValue(summary)}</dd>
+                              </div>
+                            {/if}
                           </dl>
 
                           <div class="grid gap-2">
@@ -2172,22 +2177,24 @@
 
                           <!-- On-disk paths are for debugging inside the
                                container; folded so they do not bury the outcome (D-816). -->
-                          <details class="group/tech">
-                            <summary class="flex w-fit cursor-pointer list-none items-center gap-1 text-xs text-base-content/60 hover:text-base-content">
-                              <ChevronRight size={12} class="shrink-0 transition-transform group-open/tech:rotate-90" aria-hidden="true" />
-                              {$LL.app.operator.console.technical_details()}
-                            </summary>
-                            <dl class="mt-2 grid gap-x-6 gap-y-3">
-                              {#each attemptPaths(attempt) as entry (entry.label)}
-                                <div class="min-w-0">
-                                  <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{entry.label}</dt>
-                                  <dd class="font-mono text-xs break-all">
-                                    {#if entry.path}{entry.path}{entry.missing ? ` ${$LL.app.operator.console.no_longer_on_disk()}` : ""}{:else}{@render notAvailable()}{/if}
-                                  </dd>
-                                </div>
-                              {/each}
-                            </dl>
-                          </details>
+                          {#if paths.length}
+                            <details class="group/tech">
+                              <summary class="flex w-fit cursor-pointer list-none items-center gap-1 text-xs text-base-content/60 hover:text-base-content">
+                                <ChevronRight size={12} class="shrink-0 transition-transform group-open/tech:rotate-90" aria-hidden="true" />
+                                {$LL.app.operator.console.technical_details()}
+                              </summary>
+                              <dl class="mt-2 grid gap-x-6 gap-y-3">
+                                {#each paths as entry (entry.label)}
+                                  <div class="min-w-0">
+                                    <dt class="mb-1 text-xs uppercase tracking-wide text-base-content/45">{entry.label}</dt>
+                                    <dd class="font-mono text-xs break-all">
+                                      {entry.path}{entry.missing ? ` ${$LL.app.operator.console.no_longer_on_disk()}` : ""}
+                                    </dd>
+                                  </div>
+                                {/each}
+                              </dl>
+                            </details>
+                          {/if}
                         </div>
                       </details>
                     {/each}
