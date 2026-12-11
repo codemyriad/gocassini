@@ -1807,6 +1807,32 @@ describe("turn classification", () => {
     expect(model.turns[1]?.audibleMs).toBeLessThan(INTERJECTION_MAX_MIDDLE_MS);
   });
 
+  it("inlines a two-word acknowledgement the host talks straight through [D-1431]", () => {
+    // Reduced from a real call. Ben's "Ja, oké." is 730 ms of speech and each
+    // of his words lands between two of Ana's in file order, so two of her
+    // fragments begin inside his run. But the second resumes at the very
+    // millisecond the first ends: Ana never stopped, so that cut is not a
+    // restart, and Ben is acknowledging her rather than holding the floor.
+    const blocks: OverlapBlock[] = [
+      { id: "a1", speaker: "ana", speakerLabel: "Ana", startMs: 287, endMs: 927 },
+      { id: "b1", speaker: "ben", speakerLabel: "Ben", startMs: 1019, endMs: 1289 },
+      { id: "a2", speaker: "ana", speakerLabel: "Ana", startMs: 1087, endMs: 1637 },
+      { id: "b2", speaker: "ben", speakerLabel: "Ben", startMs: 1519, endMs: 1979 },
+      { id: "a3", speaker: "ana", speakerLabel: "Ana", startMs: 1637, endMs: 2457 },
+    ];
+    const rows = buildTranscriptRows(blocks);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.over).toEqual([]);
+    expect(blockIdsIn(rows[0]!)).toEqual(["a1", "b1", "b2", "a2", "a3"]);
+    expect(rows[0]?.members.map((member) => member.kind)).toEqual([
+      "speech",
+      "interjection",
+      "speech",
+      "speech",
+    ]);
+  });
+
   it("keeps a long contribution out of the turn it landed in, single gap or not", () => {
     // The other gate answering on its own. Ben lands in exactly ONE gap in
     // Ana's speech — structurally he looks like a backchannel — but he holds

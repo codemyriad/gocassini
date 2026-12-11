@@ -1476,18 +1476,37 @@ function bestHostFor<B extends OverlapBlock>(
   return best;
 }
 
-/** How many of the host's fragments begin while `run` is still going. */
+/**
+ * How many times the host RESTARTS while `run` is still going: its fragments
+ * that begin inside the run after a silence in the host's own speech.
+ *
+ * A fragment that begins no later than the host's previous fragment ended is
+ * not a restart. The host never stopped; the producer only cut its speech
+ * because a word of the run landed in file order between two of its words. A
+ * genuinely uninterrupted speaker measures 0 ms across such a cut, to the
+ * millisecond (see buildTurnRuns). Counting those cuts would let a two-word
+ * acknowledgement ("Ja, oké.", 730 ms of speech, the host talking straight
+ * through it) read as somebody holding the floor, because each of its words
+ * splits the host once [D-1431]. Somebody who really holds the floor makes the
+ * host fall silent and resume, and those resumptions still count.
+ */
 function hostFragmentsStartingInside<B extends OverlapBlock>(
   host: TurnRun<B>,
   run: TurnRun<B>,
   spansOf: (block: OverlapBlock) => Interval[],
 ): number {
   let inside = 0;
+  let previousEndMs = Number.NEGATIVE_INFINITY;
   for (const block of host.blocks) {
     const bounds = audibleBoundsOf(spansOf(block));
-    if (bounds && bounds.startMs > run.startMs && bounds.startMs <= run.endMs) {
+    if (!bounds) {
+      continue;
+    }
+    const resumesAfterSilence = bounds.startMs > previousEndMs;
+    if (resumesAfterSilence && bounds.startMs > run.startMs && bounds.startMs <= run.endMs) {
       inside += 1;
     }
+    previousEndMs = Math.max(previousEndMs, bounds.endMs);
   }
   return inside;
 }
