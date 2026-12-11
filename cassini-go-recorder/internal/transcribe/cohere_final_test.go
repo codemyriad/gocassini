@@ -400,7 +400,7 @@ func TestCohereFinalWeightAndVADHashVerification(t *testing.T) {
 	if err := os.WriteFile(badFile, []byte("not real weights"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewTranscribeCppEngine(badFile, "/nonexistent/libtranscribe.so", 1); err == nil || !strings.Contains(err.Error(), "hash mismatch") {
+	if _, err := NewTranscribeCppEngine(badFile, "/nonexistent/libtranscribe.so", "cpu", 1); err == nil || !strings.Contains(err.Error(), "hash mismatch") {
 		t.Fatalf("expected weight hash mismatch error, got %v", err)
 	}
 	if _, err := NewSileroSpeechDetector(badFile); err == nil || !strings.Contains(err.Error(), "hash mismatch") {
@@ -517,6 +517,33 @@ type italianFinalFixture struct {
 	} `json:"transcript"`
 }
 
+func TestCohereRuntimeFingerprintTracksSelectedBundle(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("CASSINI_LIB_DIR", root)
+	t.Setenv("CASSINI_TRANSCRIBE_LIB", "")
+	t.Setenv("CASSINI_TRANSCRIBE_BUNDLE", "")
+	for _, device := range []string{"cpu", "cuda"} {
+		dir := filepath.Join(root, "cohere", device)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "libtranscribe.so"), []byte(device), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cohere := modelstore.Model{ID: string(ModelCohereNanoQ4KM)}
+	parakeet := modelstore.Model{ID: string(ModelParakeetUltra)}
+	cpu := ModelRuntimeFingerprint(cohere, "cpu")
+	gpu := ModelRuntimeFingerprint(cohere, "cuda")
+	other := ModelRuntimeFingerprint(parakeet, "cuda")
+	if err := os.WriteFile(filepath.Join(root, "cohere", "cuda", "libggml-cuda.so"), []byte("module"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if gpu == ModelRuntimeFingerprint(cohere, "cuda") || cpu != ModelRuntimeFingerprint(cohere, "cpu") || other != ModelRuntimeFingerprint(parakeet, "cuda") {
+		t.Fatal("changing the CUDA module should invalidate only the Cohere CUDA check")
+	}
+}
+
 func TestCohereFinalItalianWAVParity(t *testing.T) {
 	modelPath := strings.TrimSpace(os.Getenv("CASSINI_TEST_COHERE_MODEL"))
 	vadPath := strings.TrimSpace(os.Getenv("CASSINI_TEST_COHERE_VAD"))
@@ -563,7 +590,11 @@ func TestCohereFinalItalianWAVParity(t *testing.T) {
 	}
 	defer detector.Close()
 
-	engine, err := NewTranscribeCppEngine(modelPath, "", 3)
+	device := os.Getenv("CASSINI_TEST_COHERE_DEVICE")
+	if device == "" {
+		device = "cpu"
+	}
+	engine, err := NewTranscribeCppEngine(modelPath, "", device, 3)
 	if err != nil {
 		t.Fatalf("NewTranscribeCppEngine: %v", err)
 	}
@@ -889,7 +920,7 @@ func TestCohereProbeInstalledModel(t *testing.T) {
 	if !probed {
 		t.Fatal("ProbeInstalledModel did not invoke the cohere backend")
 	}
-	if !s.Ready(m, "cpu", ModelRuntimeFingerprint()) {
+	if !s.Ready(m, "cpu", ModelRuntimeFingerprint(m, "cpu")) {
 		t.Fatalf("Cohere model not marked ready after probe")
 	}
 }

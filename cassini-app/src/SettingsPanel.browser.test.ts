@@ -201,13 +201,14 @@ it("turns transcription on by picking a ready tier, each tier showing its model 
   const balanced = { id: "parakeet-ultra-0.6b-int8-v2", name: "Parakeet balanced", description: "", revision: "r1",
     download_bytes: 700 * 1024 * 1024, installed_bytes: 0, installed: true, ready: true, device: "cpu" };
   const best = { ...balanced, id: "parakeet-ultra-0.6b", name: "Parakeet best", download_bytes: 2.2 * 1024 ** 3, installed: false, ready: false };
+  const cohere = { ...balanced, id: "cohere-transcribe-2-nano-q4km-v1", name: "Cohere Transcribe 2 Nano — Q4_K_M" };
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), location.href).pathname;
     if (path === "/operator/settings") {
       if (init?.method === "PUT") { const update = JSON.parse(init.body as string); writes.push(update); saved = { ...saved, ...update }; }
       return Response.json(saved);
     }
-    if (path === "/operator/settings/models") return Response.json({ models: [balanced, best], downloads_allowed: true, device: "cpu",
+    if (path === "/operator/settings/models") return Response.json({ models: [balanced, best, cohere], downloads_allowed: true, device: "cpu",
       jobs: [{ id: "j1", model: best.id, revision: "r1", device: "cpu", state: "cancelled", updated_at: "", progress: { phase: "", completed_bytes: 0, total_bytes: 0, reused_bytes: 0 } }] });
     if (path === "/operator/settings/llm") return Response.json({ providers: [], summary: { enabled: false }, insights: { enabled: false } });
     return Response.json({});
@@ -234,6 +235,10 @@ it("turns transcription on by picking a ready tier, each tier showing its model 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.at(-1)).toMatchObject({ transcription_enabled: true, active_model: balanced.id, active_revision: "r1" });
   await expect.element(page.getByText("Transcribing every recording with the Balanced model.")).toBeVisible();
+  await page.getByRole("radio", { name: cohere.name, exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.at(-1)).toMatchObject({ active_model: cohere.id, active_revision: "r1" });
+  await expect.element(page.getByRole("button", { name: /^Transcribe/ }).first()).toHaveTextContent("Cohere Transcribe 2 Nano");
 });
 
 it("shows the saved settings in the status strip and moves only after Save", async () => {

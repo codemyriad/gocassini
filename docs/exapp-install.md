@@ -205,7 +205,7 @@ CI publishes to `ghcr.io/codemyriad/gocassini`:
 | Tag | What it is |
 |---|---|
 | `X.Y.Z` | Multi-arch portable image (`linux/amd64`, `linux/arm64`). Immutable by convention; matches `<version>`/`<image-tag>` in `appinfo/info.xml`. It records without a GPU, and runs local CPU transcription with explicitly installed Parakeet models on x86_64 and 64-bit ARM servers. |
-| `X.Y.Z-cuda` | CUDA release build for x86_64 (CUDA 12 / cuDNN 9 sherpa-onnx, optional separately installed fp32 Parakeet, `CASSINI_STT_DEVICE=cuda`) |
+| `X.Y.Z-cuda` | CUDA release build for x86_64 (CUDA 12 / cuDNN 9 sherpa-onnx, optional fp32 Parakeet or Q4_K_M Cohere Nano, `CASSINI_STT_DEVICE=cuda`) |
 | `X.Y.Z-rocm` | Alias of the CPU build so ROCm-tagged daemons install; no ROCm acceleration yet |
 | `sha-<shortsha>` / `sha-<shortsha>-cuda` | Every pushed commit, for pinning a specific build |
 | `latest` / `latest-cuda` / `latest-rocm` | Main's newest build: unreleased code, for testing only, **not** for production installs. Releases never move these; use `X.Y.Z` |
@@ -651,7 +651,7 @@ For the signaling internal secret:
 ## GPU transcription (CUDA)
 
 The `-cuda` images (`X.Y.Z-cuda`, and `latest-cuda` for main) are real CUDA
-builds: CUDA-enabled sherpa-onnx/onnxruntime libraries and `CASSINI_STT_DEVICE=cuda` baked in. Install the fp32 Parakeet model separately in Settings or through offline import.
+builds: CUDA-enabled sherpa-onnx/onnxruntime libraries and `CASSINI_STT_DEVICE=cuda` baked in. In Settings, install either fp32 Parakeet or Cohere Transcribe 2 Nano and select it once its GPU check passes. Both models also support offline import.
 The GPU accelerates the **transcription (build) stage**; live call capture is
 CPU-bound either way.
 
