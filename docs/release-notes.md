@@ -47,8 +47,9 @@ main, backported to the release branch, published there, and brought back.
 4. **Review** against [the checklist](#checklist). Have someone who did not
    write the code read it.
 5. **Merge** it to main. If `release/X.Y` already exists, label the PR
-   `backport release/X.Y` so the notes reach the branch the release is cut
-   from.
+   `backport release/X.Y` and run the Backport workflow
+   (`gh workflow run backport.yml -f pr=<number>`) so the notes reach the
+   branch the release is cut from.
 6. **Cut** the release on `release/X.Y` (`./scripts/prepare-release.sh`). The
    release commit removes `draft: true` there.
    `build/release/gocassini-<version>-notes.md` is the GitHub release body.
