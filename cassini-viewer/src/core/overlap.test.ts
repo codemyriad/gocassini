@@ -1779,7 +1779,22 @@ describe("turn re-joining", () => {
 });
 
 describe("turn classification", () => {
-  it("keeps a turn that weaves through the host's speech out of the host", () => {
+  it.each([1637, 2010])("folds a brief reply at its first interruption (middle host end %i)", (middleEnd) => {
+    // The host can still be speaking at the end of the reply in either or both fragments.
+    const blocks: OverlapBlock[] = [
+      { id: "it and,", speaker: "a", startMs: 287, endMs: 927 },
+      { id: "Ja,", speaker: "b", startMs: 1019, endMs: 1289 },
+      { id: "uh, because", speaker: "a", startMs: 1087, endMs: middleEnd },
+      { id: "oké.", speaker: "b", startMs: 1519, endMs: 1979 },
+      { id: "of conflicts.", speaker: "a", startMs: 1637, endMs: 2457 },
+    ].map((block) => ({ ...block, speakerLabel: block.speaker }));
+    const rows = buildTranscriptRows(blocks);
+    expect(rows).toHaveLength(1);
+    expect(blockIdsIn(rows[0]!)).toEqual(["it and,", "Ja,", "oké.", "uh, because", "of conflicts."]);
+    expect(chipsIn(rows[0]!).map((chip) => chip.blocks.map((block) => block.startMs))).toEqual([[1019, 1519]]);
+  });
+
+  it.each([2500, 2510])("keeps a weaving turn separate when the host resumes at %i", (resumeMs) => {
     // Both gates have to be able to answer on their own, and here only the
     // structural one can. Ben's OWN continuous speech is 0.9 s — well inside
     // the backchannel bound, shorter than the fixture's real "Perfect." — but
@@ -1793,7 +1808,7 @@ describe("turn classification", () => {
       { id: "b2", speaker: "ben", speakerLabel: "Ben", startMs: 1600, endMs: 1900 },
       { id: "a3", speaker: "ana", speakerLabel: "Ana", startMs: 1900, endMs: 2200 },
       { id: "b3", speaker: "ben", speakerLabel: "Ben", startMs: 2200, endMs: 2500 },
-      { id: "a4", speaker: "ana", speakerLabel: "Ana", startMs: 2500, endMs: 4000 },
+      { id: "a4", speaker: "ana", speakerLabel: "Ana", startMs: resumeMs, endMs: 4000 },
     ];
     const model = buildTurnModel(blocks);
 

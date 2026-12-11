@@ -1448,13 +1448,7 @@ function bestHostFor<B extends OverlapBlock>(
     if (!seam) {
       continue;
     }
-    // AND a structural test, so the classification does not rest on a duration
-    // alone: a backchannel lands in ONE gap in the host's speech, while a
-    // speaker who is holding the floor weaves through it and the host's
-    // fragments keep restarting inside their run. One is allowed because the
-    // host routinely resumes while a genuine backchannel is still finishing —
-    // Ben's "Right." runs 4.86-5.26 s while Ana resumes at 5.20.
-    if (hostFragmentsStartingInside(host, run, spansOf) > 1) {
+    if (!fitsHostFragments(host, run, spansOf)) {
       continue;
     }
     if (run.startMs - seam.beforeEndMs > INTERJECTION_MAX_SIDE_GAP_MS) {
@@ -1476,20 +1470,23 @@ function bestHostFor<B extends OverlapBlock>(
   return best;
 }
 
-/** How many of the host's fragments begin while `run` is still going. */
-function hostFragmentsStartingInside<B extends OverlapBlock>(
+/** A brief reply may contain one whole host fragment as the host resumes. */
+function fitsHostFragments<B extends OverlapBlock>(
   host: TurnRun<B>,
   run: TurnRun<B>,
   spansOf: (block: OverlapBlock) => Interval[],
-): number {
-  let inside = 0;
+): boolean {
+  let startsInside = 0;
+  let enclosed = 0;
   for (const block of host.blocks) {
     const bounds = audibleBoundsOf(spansOf(block));
     if (bounds && bounds.startMs > run.startMs && bounds.startMs <= run.endMs) {
-      inside += 1;
+      startsInside += 1;
+      if (bounds.endMs <= run.endMs) enclosed += 1;
+      if (startsInside > 2 || enclosed > 1) return false;
     }
   }
-  return inside;
+  return true;
 }
 
 /**
