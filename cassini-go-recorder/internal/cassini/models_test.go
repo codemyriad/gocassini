@@ -291,7 +291,7 @@ func TestModelsPruneRetiredRemovesOnlyThoseThatCannotStandIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MarkReady(ultra, "cpu", transcribe.ModelRuntimeFingerprint()); err != nil {
+	if err := s.MarkReady(ultra, "cpu", transcribe.ModelRuntimeFingerprint(ultra, "cpu")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -375,7 +375,7 @@ func TestModelsListShowsAnInstalledRetiredModel(t *testing.T) {
 
 	// Ready once it has passed its runtime check here.
 	probeInstalledModelFn = func(_ context.Context, s *modelstore.Store, m modelstore.Model, device string) error {
-		return s.MarkReady(m, device, transcribe.ModelRuntimeFingerprint())
+		return s.MarkReady(m, device, transcribe.ModelRuntimeFingerprint(m, device))
 	}
 	var stdout, stderr bytes.Buffer
 	if code := runModels(context.Background(), []string{"probe", "parakeet-tdt-0.6b-v3-int8", "--cache-root", root}, &stdout, &stderr); code != 0 {
@@ -537,7 +537,7 @@ func TestModelsListEmbeddingModelReadyAcrossARuntimeChange(t *testing.T) {
 	if e = listModels(t, root, "cpu")[m.ID]; !e.Installed || e.Ready {
 		t.Fatalf("installed but never probed = %+v, want not ready", e)
 	}
-	if err := s.MarkReady(speech, "cpu", transcribe.ModelRuntimeFingerprint()); err != nil {
+	if err := s.MarkReady(speech, "cpu", transcribe.ModelRuntimeFingerprint(speech, "cpu")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.MarkReady(m, "cpu", topics.ReadyFingerprint); err != nil {

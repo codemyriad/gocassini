@@ -102,6 +102,7 @@ DEVICE=$(read_env CASSINI_STT_DEVICE)
 : "${DEVICE:=cpu}"
 # The balanced tier's model on each device: int8 on the CPU, fp32 on CUDA.
 if [[ "$DEVICE" == cuda ]]; then MODEL_ID=parakeet-ultra-0.6b; fi
+MODEL_ID="${CASSINI_SMOKE_MODEL:-$MODEL_ID}"
 
 # CUDA images need GPU exposed via CDI. Set DOCKER_RUN_GPU=1 to opt-in (or
 # set CASSINI_STT_DEVICE=cuda in the image ENV — we honor either).
@@ -272,6 +273,15 @@ if (( GPU_ASSERT )); then
     exit 1
   fi
   log "OK   build log has no sherpa-onnx CPU-fallback line"
+
+  # ggml can discover a GPU even when the caller requests CPU inference.
+  # Check the Cohere loader's selected backend as well as the process sample.
+  if [[ "${MODEL_ID}" == cohere-transcribe-2-nano-q4km-v1 ]]; then
+    grep -Eq 'cohere_v2: using cuda backend: CUDA[0-9]+' "${LOG_DIR}/build.log" || {
+      log "FAIL Cohere did not select the CUDA backend"
+      exit 1
+    }
+  fi
 
   # 5b. Positive proof: at least one host PID observed inside our container
   #     (docker top) also showed up as an nvidia-smi compute app — i.e. the

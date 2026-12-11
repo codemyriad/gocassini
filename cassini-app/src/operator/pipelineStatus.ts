@@ -3,6 +3,7 @@
 // warnings can be tested without mounting the panel.
 import { get } from "svelte/store";
 import { LL } from "cassini-viewer/i18n";
+import { COHERE_MODEL_ID, COHERE_MODEL_NAME } from "../speechModels";
 import type { RetentionPolicy } from "./retention";
 import type { SettingsQuality, SpeechModel, SpeechModelInventory, SpeechModelJob } from "./types";
 
@@ -18,6 +19,7 @@ export interface PipelineInput {
   quality: SettingsQuality;
   /** The saved model new recordings transcribe with; it names the tier when set. */
   activeModel?: string;
+  activeModelName?: string;
   /** Whether that saved model's files are installed; null while unknown. Not
    *  having been through the runtime check yet is fine: builds run it first,
    *  and use the model it replaced (activeModelStandIn) once it failed. */
@@ -118,7 +120,8 @@ export function pipelineStatus(input: PipelineInput): PipelineStatus {
   let transcribe: StepStatus;
   if (transcribing) {
     const tier = (input.activeModel && MODEL_TIERS[input.activeModel]) || input.quality;
-    const state = t.on_with({ detail: `${QUALITY_LABELS[tier]?.() || input.quality} · ${input.device === "cuda" ? "GPU" : "CPU"}` });
+    const modelName = input.activeModel === COHERE_MODEL_ID ? (input.activeModelName || COHERE_MODEL_NAME) : QUALITY_LABELS[tier]?.() || input.quality;
+    const state = t.on_with({ detail: `${modelName} · ${input.device === "cuda" ? "GPU" : "CPU"}` });
     // Switched on with a model that is not there: recordings publish without a
     // transcript, so the strip must not read as healthy. One being installed
     // is different: recordings wait for it. Either way, while a retired model
