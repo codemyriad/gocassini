@@ -2,6 +2,9 @@ import { get } from "svelte/store";
 import { LL, numberFormat } from "cassini-viewer/i18n";
 import type { SpeechModel, SpeechModelInventory, SpeechModelJob } from "./operator/types";
 
+export const COHERE_MODEL_ID = "cohere-transcribe-2-nano-q4km-v1";
+export const COHERE_MODEL_NAME = "Cohere Transcribe 2 Nano";
+
 // The speaker separation model Settings offers (docs/speaker-separation.md).
 // It always installs and runs on the CPU, whatever device transcribes.
 export const VOICE_SEPARATION_MODEL_ID = "nemotron-3-diarization-int8";

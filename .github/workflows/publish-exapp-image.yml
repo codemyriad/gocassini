@@ -1145,6 +1145,14 @@ jobs:
           MIN_LEVENSHTEIN: "0.50"
         run: ./harness/bin/ci-transcribe-smoke-exapp.sh
 
+      - name: Install Cohere and transcribe on CUDA
+        env:
+          IMAGE_REF: ${{ steps.load.outputs.ref }}
+          LOG_DIR: ${{ runner.temp }}/cohere-cuda-smoke
+          CASSINI_SMOKE_MODEL: cohere-transcribe-2-nano-q4km-v1
+          CASSINI_SMOKE_DIARIZATION: '0'
+        run: ./harness/bin/ci-transcribe-smoke-exapp.sh
+
       - name: Run short-clip ASR regression on CUDA (decoder pad-tail guard)
         # Clean 6-9s clips with abrupt endings must retain final tokens emitted
         # in the 0.5s decoder pad. The script derives CASSINI_STT_DEVICE from the

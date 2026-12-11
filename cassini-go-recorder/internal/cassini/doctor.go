@@ -315,7 +315,7 @@ func sttModelCacheChecks() []doctorCheck {
 			Summary: fmt.Sprintf("Transcription unavailable: %v; meetings retain audio", err),
 			Advice:  "Install a model in Settings or use cassini models import; builds never download models",
 		})
-	} else if !s.Ready(m, device, transcribe.ModelRuntimeFingerprint()) {
+	} else if !s.Ready(m, device, transcribe.ModelRuntimeFingerprint(m, device)) {
 		checks = append(checks, doctorCheck{
 			ID:      "model.ready",
 			Status:  doctorWarn,
