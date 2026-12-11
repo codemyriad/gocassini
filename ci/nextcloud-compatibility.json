@@ -82,7 +82,7 @@
       "nextcloud_version": "35.0.0"
     }
   ],
-  "canary_image": "ghcr.io/codemyriad/gocassini:0.4.1@sha256:b9117be4f35be66207c569feff4744b0df659dc4532a32908f71ee923d2aee1a",
+  "canary_image": "ghcr.io/codemyriad/gocassini:0.5.0@sha256:0505402a74ecb8174d15bfeba4dd4751e82cb9963d9c649d854df4e7a8f58be5",
   "maximum_major": 35,
   "minimum": "33.0.9",
   "previews": [],
