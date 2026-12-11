@@ -24,9 +24,6 @@ It does not:
   the Docker image in a deployment). Pass `--rebuild-viewer` to also embed the
   viewer shell (`index.html` + `assets/`) for a self-contained static site — that
   path uses the viewer build.
-- `bin/merge-published-sites.sh`: merge two existing published site roots into
-  one combined site, preserving whatever site shell is present and merging
-  `catalog.json` plus referenced meeting artifacts.
 
 ## Typical flows
 
@@ -47,19 +44,11 @@ Publish an existing artifact library:
   --output-dir /tmp/static-meetings
 ```
 
-Merge two published sites into one combined output:
-
-```bash
-./cassini-publisher/bin/merge-published-sites.sh \
-  --primary-dir /path/to/site-a \
-  --secondary-dir /path/to/site-b \
-  --output-dir /tmp/merged-site
-```
-
 ## Notes
 
 - The publisher is intentionally thin. It orchestrates existing component
   contracts instead of reimplementing them.
 - The static export implementation still lives in `cassini-viewer/scripts/`
-  because it packages the viewer build output itself. The publisher provides the
-  preferred suite-level entry points.
+  because it packages the viewer build output itself.
+- For `.meeting` bundles, prefer `./bin/cassini publish`, which runs this
+  exporter for you.

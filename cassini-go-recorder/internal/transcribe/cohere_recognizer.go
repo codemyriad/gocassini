@@ -16,7 +16,7 @@ import (
 const CohereBackend = "cohere"
 
 // CohereRawCacheKey identifies one raw ASR decode under exact model, runtime,
-// PCM bytes, and sample count (step 3 of docs/cohere-final.md).
+// PCM bytes, and sample count.
 type CohereRawCacheKey struct {
 	ModelIdentity   string
 	RuntimeIdentity string
@@ -264,8 +264,7 @@ func (r *CohereRecognizer) decodeRaw(slice []float32, res *CohereTrackResult) (R
 	return raw, nil
 }
 
-// TranscribeTrack executes steps 1–5 of docs/cohere-final.md on one track's
-// canonical 16 kHz mono float32 PCM.
+// TranscribeTrack transcribes one track's canonical 16 kHz mono float32 PCM.
 func (r *CohereRecognizer) TranscribeTrack(samples []float32, meta CohereTrackMeta, useVAD bool) (CohereTrackResult, error) {
 	out := CohereTrackResult{Profile: r.profile}
 	if len(samples) == 0 {

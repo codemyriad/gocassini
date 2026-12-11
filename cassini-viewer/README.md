@@ -126,22 +126,6 @@ reopening in both the document and an embedded shadow root. Fresh app mounts ver
 that saved provider data restores the region without an optimistic cache. These
 tests verify frontend behavior; actual backend persistence is covered separately.
 
-## Mechanical Timing Audit
-
-When click-to-seek timing changes, do not rely only on JSON inspection or the UI highlight.
-Double-check the final behavior mechanically by auditing the clicked token against the audio clip at its assigned timestamp.
-
-Quick entry point:
-
-```bash
-fish -lc 'cd cassini-viewer && npm run audit:portable-token -- \
-  --audio ./exports/viewer-demo/meetings/daily-meeting-2026-03-18--12:30.opus \
-  --snippet "two or two or three days of work a month" \
-  --word three'
-```
-
-Use this against the exact `.opus` file the UI serves before considering a timing fix done.
-
 ## Metadata Contract
 
 Portable meetings are expected to carry enough metadata for the viewer to answer the basic user questions without showing raw JSON:
@@ -150,7 +134,7 @@ Portable meetings are expected to carry enough metadata for the viewer to answer
 - how long it is
 - who is speaking
 - when the file was processed
-- which speech-to-text and cleanup pipeline produced the transcript
+- which speech-to-text pipeline produced the transcript
 
 For current Cassini files, the important fields are:
 
@@ -182,8 +166,9 @@ files.
 
 ## Static export
 
-The preferred suite-level entry point for static publishing lives in
-`cassini-publisher`. Build self-contained browser packages from:
+`./bin/cassini publish` is the preferred way to publish `.meeting` bundles. The
+exporter it runs lives in `cassini-publisher` and can also be called directly.
+Build self-contained browser packages from:
 
 - directories that already contain `manifest.json`-style meeting artifacts, or
 - processed `.opus` recordings produced by `cassini` (`.opus` files that contain

@@ -68,6 +68,3 @@ Each packet record:
 - `gocassini-inspect` surfaces these as per-stream `issues=<N>` plus top issue samples.
 - `cmd/gocassini-remux` consumes the same logs and reconstructs Opus +
   VP8/VP9/H264/AV1 elementary files + MKV outputs for offline replay.
-- `cmd/gocassini-upgrade-mkv` can upgrade older MKVs that still have their
-  legacy `.mkv.json` recorder report, producing a compliant MKV-v1 artifact
-  without needing the original `sessions/<id>/` directory.

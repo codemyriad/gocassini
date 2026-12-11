@@ -84,8 +84,8 @@ type RawCohereResult struct {
 	Words    []RawCohereWord `json:"words"`
 }
 
-// GroupCohereSpans partitions one track's existing VAD ranges according to
-// step 2 of docs/cohere-final.md. It never widens a singleton.
+// GroupCohereSpans partitions one track's existing VAD ranges into decode
+// groups. It never widens a singleton.
 func GroupCohereSpans(spans []SpeechSpan, meta CohereTrackMeta) ([][]SpeechSpan, error) {
 	origin, err := PlacedFrame(meta.OffsetMS, CohereSampleRate)
 	if err != nil {

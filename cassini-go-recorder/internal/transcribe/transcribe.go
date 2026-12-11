@@ -377,8 +377,8 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	var transcriptLanguage string
 	var recordingDetails *portable.RecordingDetails
 	if cohereProfile != "" {
-		// Step 5 of docs/cohere-final.md: label emitted words before display
-		// formatting (D47 quote normalization alters punctuation tokens).
+		// Label emitted words before display formatting (D47 quote
+		// normalization alters punctuation tokens).
 		transcriptLanguage = labelSegmentsLanguage(segments)
 		segments = NormalizeSegmentQuotes(segments)
 	}
@@ -1231,7 +1231,7 @@ func envBool(name string) bool {
 }
 
 // labelSegmentsLanguage computes the offline fastText language label over
-// emitted segments grouped per speaker track (step 5 of docs/cohere-final.md).
+// emitted segments grouped per speaker track.
 func labelSegmentsLanguage(segments []Segment) string {
 	evidence := NewCohereLanguageEvidence()
 	trackIndex := make(map[string]int)

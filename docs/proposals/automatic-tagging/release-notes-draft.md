@@ -95,7 +95,7 @@ Under **What Cassini stores**, after "Room audience":
   file is disposable: deleting it only means every meeting is read again. The
   work queue (which meetings were checked, when, and why one could not be)
   lives in the annotations database. See
-  [Topic suggestions](./topic-suggestions.md).
+  [Topic suggestions](../../topic-suggestions.md).
 - **Topic review decisions** — who confirmed or rejected which topic on which
   meeting, and when. Shown to the people who can read that meeting; deleted
   with the meeting. A confirm is also an ordinary tag in the recording,

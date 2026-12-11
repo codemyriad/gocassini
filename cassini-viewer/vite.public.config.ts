@@ -16,7 +16,7 @@ import { i18nBundle } from "./scripts/i18n-bundle-plugin.mjs";
 // for a different reason: an embedding page gave us one <script src> and we
 // cannot make it trust a second one. A classic IIFE with no import/export and
 // no dynamic import() is also what lets a page with a strict CSP allow this
-// embed by allowing one URL. scripts/assert-single-bundle.mjs fails the build
+// embed by allowing one URL. scripts/assert-embedded-single-bundle.mjs fails the build
 // if that ever stops being true.
 export default defineConfig({
   plugins: [i18nBundle({ withoutApp: true, withoutTopics: true, languageFiles: true }), tailwindcss(), svelte()],
