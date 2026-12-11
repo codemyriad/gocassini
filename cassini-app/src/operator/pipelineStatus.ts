@@ -19,6 +19,7 @@ export interface PipelineInput {
   quality: SettingsQuality;
   /** The saved model new recordings transcribe with; it names the tier when set. */
   activeModel?: string;
+  activeModelName?: string;
   /** Whether that saved model's files are installed; null while unknown. Not
    *  having been through the runtime check yet is fine: builds run it first,
    *  and use the model it replaced (activeModelStandIn) once it failed. */
@@ -119,7 +120,7 @@ export function pipelineStatus(input: PipelineInput): PipelineStatus {
   let transcribe: StepStatus;
   if (transcribing) {
     const tier = (input.activeModel && MODEL_TIERS[input.activeModel]) || input.quality;
-    const modelName = input.activeModel === COHERE_MODEL_ID ? COHERE_MODEL_NAME : QUALITY_LABELS[tier]?.() || input.quality;
+    const modelName = input.activeModel === COHERE_MODEL_ID ? (input.activeModelName || COHERE_MODEL_NAME) : QUALITY_LABELS[tier]?.() || input.quality;
     const state = t.on_with({ detail: `${modelName} · ${input.device === "cuda" ? "GPU" : "CPU"}` });
     // Switched on with a model that is not there: recordings publish without a
     // transcript, so the strip must not read as healthy. One being installed

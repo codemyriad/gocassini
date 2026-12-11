@@ -46,10 +46,16 @@ RUN apt-get update \
 COPY deployment/transcribe /tmp/cassini-transcribe-build
 RUN /tmp/cassini-transcribe-build/build.sh /out/transcribe
 
-# Add the CUDA module from the same upstream release as our ggml core.
-# Keep the CPU variants above for runtime dispatch when an admin selects CPU.
+# Keep each libtranscribe, ggml core and backend modules together outside
+# LD_LIBRARY_PATH. Their $ORIGIN runpath resolves the matching dependencies.
+# The CPU build retains its runtime-dispatched kernels and timestamp parity.
 ADD --checksum=sha256:aeb41e9c1dc8a05c77240da4a3700a912d8b4c3863e84792f5d6f8ff124b9a31 https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-linux-x86_64-cuda.tar.gz /tmp/cohere-cuda.tar.gz
-RUN tar -xzf /tmp/cohere-cuda.tar.gz -C /out/transcribe --strip-components=1 \
+RUN mkdir -p /out/transcribe-cuda \
+ && tar -xzf /tmp/cohere-cuda.tar.gz -C /out/transcribe-cuda --strip-components=1 \
+      transcribe-native-linux-x86_64-cuda/libtranscribe.so \
+      transcribe-native-linux-x86_64-cuda/libggml.so \
+      transcribe-native-linux-x86_64-cuda/libggml-base.so \
+      transcribe-native-linux-x86_64-cuda/libggml-cpu.so \
       transcribe-native-linux-x86_64-cuda/libggml-cuda.so \
       transcribe-native-linux-x86_64-cuda/licenses
 
@@ -158,7 +164,8 @@ ENV CASSINI_OPERATOR_BASE_PATH=/operator
 COPY --from=go-builder /out/cassini /usr/local/bin/cassini
 COPY --from=go-builder /out/cassini-operator /usr/local/bin/cassini-operator
 COPY --from=frpc-fetcher /out/frpc /usr/local/bin/frpc
-COPY --from=transcribe-builder /out/transcribe/ /opt/cassini/lib/
+COPY --from=transcribe-builder /out/transcribe/ /opt/cassini/lib/cohere/cpu/
+COPY --from=transcribe-builder /out/transcribe-cuda/ /opt/cassini/lib/cohere/cuda/
 COPY --from=ffmpeg-builder /out/ffmpeg /opt/cassini/ffmpeg
 COPY cassini-publisher/bin/export-static-meetings.sh /opt/cassini/cassini-publisher/bin/export-static-meetings.sh
 COPY cassini-viewer/package.json /opt/cassini/cassini-viewer/package.json

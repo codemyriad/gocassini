@@ -235,7 +235,7 @@ it("turns transcription on by picking a ready tier, each tier showing its model 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.at(-1)).toMatchObject({ transcription_enabled: true, active_model: balanced.id, active_revision: "r1" });
   await expect.element(page.getByText("Transcribing every recording with the Balanced model.")).toBeVisible();
-  await page.getByRole("radio", { name: "Cohere Transcribe 2 Nano", exact: true }).click();
+  await page.getByRole("radio", { name: cohere.name, exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.at(-1)).toMatchObject({ active_model: cohere.id, active_revision: "r1" });
   await expect.element(page.getByRole("button", { name: /^Transcribe/ }).first()).toHaveTextContent("Cohere Transcribe 2 Nano");

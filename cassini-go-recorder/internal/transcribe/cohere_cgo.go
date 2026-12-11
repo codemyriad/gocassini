@@ -260,7 +260,7 @@ type CohereEngine interface {
 }
 
 // ResolveTranscribeLibraryPath locates libtranscribe.so without loading it.
-func ResolveTranscribeLibraryPath() string {
+func ResolveTranscribeLibraryPath(device string) string {
 	if p := strings.TrimSpace(os.Getenv("CASSINI_TRANSCRIBE_LIB")); p != "" {
 		return p
 	}
@@ -268,7 +268,11 @@ func ResolveTranscribeLibraryPath() string {
 		return filepath.Join(dir, "libtranscribe.so")
 	}
 	if dir := strings.TrimSpace(os.Getenv("CASSINI_LIB_DIR")); dir != "" {
-		candidate := filepath.Join(dir, "libtranscribe.so")
+		candidate := filepath.Join(dir, "cohere", device, "libtranscribe.so")
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+		candidate = filepath.Join(dir, "libtranscribe.so")
 		if _, err := os.Stat(candidate); err == nil {
 			return candidate
 		}
@@ -300,7 +304,8 @@ type TranscribeCppEngine struct {
 func NewTranscribeCppEngine(ggufPath, libPath, device string, numThreads int) (*TranscribeCppEngine, error) {
 	var backend C.int
 	switch device {
-	case "cpu":
+	case "", "cpu":
+		device = "cpu"
 		backend = C.CASSINI_TRANSCRIBE_BACKEND_CPU
 	case "cuda":
 		backend = C.CASSINI_TRANSCRIBE_BACKEND_CUDA
@@ -318,7 +323,7 @@ func NewTranscribeCppEngine(ggufPath, libPath, device string, numThreads int) (*
 		return nil, fmt.Errorf("Cohere weight hash mismatch for %s: got %s, want %s", ggufPath, digest, CohereNanoWeightSHA256)
 	}
 	if libPath == "" {
-		libPath = ResolveTranscribeLibraryPath()
+		libPath = ResolveTranscribeLibraryPath(device)
 	}
 	if numThreads < 1 {
 		numThreads = 3
@@ -333,7 +338,9 @@ func NewTranscribeCppEngine(ggufPath, libPath, device string, numThreads int) (*
 		eng.runtimeIdentity = fmt.Sprintf("transcribe.cpp-%s-%s", TranscribeCppVersion, TranscribeCppCommit[:12])
 	}
 
-	eng.runtimeIdentity += "/" + device
+	if device == "cuda" {
+		eng.runtimeIdentity += "/cuda"
+	}
 
 	cLibPath := C.CString(libPath)
 	defer C.free(unsafe.Pointer(cLibPath))

@@ -51,7 +51,7 @@ func InstalledModel(root string, id ModelID, revision string, _ io.Writer) (Mode
 func ModelReady(root string, id ModelID, device string) bool {
 	s := modelstore.New(root)
 	m, err := s.Catalogue.Model(string(id), "")
-	return err == nil && s.Ready(m, device, ModelRuntimeFingerprint())
+	return err == nil && s.Ready(m, device, ModelRuntimeFingerprint(m, device))
 }
 func InstalledVAD(root string, id ModelID, revision string, _ io.Writer) (string, error) {
 	s := modelstore.New(root)
@@ -179,7 +179,7 @@ func ProbeInstalledDiarizer(ctx context.Context, s *modelstore.Store, m modelsto
 	return ctx.Err()
 }
 
-func ModelRuntimeFingerprint() string {
+func ModelRuntimeFingerprint(m modelstore.Model, device string) string {
 	// Every new executable or native runtime gets a local readiness recheck;
 	// neither affects the identity/path of the weights.
 	exe, _ := os.Executable()
@@ -193,13 +193,19 @@ func ModelRuntimeFingerprint() string {
 	if b, e := os.ReadFile("/proc/driver/nvidia/version"); e == nil {
 		identity += "/" + string(b)
 	}
+	var patterns []string
 	if dir := os.Getenv("CASSINI_LIB_DIR"); dir != "" {
-		for _, pattern := range []string{"libsherpa*", "libonnxruntime*", "libtranscribe.so*", "libggml*.so*"} {
-			paths, _ := filepath.Glob(filepath.Join(dir, pattern))
-			for _, p := range paths {
-				if st, e := os.Stat(p); e == nil {
-					identity += fmt.Sprintf("/%s/%d/%d", filepath.Base(p), st.Size(), st.ModTime().UnixNano())
-				}
+		patterns = append(patterns, filepath.Join(dir, "libsherpa*"), filepath.Join(dir, "libonnxruntime*"))
+	}
+	if IsCohereModel(ModelID(m.ID)) {
+		lib := ResolveTranscribeLibraryPath(device)
+		patterns = append(patterns, lib, filepath.Join(filepath.Dir(lib), "libggml*.so*"))
+	}
+	for _, pattern := range patterns {
+		paths, _ := filepath.Glob(pattern)
+		for _, p := range paths {
+			if st, e := os.Stat(p); e == nil {
+				identity += fmt.Sprintf("/%s/%d/%d", filepath.Base(p), st.Size(), st.ModTime().UnixNano())
 			}
 		}
 	}
@@ -259,5 +265,5 @@ func ProbeInstalledModel(ctx context.Context, s *modelstore.Store, m modelstore.
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return s.MarkReady(m, device, ModelRuntimeFingerprint())
+	return s.MarkReady(m, device, ModelRuntimeFingerprint(m, device))
 }

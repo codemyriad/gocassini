@@ -68,6 +68,8 @@ func cudaCapableHost() bool {
 type speechModelSpec struct {
 	// cuda: a model the CUDA path installs and runs.
 	cuda bool
+	// selectableByName lets an admin pick this model independently of a quality tier.
+	selectableByName bool
 	// runtimeMarkers are the native runtime markers the recorder needs before
 	// it loads this model; empty for a model without any. They mirror
 	// RuntimeMarkers in the recorder's models.go.
@@ -86,7 +88,8 @@ const parakeetTDTJoinerMarker = ".parakeet-tdt-joiner-v1"
 var minRuntimeBase = [3]int{2, 0, 1}
 
 var speechModelSpecs = map[string]speechModelSpec{
-	modelCohereNanoQ4KM: {cuda: true, buildPeakMB: 3584, downloadMB: 284},
+	// Retain the previous conservative CPU build budget until longer meetings are profiled.
+	modelCohereNanoQ4KM: {cuda: true, selectableByName: true, buildPeakMB: 3584, downloadMB: 284},
 	modelParakeet110M:   {buildPeakMB: 512, downloadMB: 100},
 	// Both Ultra precisions load only where the joiner-size TDT detection is.
 	modelParakeetUltraInt8: {runtimeMarkers: []string{parakeetTDTJoinerMarker}, buildPeakMB: 2048, downloadMB: 465},
@@ -175,8 +178,11 @@ func runtimeBaseAtLeast(version string, min [3]int) bool {
 }
 
 // modelServesQuality reports whether a prepared model may transcribe for a
-// tier on a device: only the tier's own model does.
+// tier on a device, including a model explicitly selectable by name.
 func modelServesQuality(quality, device, model string) bool {
+	if spec := speechModelSpecs[model]; spec.selectableByName {
+		return device == deviceCPU || (device == deviceCUDA && spec.cuda)
+	}
 	return modelForQuality(quality, device) == model
 }
 
