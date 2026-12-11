@@ -16,6 +16,13 @@ sections below are script-managed: `scripts/fold-changelog.sh` (run by
 version and removes the consumed fragments. Edit released sections only to fix
 mistakes; add new entries as fragments. See [`docs/release.md`](docs/release.md).
 
+## [0.5.1] - 2026-12-11
+
+### Fixed
+- Opening an Operator recording link now shows loading progress while Cassini checks access. During a rerun, the recording overview shows the current attempt’s model when reported. Empty timing, model, and file fields are hidden.
+- Brief acknowledgements such as “Ja, oké.” now appear inline when the other speaker continues across both words. Each word keeps its original playback position.
+- Cohere Transcribe 2 Nano, added in 0.5.0, could not be selected anywhere. Administrators can now install and select it in transcription settings, on the CPU or, with the CUDA ExApp image, on an NVIDIA GPU.
+
 ## [0.5.0] - 2026-12-11
 
 ### Added
