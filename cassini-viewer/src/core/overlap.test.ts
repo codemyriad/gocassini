@@ -1779,7 +1779,7 @@ describe("turn re-joining", () => {
 });
 
 describe("turn classification", () => {
-  it.each([1637, 2010])("folds a brief reply at its first interruption (middle host end %i)", (middleEnd) => {
+  it.each([1600, 1637, 2010])("folds a brief reply at its first interruption (middle host end %i)", (middleEnd) => {
     // The host can still be speaking at the end of the reply in either or both fragments.
     const blocks: OverlapBlock[] = [
       { id: "it and,", speaker: "a", startMs: 287, endMs: 927 },
