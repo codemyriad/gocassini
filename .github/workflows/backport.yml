@@ -1,10 +1,20 @@
 # Backport — cherry-pick a merged fix onto a release branch.
 #
 # docs/release.md#branches: fixes merge to main first and are cherry-picked
-# (`-x`) onto release/X.Y. Label the PR `backport release/X.Y` (before or after
-# merging) and this opens the cherry-pick PR against that branch, carrying the
-# fix's changelog fragment with it. A conflict leaves a comment on the original
-# PR with the commands to do it by hand.
+# (`-x`) onto release/X.Y. Label the PR `backport release/X.Y` to record where
+# it goes, then run this workflow once it has merged:
+#
+#   gh workflow run backport.yml -f pr=580                     # the PR's labels
+#   gh workflow run backport.yml -f pr=580 -f target=release/0.5
+#
+# It opens the cherry-pick PR against each target branch, carrying the fix's
+# changelog fragment with it. A conflict leaves a comment on the original PR
+# with the commands to do it by hand.
+#
+# It runs on request rather than on `pull_request_target`: GitHub blocks that
+# event on public repositories unless an Actions policy allows it, and allowing
+# it would let any later workflow run a fork's PR with the base repository's
+# token. workflow_dispatch needs write access to the repository to start.
 #
 # A PR opened with the default GITHUB_TOKEN does not trigger other workflows, so
 # its required checks never start until a person closes and reopens it. That is
@@ -16,8 +26,17 @@
 name: Backport
 
 on:
-  pull_request_target:
-    types: [closed, labeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the merged pull request to backport
+        required: true
+        type: string
+      target:
+        description: Release branch, e.g. release/0.5 (empty = the PR's `backport release/X.Y` labels)
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -27,19 +46,40 @@ jobs:
   backport:
     name: Open backport PRs
     runs-on: ubuntu-26.04
-    # Merged PRs only, and on `labeled` only for a backport label added after
-    # the merge. pull_request_target runs the base branch's workflow, and the
-    # action only cherry-picks the merged commits; no PR code is executed.
-    if: >-
-      github.event.pull_request.merged == true
-      && (github.event.action == 'closed'
-          || startsWith(github.event.label.name, 'backport '))
+    timeout-minutes: 10
     steps:
+      # Inputs reach the shell only through env, never interpolated into it.
+      - name: Check the request
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$PR" =~ ^[0-9]+$ ]]; then
+            echo "::error::pr must be a pull request number, got '$PR'"; exit 1
+          fi
+          if [[ -n "$TARGET" && ! "$TARGET" =~ ^release/[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::target must look like release/X.Y, got '$TARGET'"; exit 1
+          fi
+          merged="$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json mergedAt -q '.mergedAt // ""')"
+          if [[ -z "$merged" ]]; then
+            echo "::error::#$PR is not merged: only merged fixes are backported"; exit 1
+          fi
+          labels="$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels \
+            -q '[.labels[].name | select(test("^backport release/[0-9]+\\.[0-9]+$"))] | length')"
+          if [[ -z "$TARGET" && "$labels" == "0" ]]; then
+            echo "::error::#$PR has no 'backport release/X.Y' label: add one or pass target"; exit 1
+          fi
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
       - uses: korthout/backport-action@ad272ff24e4a8593bf18a951a154ae6af93b26b8 # v5.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          # `backport release/0.2` -> target branch release/0.2.
+          source_pr_number: ${{ inputs.pr }}
+          # Labels and target add up: `backport release/0.5` -> release/0.5.
+          target_branches: ${{ steps.request.outputs.target }}
           label_pattern: '^backport (release/[0-9]+\.[0-9]+)$'
           # Our PRs merge with a merge commit; cherry-pick the PR's own commits.
           merge_commits: skip
