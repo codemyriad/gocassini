@@ -209,7 +209,9 @@ it("tells a summary-only attempt apart by what it did", async () => {
   await openRun();
   await userEvent.click(page.getByText("Attempt 2", { exact: true }).last());
   await expect.element(page.getByText("Summary requested", { exact: true })).toBeVisible();
-  await expect.element(page.getByText("Reused from attempt 1", { exact: true })).toBeVisible();
+  // Said in the overview too: the published attempt transcribed nothing.
+  await expect.element(page.getByText("Reused from attempt 1", { exact: true }).first()).toBeVisible();
+  await expect.element(page.getByText("Reused from attempt 1", { exact: true }).last()).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Record log", exact: true }).first())
     .toHaveAttribute("title", "Not part of this attempt: only the first one records");
 
@@ -217,6 +219,53 @@ it("tells a summary-only attempt apart by what it did", async () => {
   await expect.element(page.getByText("Recording ended · Room empty", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Skipped: summaries are turned off", { exact: true })).toBeVisible();
   await page.screenshot({ element: document.querySelector(".op-detail-pane")!, path: `${SHOTS}/05-kinds.png` });
+});
+
+it("keeps the published meeting's models in the overview when a rerun is blocked", async () => {
+  const blockedJob = { ...job, current_attempt_number: 2, rerun_count: 1, stage: "build", state: "blocked", completed_at: null };
+  const blocked = {
+    ...attempt, attempt_number: 2, trigger_kind: "rerun", stage: "build", state: "blocked", stop_reason: null,
+    transcription_status: undefined, summary_status: undefined, transcription_model: "", transcription_device: "", summary_model: "",
+    build_started_at: null, build_finished_at: null, seal_started_at: null, seal_finished_at: null, publish_started_at: null, publish_finished_at: null,
+  };
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const path = decodeURIComponent(new URL(String(input), location.href).pathname);
+    if (path === "/operator/jobs") return Response.json([blockedJob]);
+    if (path === "/operator/jobs/01KSTANDUPRUN") {
+      return Response.json({ job: blockedJob, attempts: [blocked, attempt], availability: { source: "present", output: "present", published_attempt: 1 } });
+    }
+    return Response.json({});
+  }));
+  await openRun();
+  // The overview's fields come before the attempt history's.
+  const field = (label: string) => [...document.querySelectorAll(".op-detail-pane dt")].find((dt) => dt.textContent?.trim() === label)?.nextElementSibling?.textContent?.trim();
+  expect(field("Speech model")).toBe("parakeet-tdt-0.6b-v3 on GPU");
+  expect(field("Summary model")).toBe("gpt-4.1-mini");
+  expect(field("Processing")).toBeTruthy();
+});
+
+it("says whose transcript a running summary attempt reuses", async () => {
+  const runningJob = { ...job, current_attempt_number: 2, rerun_count: 1, stage: "build", state: "running", completed_at: null };
+  const summarizing = {
+    ...attempt, attempt_number: 2, trigger_kind: "summarize", stage: "build", state: "running", stop_reason: null,
+    transcription_status: undefined, summary_status: undefined, transcription_model: "", transcription_device: "", summary_model: "",
+    build_finished_at: null, seal_started_at: null, seal_finished_at: null, publish_started_at: null, publish_finished_at: null,
+  };
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const path = decodeURIComponent(new URL(String(input), location.href).pathname);
+    if (path === "/operator/jobs") return Response.json([runningJob]);
+    if (path === "/operator/jobs/01KSTANDUPRUN") {
+      return Response.json({ job: runningJob, attempts: [summarizing, attempt], availability: { source: "present", output: "present", published_attempt: 1 } });
+    }
+    return Response.json({});
+  }));
+  await openRun();
+  // The overview's fields come before the attempt history's.
+  const field = (label: string) => [...document.querySelectorAll(".op-detail-pane dt")].find((dt) => dt.textContent?.trim() === label)?.nextElementSibling?.textContent?.trim();
+  expect(field("Speech model")).toBe("Reused from attempt 1");
+  // Not yet known for this attempt: only the published attempt's row has it.
+  const processing = [...document.querySelectorAll(".op-detail-pane dt")].find((dt) => dt.textContent?.trim() === "Processing");
+  expect(processing?.closest("details")).toBeTruthy();
 });
 
 it("says a muted call failed to capture audio, and names the real reason", async () => {
