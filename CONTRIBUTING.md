@@ -60,5 +60,5 @@ local release-prep flow, and the App Store publish path.
 Open pull requests against `main`, including fixes. Each minor version has a
 `release/X.Y` branch that releases are cut from; a fix that should reach a
 released version is cherry-picked there after it merges to main (label the PR
-`backport release/X.Y`, then run the Backport workflow). See
+`backport release/X.Y`, then run `./scripts/backport.sh <number>`). See
 [Branches](docs/release.md#branches).
