@@ -151,7 +151,7 @@ it("says why a summary can't be written when only the meeting's copy is gone", a
   await expect.element(page.getByText(filesGoneNote, { exact: true })).toBeVisible();
 });
 
-it("shows only reported attempt fields while a run is building", async () => {
+it("keeps the published meeting in the overview until a rerun reports, and shows only reported attempt fields", async () => {
   const bare = {
     ...job, current_attempt_number: 2, state: "running", stage: "build", stop_reason: null, completed_at: null, request_json: "{}",
     build_finished_at: null, seal_started_at: null, seal_finished_at: null, publish_started_at: null, publish_finished_at: null,
@@ -174,7 +174,9 @@ it("shows only reported attempt fields while a run is building", async () => {
   const pane = document.querySelector(".op-detail-pane")!;
   const labels = (root: Element) => [...root.querySelectorAll(":scope > div > dt")].map((dt) => dt.textContent?.trim());
   const [run] = pane.querySelectorAll("section dl");
-  expect(labels(run)).toEqual(["Recorded", "Capture"]);
+  // Attempt 2 has reported nothing yet: the overview still describes attempt 1.
+  expect(labels(run)).toEqual(["Recorded", "Processing", "Speech model", "Summary model", "Capture"]);
+  expect(run.textContent).toContain("parakeet-tdt-0.6b-v3 on GPU");
   expect(run.textContent).not.toContain("Not available");
 
   await userEvent.click(page.getByText("Attempt 2", { exact: true }).last());
@@ -244,25 +246,25 @@ it("keeps the published meeting's models in the overview when a rerun is blocked
   expect(field("Processing")).toBeTruthy();
 });
 
-it("says whose transcript a running summary attempt reuses", async () => {
+it("switches the overview to a running rerun once it reports its models", async () => {
   const runningJob = { ...job, current_attempt_number: 2, rerun_count: 1, stage: "build", state: "running", completed_at: null };
-  const summarizing = {
-    ...attempt, attempt_number: 2, trigger_kind: "summarize", stage: "build", state: "running", stop_reason: null,
-    transcription_status: undefined, summary_status: undefined, transcription_model: "", transcription_device: "", summary_model: "",
+  const rerunning = {
+    ...attempt, attempt_number: 2, trigger_kind: "rerun", stage: "build", state: "running", stop_reason: null,
+    transcription_status: "completed", summary_status: undefined, transcription_model: "whisper-large-v3", transcription_device: "cpu", summary_model: "",
     build_finished_at: null, seal_started_at: null, seal_finished_at: null, publish_started_at: null, publish_finished_at: null,
   };
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const path = decodeURIComponent(new URL(String(input), location.href).pathname);
     if (path === "/operator/jobs") return Response.json([runningJob]);
     if (path === "/operator/jobs/01KSTANDUPRUN") {
-      return Response.json({ job: runningJob, attempts: [summarizing, attempt], availability: { source: "present", output: "present", published_attempt: 1 } });
+      return Response.json({ job: runningJob, attempts: [rerunning, attempt], availability: { source: "present", output: "present", published_attempt: 1 } });
     }
     return Response.json({});
   }));
   await openRun();
   // The overview's fields come before the attempt history's.
   const field = (label: string) => [...document.querySelectorAll(".op-detail-pane dt")].find((dt) => dt.textContent?.trim() === label)?.nextElementSibling?.textContent?.trim();
-  expect(field("Speech model")).toBe("Reused from attempt 1");
+  expect(field("Speech model")).toBe("whisper-large-v3 on CPU");
   // Not yet known for this attempt: only the published attempt's row has it.
   const processing = [...document.querySelectorAll(".op-detail-pane dt")].find((dt) => dt.textContent?.trim() === "Processing");
   expect(processing?.closest("details")).toBeTruthy();
