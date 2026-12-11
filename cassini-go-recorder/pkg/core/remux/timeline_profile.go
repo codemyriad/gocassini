@@ -33,7 +33,7 @@ type timelineProfile struct {
 	// It is carried out of the analysis rather than discarded because it is the
 	// anchor the sender's own clock can be mapped through. A participant's
 	// browser can report the RTP timestamps of the frames it encoded (source
-	// capture, docs/source-audio-capture.md); combined with this base, the
+	// capture); combined with this base, the
 	// segment's clock rate and FirstTimelineNS, an offset in the sender's
 	// timeline converts to one on the meeting timeline exactly. Loss does not
 	// weaken that: the base comes from a packet that arrived, and every later
