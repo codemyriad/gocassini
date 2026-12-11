@@ -151,21 +151,21 @@ it("says why a summary can't be written when only the meeting's copy is gone", a
   await expect.element(page.getByText(filesGoneNote, { exact: true })).toBeVisible();
 });
 
-it("keeps every field in its place when a run has little to show", async () => {
+it("shows only reported attempt fields while a run is building", async () => {
   const bare = {
-    ...job, state: "running", stage: "build", stop_reason: null, completed_at: null, request_json: "{}",
+    ...job, current_attempt_number: 2, state: "running", stage: "build", stop_reason: null, completed_at: null, request_json: "{}",
     build_finished_at: null, seal_started_at: null, seal_finished_at: null, publish_started_at: null, publish_finished_at: null,
     artifact_meeting_path: null, artifact_opus_path: null,
   };
   const building = {
-    ...attempt, ...bare, transcription_status: undefined, summary_status: undefined, transcription_model: "", transcription_device: "", summary_model: "",
+    ...attempt, ...bare, attempt_number: 2, trigger_kind: "rerun", transcription_status: undefined, summary_status: undefined, transcription_model: "", transcription_device: "", summary_model: "",
     build_log_path: null, files_present: {},
   };
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     const path = decodeURIComponent(new URL(String(input), location.href).pathname);
     if (path === "/operator/jobs") return Response.json([bare]);
     if (path === "/operator/jobs/01KSTANDUPRUN") {
-      return Response.json({ job: bare, attempts: [building], availability: { source: "present", output: "missing", published_attempt: null } });
+      return Response.json({ job: bare, attempts: [building, attempt], availability: { source: "present", output: "missing", published_attempt: 1 } });
     }
     return Response.json({});
   }));
@@ -174,17 +174,12 @@ it("keeps every field in its place when a run has little to show", async () => {
   const pane = document.querySelector(".op-detail-pane")!;
   const labels = (root: Element) => [...root.querySelectorAll(":scope > div > dt")].map((dt) => dt.textContent?.trim());
   const [run] = pane.querySelectorAll("section dl");
-  expect(labels(run)).toEqual([
-    "Recorded", "Processing", "Completed", "Speech model", "Summary model", "Capture", "Stopped because", "Conversation", "Recording",
-  ]);
-  for (const missing of ["Processing", "Completed", "Speech model", "Summary model", "Stopped because", "Conversation"]) {
-    const cell = [...run.querySelectorAll("dt")].find((dt) => dt.textContent?.trim() === missing)!.nextElementSibling!;
-    expect(cell.textContent?.trim(), missing).toBe("Not available");
-  }
+  expect(labels(run)).toEqual(["Recorded", "Capture"]);
+  expect(run.textContent).not.toContain("Not available");
 
-  await userEvent.click(page.getByText("Attempt 1", { exact: true }));
+  await userEvent.click(page.getByText("Attempt 2", { exact: true }).last());
   const attemptFields = pane.querySelector("details[open] > div > dl")!;
-  expect(labels(attemptFields)).toEqual(["Queued", "Processing", "Completed", "Reason", "Speech model", "Summary model"]);
+  expect(labels(attemptFields)).toEqual(["Queued", "Reason"]);
   // All four logs are offered; the ones not written cannot be opened.
   for (const name of ["Record log", "Build log", "Seal log", "Publish log"]) {
     await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
@@ -212,9 +207,11 @@ it("tells a summary-only attempt apart by what it did", async () => {
     return Response.json({});
   }));
   await openRun();
-  await userEvent.click(page.getByText("Attempt 2", { exact: true }));
+  await userEvent.click(page.getByText("Attempt 2", { exact: true }).last());
   await expect.element(page.getByText("Summary requested", { exact: true })).toBeVisible();
-  await expect.element(page.getByText("Reused from attempt 1", { exact: true })).toBeVisible();
+  // Said in the overview too: the published attempt transcribed nothing.
+  await expect.element(page.getByText("Reused from attempt 1", { exact: true }).first()).toBeVisible();
+  await expect.element(page.getByText("Reused from attempt 1", { exact: true }).last()).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Record log", exact: true }).first())
     .toHaveAttribute("title", "Not part of this attempt: only the first one records");
 
@@ -222,6 +219,53 @@ it("tells a summary-only attempt apart by what it did", async () => {
   await expect.element(page.getByText("Recording ended · Room empty", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Skipped: summaries are turned off", { exact: true })).toBeVisible();
   await page.screenshot({ element: document.querySelector(".op-detail-pane")!, path: `${SHOTS}/05-kinds.png` });
+});
+
+it("keeps the published meeting's models in the overview when a rerun is blocked", async () => {
+  const blockedJob = { ...job, current_attempt_number: 2, rerun_count: 1, stage: "build", state: "blocked", completed_at: null };
+  const blocked = {
+    ...attempt, attempt_number: 2, trigger_kind: "rerun", stage: "build", state: "blocked", stop_reason: null,
+    transcription_status: undefined, summary_status: undefined, transcription_model: "", transcription_device: "", summary_model: "",
+    build_started_at: null, build_finished_at: null, seal_started_at: null, seal_finished_at: null, publish_started_at: null, publish_finished_at: null,
+  };
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const path = decodeURIComponent(new URL(String(input), location.href).pathname);
+    if (path === "/operator/jobs") return Response.json([blockedJob]);
+    if (path === "/operator/jobs/01KSTANDUPRUN") {
+      return Response.json({ job: blockedJob, attempts: [blocked, attempt], availability: { source: "present", output: "present", published_attempt: 1 } });
+    }
+    return Response.json({});
+  }));
+  await openRun();
+  // The overview's fields come before the attempt history's.
+  const field = (label: string) => [...document.querySelectorAll(".op-detail-pane dt")].find((dt) => dt.textContent?.trim() === label)?.nextElementSibling?.textContent?.trim();
+  expect(field("Speech model")).toBe("parakeet-tdt-0.6b-v3 on GPU");
+  expect(field("Summary model")).toBe("gpt-4.1-mini");
+  expect(field("Processing")).toBeTruthy();
+});
+
+it("says whose transcript a running summary attempt reuses", async () => {
+  const runningJob = { ...job, current_attempt_number: 2, rerun_count: 1, stage: "build", state: "running", completed_at: null };
+  const summarizing = {
+    ...attempt, attempt_number: 2, trigger_kind: "summarize", stage: "build", state: "running", stop_reason: null,
+    transcription_status: undefined, summary_status: undefined, transcription_model: "", transcription_device: "", summary_model: "",
+    build_finished_at: null, seal_started_at: null, seal_finished_at: null, publish_started_at: null, publish_finished_at: null,
+  };
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    const path = decodeURIComponent(new URL(String(input), location.href).pathname);
+    if (path === "/operator/jobs") return Response.json([runningJob]);
+    if (path === "/operator/jobs/01KSTANDUPRUN") {
+      return Response.json({ job: runningJob, attempts: [summarizing, attempt], availability: { source: "present", output: "present", published_attempt: 1 } });
+    }
+    return Response.json({});
+  }));
+  await openRun();
+  // The overview's fields come before the attempt history's.
+  const field = (label: string) => [...document.querySelectorAll(".op-detail-pane dt")].find((dt) => dt.textContent?.trim() === label)?.nextElementSibling?.textContent?.trim();
+  expect(field("Speech model")).toBe("Reused from attempt 1");
+  // Not yet known for this attempt: only the published attempt's row has it.
+  const processing = [...document.querySelectorAll(".op-detail-pane dt")].find((dt) => dt.textContent?.trim() === "Processing");
+  expect(processing?.closest("details")).toBeTruthy();
 });
 
 it("says a muted call failed to capture audio, and names the real reason", async () => {

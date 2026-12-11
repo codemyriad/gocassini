@@ -469,14 +469,12 @@
     // they go out together.
     try {
       const { operatorBasePath } = loadConfig();
-      const [probe, health] = await Promise.all([
-        // Not asked for someone Nextcloud says is no administrator: the
-        // ADMIN route could only refuse them, on every page load.
-        probeOperatorFor(window, operatorBasePath),
-        fetchSetupHealth(operatorBasePath),
-      ]);
+      const pendingHealth = fetchSetupHealth(operatorBasePath);
+      const probe = await probeOperatorFor(window, operatorBasePath);
       operatorAvailable = probe.available;
       operatorClient = probe.available ? (operatorClient ?? new OperatorClient(operatorBasePath)) : null;
+      applySurfaceFromLocation();
+      const health = await pendingHealth;
       setupHealth = health;
       setupFeatures = health?.features ?? null;
       recordingNeedsAction = health?.recordingState === "needs_action";
@@ -511,11 +509,10 @@
       setupNotice = null;
       setupHealth = null;
       setupFeatures = null;
+      applySurfaceFromLocation();
       console.error("Cassini: operator availability check failed.", error);
     }
-    // Reconcile the active surface with the probe result (e.g. an optimistic
-    // hint the probe denied, or a stale #surface=operator we can't honour).
-    applySurfaceFromLocation();
+
   }
 
   // stopListeningForSetupChanges is assigned in onMount and called in onDestroy.
@@ -695,6 +692,10 @@
       <div class="cassini-root" data-theme={themeMode}>
         <Operator />
       </div>
+    </div>
+  {:else if operatorAvailable && surface === "operator"}
+    <div class="cassini-shell-surface p-4" data-theme={themeMode}>
+      <p role="status">{$LL.app.operator.console.loading()}</p>
     </div>
   {/if}
 </div>
