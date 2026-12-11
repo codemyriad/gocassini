@@ -17,8 +17,9 @@ var annotationWriteLocks keyedLocks
 // keyedLocks is a set of mutexes by key, each existing only while held or
 // awaited. Acquiring one honours the context.
 type keyedLocks struct {
-	mu    sync.Mutex
-	locks map[string]*keyedLock
+	mu     sync.Mutex
+	locks  map[string]*keyedLock
+	onWait func(key string) // test hook fired when acquire must wait on a held lock
 }
 
 type keyedLock struct {
@@ -39,13 +40,21 @@ func (k *keyedLocks) acquire(ctx context.Context, key string) (release func(), e
 		k.locks[key] = lock
 	}
 	lock.refs++
+	onWait := k.onWait
 	k.mu.Unlock()
 
 	select {
 	case lock.slot <- struct{}{}:
-	case <-ctx.Done():
-		k.forget(key, lock)
-		return nil, ctx.Err()
+	default:
+		if onWait != nil {
+			onWait(key)
+		}
+		select {
+		case lock.slot <- struct{}{}:
+		case <-ctx.Done():
+			k.forget(key, lock)
+			return nil, ctx.Err()
+		}
 	}
 	return func() {
 		<-lock.slot

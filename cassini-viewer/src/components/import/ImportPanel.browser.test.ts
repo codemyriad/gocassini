@@ -507,3 +507,82 @@ it("offers no way to ask without a provider that can", async () => {
  await expect.element(page.getByText("This recording is already in Cassini, in a meeting you can't open, so it was skipped.")).toBeVisible();
  expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
 });
+
+it("explains uploaded-not-started rows and warns when a same-name import already finished or is running", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   { ...job("done-1", "done"), sourceName: "Chris - Talk - Nextcloud.opus" },
+   { ...job("staged-dup", "staged"), sourceName: "Chris - Talk - Nextcloud.opus", stagedPath: ".CassiniImports/dup.opus" },
+   { ...job("run-1", "fetching"), sourceName: "Standup.opus" },
+   { ...job("staged-act", "staged"), sourceName: "Standup.opus", stagedPath: ".CassiniImports/act.opus" },
+   { ...job("staged-solo", "staged"), sourceName: "Solo.opus", stagedPath: ".CassiniImports/solo.opus" },
+   { ...job("staged-swept", "staged"), sourceName: "Swept.opus", stagedPath: ".CassiniImports/swept.opus", stagingState: "removed" },
+  ],
+  retryImport: async () => {},
+  removeImport: async () => {},
+ });
+ open(provider);
+ await expect.element(page.getByText("An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry starts another import attempt.")).toBeVisible();
+ await expect.element(page.getByText("An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry starts another import attempt.")).toBeVisible();
+ await expect.element(page.getByText("Upload finished, import didn't start. Retry starts it without uploading again; Remove deletes the temporary upload.")).toBeVisible();
+ await expect.element(page.getByText("The temporary upload was cleaned up before the import started. Add the file again to import it.")).toBeVisible();
+});
+
+it("shows Removing… immediately, blocks duplicate clicks, and refreshes the list", async () => {
+ let listed = [{ ...job("st-1", "staged"), stagedPath: ".CassiniImports/st-1.opus" }];
+ let releaseRemove!: () => void;
+ const removeImport = vi.fn(
+  () =>
+   new Promise<void>((resolve) => {
+    releaseRemove = () => {
+     listed = [];
+     resolve();
+    };
+   }),
+ );
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => listed,
+  removeImport,
+  retryImport: async () => {},
+ });
+ open(provider);
+ const removeBtn = await page.getByRole("button", { name: "Remove", exact: true });
+ await expect.element(removeBtn).toBeVisible();
+ (host.querySelector(".import-actions button:last-child") as HTMLButtonElement).click();
+ await expect.element(page.getByRole("button", { name: "Removing…", exact: true })).toBeDisabled();
+ // Extra clicks while Removing… is disabled must not dispatch another request.
+ (host.querySelector(".import-actions button:last-child") as HTMLButtonElement).click();
+ expect(removeImport).toHaveBeenCalledTimes(1);
+ releaseRemove();
+ await expect.element(page.getByText("st-1.json", { exact: true })).not.toBeInTheDocument();
+});
+
+it("suppresses a start timeout banner when the refreshed list shows the upload already queued, and allows dismissing errors", async () => {
+ let listed: ReturnType<typeof job>[] = [];
+ let failStartWithAlreadyQueued = true;
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => listed,
+  stageImportUpload: async () => ".CassiniImports/talk.json",
+  startImports: async () => {
+   if (failStartWithAlreadyQueued) {
+    listed = [{ ...job("q-1", "queued"), stagedPath: ".CassiniImports/talk.json" }];
+    throw new Error("Cassini took too long to answer.");
+   }
+   throw new Error("Cassini is busy right now. Try again in a moment.");
+  },
+ });
+ open(provider);
+ pick(meetingFile("talk.json"));
+ await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ await expect.element(page.getByText("q-1.json", { exact: true })).toBeVisible();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+
+ // When start genuinely did not queue the upload, the banner shows and can be dismissed.
+ listed = [{ ...job("s-2", "staged"), stagedPath: ".CassiniImports/talk.json" }];
+ failStartWithAlreadyQueued = false;
+ pick(meetingFile("talk-2.json"));
+ await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ await expect.element(page.getByText("Cassini is busy right now. Try again in a moment.")).toBeVisible();
+ await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+});

@@ -48,13 +48,16 @@ const shell = {
     upload_unregistered: "This upload is no longer registered with Cassini; add the file again.",
     upload_unanswered: "Cassini stopped answering during the upload, so it was interrupted; add the file again.",
     imports_not_served: "This deployment does not serve meeting imports.",
+    item_not_found: "This import is no longer in the list.",
     identity_unverified: "Cassini could not verify who you are; reload and try again.",
     // {status} is an HTTP status code.
     request_failed: "The import request failed (HTTP {status}).",
+    request_timed_out: "Cassini took too long to answer. Try again in a moment.",
     // Searching for people to share an import with. {status} is an HTTP status code.
     people_search_failed: "People search failed (HTTP {status}).",
     // Refusals from the server, by their error_code (#510).
     refused_busy: "Cassini is busy right now. Try again in a moment.",
+    refused_timed_out: "Cassini took too long to answer. Check Recent imports below before trying again — your upload may already be there.",
     // {limit}: the largest file this server imports, such as "4 GiB" or "500 MiB".
     refused_too_large: "This file is larger than {limit} and can't be imported.",
     refused_add_again: "This upload can't be used any more. Add the file again.",

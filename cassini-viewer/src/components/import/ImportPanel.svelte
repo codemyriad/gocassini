@@ -233,7 +233,8 @@
   // --- drop & parse --------------------------------------------------------
 
   function acceptFiles(files: FileList | File[] | null) {
-    if (!files) return;
+    if (!files || files.length === 0) return;
+    submitError = "";
     for (const file of Array.from(files)) {
       const item: PendingItem = {
         key: `pf_${++keySequence}`,
@@ -443,9 +444,12 @@
       event.returnValue = true; // Older browsers use this to request their native prompt.
     };
     window.addEventListener("beforeunload", warnBeforeLeaving);
+    let stageFailed = false;
+    const uncertainStarts = new Set<string>();
     try {
       for (const item of pending.filter((candidate) => candidate.status === "ready")) {
         patch(item.key, { status: "staging", sentBytes: 0 });
+        let stagedPath = "";
         try {
           // Sharing travels with the registration, so a retry of this attempt
           // reuses it; the submit below names the staged path only.
@@ -458,7 +462,7 @@
           const audio = item.preview?.format === "audio"
             ? { title: cleanAudioTitle(item.audioTitle ?? ""), recordedAt: audioRecordedAtUTC(item.audioStart ?? "") || undefined }
             : undefined;
-          const stagedPath = await dataProvider.stageImportUpload(item.file, (sent) => {
+          stagedPath = await dataProvider.stageImportUpload(item.file, (sent) => {
             patch(item.key, { sentBytes: sent });
           }, sharing, audio);
           // This upload is already durable. Queue it independently so a large
@@ -467,14 +471,20 @@
           await dataProvider.startImports([{ stagedPath }]);
         } catch (error) {
           submitError = error instanceof Error ? error.message : String(error);
-          if (error instanceof Error && "importJobId" in error) removePending(item.key);
-          else patch(item.key, {
-            status: "failed",
-            reason: error instanceof Error ? error.message : String(error),
-          });
+          if (stagedPath) {
+            uncertainStarts.add(stagedPath);
+          } else {
+            stageFailed = true;
+            if (error instanceof Error && "importJobId" in error) removePending(item.key);
+            else patch(item.key, {
+              status: "failed",
+              reason: error instanceof Error ? error.message : String(error),
+            });
+          }
         }
       }
     } catch (error) {
+      stageFailed = true;
       submitError = error instanceof Error ? error.message : String(error);
     } finally {
       window.removeEventListener("beforeunload", warnBeforeLeaving);
@@ -482,6 +492,18 @@
       syncPolling();
     }
     await refreshJobs();
+    if (!stageFailed && uncertainStarts.size > 0) {
+      const allStarted = [...uncertainStarts].every((path) =>
+        jobs.some(
+          (job) =>
+            job.stagedPath === path &&
+            job.state !== "uploading" &&
+            job.state !== "upload_failed" &&
+            job.state !== "staged",
+        ),
+      );
+      if (allStarted) submitError = "";
+    }
   }
 
   // --- recent imports -------------------------------------------------------
@@ -503,19 +525,33 @@
     persistSet(CLEARED_KEY, cleared);
   }
 
+  type BusyRowAction = "canceling" | "retrying" | "removing";
+  let busyActions = new Map<string, BusyRowAction>();
+
+  function setBusyAction(id: string, action?: BusyRowAction) {
+    const next = new Map(busyActions);
+    if (action) next.set(id, action);
+    else next.delete(id);
+    busyActions = next;
+  }
+
   async function cancelJob(job: ImportJobRecord) {
-    if (!dataProvider.cancelImport) return;
+    if (!dataProvider.cancelImport || busyActions.has(job.id)) return;
+    setBusyAction(job.id, "canceling");
     try {
       await dataProvider.cancelImport(job.id);
       submitError = "";
     } catch (error) {
       submitError = error instanceof Error ? error.message : String(error);
+    } finally {
+      await refreshJobs();
+      setBusyAction(job.id);
     }
-    await refreshJobs();
   }
 
   async function retryJob(job: ImportJobRecord) {
-    if (!dataProvider.retryImport) return;
+    if (!dataProvider.retryImport || busyActions.has(job.id)) return;
+    setBusyAction(job.id, "retrying");
     try {
       await dataProvider.retryImport(job.id);
       submitError = "";
@@ -523,14 +559,40 @@
       persistSet(CLEARED_KEY, cleared);
     } catch (error) {
       submitError = error instanceof Error ? error.message : String(error);
+    } finally {
+      await refreshJobs();
+      setBusyAction(job.id);
     }
-    await refreshJobs();
   }
 
   async function removeJob(job: ImportJobRecord) {
-    if (!dataProvider.removeImport) return;
-    try { await dataProvider.removeImport(job.id); submitError = ""; await refreshJobs(); }
-    catch (error) { submitError = error instanceof Error ? error.message : String(error); }
+    if (!dataProvider.removeImport || busyActions.has(job.id)) return;
+    setBusyAction(job.id, "removing");
+    try {
+      await dataProvider.removeImport(job.id);
+      submitError = "";
+    } catch (error) {
+      submitError = error instanceof Error ? error.message : String(error);
+    } finally {
+      await refreshJobs();
+      setBusyAction(job.id);
+    }
+  }
+
+  function normalizedJobTitle(job: ImportJobRecord): string {
+    return (job.audioTitle || job.sourceName).trim().toLowerCase();
+  }
+
+  function stagedHint(job: ImportJobRecord, allJobs: ImportJobRecord[]): string {
+    if (job.stagingState === "removed") return text.staged_removed_hint();
+    const title = normalizedJobTitle(job);
+    let hasDoneSibling = false;
+    for (const other of allJobs) {
+      if (other.id === job.id || normalizedJobTitle(other) !== title) continue;
+      if (!importJobTerminal(other.state)) return text.staged_active_hint();
+      if (other.state === "done") hasDoneSibling = true;
+    }
+    return hasDoneSibling ? text.staged_duplicate_hint() : text.staged_hint();
   }
 
   const isCLI = (job: ImportJobRecord) => job.origin === "cli" || job.stagedPath.startsWith("local:");
@@ -821,10 +883,16 @@
     {/if}
 
     {#if submitError}
-      <p role="alert" class="alert alert-warning alert-soft py-2 text-sm">{submitError}</p>
+      <div role="alert" class="alert alert-warning alert-soft py-2 text-sm flex items-start justify-between gap-3">
+        <span>{submitError}</span>
+        <button type="button" class="import-link import-link-quiet flex-none" on:click={() => (submitError = "")}>{$LL.common.action.dismiss()}</button>
+      </div>
     {/if}
     {#if jobsError}
-      <p role="alert" class="alert alert-warning alert-soft py-2 text-sm">{jobsError}</p>
+      <div role="alert" class="alert alert-warning alert-soft py-2 text-sm flex items-start justify-between gap-3">
+        <span>{jobsError}</span>
+        <button type="button" class="import-link flex-none" on:click={() => void refreshJobs()}>{$LL.common.action.try_again()}</button>
+      </div>
     {/if}
 
     {#if jobsLoaded && shownJobs.length > 0}
@@ -839,6 +907,7 @@
           {#each shownJobs as job (job.id)}
             {@const fromCLI = isCLI(job)}
             {@const running = !importJobTerminal(job.state)}
+            {@const busy = busyActions.get(job.id)}
             <!-- A duplicate opens the meeting that already holds its recording. -->
             {@const canOpen = (job.state === "done" || (job.state === "failed" && job.errorCode === "duplicate")) && !!job.contentId && openableIds.has(job.contentId)}
             <li class="import-item" class:import-item-error={isFailure(job)}>
@@ -872,20 +941,31 @@
                       {settledLine(job)}{job.format === "json" ? ` · ${text.transcript_only_suffix()}` : ""} ·
                       <span class="import-sharing" title={sharing.title}>{sharing.line}</span>
                     </span>
+                    {#if job.state === "staged"}
+                      <span class="import-meta">{stagedHint(job, jobs)}</span>
+                    {/if}
                   {/if}
                 </div>
                 <span class="import-actions">
                   <!-- Indexing comes after the meeting is added and shared: too late to cancel. -->
                   {#if running && !fromCLI && job.state !== "uploading" && job.state !== "indexing"}
-                    <button type="button" class="btn btn-ghost btn-square btn-xs" aria-label={text.cancel_named({ name: job.sourceName })} on:click={() => void cancelJob(job)}>
-                      <X size={14} aria-hidden="true" />
-                    </button>
+                    {#if busy === "canceling"}
+                      <span class="import-meta" role="status">{text.canceling()}</span>
+                    {:else}
+                      <button type="button" class="btn btn-ghost btn-square btn-xs" disabled={Boolean(busy)} aria-label={text.cancel_named({ name: job.sourceName })} on:click={() => void cancelJob(job)}>
+                        <X size={14} aria-hidden="true" />
+                      </button>
+                    {/if}
                   {/if}
                   {#if canRetry(job)}
-                    <button type="button" class="import-link" on:click={() => void retryJob(job)}>{$LL.common.action.retry()}</button>
+                    <button type="button" class="import-link" disabled={Boolean(busy)} on:click={() => void retryJob(job)}>
+                      {busy === "retrying" ? $LL.common.action.retrying() : $LL.common.action.retry()}
+                    </button>
                   {/if}
                   {#if canRemove(job)}
-                    <button type="button" class="import-link import-link-quiet" title={text.remove_title()} on:click={() => void removeJob(job)}>{$LL.common.action.remove()}</button>
+                    <button type="button" class="import-link import-link-quiet" disabled={Boolean(busy)} title={text.remove_title()} on:click={() => void removeJob(job)}>
+                      {busy === "removing" ? text.removing() : $LL.common.action.remove()}
+                    </button>
                   {/if}
                   {#if canOpen}
                     <button type="button" class="import-link" on:click={() => dispatch("openMeeting", job.contentId ?? "")}>{text.open()}</button>
@@ -1133,6 +1213,10 @@
     font-weight: 600;
     color: var(--color-primary);
     cursor: pointer;
+  }
+  .import-link:disabled {
+    opacity: 0.55;
+    cursor: default;
   }
   .import-link-quiet {
     font-weight: 500;
