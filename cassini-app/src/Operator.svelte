@@ -1195,18 +1195,15 @@
   // A run that published without a transcript or a summary says so (D-854,
   // D-814), from the attempt it published.
   $: outcomeSource = selectedJob ? outcomeAttempt(selectedJob) : null;
-  // The overview describes the published meeting until a queued or running
-  // attempt reports its outcomes (the operator records its models with them).
-  // An attempt that ended without publishing (blocked, failed, interrupted)
-  // made nothing users see, so it never replaces the published meeting.
-  $: currentAttempt = selectedJob?.attempts.find((attempt) => attempt.attempt_number === selectedJob?.job.current_attempt_number);
-  $: overviewOnCurrent = !!selectedJob && !jobFinished && (selectedJob.job.state === "queued" || selectedJob.job.state === "running")
-    && !!(currentAttempt?.transcription_status || currentAttempt?.summary_status);
-  $: overviewAttempt = overviewOnCurrent ? currentAttempt : outcomeSource;
+  // While an attempt is still queued or running, the overview names its
+  // models. One that ended without publishing (blocked, failed, interrupted)
+  // made nothing users see: the overview keeps the meeting that was published.
+  $: attemptRunning = !!selectedJob && !jobFinished && (selectedJob.job.state === "queued" || selectedJob.job.state === "running");
+  $: overviewAttempt = attemptRunning ? selectedJob?.attempts.find((attempt) => attempt.attempt_number === selectedJob?.job.current_attempt_number) : outcomeSource;
   // An attempt that transcribed nothing says whose transcript it reused.
   $: overviewSpeech = selectedJob && overviewAttempt ? attemptSpeech(overviewAttempt, selectedJob.attempts) : null;
   $: overviewSummary = overviewAttempt && attemptSummary(overviewAttempt);
-  $: runSpeed = selectedJob && !overviewOnCurrent ? runProcessing(selectedJob) : null;
+  $: runSpeed = selectedJob && !attemptRunning ? runProcessing(selectedJob) : null;
   $: meetingMs = selectedJob ? meetingLengthMs(selectedJob.job) : null;
   // Who it could not be shared with (D-885): the meeting's, not an attempt's,
   // because a rerun keeps the file and its shares.
