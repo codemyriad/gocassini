@@ -314,6 +314,10 @@ export type NamespaceAppTranslation = {
 			 */
 			imports_not_served: string
 			/**
+			 * T​h​i​s​ ​i​m​p​o​r​t​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​i​n​ ​t​h​e​ ​l​i​s​t​.
+			 */
+			item_not_found: string
+			/**
 			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​v​e​r​i​f​y​ ​w​h​o​ ​y​o​u​ ​a​r​e​;​ ​r​e​l​o​a​d​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
 			 */
 			identity_unverified: string
@@ -323,6 +327,10 @@ export type NamespaceAppTranslation = {
 			 */
 			request_failed: RequiredParams<'status'>
 			/**
+			 * C​a​s​s​i​n​i​ ​t​o​o​k​ ​t​o​o​ ​l​o​n​g​ ​t​o​ ​a​n​s​w​e​r​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
+			 */
+			request_timed_out: string
+			/**
 			 * P​e​o​p​l​e​ ​s​e​a​r​c​h​ ​f​a​i​l​e​d​ ​(​H​T​T​P​ ​{​s​t​a​t​u​s​}​)​.
 			 * @param {unknown} status
 			 */
@@ -331,6 +339,10 @@ export type NamespaceAppTranslation = {
 			 * C​a​s​s​i​n​i​ ​i​s​ ​b​u​s​y​ ​r​i​g​h​t​ ​n​o​w​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
 			 */
 			refused_busy: string
+			/**
+			 * C​a​s​s​i​n​i​ ​t​o​o​k​ ​t​o​o​ ​l​o​n​g​ ​t​o​ ​a​n​s​w​e​r​.​ ​C​h​e​c​k​ ​R​e​c​e​n​t​ ​i​m​p​o​r​t​s​ ​b​e​l​o​w​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​ ​—​ ​y​o​u​r​ ​u​p​l​o​a​d​ ​m​a​y​ ​a​l​r​e​a​d​y​ ​b​e​ ​t​h​e​r​e​.
+			 */
+			refused_timed_out: string
 			/**
 			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​l​a​r​g​e​r​ ​t​h​a​n​ ​{​l​i​m​i​t​}​ ​a​n​d​ ​c​a​n​'​t​ ​b​e​ ​i​m​p​o​r​t​e​d​.
 			 * @param {unknown} limit
@@ -7474,6 +7486,30 @@ export type NamespaceViewerTranslation = {
 			 */
 			settled_staged: string
 			/**
+			 * R​e​m​o​v​i​n​g​…
+			 */
+			removing: string
+			/**
+			 * C​a​n​c​e​l​i​n​g​…
+			 */
+			canceling: string
+			/**
+			 * U​p​l​o​a​d​ ​f​i​n​i​s​h​e​d​,​ ​i​m​p​o​r​t​ ​d​i​d​n​'​t​ ​s​t​a​r​t​.​ ​R​e​t​r​y​ ​s​t​a​r​t​s​ ​i​t​ ​w​i​t​h​o​u​t​ ​u​p​l​o​a​d​i​n​g​ ​a​g​a​i​n​;​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​e​ ​t​e​m​p​o​r​a​r​y​ ​u​p​l​o​a​d​.
+			 */
+			staged_hint: string
+			/**
+			 * A​n​ ​i​m​p​o​r​t​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​ ​a​l​r​e​a​d​y​ ​f​i​n​i​s​h​e​d​.​ ​I​f​ ​i​t​ ​w​a​s​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​,​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​s​t​a​r​t​s​ ​a​n​o​t​h​e​r​ ​i​m​p​o​r​t​ ​a​t​t​e​m​p​t​.
+			 */
+			staged_duplicate_hint: string
+			/**
+			 * A​n​ ​i​m​p​o​r​t​ ​w​i​t​h​ ​t​h​i​s​ ​n​a​m​e​ ​i​s​ ​a​l​r​e​a​d​y​ ​r​u​n​n​i​n​g​.​ ​I​f​ ​i​t​ ​i​s​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​,​ ​R​e​m​o​v​e​ ​d​e​l​e​t​e​s​ ​t​h​i​s​ ​e​x​t​r​a​ ​u​p​l​o​a​d​;​ ​R​e​t​r​y​ ​s​t​a​r​t​s​ ​a​n​o​t​h​e​r​ ​i​m​p​o​r​t​ ​a​t​t​e​m​p​t​.
+			 */
+			staged_active_hint: string
+			/**
+			 * T​h​e​ ​t​e​m​p​o​r​a​r​y​ ​u​p​l​o​a​d​ ​w​a​s​ ​c​l​e​a​n​e​d​ ​u​p​ ​b​e​f​o​r​e​ ​t​h​e​ ​i​m​p​o​r​t​ ​s​t​a​r​t​e​d​.​ ​A​d​d​ ​t​h​e​ ​f​i​l​e​ ​a​g​a​i​n​ ​t​o​ ​i​m​p​o​r​t​ ​i​t​.
+			 */
+			staged_removed_hint: string
+			/**
 			 * C​a​n​c​e​l​e​d
 			 */
 			settled_canceled: string
@@ -11514,6 +11550,10 @@ export type TranslationFunctions = {
 				 */
 				imports_not_served: () => LocalizedString
 				/**
+				 * This import is no longer in the list.
+				 */
+				item_not_found: () => LocalizedString
+				/**
 				 * Cassini could not verify who you are; reload and try again.
 				 */
 				identity_unverified: () => LocalizedString
@@ -11522,6 +11562,10 @@ export type TranslationFunctions = {
 				 */
 				request_failed: (arg: { status: unknown }) => LocalizedString
 				/**
+				 * Cassini took too long to answer. Try again in a moment.
+				 */
+				request_timed_out: () => LocalizedString
+				/**
 				 * People search failed (HTTP {status}).
 				 */
 				people_search_failed: (arg: { status: unknown }) => LocalizedString
@@ -11529,6 +11573,10 @@ export type TranslationFunctions = {
 				 * Cassini is busy right now. Try again in a moment.
 				 */
 				refused_busy: () => LocalizedString
+				/**
+				 * Cassini took too long to answer. Check Recent imports below before trying again — your upload may already be there.
+				 */
+				refused_timed_out: () => LocalizedString
 				/**
 				 * This file is larger than {limit} and can't be imported.
 				 */
@@ -18208,6 +18256,30 @@ export type TranslationFunctions = {
 				 * Uploaded, not started
 				 */
 				settled_staged: () => LocalizedString
+				/**
+				 * Removing…
+				 */
+				removing: () => LocalizedString
+				/**
+				 * Canceling…
+				 */
+				canceling: () => LocalizedString
+				/**
+				 * Upload finished, import didn't start. Retry starts it without uploading again; Remove deletes the temporary upload.
+				 */
+				staged_hint: () => LocalizedString
+				/**
+				 * An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry starts another import attempt.
+				 */
+				staged_duplicate_hint: () => LocalizedString
+				/**
+				 * An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry starts another import attempt.
+				 */
+				staged_active_hint: () => LocalizedString
+				/**
+				 * The temporary upload was cleaned up before the import started. Add the file again to import it.
+				 */
+				staged_removed_hint: () => LocalizedString
 				/**
 				 * Canceled
 				 */

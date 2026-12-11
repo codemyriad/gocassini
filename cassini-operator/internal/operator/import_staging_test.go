@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -260,5 +261,296 @@ func TestStagingWorkForOneUserDoesNotBlockAnother(t *testing.T) {
 	}
 	if waited := time.Since(started); waited > 2*time.Second {
 		t.Fatalf("alice waited %s behind bob's staging work", waited)
+	}
+}
+
+func TestStagingSeparateBudgetsCodedTimeoutsAndIdempotentRemove(t *testing.T) {
+	s, files, _ := stagingFixture(t)
+	ctx := context.Background()
+
+	prevLock, prevOp, prevBackoff, prevTries := stagingLockTimeout, stagingOpTimeout, uploadInspectBackoff, uploadInspectMaxTries
+	stagingLockTimeout = 2 * time.Second
+	stagingOpTimeout = 10 * time.Second
+	uploadInspectBackoff = 30 * time.Second
+	uploadInspectMaxTries = 2
+	t.Cleanup(func() {
+		stagingLockTimeout = prevLock
+		stagingOpTimeout = prevOp
+		uploadInspectBackoff = prevBackoff
+		uploadInspectMaxTries = prevTries
+		s.userLocks.mu.Lock()
+		s.userLocks.onWait = nil
+		s.userLocks.mu.Unlock()
+	})
+
+	base := s.client.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+
+	// 1. GET /imports skips userLocks when no upload lease is expired, and
+	// waiting on userLocks does not eat into stagingOpTimeout for WebDAV PROPFIND.
+	job := prepareUpload(t, s, "alice", "slow-confirm.opus")
+	files["alice/"+job.StagedPath] = 10
+	lockContended := make(chan struct{}, 1)
+	s.userLocks.mu.Lock()
+	s.userLocks.onWait = func(key string) {
+		if key == "alice" {
+			select {
+			case lockContended <- struct{}{}:
+			default:
+			}
+		}
+	}
+	s.userLocks.mu.Unlock()
+
+	propfindDeadline := make(chan time.Time, 1)
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			dl, ok := r.Context().Deadline()
+			if !ok {
+				return nil, fmt.Errorf("missing operation deadline on PROPFIND")
+			}
+			select {
+			case propfindDeadline <- dl:
+			default:
+			}
+		}
+		return base.RoundTrip(r)
+	})}
+	release, err := s.userLocks.acquire(ctx, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Poll completes while alice's staging lock is held because job's lease is fresh.
+	if lw := importDo(t, s, "GET", "/imports", "alice", ""); lw.Code != http.StatusOK {
+		release()
+		t.Fatalf("GET /imports blocked on userLocks without expired uploads: %d %s", lw.Code, lw.Body.String())
+	}
+	stagedDone := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		stagedDone <- importDo(t, s, "POST", "/imports/"+job.ID+"/staged", "alice", "")
+	}()
+	select {
+	case <-lockContended:
+	case <-time.After(5 * time.Second):
+		release()
+		t.Fatal("POST /staged never contended on alice's staging lock")
+	}
+	releasedAt := time.Now()
+	release()
+	sw := <-stagedDone
+	if sw.Code != http.StatusOK {
+		t.Fatalf("staged confirmation failed after lock wait: %d %s", sw.Code, sw.Body.String())
+	}
+	dl := <-propfindDeadline
+	// PROPFIND must receive a fresh stagingOpTimeout (10 s) minted after lock
+	// release, rather than being bounded by stagingLockTimeout (2 s).
+	if budget := dl.Sub(releasedAt); budget <= stagingLockTimeout || budget > stagingOpTimeout+time.Second {
+		t.Fatalf("expected fresh operation budget (~%s) after lock release, got %s", stagingOpTimeout, budget)
+	}
+
+	// 2. A WebDAV timeout answers 504 import_timed_out without leaking Go's raw
+	// "context deadline exceeded" or internal WebDAV URLs.
+	slowJob := prepareUpload(t, s, "alice", "timed-out.opus")
+	files["alice/"+slowJob.StagedPath] = 10
+	stagingOpTimeout = 30 * time.Millisecond
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		}
+		return base.RoundTrip(r)
+	})}
+	tw := importDo(t, s, "POST", "/imports/"+slowJob.ID+"/staged", "alice", "")
+	if tw.Code != http.StatusGatewayTimeout ||
+		!strings.Contains(tw.Body.String(), importRefusalTimedOut) ||
+		strings.Contains(tw.Body.String(), "context deadline exceeded") ||
+		strings.Contains(tw.Body.String(), "/remote.php/dav/") {
+		t.Fatalf("expected coded 504 without raw Go timeout text, got %d %s", tw.Code, tw.Body.String())
+	}
+
+	// 3. Multi-upload lease reconciliation stops iterating once opCtx expires so
+	// unattempted uploads do not accumulate false failures without reaching Nextcloud.
+	exp1 := prepareUpload(t, s, "alice", "multi-exp-1.opus")
+	exp2 := prepareUpload(t, s, "alice", "multi-exp-2.opus")
+	files["alice/"+exp1.StagedPath] = 10
+	files["alice/"+exp2.StagedPath] = 10
+	expiredAt := time.Now().Add(-3 * time.Minute).UTC().Format(time.RFC3339Nano)
+	for _, id := range []string{exp1.ID, exp2.ID} {
+		if _, err := s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, expiredAt, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var propfindMu sync.Mutex
+	propfindAttempts := map[string]int{}
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			propfindMu.Lock()
+			for _, candidate := range []ImportJob{exp1, exp2} {
+				if strings.HasSuffix(r.URL.Path, "/"+candidate.StagedPath) {
+					propfindAttempts[candidate.ID]++
+				}
+			}
+			propfindMu.Unlock()
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		}
+		return base.RoundTrip(r)
+	})}
+
+	// Pass 1: one upload exhausts opCtx (fails=1, backed off); the sibling is not
+	// attempted at all and must keep fails=0.
+	if lw := importDo(t, s, "GET", "/imports", "alice", ""); lw.Code != http.StatusOK {
+		t.Fatal(lw.Code)
+	}
+	propfindMu.Lock()
+	totalAfterPass1 := propfindAttempts[exp1.ID] + propfindAttempts[exp2.ID]
+	firstID := exp1.ID
+	secondID := exp2.ID
+	if propfindAttempts[exp2.ID] == 1 {
+		firstID, secondID = exp2.ID, exp1.ID
+	}
+	propfindMu.Unlock()
+	if totalAfterPass1 != 1 {
+		t.Fatalf("expected exactly 1 PROPFIND before opCtx expiry stopped iteration, got %v", propfindAttempts)
+	}
+	s.mu.Lock()
+	firstFails := s.inspectRetries[firstID].fails
+	_, secondRecorded := s.inspectRetries[secondID]
+	// Expire firstID's backoff while Nextcloud still times out: Pass 2 fails
+	// firstID on its 2nd real attempt, while secondID remains untouched (0 attempts).
+	r1 := s.inspectRetries[firstID]
+	r1.next = time.Now().Add(-time.Second)
+	s.inspectRetries[firstID] = r1
+	s.mu.Unlock()
+	if firstFails != 1 || secondRecorded {
+		t.Fatalf("unattempted upload accumulated retry failure: first=%d secondRecorded=%v", firstFails, secondRecorded)
+	}
+
+	if lw := importDo(t, s, "GET", "/imports", "alice", ""); lw.Code != http.StatusOK {
+		t.Fatal(lw.Code)
+	}
+	firstAfter2, _, _ := s.rt.store.ImportJob(ctx, firstID)
+	secondAfter2, _, _ := s.rt.store.ImportJob(ctx, secondID)
+	propfindMu.Lock()
+	secondCalls := propfindAttempts[secondID]
+	propfindMu.Unlock()
+	if firstAfter2.State != importStateUploadFailed {
+		t.Fatalf("expected first upload to settle upload_failed after %d real timeouts, got %s", uploadInspectMaxTries, firstAfter2.State)
+	}
+	if secondAfter2.State != importStateUploading || secondCalls != 0 {
+		t.Fatalf("expected unattempted sibling to remain uploading with 0 calls, got state=%s calls=%d", secondAfter2.State, secondCalls)
+	}
+
+	// Once Nextcloud recovers (after one transient error on secondID to verify
+	// backoff recovery too), secondID settles cleanly as staged.
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			return nil, fmt.Errorf("transient upstream reset")
+		}
+		return base.RoundTrip(r)
+	})}
+	stagingOpTimeout = 2 * time.Second
+	if lw := importDo(t, s, "GET", "/imports", "alice", ""); lw.Code != http.StatusOK {
+		t.Fatal(lw.Code)
+	}
+	secondAfterTransient, _, _ := s.rt.store.ImportJob(ctx, secondID)
+	if secondAfterTransient.State != importStateUploading {
+		t.Fatalf("expected first transient error on secondID to back off, got %s", secondAfterTransient.State)
+	}
+	s.client = &http.Client{Transport: base}
+	s.mu.Lock()
+	r2 := s.inspectRetries[secondID]
+	r2.next = time.Now().Add(-time.Second)
+	s.inspectRetries[secondID] = r2
+	s.mu.Unlock()
+	if lw := importDo(t, s, "GET", "/imports", "alice", ""); lw.Code != http.StatusOK {
+		t.Fatal(lw.Code)
+	}
+	secondRecovered, _, _ := s.rt.store.ImportJob(ctx, secondID)
+	if secondRecovered.State != importStateStaged {
+		t.Fatalf("expected recovered PROPFIND to settle sibling staged, got %s", secondRecovered.State)
+	}
+
+	// Also verify partial-budget starvation: if a first upload consumes most of
+	// opCtx and succeeds, a second upload cut short by the remaining shared
+	// batch deadline is not charged a failure.
+	part1 := prepareUpload(t, s, "alice", "partial-exp-1.opus")
+	part2 := prepareUpload(t, s, "alice", "partial-exp-2.opus")
+	files["alice/"+part1.StagedPath] = 10
+	files["alice/"+part2.StagedPath] = 10
+	for _, id := range []string{part1.ID, part2.ID} {
+		if _, err := s.rt.store.db.Exec(`UPDATE import_jobs SET updated_at=? WHERE id=?`, expiredAt, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stagingOpTimeout = 30 * time.Millisecond
+	var partialCall int
+	s.client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == "PROPFIND" {
+			propfindMu.Lock()
+			partialCall++
+			n := partialCall
+			propfindMu.Unlock()
+			if n == 1 {
+				return base.RoundTrip(r)
+			}
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		}
+		return base.RoundTrip(r)
+	})}
+	if lw := importDo(t, s, "GET", "/imports", "alice", ""); lw.Code != http.StatusOK {
+		t.Fatal(lw.Code)
+	}
+	p1After, _, _ := s.rt.store.ImportJob(ctx, part1.ID)
+	p2After, _, _ := s.rt.store.ImportJob(ctx, part2.ID)
+	unsettledID := part2.ID
+	if p2After.State == importStateStaged {
+		unsettledID = part1.ID
+	} else if p1After.State != importStateStaged {
+		t.Fatalf("expected first partial-budget upload to settle staged: p1=%s p2=%s", p1After.State, p2After.State)
+	}
+	s.mu.Lock()
+	_, unsettledCharged := s.inspectRetries[unsettledID]
+	s.mu.Unlock()
+	if unsettledCharged {
+		t.Fatalf("upload cut short by shared batch deadline must not be charged a retry failure")
+	}
+	stagingOpTimeout = 2 * time.Second
+	s.client = &http.Client{Transport: base}
+	if lw := importDo(t, s, "GET", "/imports", "alice", ""); lw.Code != http.StatusOK {
+		t.Fatal(lw.Code)
+	}
+	if settled, _, _ := s.rt.store.ImportJob(ctx, unsettledID); settled.State != importStateStaged {
+		t.Fatalf("expected second partial-budget upload to settle staged on next pass, got %s", settled.State)
+	}
+
+	// 4. Repeated Remove by the row's owner is idempotent (200 OK), while other
+	// users continue to receive 404 non-disclosure.
+	if rw1 := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "alice", ""); rw1.Code != http.StatusOK {
+		t.Fatalf("first Remove: %d %s", rw1.Code, rw1.Body.String())
+	}
+	if rw2 := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "alice", ""); rw2.Code != http.StatusOK {
+		t.Fatalf("repeat Remove by owner must answer 200 instead of 404, got %d %s", rw2.Code, rw2.Body.String())
+	}
+	if rwBob := importDo(t, s, "POST", "/imports/"+job.ID+"/remove", "bob", ""); rwBob.Code != http.StatusNotFound {
+		t.Fatalf("Remove by non-owner must answer 404, got %d", rwBob.Code)
+	}
+
+	// 5. Submit batch validates every path before queueing any row.
+	batchOk := prepareUpload(t, s, "alice", "batch-ok.opus")
+	files["alice/"+batchOk.StagedPath] = 10
+	if sw := importDo(t, s, "POST", "/imports/"+batchOk.ID+"/staged", "alice", ""); sw.Code != http.StatusOK {
+		t.Fatal(sw.Code)
+	}
+	submitBody := fmt.Sprintf(`{"files":[{"stagedPath":%q},{"stagedPath":".CassiniImports/missing.opus"}]}`, batchOk.StagedPath)
+	if bw := importDo(t, s, "POST", "/imports", "alice", submitBody); bw.Code != http.StatusConflict {
+		t.Fatalf("expected 409 for missing second path in batch, got %d %s", bw.Code, bw.Body.String())
+	}
+	batchAfter, _, _ := s.rt.store.ImportJob(ctx, batchOk.ID)
+	if batchAfter.State != importStateStaged {
+		t.Fatalf("failed batch half-queued first row into %s", batchAfter.State)
 	}
 }

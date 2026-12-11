@@ -120,10 +120,15 @@ export async function stageImportUpload(
   // An audio file is registered as such, with the meeting's title and start
   // (#505); a Cassini file says both itself.
   const kind = audio ? { kind: "audio", title: audio.title, ...(audio.recordedAt ? { recordedAt: audio.recordedAt } : {}) } : {};
-  const prepared = await importsRequest<{ imports: ImportJobRecord[] }>("", {
-    prepare: true,
-    files: [{ stagedPath, sourceName: file.name, expectedBytes: file.size, ...sharing, ...kind }],
-  });
+  const prepared = await importsRequest<{ imports: ImportJobRecord[] }>(
+    "",
+    {
+      prepare: true,
+      files: [{ stagedPath, sourceName: file.name, expectedBytes: file.size, ...sharing, ...kind }],
+    },
+    undefined,
+    { checkRecent: false },
+  );
   const job = prepared.imports[0];
   if (!job) throw new Error(get(LL).app.shell.imports_client.register_failed());
   try {
@@ -182,7 +187,7 @@ export async function stageImportUpload(
     try { await importsRequest(`/${encodeURIComponent(job.id)}/upload-failed`, {}); } catch { /* The lease expires if the browser cannot report failure. */ }
     throw Object.assign(error instanceof Error ? error : new Error(String(error)), { importJobId: job.id });
   }
-  try { await importsRequest(`/${encodeURIComponent(job.id)}/staged`, {}); }
+  try { await importsRequest(`/${encodeURIComponent(job.id)}/staged`, {}, undefined, { isItem: true }); }
   catch (error) { throw Object.assign(error instanceof Error ? error : new Error(String(error)), { importJobId: job.id }); }
   return stagedPath;
 }
@@ -194,7 +199,28 @@ function importsUrl(path = ""): string {
   return new URL(`../imports${path}`, resolvePublishedUrl("")).toString();
 }
 
-async function importsRequest<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
+// Above the operator's 10 s lock wait + 45 s WebDAV budget so the server's
+// coded 504 normally answers first, while a hung proxy still settles.
+export const IMPORT_REQUEST_TIMEOUT_MS = 70_000;
+
+interface ImportRequestOptions {
+  checkRecent?: boolean;
+  isItem?: boolean;
+}
+
+function isRawTimeoutText(text: string): boolean {
+  const lower = text.toLowerCase();
+  return lower.includes("context deadline exceeded") || lower.includes("client.timeout exceeded");
+}
+
+async function importsRequest<T>(
+  path: string,
+  body?: object,
+  signal?: AbortSignal,
+  options: ImportRequestOptions = {},
+): Promise<T> {
+  const checkRecent = options.checkRecent ?? true;
+  const effectiveSignal = signal ?? AbortSignal.timeout(IMPORT_REQUEST_TIMEOUT_MS);
   const init: RequestInit =
     body === undefined
       ? { headers: { Accept: "application/json" } }
@@ -203,12 +229,21 @@ async function importsRequest<T>(path: string, body?: object, signal?: AbortSign
           headers: { Accept: "application/json", "Content-Type": "application/json" },
           body: JSON.stringify(body),
         };
-  // no-store: AppAPI caches a proxied GET for an hour, and this surface is
-  // polled for progress.
-  const response = await fetch(importsUrl(path), { ...init, cache: "no-store", signal });
+  let response: Response;
+  try {
+    // no-store: AppAPI caches a proxied GET for an hour, and this surface is
+    // polled for progress.
+    response = await fetch(importsUrl(path), { ...init, cache: "no-store", signal: effectiveSignal });
+  } catch (error) {
+    if (!signal && effectiveSignal.aborted) {
+      const t = get(LL).app.shell.imports_client;
+      throw Object.assign(new Error(checkRecent ? t.refused_timed_out() : t.request_timed_out()), { status: 504 });
+    }
+    throw error;
+  }
   if (!response.ok) {
     // The status rides along for callers that decide by it (the heartbeat).
-    throw Object.assign(new Error(await describeImportFailure(response)), { status: response.status });
+    throw Object.assign(new Error(await describeImportFailure(response, options)), { status: response.status });
   }
   return (await response.json()) as T;
 }
@@ -226,7 +261,9 @@ export function importMaxFileBytes(): number | undefined {
 }
 
 export async function listImports(): Promise<ImportJobRecord[]> {
-  const listed = await importsRequest<{ imports: ImportJobRecord[]; max_file_bytes?: unknown }>("");
+  const listed = await importsRequest<{ imports: ImportJobRecord[]; max_file_bytes?: unknown }>("", undefined, undefined, {
+    checkRecent: false,
+  });
   if (typeof listed.max_file_bytes === "number" && listed.max_file_bytes > 0) lastMaxFileBytes = listed.max_file_bytes;
   return listed.imports;
 }
@@ -235,35 +272,46 @@ export async function listImports(): Promise<ImportJobRecord[]> {
 // (#475), so they are not uploaded only to be refused.
 export async function findImportDuplicates(contentIds: string[]): Promise<ImportDuplicate[]> {
   if (contentIds.length === 0) return [];
-  const result = await importsRequest<{ duplicates: ImportDuplicate[] }>("/duplicates", { contentIds });
+  const result = await importsRequest<{ duplicates: ImportDuplicate[] }>("/duplicates", { contentIds }, undefined, {
+    checkRecent: false,
+  });
   return result.duplicates;
 }
 
 // askImportAccess asks the owner of the meeting holding this recording to
 // share it (#475). Every outcome is a 200; anything else is an error.
 export async function askImportAccess(contentId: string): Promise<ImportAccessState> {
-  const result = await importsRequest<{ state: ImportAccessState }>("/ask-access", { contentId });
+  const result = await importsRequest<{ state: ImportAccessState }>("/ask-access", { contentId }, undefined, {
+    checkRecent: false,
+  });
   return result.state;
 }
 
 export async function cancelImport(id: string): Promise<void> {
-  await importsRequest(`/${encodeURIComponent(id)}/cancel`, {});
+  await importsRequest(`/${encodeURIComponent(id)}/cancel`, {}, undefined, { isItem: true });
 }
 
 export async function removeImport(id: string): Promise<void> {
-  await importsRequest(`/${encodeURIComponent(id)}/remove`, {});
+  try {
+    await importsRequest(`/${encodeURIComponent(id)}/remove`, {}, undefined, { isItem: true });
+  } catch (error) {
+    if (requestStatus(error) === 404) return;
+    throw error;
+  }
 }
 
 export async function clearImportStaging(): Promise<void> {
-  await importsRequest("/staging/clear", {});
+  await importsRequest("/staging/clear", {}, undefined, { checkRecent: false });
 }
 
 export async function retryImport(id: string): Promise<void> {
-  await importsRequest(`/${encodeURIComponent(id)}/retry`, {});
+  await importsRequest(`/${encodeURIComponent(id)}/retry`, {}, undefined, { isItem: true });
 }
 
-async function describeImportFailure(response: Response): Promise<string> {
+async function describeImportFailure(response: Response, options: ImportRequestOptions = {}): Promise<string> {
   const t = get(LL).app.shell.imports_client;
+  const checkRecent = options.checkRecent ?? true;
+  const timeoutMessage = () => (checkRecent ? t.refused_timed_out() : t.request_timed_out());
   let served = "";
   let code = "";
   let maxFileBytes = maxImportFileBytes;
@@ -278,19 +326,23 @@ async function describeImportFailure(response: Response): Promise<string> {
   // A refusal the operator coded is worded in the reader's language (#510).
   const refusals: Record<string, () => string> = {
     import_busy: t.refused_busy,
+    import_timed_out: timeoutMessage,
     import_too_large: () => t.refused_too_large({ limit: formatImportFileLimit(maxFileBytes) }),
     import_add_again: t.refused_add_again,
     import_uploading: t.refused_uploading,
     import_cancel_too_late: t.refused_cancel_too_late,
   };
   if (Object.hasOwn(refusals, code)) return refusals[code]();
+  if (served && isRawTimeoutText(served)) return timeoutMessage();
   // Any other: the operator's own sentence, shown as it was sent.
   if (served) return served;
   switch (response.status) {
     case 404:
-      return t.imports_not_served();
+      return options.isItem ? t.item_not_found() : t.imports_not_served();
     case 502:
       return t.identity_unverified();
+    case 504:
+      return timeoutMessage();
     default:
       return t.request_failed({ status: response.status });
   }
