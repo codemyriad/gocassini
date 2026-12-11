@@ -932,10 +932,6 @@ function buildProcessingMetadataRows(raw: Record<string, unknown>): ArtifactMeta
   if (stt) {
     rows.push({ label: "Speech to text", value: stt });
   }
-  const readableCleanup = describeProcessingStep(asMaybeObject(provenance?.readableCleanup));
-  if (readableCleanup) {
-    rows.push({ label: "Readable cleanup", value: readableCleanup });
-  }
   const displayTranscript = describeProcessingStep(asMaybeObject(provenance?.displayTranscript));
   if (displayTranscript) {
     rows.push({ label: "Display alignment", value: displayTranscript });

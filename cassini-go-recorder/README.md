@@ -28,15 +28,11 @@ lower-level Go commands that still exist behind the product CLI.
 - Keep everything script-friendly and machine-friendly
 
 ## What this repo contains
-- `../cassini-recorder/`: legacy recorder wrappers
+- `cmd/cassini`: the `cassini` product CLI
 - `cmd/gocassini`: lower-level recorder command behind the `cassini record` product surface
 - `cmd/gocassini-inspect`: diagnostic inspection utility
 - `cmd/gocassini-remux`: diagnostic or recovery remux from session artifacts (`session.json` + `streams/*.rtplog`)
-- `cmd/gocassini-upgrade-mkv`: compatibility upgrader for older meeting MKVs plus legacy `.mkv.json` reports
-- `../cassini-diagnostics/`: legacy diagnostics wrappers
 - `internal/`: codec-agnostic recorder, signaling, and Nextcloud Talk adapters
-- `../cassini-player/`: suite-level room player wrappers
-- `../cassini-lab/`: suite-level local stack and validation wrappers
 - `../harness/`: local reproducible Nextcloud Talk lab implementation and E2E internals
 
 ## Internal Quickstart
@@ -79,7 +75,6 @@ Use `--help` on the flag-driven commands:
 ```bash
 go run ./cmd/gocassini --help
 go run ./cmd/gocassini-remux --help
-go run ./cmd/gocassini-upgrade-mkv --help
 ```
 
 `gocassini-inspect` is positional rather than flag-driven:
@@ -88,19 +83,11 @@ go run ./cmd/gocassini-upgrade-mkv --help
 go run ./cmd/gocassini-inspect /tmp/meeting.mkv
 ```
 
-Or use the suite-level wrappers from repo root:
-
-```bash
-./cassini-diagnostics/bin/inspect-artifact.sh /tmp/meeting.mkv
-./cassini-diagnostics/bin/remux-session.sh --session /tmp/sessions/<id>/session.json --output /tmp/remux.mkv
-./cassini-diagnostics/bin/upgrade-meeting-mkv.sh --input /path/to/meeting.mkv
-```
-
 ## Integration test helper
 
 ```bash
 cd ..
-./cassini-lab/bin/ci-e2e.sh
+./harness/bin/ci-e2e.sh
 ```
 
 This runs:
@@ -122,7 +109,7 @@ If `CALL_URL` is unset, it reuses `harness/runtime/last_call_url` or creates a f
 Clean up:
 
 ```bash
-../cassini-lab/bin/down.sh --volumes
+../harness/bin/down.sh --volumes
 ```
 
 ## Output contract
@@ -147,21 +134,6 @@ Clean up:
   For session artifacts it also prints per-stream validation issues, `segment_churn` (`ssrc_changes`, `pt_changes`, `max_gap_ms`), and stream close reasons.
   It also reports timeline delta diagnostics (`mean_abs`, `max_abs`, `last`) derived from RTP/RTCP.
 - `gocassini-remux` can rebuild a multitrack MKV directly from session artifacts without using capture-time intermediate files.
-
-## Legacy MKV Upgrade
-
-If you have an older meeting `.mkv` that predates the MKV-v1 metadata contract,
-but you still have its legacy recorder sidecar at `<meeting>.mkv.json`, you can
-upgrade it into a compliant MKV without re-recording:
-
-```bash
-go run ./cmd/gocassini-upgrade-mkv \
-  --input /path/to/meeting.mkv
-```
-
-This writes `/path/to/meeting.v1.mkv` by default. The upgrader keeps the
-existing audio/video streams, copies the container, injects the missing MKV-v1
-tags, and attaches `cassini-report.v1.json` inside the MKV.
 
 The project is designed so the primary interface remains the CLI and file artifacts.
 

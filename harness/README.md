@@ -1165,7 +1165,7 @@ manual full-media path or the full E2E roundtrip scripts.
 
 ### 9.1 Showcase meeting
 
-The preferred demo and cleanup-evaluation sample is the showcase meeting:
+The preferred demo sample is the showcase meeting:
 
 ```bash
 ./bin/cassini dev fixture prepare-showcase
@@ -1174,7 +1174,7 @@ CALL_URL="$(./bin/cassini dev room create --name "Lantern Festival Demo" | tail 
 ```
 
 That showcase scenario is synthetic, but it is written more like a real meeting
-and is the better sample for judging transcript cleanup quality.
+and is the better sample for judging transcript quality.
 
 Who is audible: by default the player (the Go rotator behind every
 `stream-video.sh` based flow) lets one participant send audio at a time and
@@ -1253,7 +1253,7 @@ scripts; the rendered media stays gitignored.
 
 The current default scenario is intentionally still harness-oriented. It is good
 for repeatable timing, joins, and transcript plumbing, but it is not the best
-demo or cleanup-evaluation sample.
+demo sample.
 
 Play it into a room:
 

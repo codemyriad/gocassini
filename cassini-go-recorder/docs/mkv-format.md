@@ -44,7 +44,7 @@ embeddedReportSchema = "cassini.embedded-report.v1"
 embeddedReportFile   = "cassini-report.v1.json"
 ```
 
-If any of these are absent, the MKV predates V1 and should be upgraded via `cmd/gocassini-upgrade-mkv` — see "Legacy upgrade" below.
+If any of these are absent, the MKV predates V1.
 
 ## Container-level tags
 
@@ -201,33 +201,6 @@ Key choices:
 - `-itsoffset` per input — shifts a stream's start time without re-encoding (used for SR-aware timeline adjustments).
 - `-copyts` — used in upstream single-track composition (see `composeSingleTrackMKV`) so sparse packet timelines aren't flattened. Not used here for the multitrack merge.
 - The attachment is added with `-metadata:s:t:0 mimetype=…` and `filename=…` because attachments are streams in ffmpeg's model.
-
-### 2. Legacy MKV upgrade
-
-[`pkg/core/remux/upgrade.go:126-147`](../pkg/core/remux/upgrade.go#L126-L147) — `cmd/gocassini-upgrade-mkv`.
-
-Used when an older MKV exists alongside a legacy `<meeting>.mkv.json` recorder report but no `sessions/<id>/` directory. The upgrader:
-
-1. Loads the legacy report.
-2. Reconstructs a `session.Session` from it.
-3. Runs the same `containerMetadataEntries` / `streamMetadataEntries` / `writeEmbeddedReportFile` path.
-4. Calls ffmpeg to copy the existing audio/video streams unchanged while injecting the V1 metadata and attachment.
-
-Sketch:
-
-```bash
-ffmpeg -y -v error -i legacy.mkv \
-  -map 0:0 -map 0:1 … \
-  -c copy \
-  -metadata title=<…> -metadata cassini_format=cassini-meeting-mkv-v1 … \
-  -metadata:s:a:0 title=<…> ltid=<…> … \
-  -attach cassini-report.v1.json \
-    -metadata:s:t:0 mimetype=application/json \
-    -metadata:s:t:0 filename=cassini-report.v1.json \
-  legacy.v1.mkv
-```
-
-Output filename defaults to `<input-without-ext>.v1.mkv`.
 
 ## What does *not* belong in the MKV
 
