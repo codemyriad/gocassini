@@ -167,7 +167,7 @@ type CohereRecognizer struct {
 
 // NewCohereRecognizer constructs a CohereRecognizer backed by the pinned
 // Silero VAD v6.3 detector and transcribe.cpp 0.6.0 engine.
-func NewCohereRecognizer(paths ModelPaths, vadModelPath string, numThreads int, profile string) (*CohereRecognizer, error) {
+func NewCohereRecognizer(paths ModelPaths, vadModelPath, device string, numThreads int, profile string) (*CohereRecognizer, error) {
 	resolvedProfile, err := NormalizeCohereProfile(profile)
 	if err != nil {
 		return nil, err
@@ -176,7 +176,7 @@ func NewCohereRecognizer(paths ModelPaths, vadModelPath string, numThreads int, 
 	if err != nil {
 		return nil, err
 	}
-	engine, err := NewTranscribeCppEngine(paths.ModelFile, "", numThreads)
+	engine, err := NewTranscribeCppEngine(paths.ModelFile, "", device, numThreads)
 	if err != nil {
 		detector.Close()
 		return nil, err
@@ -420,6 +420,6 @@ func init() {
 				return nil, err
 			}
 		}
-		return NewCohereRecognizer(paths, vadModelPath, numThreads, profile)
+		return NewCohereRecognizer(paths, vadModelPath, provider, numThreads, profile)
 	})
 }

@@ -98,9 +98,7 @@ type modelSpec struct {
 	// context and no synthetic padding, and records the native frontend in
 	// provenance; false means the default 10 s window policy.
 	ParakeetBoundaryPolicy bool
-	// CUDA marks the precision the onnxruntime CUDA EP runs without
-	// fragmenting dynamic-int8 ops back to the CPU: the only models the CUDA
-	// path installs and probes.
+	// CUDA marks models supported by their native GPU backend (ONNX Runtime or ggml).
 	CUDA bool
 	// GreedyWithoutBpeVocab keeps greedy search for a bundle published without
 	// bpe.vocab: its unbiased beam decoder omits more speech in recorded tests.
@@ -219,6 +217,7 @@ var knownModels = map[ModelID]modelSpec{
 		Retired:                true,
 	},
 	ModelCohereNanoQ4KM: {
+		CUDA:          true,
 		ModelFile:     "cohere-transcribe-2.0-nano-Q4_K_M.gguf",
 		ModelType:     "cohere_gguf",
 		SampleRate:    CohereSampleRate,
