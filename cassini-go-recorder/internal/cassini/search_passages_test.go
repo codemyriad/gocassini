@@ -51,6 +51,10 @@ func TestSearchPassagesWorker(t *testing.T) {
 
 func TestPassageRequestCancelDuringSourceProbe(t *testing.T) {
 	dir := t.TempDir()
+	path := filepath.Join(dir, "meeting.opus")
+	if err := os.WriteFile(path, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
 	started := filepath.Join(dir, "started")
 	if err := exec.Command("mkfifo", started).Run(); err != nil {
 		t.Fatal(err)
@@ -85,8 +89,8 @@ exec sleep 600
 	}()
 	done := make(chan error, 1)
 	go func() {
-		req := passageRequest{Query: "team", Visible: map[string]string{"id": filepath.Join(dir, "meeting.opus")}}
-		_, err := searchPassageRequest(ctx, dir, index, req)
+		req := passageRequest{Query: "team", Visible: map[string]string{"id": path}}
+		_, err := make(passageSources).search(ctx, dir, index, req)
 		done <- err
 	}()
 	select {
@@ -274,4 +278,91 @@ func TestPassageLocalRecordedDate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPassageSourceCache(t *testing.T) {
+	requireFFMediaTools(t)
+	dir := t.TempDir()
+	bundle := filepath.Join(dir, "sample.meeting")
+	if err := writeReadyMeetingBundleFixture(bundle, "/tmp/source.mkv"); err != nil {
+		t.Fatal(err)
+	}
+	packed, _ := packTopicsFixture(t, bundle)
+	path := filepath.Join(dir, "current.opus")
+	next := filepath.Join(dir, "next.opus")
+	runRetagJSON(t, packed, "--out", path, "--recorded-at-utc", "2026-03-10T12:00:00Z")
+	runRetagJSON(t, packed, "--out", next, "--recorded-at-utc", "2026-03-11T12:00:00Z")
+
+	// Retagging can change the compressed manifest length. Pad the Opus
+	// fixtures after their final Ogg page so size cannot distinguish them.
+	first, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := os.Stat(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{path, next} {
+		if err := os.Truncate(file, max(first.Size(), second.Size())); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	probe, err := exec.LookPath("ffprobe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := filepath.Join(dir, "probes")
+	t.Setenv("REAL_PROBE", probe)
+	t.Setenv("PROBE_LOG", log)
+	if err := os.WriteFile(filepath.Join(dir, "ffprobe"), []byte("#!/bin/sh\nprintf x >> \"$PROBE_LOG\"\nexec \"$REAL_PROBE\" \"$@\"\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	index, err := passages.NewIndex(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer index.Close()
+	sources := make(passageSources)
+	req := passageRequest{Query: "team", Visible: map[string]string{"id": path, "other": packed}}
+	id := "id"
+	req.Filters.RecordingID = &id
+	check := func(day string, wantHits, wantProbes int) {
+		t.Helper()
+		req.Filters.DateFrom, req.Filters.DateTo = &day, &day
+		hits, err := sources.search(t.Context(), dir, index, req)
+		if err != nil || len(hits) != wantHits {
+			t.Fatalf("search on %s: hits %v, error %v", day, hits, err)
+		}
+		calls, err := os.ReadFile(log)
+		if err != nil || len(calls) != wantProbes {
+			t.Fatalf("got %d ffprobe calls, want %d (error %v)", len(calls), wantProbes, err)
+		}
+	}
+	check("2026-03-10", 1, 2)
+	check("2026-03-10", 1, 2)
+
+	// Edit in place and restore mtime, as a materialization tool might.
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	check("2026-03-10", 0, 3)
+	check("2026-03-11", 1, 3)
+	delete(req.Visible, id)
+	check("2026-03-11", 0, 3)
+	req.Visible[id] = path
+	check("2026-03-11", 1, 4)
 }

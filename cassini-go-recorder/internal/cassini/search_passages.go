@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 
-	"gocassini/internal/inspect"
 	"gocassini/internal/modelstore"
 	"gocassini/internal/passages"
 	"gocassini/internal/topics"
@@ -44,8 +43,9 @@ func runSearchPassages(ctx context.Context, args []string, in io.Reader, out, st
 		return 1
 	}
 	defer index.Close()
+	sources := make(passageSources)
 	return servePassageRequests(ctx, in, out, stderr, func(req passageRequest) ([]passages.Hit, error) {
-		return searchPassageRequest(ctx, *root, index, req)
+		return sources.search(ctx, *root, index, req)
 	})
 }
 
@@ -104,24 +104,11 @@ func servePassageRequests(ctx context.Context, in io.Reader, out, stderr io.Writ
 		}
 	}
 }
-func searchPassageRequest(ctx context.Context, root string, index *passages.Index, req passageRequest) ([]passages.Hit, error) {
-	visible := make(map[string]passages.Recording, len(req.Visible))
-	for id, path := range req.Visible {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		source, err := inspect.ReadWordsSource(ctx, path)
-		if errors.Is(err, inspect.ErrNoDefaultTranscript) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		r, err := passageRecording(source)
-		if err != nil {
-			return nil, err
-		}
-		visible[id] = r
+
+func (sources passageSources) search(ctx context.Context, root string, index *passages.Index, req passageRequest) ([]passages.Hit, error) {
+	visible, err := sources.refresh(ctx, req.Visible)
+	if err != nil {
+		return nil, err
 	}
 	store := modelstore.New(root)
 	m, err := store.Catalogue.Model(DefaultEmbeddingModelID, "")

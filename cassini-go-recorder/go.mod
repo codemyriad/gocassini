@@ -36,7 +36,6 @@ require (
 	golang.org/x/crypto v0.32.0 // indirect
 	golang.org/x/exp v0.0.0-20250620022241-b7579e27df2b // indirect
 	golang.org/x/net v0.34.0 // indirect
-	golang.org/x/sys v0.36.0 // indirect
 	google.golang.org/protobuf v1.34.2 // indirect
 	modernc.org/libc v1.66.10 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
@@ -49,6 +48,7 @@ require (
 	github.com/eliben/go-sentencepiece v0.7.0
 	github.com/klauspost/compress v1.18.4
 	github.com/yalue/onnxruntime_go v1.31.0
+	golang.org/x/sys v0.36.0
 	modernc.org/sqlite v1.39.1
 )
 
