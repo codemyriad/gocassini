@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -17,7 +18,9 @@ import (
 
 // A worker owns these snapshots and refreshes them serially. A nil recording
 // remembers a verified source without a default words transcript.
-type passageSources map[string]struct {
+type passageSources map[string]passageSnapshot
+
+type passageSnapshot struct {
 	path      string
 	version   passageFileVersion
 	recording *passages.Recording
@@ -37,7 +40,7 @@ func passageVersion(path string) (passageFileVersion, error) {
 	return passageFileVersion{uint64(st.Dev), uint64(st.Ino), st.Size, st.Mtim, st.Ctim}, nil
 }
 
-func (sources passageSources) refresh(ctx context.Context, paths map[string]string) (map[string]passages.Recording, error) {
+func (sources passageSources) refresh(ctx context.Context, paths map[string]string, stderr io.Writer) (map[string]passages.Recording, error) {
 	for id := range sources {
 		if _, ok := paths[id]; !ok {
 			delete(sources, id)
@@ -48,40 +51,61 @@ func (sources passageSources) refresh(ctx context.Context, paths map[string]stri
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		version, err := passageVersion(path)
+		entry, err := sources[id].refresh(ctx, path)
 		if err != nil {
-			return nil, err
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			delete(sources, id)
+			fmt.Fprintf(stderr, "skipping recording %q (%q): %v\n", id, path, err)
+			continue
 		}
-		entry, ok := sources[id]
-		if !ok || entry.path != path || entry.version != version {
-			source, err := inspect.ReadWordsSource(ctx, path)
-			entry.recording = nil
-			switch {
-			case err == nil:
-				r, err := passageRecording(source)
-				if err != nil {
-					return nil, err
-				}
-				entry.recording = &r
-			case !errors.Is(err, inspect.ErrNoDefaultTranscript):
-				return nil, err
-			}
-			// A repack during the probe must not bind its result to a different file.
-			after, err := passageVersion(path)
-			if err != nil {
-				return nil, err
-			}
-			if after != version {
-				return nil, fmt.Errorf("passage source changed while reading %s", path)
-			}
-			entry.path, entry.version = path, version
-			sources[id] = entry
-		}
+		sources[id] = entry
 		if entry.recording != nil {
 			visible[id] = *entry.recording
 		}
 	}
 	return visible, nil
+}
+
+// A repack may replace the file during the probe, even when the probe fails.
+// Retry once against the new version. Any failure is retried on the next request.
+func (cached passageSnapshot) refresh(ctx context.Context, path string) (passageSnapshot, error) {
+	version, err := passageVersion(path)
+	if err != nil {
+		return passageSnapshot{}, err
+	}
+	if cached.path == path && cached.version == version {
+		return cached, nil
+	}
+	for range 2 {
+		source, readErr := inspect.ReadWordsSource(ctx, path)
+		if err := ctx.Err(); err != nil {
+			return passageSnapshot{}, err
+		}
+		after, err := passageVersion(path)
+		if err != nil {
+			return passageSnapshot{}, err
+		}
+		if after != version {
+			version = after
+			continue
+		}
+		entry := passageSnapshot{path: path, version: version}
+		if errors.Is(readErr, inspect.ErrNoDefaultTranscript) {
+			return entry, nil
+		}
+		if readErr != nil {
+			return passageSnapshot{}, readErr
+		}
+		r, err := passageRecording(source)
+		if err != nil {
+			return passageSnapshot{}, err
+		}
+		entry.recording = &r
+		return entry, nil
+	}
+	return passageSnapshot{}, fmt.Errorf("source changed during both reads")
 }
 
 // Read both the original word positions and current meeting flags from the

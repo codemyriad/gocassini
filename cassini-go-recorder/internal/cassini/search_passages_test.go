@@ -51,6 +51,76 @@ func TestSearchPassagesWorker(t *testing.T) {
 	}
 }
 
+func TestPassageWorkerSkipsDamagedRecording(t *testing.T) {
+	requireFFMediaTools(t)
+	dir := t.TempDir()
+	bundle := filepath.Join(dir, "sample.meeting")
+	if err := writeReadyMeetingBundleFixture(bundle, "/tmp/source.mkv"); err != nil {
+		t.Fatal(err)
+	}
+	healthy, _ := packTopicsFixture(t, bundle)
+	tags, err := portableMeetingTags(healthy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid, err := portable.EncodeTranscription(tags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "replaceable.json")
+	replace := func(data []byte) {
+		t.Helper()
+		if err := os.WriteFile(path+".new", data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(path+".new", path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	in, send := io.Pipe()
+	receive, out := io.Pipe()
+	defer send.Close()
+	defer receive.Close()
+	var stderr bytes.Buffer
+	done := make(chan int, 1)
+	go func() {
+		code := runSearchPassages(t.Context(), []string{"--cache-root", dir}, in, out, &stderr)
+		out.Close()
+		in.Close()
+		done <- code
+	}()
+	enc, dec := json.NewEncoder(send), json.NewDecoder(receive)
+	req := passageRequest{Query: "team", Visible: map[string]string{"healthy": healthy, "replaceable": path}}
+	check := func(filter, want string) {
+		t.Helper()
+		req.Filters.RecordingID = &filter
+		if err := enc.Encode(req); err != nil {
+			t.Fatal(err)
+		}
+		var hits []passages.Hit
+		if err := dec.Decode(&hits); err != nil {
+			t.Fatal(err)
+		}
+		if want == "" && len(hits) == 0 {
+			return
+		}
+		if len(hits) != 1 || hits[0].RecordingID != want {
+			t.Fatalf("filter %q: got %v, want %q", filter, hits, want)
+		}
+	}
+	replace(valid)
+	check("replaceable", "replaceable")
+	replace([]byte("{"))
+	check("healthy", "healthy")
+	check("replaceable", "")
+	replace(valid)
+	check("replaceable", "replaceable")
+	send.Close()
+	if code := <-done; code != 0 || !strings.Contains(stderr.String(), "skipping recording \"replaceable\"") {
+		t.Fatal(code, stderr.String())
+	}
+}
+
 func TestPassageWorkerWhitespace(t *testing.T) {
 	// Carry the D119 whitespace case through the verified transcription reader.
 	body := json.RawMessage(`{"format":"cassini.words.v1","wordCount":3,"items":[{"speaker":"A","text":" "},{"speaker":"A","text":" Later "},{"speaker":"A","text":"first"}]}`)
@@ -125,7 +195,7 @@ exec sleep 600
 	done := make(chan error, 1)
 	go func() {
 		req := passageRequest{Query: "team", Visible: map[string]string{"id": path}}
-		_, err := make(passageSources).search(ctx, dir, index, req)
+		_, err := make(passageSources).search(ctx, dir, index, req, io.Discard)
 		done <- err
 	}()
 	select {
@@ -199,20 +269,51 @@ func TestPassageExtensionMetadata(t *testing.T) {
 
 func TestPassageInferenceYieldsToBuild(t *testing.T) {
 	root := t.TempDir()
-	release, err := transcribe.LockModelRuntime(t.Context(), root)
-	if err != nil {
-		t.Fatal(err)
+	batch, err := transcribe.TryLockModelRuntime(t.Context(), root)
+	if err != nil || batch == nil {
+		t.Fatal("first embedding batch was unavailable", err)
 	}
-	unlock, err := transcribe.TryLockModelRuntime(t.Context(), root)
-	release()
-	if err != nil || unlock != nil {
+	// Pause a build at its first unsuccessful runtime acquisition. It stays
+	// queued between batches even if it hasn't polled the runtime lock again.
+	queued, resume := make(chan struct{}), make(chan struct{})
+	ctx := transcribe.WithInferenceLockBusy(t.Context(), func() {
+		close(queued)
+		<-resume
+	})
+	type result struct {
+		release func()
+		err     error
+	}
+	build := make(chan result, 1)
+	go func() {
+		release, err := transcribe.LockModelRuntime(ctx, root)
+		build <- result{release, err}
+	}()
+	<-queued
+	batch()
+	next, err := transcribe.TryLockModelRuntime(t.Context(), root)
+	if next != nil {
+		next()
+	}
+	close(resume)
+	active := <-build
+	if active.err != nil {
+		t.Fatal(active.err)
+	}
+	if err != nil || next != nil {
+		active.release()
+		t.Fatal("next embedding batch overtook queued build", err)
+	}
+	next, err = transcribe.TryLockModelRuntime(t.Context(), root)
+	active.release()
+	if err != nil || next != nil {
 		t.Fatal("busy runtime was acquired", err)
 	}
-	unlock, err = transcribe.TryLockModelRuntime(t.Context(), root)
-	if err != nil || unlock == nil {
+	next, err = transcribe.TryLockModelRuntime(t.Context(), root)
+	if err != nil || next == nil {
 		t.Fatal("released runtime was unavailable", err)
 	}
-	unlock()
+	next()
 }
 
 func TestSemanticSearchWithTheModel(t *testing.T) {
@@ -367,7 +468,7 @@ func TestPassageSourceCache(t *testing.T) {
 	check := func(day string, wantHits, wantProbes int) {
 		t.Helper()
 		req.Filters.DateFrom, req.Filters.DateTo = &day, &day
-		hits, err := sources.search(t.Context(), dir, index, req)
+		hits, err := sources.search(t.Context(), dir, index, req, io.Discard)
 		if err != nil || len(hits) != wantHits {
 			t.Fatalf("search on %s: hits %v, error %v", day, hits, err)
 		}

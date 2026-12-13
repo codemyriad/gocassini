@@ -45,7 +45,7 @@ func runSearchPassages(ctx context.Context, args []string, in io.Reader, out, st
 	defer index.Close()
 	sources := make(passageSources)
 	return servePassageRequests(ctx, in, out, stderr, func(req passageRequest) ([]passages.Hit, error) {
-		return sources.search(ctx, *root, index, req)
+		return sources.search(ctx, *root, index, req, stderr)
 	})
 }
 
@@ -105,8 +105,8 @@ func servePassageRequests(ctx context.Context, in io.Reader, out, stderr io.Writ
 	}
 }
 
-func (sources passageSources) search(ctx context.Context, root string, index *passages.Index, req passageRequest) ([]passages.Hit, error) {
-	visible, err := sources.refresh(ctx, req.Visible)
+func (sources passageSources) search(ctx context.Context, root string, index *passages.Index, req passageRequest, stderr io.Writer) ([]passages.Hit, error) {
+	visible, err := sources.refresh(ctx, req.Visible, stderr)
 	if err != nil {
 		return nil, err
 	}
