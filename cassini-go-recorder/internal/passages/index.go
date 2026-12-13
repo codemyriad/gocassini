@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
 	"unicode"
 
 	"gocassini/internal/portable"
@@ -31,10 +33,12 @@ type Model interface {
 	EmbedTexts(context.Context, string, []string) ([]topics.Embedding, error)
 }
 
-// Index belongs to one library. Its owner serializes requests. A private
+// Index belongs to one library. A private
 // in-memory SQLite connection keeps the derived data out of archives and
 // backups. Closing the worker discards the whole cache.
 type Index struct {
+	mu          sync.Mutex // Protects the FTS transaction and its generation map.
+	inference   sync.Mutex // Concurrent requests can still use FTS while a build runs.
 	db          *sql.DB
 	generations map[string]*generation
 	nextRow     int64
@@ -104,10 +108,7 @@ func (s *Index) sync(ctx context.Context, visible map[string]Recording, revision
 
 // Populate a bounded batch at a time. A failed or interrupted build never
 // exposes a partially populated set of passage vectors.
-func (g *generation) embed(ctx context.Context, count Counter, model Model) error {
-	if g.vectors != nil {
-		return nil
-	}
+func (g *generation) embed(ctx context.Context, count Counter, model Model) ([]*Codes, error) {
 	codes := make([]*Codes, len(g.rows))
 	for first := 0; first < len(g.rows); first += topics.MaxBatchRows {
 		var texts []string
@@ -123,14 +124,16 @@ func (g *generation) embed(ctx context.Context, count Counter, model Model) erro
 		}
 		embeddings, err := model.EmbedTexts(ctx, topics.PassagePrefix, texts)
 		if err != nil {
-			return err
+			return nil, err
+		}
+		if len(embeddings) != len(texts) {
+			return nil, fmt.Errorf("model returned %d rows for %d passages", len(embeddings), len(texts))
 		}
 		for j, e := range embeddings {
 			codes[positions[j]] = Quantize(e.Vector)
 		}
 	}
-	g.vectors = codes
-	return nil
+	return codes, nil
 }
 
 // SearchPassages takes the current visible source snapshots on every call.
@@ -148,34 +151,49 @@ func (s *Index) SearchPassages(ctx context.Context, query string, f Filters, lim
 		revision = "provisional-lexical"
 		model = nil
 	}
+	s.mu.Lock()
 	if err := s.sync(ctx, visible, revision, count); err != nil {
+		s.mu.Unlock()
 		return nil, err
 	}
-	if query == "" {
-		return []Hit{}, nil
-	}
-	var queryCodes *Codes
-	if model != nil && len(tok.Encode(topics.DefinitionPrefix, query)) <= topics.MaxTokens {
-		embedding, err := model.EmbedTexts(ctx, topics.DefinitionPrefix, []string{query})
-		if err == nil {
-			queryCodes = Quantize(embedding[0].Vector)
-		}
-	}
+	// sync always installs a new map; the old map remains an immutable snapshot.
+	snapshot := s.generations
 	lexical, err := s.lexical(ctx, query)
+	s.mu.Unlock()
 	if err != nil {
 		return nil, err
+	}
+	if query == "" || len(visible) == 0 {
+		return []Hit{}, nil
+	}
+
+	var queryCodes *Codes
+	if model != nil && s.inference.TryLock() {
+		defer s.inference.Unlock()
+		if len(tok.Encode(topics.DefinitionPrefix, query)) <= topics.MaxTokens {
+			embedding, err := model.EmbedTexts(ctx, topics.DefinitionPrefix, []string{query})
+			if err == nil && len(embedding) == 1 {
+				queryCodes = Quantize(embedding[0].Vector)
+			}
+		}
 	}
 	var rows []*candidate
 	for id, r := range visible {
 		if !f.includes(id, r.Date) {
 			continue
 		}
-		g := s.generations[id]
+		g := snapshot[id]
 		speakers := r.speakers()
-		if queryCodes != nil {
-			if err := g.embed(ctx, count, model); err != nil && ctx.Err() != nil {
+		if queryCodes != nil && g.vectors == nil {
+			codes, err := g.embed(ctx, count, model)
+			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			s.mu.Lock()
+			if err == nil && s.generations[id] == g {
+				g.vectors = codes
+			}
+			s.mu.Unlock()
 		}
 		for i, p := range g.rows {
 			c := speakers.candidate(p, f.Speaker)
@@ -197,6 +215,9 @@ func (s *Index) SearchPassages(ctx context.Context, query string, f Filters, lim
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	s.mu.Lock()
+	rows = slices.DeleteFunc(rows, func(row *candidate) bool { id := row.hit.RecordingID; return s.generations[id] != snapshot[id] })
+	s.mu.Unlock()
 	return fuse(rows, limit), nil
 }
 func (s *Index) lexical(ctx context.Context, query string) (map[int64]float64, error) {

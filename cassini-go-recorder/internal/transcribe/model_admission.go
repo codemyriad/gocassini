@@ -32,6 +32,19 @@ func WithInferenceLockBusy(ctx context.Context, busy func()) context.Context {
 // The file lock also serializes terminal imports/probes with operator builds.
 // Downloading and audio-only processing never take this inference lock.
 func lockModelRuntime(ctx context.Context, root string) (func(), error) {
+	return acquireModelRuntime(ctx, root, true)
+}
+
+// TryLockModelRuntime shares the ASR lock. A nil release function with no
+// error means another inference owns it and search should use FTS.
+func TryLockModelRuntime(ctx context.Context, root string) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return acquireModelRuntime(ctx, root, false)
+}
+
+func acquireModelRuntime(ctx context.Context, root string, wait bool) (func(), error) {
 	if err := os.MkdirAll(root, 0755); err != nil {
 		return nil, err
 	}
@@ -47,6 +60,10 @@ func lockModelRuntime(ctx context.Context, root string) (func(), error) {
 		if err != syscall.EWOULDBLOCK && err != syscall.EAGAIN {
 			f.Close()
 			return nil, err
+		}
+		if !wait {
+			f.Close()
+			return nil, nil
 		}
 		if busy, ok := ctx.Value(inferenceLockBusyKey{}).(func()); ok {
 			busy()

@@ -1,8 +1,9 @@
 package passages
 
 import (
-	"gocassini/internal/topics"
 	"math"
+
+	"gocassini/internal/topics"
 )
 
 type Codes [256]int8

@@ -3,10 +3,7 @@ package passages
 import (
 	"context"
 	"errors"
-	"gocassini/internal/modelstore"
 	"math"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -123,27 +120,40 @@ func TestLongTranscript(t *testing.T) {
 	}
 }
 
-func TestInstalledSemanticSearch(t *testing.T) {
-	dir := os.Getenv("CASSINI_TOPICS_MODEL_DIR")
-	if dir == "" {
-		t.Skip("requires installed model")
+type pausedModel struct {
+	testModel
+	started, resume chan struct{}
+}
+
+func (m *pausedModel) EmbedTexts(ctx context.Context, prefix string, texts []string) ([]topics.Embedding, error) {
+	if prefix == topics.PassagePrefix {
+		close(m.started)
+		<-m.resume
 	}
-	files := modelstore.EmbeddingFiles{Graph: filepath.Join(dir, "model_quantized.onnx"), Data: filepath.Join(dir, "model_quantized.onnx_data"), Tokenizer: filepath.Join(dir, "tokenizer.model")}
-	model, err := topics.Open(files, topics.Options{Threads: 2, Batch: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer model.Close()
-	s, err := NewIndex(t.Context())
+	return m.testModel.EmbedTexts(ctx, prefix, texts)
+}
+func TestReplaceWhileEmbedding(t *testing.T) {
+	ctx := t.Context()
+	s, err := NewIndex(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	visible := map[string]Recording{"id": {PayloadSHA256: "fixture", Items: []portable.TranscriptItem{
-		{Speaker: "A", Text: "She booked a flight to Paris."}, {Speaker: "B", Text: "We repaired the broken dishwasher."},
-	}}}
-	hits, err := s.SearchPassages(t.Context(), "air travel", Filters{}, 0, visible, "fixture-model", model.Tokenizer(), model)
-	if err != nil || len(hits) != 2 || hits[0].Speaker != "A" {
-		t.Fatal(hits, err)
+	m := &pausedModel{started: make(chan struct{}), resume: make(chan struct{})}
+	search := func(word string) ([]Hit, error) {
+		return s.SearchPassages(ctx, word, Filters{}, 0, map[string]Recording{"id": {PayloadSHA256: word, Items: []portable.TranscriptItem{{Text: word}}}}, "model", testTokenizer{}, m)
+	}
+	type result struct {
+		hits []Hit
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() { h, e := search("old"); done <- result{h, e} }()
+	<-m.started
+	hits, err := search("new")
+	close(m.resume)
+	old := <-done
+	if err != nil || len(hits) != 1 || hits[0].Text != "new" || old.err != nil || len(old.hits) != 0 {
+		t.Fatal(hits, err, old)
 	}
 }

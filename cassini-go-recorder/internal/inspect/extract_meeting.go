@@ -93,35 +93,54 @@ func meetingTags(path string) (map[string]string, error) {
 	return mergePortableTags(meta.Format.Tags, stream.Tags), nil
 }
 
-func extractMeetingTags(path string, tags map[string]string) (ExtractedMeeting, error) {
+// WordsSource is the verified manifest and the original flat words body.
+// RawManifest preserves application extensions that the portable read model
+// does not project.
+type WordsSource struct {
+	Manifest    portable.Manifest
+	RawManifest []byte
+	Entry       portable.TranscriptEntry
+	Body        portable.TranscriptBody
+}
+
+func ReadWordsSource(path string) (WordsSource, error) {
+	tags, err := meetingTags(path)
+	if err != nil {
+		return WordsSource{}, err
+	}
+	return wordsSourceFromTags(path, tags)
+}
+
+func wordsSourceFromTags(path string, tags map[string]string) (WordsSource, error) {
 	formatTag := metadataTag(tags, "CASSINI_FORMAT")
 	if formatTag == "" {
-		return ExtractedMeeting{}, fmt.Errorf("%s carries no CASSINI_FORMAT metadata (%w)", path, ErrNotPortableMeeting)
+		return WordsSource{}, fmt.Errorf("%s carries no CASSINI_FORMAT metadata (%w)", path, ErrNotPortableMeeting)
 	}
 	if !isPublishedPortableFormat(formatTag) {
-		return ExtractedMeeting{}, fmt.Errorf("unsupported CASSINI_FORMAT=%s: %w", formatTag, ErrUnsupportedFormat)
+		return WordsSource{}, fmt.Errorf("unsupported CASSINI_FORMAT=%s: %w", formatTag, ErrUnsupportedFormat)
 	}
-
-	_, manifest, err := decodePortableMeeting(tags)
+	payload, manifest, err := decodePortableMeeting(tags)
 	if err != nil {
-		return ExtractedMeeting{}, err
+		return WordsSource{}, err
 	}
-
-	extracted := ExtractedMeeting{
-		Manifest:        manifest,
-		FormatTag:       formatTag,
-		DateTag:         strings.TrimSpace(metadataTag(tags, "DATE")),
-		SummaryMarkdown: summaryMarkdownFromAttachments(manifest.Attachments),
-	}
-
 	entry, _, ok := defaultWordsTranscriptEntry(tags, manifest)
 	if !ok {
-		return ExtractedMeeting{}, fmt.Errorf("portable meeting %s declares %w", path, ErrNoDefaultTranscript)
+		return WordsSource{}, fmt.Errorf("portable meeting %s declares %w", path, ErrNoDefaultTranscript)
 	}
 	body, _, err := decodeTranscriptBody(tags, entry)
 	if err != nil {
-		return ExtractedMeeting{}, fmt.Errorf("decode transcript %q body: %w", entry.ID, err)
+		return WordsSource{}, fmt.Errorf("decode transcript %q body: %w", entry.ID, err)
 	}
+	return WordsSource{Manifest: manifest, RawManifest: payload.JSON, Entry: entry, Body: body}, nil
+}
+
+func extractMeetingTags(path string, tags map[string]string) (ExtractedMeeting, error) {
+	source, err := wordsSourceFromTags(path, tags)
+	if err != nil {
+		return ExtractedMeeting{}, err
+	}
+	extracted := ExtractedMeeting{Manifest: source.Manifest, FormatTag: metadataTag(tags, "CASSINI_FORMAT"), DateTag: strings.TrimSpace(metadataTag(tags, "DATE")), SummaryMarkdown: summaryMarkdownFromAttachments(source.Manifest.Attachments)}
+	entry, body := source.Entry, source.Body
 	transcript := extractedFromTranscriptBody(entry.ID, body.Format, body.Language, body.WordCount, body.Items)
 	if transcript.Language == "" {
 		transcript.Language = entry.Language

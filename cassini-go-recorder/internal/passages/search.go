@@ -139,6 +139,8 @@ func fuse(rows []*candidate, limit int) []Hit {
 	hits := make([]Hit, len(rows))
 	for i, r := range rows {
 		hits[i] = r.hit
+		hits[i].Turns = slices.Clone(r.hit.Turns)
+		hits[i].Positions = slices.Clone(r.hit.Positions)
 		hits[i].Score = float64(r.numerator) / float64(r.denominator)
 	}
 	return hits

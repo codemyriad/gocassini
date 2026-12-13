@@ -69,10 +69,14 @@ func runSearchPassages(ctx context.Context, args []string, in io.Reader, out, st
 func searchPassageRequest(ctx context.Context, root string, index *passages.Index, req passageRequest) ([]passages.Hit, error) {
 	visible := make(map[string]passages.Recording, len(req.Visible))
 	for id, path := range req.Visible {
-		r, err := inspect.PassageRecording(path)
+		source, err := inspect.ReadWordsSource(path)
 		if errors.Is(err, inspect.ErrNoDefaultTranscript) {
 			continue
 		}
+		if err != nil {
+			return nil, err
+		}
+		r, err := passageRecording(source)
 		if err != nil {
 			return nil, err
 		}
@@ -87,25 +91,38 @@ func searchPassageRequest(ctx context.Context, root string, index *passages.Inde
 	var tok topics.TokenCounter
 	var model passages.Model
 	if err == nil {
-		tok, err = loadTopicsTokenizerFn(files.Tokenizer)
-		if err != nil {
-			return nil, err
-		}
-		// Yield immediately to ASR or diarization. Retain the tokenizer for lexical
-		// retrieval under the same key and retry dense inference on the next query.
-		if transcribe.AdmitModelProbe(ctx, m.ID, "cpu") == nil {
-			lockCtx, cancel := context.WithCancel(ctx)
-			unlock, err := lockModelRuntimeFn(transcribe.WithInferenceLockBusy(lockCtx, cancel), root)
-			cancel()
-			if err == nil {
-				defer unlock()
-				embedder, err := openTopicsEmbedderFn(files, topics.Options{Threads: topicsThreads(0, io.Discard, "search_passages"), Batch: true})
-				if err == nil {
-					defer embedder.Close()
-					model = embedder
-				}
-			}
+		if tokenizer, loadErr := topics.LoadTokenizer(files.Tokenizer); loadErr == nil {
+			tok = tokenizer
+			model = passageModel{root: root, files: files, threads: topicsThreads(0, io.Discard, "search_passages")}
 		}
 	}
 	return index.SearchPassages(ctx, req.Query, req.Filters, req.Limit, visible, m.Revision, tok, model)
+}
+
+// Each call embeds at most one bounded batch. Drop the native session and
+// release the shared inference lock between batches, including on failure.
+type passageModel struct {
+	root    string
+	files   modelstore.EmbeddingFiles
+	threads int
+}
+
+func (m passageModel) EmbedTexts(ctx context.Context, prefix string, texts []string) ([]topics.Embedding, error) {
+	if err := transcribe.AdmitModelProbe(ctx, DefaultEmbeddingModelID, "cpu"); err != nil {
+		return nil, err
+	}
+	unlock, err := transcribe.TryLockModelRuntime(ctx, m.root)
+	if err != nil {
+		return nil, err
+	}
+	if unlock == nil {
+		return nil, transcribe.ErrRuntimeCheckDeferred
+	}
+	defer unlock()
+	embedder, err := topics.Open(m.files, topics.Options{Threads: m.threads, Batch: true})
+	if err != nil {
+		return nil, err
+	}
+	defer embedder.Close()
+	return embedder.EmbedTexts(ctx, prefix, texts)
 }
