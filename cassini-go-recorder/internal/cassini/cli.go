@@ -156,6 +156,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runServe(ctx, args[1:], stdout, stderr)
 	case "speakers":
 		return runSpeakers(ctx, args[1:], stdout, stderr)
+	case "search_passages":
+		return runSearchPassages(ctx, args[1:], os.Stdin, stdout, stderr)
 	case "topics":
 		// Unlisted while topic suggestions are an unannounced preview.
 		return runTopics(ctx, args[1:], stdout, stderr)

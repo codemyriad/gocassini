@@ -32,21 +32,54 @@ func WithInferenceLockBusy(ctx context.Context, busy func()) context.Context {
 // The file lock also serializes terminal imports/probes with operator builds.
 // Downloading and audio-only processing never take this inference lock.
 func lockModelRuntime(ctx context.Context, root string) (func(), error) {
+	return acquireModelRuntime(ctx, root, true)
+}
+
+// TryLockModelRuntime shares the ASR lock. A nil release function with no
+// error means another inference owns it or is waiting, and search should use FTS.
+func TryLockModelRuntime(ctx context.Context, root string) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return acquireModelRuntime(ctx, root, false)
+}
+
+func acquireModelRuntime(ctx context.Context, root string, wait bool) (func(), error) {
 	if err := os.MkdirAll(root, 0755); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(root, ".inference.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	// All waiting builds can hold shared admission while polling the runtime.
+	// Search needs exclusive admission only until it has claimed one batch.
+	// Closing either descriptor (including on process exit) releases its flock.
+	mode := syscall.LOCK_EX
+	if wait {
+		mode = syscall.LOCK_SH
+	}
+	admitted, err := lockRuntimeFile(ctx, filepath.Join(root, ".inference.pending"), mode, wait)
+	if err != nil || admitted == nil {
+		return nil, err
+	}
+	defer admitted()
+	return lockRuntimeFile(ctx, filepath.Join(root, ".inference.lock"), syscall.LOCK_EX, wait)
+}
+
+func lockRuntimeFile(ctx context.Context, path string, mode int, wait bool) (func(), error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		return nil, err
 	}
 	for {
-		err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		err = syscall.Flock(int(f.Fd()), mode|syscall.LOCK_NB)
 		if err == nil {
 			return func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); _ = f.Close() }, nil
 		}
 		if err != syscall.EWOULDBLOCK && err != syscall.EAGAIN {
 			f.Close()
 			return nil, err
+		}
+		if !wait {
+			f.Close()
+			return nil, nil
 		}
 		if busy, ok := ctx.Value(inferenceLockBusyKey{}).(func()); ok {
 			busy()
