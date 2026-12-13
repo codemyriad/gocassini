@@ -1,0 +1,149 @@
+package passages
+
+import (
+	"context"
+	"errors"
+	"gocassini/internal/modelstore"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"gocassini/internal/portable"
+	"gocassini/internal/topics"
+)
+
+type testTokenizer struct{}
+
+func (testTokenizer) Encode(prefix, text string) []int64 {
+	return make([]int64, len(prefix)+len(text)+2)
+}
+
+type testModel struct {
+	batches int
+	fail    bool
+}
+
+func (m *testModel) EmbedTexts(ctx context.Context, prefix string, texts []string) ([]topics.Embedding, error) {
+	if prefix == topics.PassagePrefix {
+		m.batches++
+		if m.fail {
+			return nil, errors.New("suspended")
+		}
+	}
+	out := make([]topics.Embedding, len(texts))
+	for i, s := range texts {
+		v := make([]float32, 768)
+		v[0] = 1
+		if strings.Contains(s, "opposite") {
+			v[0] = -1
+		}
+		out[i].Vector = v
+	}
+	return out, nil
+}
+func TestGenerationAndVisibility(t *testing.T) {
+	ctx := t.Context()
+	s, err := NewIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	m := &testModel{}
+	r := Recording{PayloadSHA256: "first", Items: []portable.TranscriptItem{{Text: "needle", Speaker: "a"}, {Text: "opposite", Speaker: "b"}}}
+	visible := map[string]Recording{"one": r}
+	search := func(q string, model Model) []Hit {
+		t.Helper()
+		hits, err := s.SearchPassages(ctx, q, Filters{}, 0, visible, "model", testTokenizer{}, model)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hits
+	}
+	if got := search("needle", m); len(got) != 2 || got[0].Text != "needle" || got[1].Text != "opposite" {
+		t.Fatal(got)
+	}
+	r.Speakers = []Speaker{{ID: "a", Background: true}, {ID: "b"}}
+	visible["one"] = r
+	if got := search("needle", m); len(got) != 1 || got[0].Text != "opposite" || m.batches != 1 {
+		t.Fatal(got, m.batches)
+	}
+	r.Items = []portable.TranscriptItem{{Text: "replacement", Speaker: "b"}}
+	r.PayloadSHA256 = "second"
+	visible["one"] = r
+	m.fail = true
+	if got := search("needle", m); len(got) != 0 {
+		t.Fatal(got)
+	}
+	if got := search("replacement", nil); len(got) != 1 {
+		t.Fatal(got)
+	}
+	m.fail = false
+	if got := search("unrelated", m); len(got) != 1 || got[0].Text != "replacement" {
+		t.Fatal(got)
+	}
+	if got := search(strings.Repeat("x", 513), m); len(got) != 0 {
+		t.Fatal(got)
+	}
+	delete(visible, "one")
+	if got := search("replacement", m); len(got) != 0 || len(s.generations) != 0 {
+		t.Fatal(got)
+	}
+}
+func TestNonFiniteTail(t *testing.T) {
+	v := make([]float32, 768)
+	v[0] = 1
+	v[767] = float32(math.NaN())
+	if Quantize(v) != nil {
+		t.Fatal("accepted NaN")
+	}
+}
+func TestLongTranscript(t *testing.T) {
+	// Bound total tokenizer calls per input word, independent of CPU speed.
+	const n = 100000
+	items := make([]portable.TranscriptItem, n)
+	for i := range items {
+		items[i].Text = "word"
+		if i%89 == 0 {
+			items[i].Text = "end."
+		}
+	}
+	calls := 0
+	rows := Chunk("long", items, func(s string) int { calls++; return len(s)/5 + 10 })
+	total := 0
+	for _, p := range rows {
+		total += len(p.Positions)
+		if len(p.Positions) > 120 {
+			t.Fatal(p.Ordinal)
+		}
+	}
+	if total != n || calls > 3*n {
+		t.Fatal(total, calls)
+	}
+}
+
+func TestInstalledSemanticSearch(t *testing.T) {
+	dir := os.Getenv("CASSINI_TOPICS_MODEL_DIR")
+	if dir == "" {
+		t.Skip("requires installed model")
+	}
+	files := modelstore.EmbeddingFiles{Graph: filepath.Join(dir, "model_quantized.onnx"), Data: filepath.Join(dir, "model_quantized.onnx_data"), Tokenizer: filepath.Join(dir, "tokenizer.model")}
+	model, err := topics.Open(files, topics.Options{Threads: 2, Batch: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer model.Close()
+	s, err := NewIndex(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	visible := map[string]Recording{"id": {PayloadSHA256: "fixture", Items: []portable.TranscriptItem{
+		{Speaker: "A", Text: "She booked a flight to Paris."}, {Speaker: "B", Text: "We repaired the broken dishwasher."},
+	}}}
+	hits, err := s.SearchPassages(t.Context(), "air travel", Filters{}, 0, visible, "fixture-model", model.Tokenizer(), model)
+	if err != nil || len(hits) != 2 || hits[0].Speaker != "A" {
+		t.Fatal(hits, err)
+	}
+}

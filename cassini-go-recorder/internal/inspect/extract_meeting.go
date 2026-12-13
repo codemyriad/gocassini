@@ -68,27 +68,29 @@ var (
 // deliberately does NOT verify audio integrity; callers that need that gate
 // use `cassini inspect` explicitly.
 func ExtractMeeting(path string) (ExtractedMeeting, error) {
+	tags, err := meetingTags(path)
+	if err != nil {
+		return ExtractedMeeting{}, err
+	}
+	return extractMeetingTags(path, tags)
+}
+
+func meetingTags(path string) (map[string]string, error) {
 	if strings.EqualFold(filepath.Ext(path), ".json") || portable.IsTranscriptionFile(path) {
-		tags, err := portable.ReadTranscriptionTags(path)
-		if err != nil {
-			return ExtractedMeeting{}, err
-		}
-		return extractMeetingTags(path, tags)
+		return portable.ReadTranscriptionTags(path)
 	}
 
 	meta, err := probePortableAudio(path)
 	if err != nil {
-		return ExtractedMeeting{}, err
+		return nil, err
 	}
 	stream, err := firstAudioStream(meta)
 	if err != nil {
-		return ExtractedMeeting{}, err
+		return nil, err
 	}
 	// For Ogg/Opus ffmpeg reports the CASSINI_* tags as stream tags and leaves
 	// the format tag map empty, so both sets must be merged before any lookup.
-	tags := mergePortableTags(meta.Format.Tags, stream.Tags)
-
-	return extractMeetingTags(path, tags)
+	return mergePortableTags(meta.Format.Tags, stream.Tags), nil
 }
 
 func extractMeetingTags(path string, tags map[string]string) (ExtractedMeeting, error) {
