@@ -2,7 +2,9 @@ package cassini
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -137,8 +139,83 @@ func TestSemanticSearchWithTheModel(t *testing.T) {
 	visible := map[string]passages.Recording{"id": {PayloadSHA256: "fixture", Items: []portable.TranscriptItem{
 		{Speaker: "A", Text: "She booked a flight to Paris."}, {Speaker: "B", Text: "We repaired the broken dishwasher."},
 	}}}
+	if _, err := s.SearchPassages(t.Context(), "air travel", passages.Filters{}, 0, visible, "fixture-model", tok, model); err != nil {
+		t.Fatal(err)
+	}
+	s.WaitForInference()
 	hits, err := s.SearchPassages(t.Context(), "air travel", passages.Filters{}, 0, visible, "fixture-model", tok, model)
 	if err != nil || len(hits) != 2 || hits[0].Speaker != "A" {
 		t.Fatal(hits, err)
+	}
+}
+
+type gatedPassageModel struct{ started chan struct{} }
+
+func (m gatedPassageModel) EmbedTexts(ctx context.Context, _ string, _ []string) ([]topics.Embedding, error) {
+	close(m.started)
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+type passageTestTokenizer struct{}
+
+func (passageTestTokenizer) Encode(_, _ string) []int64 { return []int64{1} }
+
+func TestPassageWorkerDuringRebuild(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	index, err := passages.NewIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer index.Close()
+	model := gatedPassageModel{started: make(chan struct{})}
+	visible := map[string]passages.Recording{"id": {PayloadSHA256: "first", Items: []portable.TranscriptItem{{Text: "needle"}}}}
+	in, send := io.Pipe()
+	receive, out := io.Pipe()
+	defer send.Close()
+	defer receive.Close()
+	done := make(chan int, 1)
+	var stderr bytes.Buffer
+	go func() {
+		done <- servePassageRequests(ctx, in, out, &stderr, func(req passageRequest) ([]passages.Hit, error) {
+			return index.SearchPassages(ctx, req.Query, req.Filters, req.Limit, visible, "fixture", passageTestTokenizer{}, model)
+		})
+	}()
+	encoder, decoder := json.NewEncoder(send), json.NewDecoder(receive)
+	for range 2 {
+		if err := encoder.Encode(passageRequest{Query: "needle", Limit: 1}); err != nil {
+			t.Fatal(err)
+		}
+		<-model.started
+		var hits []passages.Hit
+		if err := decoder.Decode(&hits); err != nil || len(hits) != 1 || hits[0].Text != "needle" {
+			t.Fatal(hits, err)
+		}
+	}
+	cancel()
+	if code := <-done; code != 0 {
+		t.Fatal(code, stderr.String())
+	}
+}
+
+func TestPassageLocalRecordedDate(t *testing.T) {
+	const utc = "2026-12-01T23:30:00Z"
+	for _, tc := range []struct{ name, raw, tag, want string }{
+		{"local", "{}", "", "2026-12-02"},
+		{"utc mirror", "{}", utc, "2026-12-02"},
+		{"offset tag", "{}", "2026-12-03T00:30:00+01:00", "2026-12-03"},
+		{"embedded start", `{"meeting":{"startedAt":"2026-12-04T00:30:00+01:00"}}`, utc, "2026-12-04"},
+		{"user start", `{"meeting":{"startedAt":"2026-12-04T00:30:00+01:00"},"x":{"codemyriad.io":{"namePrefixSource":"import-time","meeting":{"startedAt":"2026-12-05T00:30:00+01:00","startedAtSource":"user"}}}}`, utc, "2026-12-05"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := inspect.WordsSource{RawManifest: []byte(tc.raw), DateTag: tc.tag}
+			source.Manifest.Meeting.RecordedAtUTC = utc
+			source.Manifest.Meeting.RecordedAtLocal = "2026-12-02T00:30:00"
+			r, err := passageRecording(source)
+			if err != nil || r.Date != tc.want {
+				t.Fatal(r.Date, err)
+			}
+		})
 	}
 }

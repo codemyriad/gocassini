@@ -58,6 +58,10 @@ func TestGenerationAndVisibility(t *testing.T) {
 		}
 		return hits
 	}
+	if got := search("needle", m); len(got) != 1 || got[0].Text != "needle" {
+		t.Fatal(got)
+	}
+	s.WaitForInference()
 	if got := search("needle", m); len(got) != 2 || got[0].Text != "needle" || got[1].Text != "opposite" {
 		t.Fatal(got)
 	}
@@ -72,7 +76,9 @@ func TestGenerationAndVisibility(t *testing.T) {
 	visible["two"] = r
 	m.fail = true
 	before := m.batches
-	if got := search("replacement", m); len(got) != 2 || m.batches-before != 1 {
+	got := search("replacement", m)
+	s.WaitForInference()
+	if len(got) != 2 || m.batches-before != 1 {
 		t.Fatalf("dense failure returned %d lexical hits after %d passage batches", len(got), m.batches-before)
 	}
 	delete(visible, "two")
@@ -82,7 +88,10 @@ func TestGenerationAndVisibility(t *testing.T) {
 	if got := search("replacement", nil); len(got) != 1 {
 		t.Fatal(got)
 	}
+	s.WaitForInference()
 	m.fail = false
+	search("unrelated", m)
+	s.WaitForInference()
 	if got := search("unrelated", m); len(got) != 1 || got[0].Text != "replacement" {
 		t.Fatal(got)
 	}
@@ -149,17 +158,17 @@ func TestReplaceWhileEmbedding(t *testing.T) {
 	search := func(word string) ([]Hit, error) {
 		return s.SearchPassages(ctx, word, Filters{}, 0, map[string]Recording{"id": {PayloadSHA256: word, Items: []portable.TranscriptItem{{Text: word}}}}, "model", testTokenizer{}, m)
 	}
-	type result struct {
-		hits []Hit
-		err  error
-	}
-	done := make(chan result, 1)
-	go func() { h, e := search("old"); done <- result{h, e} }()
+	hits, err := search("old")
 	<-m.started
-	hits, err := search("new")
+	old := s.generations["id"]
+	if err != nil || len(hits) != 1 {
+		close(m.resume)
+		t.Fatal(hits, err)
+	}
+	hits, err = search("new")
 	close(m.resume)
-	old := <-done
-	if err != nil || len(hits) != 1 || hits[0].Text != "new" || old.err != nil || len(old.hits) != 0 {
-		t.Fatal(hits, err, old)
+	s.WaitForInference()
+	if err != nil || len(hits) != 1 || hits[0].Text != "new" || old.vectors != nil || s.generations["id"].vectors != nil {
+		t.Fatal(hits, err)
 	}
 }

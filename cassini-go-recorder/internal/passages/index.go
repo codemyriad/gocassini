@@ -39,6 +39,8 @@ type Model interface {
 type Index struct {
 	mu          sync.Mutex // Protects the FTS transaction and its generation map.
 	inference   sync.Mutex // Concurrent requests can still use FTS while a build runs.
+	buildCtx    context.Context
+	cancel      context.CancelFunc
 	db          *sql.DB
 	generations map[string]*generation
 	nextRow     int64
@@ -54,9 +56,20 @@ func NewIndex(ctx context.Context) (*Index, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Index{db: db, generations: map[string]*generation{}, nextRow: 1}, nil
+	buildCtx, cancel := context.WithCancel(ctx)
+	return &Index{db: db, buildCtx: buildCtx, cancel: cancel, generations: map[string]*generation{}, nextRow: 1}, nil
 }
-func (s *Index) Close() error { return s.db.Close() }
+func (s *Index) Close() error {
+	s.cancel()
+	s.WaitForInference()
+	return s.db.Close()
+}
+
+// WaitForInference waits for the current model operation to release its session.
+func (s *Index) WaitForInference() {
+	s.inference.Lock()
+	s.inference.Unlock()
+}
 func embedKey(payload, revision, chunker, recipe string) string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join([]string{payload, revision, chunker, recipe}, "\n"))))
 }
@@ -111,6 +124,9 @@ func (s *Index) sync(ctx context.Context, visible map[string]Recording, revision
 func (g *generation) embed(ctx context.Context, count Counter, model Model) ([]*Codes, error) {
 	codes := make([]*Codes, len(g.rows))
 	for first := 0; first < len(g.rows); first += topics.MaxBatchRows {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		var texts []string
 		var positions []int
 		for i := first; i < min(first+topics.MaxBatchRows, len(g.rows)); i++ {
@@ -169,37 +185,33 @@ func (s *Index) SearchPassages(ctx context.Context, query string, f Filters, lim
 
 	var queryCodes *Codes
 	if model != nil && s.inference.TryLock() {
-		defer s.inference.Unlock()
-		if len(tok.Encode(topics.DefinitionPrefix, query)) <= topics.MaxTokens {
-			embedding, err := model.EmbedTexts(ctx, topics.DefinitionPrefix, []string{query})
-			if err == nil && len(embedding) == 1 {
-				queryCodes = Quantize(embedding[0].Vector)
+		missing := make(map[string]*generation)
+		for id, g := range snapshot {
+			if f.includes(id, visible[id].Date) && g.vectors == nil {
+				missing[id] = g
+			}
+		}
+		if len(missing) > 0 {
+			// Transfer the inference lock to the build. This request and later
+			// requests can return lexical hits while its native session runs.
+			go s.build(missing, count, model)
+		} else {
+			defer s.inference.Unlock()
+			if len(tok.Encode(topics.DefinitionPrefix, query)) <= topics.MaxTokens {
+				embedding, err := model.EmbedTexts(ctx, topics.DefinitionPrefix, []string{query})
+				if err == nil && len(embedding) == 1 {
+					queryCodes = Quantize(embedding[0].Vector)
+				}
 			}
 		}
 	}
 	var rows []*candidate
-	embedUnavailable := false
 	for id, r := range visible {
 		if !f.includes(id, r.Date) {
 			continue
 		}
 		g := snapshot[id]
 		speakers := r.speakers()
-		if queryCodes != nil && g.vectors == nil && !embedUnavailable {
-			codes, err := g.embed(ctx, count, model)
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
-			}
-			if err != nil {
-				embedUnavailable = true
-			} else {
-				s.mu.Lock()
-				if s.generations[id] == g {
-					g.vectors = codes
-				}
-				s.mu.Unlock()
-			}
-		}
 		for i, p := range g.rows {
 			c := speakers.candidate(p, f.Speaker)
 			if c == nil {
@@ -225,6 +237,30 @@ func (s *Index) SearchPassages(ctx context.Context, query string, f Filters, lim
 	s.mu.Unlock()
 	return fuse(rows, limit), nil
 }
+
+// build owns the inference lock. Only complete, still-current generations
+// become searchable. A busy runtime defers the remaining work to a later request.
+func (s *Index) build(missing map[string]*generation, count Counter, model Model) {
+	defer s.inference.Unlock()
+	for id, g := range missing {
+		s.mu.Lock()
+		current := s.generations[id] == g
+		s.mu.Unlock()
+		if !current {
+			continue
+		}
+		codes, err := g.embed(s.buildCtx, count, model)
+		if err != nil {
+			return
+		}
+		s.mu.Lock()
+		if s.generations[id] == g && s.buildCtx.Err() == nil {
+			g.vectors = codes
+		}
+		s.mu.Unlock()
+	}
+}
+
 func (s *Index) lexical(ctx context.Context, query string) (map[int64]float64, error) {
 	words := strings.FieldsFunc(query, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
 	if len(words) == 0 {

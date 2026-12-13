@@ -14,11 +14,12 @@ import (
 // same verified snapshot, including the private Library v2 extension.
 func passageRecording(source inspect.WordsSource) (passages.Recording, error) {
 	var extension struct {
-		X struct {
+		Meeting struct{ StartedAt string }
+		X       struct {
 			Cassini struct {
 				Meeting struct {
 					passages.Metadata
-					StartedAtSource string
+					StartedAt, StartedAtSource string
 				}
 				NamePrefixSource string
 			} `json:"codemyriad.io"`
@@ -36,11 +37,36 @@ func passageRecording(source inspect.WordsSource) (passages.Recording, error) {
 	}
 	r.Date = ""
 	if x.NamePrefixSource != "import-time" || x.Meeting.StartedAtSource == "user" {
-		start := portable.MeetingStartOf(source.Manifest.Meeting, source.DateTag)
-		r.Date = start.Value
+		var userStart string
+		if x.Meeting.StartedAtSource == "user" {
+			userStart = x.Meeting.StartedAt
+		}
+		r.Date = passageLocalStart(source, userStart, extension.Meeting.StartedAt)
 		if i := strings.IndexAny(r.Date, "Tt "); i >= 0 {
 			r.Date = r.Date[:i]
 		}
 	}
 	return r, nil
+}
+
+// Preserve the wall-clock representation of the highest priority start.
+// Published Cassini files can mirror the UTC instant into their DATE tag.
+func passageLocalStart(source inspect.WordsSource, userStart, embeddedStart string) string {
+	for _, value := range []string{userStart, embeddedStart} {
+		if start := portable.ParseMeetingStart(portable.MeetingStartDATE, value); start.Known() {
+			return start.Value
+		}
+	}
+	meeting := source.Manifest.Meeting
+	utc := portable.ParseMeetingStart(portable.MeetingStartRecordedAtUTC, meeting.RecordedAtUTC)
+	meeting.RecordedAtUTC = ""
+	// Apply the portable DATE checks, including rejection of legacy pack times.
+	start := portable.MeetingStartOf(meeting, source.DateTag)
+	if start.Source == portable.MeetingStartDATE && utc.Known() && start.At.Equal(utc.At) && strings.HasSuffix(strings.ToUpper(start.Value), "Z") && meeting.RecordedAtLocal != "" {
+		return meeting.RecordedAtLocal
+	}
+	if start.Known() {
+		return start.Value
+	}
+	return utc.Value
 }

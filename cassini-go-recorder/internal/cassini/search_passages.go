@@ -44,10 +44,45 @@ func runSearchPassages(ctx context.Context, args []string, in io.Reader, out, st
 		return 1
 	}
 	defer index.Close()
-	decoder, encoder := json.NewDecoder(in), json.NewEncoder(out)
+	return servePassageRequests(ctx, in, out, stderr, func(req passageRequest) ([]passages.Hit, error) {
+		return searchPassageRequest(ctx, *root, index, req)
+	})
+}
+
+func servePassageRequests(ctx context.Context, in io.Reader, out, stderr io.Writer, search func(passageRequest) ([]passages.Hit, error)) int {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type input struct {
+		request passageRequest
+		err     error
+	}
+	requests := make(chan input)
+	// An inherited stdin can block inside Read even when closed from another
+	// goroutine. Keep that read independent of the worker and its index.
+	go func() {
+		decoder := json.NewDecoder(in)
+		for ctx.Err() == nil {
+			var next input
+			next.err = decoder.Decode(&next.request)
+			select {
+			case requests <- next:
+			case <-ctx.Done():
+				return
+			}
+			if next.err != nil {
+				return
+			}
+		}
+	}()
+	encoder := json.NewEncoder(out)
 	for {
-		var req passageRequest
-		err := decoder.Decode(&req)
+		var next input
+		select {
+		case <-ctx.Done():
+			return 0
+		case next = <-requests:
+		}
+		err := next.err
 		if errors.Is(err, io.EOF) {
 			return 0
 		}
@@ -55,7 +90,10 @@ func runSearchPassages(ctx context.Context, args []string, in io.Reader, out, st
 			fmt.Fprintln(stderr, err)
 			return 2
 		}
-		hits, err := searchPassageRequest(ctx, *root, index, req)
+		hits, err := search(next.request)
+		if ctx.Err() != nil {
+			return 0
+		}
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
