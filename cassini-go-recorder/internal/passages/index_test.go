@@ -189,3 +189,25 @@ func TestReplaceWhileEmbedding(t *testing.T) {
 		t.Fatalf("replacement dense search: hits %v, error %v, passage batches %d", hits, err, m.batches)
 	}
 }
+
+func TestLexicalAccents(t *testing.T) {
+	ctx := t.Context()
+	index, err := NewIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer index.Close()
+	visible := map[string]Recording{
+		"target": {Items: []portable.TranscriptItem{{Text: "naïve"}}},
+		"other":  {Items: []portable.TranscriptItem{{Text: "nai ve"}}},
+	}
+	for _, query := range []string{"naïve", "nai\u0308ve"} {
+		hits, err := index.SearchPassages(ctx, query, Filters{}, 0, visible, "", nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(hits) != 1 || hits[0].RecordingID != "target" {
+			t.Errorf("query %+q returned %v, want only target", query, hits)
+		}
+	}
+}

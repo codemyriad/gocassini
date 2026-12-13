@@ -262,7 +262,10 @@ func (s *Index) build(missing map[string]*generation, count Counter, model Model
 }
 
 func (s *Index) lexical(ctx context.Context, query string) (map[int64]float64, error) {
-	words := strings.FieldsFunc(query, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsNumber(r) })
+	// Keep combining accents with their base letters so FTS5 can fold them.
+	words := strings.FieldsFunc(query, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsMark(r)
+	})
 	if len(words) == 0 {
 		return nil, nil
 	}
