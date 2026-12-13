@@ -7,6 +7,7 @@ import (
 
 	"gocassini/internal/inspect"
 	"gocassini/internal/passages"
+	"gocassini/internal/portable"
 )
 
 // Read both the original word positions and current meeting flags from the
@@ -35,7 +36,11 @@ func passageRecording(source inspect.WordsSource) (passages.Recording, error) {
 	}
 	r.Date = ""
 	if x.NamePrefixSource != "import-time" || x.Meeting.StartedAtSource == "user" {
-		r.Date, _, _ = strings.Cut(source.Manifest.Meeting.RecordedAtLocal, "T")
+		start := portable.MeetingStartOf(source.Manifest.Meeting, source.DateTag)
+		r.Date = start.Value
+		if i := strings.IndexAny(r.Date, "Tt "); i >= 0 {
+			r.Date = r.Date[:i]
+		}
 	}
 	return r, nil
 }

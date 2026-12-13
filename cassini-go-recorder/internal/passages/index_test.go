@@ -69,7 +69,13 @@ func TestGenerationAndVisibility(t *testing.T) {
 	r.Items = []portable.TranscriptItem{{Text: "replacement", Speaker: "b"}}
 	r.PayloadSHA256 = "second"
 	visible["one"] = r
+	visible["two"] = r
 	m.fail = true
+	before := m.batches
+	if got := search("replacement", m); len(got) != 2 || m.batches-before != 1 {
+		t.Fatalf("dense failure returned %d lexical hits after %d passage batches", len(got), m.batches-before)
+	}
+	delete(visible, "two")
 	if got := search("needle", m); len(got) != 0 {
 		t.Fatal(got)
 	}

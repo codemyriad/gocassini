@@ -97,6 +97,7 @@ func meetingTags(path string) (map[string]string, error) {
 // RawManifest preserves application extensions that the portable read model
 // does not project.
 type WordsSource struct {
+	DateTag     string
 	Manifest    portable.Manifest
 	RawManifest []byte
 	Entry       portable.TranscriptEntry
@@ -131,7 +132,7 @@ func wordsSourceFromTags(path string, tags map[string]string) (WordsSource, erro
 	if err != nil {
 		return WordsSource{}, fmt.Errorf("decode transcript %q body: %w", entry.ID, err)
 	}
-	return WordsSource{Manifest: manifest, RawManifest: payload.JSON, Entry: entry, Body: body}, nil
+	return WordsSource{DateTag: strings.TrimSpace(metadataTag(tags, "DATE")), Manifest: manifest, RawManifest: payload.JSON, Entry: entry, Body: body}, nil
 }
 
 func extractMeetingTags(path string, tags map[string]string) (ExtractedMeeting, error) {
@@ -139,7 +140,7 @@ func extractMeetingTags(path string, tags map[string]string) (ExtractedMeeting, 
 	if err != nil {
 		return ExtractedMeeting{}, err
 	}
-	extracted := ExtractedMeeting{Manifest: source.Manifest, FormatTag: metadataTag(tags, "CASSINI_FORMAT"), DateTag: strings.TrimSpace(metadataTag(tags, "DATE")), SummaryMarkdown: summaryMarkdownFromAttachments(source.Manifest.Attachments)}
+	extracted := ExtractedMeeting{Manifest: source.Manifest, FormatTag: metadataTag(tags, "CASSINI_FORMAT"), DateTag: source.DateTag, SummaryMarkdown: summaryMarkdownFromAttachments(source.Manifest.Attachments)}
 	entry, body := source.Entry, source.Body
 	transcript := extractedFromTranscriptBody(entry.ID, body.Format, body.Language, body.WordCount, body.Items)
 	if transcript.Language == "" {

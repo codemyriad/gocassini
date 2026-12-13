@@ -178,22 +178,27 @@ func (s *Index) SearchPassages(ctx context.Context, query string, f Filters, lim
 		}
 	}
 	var rows []*candidate
+	embedUnavailable := false
 	for id, r := range visible {
 		if !f.includes(id, r.Date) {
 			continue
 		}
 		g := snapshot[id]
 		speakers := r.speakers()
-		if queryCodes != nil && g.vectors == nil {
+		if queryCodes != nil && g.vectors == nil && !embedUnavailable {
 			codes, err := g.embed(ctx, count, model)
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			s.mu.Lock()
-			if err == nil && s.generations[id] == g {
-				g.vectors = codes
+			if err != nil {
+				embedUnavailable = true
+			} else {
+				s.mu.Lock()
+				if s.generations[id] == g {
+					g.vectors = codes
+				}
+				s.mu.Unlock()
 			}
-			s.mu.Unlock()
 		}
 		for i, p := range g.rows {
 			c := speakers.candidate(p, f.Speaker)

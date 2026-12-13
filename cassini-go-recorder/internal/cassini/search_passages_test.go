@@ -45,6 +45,52 @@ func TestSearchPassagesWorker(t *testing.T) {
 	}
 }
 
+func TestSearchPassagesWorkerDateFilters(t *testing.T) {
+	requireFFMediaTools(t)
+	dir := t.TempDir()
+	bundle := filepath.Join(dir, "sample.meeting")
+	if err := writeReadyMeetingBundleFixture(bundle, "/tmp/source.mkv"); err != nil {
+		t.Fatal(err)
+	}
+	packed, _ := packTopicsFixture(t, bundle)
+	recorded := filepath.Join(dir, "recorded.opus")
+	runRetagJSON(t, packed, "--out", recorded, "--recorded-at-utc", "2026-03-10T12:00:00Z")
+
+	tags, err := portableMeetingTags(packed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setTagPreservingCase(tags, "DATE", "2026-03-11t23:30:00-03:00")
+	data, err := portable.EncodeTranscription(tags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tagged := filepath.Join(dir, "tagged.json")
+	if err := os.WriteFile(tagged, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ day, want string }{
+		{"2026-03-10", "recorded"},
+		{"2026-03-11", "tagged"},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			var in, out, stderr bytes.Buffer
+			req := passageRequest{Query: "team", Visible: map[string]string{"recorded": recorded, "tagged": tagged},
+				Filters: passages.Filters{DateFrom: &tc.day, DateTo: &tc.day}}
+			if err := json.NewEncoder(&in).Encode(req); err != nil {
+				t.Fatal(err)
+			}
+			if code := runSearchPassages(t.Context(), []string{"--cache-root", t.TempDir()}, &in, &out, &stderr); code != 0 {
+				t.Fatal(code, stderr.String())
+			}
+			var hits []passages.Hit
+			if err := json.NewDecoder(&out).Decode(&hits); err != nil || len(hits) != 1 || hits[0].RecordingID != tc.want {
+				t.Fatalf("date %s: hits %v, error %v", tc.day, hits, err)
+			}
+		})
+	}
+}
+
 func TestPassageExtensionMetadata(t *testing.T) {
 	source := inspect.WordsSource{RawManifest: []byte(`{"x":{"codemyriad.io":{"namePrefixSource":"import-time","meeting":{"speakers":[{"id":"a"},{"id":"b","background":true}],"speakerMerges":[{"from":"a","into":"b"}]}}}}`)}
 	source.Manifest.Meeting.RecordedAtLocal = "2026-12-01T10:00:00"
