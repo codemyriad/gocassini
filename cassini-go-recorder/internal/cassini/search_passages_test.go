@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -44,6 +46,60 @@ func TestSearchPassagesWorker(t *testing.T) {
 	}
 	if err := dec.Decode(&hits); err != nil || len(hits) != 0 {
 		t.Fatal(hits, err)
+	}
+}
+
+func TestPassageRequestCancelDuringSourceProbe(t *testing.T) {
+	dir := t.TempDir()
+	started := filepath.Join(dir, "started")
+	if err := exec.Command("mkfifo", started).Run(); err != nil {
+		t.Fatal(err)
+	}
+	gate, err := os.OpenFile(started, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gate.Close()
+	script := `#!/bin/sh
+printf x > "$PROBE_STARTED"
+exec sleep 600
+`
+	if err := os.WriteFile(filepath.Join(dir, "ffprobe"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PROBE_STARTED", started)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	index, err := passages.NewIndex(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer index.Close()
+	ready := make(chan error, 1)
+	go func() {
+		var signal [1]byte
+		_, err := io.ReadFull(gate, signal[:])
+		ready <- err
+	}()
+	done := make(chan error, 1)
+	go func() {
+		req := passageRequest{Query: "team", Visible: map[string]string{"id": filepath.Join(dir, "meeting.opus")}}
+		_, err := searchPassageRequest(ctx, dir, index, req)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("request finished before ffprobe started: %v", err)
+	case err := <-ready:
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("source probe returned %v, want context.Canceled", err)
 	}
 }
 

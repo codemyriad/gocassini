@@ -107,7 +107,10 @@ func servePassageRequests(ctx context.Context, in io.Reader, out, stderr io.Writ
 func searchPassageRequest(ctx context.Context, root string, index *passages.Index, req passageRequest) ([]passages.Hit, error) {
 	visible := make(map[string]passages.Recording, len(req.Visible))
 	for id, path := range req.Visible {
-		source, err := inspect.ReadWordsSource(path)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		source, err := inspect.ReadWordsSource(ctx, path)
 		if errors.Is(err, inspect.ErrNoDefaultTranscript) {
 			continue
 		}

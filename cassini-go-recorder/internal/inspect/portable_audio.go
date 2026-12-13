@@ -76,7 +76,7 @@ func detectPortableAudioPath(path string) (string, bool) {
 }
 
 func inspectPortableAudio(out io.Writer, path string) error {
-	meta, err := probePortableAudio(path)
+	meta, err := probePortableAudio(context.Background(), path)
 	if err != nil {
 		return err
 	}
@@ -483,8 +483,8 @@ func printProcessingStep(out io.Writer, label string, step *portable.ProcessingS
 // lock, have no other bound on it.
 var probeTimeout = 2 * time.Minute
 
-func probePortableAudio(path string) (probedPortableAudio, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+func probePortableAudio(ctx context.Context, path string) (probedPortableAudio, error) {
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx,
 		"ffprobe",
@@ -497,7 +497,7 @@ func probePortableAudio(path string) (probedPortableAudio, error) {
 	raw, err := cmd.Output()
 	if err != nil {
 		if ctx.Err() != nil {
-			return probedPortableAudio{}, fmt.Errorf("ffprobe portable audio: no answer in %s: %w", probeTimeout, ctx.Err())
+			return probedPortableAudio{}, fmt.Errorf("ffprobe portable audio: %w", ctx.Err())
 		}
 		return probedPortableAudio{}, fmt.Errorf("ffprobe portable audio: %w", err)
 	}

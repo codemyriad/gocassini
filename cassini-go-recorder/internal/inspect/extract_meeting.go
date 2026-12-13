@@ -1,6 +1,7 @@
 package inspect
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -68,19 +69,19 @@ var (
 // deliberately does NOT verify audio integrity; callers that need that gate
 // use `cassini inspect` explicitly.
 func ExtractMeeting(path string) (ExtractedMeeting, error) {
-	tags, err := meetingTags(path)
+	tags, err := meetingTags(context.Background(), path)
 	if err != nil {
 		return ExtractedMeeting{}, err
 	}
 	return extractMeetingTags(path, tags)
 }
 
-func meetingTags(path string) (map[string]string, error) {
+func meetingTags(ctx context.Context, path string) (map[string]string, error) {
 	if strings.EqualFold(filepath.Ext(path), ".json") || portable.IsTranscriptionFile(path) {
 		return portable.ReadTranscriptionTags(path)
 	}
 
-	meta, err := probePortableAudio(path)
+	meta, err := probePortableAudio(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -104,8 +105,8 @@ type WordsSource struct {
 	Body        portable.TranscriptBody
 }
 
-func ReadWordsSource(path string) (WordsSource, error) {
-	tags, err := meetingTags(path)
+func ReadWordsSource(ctx context.Context, path string) (WordsSource, error) {
+	tags, err := meetingTags(ctx, path)
 	if err != nil {
 		return WordsSource{}, err
 	}
