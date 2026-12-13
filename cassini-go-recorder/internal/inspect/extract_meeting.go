@@ -110,10 +110,10 @@ func ReadWordsSource(ctx context.Context, path string) (WordsSource, error) {
 	if err != nil {
 		return WordsSource{}, err
 	}
-	return wordsSourceFromTags(path, tags)
+	return wordsSourceFromTags(path, tags, portable.ValidateTranscriptShape)
 }
 
-func wordsSourceFromTags(path string, tags map[string]string) (WordsSource, error) {
+func wordsSourceFromTags(path string, tags map[string]string, validate func(portable.TranscriptBody) error) (WordsSource, error) {
 	formatTag := metadataTag(tags, "CASSINI_FORMAT")
 	if formatTag == "" {
 		return WordsSource{}, fmt.Errorf("%s carries no CASSINI_FORMAT metadata (%w)", path, ErrNotPortableMeeting)
@@ -129,15 +129,18 @@ func wordsSourceFromTags(path string, tags map[string]string) (WordsSource, erro
 	if !ok {
 		return WordsSource{}, fmt.Errorf("portable meeting %s declares %w", path, ErrNoDefaultTranscript)
 	}
-	body, _, err := decodeTranscriptBody(tags, entry)
+	body, _, err := decodeVerifiedTranscriptBody(tags, entry)
 	if err != nil {
 		return WordsSource{}, fmt.Errorf("decode transcript %q body: %w", entry.ID, err)
+	}
+	if err := validate(body); err != nil {
+		return WordsSource{}, fmt.Errorf("decode transcript %q body: invalid published transcript body: %w", entry.ID, err)
 	}
 	return WordsSource{DateTag: strings.TrimSpace(metadataTag(tags, "DATE")), Manifest: manifest, RawManifest: payload.JSON, Entry: entry, Body: body}, nil
 }
 
 func extractMeetingTags(path string, tags map[string]string) (ExtractedMeeting, error) {
-	source, err := wordsSourceFromTags(path, tags)
+	source, err := wordsSourceFromTags(path, tags, portable.ValidateTranscriptBody)
 	if err != nil {
 		return ExtractedMeeting{}, err
 	}

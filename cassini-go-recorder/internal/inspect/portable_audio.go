@@ -902,7 +902,20 @@ func defaultWordsTranscriptEntry(tags map[string]string, manifest portable.Manif
 	return first, warnings, true
 }
 
-// decodeTranscriptBody reverses portable.EncodeTranscriptBody for one
+func decodeTranscriptBody(tags map[string]string, entry portable.TranscriptEntry) (portable.TranscriptBody, []string, error) {
+	body, warnings, err := decodeVerifiedTranscriptBody(tags, entry)
+	if err != nil {
+		return portable.TranscriptBody{}, warnings, err
+	}
+	if entry.Role != portable.RoleDisplay {
+		if err := portable.ValidateTranscriptBody(body); err != nil {
+			return portable.TranscriptBody{}, warnings, fmt.Errorf("invalid published transcript body: %w", err)
+		}
+	}
+	return body, warnings, nil
+}
+
+// decodeVerifiedTranscriptBody reverses portable.EncodeTranscriptBody for one
 // transcript: it gathers CASSINI_TX_<ID>_PAYLOAD_000..N, concatenates them,
 // base64url-decodes, gzip-decompresses, validates the optional sha256/byte-count
 // tags, and parses the TranscriptBody JSON. It returns any tag/manifest
@@ -916,7 +929,7 @@ func defaultWordsTranscriptEntry(tags map[string]string, manifest portable.Manif
 // direction, and silently returned a truncated one in the other. The tag is
 // still read, because a disagreement is worth reporting — but it is a warning,
 // not a failure.
-func decodeTranscriptBody(tags map[string]string, entry portable.TranscriptEntry) (portable.TranscriptBody, []string, error) {
+func decodeVerifiedTranscriptBody(tags map[string]string, entry portable.TranscriptEntry) (portable.TranscriptBody, []string, error) {
 	// payloadRef is authoritative. Its prefix is not reconstructed from the id.
 	prefix := strings.TrimSpace(entry.PayloadRef.Prefix)
 	var warnings []string
@@ -990,11 +1003,6 @@ func decodeTranscriptBody(tags map[string]string, entry portable.TranscriptEntry
 	var body portable.TranscriptBody
 	if err := json.Unmarshal(rawJSON, &body); err != nil {
 		return portable.TranscriptBody{}, warnings, fmt.Errorf("parse transcript body JSON: %w", err)
-	}
-	if entry.Role != portable.RoleDisplay {
-		if err := portable.ValidateTranscriptBody(body); err != nil {
-			return portable.TranscriptBody{}, warnings, fmt.Errorf("invalid published transcript body: %w", err)
-		}
 	}
 	return body, warnings, nil
 }

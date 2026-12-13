@@ -141,7 +141,7 @@ type pausedModel struct {
 }
 
 func (m *pausedModel) EmbedTexts(ctx context.Context, prefix string, texts []string) ([]topics.Embedding, error) {
-	if prefix == topics.PassagePrefix {
+	if prefix == topics.PassagePrefix && m.batches == 0 {
 		close(m.started)
 		<-m.resume
 	}
@@ -155,20 +155,37 @@ func TestReplaceWhileEmbedding(t *testing.T) {
 	}
 	defer s.Close()
 	m := &pausedModel{started: make(chan struct{}), resume: make(chan struct{})}
+	oldItems := make([]portable.TranscriptItem, 2*topics.MaxBatchRows+1)
+	for i := range oldItems {
+		oldItems[i] = portable.TranscriptItem{Speaker: []string{"A", "B"}[i%2], Text: "old"}
+	}
+	visible := map[string]Recording{"id": {PayloadSHA256: "old", Items: oldItems}}
 	search := func(word string) ([]Hit, error) {
-		return s.SearchPassages(ctx, word, Filters{}, 0, map[string]Recording{"id": {PayloadSHA256: word, Items: []portable.TranscriptItem{{Text: word}}}}, "model", testTokenizer{}, m)
+		return s.SearchPassages(ctx, word, Filters{}, 1, visible, "model", testTokenizer{}, m)
 	}
 	hits, err := search("old")
-	<-m.started
-	old := s.generations["id"]
 	if err != nil || len(hits) != 1 {
 		close(m.resume)
 		t.Fatal(hits, err)
 	}
+	<-m.started
+	old := s.generations["id"]
+	visible["id"] = Recording{PayloadSHA256: "new", Items: []portable.TranscriptItem{{Text: "new"}}}
 	hits, err = search("new")
 	close(m.resume)
 	s.WaitForInference()
 	if err != nil || len(hits) != 1 || hits[0].Text != "new" || old.vectors != nil || s.generations["id"].vectors != nil {
 		t.Fatal(hits, err)
+	}
+	if m.batches != 1 {
+		t.Fatalf("obsolete generation ran %d batches, want 1", m.batches)
+	}
+	if _, err := search("unrelated"); err != nil {
+		t.Fatal(err)
+	}
+	s.WaitForInference()
+	hits, err = search("unrelated")
+	if err != nil || len(hits) != 1 || hits[0].Text != "new" || m.batches != 2 {
+		t.Fatalf("replacement dense search: hits %v, error %v, passage batches %d", hits, err, m.batches)
 	}
 }

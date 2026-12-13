@@ -121,11 +121,17 @@ func (s *Index) sync(ctx context.Context, visible map[string]Recording, revision
 
 // Populate a bounded batch at a time. A failed or interrupted build never
 // exposes a partially populated set of passage vectors.
-func (g *generation) embed(ctx context.Context, count Counter, model Model) ([]*Codes, error) {
+func (s *Index) embed(ctx context.Context, id string, g *generation, count Counter, model Model) ([]*Codes, error) {
 	codes := make([]*Codes, len(g.rows))
 	for first := 0; first < len(g.rows); first += topics.MaxBatchRows {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		s.mu.Lock()
+		current := s.generations[id] == g
+		s.mu.Unlock()
+		if !current {
+			return nil, nil // Replaced or removed while another batch ran.
 		}
 		var texts []string
 		var positions []int
@@ -243,13 +249,7 @@ func (s *Index) SearchPassages(ctx context.Context, query string, f Filters, lim
 func (s *Index) build(missing map[string]*generation, count Counter, model Model) {
 	defer s.inference.Unlock()
 	for id, g := range missing {
-		s.mu.Lock()
-		current := s.generations[id] == g
-		s.mu.Unlock()
-		if !current {
-			continue
-		}
-		codes, err := g.embed(s.buildCtx, count, model)
+		codes, err := s.embed(s.buildCtx, id, g, count, model)
 		if err != nil {
 			return
 		}

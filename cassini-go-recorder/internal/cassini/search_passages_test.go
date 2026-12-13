@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"gocassini/internal/inspect"
@@ -46,6 +48,39 @@ func TestSearchPassagesWorker(t *testing.T) {
 	}
 	if err := dec.Decode(&hits); err != nil || len(hits) != 0 {
 		t.Fatal(hits, err)
+	}
+}
+
+func TestPassageWorkerWhitespace(t *testing.T) {
+	// Carry the D119 whitespace case through the verified transcription reader.
+	body := json.RawMessage(`{"format":"cassini.words.v1","wordCount":3,"items":[{"speaker":"A","text":" "},{"speaker":"A","text":" Later "},{"speaker":"A","text":"first"}]}`)
+	input := portable.TranscriptInput{ID: "words", Default: true, Format: "cassini.words.v1", WordCount: 3, Body: body}
+	manifest := portable.Manifest{Integrity: portable.Integrity{OpusSHA256: strings.Repeat("a", 64)}}
+	encoded, err := portable.EncodePublishedManifest(manifest, []portable.TranscriptInput{input}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := portable.EncodeTranscription(portable.BuildPublishedOpusTags(manifest, encoded, input.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "words.json")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var in, out, stderr bytes.Buffer
+	if err := json.NewEncoder(&in).Encode(passageRequest{Query: "later", Visible: map[string]string{"id": path}}); err != nil {
+		t.Fatal(err)
+	}
+	if code := runSearchPassages(t.Context(), []string{"--cache-root", t.TempDir()}, &in, &out, &stderr); code != 0 {
+		t.Fatal(code, stderr.String())
+	}
+	var hits []passages.Hit
+	if err := json.NewDecoder(&out).Decode(&hits); err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].Text != "Later first" || !slices.Equal(hits[0].Positions, []int{1, 2}) || !slices.Equal(hits[0].Turns, []int{0}) {
+		t.Fatalf("unexpected whitespace passage: %+v", hits)
 	}
 }
 
