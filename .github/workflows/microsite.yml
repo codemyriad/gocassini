@@ -114,6 +114,7 @@ jobs:
               curl -fsS --max-time 10 https://dist.gocassini.com/embed/v1/i18n/de.json | jq -e 'type == "object"' >/dev/null; then
               exit 0
             fi
+            echo "Waiting for the dist viewer and its assets (attempt $attempt of 30)"
             sleep 10
           done
           echo "::error::The public embed channel is missing the legacy URL fix or its assets."
