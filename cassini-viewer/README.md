@@ -32,7 +32,11 @@ All production builds also generate external JavaScript source maps containing
 the original source. Publish the `.map` files beside their matching scripts:
 standalone maps live in `dist/assets/`, and embedded/public builds emit
 `viewer.js.map` in their output directory. Keep each map paired with the exact
-bundle that produced it. The microsite embed sync includes the map automatically.
+bundle that produced it. The release job runs
+`npm run pack:embed -w cassini-viewer -- --version <version> --out <absolute-dir>`
+to include the public script, map, CSS, translations and checksums. The dist
+publisher verifies that archive and promotes it to the v1 channel. See
+[the public contract](ATTRIBUTES.md) for hosting and version pins.
 
 At runtime the app loads `catalog.json`, then fetches the selected meeting artifact from the
 directory listed in that catalog entry. If exactly one meeting is listed, the app opens it

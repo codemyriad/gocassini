@@ -4,3 +4,6 @@
 /docs/getting-started/quick-start   /docs/getting-started/install    301
 /docs/guides/overview               /docs                            301
 /docs/guides/configuration          /docs/guides/ai-providers        301
+
+# Keep old viewer snippets and their sibling assets working.
+/embed/v1/*  https://dist.gocassini.com/embed/v1/:splat  302
