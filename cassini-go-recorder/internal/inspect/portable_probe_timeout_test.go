@@ -21,7 +21,7 @@ func TestProbePortableAudioIsBounded(t *testing.T) {
 	defer func(was time.Duration) { probeTimeout = was }(probeTimeout)
 	probeTimeout = 200 * time.Millisecond
 	started := time.Now()
-	_, err := probePortableAudio(filepath.Join(bin, "meeting.opus"))
+	_, err := probePortableAudio(t.Context(), filepath.Join(bin, "meeting.opus"))
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v", err)
 	}

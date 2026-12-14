@@ -80,14 +80,22 @@ type TranscriptBody struct {
 	Items     []TranscriptItem `json:"items"`
 }
 
-// ValidateTranscriptBody enforces the published cassini.words.v1 body shape.
-// Each timed item is one word; paragraph-sized text belongs in a display body instead.
-func ValidateTranscriptBody(body TranscriptBody) error {
+// ValidateTranscriptShape checks the words format and its source item count.
+func ValidateTranscriptShape(body TranscriptBody) error {
 	if body.Format != "cassini.words.v1" {
 		return fmt.Errorf("unsupported words transcript format %q", body.Format)
 	}
 	if body.WordCount != len(body.Items) {
 		return fmt.Errorf("words transcript wordCount=%d does not match %d items", body.WordCount, len(body.Items))
+	}
+	return nil
+}
+
+// ValidateTranscriptBody enforces the published cassini.words.v1 body shape.
+// Each timed item is one word; paragraph-sized text belongs in a display body instead.
+func ValidateTranscriptBody(body TranscriptBody) error {
+	if err := ValidateTranscriptShape(body); err != nil {
+		return err
 	}
 	for index, item := range body.Items {
 		text := strings.TrimSpace(item.Text)
