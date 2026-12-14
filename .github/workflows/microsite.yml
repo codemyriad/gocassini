@@ -67,11 +67,6 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # The public embed (D-775) is built from cassini-viewer and COMMITTED under
-  # cassini-microsite/public/embed/v1/. Committed build output drifts unless
-  # something checks it, so this is that something: it rebuilds the bundle and
-  # fails if the committed pair is not what the source produces. See
-  # cassini-microsite/scripts/sync-embed.mjs for why it is committed at all.
   embed:
     runs-on: ubuntu-26.04
     steps:
@@ -87,8 +82,8 @@ jobs:
       - name: Install the web workspace
         run: npm ci
 
-      - name: The committed embed is what the source builds
-        run: node cassini-microsite/scripts/sync-embed.mjs --check
+      - name: Pack and verify the release embed
+        run: npm run pack:embed -w cassini-viewer -- --version ci --out "$RUNNER_TEMP/embed"
 
   # Deploy what the build job tested. `wrangler deploy` reads wrangler.jsonc
   # (Worker name, account, custom domains) and uploads ./dist as static assets.

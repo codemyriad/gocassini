@@ -175,6 +175,17 @@ jobs:
           python3 scripts/verify-compatibility-package.py \
             build/artifacts/appstore/gocassini.tar.gz qualified/release-evidence.json \
             > qualified/candidate-package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: cassini-microsite/.nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Pack the public viewer from the same commit before release approval
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          npm ci
+          npm run pack:embed -w cassini-viewer -- --version "$VERSION" --out "$GITHUB_WORKSPACE/qualified/embed"
       - uses: actions/upload-artifact@v7
         with:
           name: verified-release-evidence-${{ github.run_attempt }}
@@ -268,6 +279,7 @@ jobs:
           fi
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             build/artifacts/appstore/gocassini.tar.gz build/artifacts/appstore/gocassini.tar.gz.sha256 \
+            "qualified/embed/cassini-embed-${VERSION}.tar.gz" "qualified/embed/cassini-embed-${VERSION}.tar.gz.sha256" \
             qualified/release-evidence.json qualified/release-evidence.md qualified/release-package.json
           if [[ "$PUBLISH" == "true" ]]; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

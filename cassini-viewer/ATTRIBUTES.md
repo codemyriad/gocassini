@@ -4,8 +4,8 @@ Show one Cassini recording — its audio, transcript, speakers, summary and the
 tags inside it — in any page, from a URL.
 
 ```html
-<script src="https://gocassini.com/embed/v1/viewer.js"></script>
-<cassini-meeting src="https://gocassini.com/nextcloud-conf-2026/talk.opus"></cassini-meeting>
+<script src="/embed/v1/viewer.js"></script>
+<cassini-meeting src="/recordings/talk.opus"></cassini-meeting>
 ```
 
 This file is the published surface. The implementation is
@@ -33,7 +33,7 @@ different languages both use the language of the one added last.
 Every language but English is a small file the script fetches from beside
 itself (`/embed/v1/i18n/<lang>.json`) before the viewer appears. A page with a
 Content Security Policy that limits `connect-src` must allow
-`https://gocassini.com` there to show a language other than English; without
+the viewer host there to show a language other than English; without
 it the viewer shows in English.
 
 ## Events
@@ -84,6 +84,7 @@ match the same tags seen inside Nextcloud.
 - **`viewer.js` and `viewer.css` together, in one directory.** The script finds
   its stylesheet as a sibling of its own URL. Serving them apart, or mixing
   versions, gives you an unstyled viewer.
+- **Keep `viewer.js.map` and the `i18n/` directory beside the script.** Allow cross-origin reads of the language files.
 - **`Access-Control-Allow-Origin` on the recording.** The script tag itself
   needs no CORS, but the recording is fetched by script, so it is a cross-origin
   read whenever the embedding page is not on the recording's origin.
@@ -99,9 +100,10 @@ and picks up every compatible release without being re-pasted. A breaking change
 to the attributes above ships as `/embed/v2/` alongside it, and `/embed/v1/`
 keeps answering.
 
-Exact-version pins (`/embed/v1.2.3/`) are not published yet. They are additive —
-a new directory beside this one — so they can be introduced without moving
-anything, once somebody needs to freeze a version.
+To freeze a build, extract a release archive under a version-specific path,
+for example `/embed/1.2.3/`, and use that path in your script tag. Keep the
+versioned files together. For cross-origin embeds, allow the viewer host in
+your page's script, style and connection policies.
 
 ## Styling and isolation
 
