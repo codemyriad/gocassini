@@ -112,7 +112,7 @@ const description = showInsights
         </div>
       </div>
       {/* Unbundled on purpose: the script finds viewer.css beside its own URL. */}
-      <script is:inline src="https://dist.gocassini.com/embed/v1/viewer.js"></script>
+      <script is:inline src={`${base}embed/v1/viewer.js`}></script>
     </div>
 
     {/* ===================== Transcription and insights =====================

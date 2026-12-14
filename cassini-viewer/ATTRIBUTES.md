@@ -4,8 +4,8 @@ Show one Cassini recording — its audio, transcript, speakers, summary and the
 tags inside it — in any page, from a URL.
 
 ```html
-<script src="https://dist.gocassini.com/embed/v1/viewer.js"></script>
-<cassini-meeting src="https://gocassini.com/nextcloud-conf-2026/voice-is-context--20260918T152131.opus"></cassini-meeting>
+<script src="/embed/v1/viewer.js"></script>
+<cassini-meeting src="/recordings/talk.opus"></cassini-meeting>
 ```
 
 This file is the published surface. The implementation is
@@ -33,7 +33,7 @@ different languages both use the language of the one added last.
 Every language but English is a small file the script fetches from beside
 itself (`/embed/v1/i18n/<lang>.json`) before the viewer appears. A page with a
 Content Security Policy that limits `connect-src` must allow
-`https://dist.gocassini.com` there to show a language other than English; without
+the viewer host there to show a language other than English; without
 it the viewer shows in English.
 
 ## Events
@@ -100,10 +100,10 @@ and picks up every compatible release without being re-pasted. A breaking change
 to the attributes above ships as `/embed/v2/` alongside it, and `/embed/v1/`
 keeps answering.
 
-To freeze a build, use `https://dist.gocassini.com/embed/<version>/viewer.js`
-with a published version such as `main-<commit>` or a release number without
-its leading v. Old `gocassini.com/embed/v1/` URLs redirect to dist. If your
-page restricts script, style or connection origins, allow dist.gocassini.com.
+To freeze a build, extract a release archive under a version-specific path,
+for example `/embed/1.2.3/`, and use that path in your script tag. Keep the
+versioned files together. For cross-origin embeds, allow the viewer host in
+your page's script, style and connection policies.
 
 ## Styling and isolation
 

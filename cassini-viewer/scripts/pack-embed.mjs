@@ -6,11 +6,7 @@
 // Builds the viewer (npm run build:public, which asserts the single-bundle shape)
 // and writes cassini-embed-<version>.tar.gz holding viewer.js, viewer.js.map, viewer.css, i18n/*.json and
 // SHA256SUMS, plus a .sha256 beside it. The release workflow attaches both to
-// the GitHub release. That tarball is the embed's published build. Whoever
-// hosts the embed serves its files together from one directory: that is
-// https://dist.gocassini.com/embed/<version>/, or anyone self-hosting it
-// (ATTRIBUTES.md, "What you must serve").
-//
+// the GitHub release. See ATTRIBUTES.md for self-hosting.
 // --no-build packs whatever dist/public already holds.
 
 import { execFileSync } from "node:child_process";
@@ -23,7 +19,6 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const viewerDir = resolve(here, "..");
 const builtDir = join(viewerDir, "dist", "public");
-
 
 function argValue(name) {
   const index = process.argv.indexOf(name);
@@ -43,7 +38,7 @@ if (!process.argv.includes("--no-build")) {
 
 const locales = readdirSync(join(builtDir, "i18n")).sort();
 if (!locales.length || locales.some(name => !/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\.json$/.test(name))) {
-  throw new Error("Expected i18n language files supported by the dist publisher");
+  throw new Error("Expected i18n language files named by locale");
 }
 const FILES = ["viewer.js", "viewer.js.map", "viewer.css", ...locales.map(name => "i18n/" + name)];
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");

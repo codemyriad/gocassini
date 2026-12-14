@@ -73,7 +73,7 @@ describe("findEmbedScriptSrc", () => {
 describe("embedStylesheetHref", () => {
   it("is the script's sibling, which is what makes a version directory work", () => {
     expect(embedStylesheetHref("https://gocassini.com/embed/v1/viewer.js")).toBe(
-      "https://dist.gocassini.com/embed/v1/viewer.css",
+      "https://gocassini.com/embed/v1/viewer.css",
     );
     expect(embedStylesheetHref("https://gocassini.com/embed/v1.2.3/viewer.js")).toBe(
       "https://gocassini.com/embed/v1.2.3/viewer.css",
@@ -150,21 +150,9 @@ describe("the embed's language", () => {
 });
 
 describe("language files", () => {
-  it("bypasses the old hosts' cross-origin redirects and preserves self-hosted paths", () => {
-    expect(embedLanguageHref("https://gocassini.codemyriad.io/embed/v1/viewer.js", "fr")).toBe(
-      "https://dist.gocassini.com/embed/v1/i18n/fr.json",
-    );
-    expect(embedLanguageHref("https://example.org/embed/v1/viewer.js?v=3", "fr")).toBe(
-      "https://example.org/embed/v1/i18n/fr.json?v=3",
-    );
-    expect(embedLanguageHref("https://gocassini.com/custom/viewer.js", "fr")).toBe(
-      "https://gocassini.com/custom/i18n/fr.json",
-    );
-  });
-
-  it("keeps the script cache-buster", () => {
+  it("sit beside the script, cache-buster and all", () => {
     expect(embedLanguageHref("https://gocassini.com/embed/v1/viewer.js?v=3", "de-DE")).toBe(
-      "https://dist.gocassini.com/embed/v1/i18n/de-DE.json?v=3",
+      "https://gocassini.com/embed/v1/i18n/de-DE.json?v=3",
     );
     expect(embedLanguageHref("", "fr")).toBe("i18n/fr.json");
   });

@@ -32,11 +32,31 @@ All production builds also generate external JavaScript source maps containing
 the original source. Publish the `.map` files beside their matching scripts:
 standalone maps live in `dist/assets/`, and embedded/public builds emit
 `viewer.js.map` in their output directory. Keep each map paired with the exact
-bundle that produced it. The release job runs
+bundle that produced it.
+
+## Updating the public viewer
+
+Edit the shared component or `src/public.ts`, then run these commands from
+the repository root with Node 22 and GNU tar installed.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test -w cassini-viewer
+npm run pack:embed -w cassini-viewer -- --version local --out "$PWD/build/embed"
+```
+
+The archive is self-contained. Extract it into an empty directory and run
+`sha256sum -c SHA256SUMS` there. Serve the directory as static files.
+[The embed contract](ATTRIBUTES.md) explains how to load a recording.
+The runtime locates styles and translations beside its script, so you can
+use your own host. No deployment credentials are needed to build or test it.
+
+The release workflow runs
 `npm run pack:embed -w cassini-viewer -- --version <version> --out <absolute-dir>`
-to include the public script, map, CSS, translations and checksums. The dist
-publisher verifies that archive and promotes it to the v1 channel. See
-[the public contract](ATTRIBUTES.md) for hosting and version pins.
+to include the public script, map, CSS, translations and checksums. It attaches the archive and its SHA-256 file to the GitHub release. Hosts choose when to adopt it.
+
+## Standalone meeting library
 
 At runtime the app loads `catalog.json`, then fetches the selected meeting artifact from the
 directory listed in that catalog entry. If exactly one meeting is listed, the app opens it
@@ -95,6 +115,7 @@ From the repository root, install the workspace and Chromium once:
 
 ```bash
 npm ci
+npx playwright install chromium
 npm exec -w cassini-viewer -- playwright install chromium
 ```
 

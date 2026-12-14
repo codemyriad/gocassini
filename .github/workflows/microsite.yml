@@ -104,22 +104,6 @@ jobs:
           name: microsite-dist
           path: cassini-microsite/dist
 
-      # Never replace working legacy URLs while the dist channel is incomplete.
-      - name: Check the published viewer before switching the microsite
-        run: |
-          for attempt in {1..30}; do
-            if curl -fsS --max-time 10 https://dist.gocassini.com/embed/v1/viewer.js -o "$RUNNER_TEMP/viewer.js" &&
-              grep -q 'dist.gocassini.com' "$RUNNER_TEMP/viewer.js" &&
-              curl -fsS --max-time 10 https://dist.gocassini.com/embed/v1/viewer.css -o /dev/null &&
-              curl -fsS --max-time 10 https://dist.gocassini.com/embed/v1/i18n/de.json | jq -e 'type == "object"' >/dev/null; then
-              exit 0
-            fi
-            echo "Waiting for the dist viewer and its assets (attempt $attempt of 30)"
-            sleep 10
-          done
-          echo "::error::The public embed channel is missing the legacy URL fix or its assets."
-          exit 1
-
       - name: Deploy to the gocassini Worker
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:

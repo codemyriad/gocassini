@@ -2,7 +2,7 @@
 //
 // One recording, in any page, from a URL:
 //
-//   <script src="https://dist.gocassini.com/embed/v1/viewer.js"></script>
+//   <script src="https://gocassini.com/embed/v1/viewer.js"></script>
 //   <cassini-meeting src="https://gocassini.com/talk/talk.opus"></cassini-meeting>
 //
 // The attribute contract is ATTRIBUTES.md, which is the published surface; this
@@ -205,14 +205,7 @@ function siblingHref(scriptSrc: string, name: string): string {
     return name;
   }
   try {
-    const base = new URL(scriptSrc);
-    // currentScript.src keeps the original URL after a redirect. Third-party
-    // pages cannot fetch locale JSON through a redirect without CORS headers.
-    if (base.pathname === "/embed/v1/viewer.js" &&
-        (base.origin === "https://gocassini.com" || base.origin === "https://gocassini.codemyriad.io")) {
-      base.hostname = "dist.gocassini.com";
-    }
-    return new URL(name + queryOf(scriptSrc), base).toString();
+    return new URL(name + queryOf(scriptSrc), scriptSrc).toString();
   } catch {
     return name;
   }
@@ -220,7 +213,7 @@ function siblingHref(scriptSrc: string, name: string): string {
 
 // Fetch a language file and make it the locale's dictionary, laid over English
 // so a string it lacks reads in English. False when it could not be had: a CSP
-// without dist.gocassini.com in connect-src, a 404, offline, or no answer within
+// without gocassini.com in connect-src, a 404, offline, or no answer within
 // timeoutMs. The viewer waits for this before it shows anything, so a stalled
 // request must not leave it blank; the caller then stays in English.
 export const EMBED_LANGUAGE_TIMEOUT_MS = 5000;
