@@ -1,3 +1,4 @@
+import { displayTiming, exactMultilingualTokens, normalizeAlignmentToken, tokenizeDisplayText } from "../../scripts/display-tokens.mjs";
 import type {
   DisplayTranscriptV1,
   ReadableTranscriptV1,
@@ -1218,10 +1219,9 @@ export function buildDisplayTranscriptFromArtifacts(
           .filter((word): word is NonNullable<typeof word> & { id: string } => typeof word.id === "string" && word.id.trim() !== "")
           .map((word, index) => [word.id, index]),
       );
-      const alignment = alignReadableTokensToSourceWords(
-        sourceWords,
-        typeof block.text === "string" ? block.text : "",
-      );
+      const text = typeof block.text === "string" ? block.text : "";
+      const exact = exactMultilingualTokens(sourceWords, text);
+      const aligned = exact ?? alignReadableTokensToSourceWords(sourceWords, text).tokens;
       const fallbackStartMs =
         sourceWords.length > 0
           ? safeToInt(sourceWords[0]?.startMs, safeToInt(block.startMs, 0))
@@ -1237,7 +1237,7 @@ export function buildDisplayTranscriptFromArtifacts(
                 safeToInt(block.endMs, fallbackStartMs),
               )
             : safeToInt(block.endMs, fallbackStartMs);
-      const exactTokens = alignment.tokens.map((token) => {
+      const exactTokens = aligned.map((token) => {
         const matchedWords = token.sourceWordIds
           .map((wordId) => sourceWordById.get(wordId))
           .filter((word): word is NonNullable<typeof word> => Boolean(word));
@@ -1260,24 +1260,12 @@ export function buildDisplayTranscriptFromArtifacts(
           alignment: "none" as const,
         };
       });
-      const tokens = interpolateUntimedWordRuns(
+      const tokens = exact ? exactTokens : interpolateUntimedWordRuns(
         exactTokens,
         fallbackStartMs,
         fallbackEndMs,
         sourceWords,
         sourceWordIndexById,
-      );
-      const wordCount = tokens.filter((token) => token.kind === "word").length;
-      const timedWordCount = tokens.filter(
-        (token) =>
-          token.kind === "word" &&
-          Number.isInteger(token.startMs) &&
-          Number.isInteger(token.endMs),
-      ).length;
-      const timedTokens = tokens.filter(
-        (token) =>
-          Number.isInteger(token.startMs) &&
-          Number.isInteger(token.endMs),
       );
       return {
         id:
@@ -1290,16 +1278,9 @@ export function buildDisplayTranscriptFromArtifacts(
           typeof block.speakerLabel === "string" && block.speakerLabel.trim() !== ""
             ? block.speakerLabel
             : speakerLabels.get(block.speaker) || "Unknown speaker",
-        startMs: timedTokens.length > 0 ? safeToInt(timedTokens[0]?.startMs, fallbackStartMs) : fallbackStartMs,
-        endMs:
-          timedTokens.length > 0
-            ? safeToInt(timedTokens[timedTokens.length - 1]?.endMs, fallbackEndMs)
-            : fallbackEndMs,
-        text: typeof block.text === "string" ? block.text : "",
+        ...displayTiming(tokens, fallbackStartMs, fallbackEndMs),
+        text,
         sourceSegmentIds,
-        wordCount,
-        timedWordCount,
-        timingCoverage: wordCount === 0 ? 1 : timedWordCount / wordCount,
         tokens,
       };
     }),
@@ -2005,39 +1986,6 @@ function resolvedSegmentsLookCompatible({
   const resolvedEndMs = Math.max(...resolvedSegments.map((segment) => safeToInt(segment.endMs, blockEndMs)));
   const resolvedDurationMs = Math.max(0, resolvedEndMs - resolvedStartMs);
   return resolvedDurationMs >= Math.max(1000, Math.floor(blockDurationMs / 2));
-}
-
-function tokenizeDisplayText(text: string): Array<{
-  text: string;
-  spaceBefore: boolean;
-  kind: "word" | "punctuation";
-}> {
-  const tokenPattern = /[A-Za-z0-9]+(?:[.'’/_-][A-Za-z0-9]+)*|[^\w\s]/gu;
-  const tokens: Array<{ text: string; spaceBefore: boolean; kind: "word" | "punctuation" }> = [];
-  let match: RegExpExecArray | null;
-  let cursor = 0;
-  while ((match = tokenPattern.exec(text)) !== null) {
-    const prefix = text.slice(cursor, match.index);
-    const tokenText = match[0];
-    tokens.push({
-      text: tokenText,
-      spaceBefore: /\s/u.test(prefix),
-      kind: isWordToken(tokenText) ? "word" : "punctuation",
-    });
-    cursor = match.index + tokenText.length;
-  }
-  return tokens;
-}
-
-function normalizeAlignmentToken(token: string): string {
-  return String(token ?? "")
-    .replaceAll("’", "'")
-    .toLowerCase()
-    .replace(/^[^\w']+|[^\w']+$/gu, "");
-}
-
-function isWordToken(token: string): boolean {
-  return normalizeAlignmentToken(token) !== "";
 }
 
 function alignReadableTokensToSourceWords(
