@@ -83,4 +83,4 @@ Material that spans components and isn't owned by any single one:
 ## What this doc deliberately does not cover
 
 - Component internals — see each component's `docs/architecture-overview.md`.
-- Live recording packet truth, drift correction, or remux planning — see [cassini-go-recorder/docs/](../cassini-go-recorder/docs/) (`formats.md`, `muxing.md`, `timelines.md`, `architecture-migration-status.md`).
+- Live recording packet truth, drift correction, or remux planning — see [cassini-go-recorder/docs/](../cassini-go-recorder/docs/) (`formats.md`, `muxing.md`, `timelines.md`).

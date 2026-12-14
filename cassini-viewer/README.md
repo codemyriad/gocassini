@@ -150,7 +150,7 @@ Portable meetings are expected to carry enough metadata for the viewer to answer
 - how long it is
 - who is speaking
 - when the file was processed
-- which speech-to-text and cleanup pipeline produced the transcript
+- which speech-to-text pipeline produced the transcript
 
 For current Cassini files, the important fields are:
 
@@ -182,8 +182,9 @@ files.
 
 ## Static export
 
-The preferred suite-level entry point for static publishing lives in
-`cassini-publisher`. Build self-contained browser packages from:
+`./bin/cassini publish` is the preferred way to publish `.meeting` bundles. The
+exporter it runs lives in `cassini-publisher` and can also be called directly.
+Build self-contained browser packages from:
 
 - directories that already contain `manifest.json`-style meeting artifacts, or
 - processed `.opus` recordings produced by `cassini` (`.opus` files that contain

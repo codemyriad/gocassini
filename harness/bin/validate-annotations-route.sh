@@ -29,7 +29,7 @@
 # What it does NOT cover:
 #   - the operator's own 412 retry loop. Racing two real writers is not
 #     deterministic, so that is unit-tested against a fake Nextcloud
-#     (cassini-operator/internal/operator/annotations_meetings_test.go);
+#     (the annotation tests in cassini-operator/internal/operator/);
 #   - the projection (annotations.sqlite3), annotations/tags, tag narrowing;
 #   - carrying marks through a republish;
 #   - If-Match against a real recording. If Nextcloud ignored the header, that

@@ -263,8 +263,7 @@ If you are new to this package, read in this order:
 5. `internal/talk/session_artifact.go`
 6. `pkg/core/session/types.go`
 7. `pkg/core/remux/artifact.go`
-8. `docs/architecture-migration-status.md`
-9. `docs/formats.md`, `docs/timelines.md`, `docs/muxing.md`, and `docs/mkv-format.md`
-10. `internal/cassini/build.go` and `docs/transcription-pipeline.md`
+8. `docs/formats.md`, `docs/timelines.md`, `docs/muxing.md`, and `docs/mkv-format.md`
+9. `internal/cassini/build.go` and `docs/transcription-pipeline.md`
 
 That path will give you the “what”, then the runtime flow, then the artifact contract, then the deeper timing/remux design, then the transcription pipeline that consumes the recorder’s output.

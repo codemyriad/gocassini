@@ -119,6 +119,5 @@ mismatching base. Paired `SHERPA_ONNXRUNTIME_INCLUDE_DIR` and
 `SHERPA_ONNXRUNTIME_LIB_DIR` overrides are available for diagnostics; the wrapper
 rebuilds against pinned archives on the next default invocation.
 
-The patches under `harness/patches` are historical research experiments and
-are not production build inputs. The source fork contains native regression
+The source fork contains native regression
 tests and an independent numerical reference generator for upstream review.

@@ -50,15 +50,9 @@ Run:
 ```
 
 This script starts the Go recorder and drives Go player clients through the shared
-`../cassini-player/bin/stream-video.sh` wrapper over the shared lab harness.
+`../harness/bin/stream-video.sh` script in the shared lab harness.
 
 ## Known Gaps
 
 - Resolution adaptation inside a single continuous player session is not yet simulated.
 - Explicit packet-loss/jitter shaping is not yet part of the harness.
-
-## Planned Architecture Workstream
-
-- keep Talk capture MKV-first while tightening the embedded metadata contract
-- keep compatibility diagnostics between legacy `.csr` paths and session-artifact truth where still useful
-- continue expanding session artifact/event diagnostics as first-class debug artifacts behind the `cassini-diagnostics` surface

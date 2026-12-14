@@ -7,7 +7,6 @@ This document covers the Matroska (`.mkv`) format as Cassini uses it — the con
 - The general MKV/Matroska format: brief primer below; for the full spec see [matroska.org](https://www.matroska.org/technical/elements.html) and [EBML RFC 8794](https://datatracker.ietf.org/doc/rfc8794/).
 - The capture-time formats that *feed* the MKV (`.rtplog`, session artifact): see [`formats.md`](formats.md).
 - The *process* of building the MKV from session artifacts: see [`muxing.md`](muxing.md).
-- Strategic direction for MKV as the primary artifact: see [`architecture-migration-status.md`](architecture-migration-status.md).
 
 ## Matroska in 90 seconds
 
@@ -45,7 +44,7 @@ embeddedReportSchema = "cassini.embedded-report.v1"
 embeddedReportFile   = "cassini-report.v1.json"
 ```
 
-If any of these are absent, the MKV predates V1 and should be upgraded via `cmd/gocassini-upgrade-mkv` — see "Legacy upgrade" below.
+If any of these are absent, the MKV predates V1.
 
 ## Container-level tags
 
@@ -203,36 +202,9 @@ Key choices:
 - `-copyts` — used in upstream single-track composition (see `composeSingleTrackMKV`) so sparse packet timelines aren't flattened. Not used here for the multitrack merge.
 - The attachment is added with `-metadata:s:t:0 mimetype=…` and `filename=…` because attachments are streams in ffmpeg's model.
 
-### 2. Legacy MKV upgrade
-
-[`pkg/core/remux/upgrade.go:126-147`](../pkg/core/remux/upgrade.go#L126-L147) — `cmd/gocassini-upgrade-mkv`.
-
-Used when an older MKV exists alongside a legacy `<meeting>.mkv.json` recorder report but no `sessions/<id>/` directory. The upgrader:
-
-1. Loads the legacy report.
-2. Reconstructs a `session.Session` from it.
-3. Runs the same `containerMetadataEntries` / `streamMetadataEntries` / `writeEmbeddedReportFile` path.
-4. Calls ffmpeg to copy the existing audio/video streams unchanged while injecting the V1 metadata and attachment.
-
-Sketch:
-
-```bash
-ffmpeg -y -v error -i legacy.mkv \
-  -map 0:0 -map 0:1 … \
-  -c copy \
-  -metadata title=<…> -metadata cassini_format=cassini-meeting-mkv-v1 … \
-  -metadata:s:a:0 title=<…> ltid=<…> … \
-  -attach cassini-report.v1.json \
-    -metadata:s:t:0 mimetype=application/json \
-    -metadata:s:t:0 filename=cassini-report.v1.json \
-  legacy.v1.mkv
-```
-
-Output filename defaults to `<input-without-ext>.v1.mkv`.
-
 ## What does *not* belong in the MKV
 
-Per [`architecture-migration-status.md:75-78`](architecture-migration-status.md#L75-L78), Cassini deliberately keeps host-local and privacy-sensitive details *out* of embedded metadata when they don't belong in a portable artifact. Concrete examples that are intentionally not embedded as tags:
+Cassini deliberately keeps host-local and privacy-sensitive details *out* of embedded metadata when they don't belong in a portable artifact. Concrete examples that are intentionally not embedded as tags:
 
 - Bot credentials, OAuth tokens, signaling URLs
 - Local filesystem paths from the recorder host
@@ -278,5 +250,4 @@ recorder runtime  →  session artifact  →  multitrack MKV  →  cassini build
 - [`formats.md`](formats.md) — `.rtplog` format that feeds the MKV
 - [`muxing.md`](muxing.md) — the remux process and offset planning
 - [`transcription-pipeline.md`](transcription-pipeline.md) — what consumes the MKV
-- [`architecture-migration-status.md`](architecture-migration-status.md) — strategic direction for the MKV as primary artifact
 - [`pkg/core/remux/metadata.go`](../pkg/core/remux/metadata.go) — the canonical source for tag/attachment schema
