@@ -205,7 +205,14 @@ function siblingHref(scriptSrc: string, name: string): string {
     return name;
   }
   try {
-    return new URL(name + queryOf(scriptSrc), scriptSrc).toString();
+    const base = new URL(scriptSrc);
+    // currentScript.src keeps the original URL after a redirect. Third-party
+    // pages cannot fetch locale JSON through a redirect without CORS headers.
+    if (base.pathname === "/embed/v1/viewer.js" &&
+        (base.origin === "https://gocassini.com" || base.origin === "https://gocassini.codemyriad.io")) {
+      base.hostname = "dist.gocassini.com";
+    }
+    return new URL(name + queryOf(scriptSrc), base).toString();
   } catch {
     return name;
   }
@@ -213,7 +220,7 @@ function siblingHref(scriptSrc: string, name: string): string {
 
 // Fetch a language file and make it the locale's dictionary, laid over English
 // so a string it lacks reads in English. False when it could not be had: a CSP
-// without gocassini.com in connect-src, a 404, offline, or no answer within
+// without dist.gocassini.com in connect-src, a 404, offline, or no answer within
 // timeoutMs. The viewer waits for this before it shows anything, so a stalled
 // request must not leave it blank; the caller then stays in English.
 export const EMBED_LANGUAGE_TIMEOUT_MS = 5000;
