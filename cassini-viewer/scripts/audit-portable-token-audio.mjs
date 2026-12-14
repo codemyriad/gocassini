@@ -3,6 +3,7 @@ import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, basename, join } from "node:path";
 
+import { normalizeAlignmentToken } from "./display-tokens.mjs";
 import {
   buildDisplayTranscriptFromArtifacts,
   buildReadableTranscriptFromPortable,
@@ -149,9 +150,10 @@ function loadPortableManifestWithDisplay(audioPath) {
   };
 }
 
-function findTargetToken(manifest, snippet, word, occurrence) {
+export function findTargetToken(manifest, snippet, word, occurrence) {
   const blocks = Array.isArray(manifest?.displayTranscript?.blocks) ? manifest.displayTranscript.blocks : [];
   const normalizedTarget = normalizeAlignmentToken(word);
+  if (!normalizedTarget) throw new Error("target must contain a letter or number");
   let seen = 0;
 
   for (let blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
@@ -162,7 +164,7 @@ function findTargetToken(manifest, snippet, word, occurrence) {
     const tokens = Array.isArray(block?.tokens) ? block.tokens : [];
     for (let tokenIndex = 0; tokenIndex < tokens.length; tokenIndex += 1) {
       const token = tokens[tokenIndex];
-      if (normalizeAlignmentToken(token?.text) !== normalizedTarget) {
+      if (typeof token?.text !== "string" || normalizeAlignmentToken(token.text) !== normalizedTarget) {
         continue;
       }
       seen += 1;
@@ -291,13 +293,6 @@ function computeWordOverlap(heardWords, expectedWords) {
     matched,
     total: Math.max(heardWords.length, 1),
   };
-}
-
-function normalizeAlignmentToken(token) {
-  return String(token ?? "")
-    .replaceAll("’", "'")
-    .toLowerCase()
-    .replace(/^[^\w']+|[^\w']+$/gu, "");
 }
 
 function safeToInt(value, fallback) {

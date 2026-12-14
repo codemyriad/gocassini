@@ -88,6 +88,7 @@ COPY cassini-publisher/bin/export-static-meetings.sh /opt/cassini/cassini-publis
 COPY cassini-viewer/package.json /opt/cassini/cassini-viewer/package.json
 COPY cassini-viewer/scripts/export-static-meetings.mjs /opt/cassini/cassini-viewer/scripts/export-static-meetings.mjs
 COPY cassini-viewer/scripts/meeting-start.mjs /opt/cassini/cassini-viewer/scripts/meeting-start.mjs
+COPY cassini-viewer/scripts/display-tokens.mjs /opt/cassini/cassini-viewer/scripts/display-tokens.mjs
 COPY --from=viewer-builder /src/cassini-viewer/dist /opt/cassini/cassini-viewer/dist
 COPY deployment/operator-entrypoint.sh /usr/local/bin/cassini-operator-entrypoint.sh
 

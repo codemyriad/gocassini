@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { tokenizeDisplayText } from "./display-tokens.mjs";
 import { readPortableMeeting } from "./export-static-meetings.mjs";
 
 function main(argv = process.argv.slice(2)) {
@@ -81,16 +82,15 @@ function inspectSnippet(manifest, snippet) {
     return;
   }
 
-  const snippetTokens = tokenizeDisplayText(snippet).map((token) => token.text);
   for (const { block, index } of matchingBlocks) {
     const blockTokens = Array.isArray(block.tokens) ? block.tokens : [];
-    const startIndex = findTokenSequence(blockTokens, snippetTokens);
+    const span = findTokenSpan(blockTokens, snippet);
     console.log(`block ${index}: ${block.startMs}-${block.endMs}`);
-    if (startIndex < 0) {
+    if (!span) {
       console.log("  block text contains the snippet, but token-sequence matching failed");
       continue;
     }
-    const endIndex = startIndex + snippetTokens.length - 1;
+    const { startIndex, endIndex } = span;
     console.log(`  token span: ${startIndex}-${endIndex}`);
     for (let tokenIndex = startIndex; tokenIndex <= endIndex; tokenIndex += 1) {
       const token = blockTokens[tokenIndex];
@@ -117,48 +117,34 @@ function formatTiming(startMs, endMs) {
   return `${startMs}-${endMs}`;
 }
 
-function tokenizeDisplayText(text) {
-  const tokenPattern = /[A-Za-z0-9]+(?:[.'’/_-][A-Za-z0-9]+)*|[^\w\s]/gu;
-  const tokens = [];
-  let match;
-  let cursor = 0;
-  while ((match = tokenPattern.exec(text)) !== null) {
-    const prefix = text.slice(cursor, match.index);
-    const tokenText = match[0];
-    tokens.push({
-      text: tokenText,
-      spaceBefore: /\s/u.test(prefix),
-      kind: normalizeAlignmentToken(tokenText) === "" ? "punctuation" : "word",
-    });
-    cursor = match.index + tokenText.length;
-  }
-  return tokens;
-}
-
-function normalizeAlignmentToken(token) {
-  return String(token ?? "")
-    .replaceAll("’", "'")
-    .toLowerCase()
-    .replace(/^[^\w']+|[^\w']+$/gu, "");
-}
-
-function findTokenSequence(tokens, snippetTokenTexts) {
-  if (snippetTokenTexts.length === 0) {
-    return -1;
-  }
-  for (let startIndex = 0; startIndex <= tokens.length - snippetTokenTexts.length; startIndex += 1) {
-    let matches = true;
-    for (let offset = 0; offset < snippetTokenTexts.length; offset += 1) {
-      if (tokens[startIndex + offset]?.text !== snippetTokenTexts[offset]) {
-        matches = false;
-        break;
+export function findTokenSpan(tokens, snippet) {
+  // A single source interval can contain punctuation, and consecutive
+  // intervals can have no separating space. Prefer the recorded boundaries.
+  for (let startIndex = 0; startIndex < tokens.length; startIndex++) {
+    let cursor = 0;
+    for (let i = startIndex; i < tokens.length; i++) {
+      const token = tokens[i];
+      if (i > startIndex && token?.spaceBefore) {
+        if (snippet[cursor] !== " ") break;
+        cursor++;
       }
-    }
-    if (matches) {
-      return startIndex;
+      if (!token?.text || !snippet.startsWith(token.text, cursor)) break;
+      cursor += token.text.length;
+      if (cursor === snippet.length) return { startIndex, endIndex: i };
     }
   }
-  return -1;
+
+  // Older exports may omit spacing information.
+  const parts = tokenizeDisplayText(snippet);
+  if (!parts.length) return null;
+  const startIndex = tokens.findIndex((_, i) =>
+    parts.every((part, offset) => {
+      const token = tokens[i + offset];
+      return token?.text === part.text &&
+        (offset === 0 || token.spaceBefore == null || token.spaceBefore === part.spaceBefore);
+    }),
+  );
+  return startIndex < 0 ? null : { startIndex, endIndex: startIndex + parts.length - 1 };
 }
 
 function describeTokenSource(manifest, token) {
