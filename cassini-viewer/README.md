@@ -115,7 +115,6 @@ From the repository root, install the workspace and Chromium once:
 
 ```bash
 npm ci
-npx playwright install chromium
 npm exec -w cassini-viewer -- playwright install chromium
 ```
 
