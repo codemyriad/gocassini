@@ -243,3 +243,31 @@ Container `format.start_time` is not the meeting origin: subtracting it on early
 tracks while restoring absolute PTS on late tracks shifts speakers relative to
 one another. The shared origin also preserves the existing RTP/wall-clock
 anchors; no container-start adjustment is applied to those anchors.
+
+## Optional offline title refinement
+
+On Linux, put a trusted llama.cpp `llama-cli` build 12847 or later with
+Qwen3.5 support on PATH. The normal recorder binary supports the following
+commands without extra build tags.
+
+```sh
+cassini models install-title --help
+cassini models install-title
+cassini meetings refine-title ./Meeting.meeting
+```
+
+Only the second command downloads weights. It checks for 2 GiB available RAM
+(including cgroup limits) and space for 519,806,807 compressed bytes,
+532,517,120 decoded bytes and 256 MiB reserve. It verifies both SHA-256 pins
+from the title-only catalog before replacing the GGUF. A matching file under
+`$CASSINI_CACHE_ROOT/models/qwen3.5-0.8b-q4_k_m/` is reused. Use the same
+recorder cache root for transcription and titles so they share the runtime lock.
+
+Run refinement on a ready bundle before packing or publishing. It checks the
+installed file again and runs one CPU-only text turn with thinking disabled.
+No summary, endpoint or Nextcloud credentials are needed. The prompt uses up
+to 600 Unicode characters from each end of long transcripts. It lives in a
+private temporary file removed on return. The command prints the selected
+title and updates `cassini.json`. It leaves original and user titles alone.
+Missing resources, interruptions, stale inputs or an ungrounded answer leave
+the prior title intact. Existing sealed files are unchanged.

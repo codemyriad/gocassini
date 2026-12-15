@@ -1,6 +1,6 @@
 // Package modelstore owns model bytes independently from application versions.
 // Its catalogue is shipped with the binary; none of its read/import operations
-// need a remote index, and only Acquire constructs an HTTP request.
+// need a remote index, and only explicit download operations construct HTTP requests.
 package modelstore
 
 import (

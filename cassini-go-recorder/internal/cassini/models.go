@@ -79,8 +79,11 @@ var (
 )
 
 func runModels(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "install-title" {
+		return runInstallTitle(ctx, args[1:], stdout, stderr)
+	}
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "Usage: cassini models list|install|probe|pack|import|prune-retired [model] [options]")
+		fmt.Fprintln(stderr, "Usage: cassini models list|install|install-title|probe|pack|import|prune-retired [model] [options]")
 		// Topic suggestions are an unannounced preview: their model is not
 		// named here (docs/proposals/automatic-tagging/release-notes-draft.md).
 		fmt.Fprintln(stderr, "Models are speech models (installed with their VAD) and the speaker separation model "+transcribe.DefaultDiarizationModelID+".")

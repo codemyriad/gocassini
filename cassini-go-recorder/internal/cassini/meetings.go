@@ -128,6 +128,8 @@ func runMeetings(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return runMeetingsFetch(ctx, args[1:], stdout, stderr)
 	case "context":
 		return runMeetingsContext(ctx, args[1:], stdout, stderr)
+	case "refine-title":
+		return runRefineTitle(ctx, args[1:], stdout, stderr)
 	case "summarize":
 		return runMeetingsSummarize(ctx, args[1:], stdout, stderr)
 	case "tags":
@@ -169,6 +171,7 @@ Usage:
   cassini meetings rename <meeting-id> "Q4 hiring sync"
   cassini meetings rename <meeting-id> --clear
   cassini meetings summarize ./Meeting.opus
+  cassini meetings refine-title ./Meeting.meeting
 
 Commands:
   list         List the meetings your account may read, optionally filtered
@@ -181,6 +184,7 @@ Commands:
   annotate     Add or remove marks on one meeting, as one batch of ops
   rename       Rename one meeting for everyone with access (--clear restores
                the default)
+  refine-title Improve a local bundle title with installed GGUF weights
   summarize    Add a summary to already-sealed portable .opus files (reads local
                files and the LLM environment, not Nextcloud)
 
