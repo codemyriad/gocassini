@@ -101,10 +101,10 @@ func (e *TruncatedError) Error() string {
 // smallest thing that seam needs from this package, so it is the only thing it
 // gets.
 func ChatCompletion(ctx context.Context, cfg LLMConfig, system, user string) (string, error) {
-	return chatCompletion(ctx, &http.Client{}, cfg, system, user)
+	return chatCompletion(ctx, &http.Client{}, cfg, system, user, 0)
 }
 
-func chatCompletion(ctx context.Context, client *http.Client, cfg LLMConfig, system, user string) (string, error) {
+func chatCompletion(ctx context.Context, client *http.Client, cfg LLMConfig, system, user string, maxBytes int64) (string, error) {
 	maxTokens := cfg.MaxTokens
 	if maxTokens <= 0 {
 		maxTokens = defaultLLMMaxTokens
@@ -150,9 +150,16 @@ func chatCompletion(ctx context.Context, client *http.Client, cfg LLMConfig, sys
 	}
 	defer resp.Body.Close()
 
-	body, err := io.ReadAll(resp.Body)
+	var reader io.Reader = resp.Body
+	if maxBytes > 0 {
+		reader = io.LimitReader(reader, maxBytes+1)
+	}
+	body, err := io.ReadAll(reader)
 	if err != nil {
 		return "", fmt.Errorf("read completion: %w", err)
+	}
+	if maxBytes > 0 && int64(len(body)) > maxBytes {
+		return "", fmt.Errorf("completion response exceeds %d bytes", maxBytes)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return "", &APIError{StatusCode: resp.StatusCode, Body: truncate(string(body), 400)}

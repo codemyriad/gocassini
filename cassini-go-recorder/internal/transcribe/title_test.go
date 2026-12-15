@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -50,17 +51,28 @@ func TestTitleAfterTranscriptionWithoutSummary(t *testing.T) {
 		words[i].Text = []string{"solar", "panels", "okay"}[i%3]
 	}
 	registerFixedBackend(t, "title-stub", words)
-	var titles []string
-	cfg := BuildConfig{Backend: "title-stub", Device: "cpu", ModelID: "stub-model", CacheDir: t.TempDir(), NumThreads: 1, SummaryLLM: LLMConfig{Disabled: true},
-		SaveTitle: func(topic, recorded string) bool {
-			titles = append(titles, topic)
-			return true
-		}}
-	if err := BuildMeetingArtifact(t.Context(), filepath.Join("..", "..", "..", "harness", "media", "parakeet-smoke.mkv"), t.TempDir(), cfg, io.Discard); err != nil {
-		t.Fatal(err)
-	}
-	if len(titles) != 1 || titles[0] != "solar panels" {
-		t.Fatalf("titles %q", titles)
+	for _, refine := range []bool{false, true} {
+		var titles []string
+		cfg := BuildConfig{
+			Backend: "title-stub", Device: "cpu", ModelID: "stub-model", CacheDir: t.TempDir(), NumThreads: 1,
+			SummaryLLM: LLMConfig{Disabled: true},
+			SaveTitle:  func(topic, _ string) bool { titles = append(titles, topic); return true },
+		}
+		want := []string{"solar panels"}
+		if refine {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fmt.Fprint(w, `{"choices":[{"message":{"content":"Solar panel installation"}}]}`)
+			}))
+			defer server.Close()
+			cfg.TitleLLM = LLMConfig{Model: "installed", BaseURL: server.URL}
+			want = append(want, "Solar panel installation")
+		}
+		if err := BuildMeetingArtifact(t.Context(), filepath.Join("..", "..", "..", "harness", "media", "parakeet-smoke.mkv"), t.TempDir(), cfg, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(titles, want) {
+			t.Fatalf("titles %q, want %q", titles, want)
+		}
 	}
 }
 
@@ -96,6 +108,8 @@ func TestLocalRefinement(t *testing.T) {
 				t.Errorf("request %s", b)
 			}
 			fmt.Fprint(w, `{"choices":[{"message":{"content":"Solar panel deployment"},"finish_reason":"stop"}]}`)
+		case "/oversized/chat/completions":
+			fmt.Fprint(w, strings.Repeat(" ", 65536), `{"choices":[{"message":{"content":"Solar panel deployment"}}]}`)
 		case "/redirect/chat/completions":
 			http.Redirect(w, r, "/good/chat/completions", 307)
 		case "/truncated/chat/completions":
@@ -105,7 +119,7 @@ func TestLocalRefinement(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	for path, want := range map[string]string{"good": "Solar panel deployment", "redirect": "", "truncated": "", "bad": ""} {
+	for path, want := range map[string]string{"good": "Solar panel deployment", "oversized": "", "redirect": "", "truncated": "", "bad": ""} {
 		cfg := LLMConfig{BaseURL: server.URL + "/" + path, Model: "installed"}
 		if got := refineTitle(t.Context(), cfg, []Segment{{Text: "solar panels"}}, "en", "solar panels"); got != want {
 			t.Errorf("%s: got %q", path, got)
