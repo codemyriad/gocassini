@@ -148,7 +148,7 @@ func inheritedLLMEnv() map[string]bool {
 		envReadableDisabled: true, "READABLE_BASE_URL": true, "READABLE_API_KEY": true, "READABLE_MODEL": true,
 		envSummaryTemplate: true,
 	}
-	for _, step := range []string{llmStepSummary, llmStepInsight} {
+	for _, step := range []string{llmStepSummary, llmStepInsight, "CASSINI_TITLE"} {
 		b, k, m, t, n := llmStepEnv(step)
 		drop[b], drop[k], drop[m], drop[t], drop[n] = true, true, true, true, true
 	}

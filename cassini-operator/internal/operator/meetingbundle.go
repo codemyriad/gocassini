@@ -84,11 +84,18 @@ func setMeetingBundleFields(bundleDir string, fields map[string]any) error {
 	}
 	// A room stamp supplies missing metadata, never a replacement for a
 	// topic, an imported title or a user edit. Only expand a bare draft date.
-	if title, _ := manifest["title"].(string); title != "" || manifest["titleSource"] == "user" {
+	title, _ := manifest["title"].(string)
+	source, _ := manifest["titleSource"].(string)
+	if title != "" || (source != "" && source != "automatic") {
+		// In a 1:1 room the caller's title includes both participants.
+		prefix, _ := fields["title"].(string)
 		delete(fields, "title")
-		if manifest["titleSource"] == "automatic" && title != "" && title == manifest["titleDate"] {
-			if room, ok := fields["room_name"].(string); ok && strings.TrimSpace(room) != "" {
-				fields["title"] = strings.Join(strings.Fields(room), " ") + " · " + title
+		if source == "automatic" && title != "" && title == manifest["titleDate"] {
+			if strings.TrimSpace(prefix) == "" {
+				prefix, _ = fields["room_name"].(string)
+			}
+			if prefix = strings.Join(strings.Fields(prefix), " "); prefix != "" {
+				fields["title"] = prefix + " · " + title
 			}
 		}
 	}

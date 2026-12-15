@@ -334,7 +334,7 @@ func bundleTitleWriter(bundle MeetingBundle, local, created string, log io.Write
 			fmt.Fprintf(log, "  read title: %v\n", err)
 			return false
 		}
-		if meta.TitleSource == "user" || meta.Title != previous || (previous != "" && meta.TitleSource != "automatic") {
+		if meta.Title != previous || (meta.TitleSource != "automatic" && (previous != "" || meta.TitleSource != "")) {
 			return false
 		}
 		meta.TitleDate = ""
@@ -344,6 +344,10 @@ func bundleTitleWriter(bundle MeetingBundle, local, created string, log io.Write
 				if _, err := time.Parse(time.DateOnly, stamp[:10]); err == nil {
 					meta.TitleDate = stamp[:10]
 				}
+			}
+			if meta.TitleDate == "" {
+				// Leave room and filename fallbacks unowned, but allow refinement.
+				return true
 			}
 			topic = meta.TitleDate
 		}

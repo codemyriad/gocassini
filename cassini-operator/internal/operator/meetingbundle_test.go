@@ -108,18 +108,20 @@ func TestRoomStampProtectsTitles(t *testing.T) {
 		{"user", "2026-03-11", "2026-03-11"},
 		{"", "Original", "Original"},
 		{"automatic", "Solar panels", "Solar panels"},
-		{"automatic", "2026-03-11", "Daily room · 2026-03-11"},
+		{"automatic", "2026-03-11", "admin & Alice · 2026-03-11"},
+		{"imported", "", ""},
 	} {
 		dir := writeBundleManifestFixture(t)
 		if err := setMeetingBundleFields(dir, map[string]any{"title": tc.title, "titleSource": tc.source, "titleDate": "2026-03-11"}); err != nil {
 			t.Fatal(err)
 		}
 		for range 2 {
-			if err := SetMeetingBundleRoom(dir, "Daily room", "token", " Daily  room ", "job", 1); err != nil {
+			if err := SetMeetingBundleRoom(dir, "admin & Alice", "token", "Alice", "job", 1); err != nil {
 				t.Fatal(err)
 			}
 			got := readBundleManifestFixture(t, dir)
-			if got["title"] != tc.want || got["job_id"] != "job" || (tc.source != "" && got["titleSource"] != tc.source) {
+			title, _ := got["title"].(string)
+			if title != tc.want || got["room_name"] != "Alice" || got["job_id"] != "job" || (tc.source != "" && got["titleSource"] != tc.source) {
 				t.Fatal(got)
 			}
 		}

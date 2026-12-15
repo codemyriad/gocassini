@@ -99,15 +99,24 @@ func TestTitleModelRequiresExplicitLoopback(t *testing.T) {
 	}
 }
 
+func TestCleanTitleReply(t *testing.T) {
+	for _, reply := range []string{"<think>still thinking", "Thinking Process: choose words", "Meeting summary", "MEETING NOTES.", "Sintesi della riunione"} {
+		if got := cleanTitleReply(reply); got != "" {
+			t.Errorf("%q became %q", reply, got)
+		}
+	}
+}
+
 func TestLocalRefinement(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/good/chat/completions":
 			b, _ := io.ReadAll(r.Body)
-			if !strings.Contains(string(b), "solar panels") || !strings.Contains(string(b), "installed") {
+			if !strings.Contains(string(b), "solar panels") || !strings.Contains(string(b), "installed") ||
+				!strings.Contains(string(b), `"chat_template_kwargs":{"enable_thinking":false}`) || !strings.Contains(string(b), `"max_tokens":42`) {
 				t.Errorf("request %s", b)
 			}
-			fmt.Fprint(w, `{"choices":[{"message":{"content":"Solar panel deployment"},"finish_reason":"stop"}]}`)
+			fmt.Fprint(w, `{"choices":[{"message":{"content":"<think>private\nthoughts</think>\nSolar panel deployment"},"finish_reason":"stop"}]}`)
 		case "/oversized/chat/completions":
 			fmt.Fprint(w, strings.Repeat(" ", 65536), `{"choices":[{"message":{"content":"Solar panel deployment"}}]}`)
 		case "/redirect/chat/completions":
@@ -120,7 +129,10 @@ func TestLocalRefinement(t *testing.T) {
 	}))
 	defer server.Close()
 	for path, want := range map[string]string{"good": "Solar panel deployment", "oversized": "", "redirect": "", "truncated": "", "bad": ""} {
-		cfg := LLMConfig{BaseURL: server.URL + "/" + path, Model: "installed"}
+		t.Setenv("CASSINI_TITLE_MODEL", "installed")
+		t.Setenv("CASSINI_TITLE_BASE_URL", server.URL+"/"+path)
+		t.Setenv("CASSINI_TITLE_MAX_TOKENS", "42")
+		cfg := DefaultBuildConfig().TitleLLM
 		if got := refineTitle(t.Context(), cfg, []Segment{{Text: "solar panels"}}, "en", "solar panels"); got != want {
 			t.Errorf("%s: got %q", path, got)
 		}

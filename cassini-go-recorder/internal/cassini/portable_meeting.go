@@ -255,17 +255,18 @@ func packMeetingBundle(ctx context.Context, meetingDir string, outPath string, o
 		return err
 	}
 	meta := bundle.Manifest
+	opts.Title = strings.TrimSpace(opts.Title)
 	if opts.Title != "" {
 		opts.TitleSource = "user"
 	} else {
-		opts.Title, opts.TitleSource = meta.Title, meta.TitleSource
+		opts.Title, opts.TitleSource = strings.TrimSpace(meta.Title), meta.TitleSource
 		if meta.TitleSource == "automatic" && meta.TitleDate != "" && meta.Title == meta.TitleDate {
 			if room := strings.Join(strings.Fields(opts.RoomName), " "); room != "" {
 				opts.Title = room + " · " + meta.TitleDate
 			}
 		}
 		if opts.Title == "" {
-			opts.Title = opts.RoomName
+			opts.Title, opts.TitleSource = opts.RoomName, ""
 		}
 	}
 	source, err := loadPortableMeetingSource(meetingDir)

@@ -37,6 +37,28 @@ func TestBundleTitleOwnership(t *testing.T) {
 	}
 }
 
+func TestBundleTitleWithoutDate(t *testing.T) {
+	bundle, err := PrepareMeetingBundle(filepath.Join(t.TempDir(), "test.meeting"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := bundleTitleWriter(bundle, "", "", io.Discard)
+	if !save("", "invalid-date") {
+		t.Fatal("refinement disabled")
+	}
+	meta, err := readMeetingManifest(bundle.ManifestPath)
+	if err != nil || meta.Title != "" || meta.TitleSource != "" || meta.TitleDate != "" {
+		t.Fatalf("%+v %v", meta, err)
+	}
+	meta.TitleSource = "imported"
+	if err := writeMeetingManifest(bundle, meta); err != nil {
+		t.Fatal(err)
+	}
+	if save("Late result", "") {
+		t.Fatal("overwrote unknown source")
+	}
+}
+
 func TestPackTitleOwnership(t *testing.T) {
 	requireFFMediaTools(t)
 	dir := t.TempDir()
@@ -62,5 +84,16 @@ func TestPackTitleOwnership(t *testing.T) {
 		if m.Title != tc.title || m.TitleSource != tc.source || readOpusTitleTag(t, out) != tc.title {
 			t.Fatalf("%+v", m)
 		}
+	}
+	meta.Title, meta.TitleDate = "  ", ""
+	if err := writeMeetingManifest(b, meta); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(dir, "blank.opus")
+	if err := packMeetingBundle(t.Context(), root, out, portablePackOptions{Title: "  ", RoomName: "Board room"}); err != nil {
+		t.Fatal(err)
+	}
+	if m := decodePortableManifestFromOpus(t, out).Meeting; m.Title != "Board room" || m.TitleSource != "" {
+		t.Fatalf("%+v", m)
 	}
 }

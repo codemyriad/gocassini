@@ -164,6 +164,11 @@ func TestLLMChildEnvStripsInheritedAndEmitsPerStep(t *testing.T) {
 		"CASSINI_READABLE_DISABLED=1",
 		"READABLE_BASE_URL=https://stale.example/v1",
 		"CASSINI_LLM_MAX_TOKENS=1",
+		"CASSINI_TITLE_BASE_URL=http://127.0.0.1:8080",
+		"CASSINI_TITLE_API_KEY=stale-key",
+		"CASSINI_TITLE_MODEL=stale",
+		"CASSINI_TITLE_TIMEOUT_SEC=1",
+		"CASSINI_TITLE_MAX_TOKENS=1",
 		"INSIGHT_BASE_URL=https://stale.example/v1",
 		"INSIGHT_API_KEY=stale-key",
 	}

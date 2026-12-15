@@ -101,16 +101,21 @@ func (e *TruncatedError) Error() string {
 // smallest thing that seam needs from this package, so it is the only thing it
 // gets.
 func ChatCompletion(ctx context.Context, cfg LLMConfig, system, user string) (string, error) {
-	return chatCompletion(ctx, &http.Client{}, cfg, system, user, 0)
+	return chatCompletion(ctx, &http.Client{}, cfg, system, user, chatOptions{})
 }
 
-func chatCompletion(ctx context.Context, client *http.Client, cfg LLMConfig, system, user string, maxBytes int64) (string, error) {
+type chatOptions struct {
+	maxBytes        int64
+	disableThinking bool
+}
+
+func chatCompletion(ctx context.Context, client *http.Client, cfg LLMConfig, system, user string, opts chatOptions) (string, error) {
 	maxTokens := cfg.MaxTokens
 	if maxTokens <= 0 {
 		maxTokens = defaultLLMMaxTokens
 	}
 
-	reqBody, err := json.Marshal(map[string]any{
+	payload := map[string]any{
 		"model": cfg.Model,
 		"messages": []map[string]string{
 			{"role": "system", "content": system},
@@ -118,7 +123,11 @@ func chatCompletion(ctx context.Context, client *http.Client, cfg LLMConfig, sys
 		},
 		"temperature": 0,
 		"max_tokens":  maxTokens,
-	})
+	}
+	if opts.disableThinking {
+		payload["chat_template_kwargs"] = map[string]bool{"enable_thinking": false}
+	}
+	reqBody, err := json.Marshal(payload)
 	if err != nil {
 		return "", err
 	}
@@ -150,6 +159,7 @@ func chatCompletion(ctx context.Context, client *http.Client, cfg LLMConfig, sys
 	}
 	defer resp.Body.Close()
 
+	maxBytes := opts.maxBytes
 	var reader io.Reader = resp.Body
 	if maxBytes > 0 {
 		reader = io.LimitReader(reader, maxBytes+1)
