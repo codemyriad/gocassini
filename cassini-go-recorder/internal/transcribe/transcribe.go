@@ -37,12 +37,15 @@ type BuildConfig struct {
 	StandIn *portable.TranscriptionStandIn `json:"-"`
 	// StandInIgnored is a stand-in request DefaultBuildConfig refused because
 	// the model is not a retired one that model replaced; the log says so.
-	StandInIgnored   ModelID    `json:"-"`
-	AdditionalModels []ModelID  // run extra transcription passes; each becomes a sibling transcript file referenced from manifest.files.transcripts
-	CacheDir         string     // root cache directory, e.g. ~/.cache/cassini
-	SummaryLLM       LLMConfig  // optional; if not configured, skip summary generation
-	NumThreads       int        // 0 = derive from device (CUDA=1; CPU=core count, capped)
-	Quality          STTQuality // "" = balanced; picks model/device when not explicitly set
+	StandInIgnored   ModelID   `json:"-"`
+	AdditionalModels []ModelID // run extra transcription passes; each becomes a sibling transcript file referenced from manifest.files.transcripts
+	CacheDir         string    // root cache directory, e.g. ~/.cache/cassini
+	TitleLLM         LLMConfig
+	// SaveTitle persists each stage before the next starts. False stops refinement.
+	SaveTitle  func(topic, recordedAtUTC string) bool `json:"-"`
+	SummaryLLM LLMConfig                              // optional; if not configured, skip summary generation
+	NumThreads int                                    // 0 = derive from device (CUDA=1; CPU=core count, capped)
+	Quality    STTQuality                             // "" = balanced; picks model/device when not explicitly set
 	// Vocabulary lists preferred spellings for names and project terms. It is
 	// biasing evidence for the decoder itself (see hotwords.go), not a
 	// post-processing rewrite. The score must stay conservative because this
@@ -395,6 +398,16 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		return fmt.Errorf("write transcript: %w", err)
 	}
 
+	filteredSegments, removed := WithoutLowConfidenceWords(segments)
+	if cfg.SaveTitle != nil {
+		draft := recurringTopics(filteredSegments)
+		if cfg.SaveTitle(draft, recordedAtUTC) {
+			if refined := refineTitle(ctx, cfg.TitleLLM, filteredSegments, transcriptLanguage, draft); refined != "" {
+				cfg.SaveTitle(refined, recordedAtUTC)
+			}
+		}
+	}
+
 	additionalTranscripts, err := runAdditionalTranscripts(ctx, mkvPath, outputDir, audibleStreams, audioDurationMS, sha256hex, pass, cfg, envCache, stdout)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -416,17 +429,15 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	}
 
 	// --- 9. Optional: meeting summary generation ---
-	summaryInput := segments
 	// The canonical transcript keeps every word; the summary does not. A reader
 	// can see and overrule a word marked as probable crosstalk, but a generated
 	// summary has no such reader, and a fabricated interjection there becomes a
 	// decision somebody supposedly made. This is a no-op unless the meeting's own
 	// distribution showed an unambiguous crosstalk population.
-	if filtered, removed := WithoutLowConfidenceWords(summaryInput); removed > 0 {
+	if removed > 0 {
 		fmt.Fprintf(stdout, "  excluding %d low-confidence words from the summary input\n", removed)
-		summaryInput = filtered
 	}
-	summaryStatus, summaryTemplate, err := writeSummaryArtifact(outputDir, streams, summaryInput, cfg, stdout)
+	summaryStatus, summaryTemplate, err := writeSummaryArtifact(outputDir, streams, filteredSegments, cfg, stdout)
 	if err != nil {
 		return err
 	}
@@ -1040,7 +1051,9 @@ const (
 // DefaultBuildConfig returns a BuildConfig populated from standard environment
 // variables. The caller should override Device and CacheDir as needed.
 func DefaultBuildConfig() BuildConfig {
-	// Summarisation is the only remaining LLM step in the pipeline.
+	// Title refinement is opt-in even when a shared model is available.
+	titleLLM := LLMConfig{TimeoutSec: 30}
+	applyStepEndpoint(&titleLLM, "CASSINI_TITLE")
 	summaryLLM := sharedLLMConfig()
 	applyStepEndpoint(&summaryLLM, "SUMMARY")
 	summaryLLM.Disabled = envBool("CASSINI_SUMMARY_DISABLED")
@@ -1096,6 +1109,7 @@ func DefaultBuildConfig() BuildConfig {
 		StandIn:             standIn,
 		StandInIgnored:      standInIgnored,
 		AdditionalModels:    additional,
+		TitleLLM:            titleLLM,
 		SummaryLLM:          summaryLLM,
 		NumThreads:          envInt("CASSINI_STT_NUM_THREADS"),
 		Quality:             NormalizeQuality(os.Getenv("CASSINI_STT_QUALITY")),

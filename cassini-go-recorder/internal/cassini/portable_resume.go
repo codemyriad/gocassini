@@ -117,7 +117,13 @@ func buildPolicyFingerprint(opts buildOptions) string {
 			cfg.ModelRevision = m.Revision
 		}
 	}
-	raw, _ := json.Marshal(cfg)
+	// A supplied title suppresses both title stages. The recording date
+	// also affects the fallback, so a resumed build must match both inputs.
+	raw, _ := json.Marshal(struct {
+		transcribe.BuildConfig
+		ExplicitTitle bool
+		RecordedAt    string
+	}{cfg, opts.title != "", opts.recordedAt})
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 func reusableMeetingBundle(meetingDir string, input buildInput, stdout io.Writer, options ...buildOptions) (MeetingBundle, bool, error) {

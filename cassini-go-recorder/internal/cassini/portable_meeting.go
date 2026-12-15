@@ -20,6 +20,7 @@ import (
 
 type portablePackOptions struct {
 	Title        string
+	TitleSource  string
 	CreatedAtUTC string
 	// RecordedAtUTC, when set, is when the meeting started, given by whoever
 	// built it (an uploaded recording's date). It overrides what the build
@@ -34,7 +35,7 @@ type portablePackOptions struct {
 	// of it (portable.RoomIDForMeeting) and the token itself stops here.
 	//
 	// RoomName is input only: it feeds the name-domain derivation for a meeting
-	// with no token and is embedded as the Title. The mutable current room name
+	// with no token and can supply a fallback title. The mutable current room name
 	// belongs in the catalog, not the immutable meeting payload.
 	RoomToken string
 	RoomName  string
@@ -249,6 +250,24 @@ func packMeetingBundle(ctx context.Context, meetingDir string, outPath string, o
 		return err
 	}
 
+	bundle, _, err := LoadMeetingBundle(meetingDir)
+	if err != nil {
+		return err
+	}
+	meta := bundle.Manifest
+	if opts.Title != "" {
+		opts.TitleSource = "user"
+	} else {
+		opts.Title, opts.TitleSource = meta.Title, meta.TitleSource
+		if meta.TitleSource == "automatic" && meta.TitleDate != "" && meta.Title == meta.TitleDate {
+			if room := strings.Join(strings.Fields(opts.RoomName), " "); room != "" {
+				opts.Title = room + " · " + meta.TitleDate
+			}
+		}
+		if opts.Title == "" {
+			opts.Title = opts.RoomName
+		}
+	}
 	source, err := loadPortableMeetingSource(meetingDir)
 	if err != nil {
 		return err
@@ -561,6 +580,7 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 		Meeting: portable.Meeting{
 			ID:              portable.MeetingIDFromAudioHash(audio.OpusSHA256),
 			Title:           title,
+			TitleSource:     opts.TitleSource,
 			CreatedAtUTC:    createdAt,
 			RecordedAtUTC:   recordedAtUTC,
 			RecordedAtLocal: recordedAtLocal,
@@ -569,8 +589,7 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 			// Derived here and nowhere else on this path: the raw token must
 			// not reach the manifest, the OpusTags or anything that reads them.
 			RoomID: portable.RoomIDForMeeting(portable.RoomIDPepperFromEnv(), opts.RoomToken, opts.RoomName),
-			// RoomName is deliberately NOT set (D-640). The room's name at
-			// record time is the Title above; its current name belongs in the
+			// RoomName is deliberately NOT set (D-640). The current name belongs in the
 			// catalog, where changing it does not mean rewriting a sealed file.
 			JobID:         strings.TrimSpace(opts.JobID),
 			AttemptNumber: opts.AttemptNumber,

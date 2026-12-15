@@ -101,6 +101,10 @@ func (e *TruncatedError) Error() string {
 // smallest thing that seam needs from this package, so it is the only thing it
 // gets.
 func ChatCompletion(ctx context.Context, cfg LLMConfig, system, user string) (string, error) {
+	return chatCompletion(ctx, &http.Client{}, cfg, system, user)
+}
+
+func chatCompletion(ctx context.Context, client *http.Client, cfg LLMConfig, system, user string) (string, error) {
 	maxTokens := cfg.MaxTokens
 	if maxTokens <= 0 {
 		maxTokens = defaultLLMMaxTokens
@@ -124,7 +128,7 @@ func ChatCompletion(ctx context.Context, cfg LLMConfig, system, user string) (st
 		timeoutSec = defaultLLMTimeoutSec
 	}
 	timeout := time.Duration(timeoutSec) * time.Second
-	client := &http.Client{Timeout: timeout}
+	client.Timeout = timeout
 
 	url := strings.TrimRight(cfg.BaseURL, "/") + "/chat/completions"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(reqBody))
@@ -146,7 +150,10 @@ func ChatCompletion(ctx context.Context, cfg LLMConfig, system, user string) (st
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("read completion: %w", err)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return "", &APIError{StatusCode: resp.StatusCode, Body: truncate(string(body), 400)}
 	}

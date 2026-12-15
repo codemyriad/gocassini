@@ -203,16 +203,7 @@ func stagePublishInput(ctx context.Context, inputPath string) (string, string, [
 			return fmt.Errorf("meeting id %q collides between %s and %s", trimmed, existing, sourceDir)
 		}
 		target := filepath.Join(stagingRoot, trimmed+".opus")
-		// Prefer the bundle manifest's title (the Talk room name stamped by
-		// the operator) so a re-pack here names the meeting the same way the
-		// durable `.opus` would — publish often runs before that `.opus`
-		// exists for a just-recorded meeting.
-		packTitle := strings.TrimSpace(bundle.Manifest.Title)
-		if packTitle == "" {
-			packTitle = trimmed
-		}
 		if err := packMeetingBundle(ctx, sourceDir, target, portablePackOptions{
-			Title: packTitle,
 			// The room comes from the same stamped manifest as the title, and
 			// for the same reason: publishing a `.meeting` bundle directly is a
 			// second path to a published meeting, and a meeting that reached the

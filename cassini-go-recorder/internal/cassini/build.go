@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"gocassini/internal/meetingtime"
 	"gocassini/internal/portable"
 	"gocassini/internal/transcribe"
 )
@@ -49,7 +50,7 @@ func runBuild(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	fs.StringVar(&opts.device, "device", "auto", "transcriber device: auto, cpu, cuda")
 	fs.BoolVar(&opts.keepWork, "keep-work", false, "keep transcriber work files inside the meeting bundle")
 	fs.BoolVar(&opts.rebuild, "rebuild-image", false, "ignored (kept for compatibility)")
-	fs.StringVar(&opts.title, "title", "", "portable meeting title (default: the --out file name)")
+	fs.StringVar(&opts.title, "title", "", "portable meeting title (default: recurring topics, recording date or file name)")
 	fs.StringVar(&opts.recordedAt, "recorded-at", "", "when the meeting started, RFC 3339 UTC such as 2026-03-11T09:30:00Z (default: from the recording, when it says)")
 	fs.StringVar(&opts.audioEncode, "audio-encode", "", "meeting audio encode policy: "+transcribe.AudioEncodeMatchSource+" (default, sized from the sources) or "+transcribe.AudioEncodeFixed64k+" (to rebuild a meeting first built with it, before D-850)")
 	fs.Usage = func() {
@@ -176,7 +177,7 @@ func runBuildPortable(ctx context.Context, opts buildOptions, stdout, stderr io.
 
 	fmt.Fprintln(stdout, "[4/4] Writing portable meeting file")
 	if err := packMeetingBundle(ctx, bundle.RootDir, outPath, portablePackOptions{
-		Title:         firstNonEmpty(opts.title, titleFromOutputPath(outPath)),
+		Title:         opts.title,
 		CreatedAtUTC:  buildInputCreatedAtUTC(input),
 		RecordedAtUTC: opts.recordedAt,
 	}); err != nil {
@@ -303,19 +304,57 @@ func executeBuildIntoBundle(ctx context.Context, input buildInput, bundle Meetin
 		cfg.Device = opts.device
 	}
 	cfg.AudioEncodePolicy = strings.TrimSpace(opts.audioEncode)
+	if opts.title == "" {
+		cfg.SaveTitle = bundleTitleWriter(bundle, firstNonEmpty(opts.recordedAt, meetingtime.InferRecordedAtLocal(input.RecordingPath)), buildInputCreatedAtUTC(input), stdout)
+	}
 	if err := buildArtifactFn(ctx, input.RecordingPath, bundle.RootDir, cfg, stdout); err != nil {
 		_ = UpdateMeetingBundleStatus(bundle, bundleStateFailed, "build", err.Error())
 		return fmt.Errorf("build failed: %w", err)
 	}
 
-	if err := FinalizeMeetingBundle(bundle, MeetingBundleManifest{
-		SourceKind: input.SourceKind,
-		SourcePath: input.SourcePath,
-	}); err != nil {
+	meta, err := readMeetingManifest(bundle.ManifestPath)
+	if err != nil {
+		return err
+	}
+	meta.SourceKind, meta.SourcePath = input.SourceKind, input.SourcePath
+	if err := FinalizeMeetingBundle(bundle, meta); err != nil {
 		_ = UpdateMeetingBundleStatus(bundle, bundleStateFailed, "finalize", err.Error())
 		return fmt.Errorf("finalize meeting bundle: %w", err)
 	}
 	return nil
+}
+
+// Re-read ownership for each write: a rename during local inference wins.
+// Failure to save a suggestion must never turn a transcript into a failed build.
+func bundleTitleWriter(bundle MeetingBundle, local, created string, log io.Writer) func(string, string) bool {
+	var previous string
+	return func(topic, recorded string) bool {
+		meta, err := readMeetingManifest(bundle.ManifestPath)
+		if err != nil {
+			fmt.Fprintf(log, "  read title: %v\n", err)
+			return false
+		}
+		if meta.TitleSource == "user" || meta.Title != previous || (previous != "" && meta.TitleSource != "automatic") {
+			return false
+		}
+		meta.TitleDate = ""
+		if topic == "" {
+			stamp := firstNonEmpty(local, recorded, created)
+			if len(stamp) >= 10 {
+				if _, err := time.Parse(time.DateOnly, stamp[:10]); err == nil {
+					meta.TitleDate = stamp[:10]
+				}
+			}
+			topic = meta.TitleDate
+		}
+		meta.Title, meta.TitleSource = topic, "automatic"
+		if err := writeMeetingManifest(bundle, meta); err != nil {
+			fmt.Fprintf(log, "  save title: %v\n", err)
+			return false
+		}
+		previous = topic
+		return true
+	}
 }
 
 func buildInputCreatedAtUTC(input buildInput) string {

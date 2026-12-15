@@ -36,7 +36,7 @@ func runPack(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&opts.outPath, "out", "", "output portable .opus file")
 	fs.StringVar(&opts.title, "title", "", "override the meeting title embedded in the .opus file")
 	fs.StringVar(&opts.roomToken, "room-token", "", "token of the conversation this meeting was recorded in (never stored; only a one-way derivation of it is)")
-	fs.StringVar(&opts.roomName, "room-name", "", "display name of the conversation this meeting was recorded in (used to derive an id when no token is known, and as the title; not stored as a field)")
+	fs.StringVar(&opts.roomName, "room-name", "", "display name of the conversation this meeting was recorded in (used to derive an id when no token is known, and as a title fallback; not stored as a field)")
 	fs.StringVar(&opts.jobID, "job-id", "", "id of the operator job that produced this meeting")
 	fs.IntVar(&opts.attemptNumber, "attempt-number", 0, "1-based attempt of that job; 0 means unknown")
 	fs.Usage = func() {
@@ -63,8 +63,8 @@ determined to recover it. Changing the pepper changes every id, so choose it
 once.
 
 The room NAME is not stored either, and for a different reason: a display name
-is editable, and a sealed recording is not. The name at record time is kept as
-the meeting title; the room's current name belongs in the catalog, where a
+is editable, and a sealed recording is not. The name at record time can supply
+the title when no recurring topic is available. The room's current name belongs in the catalog, where a
 rename costs one edit instead of one rewrite per artifact.
 
 --job-id and --attempt-number record which operator job and attempt produced the
@@ -130,26 +130,6 @@ retag" to correct any of these on an already-packed file.
 		roomName = strings.TrimSpace(bundle.Manifest.RoomName)
 	}
 
-	// Precedence: explicit --title, then the bundle manifest's title (stamped
-	// by the operator from the Talk room name), then the room name, then the
-	// output file name.
-	//
-	// The room name is in that chain because since D-640 the title is the only
-	// place a room's name at record time survives in the artifact. The operator
-	// happens to pass the name as --title as well, so for a Talk recording the
-	// first two are the same string; every other producer would otherwise have
-	// named a known room's recording after a file path.
-	title := strings.TrimSpace(opts.title)
-	if title == "" {
-		title = strings.TrimSpace(bundle.Manifest.Title)
-	}
-	if title == "" {
-		title = roomName
-	}
-	if title == "" {
-		title = titleFromOutputPath(opts.outPath)
-	}
-
 	// The job and attempt follow the same flag-then-bundle precedence (D-640).
 	// A negative attempt is rejected rather than clamped: it can only come from
 	// a caller that computed it wrongly, and silently writing "unknown" would
@@ -169,7 +149,7 @@ retag" to correct any of these on an already-packed file.
 
 	fmt.Fprintln(stdout, "[1/1] Writing portable meeting file")
 	if err := packMeetingBundle(ctx, bundle.RootDir, opts.outPath, portablePackOptions{
-		Title:         title,
+		Title:         strings.TrimSpace(opts.title),
 		CreatedAtUTC:  strings.TrimSpace(bundle.Manifest.CreatedAtUTC),
 		RoomToken:     roomToken,
 		RoomName:      roomName,

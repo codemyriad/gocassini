@@ -102,3 +102,26 @@ func TestSetMeetingBundleRoomErrorsWithoutManifest(t *testing.T) {
 		t.Error("SetMeetingBundleRoom() on empty dir error = nil, want error")
 	}
 }
+
+func TestRoomStampProtectsTitles(t *testing.T) {
+	for _, tc := range []struct{ source, title, want string }{
+		{"user", "2026-03-11", "2026-03-11"},
+		{"", "Original", "Original"},
+		{"automatic", "Solar panels", "Solar panels"},
+		{"automatic", "2026-03-11", "Daily room · 2026-03-11"},
+	} {
+		dir := writeBundleManifestFixture(t)
+		if err := setMeetingBundleFields(dir, map[string]any{"title": tc.title, "titleSource": tc.source, "titleDate": "2026-03-11"}); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if err := SetMeetingBundleRoom(dir, "Daily room", "token", " Daily  room ", "job", 1); err != nil {
+				t.Fatal(err)
+			}
+			got := readBundleManifestFixture(t, dir)
+			if got["title"] != tc.want || got["job_id"] != "job" || (tc.source != "" && got["titleSource"] != tc.source) {
+				t.Fatal(got)
+			}
+		}
+	}
+}

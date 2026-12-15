@@ -481,6 +481,10 @@
           "type": "string",
           "minLength": 1
         },
+        "titleSource": {
+          "type": "string",
+          "description": "Optional title ownership. The recorder emits user for an explicit title and automatic for a transcript draft or its local refinement. Preserve original titles with missing or unfamiliar ownership."
+        },
         "createdAtUtc": {
           "type": "string",
           "format": "date-time",

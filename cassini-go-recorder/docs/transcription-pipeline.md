@@ -12,7 +12,7 @@ This document describes the post-recording transcription pipeline that turns a f
 | Pipeline orchestration | `internal/transcribe/transcribe.go` | The 10-step build flow described below |
 | Audio + STT | `internal/transcribe/audio.go`, `models.go`, `stt.go` | ffmpeg probe/mix, model download/cache, sherpa-onnx recognizer |
 | Segmentation + format | `internal/transcribe/format.go` | Segment assembly, JSON/VTT emitters, manifest writer |
-| LLM integration | `internal/transcribe/llm.go` | OpenAI-compatible HTTP client for the summary call |
+| LLM integration | `internal/transcribe/llm.go` | OpenAI-compatible HTTP client for summary and optional local title calls |
 | Decoder hints | `internal/transcribe/hotwords.go` | Picks the decoder (greedy by default); applies vocabulary only when re-enabled and supported; records why hints were not used otherwise |
 | Summary generation (V4) | `internal/transcribe/summary.go` | System prompt assembly and transcript flattening; the prompt bytes come from the workflow registry |
 | Template (V0 contract) | `internal/insight/workflows/prompts/summarise-template.v0.md` | The summary's section structure — single source of truth |
@@ -30,11 +30,33 @@ This document describes the post-recording transcription pipeline that turns a f
 | 5 | Create recognizer | `NewRecognizer` loads the sherpa-onnx model on the chosen device (`cpu`/`cuda`), with greedy decoding; biased towards configured vocabulary and participant names only when hints are re-enabled and supported (see Decoder hints below) | — |
 | 6 | Per-speaker transcribe | For each input stream: extract floats, transcribe, assemble into segments | — |
 | 7 | Merge + sort + write words | `MergeAndSortSegments` then `writeTranscriptWithHash(version="transcript.words.v1")` | `transcript.words.v1.json` |
+| 7a | Draft title | Select recurring phrases and optionally refine locally | `cassini.json` |
 | 8 | Captions | `WriteCaptionsVTT` renders the canonical transcript as WebVTT | `captions.vtt` |
 | **9** | **Meeting summary *(optional)*** | **`writeSummaryArtifact` calls `BuildMeetingSummary`, which splices the registry's V0 template into its system prompt, and writes the model's markdown output as a sidecar** | **`summary.md`** |
 | 10 | Manifest | `WriteManifest` emits the artifact catalog with provenance for STT, decoder hints, and the summary | `manifest.json` |
 
 Step 9 summarises the canonical transcript, minus words the crosstalk gate marked low-confidence.
+
+## Automatic titles
+
+Immediately after the primary transcript is written, the recorder saves up to two
+recurring, non-overlapping word pairs. English and Italian fillers, punctuation
+and turn changes break pairs. Ties use first mention. Without a repeated pair,
+the title uses the recording date and the operator adds the room when known.
+The source file timestamp is a last resort when the recording has no date.
+Neither summaries nor model downloads are required. An explicit build title
+skips both stages. Packing preserves bundle titles and records ownership in
+`meeting.titleSource`. An explicit `--title` sets ownership to `user`.
+
+To refine drafts with an already installed local model, set both
+`CASSINI_TITLE_BASE_URL` (for example `http://127.0.0.1:8080/v1`) and
+`CASSINI_TITLE_MODEL` to the model served by your local OpenAI-compatible
+server. Use a server configured for offline inference with an existing model
+tier. The recorder accepts only literal loopback addresses, bypasses proxies,
+rejects redirects and never inherits a summary or cloud endpoint. It sends
+up to four transcript excerpts and the draft. A failed or malformed response
+leaves the draft in place. The default timeout is 30 seconds, configurable
+with `CASSINI_TITLE_TIMEOUT_SEC`.
 
 ## Output bundle
 

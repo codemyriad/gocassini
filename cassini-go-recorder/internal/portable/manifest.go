@@ -317,6 +317,7 @@ type HintsProvenance struct {
 type Meeting struct {
 	ID           string `json:"id"`
 	Title        string `json:"title"`
+	TitleSource  string `json:"titleSource,omitempty"`
 	CreatedAtUTC string `json:"createdAtUtc"`
 	// RecordedAtUTC is the instant of playback position 0 of the audio, so a
 	// word's wall-clock time is RecordedAtUTC + startMs. RFC 3339 UTC ending

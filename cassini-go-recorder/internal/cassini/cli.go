@@ -382,7 +382,6 @@ func runRecordPortable(ctx context.Context, opts recordOptions, stdout, stderr i
 
 	fmt.Fprintln(stdout, "[5/5] Writing portable meeting file")
 	if err := packMeetingBundle(ctx, meetingBundle.RootDir, outPath, portablePackOptions{
-		Title:        titleFromOutputPath(outPath),
 		CreatedAtUTC: buildInputCreatedAtUTC(input),
 	}); err != nil {
 		fmt.Fprintf(stderr, "write portable meeting file: %v\n", err)

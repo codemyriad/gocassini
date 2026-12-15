@@ -82,6 +82,16 @@ func setMeetingBundleFields(bundleDir string, fields map[string]any) error {
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return fmt.Errorf("parse meeting bundle manifest: %w", err)
 	}
+	// A room stamp supplies missing metadata, never a replacement for a
+	// topic, an imported title or a user edit. Only expand a bare draft date.
+	if title, _ := manifest["title"].(string); title != "" || manifest["titleSource"] == "user" {
+		delete(fields, "title")
+		if manifest["titleSource"] == "automatic" && title != "" && title == manifest["titleDate"] {
+			if room, ok := fields["room_name"].(string); ok && strings.TrimSpace(room) != "" {
+				fields["title"] = strings.Join(strings.Fields(room), " ") + " · " + title
+			}
+		}
+	}
 	wrote := false
 	for key, value := range fields {
 		// A blank string is "nothing to say", never "set this to empty" — see
