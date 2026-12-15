@@ -15,13 +15,15 @@ func TestTitleAnchor(t *testing.T) {
 }
 func TestGroundedTitle(t *testing.T) {
 	for _, tc := range []struct{ out, want string }{
-		{`{"titles":["Team meeting","Solar panels","Solar panels rollout"]}`, "Solar panels rollout"},
-		{`{"titles":["光伏发电","Hello","未提及"]}`, "光伏发电"},
-		{`{"titles":["Team meeting","Solar panels invented","Solar solar"]}`, ""},
-		{`{"titles":["Solar panels",`, ""},
-		{`{"titles":["Solar\npanels","<think>",""]}`, ""},
+		{`{"candidates":["Team meeting","Solar panels","Solar panels rollout"],"best_title":"Team meeting"}`, "Solar panels rollout"},
+		{`{"candidates":["光伏发电","会议纪要","未提及"],"best_title":"会议纪要"}`, "光伏发电"},
+		{`{"candidates":["Team meeting","Solar panels invented","Solar solar"]}`, ""},
+		{`{"candidates":["Solar panels rollout","Solar panels","Team meeting"],"best_title":"Solar panels"}`, "Solar panels"},
+		{"Team meeting\nSolar panels\nInvented budget", "Solar panels"},
+		{`{"candidates":["Solar panels",`, ""},
+		{`{"candidates":["Solar\npanels","<think>",""]}`, ""},
 	} {
-		got, err := best(tc.out, "Team meeting about solar panels rollout 光伏发电")
+		got, err := best(tc.out, "Team meeting about solar panels rollout 光伏发电 会议纪要")
 		if got != tc.want || (err == nil) != (tc.want != "") {
 			t.Errorf("%s: %q %v", tc.out, got, err)
 		}

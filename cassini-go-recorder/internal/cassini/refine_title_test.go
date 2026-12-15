@@ -37,7 +37,7 @@ grep -q 'solar panels' "$prompt"
 cd "$(dirname "$0")"
 ` + action + `
 echo 'banner'
-echo '{"titles":["Team meeting","Solar panels","Lunar budget"]}'
+echo '{"candidates":["Team meeting","Solar panels","Lunar budget"],"best_title":"Lunar budget"}'
 echo 'Exiting...'
 `
 	if err := os.WriteFile(filepath.Join(dir, "llama-cli"), []byte(script), 0700); err != nil {
@@ -56,6 +56,9 @@ func TestStandaloneTitle(t *testing.T) {
 		success      bool
 	}{
 		{"standalone", "", true},
+		{"untitled", "", true},
+		{"cancelled", "", false},
+		{"user", "", false},
 		{"rename", `echo '{"kind":"meeting","titleSource":"user","title":"Custom"}' > cassini.json`, false},
 		{"clear", `echo '{"kind":"meeting"}' > cassini.json`, false},
 		{"stale", `echo '{"version":"transcript.words.v1","segments":[]}' > transcript.words.v1.json`, false},
@@ -68,6 +71,16 @@ func TestStandaloneTitle(t *testing.T) {
 			dir := fakeTitleCLI(t, tc.action)
 			path := filepath.Join(dir, "cassini.json")
 			original := `{"kind":"meeting","state":"ready","title":"Draft","titleSource":"automatic","titleDate":"2026-12-15","future":42}`
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			switch tc.name {
+			case "cancelled":
+				cancel()
+			case "user":
+				original = `{"kind":"meeting","titleSource":"user","title":"My title","titleGeneration":"instant"}`
+			case "untitled":
+				original = `{"kind":"meeting","state":"ready","future":42}`
+			}
 			if err := os.WriteFile(path, []byte(original), 0600); err != nil {
 				t.Fatal(err)
 			}
@@ -87,8 +100,8 @@ func TestStandaloneTitle(t *testing.T) {
 				titleMemory = func() int { return 0 }
 			}
 			var stderr bytes.Buffer
-			code := Run(t.Context(), []string{"meetings", "refine-title", dir}, io.Discard, &stderr)
-			if (code == 0) != tc.success {
+			code := Run(ctx, []string{"meetings", "refine-title", dir}, io.Discard, &stderr)
+			if (code == 0) != tc.success || (tc.name == "cancelled" && code != 130) {
 				t.Fatalf("code %d: %s", code, stderr.String())
 			}
 			raw, err := os.ReadFile(path)
@@ -100,7 +113,7 @@ func TestStandaloneTitle(t *testing.T) {
 				t.Fatal(err)
 			}
 			switch tc.name {
-			case "standalone":
+			case "standalone", "untitled":
 				bundle, ok, err := LoadMeetingBundle(dir)
 				if err != nil || !ok || bundle.Manifest.Title != "Solar panels" || m["titleSource"] != "automatic" || m["titleGeneration"] != "refined" || m["titleDate"] != nil || m["future"] != float64(42) {
 					t.Fatal(string(raw))
@@ -132,6 +145,7 @@ func TestProtectedTitle(t *testing.T) {
 
 func TestTitleInstallGates(t *testing.T) {
 	dir := fakeTitleCLI(t, "exit 1")
+	t.Setenv("CASSINI_CACHE_ROOT", filepath.Join(dir, "llama-cli")) // never permit a download in this test
 	titleMemory = func() int { return 1 }
 	var stderr bytes.Buffer
 	run := func() int {
