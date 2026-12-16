@@ -1,0 +1,44 @@
+# Fork checks (D-922): when a contributor pushes a branch to their fork, run
+# the checks that need no secrets there, on the fork's own Actions minutes, so
+# a failure shows up before the pull request is opened instead of after a
+# maintainer approves the first workflow run.
+#
+# It calls lint.yml and ci.yml (unit, UI and contract tests; the integration
+# jobs stay with the PR run) instead of copying their steps, so the two can't
+# drift. Neither uses secrets, registry access or self-hosted runners.
+#
+# Why a separate workflow rather than `push` on every branch in lint.yml and
+# ci.yml: in this repository the PR run is the source of the required checks.
+# A push run there would report the same check names, skipped, on the same
+# commit, and a skipped required check counts as passing. Here the jobs are
+# named differently ("Fork: lint / …"), so upstream they show up as one skipped
+# run per push and can never stand in for a required check.
+#
+# Main and release branches are left out: lint.yml and ci.yml already run on
+# pushes to them, in forks too.
+name: Fork checks
+
+on:
+  push:
+    branches-ignore: [main, master, 'release/**']
+
+permissions:
+  contents: read
+
+# A new push supersedes the previous run of the same branch.
+concurrency:
+  group: fork-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: 'Fork: lint'
+    if: github.event.repository.fork
+    uses: ./.github/workflows/lint.yml
+
+  ci:
+    name: 'Fork: CI'
+    if: github.event.repository.fork
+    uses: ./.github/workflows/ci.yml
+    with:
+      skip-integration: true
