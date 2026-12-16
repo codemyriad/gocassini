@@ -128,6 +128,35 @@ func AdmitModelProbe(ctx context.Context, model, device string) error {
 // A local import is allowed to publish verified bytes on a small host, but must
 // not mark them ready by starting a native probe without enough memory.
 func admitModelProbe(ctx context.Context, model ModelID, device string) error {
+	free := AvailableModelMemoryMB()
+	floor := probeMemoryFloor(model, device)
+	if free < floor {
+		return fmt.Errorf("%w: model installed but runtime check needs %d MiB available RAM; have %d MiB; retry models probe when memory is available", ErrRuntimeCheckDeferred, floor, free)
+	}
+	if device == "cuda" {
+		if os.Getenv("CASSINI_STT_CUDA_CAPABLE") != "1" {
+			return fmt.Errorf("runtime check requires a CUDA-capable Cassini image (CASSINI_STT_CUDA_CAPABLE=1)")
+		}
+		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		out, err := exec.CommandContext(probeCtx, "nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits").Output()
+		if err != nil {
+			return fmt.Errorf("cannot check CUDA free memory: %w", err)
+		}
+		// Sherpa uses the first visible GPU. CUDA_VISIBLE_DEVICES is honored by the
+		// operator's admission too; conservatively require every listed GPU to fit.
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			n, e := strconv.Atoi(strings.TrimSpace(line))
+			if e != nil || n < 5500 {
+				return fmt.Errorf("%w: runtime check requires at least 5500 MiB free GPU memory", ErrRuntimeCheckDeferred)
+			}
+		}
+	}
+	return nil
+}
+
+// AvailableModelMemoryMB accounts for both host and cgroup pressure.
+func AvailableModelMemoryMB() int {
 	free := availableMemMB()
 	limit, okL := readIntFile("/sys/fs/cgroup/memory.max")
 	used, okU := readIntFile("/sys/fs/cgroup/memory.current")
@@ -158,28 +187,15 @@ func admitModelProbe(ctx context.Context, model ModelID, device string) error {
 			free = cgFree
 		}
 	}
-	floor := probeMemoryFloor(model, device)
-	if free < floor {
-		return fmt.Errorf("%w: model installed but runtime check needs %d MiB available RAM; have %d MiB; retry models probe when memory is available", ErrRuntimeCheckDeferred, floor, free)
+	return free
+}
+
+// ModelRuntimePending lets background inference yield to a waiting build.
+func ModelRuntimePending(ctx context.Context, root string) bool {
+	release, err := lockRuntimeFile(ctx, filepath.Join(root, ".inference.pending"), syscall.LOCK_EX, false)
+	if err != nil || release == nil {
+		return true
 	}
-	if device == "cuda" {
-		if os.Getenv("CASSINI_STT_CUDA_CAPABLE") != "1" {
-			return fmt.Errorf("runtime check requires a CUDA-capable Cassini image (CASSINI_STT_CUDA_CAPABLE=1)")
-		}
-		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		out, err := exec.CommandContext(probeCtx, "nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits").Output()
-		if err != nil {
-			return fmt.Errorf("cannot check CUDA free memory: %w", err)
-		}
-		// Sherpa uses the first visible GPU. CUDA_VISIBLE_DEVICES is honored by the
-		// operator's admission too; conservatively require every listed GPU to fit.
-		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-			n, e := strconv.Atoi(strings.TrimSpace(line))
-			if e != nil || n < 5500 {
-				return fmt.Errorf("%w: runtime check requires at least 5500 MiB free GPU memory", ErrRuntimeCheckDeferred)
-			}
-		}
-	}
-	return nil
+	release()
+	return false
 }

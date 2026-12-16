@@ -448,6 +448,8 @@ Usage:
   cassini meetings fetch <meeting-id> --out "./Meeting.opus"
   cassini meetings context <meeting-id>
   cassini meetings summarize ./Meeting.opus
+  cassini meetings refine-title ./Meeting.meeting
+  cassini models install-title
   cassini models list|install|probe|pack|import [model] [options]
   cassini operator start [args...]
   cassini pack ./meetings/demo.meeting --out "./Meeting.opus"

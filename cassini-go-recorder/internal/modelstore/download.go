@@ -387,6 +387,9 @@ func writeVerified(ctx context.Context, r io.Reader, dest string, size int64, ha
 	if err := verifyFile(ctx, tmp, size, hash); err != nil {
 		return fmt.Errorf("%s: %w", filepath.Base(dest), err)
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.Chmod(tmp, 0644); err != nil {
 		return err
 	}
