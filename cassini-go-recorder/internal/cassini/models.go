@@ -78,6 +78,22 @@ var (
 	probeInstalledEmbedder = topics.ProbeInstalled
 )
 
+func commandModelStore(root string, enc *json.Encoder, stderr io.Writer, progressJSON bool) *modelstore.Store {
+	s := modelstore.New(root)
+	switch strings.ToLower(os.Getenv("CASSINI_DISALLOW_MODEL_DOWNLOAD")) {
+	case "1", "true", "yes":
+		s.NoDownload = true
+	}
+	s.Progress = func(p modelstore.Progress) {
+		if progressJSON {
+			_ = enc.Encode(p)
+		} else {
+			fmt.Fprintf(stderr, "%s %s: %d / %d bytes\n", p.Phase, p.File, p.Completed, p.Total)
+		}
+	}
+	return s
+}
+
 func runModels(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) > 0 && args[0] == "install-title" {
 		return runInstallTitle(ctx, args[1:], stdout, stderr)
@@ -123,19 +139,8 @@ func runModels(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		}
 		*modelID = fs.Arg(0)
 	}
-	s := modelstore.New(*root)
-	switch strings.ToLower(os.Getenv("CASSINI_DISALLOW_MODEL_DOWNLOAD")) {
-	case "1", "true", "yes":
-		s.NoDownload = true
-	}
 	enc := json.NewEncoder(stdout)
-	s.Progress = func(p modelstore.Progress) {
-		if *progressJSON {
-			_ = enc.Encode(p)
-		} else {
-			fmt.Fprintf(stderr, "%s %s: %d / %d bytes\n", p.Phase, p.File, p.Completed, p.Total)
-		}
-	}
+	s := commandModelStore(*root, enc, stderr, *progressJSON)
 	fail := func(err error) int { fmt.Fprintln(stderr, "models:", err); return 1 }
 	if err := s.Catalogue.Validate(); err != nil {
 		return fail(err)

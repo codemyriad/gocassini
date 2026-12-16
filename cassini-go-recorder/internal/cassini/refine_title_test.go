@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"gocassini/internal/transcribe"
 )
@@ -160,5 +162,84 @@ func TestTitleInstallGates(t *testing.T) {
 	}
 	if run() == 0 || !strings.Contains(stderr.String(), "12847") {
 		t.Fatal(stderr.String())
+	}
+}
+
+func TestInterruptTitleGeneration(t *testing.T) {
+	for _, reason := range []string{"cancel", "deadline", "transcription"} {
+		t.Run(reason, func(t *testing.T) {
+			dir := fakeTitleCLI(t, `sh -c 'sleep 15 & echo "$!" > started; wait'`)
+			timeout := 8 * time.Second
+			if reason == "deadline" {
+				timeout = 2 * time.Second
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), timeout)
+			defer cancel()
+			result := make(chan error, 1)
+			go func() {
+				_, err := inferLocalTitle(ctx, "solar panels")
+				result <- err
+			}()
+			tick := time.NewTicker(10 * time.Millisecond)
+			defer tick.Stop()
+			for {
+				if _, err := os.Stat(filepath.Join(dir, "started")); err == nil {
+					break
+				}
+				select {
+				case err := <-result:
+					t.Fatalf("exited before generation: %v", err)
+				case <-ctx.Done():
+					t.Fatal("generation did not start")
+				case <-tick.C:
+				}
+			}
+			waitCtx, stop := context.WithTimeout(t.Context(), 4*time.Second)
+			defer stop()
+			switch reason {
+			case "cancel":
+				cancel()
+			case "transcription":
+				release, err := transcribe.LockModelRuntime(waitCtx, dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				release()
+			}
+			select {
+			case err := <-result:
+				switch reason {
+				case "cancel":
+					if !errors.Is(err, context.Canceled) {
+						t.Fatal(err)
+					}
+				case "deadline":
+					if !errors.Is(err, context.DeadlineExceeded) {
+						t.Fatal(err)
+					}
+				case "transcription":
+					if err == nil || !strings.Contains(err.Error(), "yielding") {
+						t.Fatal(err)
+					}
+				}
+			case <-waitCtx.Done():
+				t.Fatal("wrapper held the runtime after interruption")
+			}
+			release, err := transcribe.TryLockModelRuntime(waitCtx, dir)
+			if err != nil || release == nil {
+				t.Fatalf("runtime still locked: %v", err)
+			}
+			release()
+		})
+	}
+}
+
+func TestTitleInstallDownloadPolicy(t *testing.T) {
+	fakeTitleCLI(t, "exit 1")
+	t.Setenv("CASSINI_DISALLOW_MODEL_DOWNLOAD", "1")
+	t.Setenv("CASSINI_MODEL_MIRROR", "http://127.0.0.1:1")
+	var stderr bytes.Buffer
+	if code := Run(t.Context(), []string{"models", "install-title"}, io.Discard, &stderr); code != 1 || !strings.Contains(stderr.String(), "downloads are disabled") {
+		t.Fatalf("code %d: %s", code, stderr.String())
 	}
 }

@@ -47,7 +47,8 @@ func runInstallTitle(ctx context.Context, args []string, stdout, stderr io.Write
 		return titleFailure(ctx, stderr, err)
 	}
 	fmt.Fprintf(stdout, "Checking %s (download %d bytes if missing, %d installed)\n", modelstore.TitleModelID, dl, size)
-	if err := modelstore.InstallTitleModel(ctx, transcribe.DefaultCacheDir()); err != nil {
+	store := commandModelStore(transcribe.DefaultCacheDir(), json.NewEncoder(stdout), stderr, false)
+	if err := store.InstallTitleModel(ctx); err != nil {
 		return titleFailure(ctx, stderr, err)
 	}
 	fmt.Fprintln(stdout, "Title model verified")

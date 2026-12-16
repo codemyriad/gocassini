@@ -271,3 +271,16 @@ private temporary file removed on return. The command prints the selected
 title and updates `cassini.json`. It leaves original and user titles alone.
 Missing resources, interruptions, stale inputs or an ungrounded answer leave
 the prior title intact. Existing sealed files are unchanged.
+
+Operator-built Talk bundles created before the changes in [#597](https://github.com/codemyriad/gocassini/pull/597)
+can have the room name as a title without a `titleSource`. Refinement treats
+those titles as protected because it cannot distinguish them from user edits.
+
+Set `CASSINI_DISALLOW_MODEL_DOWNLOAD=1` to allow only an already installed,
+verified title model. Otherwise, rerun `install-title` after an interrupted
+download to resume when the server provides a strong ETag.
+
+Use the llama-cli binary directly or a wrapper that stays in its process
+group. Cancellation kills that group and bounds the wait for open pipes.
+A wrapper that starts a separate session (for example with `setsid`) can
+leave inference running after the shared lock is released.

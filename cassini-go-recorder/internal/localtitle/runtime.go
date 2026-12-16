@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -18,6 +19,16 @@ import (
 
 func command(ctx context.Context, bin string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if err == syscall.ESRCH {
+			return os.ErrProcessDone
+		}
+		return err
+	}
+	// A detached descendant may keep the output pipes open after the wrapper exits.
+	cmd.WaitDelay = 500 * time.Millisecond
 	// In particular, do not inherit LLAMA_ARG_MODEL_URL, RPC, prompt logging
 	// or projector settings from unrelated llama.cpp sessions.
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "LD_LIBRARY_PATH=" + os.Getenv("LD_LIBRARY_PATH"), "LC_ALL=C"}
@@ -31,11 +42,24 @@ func Probe(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	version, err := command(ctx, bin, "--version").CombinedOutput()
+	probe := func(flag string) ([]byte, error) {
+		ctx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		out, err := command(ctx, bin, flag).CombinedOutput()
+		if ctx.Err() == context.DeadlineExceeded {
+			return nil, fmt.Errorf("llama-cli %s timed out: %w", flag, ctx.Err())
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil {
+			return nil, fmt.Errorf("llama-cli %s: %w", flag, err)
+		}
+		return out, nil
+	}
+	version, err := probe("--version")
 	if err != nil {
-		return "", fmt.Errorf("llama-cli version: %w", err)
+		return "", err
 	}
 	var build int
 	for _, match := range buildPattern.FindAllSubmatch(version, -1) {
@@ -44,9 +68,9 @@ func Probe(ctx context.Context) (string, error) {
 	if build < 12847 {
 		return "", fmt.Errorf("need llama-cli build 12847 or later with Qwen3.5 support")
 	}
-	help, err := command(ctx, bin, "--help").CombinedOutput()
+	help, err := probe("--help")
 	if err != nil {
-		return "", fmt.Errorf("llama-cli help: %w", err)
+		return "", err
 	}
 	for _, flag := range []string{"--offline", "--no-mmproj", "--reasoning ", "--reasoning-budget ", "--chat-template-kwargs", "--single-turn", "--json-schema", "--no-display-prompt", "--no-show-timings"} {
 		if !strings.Contains(string(help), flag) {
@@ -163,7 +187,7 @@ func specificity(title, evidence string, known map[string]bool) int {
 	compact := strings.ReplaceAll(title, " ", "")
 	length := utf8.RuneCountInString(compact)
 	if cjk >= 3 && 2*cjk >= length {
-		if length < 4 || length > 28 || genericCJK.MatchString(compact) || !strings.Contains(strings.ReplaceAll(evidence, " ", ""), strings.ToLower(compact)) {
+		if length < 4 || length > 28 || genericCJK.MatchString(compact) || !groundedCJK(strings.ToLower(compact), evidence) {
 			return 0
 		}
 		return length
@@ -174,7 +198,7 @@ func specificity(title, evidence string, known map[string]bool) int {
 	}
 	topics := map[string]bool{}
 	for _, w := range tokens {
-		if !known[w] || topics[w] {
+		if topics[w] || !groundedWord(w, known) {
 			return 0
 		}
 		if !generic.MatchString(w) && utf8.RuneCountInString(w) >= 3 && strings.IndexFunc(w, unicode.IsLetter) >= 0 {
@@ -185,4 +209,64 @@ func specificity(title, evidence string, known map[string]bool) int {
 		return 0
 	}
 	return len(topics)
+}
+
+// Allow joins between transcript phrases, but require every character to
+// belong to a supported bigram. Particles may be omitted in a headline.
+func groundedCJK(title, evidence string) bool {
+	if strings.Contains(strings.ReplaceAll(evidence, " ", ""), title) {
+		return true
+	}
+	strip := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if strings.ContainsRune(" のはをがにとで的", r) {
+				return -1
+			}
+			return r
+		}, s)
+	}
+	r := []rune(strip(title))
+	evidence = strip(evidence)
+	if len(r) < 4 {
+		return false
+	}
+	if strings.Contains(evidence, string(r)) {
+		return true
+	}
+	previous := false
+	for i, ch := range r {
+		if !unicode.In(ch, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) && ch != 'ー' {
+			return false
+		}
+		next := i+1 < len(r) && strings.Contains(evidence, string(r[i:i+2]))
+		if !previous && !next {
+			return false
+		}
+		previous = next
+	}
+	return true
+}
+
+var latinWord = regexp.MustCompile(`^\p{Latin}{5,}$`)
+
+func groundedWord(word string, known map[string]bool) bool {
+	if known[word] {
+		return true
+	}
+	if !latinWord.MatchString(word) {
+		return false
+	}
+	// Keep at least five letters in common and allow only short endings.
+	w := []rune(word)
+	for other := range known {
+		if !latinWord.MatchString(other) {
+			continue
+		}
+		o := []rune(other)
+		n := max(5, max(len(w), len(o))-2)
+		if n <= min(len(w), len(o)) && string(w[:n]) == string(o[:n]) {
+			return true
+		}
+	}
+	return false
 }
