@@ -42,10 +42,10 @@ type BuildConfig struct {
 	CacheDir         string    // root cache directory, e.g. ~/.cache/cassini
 	TitleLLM         LLMConfig
 	// SaveTitle persists each stage before the next starts. False stops refinement.
-	SaveTitle  func(topic, recordedAtUTC string) bool `json:"-"`
-	SummaryLLM LLMConfig                              // optional; if not configured, skip summary generation
-	NumThreads int                                    // 0 = derive from device (CUDA=1; CPU=core count, capped)
-	Quality    STTQuality                             // "" = balanced; picks model/device when not explicitly set
+	SaveTitle  func(topic string) bool `json:"-"`
+	SummaryLLM LLMConfig               // optional; if not configured, skip summary generation
+	NumThreads int                     // 0 = derive from device (CUDA=1; CPU=core count, capped)
+	Quality    STTQuality              // "" = balanced; picks model/device when not explicitly set
 	// Vocabulary lists preferred spellings for names and project terms. It is
 	// biasing evidence for the decoder itself (see hotwords.go), not a
 	// post-processing rewrite. The score must stay conservative because this
@@ -400,10 +400,10 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 
 	filteredSegments, removed := WithoutLowConfidenceWords(segments)
 	if cfg.SaveTitle != nil {
-		draft := recurringTopics(filteredSegments)
-		if cfg.SaveTitle(draft, recordedAtUTC) {
+		draft := recurringTopics(filteredSegments, transcriptLanguage)
+		if cfg.SaveTitle(draft) {
 			if refined := refineTitle(ctx, cfg.TitleLLM, filteredSegments, transcriptLanguage, draft); refined != "" {
-				cfg.SaveTitle(refined, recordedAtUTC)
+				cfg.SaveTitle(refined)
 			}
 		}
 	}

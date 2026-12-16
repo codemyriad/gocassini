@@ -36,6 +36,11 @@ nothing everything someone anyone everyone somebody anybody everybody nobody els
 go goes gone went get gets got getting make makes made making take taking look looking
 come coming give put try trying use using way thing things good great fine cool nice
 alright yep yup oh ah hmm mhm umm uhm er hey bye gonna wanna one two own
+next last previous past coming tomorrow yesterday second seconds minute minutes hour hours
+day days week weeks month months year years couple several three four five six seven eight nine ten
+prossimo prossima prossimi prossime scorso scorsa scorsi scorse ultimo ultima ultimi ultime
+domani ieri secondo secondi minuto minuti ora ore giorno giorni settimana settimane mese mesi
+anno anni paio circa due tre quattro cinque sette otto nove dieci
 don doesn isn won didn wasn wouldn shouldn couldn aren haven hasn weren hadn ain
 il la lo gli le un una uno e o ma per su di da in con tra fra che al alla del della
 dei delle degli nel nella sul sulla questo questa io noi voi loro nostro nostra
@@ -64,20 +69,44 @@ dunque vabbè vabbé vabbene adesso sto stai sta stiamo stanno vado faccio dell 
 	return words
 }()
 
+// Shared filler such as "la", "un", "in" or "con" is weak evidence
+// for the language of an unlabelled transcript.
+func titleLanguageWord(word string) bool {
+	switch word {
+	case "the", "and", "but", "for", "with", "this", "that", "these", "those",
+		"you", "they", "our", "your", "their", "are", "was", "were", "have",
+		"would", "should", "could", "will", "what", "when", "which", "from",
+		"gli", "che", "della", "delle", "degli", "alla", "nella", "sulla",
+		"questo", "questa", "noi", "voi", "loro", "sono", "siamo", "abbiamo",
+		"anche", "quindi", "allora", "oggi", "grazie", "possiamo", "dobbiamo":
+		return true
+	}
+	return false
+}
+
 var (
-	titleToken   = regexp.MustCompile(`\pL+(?:[-'’]\pL+)*|[^\s\pZ]`)
-	titleElision = regexp.MustCompile(`(?i)^(?:l|d|all|dall|dell|nell|sull|c|un|quest|quell|anch|cos|com)['’]`)
-	titlePrefix  = regexp.MustCompile(`^(?:\[[^\]\n]*\]\s*)*(?:\d{1,2}:\d\d(?::\d\d)?\s+)?(?:[^:\n]{1,80}:\s+)?`)
+	titleCasePair = regexp.MustCompile(`^\p{Lu}\p{Ll}+ \p{Lu}\p{Ll}+$`)
+	titleToken    = regexp.MustCompile(`\pL+(?:[-'’]\pL+)*|[^\s\pZ]`)
+	titleElision  = regexp.MustCompile(`(?i)^(?:l|d|all|dall|dell|nell|sull|c|un|quest|quell|anch|cos|com)['’]`)
+	titlePrefix   = regexp.MustCompile(`^(?:\[[^\]\n]*\]\s*)*(?:\d{1,2}:\d\d(?::\d\d)?\s+)?(?:[^:\n]{1,80}:\s+)?`)
 )
 
 // recurringTopics keeps first spellings in insertion order. Two linear scans
 // select the most frequent disjoint pairs, with first mention breaking ties.
-func recurringTopics(segments []Segment) string {
+func recurringTopics(segments []Segment, lang string) string {
+	language, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(lang)), "-")
+	switch language {
+	case "en", "it", "", "und":
+	default:
+		return ""
+	}
+	var tokens, languageWords int
 	type pair struct{ a, b string }
 	type topic struct {
 		pair
-		text  string
-		count int
+		text         string
+		count        int
+		possibleName bool
 	}
 	index := make(map[pair]*topic)
 	var ordered []*topic
@@ -93,29 +122,52 @@ func recurringTopics(segments []Segment) string {
 				key := strings.ToLower(word)
 				first, _ := utf8.DecodeRuneInString(word)
 				n := utf8.RuneCountInString(word)
-				if !unicode.IsLetter(first) || strings.ContainsAny(word, "'’") || (titleStop[key] && word != "AI") || n > 40 || (n < 3 && strings.ToUpper(word) != word) {
+				if !unicode.IsLetter(first) {
+					prev = ""
+					continue
+				}
+				tokens++
+				stop := titleStop[key] && word != "AI"
+				if titleLanguageWord(key) {
+					languageWords++
+				}
+				if stop || strings.ContainsAny(word, "'’") || n > 40 || (n < 3 && strings.ToUpper(word) != word) {
 					prev = ""
 					continue
 				}
 				if prev != "" && prev != key {
 					p := pair{prev, key}
-					if index[p] == nil {
-						t := &topic{pair: p, text: surface + " " + word}
+					t := index[p]
+					if t == nil {
+						t = &topic{pair: p, text: surface + " " + word}
+						// Consistently capitalized pairs may be personal names.
+						t.possibleName = titleCasePair.MatchString(t.text)
 						ordered = append(ordered, t)
 						index[p] = t
+					} else if t.possibleName && t.text != surface+" "+word {
+						t.possibleName = false
 					}
-					index[p].count++
+					t.count++
 				}
 				prev, surface = key, word
 			}
 		}
+	}
+	// Unlabelled speech (including Parakeet) needs evidence that
+	// the English/Italian filler list covers the transcript.
+	if (language == "" || language == "und") && languageWords*100 < tokens*12 {
+		return ""
+	}
+	minCount := 2
+	if tokens >= 1000 {
+		minCount = 3
 	}
 	var used pair
 	var result []string
 	for range 2 {
 		var best *topic
 		for _, t := range ordered {
-			if t.count < 2 || t.a == used.a || t.a == used.b || t.b == used.a || t.b == used.b {
+			if t.possibleName || t.count < minCount || t.a == used.a || t.a == used.b || t.b == used.a || t.b == used.b {
 				continue
 			}
 			if best == nil || t.count > best.count {
@@ -208,8 +260,8 @@ func cleanTitleReply(reply string) string {
 		return ""
 	}
 	switch key {
-	case "meeting summary", "meeting notes", "meeting title", "meeting recap", "untitled meeting", "summary of the meeting",
-		"riassunto della riunione", "sintesi della riunione", "verbale della riunione", "titolo della riunione":
+	case "meeting summary", "meeting notes", "meeting title", "meeting recap", "meeting overview", "general discussion", "meeting discussion", "untitled meeting", "summary of the meeting",
+		"riassunto della riunione", "riepilogo della riunione", "discussione generale", "sintesi della riunione", "verbale della riunione", "titolo della riunione":
 		return ""
 	}
 	return title

@@ -305,7 +305,7 @@ func executeBuildIntoBundle(ctx context.Context, input buildInput, bundle Meetin
 	}
 	cfg.AudioEncodePolicy = strings.TrimSpace(opts.audioEncode)
 	if opts.title == "" {
-		cfg.SaveTitle = bundleTitleWriter(bundle, firstNonEmpty(opts.recordedAt, meetingtime.InferRecordedAtLocal(input.RecordingPath)), buildInputCreatedAtUTC(input), stdout)
+		cfg.SaveTitle = bundleTitleWriter(bundle, meetingtime.InferRecordedAtLocal(input.RecordingPath), stdout)
 	}
 	if err := buildArtifactFn(ctx, input.RecordingPath, bundle.RootDir, cfg, stdout); err != nil {
 		_ = UpdateMeetingBundleStatus(bundle, bundleStateFailed, "build", err.Error())
@@ -326,9 +326,9 @@ func executeBuildIntoBundle(ctx context.Context, input buildInput, bundle Meetin
 
 // Re-read ownership for each write: a rename during local inference wins.
 // Failure to save a suggestion must never turn a transcript into a failed build.
-func bundleTitleWriter(bundle MeetingBundle, local, created string, log io.Writer) func(string, string) bool {
+func bundleTitleWriter(bundle MeetingBundle, local string, log io.Writer) func(string) bool {
 	var previous string
-	return func(topic, recorded string) bool {
+	return func(topic string) bool {
 		meta, err := readMeetingManifest(bundle.ManifestPath)
 		if err != nil {
 			fmt.Fprintf(log, "  read title: %v\n", err)
@@ -339,16 +339,13 @@ func bundleTitleWriter(bundle MeetingBundle, local, created string, log io.Write
 		}
 		meta.TitleDate = ""
 		if topic == "" {
-			stamp := firstNonEmpty(local, recorded, created)
-			if len(stamp) >= 10 {
-				if _, err := time.Parse(time.DateOnly, stamp[:10]); err == nil {
-					meta.TitleDate = stamp[:10]
-				}
-			}
-			if meta.TitleDate == "" {
-				// Leave room and filename fallbacks unowned, but allow refinement.
+			// UTC metadata cannot tell us the participants' calendar day.
+			// Leave the title open for refinement or the operator's room stamp.
+			start, err := time.Parse("2006-01-02T15:04:05", local)
+			if err != nil {
 				return true
 			}
+			meta.TitleDate = start.Format(time.DateOnly)
 			topic = meta.TitleDate
 		}
 		meta.Title, meta.TitleSource = topic, "automatic"

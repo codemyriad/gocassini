@@ -536,6 +536,7 @@ func computePortableAudioIntegrity(audioPath string) (portableAudioIntegrity, er
 func buildPortableMeetingManifest(source portableMeetingSource, audio portableAudioIntegrity, outPath string, opts portablePackOptions) (portable.Manifest, error) {
 	title := strings.TrimSpace(opts.Title)
 	if title == "" {
+		opts.TitleSource = ""
 		title = titleFromOutputPath(outPath)
 	}
 	if title == "" {

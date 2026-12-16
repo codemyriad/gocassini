@@ -22,12 +22,38 @@ func TestRecurringTopics(t *testing.T) {
 		{"we're late. we're late. echo echo echo. !!!", ""},
 		{"API gateway, api gateway. Foo-bar systems. foo-bar systems.", "API gateway · Foo-bar systems"},
 	} {
-		if got := recurringTopics([]Segment{{Text: tc.text}}); got != tc.want {
+		if got := recurringTopics([]Segment{{Text: tc.text}}, "en"); got != tc.want {
 			t.Errorf("%q: got %q want %q", tc.text, got, tc.want)
 		}
 	}
-	if got := recurringTopics([]Segment{{Text: "cloud"}, {Text: "storage"}, {Text: "cloud"}, {Text: "storage"}}); got != "" {
+	if got := recurringTopics([]Segment{{Text: "cloud"}, {Text: "storage"}, {Text: "cloud"}, {Text: "storage"}}, "en"); got != "" {
 		t.Fatal(got)
+	}
+}
+
+func TestTopicLanguageAndFiller(t *testing.T) {
+	for _, tc := range []struct{ lang, text, want string }{
+		{"de", "we discuss solar panels and solar panels", ""},
+		{"fr", "je pense que nous devons, je pense que nous devons", ""},
+		{"es", "creo que podemos, creo que podemos", ""},
+		{"", "ich glaube wir müssen, ich glaube wir müssen", ""},
+		{"und", "je pense que nous devons, je pense que nous devons", ""},
+		{"", "creo que podemos, creo que podemos", ""},
+		{"", "creo que con la empresa, creo que con la empresa", ""},
+		{"", "je pense que la réunion, je pense que la réunion", ""},
+		{"", "ik denk dat we moeten, ik denk dat we moeten", ""},
+		{"", "oggi noi parliamo di energia solare e di energia solare", "energia solare"},
+		{"und", "you and the solar panels solar panels " + strings.Repeat("echo ", 18), "solar panels"},
+		{"und", "you and the solar panels solar panels " + strings.Repeat("echo ", 19), ""},
+		{"und", "we discuss solar panels and solar panels", "solar panels"},
+		{"it-IT", "energia solare, energia solare", "energia solare"},
+		{"en", "next week five minutes last week couple days John Smith. next week five minutes last week couple days John Smith.", ""},
+		{"it", "settimana prossima cinque minuti. settimana prossima cinque minuti.", ""},
+		{"en", strings.Repeat("okay ", 1000) + "solar panels, solar panels", ""},
+	} {
+		if got := recurringTopics([]Segment{{Text: tc.text}}, tc.lang); got != tc.want {
+			t.Errorf("%s: got %q want %q", tc.lang, got, tc.want)
+		}
 	}
 }
 
@@ -37,7 +63,7 @@ func TestRecurringTopicsLongInput(t *testing.T) {
 		for i := range segments {
 			segments[i].Text = "okay so we should discuss solar panels and solar panels"
 		}
-		if got := recurringTopics(segments); got != "solar panels" {
+		if got := recurringTopics(segments, ""); got != "solar panels" {
 			t.Fatal(got)
 		}
 	}
@@ -48,7 +74,7 @@ func TestTitleAfterTranscriptionWithoutSummary(t *testing.T) {
 	stubModelEnsurers(t)
 	words := fixedTimedWords(12)
 	for i := range words {
-		words[i].Text = []string{"solar", "panels", "okay"}[i%3]
+		words[i].Text = []string{"solar", "panels", "and"}[i%3]
 	}
 	registerFixedBackend(t, "title-stub", words)
 	for _, refine := range []bool{false, true} {
@@ -56,7 +82,7 @@ func TestTitleAfterTranscriptionWithoutSummary(t *testing.T) {
 		cfg := BuildConfig{
 			Backend: "title-stub", Device: "cpu", ModelID: "stub-model", CacheDir: t.TempDir(), NumThreads: 1,
 			SummaryLLM: LLMConfig{Disabled: true},
-			SaveTitle:  func(topic, _ string) bool { titles = append(titles, topic); return true },
+			SaveTitle:  func(topic string) bool { titles = append(titles, topic); return true },
 		}
 		want := []string{"solar panels"}
 		if refine {
