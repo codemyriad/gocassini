@@ -43,7 +43,6 @@ Immediately after the primary transcript is written, the recorder saves up to tw
 recurring, non-overlapping word pairs. English and Italian fillers, punctuation
 and turn changes break pairs. Ties use first mention. Without a repeated pair,
 the title uses the recording date and the operator adds the room when known.
-The source file timestamp is a last resort when the recording has no date.
 Neither summaries nor model downloads are required. An explicit build title
 skips both stages. Packing preserves bundle titles and records ownership in
 `meeting.titleSource`. An explicit `--title` sets ownership to `user`.

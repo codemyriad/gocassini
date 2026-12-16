@@ -76,6 +76,8 @@ func titleLanguageWord(word string) bool {
 	case "the", "and", "but", "for", "with", "this", "that", "these", "those",
 		"you", "they", "our", "your", "their", "are", "was", "were", "have",
 		"would", "should", "could", "will", "what", "when", "which", "from",
+		"è", "di", "il", "non", "sì", "perché", "cosa", "ho", "hai", "più",
+		"sei", "fatto", "bene", "questi", "quello", "nel", "dei", "lo",
 		"gli", "che", "della", "delle", "degli", "alla", "nella", "sulla",
 		"questo", "questa", "noi", "voi", "loro", "sono", "siamo", "abbiamo",
 		"anche", "quindi", "allora", "oggi", "grazie", "possiamo", "dobbiamo":

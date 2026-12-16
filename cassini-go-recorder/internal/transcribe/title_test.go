@@ -43,6 +43,9 @@ func TestTopicLanguageAndFiller(t *testing.T) {
 		{"", "je pense que la réunion, je pense que la réunion", ""},
 		{"", "ik denk dat we moeten, ik denk dat we moeten", ""},
 		{"", "oggi noi parliamo di energia solare e di energia solare", "energia solare"},
+		{"", "Hai visto il budget marketing per il sito nuovo? Sì, ho fatto i conti. " +
+			"Il budget marketing non è cambiato, ma per il sito nuovo serve più tempo.", "budget marketing · sito nuovo"},
+		{"und", "Perché non hai mandato il file grande? Ho provato, ma il file grande è troppo pesante.", "file grande"},
 		{"und", "you and the solar panels solar panels " + strings.Repeat("echo ", 18), "solar panels"},
 		{"und", "you and the solar panels solar panels " + strings.Repeat("echo ", 19), ""},
 		{"und", "we discuss solar panels and solar panels", "solar panels"},
