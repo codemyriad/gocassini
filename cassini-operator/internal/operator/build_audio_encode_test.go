@@ -128,7 +128,7 @@ func TestExecuteBuildCLIRerunKeepsThePublishedAudioEncode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	logged := strings.Replace(string(script), "#!/bin/sh\n", "#!/bin/sh\n[ \"$1\" = build ] && printf '%s\\n' \"$*\" >> \"$FAKE_ARGS_LOG\"\n", 1)
+	logged := strings.Replace(string(script), "#!/bin/sh\n", "#!/bin/sh\n[ \"$1\" = build ] && printf '%s\\n' \"$CASSINI_TRANSCRIPT_STYLE $*\" >> \"$FAKE_ARGS_LOG\"\n", 1)
 	if err := os.WriteFile(bin, []byte(logged), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -153,6 +153,20 @@ func TestExecuteBuildCLIRerunKeepsThePublishedAudioEncode(t *testing.T) {
 		}
 	}
 
+	// Use real attempt rows so the worker must recover the queued snapshot.
+	queue := func() {
+		t.Helper()
+		ctx := context.Background()
+		if err := rt.store.MarkBuildFailed(ctx, jobID, "", "retry", nowUTCString()); err != nil {
+			t.Fatal(err)
+		}
+		rt.settings.TranscriptStyle = "verbatim"
+		if _, err := rt.store.queueStyledRerun(ctx, mustGetJob(t, rt.store, jobID), nowUTCString(), rt.currentSettings().effectiveStyle()); err != nil {
+			t.Fatal(err)
+		}
+		rt.settings.TranscriptStyle = "clean"
+	}
+	queue()
 	seedCanonicalMeeting(t, rt.cfg.WorkRoot, jobID, `{"kind":"cassini.meeting-artifact.v1"}`)
 	if _, err := rt.executeBuildCLI(context.Background(), buildTask{JobID: jobID, AttemptNumber: 2, ArtifactRunPath: runPath}); err != nil {
 		t.Fatalf("rerun: %v", err)
@@ -162,6 +176,9 @@ func TestExecuteBuildCLIRerunKeepsThePublishedAudioEncode(t *testing.T) {
 		t.Fatalf("rerun ran %d builds, want the transcribing build and its audio-only fallback: %q", len(got), got)
 	}
 	for _, args := range got {
+		if !strings.HasPrefix(args, "verbatim ") {
+			t.Fatalf("queued style changed: %q", args)
+		}
 		if !strings.Contains(args, "--audio-encode "+audioEncodeLegacy) {
 			t.Fatalf("rerun build %q does not keep the published %s encode", args, audioEncodeLegacy)
 		}
@@ -169,6 +186,7 @@ func TestExecuteBuildCLIRerunKeepsThePublishedAudioEncode(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(canonicalMeetingPath(rt.cfg.WorkRoot, jobID), "manifest.json"), []byte("{"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	queue()
 	if _, err := rt.executeBuildCLI(context.Background(), buildTask{JobID: jobID, AttemptNumber: 3, ArtifactRunPath: runPath}); err == nil || !strings.Contains(err.Error(), "keep its marks") {
 		t.Fatalf("rerun of a meeting whose encode cannot be read: err = %v, want it refused", err)
 	}

@@ -1092,6 +1092,12 @@ func TestAdditionalTranscriptsResolveIndependentBackends(t *testing.T) {
 			cohereRef := primaryRef
 			if tc.additionalModel == ModelCohereNanoQ4KM {
 				cohereRef = extraRef
+				if manifest.TranscriptStyles[extraRef.ID] != "clean" || manifest.TranscriptStyles[primaryRef.ID] != "" {
+					t.Fatalf("additional styles: %v", manifest.TranscriptStyles)
+				}
+			} else if manifest.RecordingDetails == nil || manifest.RecordingDetails.WritingDown == nil ||
+				manifest.RecordingDetails.WritingDown.TranscriptStyle != "clean" || manifest.TranscriptStyles[extraRef.ID] != "" {
+				t.Fatal("expected Clean on the primary transcript only")
 			}
 			if cohereRef.Language != "en" {
 				t.Fatalf("cohere manifest transcript language = %q, want en", cohereRef.Language)

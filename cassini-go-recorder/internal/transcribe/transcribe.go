@@ -203,7 +203,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		return err
 	}
 	var cohereProfile, style string
-	if IsCohereModel(cfg.ModelID) {
+	if IsCohereModel(cfg.ModelID) && backend == CohereBackend {
 		style = cohereStyle(cfg.TranscriptStyle)
 		cohereProfile, err = NormalizeCohereProfile(cfg.RecognitionProfile)
 		if err != nil {
@@ -903,7 +903,7 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 			return out, fmt.Errorf("resolve backend for additional model %s: %w", modelID, err)
 		}
 		var extraCohereProfile, extraStyle string
-		if IsCohereModel(modelID) {
+		if IsCohereModel(modelID) && extraBackend == CohereBackend {
 			extraStyle = cohereStyle(cfg.TranscriptStyle)
 			extraCohereProfile, err = NormalizeCohereProfile(cfg.RecognitionProfile)
 			if err != nil {

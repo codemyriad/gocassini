@@ -272,6 +272,9 @@ func (rt *Runtime) executeRecordCLI(_ context.Context, job Job, req TriggerReque
 	if err != nil {
 		return recordResult{}, err
 	}
+	if job.initialStyle != "" {
+		cmd.Env = setEnvKey(cmd.Env, "CASSINI_TRANSCRIPT_STYLE", job.initialStyle)
+	}
 	if rt.processingPolicy() == policyRecordingFirst {
 		cmd.Env = setEnvKey(cmd.Env, "CASSINI_RECORD_FINALIZE_LOCK", filepath.Join(rt.cfg.WorkRoot, ".record-finalize.lock"))
 	}

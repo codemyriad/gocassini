@@ -12,3 +12,6 @@ harness/media/processed/showcase-lantern-festival-v1/*.ogg filter=lfs diff=lfs m
 # load and the meeting would simply fail to open. A plain blob costs repository
 # size; a pointer costs a broken page nobody is watching.
 cassini-microsite/public/**/*.opus -filter -diff -merge -text
+
+# Hash-pinned D127 Cohere style conformance audio.
+cassini-go-recorder/internal/transcribe/testdata/transcription-parity/d127/pipeline-resampled-16k.f32 filter=lfs diff=lfs merge=lfs -text
