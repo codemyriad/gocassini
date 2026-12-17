@@ -1161,7 +1161,7 @@ func TestCohereFinalStyleVectors(t *testing.T) {
 			if style != want.WritingDown.TranscriptStyle {
 				t.Fatal(style)
 			}
-			params := (*TranscribeCppEngine)(nil).runParams(style)
+			params := nativeRunParams(style)
 			flags := map[string]int{"TRANSCRIBE_TRANSCRIPT_STYLE_CLEAN": 2, "TRANSCRIBE_TRANSCRIPT_STYLE_VERBATIM": 1}
 			if int(params.transcript_style) != flags[want.DecoderStyle] || (params.timestamps == 3) != want.WordTimestamps || params.language != nil {
 				t.Fatal(params)

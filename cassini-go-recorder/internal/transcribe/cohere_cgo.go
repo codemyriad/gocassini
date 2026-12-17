@@ -208,7 +208,8 @@ static cassini_transcribe_run_params cassini_run_params(cassini_transcribe_api *
     return params;
 }
 
-static int cassini_transcribe_run(cassini_transcribe_api *api, void *session, const float *samples, int n_samples, cassini_transcribe_run_params params) {
+static int cassini_transcribe_run(cassini_transcribe_api *api, void *session, const float *samples, int n_samples, bool verbatim) {
+    cassini_transcribe_run_params params = cassini_run_params(api, verbatim);
     return api->run(session, samples, n_samples, &params);
 }
 
@@ -390,13 +391,10 @@ func (e *TranscribeCppEngine) Version() string {
 	return e.version
 }
 
-// A nil engine lets offline tests inspect the same ABI fields without loading weights.
-func (e *TranscribeCppEngine) runParams(style string) C.cassini_transcribe_run_params {
-	var api *C.cassini_transcribe_api
-	if e != nil {
-		api = &e.api
-	}
-	return C.cassini_run_params(api, C.bool(style == "verbatim"))
+// nativeRunParams exposes the style-dependent ABI fields for offline tests.
+// The live call initializes the full parameter block on the C stack.
+func nativeRunParams(style string) C.cassini_transcribe_run_params {
+	return C.cassini_run_params(nil, C.bool(style == "verbatim"))
 }
 
 // TranscribeRaw decodes once with word timestamps and a NULL language hint.
@@ -416,7 +414,7 @@ func (e *TranscribeCppEngine) TranscribeRaw(samples []float32, style string) (Ra
 		return RawCohereResult{}, fmt.Errorf("Cohere Transcribe session is closed")
 	}
 
-	st := C.cassini_transcribe_run(&e.api, e.session, (*C.float)(unsafe.Pointer(&samples[0])), C.int(len(samples)), e.runParams(style))
+	st := C.cassini_transcribe_run(&e.api, e.session, (*C.float)(unsafe.Pointer(&samples[0])), C.int(len(samples)), C.bool(style == "verbatim"))
 	if st != C.CASSINI_TRANSCRIBE_OK &&
 		st != C.CASSINI_TRANSCRIBE_ERR_OUTPUT_TRUNCATED &&
 		st != C.CASSINI_TRANSCRIBE_ERR_OUTPUT_REPETITION {
