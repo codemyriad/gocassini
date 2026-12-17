@@ -237,3 +237,82 @@ func TestTranscriptionPolicySurvivesSourceDeletion(t *testing.T) {
 		t.Fatalf("lost policy: %+v", meeting.Manifest.Provenance)
 	}
 }
+
+func TestTranscriptStyleRetryVectors(t *testing.T) {
+	requireFFMediaTools(t)
+	read := func(path string) []byte {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	var vectors struct {
+		RetryCases []struct{ Prior, Requested, Outcome, ExpectedWords, ExpectedStyle string }
+	}
+	if err := json.Unmarshal(read("../transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json"), &vectors); err != nil || len(vectors.RetryCases) != 3 {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	pack := func(name, style string) []byte {
+		bundle := writeAnnotateBundle(t, dir, name, 0)
+		path := filepath.Join(bundle, "manifest.json")
+		var m map[string]any
+		if err := json.Unmarshal(read(path), &m); err != nil {
+			t.Fatal(err)
+		}
+		m["recordingDetails"] = portable.RecordingDetails{WritingDown: &portable.WritingDownDetails{RecognitionProfile: transcribe.CohereProfileVADFinal, TranscriptStyle: style}}
+		writePortableJSONFixture(t, path, m)
+		words := filepath.Join(bundle, "transcript.words.v1.json")
+		if err := os.WriteFile(words, bytes.ReplaceAll(read(words), []byte("hello"), []byte(name)), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return read(packAnnotateBundle(t, bundle, filepath.Join(dir, name+".json")))
+	}
+	prior := pack("prior", vectors.RetryCases[0].Prior)
+	next := pack("new", vectors.RetryCases[0].Requested)
+	for _, tc := range vectors.RetryCases {
+		t.Run(tc.Outcome, func(t *testing.T) {
+			dir := t.TempDir()
+			target, stage := filepath.Join(dir, "meeting.json"), filepath.Join(dir, "stage.json")
+			if err := os.WriteFile(target, prior, 0600); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if tc.Outcome == "cancel" {
+				cancel()
+			}
+			if tc.Outcome != "failure" {
+				if err := os.WriteFile(stage, next, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := commitPortableMeetingOutputContext(ctx, stage, target); (err == nil) != (tc.Outcome == "success") {
+				t.Fatalf("commit: %v", err)
+			}
+			var doc portable.Transcription
+			if err := json.Unmarshal(read(target), &doc); err != nil {
+				t.Fatal(err)
+			}
+			m, err := portable.DecodePublishedManifest(doc.Source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := m.Transcripts[0].ID
+			if !bytes.Contains(doc.Bodies[id], []byte(tc.ExpectedWords)) || m.TranscriptStyles[id] != tc.ExpectedStyle {
+				t.Fatalf("words %s, styles %v", doc.Bodies[id], m.TranscriptStyles)
+			}
+			var public map[string]any
+			if err = json.Unmarshal(doc.Source, &public); err != nil {
+				t.Fatal(err)
+			}
+			delete(public, "x")
+			sanitized, err := json.Marshal(public)
+			if err != nil || bytes.Contains(sanitized, []byte("transcriptStyle")) {
+				t.Fatal("private style leaked")
+			}
+		})
+	}
+}

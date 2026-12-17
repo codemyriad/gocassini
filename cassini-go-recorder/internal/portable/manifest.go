@@ -127,14 +127,18 @@ const (
 )
 
 type Manifest struct {
-	Processing *Processing `json:"processing,omitempty"`
-	Kind       string      `json:"kind"`
-	Version    int         `json:"version"`
-	Profile    string      `json:"profile"`
-	Meeting    Meeting     `json:"meeting"`
-	Audio      Audio       `json:"audio"`
-	Integrity  Integrity   `json:"integrity"`
-	Speakers   []Speaker   `json:"speakers"`
+	// X preserves private metadata. TranscriptStyles is the resolved per-id view;
+	// the file default is authoritative only in the private meeting.
+	X                map[string]any    `json:"x,omitempty"`
+	TranscriptStyles map[string]string `json:"-"`
+	Processing       *Processing       `json:"processing,omitempty"`
+	Kind             string            `json:"kind"`
+	Version          int               `json:"version"`
+	Profile          string            `json:"profile"`
+	Meeting          Meeting           `json:"meeting"`
+	Audio            Audio             `json:"audio"`
+	Integrity        Integrity         `json:"integrity"`
+	Speakers         []Speaker         `json:"speakers"`
 	// Transcript bodies live in independent OpusTag chunk sets referenced by
 	// these descriptors. Keeping the index separate lets one meeting carry
 	// multiple word transcripts alongside their display documents.
@@ -165,6 +169,7 @@ type RecordingDetails struct {
 // WritingDownDetails records how a meeting's saved transcript was produced
 // (contract/meeting.schema.json & contract/TRANSCRIPTION-PARITY.md §4.3).
 type WritingDownDetails struct {
+	TranscriptStyle    string                    `json:"transcriptStyle,omitempty"`
 	WallDurationMS     *int64                    `json:"wallDurationMs,omitempty"`
 	Resumed            *bool                     `json:"resumed,omitempty"`
 	SpeechSegments     *int                      `json:"speechSegments,omitempty"`

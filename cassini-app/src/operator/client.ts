@@ -524,6 +524,8 @@ function normalizeSettings(raw: unknown): Settings {
       value.share_audience === "attendees" || value.share_audience === "moderators" ? value.share_audience : "room",
     // Likewise: only an explicit false leaves the starter out.
     share_with_starter: value.share_with_starter !== false,
+    transcript_style: value.transcript_style === "clean" || value.transcript_style === "verbatim" ? value.transcript_style : undefined,
+    transcript_style_notice_seen: value.transcript_style_notice_seen === true,
     active_model: asString(value.active_model),
     active_revision: asString(value.active_revision),
     quality: normalizeQuality(value.quality),

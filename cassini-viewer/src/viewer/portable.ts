@@ -82,6 +82,7 @@ export interface PortableMeetingManifest {
     sourceTranscriptVersion?: string;
     sourceReadableTranscriptVersion?: string;
   };
+  x?: unknown;
   processing?: unknown;
   provenance?: unknown;
   transcripts?: PortableTranscriptEntry[];
@@ -96,6 +97,7 @@ export interface PortableMeetingManifest {
 }
 
 export interface PortableTranscriptDescriptor {
+  style?: "clean" | "verbatim";
   id: string;
   // Short, always-unique button label. Derived from the transcript id, which the
   // producer chose for human consumption — guaranteed distinguishable even when
@@ -413,6 +415,12 @@ export function describeTranscript(
   const provenance = asRecord((manifest.provenance as unknown) ?? {});
   const speechToText = asRecord(provenance.speechToText ?? {});
   const step = asRecord(speechToText[entry.id] ?? {});
+  // An older writer can replace the default body and leave a stale map.
+  const extension = asRecord(asRecord(manifest.x)["codemyriad.io"]);
+  const details = asRecord(asRecord(extension.meeting).recordingDetails);
+  const style = isDefault
+    ? asRecord(details.writingDown).transcriptStyle
+    : asRecord(extension.transcriptStyles)[entry.id];
   const descriptionParts = [
     safeToString(step.engine),
     safeToString(step.model),
@@ -422,6 +430,7 @@ export function describeTranscript(
   return {
     id: entry.id,
     label: humanizeTranscriptId(entry.id),
+    style: style === "clean" || style === "verbatim" ? style : undefined,
     description: descriptionParts.join(" · "),
     language: entry.language,
     isDefault,

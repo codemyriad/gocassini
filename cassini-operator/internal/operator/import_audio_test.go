@@ -47,16 +47,18 @@ func TestAudioUploadFields(t *testing.T) {
 // that tries to change them is refused.
 func TestPrepareRegistersAnAudioUpload(t *testing.T) {
 	s := importHandlerService(t)
+	s.rt.settings.TranscriptStyle = "verbatim"
 	w := importDo(t, s, http.MethodPost, importsURLPath, "alice",
 		`{"prepare":true,"files":[{"stagedPath":".CassiniImports/call.mp3","sourceName":"call.mp3","expectedBytes":10,"kind":"audio","title":"Board call","recordedAt":"2026-03-11T09:30:00Z"}]}`)
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("prepare: %d %s", w.Code, w.Body.String())
 	}
+	s.rt.settings.TranscriptStyle = "clean"
 	jobs, err := s.rt.store.ImportJobsFor(context.Background(), "alice")
 	if err != nil || len(jobs) != 1 {
 		t.Fatalf("jobs: %v %v", jobs, err)
 	}
-	if j := jobs[0]; j.Kind != importKindAudio || j.AudioTitle != "Board call" || j.AudioRecordedAtUTC != "2026-03-11T09:30:00Z" {
+	if j := jobs[0]; j.transcriptStyle != "verbatim" || j.Kind != importKindAudio || j.AudioTitle != "Board call" || j.AudioRecordedAtUTC != "2026-03-11T09:30:00Z" {
 		t.Fatalf("job: %+v", j)
 	}
 	for _, body := range []string{
@@ -255,7 +257,7 @@ func TestAudioBuildCarriesTheTitleAndNoOperatorSecrets(t *testing.T) {
 	dir := t.TempDir()
 	var phases phaseLog
 	out := filepath.Join(dir, "meeting.opus")
-	if err := imp.buildAudioMeeting(context.Background(), filepath.Join(dir, "audio.mkv"), out, "Board call", "2026-03-11T09:30:00Z", time.Minute, phases.report); err != nil {
+	if err := imp.buildAudioMeeting(context.Background(), filepath.Join(dir, "audio.mkv"), out, "Board call", "2026-03-11T09:30:00Z", "clean", time.Minute, phases.report); err != nil {
 		t.Fatal(err)
 	}
 	args, _ := os.ReadFile(bin + ".args")
@@ -285,7 +287,7 @@ func TestAudioBuildWaitsForARecordingAndCanBeCanceled(t *testing.T) {
 	done := make(chan error, 1)
 	dir := t.TempDir()
 	go func() {
-		done <- imp.buildAudioMeeting(ctx, filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", time.Minute, phases.report)
+		done <- imp.buildAudioMeeting(ctx, filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", "clean", time.Minute, phases.report)
 	}()
 	time.Sleep(200 * time.Millisecond)
 	if _, err := os.Stat(bin + ".args"); err == nil {
@@ -315,7 +317,7 @@ func TestAudioBuildYieldsToARecordingAndStartsAgain(t *testing.T) {
 	dir := t.TempDir()
 	done := make(chan error, 1)
 	go func() {
-		done <- imp.buildAudioMeeting(context.Background(), filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", time.Minute, nil)
+		done <- imp.buildAudioMeeting(context.Background(), filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", "clean", time.Minute, nil)
 	}()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -390,7 +392,7 @@ func TestAnUploadStopsWaitingForTranscriptionInTheEnd(t *testing.T) {
 	bin := fakeBuild(t, "")
 	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
 	dir := t.TempDir()
-	if err := imp.buildAudioMeetingOnce(context.Background(), rt, filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", time.Minute, true, nil); err != nil {
+	if err := imp.buildAudioMeetingOnce(context.Background(), rt, filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", "clean", time.Minute, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	env, _ := os.ReadFile(bin + ".env")
@@ -420,7 +422,7 @@ func TestAnUploadGivesItsImportSlotBackWhileItsBuildWaits(t *testing.T) {
 	done := make(chan error, 1)
 	dir := t.TempDir()
 	go func() {
-		done <- imp.buildAudioMeeting(withImportSlotHold(context.Background(), slot), filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", time.Minute, phases.report)
+		done <- imp.buildAudioMeeting(withImportSlotHold(context.Background(), slot), filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", "clean", time.Minute, phases.report)
 	}()
 	// Another import gets the only slot while the upload waits.
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

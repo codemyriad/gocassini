@@ -1,5 +1,12 @@
 {
   "common": {
+    "transcriptStyle": {
+      "label": "",
+      "clean": "",
+      "verbatim": "",
+      "help": "",
+      "upgrade": ""
+    },
     "action": {
       "cancel": "Abbrechen",
       "save": "Speichern",

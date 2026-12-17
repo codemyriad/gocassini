@@ -1,5 +1,12 @@
 {
   "common": {
+    "transcriptStyle": {
+      "label": "Estilo de transcrição",
+      "clean": "Limpa",
+      "verbatim": "Literal",
+      "help": "A transcrição limpa tenta omitir hesitações como «hum», falsos começos e repetições. A literal tenta mantê-los. Ambas incluem pontuação, maiúsculas e marcas de tempo por palavra.",
+      "upgrade": "Limpa é agora a opção predefinida para novas transcrições. Escolha Literal para manter o estilo anterior. As transcrições guardadas não mudam."
+    },
     "action": {
       "cancel": "Cancelar",
       "save": "Guardar",

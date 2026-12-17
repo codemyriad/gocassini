@@ -38,12 +38,14 @@ type STTSettings struct {
 	// audience above leaves them out (#505). Nil is the historical default,
 	// true, so a settings file from before the option keeps that behaviour.
 	// Like the audience, it is frozen on a recording when it starts.
-	ShareWithStarter   *bool    `json:"share_with_starter,omitempty"`
-	ActiveModel        string   `json:"active_model,omitempty"`
-	ActiveRevision     string   `json:"active_revision,omitempty"`
-	Quality            string   `json:"quality"`
-	DeviceOverride     string   `json:"device_override,omitempty"`
-	TranscriptionTerms []string `json:"transcription_terms,omitempty"`
+	ShareWithStarter          *bool    `json:"share_with_starter,omitempty"`
+	TranscriptStyle           string   `json:"transcript_style,omitempty"`
+	TranscriptStyleNoticeSeen bool     `json:"transcript_style_notice_seen,omitempty"`
+	ActiveModel               string   `json:"active_model,omitempty"`
+	ActiveRevision            string   `json:"active_revision,omitempty"`
+	Quality                   string   `json:"quality"`
+	DeviceOverride            string   `json:"device_override,omitempty"`
+	TranscriptionTerms        []string `json:"transcription_terms,omitempty"`
 	// SearchAliases are the spellings the speech recogniser produces for names
 	// an operator cares about, so a search for the name finds them (D-623).
 	//
@@ -334,13 +336,14 @@ func detectSettings() STTSettings {
 	gpu := detectGPU()
 	cores := runtime.NumCPU()
 	return STTSettings{
-		MeetingFormat:       "opus",
-		ShareAudience:       shareAudienceRoom,
-		Quality:             defaultQualityForHardware(cudaCapableHost()),
-		Source:              sttSourceAuto,
-		HardwareFingerprint: hardwareFingerprint(gpu, cores),
-		DetectedGPU:         gpu,
-		Cores:               cores,
+		TranscriptStyleNoticeSeen: true,
+		MeetingFormat:             "opus",
+		ShareAudience:             shareAudienceRoom,
+		Quality:                   defaultQualityForHardware(cudaCapableHost()),
+		Source:                    sttSourceAuto,
+		HardwareFingerprint:       hardwareFingerprint(gpu, cores),
+		DetectedGPU:               gpu,
+		Cores:                     cores,
 	}
 }
 
@@ -498,6 +501,13 @@ func Save(path string, s STTSettings) error {
 	return nil
 }
 
+func (s STTSettings) effectiveStyle() string {
+	if s.TranscriptStyle == "verbatim" {
+		return "verbatim"
+	}
+	return "clean"
+}
+
 // ChildEnv reconciles base (a copy of os.Environ()) so the stored STT config
 // wins over whatever the image baked in. It strips inherited STT keys and
 // re-appends only what the policy dictates:
@@ -526,6 +536,7 @@ func (s STTSettings) ChildEnv(base []string) []string {
 		"CASSINI_TRANSCRIPTION":        true,
 		"CASSINI_TRANSCRIPTION_REASON": true,
 		"CASSINI_STT_REVISION":         true,
+		"CASSINI_TRANSCRIPT_STYLE":     true,
 		envSTTQuality:                  true,
 		envSTTNumThreads:               true,
 		envSTTDevice:                   true,
@@ -553,7 +564,7 @@ func (s STTSettings) ChildEnv(base []string) []string {
 	if s.TranscriptionEnabled {
 		mode = "on"
 	}
-	out = append(out, "CASSINI_TRANSCRIPTION="+mode, envDisallowModelDownload+"=1")
+	out = append(out, "CASSINI_TRANSCRIPT_STYLE="+s.effectiveStyle(), "CASSINI_TRANSCRIPTION="+mode, envDisallowModelDownload+"=1")
 	if s.ActiveModel != "" {
 		out = append(out, envSTTModel+"="+s.ActiveModel, "CASSINI_STT_REVISION="+s.ActiveRevision)
 	}
@@ -700,13 +711,15 @@ type settingsUpdate struct {
 	// ShareAudience is a pointer for the same reason as the fields above: nil
 	// means "leave the audience alone", so a client that does not know about
 	// the option cannot switch it off by omitting it.
-	ShareAudience      *string   `json:"share_audience"`
-	ShareWithStarter   *bool     `json:"share_with_starter"`
-	ActiveModel        *string   `json:"active_model"`
-	ActiveRevision     *string   `json:"active_revision"`
-	Quality            *string   `json:"quality,omitempty"`
-	DeviceOverride     *string   `json:"device_override"`
-	TranscriptionTerms *[]string `json:"transcription_terms"`
+	ShareAudience             *string   `json:"share_audience"`
+	ShareWithStarter          *bool     `json:"share_with_starter"`
+	TranscriptStyle           *string   `json:"transcript_style"`
+	TranscriptStyleNoticeSeen bool      `json:"transcript_style_notice_seen"`
+	ActiveModel               *string   `json:"active_model"`
+	ActiveRevision            *string   `json:"active_revision"`
+	Quality                   *string   `json:"quality,omitempty"`
+	DeviceOverride            *string   `json:"device_override"`
+	TranscriptionTerms        *[]string `json:"transcription_terms"`
 	// SearchAliases is a pointer for the same reason as the fields above: nil
 	// means "leave it alone", so a client that does not know about aliases
 	// cannot erase them by omitting the field.
@@ -810,6 +823,16 @@ func (rt *Runtime) handlePutSettings(w http.ResponseWriter, r *http.Request) {
 	defer rt.settingsWriteMu.Unlock()
 	current := rt.currentSettings()
 	updated := current
+	if in.TranscriptStyle != nil {
+		if *in.TranscriptStyle != "clean" && *in.TranscriptStyle != "verbatim" {
+			writeJSONError(w, http.StatusBadRequest, "transcript_style must be clean or verbatim")
+			return
+		}
+		updated.TranscriptStyle = *in.TranscriptStyle
+	}
+	if in.TranscriptStyleNoticeSeen || updated.TranscriptStyle != "" {
+		updated.TranscriptStyleNoticeSeen = true
+	}
 	if in.Quality != nil {
 		quality := strings.ToLower(strings.TrimSpace(*in.Quality))
 		switch quality {

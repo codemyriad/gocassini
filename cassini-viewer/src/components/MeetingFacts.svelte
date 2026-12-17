@@ -35,6 +35,7 @@
   // the People panel's choice at Save (D-814).
   export let hasSummary = false;
   export let summaryCost: string | null = null;
+  export let transcriptStyle: "clean" | "verbatim" | undefined = undefined;
   export let recording: ArtifactRecordingFacts | null = null;
   export let timing: ArtifactTimingPrecision | null = null;
 
@@ -56,7 +57,7 @@
   ].filter(Boolean).join(" · ");
   $: roughTiming = timing && timing.level !== "word" ? timing : null;
   $: meetingId = recording?.meetingId ?? "";
-  $: hasAbout = Boolean(transcribed || model || size || roughTiming || meetingId);
+  $: hasAbout = Boolean(transcriptStyle || transcribed || model || size || roughTiming || meetingId);
 
   let aboutOpen = false;
   let copied = false;
@@ -205,6 +206,10 @@
               {#if model}
                 <dt>{$LL.viewer.meeting.facts.model()}</dt>
                 <dd>{model}</dd>
+              {/if}
+              {#if transcriptStyle}
+                <dt>{$LL.common.transcriptStyle.label()}</dt>
+                <dd>{$LL.common.transcriptStyle[transcriptStyle]()}</dd>
               {/if}
               {#if size}
                 <dt>{$LL.viewer.meeting.facts.size()}</dt>

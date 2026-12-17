@@ -158,6 +158,7 @@ func vttTime(ms int64) string {
 // --- manifest.json ---
 
 type artifactManifest struct {
+	TranscriptStyles map[string]string    `json:"transcriptStyles,omitempty"`
 	Processing       *portable.Processing `json:"processing,omitempty"`
 	Kind             string               `json:"kind"`
 	Version          string               `json:"version"`
@@ -382,6 +383,7 @@ func WriteManifest(path string, in ManifestInput) error {
 		Transcript: "transcript.words.v1.json",
 		Captions:   "captions.vtt",
 	}
+	styles := map[string]string{}
 	if len(in.Additional) > 0 {
 		primaryID := sanitizeTranscriptID(string(in.STTModelID))
 		files.Transcripts = append(files.Transcripts, artifactTranscriptRef{
@@ -389,6 +391,9 @@ func WriteManifest(path string, in ManifestInput) error {
 			Provenance: &provStep{Backend: in.STTBackend, Model: string(in.STTModelID), Device: in.STTDevice, Language: in.STTLanguage, NativeFrontend: in.NativeFrontend, Encoder: in.Encoder, Hints: in.Hints},
 		})
 		for _, extra := range in.Additional {
+			if extra.TranscriptStyle != "" {
+				styles[extra.ID] = extra.TranscriptStyle
+			}
 			extraBackend := extra.Backend
 			if extraBackend == "" {
 				// Additional passes run on the primary pass's backend unless
@@ -468,7 +473,7 @@ func WriteManifest(path string, in ManifestInput) error {
 		AudioEncode:      in.AudioEncode,
 		WordCount:        wordCount,
 		Provenance:       prov,
-		RecordingDetails: in.RecordingDetails,
+		RecordingDetails: in.RecordingDetails, TranscriptStyles: styles,
 	}
 	if in.HasSummary && files.Summary != "" {
 		doc.Summary = in.SummaryTemplate

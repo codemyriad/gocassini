@@ -1786,6 +1786,7 @@
             on:reload={() => reloadForSpeakers()}
             hasSummary={Boolean(summaryMarkdown)}
             summaryCost={summaryRequest ? summaryCostLine(summaryRequest) : null}
+            transcriptStyle={availableTranscripts.find((entry) => entry.id === currentTranscriptId)?.style}
             recording={artifactMetadata?.recording ?? null}
             timing={timingPrecision}
           />

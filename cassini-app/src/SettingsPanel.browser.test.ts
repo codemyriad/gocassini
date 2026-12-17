@@ -235,9 +235,23 @@ it("turns transcription on by picking a ready tier, each tier showing its model 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.at(-1)).toMatchObject({ transcription_enabled: true, active_model: balanced.id, active_revision: "r1" });
   await expect.element(page.getByText("Transcribing every recording with the Balanced model.")).toBeVisible();
+  const clean = page.getByRole("radio", { name: "Clean", exact: true });
+  const verbatim = page.getByRole("radio", { name: "Verbatim" });
+  await expect.element(clean).not.toBeInTheDocument();
   await page.getByRole("radio", { name: cohere.name, exact: true }).click();
+  await expect.element(clean).toBeChecked();
+  await expect.element(page.getByText(/^Clean is now the default/)).toBeVisible();
+  await expect.poll(() => writes.at(-1)).toEqual({ transcript_style_notice_seen: true });
+  await verbatim.click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.at(-1)).toMatchObject({ active_model: cohere.id, active_revision: "r1" });
+  await expect.poll(() => writes.at(-1)).toMatchObject({ active_model: cohere.id, active_revision: "r1", transcript_style: "verbatim" });
+  await unmount(app);
+  app = mount(SettingsPanel, { target: host, props: { operatorClient: new OperatorClient("/operator") } });
+  await expect.element(verbatim).toBeChecked();
+  await expect.element(page.getByText(/^Clean is now the default/)).not.toBeInTheDocument();
+  await clean.click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => writes.at(-1)).toMatchObject({ active_model: cohere.id, transcript_style: "clean" });
   await expect.element(page.getByRole("button", { name: /^Transcribe/ }).first()).toHaveTextContent("Cohere Transcribe 2 Nano");
 });
 

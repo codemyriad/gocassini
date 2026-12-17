@@ -1,5 +1,12 @@
 {
   "common": {
+    "transcriptStyle": {
+      "label": "Style de transcription",
+      "clean": "Épurée",
+      "verbatim": "Mot à mot",
+      "help": "La transcription épurée essaie d’omettre les hésitations comme « euh », les faux départs et les répétitions. La transcription mot à mot essaie de les conserver. Les deux incluent la ponctuation, les majuscules et le minutage de chaque mot.",
+      "upgrade": "Les nouvelles transcriptions utilisent désormais le style Épurée par défaut. Choisissez Mot à mot pour garder le style précédent. Les transcriptions enregistrées restent inchangées."
+    },
     "action": {
       "cancel": "Annuler",
       "save": "Enregistrer",

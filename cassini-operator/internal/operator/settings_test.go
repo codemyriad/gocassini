@@ -922,3 +922,32 @@ func TestTopicSuggestionsSurviveHardwareRefresh(t *testing.T) {
 		t.Fatalf("hardware refresh switched topic suggestions off: %+v %v", loaded.TopicSuggestions, err)
 	}
 }
+
+func TestTranscriptStyleSettings(t *testing.T) {
+	rt, cleanup := newTestRuntime(t)
+	defer cleanup()
+	s := rt.currentSettings()
+	s.ActiveModel = modelCohereNanoQ4KM
+	s.ActiveRevision = "revision"
+	rt.setSettings(s)
+	for _, style := range []string{"verbatim", "unknown", "clean"} {
+		w := httptest.NewRecorder()
+		rt.settingsHandler(w, httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(`{"transcript_style":"`+style+`"}`)))
+		if style == "unknown" {
+			if w.Code != 400 || rt.currentSettings().TranscriptStyle != "verbatim" {
+				t.Fatal(w.Code, w.Body)
+			}
+			continue
+		}
+		if w.Code != 200 {
+			t.Fatal(w.Code, w.Body)
+		}
+		s, err := LoadOrInitSettings(rt.settingsPath)
+		if err != nil || s.TranscriptStyle != style || !s.TranscriptStyleNoticeSeen || s.ActiveModel != modelCohereNanoQ4KM || s.ActiveRevision != "revision" {
+			t.Fatal(s, err)
+		}
+		if got, _ := envValue(s.ChildEnv([]string{"CASSINI_TRANSCRIPT_STYLE=bad"}), "CASSINI_TRANSCRIPT_STYLE"); got != style {
+			t.Fatal(got)
+		}
+	}
+}

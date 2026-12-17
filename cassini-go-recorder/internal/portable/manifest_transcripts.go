@@ -19,6 +19,7 @@ import (
 // from the convenient flattened read model in Manifest.
 
 type multiTranscriptWire struct {
+	X                   map[string]any                 `json:"x,omitempty"`
 	Processing          *Processing                    `json:"processing,omitempty"`
 	Kind                string                         `json:"kind"`
 	Version             int                            `json:"version"`
@@ -195,8 +196,9 @@ func DecodePublishedManifest(rawJSON []byte) (Manifest, error) {
 		ReadableTranscripts: wire.ReadableTranscripts,
 		Summary:             wire.Summary, Attachments: wire.Attachments,
 		Annotations:      wire.Annotations,
-		RecordingDetails: wire.RecordingDetails,
+		RecordingDetails: wire.RecordingDetails, X: wire.X,
 	}
+	manifest.readStyles()
 	if wire.Provenance != nil {
 		manifest.Provenance = &Provenance{
 			Recording:         wire.Provenance.Recording,
@@ -429,7 +431,9 @@ func encodeMultiTranscriptManifest(manifest Manifest, transcripts []TranscriptIn
 		provenance = nil
 	}
 
+	manifest.writeStyles(rawEntries)
 	wire := multiTranscriptWire{
+		X:                   manifest.X,
 		Processing:          manifest.Processing,
 		Kind:                "cassini-portable-meeting",
 		Version:             WireVersion,

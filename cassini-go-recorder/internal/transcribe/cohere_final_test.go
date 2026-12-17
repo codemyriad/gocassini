@@ -240,7 +240,7 @@ type fakeCohereEngine struct {
 	calls int
 }
 
-func (f *fakeCohereEngine) TranscribeRaw(samples []float32) (RawCohereResult, error) {
+func (f *fakeCohereEngine) TranscribeRaw(samples []float32, style string) (RawCohereResult, error) {
 	f.calls++
 	return f.fn(samples), nil
 }
@@ -315,7 +315,7 @@ func TestCohereFinalCacheIndependenceAndRejection(t *testing.T) {
 
 	runWithCache := func(cache CohereRawCache) (CohereTrackResult, string, int) {
 		eng := makeEngine()
-		rec, err := NewCohereRecognizerWithDeps(&fakeVADDetector{probs: probs}, eng, CohereProfileContextFinal, cache)
+		rec, err := NewCohereRecognizerWithDeps(&fakeVADDetector{probs: probs}, eng, CohereProfileContextFinal, "verbatim", cache)
 		if err != nil {
 			t.Fatalf("NewCohereRecognizerWithDeps: %v", err)
 		}
@@ -364,6 +364,7 @@ func TestCohereFinalCacheIndependenceAndRejection(t *testing.T) {
 	partialCache := NewMemoryCohereRawCache()
 	span0Slice := samples[origSpans[0].StartSample:origSpans[0].EndSample]
 	partialCache.Put(CohereRawCacheKey{
+		TranscriptStyle: "verbatim",
 		ModelIdentity:   "cohere-test@sha",
 		RuntimeIdentity: "transcribe-test@sha",
 		PCMSHA256:       pcmFloat32SHA256(span0Slice),
@@ -604,9 +605,36 @@ func TestCohereFinalItalianWAVParity(t *testing.T) {
 		t.Fatalf("model identity = %q, want %q", engine.ModelIdentity(), expected.Model)
 	}
 
+	// Send the D127 slice through both native modes. Filler counts are not
+	// stable across devices, but every placed word must be timed and bounded.
+	pcm, err := os.ReadFile(filepath.Join(parityVectorDir(), "d127", "pipeline-resampled-16k.f32"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	slice := make([]float32, 10*CohereSampleRate)
+	if err := binary.Read(bytes.NewReader(pcm), binary.LittleEndian, slice); err != nil {
+		t.Fatal(err)
+	}
+	styleCache := NewMemoryCohereRawCache()
+	for _, style := range []string{"clean", "verbatim"} {
+		r, err := NewCohereRecognizerWithDeps(detector, engine, "", style, styleCache)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := r.TranscribeTrack(slice, CohereTrackMeta{}, false)
+		if err != nil || res.RawDecodes != 1 || len(res.Words) == 0 {
+			t.Fatalf("%s decode: %+v %v", style, res, err)
+		}
+		for _, w := range res.Words {
+			if w.StartMS < 0 || w.EndMS < w.StartMS || w.EndMS > 10000 {
+				t.Fatalf("%s: %+v", style, w)
+			}
+		}
+	}
+
 	// 1. Run cohere-final-v1 (context profile) and verify exact golden parity.
 	t0 := time.Now()
-	contextRec, err := NewCohereRecognizerWithDeps(detector, engine, CohereProfileContextFinal, nil)
+	contextRec, err := NewCohereRecognizerWithDeps(detector, engine, CohereProfileContextFinal, "verbatim", nil)
 	if err != nil {
 		t.Fatalf("NewCohereRecognizerWithDeps(context): %v", err)
 	}
@@ -647,12 +675,12 @@ func TestCohereFinalItalianWAVParity(t *testing.T) {
 
 	// 2. Verify cache independence on the real shipping backend (cold == warm).
 	cache := OpenFileCohereRawCache(filepath.Join(t.TempDir(), "italian-cache.jsonl"))
-	recPop, _ := NewCohereRecognizerWithDeps(detector, engine, CohereProfileContextFinal, cache)
+	recPop, _ := NewCohereRecognizerWithDeps(detector, engine, CohereProfileContextFinal, "verbatim", cache)
 	popRes, err := recPop.TranscribeTrack(samples, CohereTrackMeta{}, true)
 	if err != nil {
 		t.Fatalf("TranscribeTrack(populate cache): %v", err)
 	}
-	recWarm, _ := NewCohereRecognizerWithDeps(detector, engine, CohereProfileContextFinal, cache)
+	recWarm, _ := NewCohereRecognizerWithDeps(detector, engine, CohereProfileContextFinal, "verbatim", cache)
 	warmRes, err := recWarm.TranscribeTrack(samples, CohereTrackMeta{}, true)
 	if err != nil {
 		t.Fatalf("TranscribeTrack(warm cache): %v", err)
@@ -666,7 +694,7 @@ func TestCohereFinalItalianWAVParity(t *testing.T) {
 
 	// 3. Run cohere-vad-final-v1 (default profile) and measure timing + RSS.
 	t1 := time.Now()
-	vadRec, err := NewCohereRecognizerWithDeps(detector, engine, CohereProfileVADFinal, nil)
+	vadRec, err := NewCohereRecognizerWithDeps(detector, engine, CohereProfileVADFinal, "clean", nil)
 	if err != nil {
 		t.Fatalf("NewCohereRecognizerWithDeps(vad): %v", err)
 	}
@@ -743,6 +771,7 @@ func TestDefaultBuildConfigRoutesCohereModelToCohereBackend(t *testing.T) {
 	backendMu.Lock()
 	origCohere := backendRegistry[CohereBackend]
 	var gotProfile string
+	t.Setenv("CASSINI_TRANSCRIPT_STYLE", "verbatim")
 	stub := &stubSpeechRecognizer{
 		words: []Word{
 			{Text: `"Please`, StartMS: 100, EndMS: 300},
@@ -754,6 +783,9 @@ func TestDefaultBuildConfigRoutesCohereModelToCohereBackend(t *testing.T) {
 	backendRegistry[CohereBackend] = func(paths ModelPaths, vadModelPath, provider string, numThreads int, decoder *DecoderConfig) (SpeechRecognizer, error) {
 		if decoder != nil {
 			gotProfile = decoder.RecognitionProfile
+			if decoder.TranscriptStyle != "verbatim" {
+				t.Errorf("style %q", decoder.TranscriptStyle)
+			}
 		}
 		return stub, nil
 	}
@@ -812,7 +844,7 @@ func TestDefaultBuildConfigRoutesCohereModelToCohereBackend(t *testing.T) {
 		t.Fatalf("manifest backend = %+v, want %q", manifest.Provenance, CohereBackend)
 	}
 	if manifest.RecordingDetails == nil || manifest.RecordingDetails.WritingDown == nil ||
-		manifest.RecordingDetails.WritingDown.RecognitionProfile != CohereProfileContextFinal {
+		manifest.RecordingDetails.WritingDown.TranscriptStyle != "verbatim" || manifest.RecordingDetails.WritingDown.RecognitionProfile != CohereProfileContextFinal {
 		t.Fatalf("manifest recordingDetails = %+v, want %q", manifest.RecordingDetails, CohereProfileContextFinal)
 	}
 
@@ -1077,6 +1109,77 @@ func TestAdditionalTranscriptsResolveIndependentBackends(t *testing.T) {
 			}
 			if len(cohereTx.Segments) == 0 || cohereTx.Segments[0].Words[0].Text != "“Please" || cohereTx.Segments[0].Words[3].Text != "tomorrow”" {
 				t.Fatalf("cohere transcript missing D47 curly quotes: %+v", cohereTx.Segments)
+			}
+		})
+	}
+}
+
+func TestCohereFinalStyleVectors(t *testing.T) {
+	dir := filepath.Join(parityVectorDir(), "d127")
+	raw, err := os.ReadFile(filepath.Join(dir, "cohere-policy-vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Model string
+		Audio struct {
+			SampleCount  int
+			PCMF32SHA256 string
+		}
+		StyleCases []struct {
+			ID, Preference string
+			Expected       struct {
+				DecoderStyle, CacheKey string
+				WordTimestamps         bool `json:"word_timestamps"`
+				WritingDown            portable.WritingDownDetails
+			}
+		}
+	}
+	if err = json.Unmarshal(raw, &vectors); err != nil || len(vectors.StyleCases) != 5 {
+		t.Fatal(err)
+	}
+	pcm, err := os.ReadFile(filepath.Join(dir, "pipeline-resampled-16k.f32"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	samples := make([]float32, vectors.Audio.SampleCount)
+	if err = binary.Read(bytes.NewReader(pcm), binary.LittleEndian, samples); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range vectors.StyleCases {
+		t.Run(tc.ID, func(t *testing.T) {
+			t.Setenv("CASSINI_TRANSCRIPT_STYLE", tc.Preference)
+			cfg := DefaultBuildConfig()
+			style := cfg.TranscriptStyle
+			want := tc.Expected
+			if style != want.WritingDown.TranscriptStyle {
+				t.Fatal(style)
+			}
+			params := (*TranscribeCppEngine)(nil).runParams(style)
+			flags := map[string]int{"TRANSCRIBE_TRANSCRIPT_STYLE_CLEAN": 2, "TRANSCRIBE_TRANSCRIPT_STYLE_VERBATIM": 1}
+			if int(params.transcript_style) != flags[want.DecoderStyle] || (params.timestamps == 3) != want.WordTimestamps || params.language != nil {
+				t.Fatal(params)
+			}
+			key := CohereRawCacheKey{ModelIdentity: vectors.Model, RuntimeIdentity: "runtime", PCMSHA256: pcmFloat32SHA256(samples), SampleCount: len(samples), TranscriptStyle: style}
+			if key.segmentKey() != want.CacheKey {
+				t.Fatal(key)
+			}
+			path := filepath.Join(t.TempDir(), "cache")
+			cache := OpenFileCohereRawCache(path)
+			for _, other := range []string{"", "clean", "verbatim"} {
+				if other == style {
+					continue
+				}
+				stale := key
+				stale.TranscriptStyle = other
+				cache.Put(stale, RawCohereResult{})
+			}
+			if _, ok := OpenFileCohereRawCache(path).Get(key); ok {
+				t.Fatal("stale hit")
+			}
+			cache.Put(key, RawCohereResult{})
+			if _, ok := OpenFileCohereRawCache(path).Get(key); !ok {
+				t.Fatal("warm miss")
 			}
 		})
 	}

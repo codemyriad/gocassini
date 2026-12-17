@@ -22,6 +22,7 @@ enum {
     CASSINI_TRANSCRIBE_BACKEND_CUDA = 5,
     CASSINI_TRANSCRIBE_TIMESTAMPS_WORD = 3,
     CASSINI_TRANSCRIBE_STYLE_VERBATIM = 1,
+    CASSINI_TRANSCRIBE_STYLE_CLEAN = 2,
 };
 
 typedef struct {
@@ -198,12 +199,16 @@ static void cassini_transcribe_free_session(cassini_transcribe_api *api, void *s
     if (session) api->session_free(session);
 }
 
-static int cassini_transcribe_run_verbatim(cassini_transcribe_api *api, void *session, const float *samples, int n_samples) {
-    cassini_transcribe_run_params params;
-    api->run_params_init(&params);
+static cassini_transcribe_run_params cassini_run_params(cassini_transcribe_api *api, bool verbatim) {
+    cassini_transcribe_run_params params = {0};
+    if (api) api->run_params_init(&params);
     params.timestamps = CASSINI_TRANSCRIBE_TIMESTAMPS_WORD;
     params.language = NULL;
-    params.transcript_style = CASSINI_TRANSCRIBE_STYLE_VERBATIM;
+    params.transcript_style = verbatim ? CASSINI_TRANSCRIBE_STYLE_VERBATIM : CASSINI_TRANSCRIBE_STYLE_CLEAN;
+    return params;
+}
+
+static int cassini_transcribe_run(cassini_transcribe_api *api, void *session, const float *samples, int n_samples, cassini_transcribe_run_params params) {
     return api->run(session, samples, n_samples, &params);
 }
 
@@ -253,7 +258,7 @@ const (
 // CohereEngine is the raw ASR decode seam (implemented by TranscribeCppEngine
 // in production and by fakes in unit tests).
 type CohereEngine interface {
-	TranscribeRaw(samples []float32) (RawCohereResult, error)
+	TranscribeRaw(samples []float32, style string) (RawCohereResult, error)
 	ModelIdentity() string
 	RuntimeIdentity() string
 	Close()
@@ -385,9 +390,17 @@ func (e *TranscribeCppEngine) Version() string {
 	return e.version
 }
 
-// TranscribeRaw decodes finite mono 16 kHz float32 PCM once with VERBATIM
-// style, word timestamps, and NULL language hint.
-func (e *TranscribeCppEngine) TranscribeRaw(samples []float32) (RawCohereResult, error) {
+// A nil engine lets offline tests inspect the same ABI fields without loading weights.
+func (e *TranscribeCppEngine) runParams(style string) C.cassini_transcribe_run_params {
+	var api *C.cassini_transcribe_api
+	if e != nil {
+		api = &e.api
+	}
+	return C.cassini_run_params(api, C.bool(style == "verbatim"))
+}
+
+// TranscribeRaw decodes once with word timestamps and a NULL language hint.
+func (e *TranscribeCppEngine) TranscribeRaw(samples []float32, style string) (RawCohereResult, error) {
 	if len(samples) == 0 {
 		return RawCohereResult{}, fmt.Errorf("expected non-empty finite mono float32 audio")
 	}
@@ -403,7 +416,7 @@ func (e *TranscribeCppEngine) TranscribeRaw(samples []float32) (RawCohereResult,
 		return RawCohereResult{}, fmt.Errorf("Cohere Transcribe session is closed")
 	}
 
-	st := C.cassini_transcribe_run_verbatim(&e.api, e.session, (*C.float)(unsafe.Pointer(&samples[0])), C.int(len(samples)))
+	st := C.cassini_transcribe_run(&e.api, e.session, (*C.float)(unsafe.Pointer(&samples[0])), C.int(len(samples)), e.runParams(style))
 	if st != C.CASSINI_TRANSCRIBE_OK &&
 		st != C.CASSINI_TRANSCRIBE_ERR_OUTPUT_TRUNCATED &&
 		st != C.CASSINI_TRANSCRIBE_ERR_OUTPUT_REPETITION {

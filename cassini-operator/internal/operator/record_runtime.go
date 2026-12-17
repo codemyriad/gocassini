@@ -1003,7 +1003,7 @@ func (rt *Runtime) handleRerunJob(w http.ResponseWriter, r *http.Request, id str
 	}
 
 	queuedAt := nowUTCString()
-	rerunJob, err := rt.store.QueueRerunAttempt(r.Context(), job, queuedAt)
+	rerunJob, err := rt.store.queueStyledRerun(r.Context(), job, queuedAt, rt.currentSettings().effectiveStyle())
 	if err != nil {
 		if errors.Is(err, ErrJobNotEligibleForRerun) {
 			writeJSONError(w, http.StatusConflict, err.Error())

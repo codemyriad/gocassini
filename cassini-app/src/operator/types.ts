@@ -223,6 +223,8 @@ export interface Settings {
    * the audience (#505). Missing means true.
    */
   share_with_starter?: boolean;
+  transcript_style?: "clean" | "verbatim";
+  transcript_style_notice_seen?: boolean;
   active_model?: string;
   active_revision?: string;
   quality: SettingsQuality;
@@ -248,6 +250,8 @@ export interface SettingsUpdate {
   transcription_enabled?: boolean;
   share_audience?: ShareAudience;
   share_with_starter?: boolean;
+  transcript_style?: "clean" | "verbatim";
+  transcript_style_notice_seen?: boolean;
   active_model?: string;
   active_revision?: string;
   quality?: SettingsQuality;

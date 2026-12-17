@@ -87,8 +87,8 @@ func insertInitialAttemptTx(tx *sql.Tx, job Job) error {
 INSERT INTO job_attempts (
   job_id, attempt_number, trigger_kind, request_json,
   stage, state,
-  created_at, updated_at, record_queued_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  created_at, updated_at, record_queued_at, transcript_style
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		job.ID,
 		1,
 		"initial",
@@ -97,7 +97,7 @@ INSERT INTO job_attempts (
 		job.State,
 		job.CreatedAt,
 		job.UpdatedAt,
-		stringOrNil(job.RecordQueuedAt),
+		stringOrNil(job.RecordQueuedAt), job.initialStyle,
 	)
 	if err != nil {
 		return fmt.Errorf("insert initial attempt: %w", err)
@@ -141,6 +141,10 @@ WHERE job_id = ? AND attempt_number = ?`, column), path, nowUTCString(), jobID, 
 }
 
 func (s *Store) QueueRerunAttempt(ctx context.Context, job Job, queuedAt string) (Job, error) {
+	return s.queueStyledRerun(ctx, job, queuedAt, "clean")
+}
+
+func (s *Store) queueStyledRerun(ctx context.Context, job Job, queuedAt, style string) (Job, error) {
 	unlock := s.lockArtifacts(job.ID)
 	defer unlock()
 	fresh, err := s.GetJob(ctx, job.ID)
@@ -172,6 +176,9 @@ func (s *Store) QueueRerunAttempt(ctx context.Context, job Job, queuedAt string)
 	}
 	nextAttemptNumber, err := queueAttemptTx(ctx, tx, job.ID, triggerKindRerun, snapshot, queuedAt)
 	if err != nil {
+		return Job{}, err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE job_attempts SET transcript_style=? WHERE job_id=? AND attempt_number=?", style, job.ID, nextAttemptNumber); err != nil {
 		return Job{}, err
 	}
 	if err := tx.Commit(); err != nil {

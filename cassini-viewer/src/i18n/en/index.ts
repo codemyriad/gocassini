@@ -8,6 +8,13 @@ import type { BaseTranslation } from "../i18n-types.js";
 // here only once a second surface needs it.
 const en = {
   common: {
+    transcriptStyle: {
+      label: "Transcript style",
+      clean: "Clean",
+      verbatim: "Verbatim",
+      help: "Clean tries to skip fillers like “um”, false starts and repetitions. Verbatim tries to keep them. Both include punctuation, capitalization and word timings.",
+      upgrade: "Clean is now the default for new transcriptions. Choose Verbatim to keep the previous style. Saved transcripts stay the same.",
+    },
     // Buttons used across the app. Short: many sit in narrow rows.
     action: {
       // Closes a form or a question without doing anything.
