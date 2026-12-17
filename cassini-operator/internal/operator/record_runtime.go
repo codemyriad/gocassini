@@ -933,14 +933,9 @@ var jsonMarshal = func(v any) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-var errRecordBusy = errors.New("max record workers exceeded")
-
 func recordAcceptError(err error) (status int, message string) {
 	if errors.Is(err, errRecordingSetup) {
 		return http.StatusConflict, err.Error()
-	}
-	if errors.Is(err, errRecordBusy) {
-		return http.StatusServiceUnavailable, errRecordBusy.Error()
 	}
 	return http.StatusInternalServerError, err.Error()
 }

@@ -14,9 +14,7 @@ func TestTopicsARecordingThatStartsStopsTheInPlaceRescore(t *testing.T) {
 	meeting := topicTestStaleScorer(t, s)
 	s.rt.cfg.RecordingPriority = true
 	s.rescoreBeforeWrite = func() {
-		if !s.rt.reserveRecordSlot() {
-			t.Fatal("no record slot")
-		}
+		s.rt.reserveRecordSlot()
 		t.Cleanup(s.rt.releaseRecordSlot)
 	}
 	if err := s.reconcile(context.Background()); err != nil {

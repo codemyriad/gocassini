@@ -388,9 +388,7 @@ func TestTopicsLockedWhileWaitingForARecordingDoesNothing(t *testing.T) {
 	ctx := context.Background()
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	requireDefaultPolicy(t, s.rt)
-	if !s.rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
+	s.rt.reserveRecordSlot()
 	ran := make(chan bool, 1)
 	go func() { ran <- s.runOnce(ctx) }()
 	waitForTopicPassHeld(t, s.rt, ran)

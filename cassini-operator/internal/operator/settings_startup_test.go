@@ -30,7 +30,6 @@ func startRuntimeIn(t *testing.T, dir string, logger *log.Logger) *Runtime {
 		WorkRoot:         filepath.Join(dir, "jobs"),
 		SiteRoot:         filepath.Join(dir, "site"),
 		CassiniBin:       filepath.Join(repoRoot, "bin", "cassini"),
-		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
 	}, newSupportJournal(filepath.Join(dir, "jobs")), logger, ioDiscard{}, ioDiscard{})

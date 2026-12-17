@@ -30,7 +30,6 @@ import (
 const (
 	defaultBind                  = "0.0.0.0:4000"
 	defaultOperatorBasePath      = "/"
-	defaultRecordWorkerCount     = 1
 	nextcloudTalkProvider        = "nextcloud-talk"
 	talkAuthModeGuestParticipant = "guest-participant"
 	talkAuthModeHPBInternal      = "hpb-internal"
@@ -56,7 +55,6 @@ type Config struct {
 	// in spreed — the AppAPI proxy base for this ExApp, derived from
 	// NEXTCLOUD_URL + APP_ID. Empty on standalone/dev deploys. Not a flag.
 	TalkRecordingBackendURL string
-	MaxRecordWorkers        int
 	MaxBuildWorkers         int
 	RecordingPriority       bool
 	RecordingIdleGrace      time.Duration
@@ -187,7 +185,6 @@ type Runtime struct {
 	logger        *log.Logger
 	stdout        io.Writer
 	stderr        io.Writer
-	recordSlots   chan struct{}
 	buildQueue    chan buildTask
 	sealQueue     chan sealTask
 	publishQueue  chan publishTask
@@ -251,8 +248,12 @@ type Runtime struct {
 	topicCancels map[uint64]context.CancelCauseFunc
 	// topicWaiting counts the topic passes beginTopicWork holds back for a
 	// recording; tests wait on it.
-	topicWaiting                  atomic.Int32
-	priorityNext                  uint64
+	topicWaiting atomic.Int32
+	priorityNext uint64
+	// activeRecordings counts running recorder subprocesses (priorityMu). It
+	// feeds the recording-priority idle check and the scheduling status;
+	// admission itself is unbounded (reserveRecordSlot never refuses).
+	activeRecordings              int
 	lastRecordFinished            time.Time
 	autoSampleAt                  time.Time
 	autoCanStart, autoCanContinue bool
@@ -681,7 +682,6 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if cfg.TalkRecordingBackendURL != "" {
 		logger.Printf("talk_recording_backend_url -> %s", cfg.TalkRecordingBackendURL)
 	}
-	logger.Printf("max_record_workers -> %d", cfg.MaxRecordWorkers)
 	logger.Printf("max_build_workers -> %d", cfg.MaxBuildWorkers)
 	logger.Printf("operator_api_token_auth -> %t", cfg.APIToken != "")
 	// A CUDA image without GPU access must fail loudly, not silently fall
@@ -741,10 +741,6 @@ func loadConfig(args []string, stderr io.Writer) (Config, int, error) {
 	}
 
 	defaultDataRoot := defaultOperatorDataRoot(repoRoot)
-	defaultMaxRecordWorkers, err := parsePositiveIntEnvAny([]string{"CASSINI_MAX_RECORD_WORKERS", "MAX_RECORD_WORKERS"}, defaultRecordWorkerCount)
-	if err != nil {
-		return Config{}, 2, err
-	}
 	defaultMaxBuildWorkers, err := parsePositiveIntEnvAny([]string{"CASSINI_MAX_BUILD_WORKERS", "MAX_BUILD_WORKERS"}, defaultBuildWorkerCount)
 	if err != nil {
 		return Config{}, 2, err
@@ -799,7 +795,6 @@ func loadConfig(args []string, stderr io.Writer) (Config, int, error) {
 	fs.StringVar(&cfg.TalkBackendURL, "talk-backend-url", envOrDefaultAny([]string{"CASSINI_TALK_BACKEND_URL", "TALK_BACKEND_URL"}, ""), "Nextcloud Talk base URL for operator-to-Nextcloud calls")
 	fs.StringVar(&cfg.PublishSink, "sink", envOrDefaultAny([]string{"CASSINI_PUBLISH_SINK"}, ""), "where published meetings are delivered (known sinks: "+strings.Join(publishSinkNames(), ", ")+"; default "+defaultPublishSink+")")
 	fs.StringVar(&cfg.ArtifactRetention, "artifact-retention", envOrDefaultAny([]string{"CASSINI_ARTIFACT_RETENTION"}, ""), "deprecated and ignored; configure Operator → Storage (default keep forever)")
-	fs.IntVar(&cfg.MaxRecordWorkers, "max-record-workers", defaultMaxRecordWorkers, "maximum concurrent record workers")
 	fs.IntVar(&cfg.MaxBuildWorkers, "max-build-workers", defaultMaxBuildWorkers, "maximum concurrent build workers")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Cassini Operator runs the V2 live-record job API and worker runtime.
@@ -862,9 +857,6 @@ Flags:
 	}
 	if cfg.RecordingIdleGrace < 0 {
 		return Config{}, 2, fmt.Errorf("recording-idle-grace must not be negative")
-	}
-	if cfg.MaxRecordWorkers < 1 {
-		return Config{}, 2, errors.New("--max-record-workers must be >= 1")
 	}
 	if cfg.MaxBuildWorkers < 1 {
 		return Config{}, 2, errors.New("--max-build-workers must be >= 1")
@@ -1001,7 +993,6 @@ func NewRuntime(ctx context.Context, store *Store, cfg Config, journal *supportJ
 		logger:         logger,
 		stdout:         stdout,
 		stderr:         stderr,
-		recordSlots:    make(chan struct{}, cfg.MaxRecordWorkers),
 		buildQueue:     make(chan buildTask, queueCapacity),
 		sealQueue:      make(chan sealTask, queueCapacity),
 		publishQueue:   make(chan publishTask, 16),
@@ -1721,9 +1712,7 @@ func (rt *Runtime) prepareRecordJob(ctx context.Context, provider, requestBody s
 	if refusal := rt.recordingConfigurationRefusal(req); refusal != "" {
 		return createJobResponse{}, nil, fmt.Errorf("%w: %s", errRecordingSetup, refusal)
 	}
-	if !rt.reserveRecordSlot() {
-		return createJobResponse{}, nil, errRecordBusy
-	}
+	rt.reserveRecordSlot()
 
 	// Freeze trusted capture policy at admission; caller JSON is never consent.
 	settings := rt.currentSettings()

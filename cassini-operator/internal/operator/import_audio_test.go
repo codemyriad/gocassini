@@ -199,8 +199,8 @@ func audioBuildRuntime(t *testing.T) *Runtime {
 	t.Cleanup(cancel)
 	return &Runtime{
 		ctx: ctx, cancel: cancel, logger: log.New(io.Discard, "", 0),
-		cfg:         Config{WorkRoot: t.TempDir(), RecordingPriority: true, RecordingIdleGrace: 10 * time.Millisecond},
-		recordSlots: make(chan struct{}, 2), buildQueue: make(chan buildTask, 2),
+		cfg:        Config{WorkRoot: t.TempDir(), RecordingPriority: true, RecordingIdleGrace: 10 * time.Millisecond},
+		buildQueue: make(chan buildTask, 2),
 	}
 }
 
@@ -277,9 +277,7 @@ func TestAudioBuildWaitsForARecordingAndCanBeCanceled(t *testing.T) {
 	rt := audioBuildRuntime(t)
 	bin := fakeBuild(t, "")
 	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
-	if !rt.reserveRecordSlot() {
-		t.Fatal("reserve")
-	}
+	rt.reserveRecordSlot()
 	ctx, cancel := context.WithCancel(context.Background())
 	var phases phaseLog
 	done := make(chan error, 1)
@@ -327,9 +325,7 @@ func TestAudioBuildYieldsToARecordingAndStartsAgain(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if !rt.reserveRecordSlot() {
-		t.Fatal("reserve")
-	}
+	rt.reserveRecordSlot()
 	time.Sleep(200 * time.Millisecond)
 	rt.releaseRecordSlot()
 	select {
@@ -413,9 +409,7 @@ func TestAnUploadGivesItsImportSlotBackWhileItsBuildWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	slot := &importSlotHold{held: true, release: release}
-	if !rt.reserveRecordSlot() {
-		t.Fatal("reserve")
-	}
+	rt.reserveRecordSlot()
 	var phases phaseLog
 	done := make(chan error, 1)
 	dir := t.TempDir()

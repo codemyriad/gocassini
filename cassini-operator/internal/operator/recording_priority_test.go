@@ -20,7 +20,7 @@ func TestRecordingPriorityWaitsAndPreemptsWithoutSpendingRetries(t *testing.T) {
 	defer func() { _ = store.Close() }()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	rt := &Runtime{ctx: ctx, store: store, cfg: Config{WorkRoot: filepath.Join(t.TempDir(), "jobs"), RecordingPriority: true, RecordingIdleGrace: 150 * time.Millisecond}, logger: log.New(io.Discard, "", 0), recordSlots: make(chan struct{}, 2), buildQueue: make(chan buildTask, 2)}
+	rt := &Runtime{ctx: ctx, store: store, cfg: Config{WorkRoot: filepath.Join(t.TempDir(), "jobs"), RecordingPriority: true, RecordingIdleGrace: 150 * time.Millisecond}, logger: log.New(io.Discard, "", 0), buildQueue: make(chan buildTask, 2)}
 	const id = "recording-priority"
 	insertJob(t, store.db, id, nowUTCString())
 	capture := seedReadyRunBundle(t, rt.cfg.WorkRoot, id)
@@ -40,9 +40,7 @@ func TestRecordingPriorityWaitsAndPreemptsWithoutSpendingRetries(t *testing.T) {
 		<-ctx.Done()
 		return path, ctx.Err()
 	}
-	if !rt.reserveRecordSlot() {
-		t.Fatal("reserve")
-	}
+	rt.reserveRecordSlot()
 	done := make(chan struct{})
 	go func() {
 		rt.runBuildJob(buildTask{JobID: id, AttemptNumber: 1, ArtifactRunPath: capture}, 1)
@@ -68,9 +66,7 @@ func TestRecordingPriorityWaitsAndPreemptsWithoutSpendingRetries(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("build did not start after idle")
 	}
-	if !rt.reserveRecordSlot() {
-		t.Fatal("new recording refused")
-	}
+	rt.reserveRecordSlot()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
@@ -127,7 +123,7 @@ func TestRecordingPriorityWaitsAndPreemptsWithoutSpendingRetries(t *testing.T) {
 
 func TestRecordingPriorityWaitIsShutdownAware(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	rt := &Runtime{ctx: ctx, cfg: Config{RecordingPriority: true}, recordSlots: make(chan struct{}, 1)}
+	rt := &Runtime{ctx: ctx, cfg: Config{RecordingPriority: true}}
 	rt.reserveRecordSlot()
 	done := make(chan error, 1)
 	go func() { _, _, err := rt.beginBackgroundBuild(); done <- err }()
@@ -143,7 +139,7 @@ func TestRecordingPriorityWaitIsShutdownAware(t *testing.T) {
 }
 
 func TestRecordingPriorityDisabledKeepsConcurrentBuilds(t *testing.T) {
-	rt := &Runtime{ctx: context.Background(), recordSlots: make(chan struct{}, 1)}
+	rt := &Runtime{ctx: context.Background()}
 	rt.reserveRecordSlot()
 	ctx, release, err := rt.beginBackgroundBuild()
 	if err != nil {
