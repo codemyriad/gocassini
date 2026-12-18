@@ -82,6 +82,7 @@ export interface PortableMeetingManifest {
     sourceTranscriptVersion?: string;
     sourceReadableTranscriptVersion?: string;
   };
+  x?: unknown;
   processing?: unknown;
   provenance?: unknown;
   transcripts?: PortableTranscriptEntry[];
@@ -96,6 +97,7 @@ export interface PortableMeetingManifest {
 }
 
 export interface PortableTranscriptDescriptor {
+  style?: "clean" | "verbatim";
   id: string;
   // Short, always-unique button label. Derived from the transcript id, which the
   // producer chose for human consumption — guaranteed distinguishable even when
@@ -398,6 +400,34 @@ export function pickDisplayForTranscript(
   return pickDerivedTranscript(entries, "display", transcriptId);
 }
 
+function savedTranscriptStyle(
+  entry: PortableTranscriptEntry,
+  manifest: PortableMeetingManifest,
+  isDefault: boolean,
+): "clean" | "verbatim" | undefined {
+  const x = asRecord(manifest.x);
+  const library = asRecord(x["codemyriad.io"]);
+  const native = library.schema === 1 ? library : {};
+  const shared = asRecord(x["gocassini.com"]);
+  const details = asRecord(asRecord(native.meeting).recordingDetails);
+  // A native write-down owns all versions. Before that, a Nextcloud file
+  // carries styles bound to the exact words without inventing a Library session.
+  const portable = !("writingDown" in details) && "transcriptStylePayloads" in shared;
+  const domain = portable ? shared : native;
+  const writing = asRecord((portable ? asRecord(shared.recordingDetails) : details).writingDown);
+  if ("transcriptStylePayloads" in domain || "transcriptId" in writing) {
+    const digest = entry.payloadRef?.sha256;
+    if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest) ||
+        asRecord(domain.transcriptStylePayloads)[entry.id] !== digest ||
+        (isDefault && writing.transcriptId !== entry.id)) return undefined;
+  }
+  // An older writer can replace the default body and leave a stale map.
+  const style = isDefault
+    ? writing.transcriptStyle
+    : asRecord(domain.transcriptStyles)[entry.id];
+  return style === "clean" || style === "verbatim" ? style : undefined;
+}
+
 /**
  * Builds a descriptor for a transcript entry suitable for the viewer switcher UI.
  * The label always uses a humanized form of the transcript id — engine/backend/
@@ -422,6 +452,7 @@ export function describeTranscript(
   return {
     id: entry.id,
     label: humanizeTranscriptId(entry.id),
+    style: savedTranscriptStyle(entry, manifest, isDefault),
     description: descriptionParts.join(" · "),
     language: entry.language,
     isDefault,
@@ -2133,5 +2164,5 @@ function safeToString(value: unknown): string {
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null ? value as Record<string, unknown> : {};
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }

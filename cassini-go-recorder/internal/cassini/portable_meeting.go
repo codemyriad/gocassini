@@ -91,6 +91,7 @@ type portableMeetingArtifact struct {
 	// Summary names the template that wrote summary.md (D-819).
 	Summary *transcribe.SummaryTemplateRecord `json:"summary,omitempty"`
 	// RecordingDetails carries recordingDetails.writingDown.recognitionProfile.
+	TranscriptStyles map[string]string          `json:"transcriptStyles,omitempty"`
 	RecordingDetails *portable.RecordingDetails `json:"recordingDetails,omitempty"`
 }
 
@@ -241,7 +242,7 @@ func packMeetingBundle(ctx context.Context, meetingDir string, outPath string, o
 		if err := os.WriteFile(stage, raw, 0600); err != nil {
 			return err
 		}
-		return commitPortableMeetingOutput(stage, resolved)
+		return commitPortableMeetingOutputContext(ctx, stage, resolved)
 	}
 
 	resolvedOut, err := preparePortableMeetingOutput(outPath)
@@ -304,7 +305,7 @@ func packMeetingBundle(ctx context.Context, meetingDir string, outPath string, o
 			if err := verifyPortableOpusIntegrity(candidateAudio, manifest.Integrity); err != nil {
 				return err
 			}
-			return commitPortableMeetingOutput(candidatePath, resolvedOut)
+			return commitPortableMeetingOutputContext(ctx, candidatePath, resolvedOut)
 		}
 		if pass == maxPortableMeetingIdentityPasses {
 			return fmt.Errorf(
@@ -342,6 +343,13 @@ func portableAudioIntegrityEqual(left, right portableAudioIntegrity) bool {
 // file in the output's own directory. The one destination shape rename cannot
 // replace is a directory, which preparePortableMeetingOutput already rejects.
 func commitPortableMeetingOutput(stagePath, outPath string) error {
+	return commitPortableMeetingOutputContext(context.Background(), stagePath, outPath)
+}
+
+func commitPortableMeetingOutputContext(ctx context.Context, stagePath, outPath string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := os.Rename(stagePath, outPath); err != nil {
 		return fmt.Errorf("move portable meeting output into place: %w", err)
 	}
@@ -557,7 +565,7 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 
 	manifest := portable.NormalizePublishedManifest(portable.Manifest{
 		Processing:       source.Artifact.Processing,
-		RecordingDetails: source.Artifact.RecordingDetails,
+		RecordingDetails: source.Artifact.RecordingDetails, TranscriptStyles: source.Artifact.TranscriptStyles,
 		Meeting: portable.Meeting{
 			ID:              portable.MeetingIDFromAudioHash(audio.OpusSHA256),
 			Title:           title,

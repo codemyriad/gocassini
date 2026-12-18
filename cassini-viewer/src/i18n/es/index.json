@@ -1,5 +1,12 @@
 {
   "common": {
+    "transcriptStyle": {
+      "label": "Estilo de transcripción",
+      "clean": "Limpia",
+      "verbatim": "Literal",
+      "help": "La transcripción limpia intenta omitir muletillas como «eh», falsos comienzos y repeticiones. La literal intenta conservarlos. Ambas incluyen puntuación, mayúsculas y marcas de tiempo por palabra.",
+      "upgrade": "Limpia es ahora la opción predeterminada para las nuevas transcripciones. Elige Literal para mantener el estilo anterior. Las transcripciones guardadas no cambian."
+    },
     "action": {
       "cancel": "Cancelar",
       "save": "Guardar",

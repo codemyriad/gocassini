@@ -33,6 +33,7 @@ const (
 )
 
 type speakersBundleOptions struct {
+	cohereStyle string
 	// realAudio writes a decodable meeting.webm (ffmpeg); otherwise the audio
 	// is opaque bytes, which is all apply ever looks at.
 	realAudio bool
@@ -127,6 +128,10 @@ func writeSpeakersBundle(t *testing.T, dir string, opts speakersBundleOptions) s
 		}
 		input.Segments = segments
 		input.STTBackend, input.STTModelID, input.STTDevice = "sherpa-onnx", "parakeet-tdt-0.6b-v3-int8", "cpu"
+		if opts.cohereStyle != "" {
+			input.STTBackend, input.STTModelID = "cohere", "cohere-transcribe-2-nano-q4_k_m"
+			input.RecordingDetails = &portable.RecordingDetails{WritingDown: &portable.WritingDownDetails{TranscriptStyle: opts.cohereStyle}}
+		}
 	}
 	if opts.additional {
 		extra := "transcript.other.words.v1.json"
@@ -134,6 +139,9 @@ func writeSpeakersBundle(t *testing.T, dir string, opts speakersBundleOptions) s
 			t.Fatal(err)
 		}
 		input.Additional = []transcribe.AdditionalTranscript{{ID: "other", Path: extra, ModelID: "other-model"}}
+		if opts.cohereStyle != "" {
+			input.Additional[0].TranscriptStyle = "verbatim"
+		}
 	}
 	if err := transcribe.WriteManifest(filepath.Join(bundle, "manifest.json"), input); err != nil {
 		t.Fatal(err)
@@ -1067,6 +1075,35 @@ func TestSpeakersDiarizeRealRecordingWithoutTheSpeaker(t *testing.T) {
 }
 
 // ---------------------------------------------------------------- packed
+
+func TestSpeakersApplyPreservesTranscriptStyles(t *testing.T) {
+	requireFFMediaTools(t)
+	tmp := t.TempDir()
+	bundle := writeSpeakersBundle(t, tmp, speakersBundleOptions{realAudio: true, additional: true, cohereStyle: "clean"})
+	original := snapshotDir(t, bundle)["manifest.json"]
+	turns := writeSpeakersTurns(t, tmp, false)
+	split := writeSpeakersEdits(t, tmp, "split.json", speakersSplitDoc(1, speakersNoMergesNoLabels))
+	speakersApplyOK(t, bundle, split, turns)
+	speakersApplyOK(t, bundle, split, turns)
+	packed := packAnnotateBundle(t, bundle, filepath.Join(tmp, "split.opus"))
+	m := decodePortableManifestFromOpus(t, packed)
+	want := map[string]string{speakersSeparatedID: "clean", speakersRawASRID: "clean", "other": "verbatim"}
+	if !reflect.DeepEqual(m.TranscriptStyles, want) {
+		t.Errorf("styles after split and pack = %v, want %v", m.TranscriptStyles, want)
+	}
+	x := m.X["gocassini.com"].(map[string]any)
+	bindings := x["transcriptStylePayloads"].(map[string]any)
+	for _, entry := range m.Transcripts {
+		if want[entry.ID] != "" && bindings[entry.ID] != entry.PayloadRef.SHA256 {
+			t.Errorf("missing or stale style digest for %s", entry.ID)
+		}
+	}
+	undo := writeSpeakersEdits(t, tmp, "undo.json", "{\"format\":\"cassini.speaker-edits.v1\",\"revision\":2,\"splits\":[],\"merges\":[],\"labels\":[]}")
+	speakersApplyOK(t, bundle, undo, turns)
+	if !reflect.DeepEqual(snapshotDir(t, bundle)["manifest.json"], original) {
+		t.Error("undo must restore the exact original manifest, including additional transcript styles")
+	}
+}
 
 // A split meeting packs like any other: the separated voices are the default
 // transcript, the original stays as raw-asr, the split's record survives, and

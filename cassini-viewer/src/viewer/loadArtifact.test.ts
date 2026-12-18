@@ -921,6 +921,12 @@ describe("switchPortableTranscript", () => {
       "CASSINI_TX_DISPLAY_CANARY_PAYLOAD_",
     );
     const indexManifest = {
+      x: { "codemyriad.io": {
+        schema: 1,
+        meeting: { recordingDetails: { writingDown: { transcriptStyle: "clean" } } },
+        // The default's stale map entry must be ignored.
+        transcriptStyles: { parakeet: "verbatim", canary: "verbatim" },
+      } },
       version: 1,
       meeting: { durationMs: 3000 },
       integrity: { opusAudioSha256: OPUS_AUDIO_SHA256 },
@@ -990,6 +996,7 @@ describe("switchPortableTranscript", () => {
     const artifact = await loadPortableArtifactFromAudioPath("./portable-fixture.opus");
 
     expect(artifact.currentTranscriptId).toBe("canary");
+    expect(artifact.availableTranscripts.map((t) => t.style)).toEqual(["verbatim", "clean"]);
     expect(artifact.availableTranscripts.map((t) => t.id)).toEqual(["parakeet", "canary"]);
     expect(artifact.transcript.segments[0]?.text).toBe("canary");
     expect(artifact.displayTranscript?.blocks[0]?.text).toBe("Canary display.");
@@ -1009,6 +1016,7 @@ describe("switchPortableTranscript", () => {
 
     const switched = await switchPortableTranscript("./portable-fixture-switch.opus", "parakeet");
     expect(switched.currentTranscriptId).toBe("parakeet");
+    expect(switched.availableTranscripts.find((t) => t.id === switched.currentTranscriptId)?.style).toBe("verbatim");
     expect(switched.transcript.segments[0]?.text).toBe("parakeet");
     expect(switched.displayTranscript?.blocks[0]?.text).toBe("Parakeet display.");
     // No additional fetch — body decoded from cached tags map.
@@ -1779,7 +1787,10 @@ describe("word-timing provenance (does the fallback repair apply?)", () => {
       if (url.endsWith("/manifest.json")) {
         return {
           ok: true,
-          json: async () => ({ provenance: { wordTimings: { endsBoundedByAudio: true } } }),
+          json: async () => ({
+            provenance: { wordTimings: { endsBoundedByAudio: true } },
+            recordingDetails: { writingDown: { transcriptStyle: "verbatim" } },
+          }),
         } as Response;
       }
       return { ok: false } as Response;
@@ -1788,6 +1799,7 @@ describe("word-timing provenance (does the fallback repair apply?)", () => {
     const artifact = await loadArtifactFromDirectory("./meetings/demo");
 
     expect(artifact.wordEndsBoundedByAudio).toBe(true);
+    expect(artifact.availableTranscripts[0].style).toBe("verbatim");
   });
 
   it("leaves the repair running for an artifact directory with no manifest", async () => {

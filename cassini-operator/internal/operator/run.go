@@ -1071,6 +1071,10 @@ func NewRuntime(ctx context.Context, store *Store, cfg Config, journal *supportJ
 		rt.settings = fallback
 	} else {
 		rt.settings = settings
+		// Unattended Talk jobs may start before anyone next opens Settings.
+		if settings.TranscriptionEnabled && settings.ActiveModel == modelCohereNanoQ4KM && !settings.TranscriptStyleNoticeSeen && settings.TranscriptStyle == "" {
+			logger.Print("Clean is now the default for new transcriptions. Choose Verbatim to keep the previous style. Saved transcripts stay the same.")
+		}
 		if !settingsExisted {
 			logger.Printf("%s was not found; using detected defaults (transcription off) until an administrator saves Settings", filepath.Base(rt.settingsPath))
 		}
@@ -1759,6 +1763,7 @@ func (rt *Runtime) prepareRecordJob(ctx context.Context, provider, requestBody s
 		CreatedAt:            now,
 		UpdatedAt:            now,
 		RecordQueuedAt:       &now,
+		initialStyle:         settings.effectiveStyle(),
 		AudienceMode:         normalizeSavedAudience(settings.ShareAudience),
 	}
 	if err := rt.store.InsertQueuedJob(ctx, job); err != nil {
@@ -1880,6 +1885,7 @@ func (s *Store) Close() error {
 }
 
 type Job struct {
+	initialStyle   string              // admission only, persisted on job_attempts
 	MediaCleanup   *mediaCleanupStatus `json:"media_cleanup,omitempty"`
 	SourceExpired  bool                `json:"source_expired,omitempty"`
 	MeetingDeleted bool                `json:"meeting_deleted,omitempty"`

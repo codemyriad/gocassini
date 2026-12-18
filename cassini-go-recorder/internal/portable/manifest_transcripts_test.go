@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -671,5 +672,92 @@ func TestPublishedManifestRoundTripsRecordingDetails(t *testing.T) {
 	}
 	if _, ok := raw["recordingDetails"]; ok {
 		t.Fatalf("plain manifest emitted recordingDetails: %s", raw["recordingDetails"])
+	}
+}
+
+func TestPortableStyleVectors(t *testing.T) {
+	raw, err := os.ReadFile("../transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		PortableCases []struct {
+			ID, DefaultID                 string
+			WritingDown, TranscriptStyles map[string]any
+			Expected                      map[string]string
+		}
+	}
+	if err = json.Unmarshal(raw, &vectors); err != nil || len(vectors.PortableCases) != 5 {
+		t.Fatal(err)
+	}
+	for _, tc := range vectors.PortableCases {
+		t.Run(tc.ID, func(t *testing.T) {
+			m := basePublishedManifest()
+			var inputs []TranscriptInput
+			for id := range tc.Expected {
+				inputs = append(inputs, TranscriptInput{ID: id, Default: id == tc.DefaultID, Body: sampleBody("spk_0", id)})
+			}
+			enc, err := EncodePublishedManifest(m, inputs, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc map[string]any
+			if err = json.Unmarshal(enc.Main.JSON, &doc); err != nil {
+				t.Fatal(err)
+			}
+			doc["x"] = map[string]any{"codemyriad.io": map[string]any{
+				"schema":           1,
+				"meeting":          map[string]any{"recordingDetails": map[string]any{"writingDown": tc.WritingDown}},
+				"transcriptStyles": tc.TranscriptStyles, "other": "preserve",
+			}}
+			raw, err := json.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err = DecodePublishedManifest(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for next := range tc.Expected {
+				for i := range inputs {
+					inputs[i].Default = inputs[i].ID == next
+				}
+				enc, err = EncodePublishedManifest(m, inputs, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				exported, err := EncodeTranscription(BuildPublishedOpusTags(m, enc, next))
+				if err != nil {
+					t.Fatal(err)
+				}
+				tags, err := DecodeTranscription(exported)
+				if err != nil {
+					t.Fatal(err)
+				}
+				raw, err = payloadJSON(tags, "CASSINI_PAYLOAD_")
+				if err != nil {
+					t.Fatal(err)
+				}
+				m, err = DecodePublishedManifest(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ext := object(m.X, "codemyriad.io")
+				if ext["other"] != "preserve" {
+					t.Fatal(ext)
+				}
+				for id, want := range tc.Expected {
+					if got := m.TranscriptStyles[id]; got != want {
+						t.Fatalf("default %s: %s = %q, want %q", next, id, got, want)
+					}
+					if _, ok := object(ext, "transcriptStyles")[id]; ok != (want != "" && len(inputs) > 1) {
+						t.Fatal(ext)
+					}
+				}
+				if _, ok := ext["transcriptStyles"]; ok && len(object(ext, "transcriptStyles")) == 0 {
+					t.Fatal("empty style map")
+				}
+			}
+		})
 	}
 }

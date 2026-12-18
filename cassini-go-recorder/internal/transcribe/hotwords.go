@@ -140,6 +140,7 @@ type DecoderConfig struct {
 	// RecognitionProfile selects the Cohere final transcription profile
 	// (cohere-vad-final-v1 default, or cohere-final-v1). Ignored by sherpa.
 	RecognitionProfile string
+	TranscriptStyle    string
 }
 
 // Biased reports whether this pass carries hotwords.

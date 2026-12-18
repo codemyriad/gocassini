@@ -252,6 +252,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
+      - name: Fetch pinned Cohere style audio
+        if: matrix.module == 'cassini-go-recorder'
+        run: git lfs pull --include="cassini-go-recorder/internal/transcribe/testdata/transcription-parity/d127/pipeline-resampled-16k.f32"
       - name: Setup Go
         uses: actions/setup-go@v7
         with:

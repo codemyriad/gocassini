@@ -812,7 +812,8 @@ func (s *importService) create(w http.ResponseWriter, r *http.Request, caller st
 			State: state, StagingState: stagingState, ExpectedBytes: file.ExpectedBytes,
 			ID: ulid.Make().String(), BatchID: batchID, CreatedBy: caller,
 			SourceName: sourceName, StagedPath: staged, Sharing: sharing,
-			Kind: kind, AudioTitle: audioTitle, AudioRecordedAtUTC: audioRecordedAt,
+			transcriptStyle: s.rt.currentSettings().effectiveStyle(),
+			Kind:            kind, AudioTitle: audioTitle, AudioRecordedAtUTC: audioRecordedAt,
 		})
 	}
 
@@ -1523,7 +1524,7 @@ func (s *importService) performImport(ctx context.Context, job ImportJob) (meeti
 			audience = append(audience, sharePrincipal{Type: principal.Type, ID: principal.ID})
 		}
 	}
-	req := meetingImportRequest{ImportID: job.ID, CreatedBy: job.CreatedBy, LocalPath: local, Audience: audience}
+	req := meetingImportRequest{transcriptStyle: job.transcriptStyle, ImportID: job.ID, CreatedBy: job.CreatedBy, LocalPath: local, Audience: audience}
 	report := func(state, phase string) { s.saveState(job.ID, state, phase, "") }
 	if job.Kind == importKindAudio {
 		return s.importer.runAudio(ctx, req, job.AudioTitle, job.AudioRecordedAtUTC, report)

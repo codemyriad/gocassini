@@ -28,6 +28,28 @@ export type Translations = RootTranslation &
 
 type RootTranslation = {
 	common: {
+		transcriptStyle: {
+			/**
+			 * T​r​a​n​s​c​r​i​p​t​ ​s​t​y​l​e
+			 */
+			label: string
+			/**
+			 * C​l​e​a​n
+			 */
+			clean: string
+			/**
+			 * V​e​r​b​a​t​i​m
+			 */
+			verbatim: string
+			/**
+			 * C​l​e​a​n​ ​t​r​i​e​s​ ​t​o​ ​s​k​i​p​ ​f​i​l​l​e​r​s​ ​l​i​k​e​ ​“​u​m​”​,​ ​f​a​l​s​e​ ​s​t​a​r​t​s​ ​a​n​d​ ​r​e​p​e​t​i​t​i​o​n​s​.​ ​V​e​r​b​a​t​i​m​ ​t​r​i​e​s​ ​t​o​ ​k​e​e​p​ ​t​h​e​m​.​ ​B​o​t​h​ ​i​n​c​l​u​d​e​ ​p​u​n​c​t​u​a​t​i​o​n​,​ ​c​a​p​i​t​a​l​i​z​a​t​i​o​n​ ​a​n​d​ ​w​o​r​d​ ​t​i​m​i​n​g​s​.
+			 */
+			help: string
+			/**
+			 * C​l​e​a​n​ ​i​s​ ​n​o​w​ ​t​h​e​ ​d​e​f​a​u​l​t​ ​f​o​r​ ​n​e​w​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​s​.​ ​C​h​o​o​s​e​ ​V​e​r​b​a​t​i​m​ ​t​o​ ​k​e​e​p​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​s​t​y​l​e​.​ ​S​a​v​e​d​ ​t​r​a​n​s​c​r​i​p​t​s​ ​s​t​a​y​ ​t​h​e​ ​s​a​m​e​.
+			 */
+			upgrade: string
+		}
 		action: {
 			/**
 			 * C​a​n​c​e​l
@@ -11275,6 +11297,28 @@ type DisallowNamespaces = {
 
 export type TranslationFunctions = {
 	common: {
+		transcriptStyle: {
+			/**
+			 * Transcript style
+			 */
+			label: () => LocalizedString
+			/**
+			 * Clean
+			 */
+			clean: () => LocalizedString
+			/**
+			 * Verbatim
+			 */
+			verbatim: () => LocalizedString
+			/**
+			 * Clean tries to skip fillers like “um”, false starts and repetitions. Verbatim tries to keep them. Both include punctuation, capitalization and word timings.
+			 */
+			help: () => LocalizedString
+			/**
+			 * Clean is now the default for new transcriptions. Choose Verbatim to keep the previous style. Saved transcripts stay the same.
+			 */
+			upgrade: () => LocalizedString
+		}
 		action: {
 			/**
 			 * Cancel

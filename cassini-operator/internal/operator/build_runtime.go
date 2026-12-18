@@ -724,6 +724,9 @@ func (rt *Runtime) executeBuildCLI(ctx context.Context, task buildTask) (string,
 		}
 		settings = *policy.Transcription
 	}
+	if err := rt.store.db.QueryRowContext(ctx, "SELECT transcript_style FROM job_attempts WHERE job_id=? AND attempt_number=?", task.JobID, task.AttemptNumber).Scan(&settings.TranscriptStyle); err != nil {
+		return meetingPath, err
+	}
 	device, model, mode, reason := deviceCPU, "", "off", "disabled"
 	atCeiling := task.DeferralCount >= rt.buildResourceDeferralLimit()
 	// keepAudio drops transcription from this build. At the retry ceiling it is
@@ -848,6 +851,13 @@ func (rt *Runtime) executeBuildCLI(ctx context.Context, task buildTask) (string,
 	}
 	if _, err := os.Stat(filepath.Join(meetingPath, "cassini.json")); err != nil {
 		return meetingPath, fmt.Errorf("build output missing cassini.json: %w", err)
+	}
+	// Protect already published words, including legacy builds that predate
+	// processing status. A previously audio-only meeting may stay audio-only.
+	if job.CurrentTriggerKind == triggerKindRerun && job.ArtifactMeetingPath != nil && !meetingBuiltWithoutTranscript(*job.ArtifactMeetingPath) {
+		if err := requireCompletedTranscription(meetingPath); err != nil {
+			return meetingPath, fmt.Errorf("rerun did not produce a transcript: %w", err)
+		}
 	}
 	if dispose {
 		if err := requireCompletedTranscription(meetingPath); err != nil {

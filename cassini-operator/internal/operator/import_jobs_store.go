@@ -111,19 +111,20 @@ type importPrincipal struct {
 const importCLIRecovery = "This import uses a local CLI file. Run import-meeting again with the source file, or upload it as a new import."
 
 type ImportJob struct {
-	Origin        string `json:"origin"`
-	ExpectedBytes int64  `json:"expectedBytes,omitempty"`
-	StagingState  string `json:"stagingState,omitempty"`
-	ClearedAt     string `json:"clearedAt,omitempty"`
-	ID            string `json:"id"`
-	BatchID       string `json:"batchId"`
-	CreatedBy     string `json:"createdBy"`
-	SourceName    string `json:"sourceName"`
-	StagedPath    string `json:"stagedPath"`
-	Format        string `json:"format,omitempty"`
-	State         string `json:"state"`
-	Phase         string `json:"phase,omitempty"`
-	Error         string `json:"error,omitempty"`
+	transcriptStyle string
+	Origin          string `json:"origin"`
+	ExpectedBytes   int64  `json:"expectedBytes,omitempty"`
+	StagingState    string `json:"stagingState,omitempty"`
+	ClearedAt       string `json:"clearedAt,omitempty"`
+	ID              string `json:"id"`
+	BatchID         string `json:"batchId"`
+	CreatedBy       string `json:"createdBy"`
+	SourceName      string `json:"sourceName"`
+	StagedPath      string `json:"stagedPath"`
+	Format          string `json:"format,omitempty"`
+	State           string `json:"state"`
+	Phase           string `json:"phase,omitempty"`
+	Error           string `json:"error,omitempty"`
 	// ErrorCode says what kind of failure Error describes, so the sheet can
 	// say it in the reader's language. Not stored: read from Error, which the
 	// operator writes from fixed wording (importFailureCode).
@@ -166,7 +167,7 @@ const (
 	importKindAudio   = "audio"
 )
 
-const importJobColumns = `id,batch_id,created_by,source_name,staged_path,format,state,phase,error,audience_json,content_id,source_room_id,meeting_created_at_utc,meeting_recorded_at_local,delivered_name,file_id,imported_at,created_at,updated_at,expected_bytes,staging_state,cleared_at,kind,audio_title,audio_recorded_at_utc,duplicate_of`
+const importJobColumns = `id,batch_id,created_by,source_name,staged_path,format,state,phase,error,audience_json,content_id,source_room_id,meeting_created_at_utc,meeting_recorded_at_local,delivered_name,file_id,imported_at,created_at,updated_at,expected_bytes,staging_state,cleared_at,kind,audio_title,audio_recorded_at_utc,transcript_style,duplicate_of`
 
 func scanImportJob(scan func(dest ...any) error) (ImportJob, error) {
 	var j ImportJob
@@ -174,7 +175,7 @@ func scanImportJob(scan func(dest ...any) error) (ImportJob, error) {
 	err := scan(&j.ID, &j.BatchID, &j.CreatedBy, &j.SourceName, &j.StagedPath, &j.Format, &j.State, &j.Phase, &j.Error, &audience,
 		&j.ContentID, &j.SourceRoomID, &j.MeetingCreatedAtUTC, &j.MeetingRecordedAtLocal,
 		&j.DeliveredName, &j.FileID, &j.ImportedAt, &j.CreatedAt, &j.UpdatedAt, &j.ExpectedBytes, &j.StagingState, &j.ClearedAt,
-		&j.Kind, &j.AudioTitle, &j.AudioRecordedAtUTC, &j.duplicateOf)
+		&j.Kind, &j.AudioTitle, &j.AudioRecordedAtUTC, &j.transcriptStyle, &j.duplicateOf)
 	if err != nil {
 		return ImportJob{}, err
 	}
@@ -224,9 +225,9 @@ func (s *Store) CreateImportJobs(ctx context.Context, jobs []ImportJob) error {
 			return fmt.Errorf("invalid import kind %q", kind)
 		}
 		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO import_jobs(id,batch_id,created_by,source_name,staged_path,state,audience_json,created_at,updated_at,expected_bytes,staging_state,kind,audio_title,audio_recorded_at_utc)
-			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			j.ID, j.BatchID, j.CreatedBy, j.SourceName, j.StagedPath, state, string(audience), now, now, j.ExpectedBytes, j.StagingState, kind, j.AudioTitle, j.AudioRecordedAtUTC); err != nil {
+			`INSERT INTO import_jobs(id,batch_id,created_by,source_name,staged_path,state,audience_json,created_at,updated_at,expected_bytes,staging_state,kind,audio_title,audio_recorded_at_utc,transcript_style)
+			 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			j.ID, j.BatchID, j.CreatedBy, j.SourceName, j.StagedPath, state, string(audience), now, now, j.ExpectedBytes, j.StagingState, kind, j.AudioTitle, j.AudioRecordedAtUTC, j.transcriptStyle); err != nil {
 			return err
 		}
 	}

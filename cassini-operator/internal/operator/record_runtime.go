@@ -272,6 +272,9 @@ func (rt *Runtime) executeRecordCLI(_ context.Context, job Job, req TriggerReque
 	if err != nil {
 		return recordResult{}, err
 	}
+	if job.initialStyle != "" {
+		cmd.Env = setEnvKey(cmd.Env, "CASSINI_TRANSCRIPT_STYLE", job.initialStyle)
+	}
 	if rt.processingPolicy() == policyRecordingFirst {
 		cmd.Env = setEnvKey(cmd.Env, "CASSINI_RECORD_FINALIZE_LOCK", filepath.Join(rt.cfg.WorkRoot, ".record-finalize.lock"))
 	}
@@ -1003,7 +1006,7 @@ func (rt *Runtime) handleRerunJob(w http.ResponseWriter, r *http.Request, id str
 	}
 
 	queuedAt := nowUTCString()
-	rerunJob, err := rt.store.QueueRerunAttempt(r.Context(), job, queuedAt)
+	rerunJob, err := rt.store.queueStyledRerun(r.Context(), job, queuedAt, rt.currentSettings().effectiveStyle())
 	if err != nil {
 		if errors.Is(err, ErrJobNotEligibleForRerun) {
 			writeJSONError(w, http.StatusConflict, err.Error())

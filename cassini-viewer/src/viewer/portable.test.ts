@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import {
   buildDisplayTranscriptFromArtifacts,
@@ -700,6 +701,23 @@ function makeTranscriptEntry(
 }
 
 describe("listAvailableTranscripts / describeTranscript", () => {
+  it("uses the same saved styles as the recorder across adoption and body replacements", () => {
+    const url = new URL(
+      "../../../cassini-go-recorder/internal/transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json",
+      import.meta.url,
+    );
+    const { portableFileCases } = JSON.parse(readFileSync(url, "utf8"));
+    expect(portableFileCases).toHaveLength(14);
+    for (const test of portableFileCases) {
+      for (const id of Object.keys(test.payloads)) {
+        const entry = makeTranscriptEntry({ id });
+        entry.payloadRef.sha256 = test.payloads[id];
+        const descriptor = describeTranscript(entry, { x: test.x }, id === test.defaultId);
+        expect(descriptor.style ?? null, test.id + "/" + id).toBe(test.expected[id]);
+      }
+    }
+  });
+
   it("rejects a manifest without transcript descriptors", () => {
     expect(() => listAvailableTranscripts({} as PortableMeetingManifest)).toThrow(
       /no transcripts/,
