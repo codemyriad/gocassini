@@ -195,7 +195,7 @@ func TestNonObjectPrivateMetadataDoesNotHideWords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, private := range []string{"[]", "\"unknown\"", "9876543210987654321", "null"} {
+	for _, private := range []string{"[]", "\"unknown\"", "9876543210987654321", "null", "false"} {
 		raw := append([]byte("{\"x\":"+private+","), base.Main.JSON[1:]...)
 		m, err := DecodePublishedManifest(raw)
 		if err != nil || len(m.Transcripts) != 1 || len(m.TranscriptStyles) != 0 {
@@ -212,6 +212,10 @@ func TestNonObjectPrivateMetadataDoesNotHideWords(t *testing.T) {
 				t.Fatalf("private %s, want %s: %v", fields["x"], want, err)
 			}
 		}
+		inputs[0].TranscriptStyle = nil
+		write(private)
+		style := "clean"
+		inputs[0].TranscriptStyle = &style
 		write(private)
 		m.X = nil
 		write("")
@@ -239,7 +243,11 @@ func TestStylesPreserveOpaqueSharedValues(t *testing.T) {
 			}
 			current, ok := got.X["gocassini.com"]
 			for _, key := range path {
-				current, ok = current.(map[string]any)[key]
+				parent, valid := current.(map[string]any)
+				if !valid {
+					t.Fatalf("lost parent for %q in %v: %#v", key, path, current)
+				}
+				current, ok = parent[key]
 			}
 			if !ok || !bytes.Equal(mustStyleJSON(t, current), mustStyleJSON(t, value)) {
 				t.Errorf("opaque %v changed from %v to %v", path, value, current)
@@ -247,6 +255,52 @@ func TestStylesPreserveOpaqueSharedValues(t *testing.T) {
 			if got.TranscriptStyles["a"] != "" {
 				t.Error("a style was inferred from opaque data")
 			}
+			shared := object(got.X, "gocassini.com")
+			if shared["transcriptStylePayloads"] != nil || shared["transcriptStyles"] != nil {
+				t.Errorf("orphaned default style in %v: %#v", path, shared)
+			}
+		}
+	}
+}
+
+func TestOpaqueSharedStyleDoesNotResurrectAnOldAlternate(t *testing.T) {
+	for _, shared := range []any{nil, "private", false, []any{1}} {
+		native := map[string]any{"schema": 1, "meeting": map[string]any{},
+			"transcriptStyles": map[string]any{"b": "clean", "c": "verbatim"}}
+		m := Manifest{X: map[string]any{"codemyriad.io": native, "gocassini.com": shared},
+			Transcripts: []TranscriptEntry{{ID: "a", Default: true}, {ID: "b"}, {ID: "c"}}}
+		m.readStyles()
+		if m.TranscriptStyles["b"] != "clean" || m.TranscriptStyles["c"] != "verbatim" {
+			t.Fatal("invalid legacy fixture")
+		}
+		unsupported := ""
+		m.writeStyles(m.Transcripts, []TranscriptInput{{ID: "b", TranscriptStyle: &unsupported}})
+		m.readStyles()
+		if m.TranscriptStyles["b"] != "" || m.TranscriptStyles["c"] != "verbatim" {
+			t.Errorf("stale or lost alternate: %#v", m.TranscriptStyles)
+		}
+		if !reflect.DeepEqual(m.X["gocassini.com"], shared) || object(native, "transcriptStyles")["b"] != "clean" {
+			t.Fatal("changed private data or mutated the caller")
+		}
+	}
+}
+
+func TestOpaqueLibraryValueSurvivesWritingSharedStyle(t *testing.T) {
+	for _, opaque := range []any{nil, "private", false, []any{1}} {
+		m := basePublishedManifest()
+		m.X = map[string]any{"codemyriad.io": opaque}
+		style := "clean"
+		out, err := EncodePublishedManifest(m, []TranscriptInput{{ID: "a", Default: true, Body: sampleBody("spk_0", "ok"), TranscriptStyle: &style}}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := DecodePublishedManifest(out.Main.JSON)
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, ok := got.X["codemyriad.io"]
+		if !ok || !bytes.Equal(mustStyleJSON(t, value), mustStyleJSON(t, opaque)) || got.TranscriptStyles["a"] != "clean" {
+			t.Errorf("private library or style lost: %#v", got.X)
 		}
 	}
 }
