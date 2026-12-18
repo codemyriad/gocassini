@@ -987,6 +987,68 @@ describe("switchPortableTranscript", () => {
     }) as Response) as typeof fetch;
   }
 
+  function legacyStylesFixture(
+    versions: Array<{ words?: boolean; count?: number; damaged?: boolean }>,
+  ) {
+    const extraTags: Record<string, string> = {};
+    const transcripts = versions.map(({ words, count, damaged }, index) => {
+      const id = "t" + (index + 1);
+      const items = words ? [{ speaker: "s", startMs: 0, endMs: 100, text: "Hello" }] : [];
+      const body = { format: "cassini.words.v1", language: "und", wordCount: items.length, items };
+      const { payloadRef, tags } = encodeBodyForOpusTags(body, "CASSINI_TX_" + id.toUpperCase() + "_PAYLOAD_");
+      Object.assign(extraTags, tags);
+      if (damaged) payloadRef.sha256 = "0".repeat(64);
+      return { id, default: index === 0, format: body.format, wordCount: count, payloadRef };
+    });
+    const manifest = {
+      meeting: { durationMs: 3000 },
+      speakers: [{ id: "s", label: "Speaker" }],
+      transcripts,
+      x: { "codemyriad.io": {
+        schema: 1,
+        meeting: { transcript: { status: "done" }, recordingDetails: { writingDown: { transcriptStyle: "clean" } } },
+        transcriptStyles: { t1: "clean", t2: "verbatim" },
+      } },
+    };
+    globalThis.window = { location: { href: "http://127.0.0.1:8765/", protocol: "http:" } } as typeof window;
+    globalThis.fetch = mockFetchReturning(buildPortableOpusFixture({ manifest, extraTags }));
+    return new PortableMeetingStore();
+  }
+
+  it.each([true, false])("preserves pre-binding styles when a sibling has words but counts are omitted (default has words: %s)", async (first) => {
+    const store = legacyStylesFixture([{ words: first }, { words: !first }, {}]);
+    const read = vi.spyOn(store, "loadBody");
+    const path = "./mixed.opus";
+    const initial = await loadPortableArtifactFromAudioPath(path, store);
+    expect(initial.availableTranscripts.map(t => t.style)).toEqual(["clean", "verbatim", undefined]);
+    expect(read.mock.calls.map(call => call[1])).toEqual(first ? [] : ["t2"]);
+    const alternate = await switchPortableTranscript(path, "t2", store);
+    expect(alternate.transcript.segments).toHaveLength(first ? 0 : 1);
+    expect(alternate.availableTranscripts).toEqual(initial.availableTranscripts);
+    const back = await switchPortableTranscript(path, "t1", store);
+    expect(back.availableTranscripts).toEqual(initial.availableTranscripts);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not promote a pre-binding empty result on an omitted count or a stale positive hint", async () => {
+    const store = legacyStylesFixture([{}, {}, { count: 1 }]);
+    const initial = await loadPortableArtifactFromAudioPath("./empty.opus", store);
+    expect(initial.availableTranscripts.every(t => !t.style)).toBe(true);
+    const alternate = await switchPortableTranscript("./empty.opus", "t2", store);
+    expect(alternate.availableTranscripts).toEqual(initial.availableTranscripts);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a damaged sibling isolated until selected and skips known empty bodies", async () => {
+    const store = legacyStylesFixture([{}, { words: true, damaged: true }, { count: 0 }]);
+    const read = vi.spyOn(store, "loadBody");
+    const initial = await loadPortableArtifactFromAudioPath("./damaged.opus", store);
+    expect(initial.availableTranscripts.every(t => !t.style)).toBe(true);
+    expect(read.mock.calls.map(call => call[1])).toEqual(["t2"]);
+    await expect(switchPortableTranscript("./damaged.opus", "t2", store)).rejects.toThrow(/sha256 mismatch/);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("loads the producer-default transcript and exposes available transcripts", async () => {
     globalThis.window = {
       location: { href: "http://127.0.0.1:8765/?meeting=portable-fixture", protocol: "http:" },

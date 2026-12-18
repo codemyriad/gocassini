@@ -7,6 +7,6 @@ source_path=vectors/transcription-parity
 
 # D127 style, retry and portable cases. Keep the existing profile and
 # grouping fixtures above independent of the D120 profile change.
-d127_commit=e4808a183ad8fa726d0002183a73678c8fe73a67
+d127_commit=21df6fe4fbe51fd1e718fc25a6cf46d52ca98c12
 d127_inputs=vectors/transcription-parity/cohere-policy-vectors.json vectors/whistle/pipeline-resampled-16k.f32
 d127_contracts=contract/TRANSCRIPTION-PARITY.md contract/library-v2/MAPPING.md strings/strings.json

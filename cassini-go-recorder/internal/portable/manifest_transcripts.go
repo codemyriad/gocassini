@@ -217,7 +217,9 @@ func DecodePublishedManifest(rawJSON []byte) (Manifest, error) {
 		Annotations:      wire.Annotations,
 		RecordingDetails: wire.RecordingDetails, X: private, opaqueX: opaque,
 	}
-	manifest.readStyles()
+	// Older indexes omit zero counts. Until a timed body proves otherwise,
+	// an index with no reported words needs the stricter completion check.
+	manifest.readStyles(!hasIndexedWords(manifest.Transcripts))
 	if wire.Provenance != nil {
 		manifest.Provenance = &Provenance{
 			Recording:         wire.Provenance.Recording,
