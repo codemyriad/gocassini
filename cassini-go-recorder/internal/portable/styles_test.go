@@ -22,6 +22,137 @@ func TestClearUnboundPortableStyleFields(t *testing.T) {
 	}
 }
 
+func TestEmptyResultEvidence(t *testing.T) {
+	raw, err := os.ReadFile("../transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		EmptyResultCases []struct {
+			ID, DefaultID, SelectedID string
+			Payloads                  map[string]string
+			X                         map[string]any
+			Expected                  struct{ State, Style string }
+		}
+	}
+	if err := json.Unmarshal(raw, &vectors); err != nil || len(vectors.EmptyResultCases) != 17 {
+		t.Fatal("empty result cases", err)
+	}
+	words := sampleBody("spk_0")
+	words.Language = "und"
+	for _, tc := range vectors.EmptyResultCases {
+		t.Run(tc.ID, func(t *testing.T) {
+			inputs := []TranscriptInput{
+				{ID: "t1", Default: tc.DefaultID == "t1", Body: words},
+				{ID: "t2", Default: tc.DefaultID == "t2", Body: words},
+			}
+			encoded, err := EncodePublishedManifest(basePublishedManifest(), inputs, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var doc map[string]any
+			if err := json.Unmarshal(encoded.Main.JSON, &doc); err != nil {
+				t.Fatal(err)
+			}
+			index := doc["transcripts"].([]any)
+			for _, row := range index {
+				entry := row.(map[string]any)
+				id := entry["id"].(string)
+				if object(entry, "payloadRef")["sha256"] != tc.Payloads[id] {
+					t.Fatalf("body hash mismatch for %s", id)
+				}
+			}
+			doc["x"] = tc.X
+			expectStyle := func(t *testing.T, m Manifest) {
+				t.Helper()
+				if got := m.TranscriptStyles[tc.SelectedID]; got != tc.Expected.Style {
+					t.Errorf("selected %s style %q, want %q (%s)", tc.SelectedID, got, tc.Expected.Style, tc.Expected.State)
+				}
+			}
+			for _, counts := range []string{"explicit", "omitted", "stale"} {
+				t.Run(counts, func(t *testing.T) {
+					facts := index[0].(map[string]any)
+					for _, row := range index {
+						entry := row.(map[string]any)
+						delete(entry, "wordCount")
+						if counts == "explicit" {
+							entry["wordCount"] = 0
+						}
+					}
+					if counts == "stale" {
+						facts["wordCount"] = 1
+					}
+					before, err := DecodePublishedManifest(mustStyleJSON(t, doc))
+					if err != nil {
+						t.Fatal(err)
+					}
+					// When the index lies, only the matching timed bodies can correct it.
+					if counts != "stale" {
+						expectStyle(t, before)
+					}
+					// Neither a lossless rewrite nor appending a new version can
+					// make an unfinished recording into a completed result.
+					extra := TranscriptInput{ID: "t3", Body: sampleBody("spk_0", "new")}
+					for _, bodies := range [][]TranscriptInput{inputs, append(inputs, extra)} {
+						out, err := EncodePublishedManifest(before, bodies, 0)
+						if err != nil {
+							t.Fatal(err)
+						}
+						after, err := DecodePublishedManifest(out.Main.JSON)
+						if err != nil {
+							t.Fatal(err)
+						}
+						expectStyle(t, after)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestMissingCountsOnNonemptyLegacyDocument(t *testing.T) {
+	first := sampleBody("spk_0", "saved")
+	inputs := []TranscriptInput{{ID: "original", Default: true, Body: first}}
+	out, err := EncodePublishedManifest(basePublishedManifest(), inputs, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(out.Main.JSON, &doc); err != nil {
+		t.Fatal(err)
+	}
+	delete(doc["transcripts"].([]any)[0].(map[string]any), "wordCount")
+	doc["x"] = map[string]any{"codemyriad.io": map[string]any{
+		"schema": 1, "meeting": map[string]any{"recordingDetails": map[string]any{
+			"writingDown": map[string]any{"transcriptStyle": "verbatim"},
+		}},
+	}}
+	m, err := DecodePublishedManifest(mustStyleJSON(t, doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, changed := range []bool{false, true} {
+		if changed {
+			inputs[0].Body = sampleBody("spk_0", "replacement")
+		}
+		repacked, err := EncodePublishedManifest(m, inputs, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		after, err := DecodePublishedManifest(repacked.Main.JSON)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "verbatim"
+		if changed {
+			want = ""
+		}
+		if got := after.TranscriptStyles["original"]; got != want {
+			t.Errorf("changed=%t style %q, want %q", changed, got, want)
+		}
+	}
+}
+
 func TestPortableFileStyleVectors(t *testing.T) {
 	raw, err := os.ReadFile("../transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json")
 	if err != nil {
@@ -43,7 +174,7 @@ func TestPortableFileStyleVectors(t *testing.T) {
 			for id, sha := range tc.Payloads {
 				m.Transcripts = append(m.Transcripts, TranscriptEntry{ID: id, Default: id == tc.DefaultID, PayloadRef: PayloadRef{SHA256: sha}})
 			}
-			m.readStyles()
+			m.readStyles(false)
 			for id, want := range tc.Expected {
 				if got := m.TranscriptStyles[id]; got != want {
 					t.Errorf("%s = %q, want %q", id, got, want)
@@ -88,7 +219,7 @@ func TestPortableWriteCases(t *testing.T) {
 	for _, tc := range vectors.PortableWriteCases {
 		t.Run(tc.ID, func(t *testing.T) {
 			m := Manifest{X: tc.Before.X, Transcripts: entries(tc.Before)}
-			m.readStyles()
+			m.readStyles(false)
 			a := tc.Action
 			var inputs []TranscriptInput
 			switch a.Op {
@@ -269,13 +400,13 @@ func TestOpaqueSharedStyleDoesNotResurrectAnOldAlternate(t *testing.T) {
 			"transcriptStyles": map[string]any{"b": "clean", "c": "verbatim"}}
 		m := Manifest{X: map[string]any{"codemyriad.io": native, "gocassini.com": shared},
 			Transcripts: []TranscriptEntry{{ID: "a", Default: true}, {ID: "b"}, {ID: "c"}}}
-		m.readStyles()
+		m.readStyles(false)
 		if m.TranscriptStyles["b"] != "clean" || m.TranscriptStyles["c"] != "verbatim" {
 			t.Fatal("invalid legacy fixture")
 		}
 		unsupported := ""
 		m.writeStyles(m.Transcripts, []TranscriptInput{{ID: "b", TranscriptStyle: &unsupported}})
-		m.readStyles()
+		m.readStyles(false)
 		if m.TranscriptStyles["b"] != "" || m.TranscriptStyles["c"] != "verbatim" {
 			t.Errorf("stale or lost alternate: %#v", m.TranscriptStyles)
 		}

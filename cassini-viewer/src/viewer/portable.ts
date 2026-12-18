@@ -404,10 +404,14 @@ function savedTranscriptStyle(
   entry: PortableTranscriptEntry,
   manifest: PortableMeetingManifest,
   isDefault: boolean,
+  empty: boolean,
 ): "clean" | "verbatim" | undefined {
   const x = asRecord(manifest.x);
   const library = asRecord(x["codemyriad.io"]);
   const native = library.schema === 1 ? library : {};
+  if (empty && "codemyriad.io" in x && asRecord(asRecord(native.meeting).transcript).status !== "done") {
+    return undefined;
+  }
   const shared = asRecord(x["gocassini.com"]);
   const details = asRecord(asRecord(native.meeting).recordingDetails);
   // A native write-down owns all versions. Before that, a Nextcloud file
@@ -415,7 +419,7 @@ function savedTranscriptStyle(
   const portable = !("writingDown" in details) && "transcriptStylePayloads" in shared;
   const domain = portable ? shared : native;
   const writing = asRecord((portable ? asRecord(shared.recordingDetails) : details).writingDown);
-  if ("transcriptStylePayloads" in domain || "transcriptId" in writing) {
+  if (empty || "transcriptStylePayloads" in domain || "transcriptId" in writing) {
     const digest = entry.payloadRef?.sha256;
     if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest) ||
         asRecord(domain.transcriptStylePayloads)[entry.id] !== digest ||
@@ -439,6 +443,7 @@ export function describeTranscript(
   entry: PortableTranscriptEntry,
   manifest: PortableMeetingManifest,
   isDefault: boolean,
+  empty = false,
 ): PortableTranscriptDescriptor {
   const provenance = asRecord((manifest.provenance as unknown) ?? {});
   const speechToText = asRecord(provenance.speechToText ?? {});
@@ -452,7 +457,7 @@ export function describeTranscript(
   return {
     id: entry.id,
     label: humanizeTranscriptId(entry.id),
-    style: savedTranscriptStyle(entry, manifest, isDefault),
+    style: savedTranscriptStyle(entry, manifest, isDefault, empty),
     description: descriptionParts.join(" · "),
     language: entry.language,
     isDefault,
@@ -464,13 +469,16 @@ export function describeTranscript(
  */
 export function listAvailableTranscripts(
   manifest: PortableMeetingManifest,
+  siblingHasWords = false,
 ): PortableTranscriptDescriptor[] {
   const transcripts = Array.isArray(manifest.transcripts) ? manifest.transcripts : [];
   if (transcripts.length === 0) {
     throw new Error("portable manifest has no transcripts[]");
   }
   const defaultEntry = pickDefaultTranscript(transcripts);
-  return transcripts.map((entry) => describeTranscript(entry, manifest, entry === defaultEntry));
+  const items = manifest.transcript?.items;
+  const empty = !siblingHasWords && !(Array.isArray(items) && items.length);
+  return transcripts.map((entry) => describeTranscript(entry, manifest, entry === defaultEntry, empty));
 }
 
 /**

@@ -49,8 +49,14 @@ func libraryStyles(x map[string]any) map[string]any {
 
 // A native write-down owns all styles, even if an older writer omitted
 // transcriptStyle. Portable files need no Library session or timing metadata.
-func (m *Manifest) readStyles() {
+func (m *Manifest) readStyles(allEmpty bool) {
+	m.TranscriptStyles = map[string]string{}
 	native := libraryStyles(m.X)
+	if _, present := m.X["codemyriad.io"]; present && allEmpty {
+		if object(object(native, "meeting"), "transcript")["status"] != "done" {
+			return
+		}
+	}
 	details := object(object(native, "meeting"), "recordingDetails")
 	shared := object(m.X, "gocassini.com")
 	_, hasNative := details["writingDown"]
@@ -63,11 +69,10 @@ func (m *Manifest) readStyles() {
 	writing := object(details, "writingDown")
 	_, hasDigests := domain["transcriptStylePayloads"]
 	_, hasID := writing["transcriptId"]
-	bound := hasDigests || hasID
+	bound := allEmpty || hasDigests || hasID
 	styles := object(domain, "transcriptStyles")
 	digests := object(domain, "transcriptStylePayloads")
 	defaultID := defaultWordsID(m.Transcripts)
-	m.TranscriptStyles = map[string]string{}
 	for _, e := range m.Transcripts {
 		if bound && (!sha256HexRE.MatchString(e.PayloadRef.SHA256) || digests[e.ID] != e.PayloadRef.SHA256) {
 			continue
@@ -85,12 +90,50 @@ func (m *Manifest) readStyles() {
 	}
 }
 
+func hasIndexedWords(entries []TranscriptEntry) bool {
+	for _, e := range entries {
+		if e.WordCount > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// The index can omit counts or contain stale ones. A re-encoded body
+// supersedes its hint only if both id and digest match the original.
+// Appending a new version cannot promote an old placeholder into a result.
+func originalHasWords(original, entries []TranscriptEntry) bool {
+	reencoded := make(map[string]TranscriptEntry, len(entries))
+	for _, e := range entries {
+		reencoded[e.ID] = e
+	}
+	for _, prev := range original {
+		count := prev.WordCount
+		if e, ok := reencoded[prev.ID]; ok && prev.PayloadRef.SHA256 != "" && prev.PayloadRef.SHA256 == e.PayloadRef.SHA256 {
+			count = e.WordCount
+		}
+		if count > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // A re-export can preserve styles for unchanged bodies. A new response must
 // carry its own style, even when it replaces an existing version with the same id.
 func (m *Manifest) stylesFor(entries []TranscriptEntry, inputs []TranscriptInput) (map[string]any, map[string]any) {
 	old := make(map[string]string, len(m.Transcripts))
 	for _, e := range m.Transcripts {
 		old[e.ID] = e.PayloadRef.SHA256
+	}
+	prior := m.TranscriptStyles
+	if len(old) > 0 {
+		words := originalHasWords(m.Transcripts, entries)
+		if words != hasIndexedWords(m.Transcripts) {
+			checked := *m
+			checked.readStyles(!words)
+			prior = checked.TranscriptStyles
+		}
 	}
 	supplied := map[string]string{}
 	if len(old) == 0 && m.RecordingDetails != nil && m.RecordingDetails.WritingDown != nil {
@@ -105,7 +148,7 @@ func (m *Manifest) stylesFor(entries []TranscriptEntry, inputs []TranscriptInput
 	for _, e := range entries {
 		value, ok := supplied[e.ID]
 		if !ok && (len(old) == 0 || old[e.ID] == e.PayloadRef.SHA256) {
-			value = m.TranscriptStyles[e.ID]
+			value = prior[e.ID]
 		}
 		if style := knownStyle(value); style != "" {
 			styles[e.ID], digests[e.ID] = style, e.PayloadRef.SHA256
