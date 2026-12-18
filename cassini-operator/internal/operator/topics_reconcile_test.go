@@ -370,9 +370,7 @@ func TestTopicsAChangedScorerQueuesWhatCannotBeRescoredInPlace(t *testing.T) {
 		},
 		"a recording is running": func(t *testing.T, s *topicsService, _ string) {
 			s.rt.cfg.RecordingPriority = true
-			if !s.rt.reserveRecordSlot() {
-				t.Fatal("no record slot")
-			}
+			s.rt.reserveRecordSlot()
 			t.Cleanup(s.rt.releaseRecordSlot)
 		},
 	} {

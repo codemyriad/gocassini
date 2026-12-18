@@ -40,10 +40,8 @@ Behavior:
 - requires `url`
 - supports optional `guestName`, `duration`, `stopWhenRoomEmpty`, and `roomEmptyGrace`
 - normalizes defaults before persistence
-- requires an available recording slot
+- admits any number of concurrent recordings
 - returns `202` on acceptance
-- returns `503` when recording capacity is full
-- creates **no** job row on recording-capacity rejection
 
 ## Capture policy
 

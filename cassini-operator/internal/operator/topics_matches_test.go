@@ -265,9 +265,7 @@ func TestTheMatchesRouteSaysWhyItCannotPreviewNow(t *testing.T) {
 
 	// A recording has the machine: a new draft is not embedded.
 	f.s.rt.cfg.RecordingPriority = true
-	if !f.s.rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
+	f.s.rt.reserveRecordSlot()
 	rec = f.preview("alice", "A draft to preview", 0)
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "preview-waiting") || f.embeds() != 0 {
 		t.Fatalf("during a recording: %d %s, %d embeds", rec.Code, rec.Body, f.embeds())
@@ -403,9 +401,7 @@ func TestARecordingThatStartsStopsADraftEmbed(t *testing.T) {
 			if !ok {
 				t.Fatal("idle, the embed is admitted")
 			}
-			if !rt.reserveRecordSlot() {
-				t.Fatal("no record slot")
-			}
+			rt.reserveRecordSlot()
 			if work.Err() == nil || !errors.Is(context.Cause(work), errRecordingPriority) {
 				t.Fatalf("the recording did not stop the draft embed: %v", context.Cause(work))
 			}

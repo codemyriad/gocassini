@@ -27,13 +27,15 @@ func TestDraftPreviewSaysWhyItCannotRun(t *testing.T) {
 	}
 	// A new definition needs the model, which a recording keeps for itself.
 	s.rt.cfg.ProcessingPolicy = policyRecordingFirst
-	s.rt.recordSlots <- struct{}{}
+	s.rt.priorityMu.Lock()
+	s.rt.activeRecordings++
+	s.rt.priorityMu.Unlock()
 	_, err = s.matchDraft(ctx, scope, "A draft to preview", "", 0)
 	if status, code := previewRefusal(err); status != http.StatusServiceUnavailable || code != "preview-waiting" {
 		t.Fatalf("while recording: %d %q (%v)", status, code, err)
 	}
-	<-s.rt.recordSlots
 	s.rt.priorityMu.Lock()
+	s.rt.activeRecordings--
 	s.rt.lastRecordFinished = time.Time{}
 	s.rt.priorityMu.Unlock()
 	if _, err := s.matchDraft(ctx, scope, "A draft to preview", "", 0); err != nil {

@@ -131,7 +131,6 @@ The checked-in `deployment/.env.example` exposes the main local knobs:
 - `CASSINI_OPERATOR_PORT`
 - `CASSINI_VIEWER_PORT`
 - `CASSINI_OPERATOR_BASE_PATH`
-- `CASSINI_MAX_RECORD_WORKERS`
 - `CASSINI_MAX_BUILD_WORKERS`
 
 Optional bind-mount overrides:
