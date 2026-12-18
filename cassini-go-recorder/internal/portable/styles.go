@@ -22,6 +22,12 @@ func object(m map[string]any, key string) map[string]any {
 	return v
 }
 
+// Do not replace an existing private value of a different type, even JSON null.
+func opaqueChild(parent map[string]any, key string) bool {
+	_, exists := parent[key]
+	return exists && object(parent, key) == nil
+}
+
 func knownStyle(value any) string {
 	if value == "clean" || value == "verbatim" {
 		return value.(string)
@@ -120,15 +126,17 @@ func (m *Manifest) writeStyles(entries []TranscriptEntry, inputs []TranscriptInp
 		details.WritingDown = &writing
 		m.RecordingDetails = &details
 	}
-	if len(m.Transcripts) > 0 && m.X == nil {
-		return // explicitly sanitized export
+	if len(m.opaqueX) > 0 || (len(m.Transcripts) > 0 && m.X == nil) {
+		return // opaque private data or an explicitly sanitized export
 	}
 	native := libraryStyles(m.X)
 	shared := object(m.X, "gocassini.com")
-	_, hasNative := object(object(native, "meeting"), "recordingDetails")["writingDown"]
+	nativeDetails := object(object(native, "meeting"), "recordingDetails")
+	_, hasNative := nativeDetails["writingDown"]
 	_, hasNativeStyles := native["transcriptStyles"]
 	_, hasNativeBindings := native["transcriptStylePayloads"]
-	sharedWriting := object(object(shared, "recordingDetails"), "writingDown")
+	sharedDetails := object(shared, "recordingDetails")
+	sharedWriting := object(sharedDetails, "writingDown")
 	_, hasSharedBindings := shared["transcriptStylePayloads"]
 	_, hasSharedVersions := shared["transcriptStyles"]
 	_, hasSharedDefault := sharedWriting["transcriptStyle"]
@@ -142,6 +150,19 @@ func (m *Manifest) writeStyles(entries []TranscriptEntry, inputs []TranscriptInp
 		m.X = map[string]any{}
 	}
 	id := defaultWordsID(entries)
+	if !hasNative && opaqueChild(m.X, "gocassini.com") {
+		if hasNativeStyles || hasNativeBindings {
+			m.pruneLegacyStyles(entries, styles, digests)
+		}
+		return
+	}
+	// The default can only be read from its write-down. Do not leave an
+	// orphaned binding when an opaque value prevents writing that record.
+	if (hasNative && opaqueChild(nativeDetails, "writingDown")) ||
+		(!hasNative && (opaqueChild(shared, "recordingDetails") || opaqueChild(sharedDetails, "writingDown"))) {
+		delete(styles, id)
+		delete(digests, id)
+	}
 	if hasNative {
 		private := cloneChild(m.X, "codemyriad.io")
 		setVersionStyles(private, len(entries), styles, digests)
@@ -177,6 +198,24 @@ func (m *Manifest) writeStyles(entries []TranscriptEntry, inputs []TranscriptInp
 	if len(shared) == 0 {
 		delete(m.X, "gocassini.com")
 	}
+}
+
+// A legacy map is readable without a write-down when the shared domain is
+// opaque. Keep only unchanged alternate claims. Never create a new one here.
+func (m *Manifest) pruneLegacyStyles(entries []TranscriptEntry, styles, digests map[string]any) {
+	private := cloneChild(m.X, "codemyriad.io")
+	legacy := object(private, "transcriptStyles")
+	id := defaultWordsID(entries)
+	for key, style := range styles {
+		if key == id || legacy[key] != style || m.TranscriptStyles[key] != style {
+			delete(styles, key)
+			delete(digests, key)
+		}
+	}
+	if _, bound := private["transcriptStylePayloads"]; !bound {
+		digests = nil
+	}
+	setVersionStyles(private, len(entries), styles, digests)
 }
 
 func setVersionStyles(domain map[string]any, count int, styles, digests map[string]any) {
