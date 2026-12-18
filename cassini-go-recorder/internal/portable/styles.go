@@ -22,6 +22,12 @@ func object(m map[string]any, key string) map[string]any {
 	return v
 }
 
+// Do not replace an existing private value of a different type, even JSON null.
+func opaqueChild(parent map[string]any, key string) bool {
+	_, exists := parent[key]
+	return exists && object(parent, key) == nil
+}
+
 func knownStyle(value any) string {
 	if value == "clean" || value == "verbatim" {
 		return value.(string)
@@ -134,6 +140,9 @@ func (m *Manifest) writeStyles(entries []TranscriptEntry, inputs []TranscriptInp
 	_, hasSharedDefault := sharedWriting["transcriptStyle"]
 	_, hasSharedID := sharedWriting["transcriptId"]
 	hasSharedStyles := hasSharedBindings || hasSharedVersions || hasSharedDefault || hasSharedID
+	if !hasNative && opaqueChild(m.X, "gocassini.com") {
+		return
+	}
 	if len(styles) == 0 && !hasNative && !hasNativeStyles && !hasNativeBindings && !hasSharedStyles {
 		return
 	}
@@ -169,7 +178,8 @@ func (m *Manifest) writeStyles(entries []TranscriptEntry, inputs []TranscriptInp
 	}
 	if !hasNative && len(styles) > 0 {
 		setVersionStyles(shared, len(entries), styles, digests)
-		if styles[id] != nil {
+		if styles[id] != nil && !opaqueChild(shared, "recordingDetails") &&
+			!opaqueChild(object(shared, "recordingDetails"), "writingDown") {
 			writing := cloneChild(cloneChild(shared, "recordingDetails"), "writingDown")
 			writing["transcriptId"], writing["transcriptStyle"] = id, styles[id]
 		}

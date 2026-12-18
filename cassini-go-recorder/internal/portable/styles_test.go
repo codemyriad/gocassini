@@ -218,6 +218,39 @@ func TestNonObjectPrivateMetadataDoesNotHideWords(t *testing.T) {
 	}
 }
 
+func TestStylesPreserveOpaqueSharedValues(t *testing.T) {
+	style := "clean"
+	inputs := []TranscriptInput{{ID: "a", Default: true, Body: sampleBody("spk_0", "words"), TranscriptStyle: &style}}
+	for _, value := range []any{"future", nil, false, []any{1}} {
+		for _, path := range [][]string{{}, {"recordingDetails"}, {"recordingDetails", "writingDown"}} {
+			m := basePublishedManifest()
+			domain := value
+			for i := len(path) - 1; i >= 0; i-- {
+				domain = map[string]any{path[i]: domain}
+			}
+			m.X = map[string]any{"gocassini.com": domain}
+			out, err := EncodePublishedManifest(m, inputs, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := DecodePublishedManifest(out.Main.JSON)
+			if err != nil {
+				t.Fatal(err)
+			}
+			current, ok := got.X["gocassini.com"]
+			for _, key := range path {
+				current, ok = current.(map[string]any)[key]
+			}
+			if !ok || !bytes.Equal(mustStyleJSON(t, current), mustStyleJSON(t, value)) {
+				t.Errorf("opaque %v changed from %v to %v", path, value, current)
+			}
+			if got.TranscriptStyles["a"] != "" {
+				t.Error("a style was inferred from opaque data")
+			}
+		}
+	}
+}
+
 func TestPortableSingleStyleAndOpaqueLibrary(t *testing.T) {
 	future := map[string]any{"schema": 2, "transcriptStyles": map[string]any{"a": "verbatim"}, "meeting": map[string]any{"recordingDetails": map[string]any{"writingDown": map[string]any{"transcriptStyle": "verbatim"}}}}
 	m := basePublishedManifest()
