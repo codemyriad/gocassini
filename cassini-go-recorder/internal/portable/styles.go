@@ -1,6 +1,9 @@
 package portable
 
-import "maps"
+import (
+	"encoding/json"
+	"maps"
+)
 
 func defaultWordsID(entries []TranscriptEntry) string {
 	for _, e := range entries {
@@ -26,15 +29,48 @@ func knownStyle(value any) string {
 	return ""
 }
 
+// Library schema 1 is the only version we understand. Preserve a newer
+// application's domain in its entirety, even if it uses similar field names.
+func libraryStyles(x map[string]any) map[string]any {
+	native := object(x, "codemyriad.io")
+	switch native["schema"] {
+	case json.Number("1"), float64(1), 1:
+		return native
+	default:
+		return nil
+	}
+}
+
+// A native write-down owns all styles, even if an older writer omitted
+// transcriptStyle. Portable files need no Library session or timing metadata.
 func (m *Manifest) readStyles() {
-	private := object(m.X, "codemyriad.io")
-	writing := object(object(object(private, "meeting"), "recordingDetails"), "writingDown")
-	styles := object(private, "transcriptStyles")
+	native := libraryStyles(m.X)
+	details := object(object(native, "meeting"), "recordingDetails")
+	shared := object(m.X, "gocassini.com")
+	_, hasNative := details["writingDown"]
+	_, hasShared := shared["transcriptStylePayloads"]
+	domain := native
+	if !hasNative && hasShared {
+		details = object(shared, "recordingDetails")
+		domain = shared
+	}
+	writing := object(details, "writingDown")
+	_, hasDigests := domain["transcriptStylePayloads"]
+	_, hasID := writing["transcriptId"]
+	bound := hasDigests || hasID
+	styles := object(domain, "transcriptStyles")
+	digests := object(domain, "transcriptStylePayloads")
 	defaultID := defaultWordsID(m.Transcripts)
 	m.TranscriptStyles = map[string]string{}
 	for _, e := range m.Transcripts {
+		if bound && (!sha256HexRE.MatchString(e.PayloadRef.SHA256) || digests[e.ID] != e.PayloadRef.SHA256) {
+			continue
+		}
 		style := knownStyle(styles[e.ID])
 		if e.ID == defaultID {
+			if bound && writing["transcriptId"] != e.ID {
+				continue
+			}
 			style = knownStyle(writing["transcriptStyle"])
 		}
 		if style != "" {
@@ -43,56 +79,127 @@ func (m *Manifest) readStyles() {
 	}
 }
 
-// Copy only the objects we edit. The caller's old default and unrelated
-// extension members must survive even if encoding or publication fails.
-func (m *Manifest) writeStyles(entries []TranscriptEntry) {
-	// A sanitized re-export has explicitly discarded the extension.
-	if len(m.Transcripts) > 0 && m.X == nil {
-		return
+// A re-export can preserve styles for unchanged bodies. A new response must
+// carry its own style, even when it replaces an existing version with the same id.
+func (m *Manifest) stylesFor(entries []TranscriptEntry, inputs []TranscriptInput) (map[string]any, map[string]any) {
+	old := make(map[string]string, len(m.Transcripts))
+	for _, e := range m.Transcripts {
+		old[e.ID] = e.PayloadRef.SHA256
 	}
-	id := defaultWordsID(entries)
-	styles := map[string]any{}
-	for _, e := range entries {
-		if style := knownStyle(m.TranscriptStyles[e.ID]); style != "" {
-			styles[e.ID] = style
+	supplied := map[string]string{}
+	if len(old) == 0 && m.RecordingDetails != nil && m.RecordingDetails.WritingDown != nil {
+		supplied[defaultWordsID(entries)] = m.RecordingDetails.WritingDown.TranscriptStyle
+	}
+	for _, in := range inputs {
+		if in.Role != RoleDisplay && in.TranscriptStyle != nil {
+			supplied[in.ID] = *in.TranscriptStyle
 		}
 	}
-	// A freshly built bundle has no previous index. Its primary decoder
-	// supplied the default style together with its recognition profile.
+	styles, digests := map[string]any{}, map[string]any{}
+	for _, e := range entries {
+		value, ok := supplied[e.ID]
+		if !ok && (len(old) == 0 || old[e.ID] == e.PayloadRef.SHA256) {
+			value = m.TranscriptStyles[e.ID]
+		}
+		if style := knownStyle(value); style != "" {
+			styles[e.ID], digests[e.ID] = style, e.PayloadRef.SHA256
+		}
+	}
+	return styles, digests
+}
+
+// Copy only the objects we edit. The caller's prior result must survive
+// even when encoding or publication fails.
+func (m *Manifest) writeStyles(entries []TranscriptEntry, inputs []TranscriptInput) {
+	styles, digests := m.stylesFor(entries, inputs)
+	// Never duplicate the private style in public recording details.
 	if m.RecordingDetails != nil && m.RecordingDetails.WritingDown != nil {
 		details := *m.RecordingDetails
 		writing := *details.WritingDown
-		if len(m.Transcripts) == 0 {
-			if style := knownStyle(writing.TranscriptStyle); style != "" {
-				styles[id] = style
-			}
-		}
-		// Never duplicate the private style in public recording details.
 		writing.TranscriptStyle = ""
 		details.WritingDown = &writing
 		m.RecordingDetails = &details
 	}
-	if len(styles) == 0 && object(m.X, "codemyriad.io") == nil {
+	if len(m.Transcripts) > 0 && m.X == nil {
+		return // explicitly sanitized export
+	}
+	native := libraryStyles(m.X)
+	shared := object(m.X, "gocassini.com")
+	_, hasNative := object(object(native, "meeting"), "recordingDetails")["writingDown"]
+	_, hasNativeStyles := native["transcriptStyles"]
+	_, hasNativeBindings := native["transcriptStylePayloads"]
+	_, hasSharedStyles := shared["transcriptStylePayloads"]
+	if len(styles) == 0 && !hasNative && !hasNativeStyles && !hasNativeBindings && !hasSharedStyles {
 		return
 	}
 	m.X = maps.Clone(m.X)
 	if m.X == nil {
 		m.X = map[string]any{}
 	}
-	private := cloneChild(m.X, "codemyriad.io")
-	delete(private, "transcriptStyles")
-	if len(entries) > 1 && len(styles) > 0 {
-		private["transcriptStyles"] = styles
-	}
-	if styles[id] != nil || object(object(object(private, "meeting"), "recordingDetails"), "writingDown") != nil {
-		writing := cloneChild(cloneChild(cloneChild(private, "meeting"), "recordingDetails"), "writingDown")
-		delete(writing, "transcriptStyle")
-		if styles[id] != nil {
-			writing["transcriptStyle"] = styles[id]
-			if len(m.Transcripts) == 0 && m.RecordingDetails != nil && m.RecordingDetails.WritingDown != nil && m.RecordingDetails.WritingDown.RecognitionProfile != "" {
-				writing["recognitionProfile"] = m.RecordingDetails.WritingDown.RecognitionProfile
+	id := defaultWordsID(entries)
+	if hasNative {
+		private := cloneChild(m.X, "codemyriad.io")
+		setVersionStyles(private, len(entries), styles, digests)
+		details := cloneChild(cloneChild(private, "meeting"), "recordingDetails")
+		if object(details, "writingDown") != nil {
+			writing := cloneChild(details, "writingDown")
+			delete(writing, "transcriptStyle")
+			delete(writing, "transcriptId")
+			if styles[id] != nil {
+				writing["transcriptStyle"] = styles[id]
+				writing["transcriptId"] = id
 			}
 		}
+	} else if hasNativeStyles || hasNativeBindings {
+		private := cloneChild(m.X, "codemyriad.io")
+		delete(private, "transcriptStyles")
+		delete(private, "transcriptStylePayloads")
+	}
+	if !hasSharedStyles && (hasNative || len(styles) == 0) {
+		return
+	}
+	shared = cloneChild(m.X, "gocassini.com")
+	if hasSharedStyles {
+		clearSharedStyles(shared)
+	}
+	if !hasNative && len(styles) > 0 {
+		setVersionStyles(shared, len(entries), styles, digests)
+		if styles[id] != nil {
+			writing := cloneChild(cloneChild(shared, "recordingDetails"), "writingDown")
+			writing["transcriptId"], writing["transcriptStyle"] = id, styles[id]
+		}
+	}
+	if len(shared) == 0 {
+		delete(m.X, "gocassini.com")
+	}
+}
+
+func setVersionStyles(domain map[string]any, count int, styles, digests map[string]any) {
+	delete(domain, "transcriptStyles")
+	delete(domain, "transcriptStylePayloads")
+	if len(digests) > 0 {
+		domain["transcriptStylePayloads"] = digests
+	}
+	if count > 1 && len(styles) > 0 {
+		domain["transcriptStyles"] = styles
+	}
+}
+
+func clearSharedStyles(shared map[string]any) {
+	delete(shared, "transcriptStyles")
+	delete(shared, "transcriptStylePayloads")
+	if object(object(shared, "recordingDetails"), "writingDown") == nil {
+		return
+	}
+	details := cloneChild(shared, "recordingDetails")
+	writing := cloneChild(details, "writingDown")
+	delete(writing, "transcriptStyle")
+	delete(writing, "transcriptId")
+	if len(writing) == 0 {
+		delete(details, "writingDown")
+	}
+	if len(details) == 0 {
+		delete(shared, "recordingDetails")
 	}
 }
 

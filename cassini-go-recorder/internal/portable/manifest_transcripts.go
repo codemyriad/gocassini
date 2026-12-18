@@ -128,7 +128,11 @@ type EncodedMultiTranscriptManifest struct {
 // the descriptor metadata for one transcript. The producer also passes one
 // optional ProcessingStep that lands in provenance.<group>.<id>.
 type TranscriptInput struct {
-	ID                 string
+	ID string
+	// Explicit decoder style for replacement or intentional re-encoding.
+	// A pointer to "" clears it even when the new words are byte-identical.
+	// A nil pointer carries a prior style only for an unchanged body.
+	TranscriptStyle    *string
 	Role               string // empty for words; RoleDisplay for a display document
 	Default            bool
 	Format             string
@@ -153,11 +157,20 @@ func DecodePublishedManifest(rawJSON []byte) (Manifest, error) {
 	// Decode the two arrays separately so only display entries read those fields.
 	fields := struct {
 		*multiTranscriptWire
+		X                   json.RawMessage   `json:"x"`
 		Transcripts         []json.RawMessage `json:"transcripts"`
 		ReadableTranscripts []json.RawMessage `json:"readableTranscripts"`
 	}{multiTranscriptWire: &wire}
 	if err := json.Unmarshal(rawJSON, &fields); err != nil {
 		return Manifest{}, fmt.Errorf("parse portable meeting manifest: %w", err)
+	}
+	// Private extensions may contain integers outside the exact float64 range.
+	if len(fields.X) != 0 {
+		decoder := json.NewDecoder(bytes.NewReader(fields.X))
+		decoder.UseNumber()
+		if err := decoder.Decode(&wire.X); err != nil {
+			return Manifest{}, fmt.Errorf("parse private meeting metadata: %w", err)
+		}
 	}
 	for _, raw := range fields.Transcripts {
 		var entry TranscriptEntry
@@ -431,7 +444,7 @@ func encodeMultiTranscriptManifest(manifest Manifest, transcripts []TranscriptIn
 		provenance = nil
 	}
 
-	manifest.writeStyles(rawEntries)
+	manifest.writeStyles(rawEntries, transcripts)
 	wire := multiTranscriptWire{
 		X:                   manifest.X,
 		Processing:          manifest.Processing,

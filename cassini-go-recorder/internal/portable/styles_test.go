@@ -1,0 +1,223 @@
+package portable
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"reflect"
+	"testing"
+)
+
+func TestPortableFileStyleVectors(t *testing.T) {
+	raw, err := os.ReadFile("../transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		PortableFileCases []struct {
+			ID, DefaultID      string
+			Payloads, Expected map[string]string
+			X                  map[string]any
+		}
+	}
+	if err := json.Unmarshal(raw, &vectors); err != nil || len(vectors.PortableFileCases) != 14 {
+		t.Fatal("file vectors", err)
+	}
+	for _, tc := range vectors.PortableFileCases {
+		t.Run(tc.ID, func(t *testing.T) {
+			m := Manifest{X: tc.X}
+			for id, sha := range tc.Payloads {
+				m.Transcripts = append(m.Transcripts, TranscriptEntry{ID: id, Default: id == tc.DefaultID, PayloadRef: PayloadRef{SHA256: sha}})
+			}
+			m.readStyles()
+			for id, want := range tc.Expected {
+				if got := m.TranscriptStyles[id]; got != want {
+					t.Errorf("%s = %q, want %q", id, got, want)
+				}
+			}
+		})
+	}
+}
+
+// The shared fixtures project only the index and D127 members of private
+// metadata. Exercise the same resolver and writer used by the Opus packer.
+func TestPortableWriteCases(t *testing.T) {
+	type index struct {
+		DefaultID string
+		Payloads  map[string]string
+		X         map[string]any
+	}
+	entries := func(doc index) []TranscriptEntry {
+		var result []TranscriptEntry
+		for id, digest := range doc.Payloads {
+			result = append(result, TranscriptEntry{ID: id, Default: id == doc.DefaultID, PayloadRef: PayloadRef{SHA256: digest}})
+		}
+		return result
+	}
+	var vectors struct {
+		PortableWriteCases []struct {
+			ID            string
+			Before, After index
+			Action        struct {
+				Op, ID, Style string
+				NativeWrite   map[string]any
+			}
+		}
+	}
+	raw, err := os.ReadFile("../transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &vectors); err != nil || len(vectors.PortableWriteCases) != 8 {
+		t.Fatal("writer vectors", err)
+	}
+	for _, tc := range vectors.PortableWriteCases {
+		t.Run(tc.ID, func(t *testing.T) {
+			m := Manifest{X: tc.Before.X, Transcripts: entries(tc.Before)}
+			m.readStyles()
+			a := tc.Action
+			var inputs []TranscriptInput
+			switch a.Op {
+			case "firstRename":
+				m.X["codemyriad.io"] = map[string]any{"schema": float64(1), "meeting": map[string]any{}}
+			case "strip":
+				m.X = nil
+			case "reencode":
+				kept := m.TranscriptStyles[a.ID]
+				inputs = []TranscriptInput{{ID: a.ID, TranscriptStyle: &kept}}
+			case "put":
+				inputs = []TranscriptInput{{ID: a.ID, TranscriptStyle: &a.Style}}
+				if a.NativeWrite != nil {
+					meeting := object(libraryStyles(m.X), "meeting")
+					meeting["recordingDetails"] = map[string]any{"writingDown": a.NativeWrite}
+				}
+			case "switch", "remove": // the new default or removed entry is in the new index
+			default:
+				t.Fatal(a.Op)
+			}
+			before := mustStyleJSON(t, m.X)
+			old := m.X
+			m.writeStyles(entries(tc.After), inputs)
+			if !bytes.Equal(before, mustStyleJSON(t, old)) {
+				t.Fatal("writer changed the previous result")
+			}
+			if len(m.X) == 0 && len(tc.After.X) == 0 {
+				return
+			}
+			if !reflect.DeepEqual(m.X, tc.After.X) {
+				t.Fatalf("got %s, expected %s", mustStyleJSON(t, m.X), mustStyleJSON(t, tc.After.X))
+			}
+		})
+	}
+}
+
+func TestPortableStyleBeforeLibraryAdoption(t *testing.T) {
+	m := basePublishedManifest()
+	m.X = map[string]any{"gocassini.com": map[string]any{"notes": []any{"keep"}, "recovery": map[string]any{"offsetsAssumedZero": true}}, "example.org": map[string]any{"large": json.Number("9007199254740993")}}
+	m.RecordingDetails = &RecordingDetails{WritingDown: &WritingDownDetails{RecognitionProfile: "cohere-vad-final-v1", TranscriptStyle: "clean"}}
+	m.TranscriptStyles = map[string]string{"b": "verbatim"}
+	inputs := []TranscriptInput{{ID: "a", Default: true, Body: sampleBody("spk_0", "first")}, {ID: "b", Body: sampleBody("spk_0", "second")}}
+	save := func(previous Manifest) Manifest {
+		t.Helper()
+		before, _ := json.Marshal(previous)
+		out, err := EncodePublishedManifest(previous, inputs, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		after, _ := json.Marshal(previous)
+		if !bytes.Equal(before, after) {
+			t.Fatal("modified the previous manifest")
+		}
+		if !bytes.Contains(out.Main.JSON, []byte("9007199254740993")) {
+			t.Error("lost precise integer")
+		}
+		got, err := DecodePublishedManifest(out.Main.JSON)
+		if err != nil {
+			t.Fatal(err)
+		}
+		shared := object(got.X, "gocassini.com")
+		if object(shared, "recovery")["offsetsAssumedZero"] != true || !reflect.DeepEqual(shared["notes"], []any{"keep"}) {
+			t.Fatal("lost notes or recovery")
+		}
+		return got
+	}
+	m = save(m)
+	if _, ok := m.X["codemyriad.io"]; ok {
+		t.Error("invented Library session")
+	}
+	if m.TranscriptStyles["a"] != "clean" || m.TranscriptStyles["b"] != "verbatim" {
+		t.Fatal(m.TranscriptStyles)
+	}
+	inputs[0].Default, inputs[1].Default = false, true
+	m = save(m)
+	if m.TranscriptStyles["a"] != "clean" || m.TranscriptStyles["b"] != "verbatim" {
+		t.Fatal(m.TranscriptStyles)
+	}
+	// Same id, new words from an unsupported decoder. The old style must disappear.
+	inputs[1].Body = sampleBody("spk_0", "replacement")
+	m = save(m)
+	if m.TranscriptStyles["a"] != "clean" || m.TranscriptStyles["b"] != "" {
+		t.Fatal(m.TranscriptStyles)
+	}
+	inputs = inputs[1:]
+	m = save(m)
+	if len(m.TranscriptStyles) != 0 || bytes.Contains(mustStyleJSON(t, m.X), []byte("transcriptStyle")) {
+		t.Fatal(m.X)
+	}
+}
+
+func mustStyleJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	b, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestPortableSingleStyleAndOpaqueLibrary(t *testing.T) {
+	future := map[string]any{"schema": 2, "transcriptStyles": map[string]any{"a": "verbatim"}, "meeting": map[string]any{"recordingDetails": map[string]any{"writingDown": map[string]any{"transcriptStyle": "verbatim"}}}}
+	m := basePublishedManifest()
+	m.X = map[string]any{"codemyriad.io": future}
+	style := "clean"
+	inputs := []TranscriptInput{{ID: "a", Default: true, Body: sampleBody("spk_0", "first"), TranscriptStyle: &style}}
+	encode := func() Manifest {
+		t.Helper()
+		out, err := EncodePublishedManifest(m, inputs, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoded, err := DecodePublishedManifest(out.Main.JSON)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decoded
+	}
+	m = encode()
+	if got := m.TranscriptStyles["a"]; got != "clean" {
+		t.Fatal(got)
+	}
+	if !bytes.Equal(mustStyleJSON(t, future), mustStyleJSON(t, m.X["codemyriad.io"])) {
+		t.Fatal("changed a future Library")
+	}
+	if _, present := object(m.X, "gocassini.com")["transcriptStyles"]; present {
+		t.Fatal("single version emitted a map")
+	}
+	inputs[0].Body = sampleBody("spk_0", "replacement")
+	style = "verbatim"
+	m = encode()
+	if got := m.TranscriptStyles["a"]; got != "verbatim" {
+		t.Fatal(got)
+	}
+	style = ""
+	m = encode()
+	if m.TranscriptStyles["a"] != "" {
+		t.Fatal("same bytes from an unsupported decoder retained a style")
+	}
+	m.X = nil
+	m.RecordingDetails = &RecordingDetails{WritingDown: &WritingDownDetails{TranscriptStyle: "verbatim"}}
+	m = encode()
+	if m.X != nil || len(m.TranscriptStyles) > 0 || m.RecordingDetails.WritingDown.TranscriptStyle != "" {
+		t.Fatal("sanitized export leaked private style")
+	}
+}

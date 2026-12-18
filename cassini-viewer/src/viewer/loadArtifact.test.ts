@@ -922,6 +922,7 @@ describe("switchPortableTranscript", () => {
     );
     const indexManifest = {
       x: { "codemyriad.io": {
+        schema: 1,
         meeting: { recordingDetails: { writingDown: { transcriptStyle: "clean" } } },
         // The default's stale map entry must be ignored.
         transcriptStyles: { parakeet: "verbatim", canary: "verbatim" },

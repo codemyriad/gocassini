@@ -706,6 +706,7 @@ func TestPortableStyleVectors(t *testing.T) {
 				t.Fatal(err)
 			}
 			doc["x"] = map[string]any{"codemyriad.io": map[string]any{
+				"schema":           1,
 				"meeting":          map[string]any{"recordingDetails": map[string]any{"writingDown": tc.WritingDown}},
 				"transcriptStyles": tc.TranscriptStyles, "other": "preserve",
 			}}
