@@ -238,13 +238,14 @@ it("turns transcription on by picking a ready tier, each tier showing its model 
   const clean = page.getByRole("radio", { name: "Clean", exact: true });
   const verbatim = page.getByRole("radio", { name: "Verbatim" });
   await expect.element(clean).not.toBeInTheDocument();
+  const beforePreview = writes.length;
   await page.getByRole("radio", { name: cohere.name, exact: true }).click();
   await expect.element(clean).toBeChecked();
   await expect.element(page.getByText(/^Clean is now the default/)).toBeVisible();
-  await expect.poll(() => writes.at(-1)).toEqual({ transcript_style_notice_seen: true });
+  expect(writes).toHaveLength(beforePreview);
   await verbatim.click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(() => writes.at(-1)).toMatchObject({ active_model: cohere.id, active_revision: "r1", transcript_style: "verbatim" });
+  await expect.poll(() => writes.at(-1)).toMatchObject({ active_model: cohere.id, active_revision: "r1", transcript_style: "verbatim", transcript_style_notice_seen: true });
   await unmount(app);
   app = mount(SettingsPanel, { target: host, props: { operatorClient: new OperatorClient("/operator") } });
   await expect.element(verbatim).toBeChecked();
@@ -253,6 +254,22 @@ it("turns transcription on by picking a ready tier, each tier showing its model 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => writes.at(-1)).toMatchObject({ active_model: cohere.id, transcript_style: "clean" });
   await expect.element(page.getByRole("button", { name: /^Transcribe/ }).first()).toHaveTextContent("Cohere Transcribe 2 Nano");
+
+  // An existing Cohere installation gets one upgrade explanation. Viewing
+  // it acknowledges only the notice and leaves the implicit choice unset.
+  await unmount(app);
+  delete saved.transcript_style;
+  delete saved.transcript_style_notice_seen;
+  const beforeUpgrade = writes.length;
+  app = mount(SettingsPanel, { target: host, props: { operatorClient: new OperatorClient("/operator") } });
+  await expect.element(page.getByText(/^Clean is now the default/)).toBeVisible();
+  await expect.element(clean).toBeChecked();
+  await expect.poll(() => writes.slice(beforeUpgrade)).toEqual([{ transcript_style_notice_seen: true }]);
+  await unmount(app);
+  app = mount(SettingsPanel, { target: host, props: { operatorClient: new OperatorClient("/operator") } });
+  await expect.element(clean).toBeChecked();
+  await expect.element(page.getByText(/^Clean is now the default/)).not.toBeInTheDocument();
+  expect(writes).toHaveLength(beforeUpgrade + 1);
 });
 
 it("shows the saved settings in the status strip and moves only after Save", async () => {

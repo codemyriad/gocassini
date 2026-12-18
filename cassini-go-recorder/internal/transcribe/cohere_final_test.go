@@ -625,6 +625,12 @@ func TestCohereFinalItalianWAVParity(t *testing.T) {
 		if err != nil || res.RawDecodes != 1 || len(res.Words) == 0 {
 			t.Fatalf("%s decode: %+v %v", style, res, err)
 		}
+		// D127 deliberately uses fluent speech. Equal text in both modes
+		// is valid. Check the actual parameter block after the native call.
+		want := map[string]int{"clean": 2, "verbatim": 1}[style]
+		if got := int(engine.api.last_run_style); got != want {
+			t.Fatalf("%s: sent native style %d, want %d", style, got, want)
+		}
 		for _, w := range res.Words {
 			if w.StartMS < 0 || w.EndMS < w.StartMS || w.EndMS > 10000 {
 				t.Fatalf("%s: %+v", style, w)

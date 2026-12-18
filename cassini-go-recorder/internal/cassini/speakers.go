@@ -334,9 +334,10 @@ type speakerSummaryRecord struct {
 }
 
 type speakerDiarizationBase struct {
-	SpeakerCount json.RawMessage `json:"speakerCount,omitempty"`
-	SegmentCount json.RawMessage `json:"segmentCount,omitempty"`
-	Transcripts  json.RawMessage `json:"transcripts,omitempty"`
+	SpeakerCount     json.RawMessage `json:"speakerCount,omitempty"`
+	SegmentCount     json.RawMessage `json:"segmentCount,omitempty"`
+	Transcripts      json.RawMessage `json:"transcripts,omitempty"`
+	TranscriptStyles json.RawMessage `json:"transcriptStyles,omitempty"`
 }
 
 func runSpeakersApply(args []string, stdout, stderr io.Writer) int {
@@ -529,6 +530,7 @@ func applySpeakerEditsToBundle(meetingDir string, editsRaw []byte, turnsDir, rec
 	} else {
 		stash.SpeakerCount, _ = manifest.get("speakerCount")
 		stash.SegmentCount, _ = manifest.get("segmentCount")
+		stash.TranscriptStyles, _ = manifest.get("transcriptStyles")
 		// A rename records its edits on the default entry; the build's
 		// entries are the same without them.
 		if raw, ok := files.get("transcripts"); ok {
@@ -791,6 +793,34 @@ func writeSeparatedVoicesManifest(manifest, files *orderedJSONObject, stash spea
 		return err
 	}
 	files.set("transcripts", transcriptsRaw)
+	// Splitting changes speaker attribution only. The original, now raw-asr,
+	// and the new default came from the same recognition pass. Rebuild from
+	// the stash on every apply so undo and retries cannot accumulate aliases.
+	var details portable.RecordingDetails
+	if raw, ok := manifest.get("recordingDetails"); ok {
+		if err := json.Unmarshal(raw, &details); err != nil {
+			return fmt.Errorf("manifest recordingDetails: %w", err)
+		}
+	}
+	var styles map[string]json.RawMessage
+	if len(stash.TranscriptStyles) != 0 {
+		if err := json.Unmarshal(stash.TranscriptStyles, &styles); err != nil {
+			return fmt.Errorf("manifest transcriptStyles: %w", err)
+		}
+	}
+	delete(styles, speakersRawASRID)
+	delete(styles, speakersSeparatedID)
+	if writing := details.WritingDown; writing != nil && (writing.TranscriptStyle == "clean" || writing.TranscriptStyle == "verbatim") {
+		if styles == nil {
+			styles = make(map[string]json.RawMessage)
+		}
+		styles[speakersRawASRID] = mustJSON(writing.TranscriptStyle)
+	}
+	if len(styles) > 0 {
+		manifest.set("transcriptStyles", mustJSON(styles))
+	} else {
+		manifest.delete("transcriptStyles")
+	}
 	if err := manifest.setObject("files", files); err != nil {
 		return err
 	}
@@ -924,7 +954,11 @@ func restoreBuildManifestMembers(manifest, files *orderedJSONObject, stash speak
 	if err := manifest.setObject("files", files); err != nil {
 		return err
 	}
-	for key, raw := range map[string]json.RawMessage{"speakerCount": stash.SpeakerCount, "segmentCount": stash.SegmentCount} {
+	for key, raw := range map[string]json.RawMessage{
+		"speakerCount":     stash.SpeakerCount,
+		"segmentCount":     stash.SegmentCount,
+		"transcriptStyles": stash.TranscriptStyles,
+	} {
 		if len(raw) > 0 {
 			manifest.set(key, raw)
 		} else {

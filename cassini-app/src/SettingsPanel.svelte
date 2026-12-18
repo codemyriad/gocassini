@@ -436,6 +436,7 @@
             share_audience: shareAudience,
             share_with_starter: shareWithStarter,
             ...(transcriptStyle !== settings?.transcript_style ? { transcript_style: transcriptStyle } : {}),
+            ...(showStyleNotice && !noticeShown ? { transcript_style_notice_seen: true } : {}),
             active_model: activeModel,
             active_revision: activeRevision,
             ...(quality !== savedQuality ? { quality } : {}),
@@ -639,8 +640,8 @@
   // then carry no model of their own and one model row follows them.
   $: supportsStyle = transcriptionEnabled && activeModel === COHERE_MODEL_ID;
   $: showStyleNotice = supportsStyle && settings && !settings.transcript_style && !settings.transcript_style_notice_seen;
-  // Acknowledge only the notice. Draft model and style edits still require Save.
-  $: if (showStyleNotice && operatorClient && !noticeShown) {
+  // Previewing a different model must leave saved settings untouched.
+  $: if (showStyleNotice && settings?.transcription_enabled && settings.active_model === COHERE_MODEL_ID && operatorClient && !noticeShown) {
     noticeShown = true;
     operatorClient.putSettings({ transcript_style_notice_seen: true }).catch((error) => {
       saveError = asMessage(error);

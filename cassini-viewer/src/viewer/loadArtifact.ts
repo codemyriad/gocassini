@@ -459,6 +459,8 @@ async function loadArtifactFromPaths(paths: {
     : null;
   const summary = paths.summaryPath ? await probeOptionalText(paths.summaryPath) : null;
   const manifest = paths.manifestPath ? await probeOptionalJson(paths.manifestPath, asLooseObject) : null;
+  const writing = asMaybeObject(asMaybeObject(manifest?.recordingDetails)?.writingDown);
+  const style = writing?.transcriptStyle;
   return {
     transcript,
     displayTranscript,
@@ -482,7 +484,9 @@ async function loadArtifactFromPaths(paths: {
     transcriptionStatus: readTranscriptionStatus(manifest?.processing),
     summaryStatus: readSummaryStatus(manifest?.processing),
     wordEndsBoundedByAudio: readWordEndsBoundedByAudio(manifest?.provenance),
-    availableTranscripts: SYNTHETIC_SINGLE_TRANSCRIPT,
+    availableTranscripts: style === "clean" || style === "verbatim"
+      ? [{ ...SYNTHETIC_SINGLE_TRANSCRIPT[0], style }]
+      : SYNTHETIC_SINGLE_TRANSCRIPT,
     currentTranscriptId: "default",
   };
 }

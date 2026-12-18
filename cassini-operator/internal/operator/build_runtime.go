@@ -852,8 +852,9 @@ func (rt *Runtime) executeBuildCLI(ctx context.Context, task buildTask) (string,
 	if _, err := os.Stat(filepath.Join(meetingPath, "cassini.json")); err != nil {
 		return meetingPath, fmt.Errorf("build output missing cassini.json: %w", err)
 	}
-	// An audio-only salvage must never replace a published transcript.
-	if job.CurrentTriggerKind == triggerKindRerun && job.ArtifactMeetingPath != nil {
+	// Protect already published words, including legacy builds that predate
+	// processing status. A previously audio-only meeting may stay audio-only.
+	if job.CurrentTriggerKind == triggerKindRerun && job.ArtifactMeetingPath != nil && !meetingBuiltWithoutTranscript(*job.ArtifactMeetingPath) {
 		if err := requireCompletedTranscription(meetingPath); err != nil {
 			return meetingPath, fmt.Errorf("rerun did not produce a transcript: %w", err)
 		}

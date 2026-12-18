@@ -127,6 +127,9 @@ const (
 )
 
 type Manifest struct {
+	// A non-object private extension has no interpretable keys. Preserve it
+	// on ordinary rewrites only. Setting X to nil still strips all private data.
+	opaqueX json.RawMessage
 	// X preserves private metadata. TranscriptStyles is the resolved per-id view;
 	// the file default is authoritative only in the private meeting.
 	X                map[string]any    `json:"x,omitempty"`

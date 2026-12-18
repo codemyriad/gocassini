@@ -8,6 +8,20 @@ import (
 	"testing"
 )
 
+func TestClearUnboundPortableStyleFields(t *testing.T) {
+	m := Manifest{X: map[string]any{
+		"gocassini.com": map[string]any{
+			"transcriptStyles": map[string]any{"old": "clean"},
+			"recordingDetails": map[string]any{"writingDown": map[string]any{"transcriptId": "old", "transcriptStyle": "clean"}},
+			"notes":            "keep",
+		},
+	}}
+	m.writeStyles(nil, nil)
+	if !reflect.DeepEqual(m.X["gocassini.com"], map[string]any{"notes": "keep"}) {
+		t.Fatalf("stale style facts on rewrite: %#v", m.X)
+	}
+}
+
 func TestPortableFileStyleVectors(t *testing.T) {
 	raw, err := os.ReadFile("../transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json")
 	if err != nil {
@@ -173,6 +187,35 @@ func mustStyleJSON(t *testing.T, value any) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+func TestNonObjectPrivateMetadataDoesNotHideWords(t *testing.T) {
+	inputs := []TranscriptInput{{ID: "a", Default: true, Body: sampleBody("spk_0", "hello")}}
+	base, err := EncodePublishedManifest(basePublishedManifest(), inputs, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, private := range []string{"[]", "\"unknown\"", "9876543210987654321", "null"} {
+		raw := append([]byte("{\"x\":"+private+","), base.Main.JSON[1:]...)
+		m, err := DecodePublishedManifest(raw)
+		if err != nil || len(m.Transcripts) != 1 || len(m.TranscriptStyles) != 0 {
+			t.Fatalf("private %s: %v, words %v styles %v", private, err, m.Transcripts, m.TranscriptStyles)
+		}
+		write := func(want string) {
+			t.Helper()
+			out, err := EncodePublishedManifest(m, inputs, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fields map[string]json.RawMessage
+			if err := json.Unmarshal(out.Main.JSON, &fields); err != nil || string(fields["x"]) != want {
+				t.Fatalf("private %s, want %s: %v", fields["x"], want, err)
+			}
+		}
+		write(private)
+		m.X = nil
+		write("")
+	}
 }
 
 func TestPortableSingleStyleAndOpaqueLibrary(t *testing.T) {

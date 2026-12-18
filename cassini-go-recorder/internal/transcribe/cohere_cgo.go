@@ -106,6 +106,9 @@ typedef struct {
     fn_transcribe_n_words                n_words;
     fn_transcribe_word_init              word_init;
     fn_transcribe_get_word               get_word;
+    // Per-session observation at the native call boundary. This loader is
+    // private to the bridge, never passed to the library as an ABI struct.
+    int last_run_style;
 } cassini_transcribe_api;
 
 static const char* cassini_transcribe_open(const char *path, cassini_transcribe_api *api) {
@@ -210,6 +213,7 @@ static cassini_transcribe_run_params cassini_run_params(cassini_transcribe_api *
 
 static int cassini_transcribe_run(cassini_transcribe_api *api, void *session, const float *samples, int n_samples, bool verbatim) {
     cassini_transcribe_run_params params = cassini_run_params(api, verbatim);
+    api->last_run_style = params.transcript_style;
     return api->run(session, samples, n_samples, &params);
 }
 

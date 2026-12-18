@@ -128,7 +128,12 @@ func (m *Manifest) writeStyles(entries []TranscriptEntry, inputs []TranscriptInp
 	_, hasNative := object(object(native, "meeting"), "recordingDetails")["writingDown"]
 	_, hasNativeStyles := native["transcriptStyles"]
 	_, hasNativeBindings := native["transcriptStylePayloads"]
-	_, hasSharedStyles := shared["transcriptStylePayloads"]
+	sharedWriting := object(object(shared, "recordingDetails"), "writingDown")
+	_, hasSharedBindings := shared["transcriptStylePayloads"]
+	_, hasSharedVersions := shared["transcriptStyles"]
+	_, hasSharedDefault := sharedWriting["transcriptStyle"]
+	_, hasSharedID := sharedWriting["transcriptId"]
+	hasSharedStyles := hasSharedBindings || hasSharedVersions || hasSharedDefault || hasSharedID
 	if len(styles) == 0 && !hasNative && !hasNativeStyles && !hasNativeBindings && !hasSharedStyles {
 		return
 	}

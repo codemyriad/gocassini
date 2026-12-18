@@ -493,10 +493,10 @@ func sameSpeakerEdits(a, b speakerEditsDoc) bool {
 	return key(a) == key(b)
 }
 
-// speakerMeetingUntranscribed reports whether the meeting bundle was built
+// meetingBuiltWithoutTranscript reports whether the meeting bundle was built
 // without a transcript (transcription skipped or failed), as its manifest
 // says. A manifest that says nothing is from a build that always transcribed.
-func speakerMeetingUntranscribed(meetingPath string) bool {
+func meetingBuiltWithoutTranscript(meetingPath string) bool {
 	var manifest struct {
 		Processing *struct {
 			Transcription struct {
@@ -525,7 +525,7 @@ type speakerMeeting struct {
 }
 
 func readSpeakerMeeting(path string) speakerMeeting {
-	m := speakerMeeting{untranscribed: speakerMeetingUntranscribed(path), audioMs: readSpeakerMeetingAudioMs(path)}
+	m := speakerMeeting{untranscribed: meetingBuiltWithoutTranscript(path), audioMs: readSpeakerMeetingAudioMs(path)}
 	if participants, err := readSpeakerParticipants(path); err == nil {
 		m.participants = participants
 	}

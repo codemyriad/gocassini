@@ -19,7 +19,7 @@ import (
 // from the convenient flattened read model in Manifest.
 
 type multiTranscriptWire struct {
-	X                   map[string]any                 `json:"x,omitempty"`
+	X                   json.RawMessage                `json:"x,omitempty"`
 	Processing          *Processing                    `json:"processing,omitempty"`
 	Kind                string                         `json:"kind"`
 	Version             int                            `json:"version"`
@@ -157,7 +157,6 @@ func DecodePublishedManifest(rawJSON []byte) (Manifest, error) {
 	// Decode the two arrays separately so only display entries read those fields.
 	fields := struct {
 		*multiTranscriptWire
-		X                   json.RawMessage   `json:"x"`
 		Transcripts         []json.RawMessage `json:"transcripts"`
 		ReadableTranscripts []json.RawMessage `json:"readableTranscripts"`
 	}{multiTranscriptWire: &wire}
@@ -165,10 +164,17 @@ func DecodePublishedManifest(rawJSON []byte) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("parse portable meeting manifest: %w", err)
 	}
 	// Private extensions may contain integers outside the exact float64 range.
-	if len(fields.X) != 0 {
-		decoder := json.NewDecoder(bytes.NewReader(fields.X))
+	var private map[string]any
+	var opaque json.RawMessage
+	if raw := bytes.TrimSpace(wire.X); len(raw) != 0 && raw[0] != '{' {
+		// Treat malformed or future shapes as opaque. An explicit nil X
+		// remains distinguishable from a preserved extension.
+		private = map[string]any{}
+		opaque = wire.X
+	} else if len(raw) != 0 {
+		decoder := json.NewDecoder(bytes.NewReader(raw))
 		decoder.UseNumber()
-		if err := decoder.Decode(&wire.X); err != nil {
+		if err := decoder.Decode(&private); err != nil {
 			return Manifest{}, fmt.Errorf("parse private meeting metadata: %w", err)
 		}
 	}
@@ -209,7 +215,7 @@ func DecodePublishedManifest(rawJSON []byte) (Manifest, error) {
 		ReadableTranscripts: wire.ReadableTranscripts,
 		Summary:             wire.Summary, Attachments: wire.Attachments,
 		Annotations:      wire.Annotations,
-		RecordingDetails: wire.RecordingDetails, X: wire.X,
+		RecordingDetails: wire.RecordingDetails, X: private, opaqueX: opaque,
 	}
 	manifest.readStyles()
 	if wire.Provenance != nil {
@@ -446,7 +452,6 @@ func encodeMultiTranscriptManifest(manifest Manifest, transcripts []TranscriptIn
 
 	manifest.writeStyles(rawEntries, transcripts)
 	wire := multiTranscriptWire{
-		X:                   manifest.X,
 		Processing:          manifest.Processing,
 		Kind:                "cassini-portable-meeting",
 		Version:             WireVersion,
@@ -464,6 +469,15 @@ func encodeMultiTranscriptManifest(manifest Manifest, transcripts []TranscriptIn
 		RecordingDetails:    manifest.RecordingDetails,
 	}
 
+	if len(manifest.X) > 0 {
+		private, err := json.Marshal(manifest.X)
+		if err != nil {
+			return EncodedMultiTranscriptManifest{}, fmt.Errorf("marshal private meeting metadata: %w", err)
+		}
+		wire.X = private
+	} else if manifest.X != nil {
+		wire.X = manifest.opaqueX
+	}
 	rawJSON, err := json.Marshal(wire)
 	if err != nil {
 		return EncodedMultiTranscriptManifest{}, fmt.Errorf("marshal portable meeting manifest: %w", err)

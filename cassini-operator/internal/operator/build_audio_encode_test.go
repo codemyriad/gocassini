@@ -195,6 +195,48 @@ func TestExecuteBuildCLIRerunKeepsThePublishedAudioEncode(t *testing.T) {
 	}
 }
 
+func TestRerunProtectsPublishedWordsButAllowsAudioOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status string
+		enable bool
+		refuse bool
+	}{
+		{"crash over words", "completed", true, true},
+		{"off over words", "completed", false, true},
+		{"crash over legacy words", "", true, true},
+		{"off over audio only", "skipped", false, false},
+		{"retry audio only", "failed", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const jobID = "rerun-style"
+			ctx := context.Background()
+			rt, run := newAdmissionTestRuntime(t, fakeModelCassini(t, readyInt8Inventory), jobID)
+			rt.settings.TranscriptionEnabled = tc.enable
+			prior := "{\"kind\":\"cassini.meeting-artifact.v1\",\"processing\":{\"transcription\":{\"status\":\"" + tc.status + "\"}}}"
+			seedCanonicalMeeting(t, rt.cfg.WorkRoot, jobID, prior)
+			live := canonicalMeetingPath(rt.cfg.WorkRoot, jobID)
+			if err := rt.store.MarkBuildSucceeded(ctx, jobID, live, live, nowUTCString()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := rt.store.queueStyledRerun(ctx, mustGetJob(t, rt.store, jobID), nowUTCString(), "clean"); err != nil {
+				t.Fatal(err)
+			}
+			_, err := rt.executeBuildCLI(ctx, buildTask{JobID: jobID, AttemptNumber: 2, ArtifactRunPath: run})
+			if tc.refuse {
+				if err == nil || !strings.Contains(err.Error(), "rerun did not produce a transcript") {
+					t.Fatalf("want refusal to lose words, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if raw, err := os.ReadFile(filepath.Join(live, "manifest.json")); err != nil || string(raw) != prior {
+				t.Error("attempt changed the published meeting")
+			}
+		})
+	}
+}
+
 func seedCanonicalMeeting(t *testing.T, workRoot, jobID, manifest string) {
 	t.Helper()
 	dir := canonicalMeetingPath(workRoot, jobID)

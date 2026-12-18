@@ -1787,7 +1787,10 @@ describe("word-timing provenance (does the fallback repair apply?)", () => {
       if (url.endsWith("/manifest.json")) {
         return {
           ok: true,
-          json: async () => ({ provenance: { wordTimings: { endsBoundedByAudio: true } } }),
+          json: async () => ({
+            provenance: { wordTimings: { endsBoundedByAudio: true } },
+            recordingDetails: { writingDown: { transcriptStyle: "verbatim" } },
+          }),
         } as Response;
       }
       return { ok: false } as Response;
@@ -1796,6 +1799,7 @@ describe("word-timing provenance (does the fallback repair apply?)", () => {
     const artifact = await loadArtifactFromDirectory("./meetings/demo");
 
     expect(artifact.wordEndsBoundedByAudio).toBe(true);
+    expect(artifact.availableTranscripts[0].style).toBe("verbatim");
   });
 
   it("leaves the repair running for an artifact directory with no manifest", async () => {
