@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<!-- Zirmeto is the new name of Cassini (app id gocassini, ../../appinfo/info.xml).
+     This manifest holds the new app id while both apps exist. It is not packaged
+     or released yet: builds and releases still use ../../appinfo/info.xml. -->
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+  <id>zirmeto</id>
+  <name>Zirmeto</name>
+  <summary>Record, transcribe and search Nextcloud Talk meetings on your own hardware.</summary>
+  <description><![CDATA[Zirmeto is the new name of [Cassini](https://apps.nextcloud.com/apps/gocassini), an External App (AppAPI) that records, transcribes and searches Nextcloud Talk meetings on your own hardware.
+
+It has not been released under this name yet. Until then, install Cassini.]]></description>
+  <version>0.6.0-alpha.0</version>
+  <licence>agpl</licence>
+  <author homepage="https://codemyriad.io">Codemyriad</author>
+  <namespace>Zirmeto</namespace>
+  <category>social</category>
+  <category>ai</category>
+  <category>integration</category>
+  <website>https://gocassini.com</website>
+  <bugs>https://github.com/codemyriad/gocassini/issues</bugs>
+  <repository>https://github.com/codemyriad/gocassini</repository>
+  <dependencies>
+    <nextcloud min-version="33" max-version="35"/>
+  </dependencies>
+</info>

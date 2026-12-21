@@ -16,7 +16,6 @@ import {
   buildReadableTranscriptFromPortable,
   buildTranscriptWordsFromPortable,
   readSplitDevices,
-  describeTranscript,
   extractPortableManifestFromArrayBuffer,
   extractTranscriptionDocument,
   getDefaultTranscriptId,
@@ -231,6 +230,33 @@ export class PortableMeetingStore {
     return body;
   }
 
+  async availableTranscripts(
+    audioUrl: string,
+    manifest: PortableMeetingManifest,
+    currentId: string,
+    tags: Record<string, string>,
+  ): Promise<PortableTranscriptDescriptor[]> {
+    const descriptors = listAvailableTranscripts(manifest);
+    const items = manifest.transcript?.items;
+    if (!manifest.x || (Array.isArray(items) && items.length)) return descriptors;
+
+    // Older indices can omit wordCount. Only check siblings if their words
+    // could change a style, and require a verified body for a positive count.
+    const candidates = manifest.transcripts?.filter(e => e.id !== currentId && e.wordCount !== 0);
+    if (!candidates?.length) return descriptors;
+    const ordinary = listAvailableTranscripts(manifest, true);
+    if (!ordinary.some((t, i) => t.style !== descriptors[i].style)) return descriptors;
+    for (const entry of candidates) {
+      try {
+        const sibling = (await this.loadBody(audioUrl, entry.id, tags, entry)) as PortableMeetingManifest["transcript"];
+        if (Array.isArray(sibling?.items) && sibling.items.length) return ordinary;
+      } catch {
+        // A damaged alternate still reports its own error when selected.
+      }
+    }
+    return descriptors;
+  }
+
   private bucketFor(audioUrl: string): Map<string, unknown> {
     let bucket = this.bodyCache.get(audioUrl);
     if (!bucket) {
@@ -277,9 +303,9 @@ export async function loadPortableArtifactFromAudioPath(
 ): Promise<LoadedArtifact> {
   const resolvedAudioPath = resolveDocumentAssetUrl(audioPath);
   const { manifest, tags } = await store.loadManifest(resolvedAudioPath, options);
-  const availableTranscripts = listAvailableTranscripts(manifest);
   const currentTranscriptId = getDefaultTranscriptId(manifest);
   store.primeBodies(resolvedAudioPath, manifest, currentTranscriptId);
+  const availableTranscripts = await store.availableTranscripts(resolvedAudioPath, manifest, currentTranscriptId, tags);
   return buildPortableLoadedArtifact({
     manifest,
     tags,
@@ -363,7 +389,7 @@ export async function switchPortableTranscript(
     readableTranscript: undefined,
     displayTranscript: displayBody,
   };
-  const availableTranscripts = listAvailableTranscripts(manifest);
+  const availableTranscripts = await store.availableTranscripts(resolvedAudioPath, swappedManifest, transcriptId, tags);
   return buildPortableLoadedArtifact({
     manifest: swappedManifest,
     tags,
@@ -459,6 +485,8 @@ async function loadArtifactFromPaths(paths: {
     : null;
   const summary = paths.summaryPath ? await probeOptionalText(paths.summaryPath) : null;
   const manifest = paths.manifestPath ? await probeOptionalJson(paths.manifestPath, asLooseObject) : null;
+  const writing = asMaybeObject(asMaybeObject(manifest?.recordingDetails)?.writingDown);
+  const style = writing?.transcriptStyle;
   return {
     transcript,
     displayTranscript,
@@ -482,7 +510,9 @@ async function loadArtifactFromPaths(paths: {
     transcriptionStatus: readTranscriptionStatus(manifest?.processing),
     summaryStatus: readSummaryStatus(manifest?.processing),
     wordEndsBoundedByAudio: readWordEndsBoundedByAudio(manifest?.provenance),
-    availableTranscripts: SYNTHETIC_SINGLE_TRANSCRIPT,
+    availableTranscripts: style === "clean" || style === "verbatim"
+      ? [{ ...SYNTHETIC_SINGLE_TRANSCRIPT[0], style }]
+      : SYNTHETIC_SINGLE_TRANSCRIPT,
     currentTranscriptId: "default",
   };
 }

@@ -155,6 +155,8 @@
     meetingFormat = value;
     if (value === "opus" && sourceRetention === "delete-after-processing") selectRecordingMedia("audio-only");
   }
+  let transcriptStyle: Settings["transcript_style"];
+  let noticeShown = false;
   let activeModel = "";
   let activeRevision = "";
 
@@ -368,9 +370,10 @@
     sourceRetention = next.source_retention ?? "storage-policy";
     savedSourceRetention = sourceRetention;
     savedRetainVideo = retainVideo;
+    transcriptStyle = next.transcript_style;
     activeModel = next.active_model ?? "";
     activeRevision = next.active_revision ?? "";
-    savedTranscription = JSON.stringify([transcriptionEnabled,activeModel,activeRevision]);
+    savedTranscription = JSON.stringify([transcriptionEnabled,activeModel,activeRevision,transcriptStyle]);
     quality = next.quality;
     deviceOverride = next.device_override;
     searchAliasesText = formatSearchAliases(next.search_aliases);
@@ -432,6 +435,8 @@
             retain_video: retainVideo,
             share_audience: shareAudience,
             share_with_starter: shareWithStarter,
+            ...(transcriptStyle !== settings?.transcript_style ? { transcript_style: transcriptStyle } : {}),
+            ...(showStyleNotice && !noticeShown ? { transcript_style_notice_seen: true } : {}),
             active_model: activeModel,
             active_revision: activeRevision,
             ...(quality !== savedQuality ? { quality } : {}),
@@ -633,6 +638,15 @@
   );
   // The tier rows. On the GPU every tier runs the same model, so the rows
   // then carry no model of their own and one model row follows them.
+  $: supportsStyle = transcriptionEnabled && activeModel === COHERE_MODEL_ID;
+  $: showStyleNotice = supportsStyle && settings && !settings.transcript_style && !settings.transcript_style_notice_seen;
+  // Previewing a different model must leave saved settings untouched.
+  $: if (showStyleNotice && settings?.transcription_enabled && settings.active_model === COHERE_MODEL_ID && operatorClient && !noticeShown) {
+    noticeShown = true;
+    operatorClient.putSettings({ transcript_style_notice_seen: true }).catch((error) => {
+      saveError = asMessage(error);
+    });
+  }
   $: cohereModel = modelInventory?.models.find((model) => model.id === COHERE_MODEL_ID);
   $: tierModelIds = QUALITY_OPTIONS.map((option) => speechModelFor(option.value, selectedDevice));
   $: tiersShareModel = new Set(tierModelIds).size === 1;
@@ -700,7 +714,7 @@
   // Save each settings store only when its fields have changed.
   $: sttDirty =
     settings !== null &&
-    (sourceRetention !== savedSourceRetention || retainVideo !== savedRetainVideo || JSON.stringify([transcriptionEnabled,activeModel,activeRevision]) !== savedTranscription ||
+    (sourceRetention !== savedSourceRetention || retainVideo !== savedRetainVideo || JSON.stringify([transcriptionEnabled,activeModel,activeRevision,transcriptStyle]) !== savedTranscription ||
       shareAudience !== savedShareAudience ||
       shareWithStarter !== savedShareWithStarter ||
       meetingFormat !== savedMeetingFormat ||
@@ -889,6 +903,25 @@
                   </div>
                 {/if}
               </div>
+              {#if supportsStyle}
+                <fieldset class="mt-4" disabled={saving} aria-describedby="transcript-style-help">
+                  <legend class="q-label">{$LL.common.transcriptStyle.label()}</legend>
+                  {#if showStyleNotice}
+                    <p class="set-row-sub pipe-warn" role="status">{$LL.common.transcriptStyle.upgrade()}</p>
+                  {/if}
+                  <div class="my-2 flex gap-5">
+                    {#each ["clean", "verbatim"] as style}
+                      <label class="inline-flex items-center gap-2">
+                        <input type="radio" class="q-radio" name="transcript-style" value={style}
+                          checked={(transcriptStyle ?? "clean") === style}
+                          on:click={() => (transcriptStyle = style === "clean" ? "clean" : "verbatim")} />
+                        {style === "clean" ? $LL.common.transcriptStyle.clean() : $LL.common.transcriptStyle.verbatim()}
+                      </label>
+                    {/each}
+                  </div>
+                  <p id="transcript-style-help" class="set-row-sub">{$LL.common.transcriptStyle.help()}</p>
+                </fieldset>
+              {/if}
               {#if modelInventory === null && modelInventoryError === ""}
                 <p class="set-row-sub">{t.loading_inventory()}</p>
               {:else if modelInventory && !modelInventory.downloads_allowed}

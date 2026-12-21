@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import {
   buildDisplayTranscriptFromArtifacts,
@@ -700,6 +701,42 @@ function makeTranscriptEntry(
 }
 
 describe("listAvailableTranscripts / describeTranscript", () => {
+  it("distinguishes empty completed results from unfinished jobs and old style labels", () => {
+    const url = new URL(
+      "../../../cassini-go-recorder/internal/transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json",
+      import.meta.url,
+    );
+    const { emptyResultCases } = JSON.parse(readFileSync(url, "utf8"));
+    expect(emptyResultCases).toHaveLength(17);
+    for (const test of emptyResultCases) {
+      const transcripts = Object.keys(test.payloads).map((id) => {
+        const entry = makeTranscriptEntry({ id, wordCount: 0, default: id === test.defaultId });
+        entry.payloadRef.sha256 = test.payloads[id];
+        return entry;
+      });
+      const styles = listAvailableTranscripts({ transcripts, transcript: { items: [] }, x: test.x });
+      const selected = styles.find(entry => entry.id === test.selectedId);
+      expect.soft(selected?.style, test.id).toBe(test.expected.style);
+    }
+  });
+
+  it("uses the same saved styles as the recorder across adoption and body replacements", () => {
+    const url = new URL(
+      "../../../cassini-go-recorder/internal/transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json",
+      import.meta.url,
+    );
+    const { portableFileCases } = JSON.parse(readFileSync(url, "utf8"));
+    expect(portableFileCases).toHaveLength(14);
+    for (const test of portableFileCases) {
+      for (const id of Object.keys(test.payloads)) {
+        const entry = makeTranscriptEntry({ id });
+        entry.payloadRef.sha256 = test.payloads[id];
+        const descriptor = describeTranscript(entry, { x: test.x }, id === test.defaultId);
+        expect(descriptor.style ?? null, test.id + "/" + id).toBe(test.expected[id]);
+      }
+    }
+  });
+
   it("rejects a manifest without transcript descriptors", () => {
     expect(() => listAvailableTranscripts({} as PortableMeetingManifest)).toThrow(
       /no transcripts/,

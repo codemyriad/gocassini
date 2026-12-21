@@ -82,6 +82,7 @@ func TestRecordingAdmissionFreezesTrustedCapturePolicy(t *testing.T) {
 			defer cleanup()
 			rt.settingsMu.Lock()
 			rt.settings.RetainVideo = video
+			rt.settings.TranscriptStyle = "verbatim"
 			rt.settingsMu.Unlock()
 			req := TriggerRequest{Platform: nextcloudTalkProvider, URL: "https://example.test/call/room", GuestName: defaultGuestName, TalkAuthMode: defaultTalkAuthMode, RetainVideo: !video, CaptureMode: "forged"}
 			resp, start, err := rt.prepareRecordJob(context.Background(), nextcloudTalkProvider, `{"retain_video":true,"capture_mode":"forged"}`, req)
@@ -103,7 +104,12 @@ func TestRecordingAdmissionFreezesTrustedCapturePolicy(t *testing.T) {
 			// Change policy between admission and spawn. The accepted capture stays frozen.
 			rt.settingsMu.Lock()
 			rt.settings.RetainVideo = !video
+			rt.settings.TranscriptStyle = "clean"
 			rt.settingsMu.Unlock()
+			var frozen string
+			if err := rt.store.db.QueryRow("SELECT transcript_style FROM job_attempts WHERE job_id=?", job.ID).Scan(&frozen); err != nil || frozen != "verbatim" {
+				t.Fatal(frozen, err)
+			}
 			observed := make(chan TriggerRequest, 1)
 			rt.recordJobFn = func(_ context.Context, _ Job, child TriggerRequest) (recordResult, error) {
 				observed <- child
@@ -203,11 +209,11 @@ func TestCapturePolicySettingsUseExistingAdminAuthorization(t *testing.T) {
 	rt.cfg.APIToken = "capture-test-token"
 	handler := newHTTPHandler(rt.logger, rt, ExAppConfig{})
 	for _, token := range []string{"", "Bearer wrong"} {
-		req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(`{"quality":"balanced","retain_video":true}`))
+		req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(`{"quality":"balanced","retain_video":true,"transcript_style":"verbatim"}`))
 		req.Header.Set("Authorization", token)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
-		if rec.Code != http.StatusUnauthorized || rt.currentSettings().RetainVideo {
+		if rec.Code != http.StatusUnauthorized || rt.currentSettings().TranscriptStyle != "" || rt.currentSettings().RetainVideo {
 			t.Fatalf("unauthorized settings write: %d", rec.Code)
 		}
 	}

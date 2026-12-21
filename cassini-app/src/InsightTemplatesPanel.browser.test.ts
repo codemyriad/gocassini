@@ -280,9 +280,10 @@ describe("insight templates panel in the browser", () => {
 
     // Deleting it by hand from its row settles the banner.
     deleteRefusal = "";
-    // The repaired copy keeps the name; the broken file is the card that says it cannot run.
-    const brokenCard = [...document.querySelectorAll("article")].find((card) => card.textContent?.includes("cannot run")) as HTMLElement;
-    (brokenCard.querySelector(".tpl-row-actions button:last-child") as HTMLButtonElement).click();
+    // Both copies have the same name. The warning can appear while the list
+    // refresh still disables Delete, so let the browser wait for the broken row.
+    const brokenCard = page.getByRole("article").filter({ hasText: "cannot run" });
+    await brokenCard.getByRole("button", { name: "Delete" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
     await expect.poll(() => deleted).toEqual(["Team notes"]);
     await expect.element(page.getByText("could not be removed", { exact: false })).not.toBeInTheDocument();

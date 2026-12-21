@@ -53,10 +53,11 @@ import (
 // copy on the operator's own disk; fetching it (from the caller's Files, or a
 // path on the CLI) is the caller's business.
 type meetingImportRequest struct {
-	ImportID  string
-	CreatedBy string
-	LocalPath string
-	Audience  []sharePrincipal
+	transcriptStyle string
+	ImportID        string
+	CreatedBy       string
+	LocalPath       string
+	Audience        []sharePrincipal
 	// Uploaded marks a meeting Cassini built here from an uploaded recording
 	// (#505): it is filed under Uploaded meetings and stamped "uploaded"
 	// rather than "imported", since it came from no other archive.

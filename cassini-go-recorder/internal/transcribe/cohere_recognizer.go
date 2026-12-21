@@ -15,13 +15,26 @@ import (
 // CohereBackend is the SpeechRecognizer backend id for Cohere Transcribe 2 Nano.
 const CohereBackend = "cohere"
 
-// CohereRawCacheKey identifies one raw ASR decode under exact model, runtime,
-// PCM bytes, and sample count.
+func cohereStyle(style string) string {
+	if style == "verbatim" {
+		return style
+	}
+	return "clean"
+}
+
+// CohereRawCacheKey binds a raw decode to its model, runtime, PCM and style.
 type CohereRawCacheKey struct {
+	TranscriptStyle string
 	ModelIdentity   string
 	RuntimeIdentity string
 	PCMSHA256       string
 	SampleCount     int
+}
+
+// Runtime identity namespaces the D127 segment key separately.
+func (key CohereRawCacheKey) segmentKey() string {
+	preimage := fmt.Sprintf("cassini.recognition-cache.v2\n%s\n%s\n%d\n%s", key.ModelIdentity, key.PCMSHA256, key.SampleCount, key.TranscriptStyle)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(preimage)))
 }
 
 // CohereRawCache optionally caches pure raw ASR hypotheses (never placed or
@@ -35,25 +48,28 @@ type CohereRawCache interface {
 // MemoryCohereRawCache is a concurrency-safe in-memory CohereRawCache.
 type MemoryCohereRawCache struct {
 	mu      sync.RWMutex
-	entries map[CohereRawCacheKey]RawCohereResult
+	entries map[[2]string]RawCohereResult
 }
 
 // NewMemoryCohereRawCache creates an empty in-memory raw cache.
 func NewMemoryCohereRawCache() *MemoryCohereRawCache {
-	return &MemoryCohereRawCache{entries: make(map[CohereRawCacheKey]RawCohereResult)}
+	return &MemoryCohereRawCache{entries: make(map[[2]string]RawCohereResult)}
 }
 
 func (c *MemoryCohereRawCache) Get(key CohereRawCacheKey) (RawCohereResult, bool) {
+	if key.TranscriptStyle != cohereStyle(key.TranscriptStyle) {
+		return RawCohereResult{}, false
+	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	v, ok := c.entries[key]
+	v, ok := c.entries[[2]string{key.RuntimeIdentity, key.segmentKey()}]
 	return v, ok
 }
 
 func (c *MemoryCohereRawCache) Put(key CohereRawCacheKey, res RawCohereResult) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.entries[key] = res
+	c.entries[[2]string{key.RuntimeIdentity, key.segmentKey()}] = res
 }
 
 // FileCohereRawCache persists raw cache entries as JSON lines on disk.
@@ -64,6 +80,7 @@ type FileCohereRawCache struct {
 }
 
 type fileRawCacheRecord struct {
+	TranscriptStyle string          `json:"transcriptStyle"`
 	ModelIdentity   string          `json:"modelIdentity"`
 	RuntimeIdentity string          `json:"runtimeIdentity"`
 	PCMSHA256       string          `json:"pcmSha256"`
@@ -88,10 +105,11 @@ func OpenFileCohereRawCache(path string) *FileCohereRawCache {
 		if err := json.Unmarshal([]byte(line), &rec); err != nil {
 			continue
 		}
-		if rec.ModelIdentity == "" || rec.RuntimeIdentity == "" || rec.PCMSHA256 == "" || rec.SampleCount <= 0 {
+		if rec.TranscriptStyle != cohereStyle(rec.TranscriptStyle) || rec.ModelIdentity == "" || rec.RuntimeIdentity == "" || rec.PCMSHA256 == "" || rec.SampleCount <= 0 {
 			continue
 		}
 		c.mem.Put(CohereRawCacheKey{
+			TranscriptStyle: rec.TranscriptStyle,
 			ModelIdentity:   rec.ModelIdentity,
 			RuntimeIdentity: rec.RuntimeIdentity,
 			PCMSHA256:       rec.PCMSHA256,
@@ -111,6 +129,7 @@ func (c *FileCohereRawCache) Put(key CohereRawCacheKey, res RawCohereResult) {
 		return
 	}
 	b, err := json.Marshal(fileRawCacheRecord{
+		TranscriptStyle: key.TranscriptStyle,
 		ModelIdentity:   key.ModelIdentity,
 		RuntimeIdentity: key.RuntimeIdentity,
 		PCMSHA256:       key.PCMSHA256,
@@ -158,6 +177,7 @@ type CohereRecognizer struct {
 	engine   CohereEngine
 	detector cohereVADDetector
 	profile  string
+	style    string
 	cache    CohereRawCache
 
 	mu       sync.Mutex
@@ -167,7 +187,7 @@ type CohereRecognizer struct {
 
 // NewCohereRecognizer constructs a CohereRecognizer backed by the pinned
 // Silero VAD v6.3 detector and transcribe.cpp 0.6.0 engine.
-func NewCohereRecognizer(paths ModelPaths, vadModelPath, device string, numThreads int, profile string) (*CohereRecognizer, error) {
+func NewCohereRecognizer(paths ModelPaths, vadModelPath, device string, numThreads int, profile, style string) (*CohereRecognizer, error) {
 	resolvedProfile, err := NormalizeCohereProfile(profile)
 	if err != nil {
 		return nil, err
@@ -185,13 +205,14 @@ func NewCohereRecognizer(paths ModelPaths, vadModelPath, device string, numThrea
 		engine:   engine,
 		detector: detector,
 		profile:  resolvedProfile,
+		style:    cohereStyle(style),
 		evidence: NewCohereLanguageEvidence(),
 	}, nil
 }
 
 // NewCohereRecognizerWithDeps constructs a CohereRecognizer with injected
 // detector, engine, and optional raw cache (used by parity and policy tests).
-func NewCohereRecognizerWithDeps(detector cohereVADDetector, engine CohereEngine, profile string, cache CohereRawCache) (*CohereRecognizer, error) {
+func NewCohereRecognizerWithDeps(detector cohereVADDetector, engine CohereEngine, profile, style string, cache CohereRawCache) (*CohereRecognizer, error) {
 	resolvedProfile, err := NormalizeCohereProfile(profile)
 	if err != nil {
 		return nil, err
@@ -200,6 +221,7 @@ func NewCohereRecognizerWithDeps(detector cohereVADDetector, engine CohereEngine
 		engine:   engine,
 		detector: detector,
 		profile:  resolvedProfile,
+		style:    cohereStyle(style),
 		cache:    cache,
 		evidence: NewCohereLanguageEvidence(),
 	}, nil
@@ -239,6 +261,7 @@ func (r *CohereRecognizer) Close() {
 func (r *CohereRecognizer) decodeRaw(slice []float32, res *CohereTrackResult) (RawCohereResult, error) {
 	if r.cache != nil {
 		key := CohereRawCacheKey{
+			TranscriptStyle: r.style,
 			ModelIdentity:   r.engine.ModelIdentity(),
 			RuntimeIdentity: r.engine.RuntimeIdentity(),
 			PCMSHA256:       pcmFloat32SHA256(slice),
@@ -248,7 +271,7 @@ func (r *CohereRecognizer) decodeRaw(slice []float32, res *CohereTrackResult) (R
 			res.CacheHits++
 			return hit, nil
 		}
-		raw, err := r.engine.TranscribeRaw(slice)
+		raw, err := r.engine.TranscribeRaw(slice, r.style)
 		if err != nil {
 			return RawCohereResult{}, err
 		}
@@ -256,7 +279,7 @@ func (r *CohereRecognizer) decodeRaw(slice []float32, res *CohereTrackResult) (R
 		r.cache.Put(key, raw)
 		return raw, nil
 	}
-	raw, err := r.engine.TranscribeRaw(slice)
+	raw, err := r.engine.TranscribeRaw(slice, r.style)
 	if err != nil {
 		return RawCohereResult{}, err
 	}
@@ -419,6 +442,10 @@ func init() {
 				return nil, err
 			}
 		}
-		return NewCohereRecognizer(paths, vadModelPath, provider, numThreads, profile)
+		style := ""
+		if decoder != nil {
+			style = decoder.TranscriptStyle
+		}
+		return NewCohereRecognizer(paths, vadModelPath, provider, numThreads, profile, style)
 	})
 }

@@ -501,6 +501,7 @@ func TestNewestMigrationHasARollbackTest(t *testing.T) {
 		t.Fatalf("loadMigrations() error = %v", err)
 	}
 	covered := map[string]bool{
+		"transcript_style":         true,
 		"speaker_edits":            true,
 		"insight_name":             true,
 		"insight_document_file_id": true,
@@ -1148,5 +1149,34 @@ func TestMigrateDownDropsAccessRequests(t *testing.T) {
 	}
 	if _, asked, err := store.accessRequestedAt(ctx, "alice", "JOB1"); err != nil || asked {
 		t.Fatalf("after re-upgrade: asked=%v err=%v", asked, err)
+	}
+}
+
+func TestTranscriptStyleRollback(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStore(filepath.Join(t.TempDir(), "jobs.sqlite3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.migrateDownTo(migrations[migrationIndex(migrations, "transcript_style")].Version - 1); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"job_attempts", "import_jobs"} {
+		if _, err := store.db.Exec("SELECT transcript_style FROM " + table); err == nil {
+			t.Fatal(table)
+		}
+	}
+	if err := store.migrateUp(migrations); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"job_attempts", "import_jobs"} {
+		var d string
+		if err := store.db.QueryRow("SELECT dflt_value FROM pragma_table_info(?) WHERE name='transcript_style'", table).Scan(&d); err != nil || d != "'verbatim'" {
+			t.Fatal(table, d, err)
+		}
 	}
 }

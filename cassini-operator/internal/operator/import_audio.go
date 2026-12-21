@@ -245,7 +245,7 @@ func (e errAudioTranscriptionWait) Error() string { return e.cause.Error() }
 // buildAudioMeeting runs `cassini build` over the prepared input until it
 // finishes, waiting out recordings and transcription that cannot run yet.
 // report is told when it is waiting and when it is transcribing.
-func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, title, recordedAt string, duration time.Duration, report importPhaseFunc) error {
+func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, title, recordedAt, style string, duration time.Duration, report importPhaseFunc) error {
 	if report == nil {
 		report = func(string, string) {}
 	}
@@ -265,7 +265,7 @@ func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, t
 	waits := 0
 	for {
 		withoutTranscript := waits >= rt.buildResourceDeferralLimit()
-		err := imp.buildAudioMeetingOnce(ctx, rt, input, out, title, recordedAt, duration, withoutTranscript, report)
+		err := imp.buildAudioMeetingOnce(ctx, rt, input, out, title, recordedAt, style, duration, withoutTranscript, report)
 		var wait errAudioTranscriptionWait
 		switch {
 		case errors.Is(err, errAudioBuildYielded):
@@ -294,7 +294,7 @@ func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, t
 
 // buildAudioMeetingOnce is one attempt, behind the same gate as a recording's
 // build: the build lock, recordings idle, then the speech model admitted.
-func (imp *meetingImporter) buildAudioMeetingOnce(ctx context.Context, rt *Runtime, input, out, title, recordedAt string, duration time.Duration, withoutTranscript bool, report importPhaseFunc) error {
+func (imp *meetingImporter) buildAudioMeetingOnce(ctx context.Context, rt *Runtime, input, out, title, recordedAt, style string, duration time.Duration, withoutTranscript bool, report importPhaseFunc) error {
 	if report == nil {
 		report = func(string, string) {}
 	}
@@ -309,6 +309,7 @@ func (imp *meetingImporter) buildAudioMeetingOnce(ctx context.Context, rt *Runti
 	defer release()
 
 	settings := rt.currentSettings()
+	settings.TranscriptStyle = style
 	limits := resourceLimitsFromEnv()
 	device, model, mode, reason := deviceCPU, "", "off", "disabled"
 	if withoutTranscript {
@@ -444,7 +445,7 @@ func (imp *meetingImporter) runAudio(ctx context.Context, req meetingImportReque
 		return meetingImportResult{}, fmt.Errorf("remove the fetched upload: %w", err)
 	}
 	built := filepath.Join(staging, "meeting.opus")
-	if err := imp.buildAudioMeeting(ctx, input, built, title, recordedAt, duration, report); err != nil {
+	if err := imp.buildAudioMeeting(ctx, input, built, title, recordedAt, req.transcriptStyle, duration, report); err != nil {
 		return meetingImportResult{}, err
 	}
 	if err := os.Remove(input); err != nil {

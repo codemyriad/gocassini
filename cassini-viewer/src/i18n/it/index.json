@@ -1,5 +1,12 @@
 {
   "common": {
+    "transcriptStyle": {
+      "label": "Stile di trascrizione",
+      "clean": "Pulita",
+      "verbatim": "Letterale",
+      "help": "La trascrizione pulita cerca di omettere esitazioni come “ehm”, false partenze e ripetizioni. Quella letterale cerca di mantenerle. Entrambe includono punteggiatura, maiuscole e tempi di ogni parola.",
+      "upgrade": "Ora lo stile predefinito per le nuove trascrizioni è Pulita. Scegli Letterale per mantenere lo stile precedente. Le trascrizioni salvate non cambiano."
+    },
     "action": {
       "cancel": "Annulla",
       "save": "Salva",

@@ -66,6 +66,7 @@ type BuildConfig struct {
 	// profile (cohere-vad-final-v1 default, or cohere-final-v1). Persisted in
 	// recordingDetails.writingDown.recognitionProfile for Cohere builds.
 	RecognitionProfile string `json:",omitempty"`
+	TranscriptStyle    string `json:",omitempty"`
 }
 
 var (
@@ -201,8 +202,9 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	if err != nil {
 		return err
 	}
-	var cohereProfile string
-	if IsCohereModel(cfg.ModelID) {
+	var cohereProfile, style string
+	if IsCohereModel(cfg.ModelID) && backend == CohereBackend {
+		style = cohereStyle(cfg.TranscriptStyle)
 		cohereProfile, err = NormalizeCohereProfile(cfg.RecognitionProfile)
 		if err != nil {
 			return err
@@ -288,6 +290,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 			decoder = &DecoderConfig{}
 		}
 		decoder.RecognitionProfile = cohereProfile
+		decoder.TranscriptStyle = style
 	}
 	speakerDecoderMap, err := speakerDecoders(outputDir, vocabulary, streams, decoder)
 	if err != nil {
@@ -297,6 +300,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		for _, sd := range speakerDecoderMap {
 			if sd != nil {
 				sd.RecognitionProfile = cohereProfile
+				sd.TranscriptStyle = style
 			}
 		}
 	}
@@ -386,6 +390,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		recordingDetails = &portable.RecordingDetails{
 			WritingDown: &portable.WritingDownDetails{
 				RecognitionProfile: cohereProfile,
+				TranscriptStyle:    style,
 				SilentTracks:       silentTracks,
 			},
 		}
@@ -473,11 +478,12 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 // entries so the portable-meeting packer can place them in separate
 // CASSINI_TX_<ID>_PAYLOAD_* tag sets.
 type AdditionalTranscript struct {
-	ID       string  // sanitised model id, suitable for tag namespace (a-z 0-9 -, max 32 chars)
-	Path     string  // relative to outputDir, e.g. transcript-parakeet-tdt-06b-v2-int8.words.v1.json
-	ModelID  ModelID // raw STT model id, kept for provenance
-	Backend  string  // resolved STT backend id that produced this transcript
-	Language string  // offline text language label for Cohere passes, "" otherwise
+	TranscriptStyle string
+	ID              string  // sanitised model id, suitable for tag namespace (a-z 0-9 -, max 32 chars)
+	Path            string  // relative to outputDir, e.g. transcript-parakeet-tdt-06b-v2-int8.words.v1.json
+	ModelID         ModelID // raw STT model id, kept for provenance
+	Backend         string  // resolved STT backend id that produced this transcript
+	Language        string  // offline text language label for Cohere passes, "" otherwise
 	// NativeFrontend is this model's own nativeFrontend record (see
 	// nativeFrontendGuarantee), "" when it does not use the boundary policy.
 	NativeFrontend string
@@ -896,8 +902,9 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 		if err != nil {
 			return out, fmt.Errorf("resolve backend for additional model %s: %w", modelID, err)
 		}
-		var extraCohereProfile string
-		if IsCohereModel(modelID) {
+		var extraCohereProfile, extraStyle string
+		if IsCohereModel(modelID) && extraBackend == CohereBackend {
+			extraStyle = cohereStyle(cfg.TranscriptStyle)
 			extraCohereProfile, err = NormalizeCohereProfile(cfg.RecognitionProfile)
 			if err != nil {
 				return out, fmt.Errorf("resolve Cohere profile for additional model %s: %w", modelID, err)
@@ -921,6 +928,7 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 				extra.Decoder = &DecoderConfig{}
 			}
 			extra.Decoder.RecognitionProfile = extraCohereProfile
+			extra.Decoder.TranscriptStyle = extraStyle
 		}
 		extra.SpeakerDecoders, err = speakerDecoders(outputDir, vocabulary, streams, extra.Decoder)
 		if err != nil {
@@ -930,6 +938,7 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 			for _, sd := range extra.SpeakerDecoders {
 				if sd != nil {
 					sd.RecognitionProfile = extraCohereProfile
+					sd.TranscriptStyle = extraStyle
 				}
 			}
 		}
@@ -953,12 +962,13 @@ func runAdditionalTranscripts(ctx context.Context, mkvPath, outputDir string, st
 			return out, fmt.Errorf("write additional transcript %s: %w", id, err)
 		}
 		out = append(out, AdditionalTranscript{
-			ID:             id,
-			Path:           path,
-			ModelID:        modelID,
-			Backend:        extraBackend,
-			Language:       extraLanguage,
-			NativeFrontend: extra.FrontendGuarantee.provenance(modelID),
+			ID:              id,
+			Path:            path,
+			ModelID:         modelID,
+			Backend:         extraBackend,
+			Language:        extraLanguage,
+			TranscriptStyle: extraStyle,
+			NativeFrontend:  extra.FrontendGuarantee.provenance(modelID),
 		})
 	}
 	return out, nil
@@ -1103,6 +1113,7 @@ func DefaultBuildConfig() BuildConfig {
 		SkipAttribution:     envBool("CASSINI_ATTRIBUTION_DISABLED"),
 		DropCrosstalk:       envBool("CASSINI_ATTRIBUTION_DROP"),
 		Vocabulary:          ParseVocabulary(os.Getenv("CASSINI_TRANSCRIPTION_TERMS")),
+		TranscriptStyle:     cohereStyle(os.Getenv("CASSINI_TRANSCRIPT_STYLE")),
 		RecognitionProfile:  strings.TrimSpace(os.Getenv("CASSINI_COHERE_FINAL_PROFILE")),
 	}
 }

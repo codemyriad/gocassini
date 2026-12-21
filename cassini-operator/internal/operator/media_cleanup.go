@@ -326,7 +326,7 @@ func requireCompletedTranscription(meeting string) error {
 		return err
 	}
 	if manifest.Processing.Transcription.Status != "completed" {
-		return fmt.Errorf("transcription did not complete (%s: %s); source media will be deleted", manifest.Processing.Transcription.Status, manifest.Processing.Transcription.Reason)
+		return fmt.Errorf("transcription did not complete (%s: %s)", manifest.Processing.Transcription.Status, manifest.Processing.Transcription.Reason)
 	}
 	return nil
 }
