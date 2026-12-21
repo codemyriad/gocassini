@@ -1,0 +1,45 @@
+name: D-1687 baseline
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  baseline:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'participate/d-1687'
+    runs-on: [self-hosted, Linux, X64, gpu]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: cassini-go-recorder/go.mod
+          cache: false
+      - name: Measure published images
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          curl -fsSL --retry 3 https://dist.gocassini.com/models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst -o model.zst
+          python3 - <<'PY'
+          import ctypes
+          z = ctypes.CDLL('libzstd.so.1')
+          b = open('model.zst','rb').read()
+          d = ctypes.create_string_buffer(334728224)
+          if z.ZSTD_decompress(d,len(d),b,len(b)) != len(d):
+              raise SystemExit("Bad model")
+          open('model.gguf','wb').write(d.raw)
+          PY
+          for backend in cpu cuda; do
+            tag=latest
+            if [[ "$backend" == cuda ]]; then tag=latest-cuda; fi
+            ref=ghcr.io/codemyriad/gocassini:$tag
+            docker pull "$ref"
+            python3 harness/bin/benchmark-cohere.py "$backend" "$ref" model.gguf | tee "$backend.json"
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: baseline
+          path: |
+            cpu.json
+            cuda.json
