@@ -56,3 +56,37 @@ This script starts the Go recorder and drives Go player clients through the shar
 
 - Resolution adaptation inside a single continuous player session is not yet simulated.
 - Explicit packet-loss/jitter shaping is not yet part of the harness.
+
+## Opt-in Cohere recorder benchmark
+
+Run from the repository root on Linux x86-64 with Go 1.25, cgo, Python
+3.9+, curl and local Docker. Use a compiler environment compatible with
+both images (for example Debian Bookworm). CUDA also needs the NVIDIA
+container runtime and host `nvidia-smi`. Set `MODEL` to an existing decoded
+Cohere Transcribe 2 Nano Q4_K_M GGUF. The recorder checks its SHA-256.
+For a first run, the public catalogue file can be prepared explicitly with
+`curl -fsSL https://dist.gocassini.com/models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst | zstd -d > model.gguf`.
+
+```bash
+MODEL="$PWD/model.gguf"
+image=ghcr.io/codemyriad/gocassini
+python3 harness/bin/benchmark-cohere.py cpu "$image:latest" "$MODEL" > cpu.json
+python3 harness/bin/benchmark-cohere.py cuda "$image:latest-cuda" "$MODEL" > cuda.json
+```
+
+Docker can reuse cached tags. Supply image references pinned by digest
+for repeat runs. The script downloads and verifies only the public
+`samples/fleurs-en.wav` and `samples/jfk.wav` from transcribe.cpp fcdf11ce,
+builds the recorder test binary and runs it as the sole process in a
+read-only container with networking disabled. CUDA results require both
+native CUDA selection and an NVIDIA compute context matching that process.
+Use only successful command output. No transcript is included.
+
+`load_ms` covers engine creation including hashing, model and session setup.
+Each clip gets one warm-up followed by three timed calls to `TranscribeRaw`
+on the same engine, including word retrieval. Every pass must match the
+warm-up text, detected language and timed words exactly. With four session
+threads, automatic language, Verbatim and word timestamps, `throughput_x`
+is total audio milliseconds divided by the sum of clip median milliseconds.
+This excludes WAV loading, VAD and formatting. Run the offline regression
+with `go -C cassini-go-recorder test ./internal/transcribe -run '^TestCohereBenchmarkReport$'`.
