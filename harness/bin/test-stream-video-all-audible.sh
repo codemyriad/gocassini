@@ -8,6 +8,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STREAM_VIDEO="$SCRIPT_DIR/stream-video.sh"
+unset GO_ROTATOR_BIN
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
@@ -35,6 +36,18 @@ run_streamer() {
 
 (unset ROTATOR_ALL_AUDIBLE; run_streamer "$TMP_DIR/default.args") \
   || fail "default run failed"
+# The prebuilt path receives exactly the same arguments as go run, minus
+# the go tool's "run ." prefix. No build is allowed after capture starts.
+(unset ROTATOR_ALL_AUDIBLE; GO_ROTATOR_BIN="$TMP_DIR/bin/go" run_streamer "$TMP_DIR/prebuilt.args") \
+  || fail "prebuilt publisher failed"
+tail -n +3 "$TMP_DIR/default.args" | cmp - "$TMP_DIR/prebuilt.args" \
+  || fail "prebuilt publisher received different arguments"
+if (cd "$TMP_DIR/rotator" && GO_ROTATOR_BIN=../bin/go run_streamer "$TMP_DIR/relative.args"); then
+  fail "a relative path to an executable publisher must be refused"
+fi
+if GO_ROTATOR_BIN="$TMP_DIR/missing" run_streamer "$TMP_DIR/missing.args"; then
+  fail "a missing publisher must not fall through to go run"
+fi
 grep -qx -- '--all-audible' "$TMP_DIR/default.args" \
   && fail "default run must keep the rotation (no --all-audible)"
 grep -qx -- '--rotate-seconds' "$TMP_DIR/default.args" \
