@@ -10,20 +10,28 @@
 # CUDA 12.4 runtime it fails with "undefined symbol: cudaLibraryGetKernel,
 # version libcudart.so.12". This check resolves every symbol now (ldd -r).
 #
-# Usage: check-cuda-runtime.sh LIB_DIR
+# Usage: check-cuda-runtime.sh LIB_DIR [--cohere]
 # Extra library directories (for a check outside the image) come from
 # LD_LIBRARY_PATH. libcuda.so.1 is the host driver's, mounted at run time; the
 # image's forward-compat copy is used when present, and when it is absent only
 # its unversioned driver symbols are excused.
 set -euo pipefail
-[[ $# -eq 1 ]] || { echo 'usage: check-cuda-runtime.sh LIB_DIR' >&2; exit 2; }
+[[ $# == 1 || ( $# == 2 && $2 == --cohere ) ]] || {
+  echo 'usage: check-cuda-runtime.sh LIB_DIR [--cohere]' >&2
+  exit 2
+}
 lib_dir=$(cd "$1" && pwd)
 export LD_LIBRARY_PATH=$lib_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 if [[ -d /usr/local/cuda/compat ]]; then
   LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/cuda/compat
 fi
 status=0
-for name in libonnxruntime_providers_cuda.so libonnxruntime.so libsherpa-onnx-c-api.so; do
+libraries=(libonnxruntime_providers_cuda.so libonnxruntime.so libsherpa-onnx-c-api.so)
+if [[ $# == 2 ]]; then
+  # Do not add this directory to LD_LIBRARY_PATH. Catch a missing $ORIGIN runpath.
+  libraries+=(cohere/cuda/{libtranscribe,libggml,libggml-base,libggml-cpu,libggml-cuda}.so)
+fi
+for name in "${libraries[@]}"; do
   lib=$lib_dir/$name
   [[ -f $lib ]] || { echo "missing $lib" >&2; status=1; continue; }
   # ldd exits 0 with unresolved libraries or symbols; it fails only when it
