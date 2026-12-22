@@ -18,6 +18,7 @@
 #   ./scripts/release-version.sh set X.Y.Z[-(alpha|beta|rc).N]
 #   ./scripts/release-version.sh branch X.Y.Z[-pre]   # the branch it is cut on
 #   ./scripts/release-version.sh previous X.Y.Z[-pre] <versions  # newest lower one in its line
+#   ./scripts/release-version.sh app-line X.Y.Z[-pre]  # may the manifest's app release it?
 
 set -euo pipefail
 
@@ -34,6 +35,7 @@ Usage:
   ./scripts/release-version.sh set X.Y.Z[-(alpha|beta|rc).N]
   ./scripts/release-version.sh branch X.Y.Z[-(alpha|beta|rc).N]
   ./scripts/release-version.sh previous X.Y.Z[-(alpha|beta|rc).N] < versions
+  ./scripts/release-version.sh app-line X.Y.Z[-(alpha|beta|rc).N]
 EOF
 }
 
@@ -87,6 +89,13 @@ main() {
       ;;
     previous)
       rv_previous_in_line "${2:?usage: $0 previous X.Y.Z[-(alpha|beta|rc).N] < versions}"
+      ;;
+    app-line)
+      # Fails when appinfo/info.xml's app may not release this version
+      # (gocassini past the 0.5 line; docs/release.md#cassini-and-zirmeto).
+      local app_id
+      app_id="$(rv_read_app_id "$info_xml")"
+      rv_check_app_line "$app_id" "${2:?usage: $0 app-line X.Y.Z[-(alpha|beta|rc).N]}"
       ;;
     -h|--help|help|"")
       usage

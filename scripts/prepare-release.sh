@@ -111,6 +111,11 @@ main() {
   esac
   echo "Preparing release: $current -> $target"
 
+  # gocassini ships nothing past the 0.5 line (docs/release.md#cassini-and-zirmeto).
+  local app_id
+  app_id="$(rv_read_app_id "$info_xml")" || return 1
+  rv_check_app_line "$app_id" "$target" || return 1
+
   # In guided mode, confirm before doing anything (the commit/tag, and the push).
   if [[ "$interactive" -eq 1 ]]; then
     local prompt="Cut v$target"
