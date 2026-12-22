@@ -17,7 +17,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -928,5 +930,69 @@ func TestAdditionalModelKeepsThePrimaryNativeFrontend(t *testing.T) {
 		if tr.Provenance == nil || tr.Provenance.NativeFrontend != want[tr.ID] {
 			t.Errorf("files.transcripts[%s].provenance = %+v, want nativeFrontend %q", tr.ID, tr.Provenance, want[tr.ID])
 		}
+	}
+}
+
+// Exercise the entire path from the child environment through speaker splitting
+// to the actual arguments of the backend factory. The operator sets a number
+// even when the administrator hasn't requested a fixed thread count.
+func TestNanoWorkerBudgetFromChildEnvironment(t *testing.T) {
+	requireFFMediaTools(t)
+	stubModelEnsurers(t)
+	mkv := buildTwoTrackMeetingFromSmoke(t, t.TempDir())
+	backendMu.RLock()
+	original := backendRegistry[CohereBackend]
+	backendMu.RUnlock()
+	t.Cleanup(func() {
+		backendMu.Lock()
+		backendRegistry[CohereBackend] = original
+		backendMu.Unlock()
+	})
+	t.Setenv("CASSINI_STT_DEVICE", "cpu")
+	t.Setenv("CASSINI_STT_MODEL", string(ModelCohereNanoQ4KM))
+	t.Setenv("CASSINI_STT_BACKEND", "")
+	t.Setenv("CASSINI_STT_ADDITIONAL_MODELS", "")
+	t.Setenv("CASSINI_TRANSCRIPTION", "on")
+	t.Setenv("CASSINI_SUMMARY_DISABLED", "1")
+	def, managed := DefaultNumThreadsForDevice("cpu"), 6
+	if runtime.GOARCH == "amd64" {
+		def, managed = min(def, 4), 4
+	}
+	for _, tc := range []struct {
+		name, count, managed, streams string
+		want                          int
+	}{
+		{"standalone default", "", "", "1", def},
+		{"explicit count", "6", "", "1", 6},
+		{"operator with eight cores and two reserved", "6", "1", "1", managed},
+		{"small operator budget", "2", "1", "1", 2},
+		{"two parallel tracks", "6", "1", "2", 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CASSINI_STT_NUM_THREADS", tc.count)
+			t.Setenv("CASSINI_STT_THREADS_MANAGED", tc.managed)
+			t.Setenv("CASSINI_STT_STREAM_CONCURRENCY", tc.streams)
+			var calls atomic.Int32
+			err := RegisterRecognizerBackend(CohereBackend, func(_ ModelPaths, _ string, device string, n int, _ *DecoderConfig) (SpeechRecognizer, error) {
+				calls.Add(1)
+				if device != "cpu" || n != tc.want {
+					t.Errorf("factory received %s, %d threads, want cpu, %d", device, n, tc.want)
+				}
+				return &fixedWordsRecognizer{words: fixedTimedWords(12)}, nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := DefaultBuildConfig()
+			cfg.CacheDir = t.TempDir()
+			cfg.SkipAttribution = true
+			var log bytes.Buffer
+			if err := BuildMeetingArtifact(context.Background(), mkv, t.TempDir(), cfg, &log); err != nil {
+				t.Fatalf("build: %v\n%s", err, log.String())
+			}
+			if calls.Load() == 0 {
+				t.Fatal("build skipped the Nano recognizer")
+			}
+		})
 	}
 }

@@ -43,6 +43,7 @@ type BuildConfig struct {
 	CacheDir         string     // root cache directory, e.g. ~/.cache/cassini
 	SummaryLLM       LLMConfig  // optional; if not configured, skip summary generation
 	NumThreads       int        // 0 = derive from device (CUDA=1; CPU=core count, capped)
+	managedThreads   bool       // operator ceiling, not a standalone CLI override
 	Quality          STTQuality // "" = balanced; picks model/device when not explicitly set
 	// Vocabulary lists preferred spellings for names and project terms. It is
 	// biasing evidence for the decoder itself (see hotwords.go), not a
@@ -195,10 +196,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	if cfg.ModelID == "" {
 		cfg.ModelID = ModelForQuality(cfg.Quality, cfg.Device)
 	}
-	automaticThreads := cfg.NumThreads < 1
-	if automaticThreads {
-		cfg.NumThreads = DefaultNumThreadsForDevice(cfg.Device)
-	}
+	budget, automaticThreads := cfg.threadBudget()
 	// Backend errors affect transcription only; the prepared audio is retained.
 	backend, err := LookupRecognizerBackend(ResolveRecognizerBackendForModel(cfg.Backend, cfg.ModelID))
 	if err != nil {
@@ -227,7 +225,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	}
 	fmt.Fprintf(stdout, "  STT policy: backend=%s device=%s model=%s thread_budget=%d quality=%s\n",
 		backend,
-		cfg.Device, cfg.ModelID, cfg.NumThreads, NormalizeQuality(string(cfg.Quality)))
+		cfg.Device, cfg.ModelID, budget, NormalizeQuality(string(cfg.Quality)))
 	if cfg.CacheDir == "" {
 		cfg.CacheDir = DefaultCacheDir()
 	}
@@ -328,7 +326,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		VADPath:           vadPath,
 		Backend:           backend,
 		Device:            cfg.Device,
-		NumThreads:        cfg.NumThreads,
+		NumThreads:        budget,
 		automaticThreads:  automaticThreads,
 		Decoder:           decoder,
 		SpeakerDecoders:   speakerDecoderMap,
@@ -551,6 +549,15 @@ type passConfig struct {
 func (p passConfig) withThreads(n int) passConfig {
 	p.NumThreads = n
 	return p
+}
+
+// The operator passes its CPU allowance after reserving capacity for Talk.
+// A standalone user can still explicitly choose a specific thread count.
+func (cfg BuildConfig) threadBudget() (int, bool) {
+	if cfg.NumThreads < 1 {
+		return DefaultNumThreadsForDevice(cfg.Device), true
+	}
+	return cfg.NumThreads, cfg.managedThreads
 }
 
 func (p passConfig) recognizerThreads() int {
@@ -1129,6 +1136,7 @@ func DefaultBuildConfig() BuildConfig {
 		AdditionalModels:    additional,
 		SummaryLLM:          summaryLLM,
 		NumThreads:          envInt("CASSINI_STT_NUM_THREADS"),
+		managedThreads:      envBool("CASSINI_STT_THREADS_MANAGED"),
 		Quality:             NormalizeQuality(os.Getenv("CASSINI_STT_QUALITY")),
 		Backend:             strings.TrimSpace(strings.ToLower(os.Getenv("CASSINI_STT_BACKEND"))),
 		SkipAttribution:     envBool("CASSINI_ATTRIBUTION_DISABLED"),

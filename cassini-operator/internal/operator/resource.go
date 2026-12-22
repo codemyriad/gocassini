@@ -199,6 +199,11 @@ func (l resourceLimits) applyToEnv(env []string, device, model string) ([]string
 	// has crashed in practice. Override even a stale inherited value.
 	env = setEnvKey(env, envSTTStreamConcurrency, "1")
 
+	// Supply the numeric ceiling even to older recorders. A newer recorder
+	// can use fewer workers for models that slow down at the host limit.
+	// An unmarked thread count remains a direct recorder override.
+	env = setEnvKey(env, envSTTThreadsManaged, "1")
+
 	// Pin the model the governor sized this build for. The recorder would
 	// derive the same one from the tier and device, but deriving it twice makes
 	// admission and execution independent copies of one policy: pinning it here
