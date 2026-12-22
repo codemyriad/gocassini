@@ -5,7 +5,14 @@ add_library(zi_dotprod OBJECT
   "${ZI_TRANSCRIBE_SOURCE}/ggml/src/ggml-cpu/arch/arm/quants.c"
   "${zi_arm_root}/cpu/arm64/qk-matmul.c")
 target_include_directories(zi_dotprod PRIVATE "$<TARGET_PROPERTY:ggml-cpu,INCLUDE_DIRECTORIES>")
-target_compile_options(zi_dotprod PRIVATE -march=armv8-a+dotprod)
+# Bookworm GCC 12 declares the dot product and I8MM intrinsics with
+# arch=armv8.2-a in arm_neon.h. Only raise the target for the two
+# runtime-dispatched objects. The loader and dispatch stay baseline Armv8.
+set(zi_arm_arch armv8-a)
+if(zi_linux_arm64 AND CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_LESS 13)
+  set(zi_arm_arch armv8.2-a)
+endif()
+target_compile_options(zi_dotprod PRIVATE -march=${zi_arm_arch}+dotprod)
 # Match ggml's baseline quantization object. GCC contracts the NEON
 # multiply-adds by default but disables them with -ffp-contract=on.
 if(NOT CMAKE_C_COMPILER_ID STREQUAL "GNU")
@@ -29,7 +36,7 @@ if((ANDROID OR zi_linux_arm64) AND NOT ZI_DOTPROD_REFERENCE)
   # Keep +i8mm out of the dot product object and the feature detector.
   add_library(zi_i8mm OBJECT "${zi_arm_root}/cpu/arm64/qk-matmul.c")
   target_include_directories(zi_i8mm PRIVATE "$<TARGET_PROPERTY:ggml-cpu,INCLUDE_DIRECTORIES>")
-  target_compile_options(zi_i8mm PRIVATE -march=armv8-a+dotprod+i8mm -ffp-contract=on)
+  target_compile_options(zi_i8mm PRIVATE -march=${zi_arm_arch}+dotprod+i8mm -ffp-contract=on)
   target_compile_definitions(zi_i8mm PRIVATE ZIRMETO_I8MM_ONLY zirmeto_qk_matmul=zirmeto_qk_i8mm)
   target_sources(ggml-cpu PRIVATE $<TARGET_OBJECTS:zi_i8mm>)
   target_compile_definitions(ggml-cpu PRIVATE ZIRMETO_ARM_I8MM)

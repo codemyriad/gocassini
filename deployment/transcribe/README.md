@@ -29,7 +29,7 @@ job also runs the Italian speech and word timing tests against this bundle.
 ## Refreshing the source
 
 `inference/REVISION` pins the Zirmeto inference sources. The snapshot is
-the CPU build subset of [the shared source tree](https://github.com/codemyriad/zirmeto-gnome/tree/c3b3766add6943f9b39be25f28aeb8297550596f/third_party/zirmeto-inference).
+the CPU build subset of [the shared source tree](https://github.com/codemyriad/zirmeto-inference/tree/5cc6baa6ace69a51b50952cb6114e3f7846bd097).
 It allows container builds using only this checkout and public transcribe.cpp.
 To refresh from a reviewed upstream revision, start with an empty staging directory.
 
