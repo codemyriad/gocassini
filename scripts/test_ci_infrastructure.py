@@ -11,6 +11,11 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def version(identifier, digest, tags, created="2020-01-01T00:00:00Z"):
+    return dict(id=identifier, name="sha256:" + digest, created_at=created,
+                metadata=dict(container=dict(tags=tags)))
+
+
 class InfrastructureTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="cassini-ci-tests-")
@@ -120,6 +125,8 @@ exit 0
             if "DELETE" in sys.argv:
                 with (root / "deleted").open("a") as out:
                     out.write(sys.argv[-1].rsplit("/", 1)[-1] + "\\n")
+            elif os.environ.get("LIST_FAILED"):
+                sys.exit(1)
             else:
                 print((root / "versions.json").read_text())
         ''')
@@ -131,17 +138,21 @@ exit 0
             ref = sys.argv[-1]
             if os.environ.get("MISSING_REF") and ref.endswith(os.environ["MISSING_REF"]):
                 sys.exit(1)
-            if ref.endswith(":1.0.0"):
-                print(json.dumps({"manifests": [{"digest": "sha256:release-child"}]}))
+            if "INVALID_MANIFEST" in os.environ:
+                print(os.environ["INVALID_MANIFEST"])
+            elif ref.endswith(":1.0.0"):
+                print(json.dumps({"schemaVersion": 2, "manifests": [{"digest": "sha256:release-child"}]}))
+            elif ref.endswith(":second"):
+                print(json.dumps({"schemaVersion": 2, "manifests": [{"digest": "sha256:newest-child"},
+                                               {"digest": "sha256:attestation"}]}))
+            elif ref.endswith(":buildcache"):
+                print(json.dumps({"schemaVersion": 2, "manifests": [{"digest": "sha256:cache-child"}]}))
             elif ref.endswith(":sha-new"):
-                print(json.dumps({"manifests": [{"digest": "sha256:rolling-child"}]}))
+                print(json.dumps({"schemaVersion": 2, "manifests": [{"digest": "sha256:rolling-child"}]}))
             else:
-                print("{}")
+                print(json.dumps({"schemaVersion": 2, "config": {}, "layers": []}))
         ''')
         recent = datetime.now(timezone.utc).isoformat()
-        def version(identifier, digest, tags, created="2020-01-01T00:00:00Z"):
-            return dict(id=identifier, name="sha256:" + digest, created_at=created,
-                        metadata=dict(container=dict(tags=tags)))
         versions = [version(1, "release", ["1.0.0"]), version(2, "release-child", []),
                     version(3, "rolling", ["sha-new"], "2021-01-01T00:00:00Z"),
                     version(4, "rolling-child", []), version(5, "expired", ["sha-old"]),
@@ -170,11 +181,94 @@ exit 0
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.directory / "deleted").exists())
 
-    def test_base_retention_sorts_across_pages(self):
+    def test_base_retention_counts_tagged_bases_across_pages_and_protects_their_children(self):
         self.registry_fixture()
-        result = self.run_script("scripts/prune-container-images.sh", "cuda-base", DRY_RUN="false")
+        script = "scripts/prune-container-images.sh"
+        # An index, its children and a newer compiler cache must leave
+        # room for the previous tagged base and its child across pages.
+        listing = self.directory / "versions.json"
+        extra = [
+            version(8, "newest", ["second"], "2022-01-01T00:00:00Z"),
+            version(9, "cache", ["buildcache"], "2023-01-01T00:00:00Z"),
+            version(10, "newest-child", [], "2022-01-01T00:00:00Z"),
+            version(11, "attestation", [], "2022-01-01T00:00:00Z"),
+            version(12, "cache-child", [], "2023-01-01T00:00:00Z"),
+        ]
+        listing.write_text(listing.read_text() + "\n" + json.dumps(extra))
+        release_tags = self.directory / "keep-tags.txt"
+        release_tags.write_text("latest\n")
+        result = self.run_script(script, "cuda-base", KEEP="2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(set((self.directory / "deleted").read_text().splitlines()), {"1", "2", "3", "4", "5", "6"})
+        self.assertIn("DRY RUN: would delete gocassini-cuda-base version 5", result.stdout)
+        self.assertFalse((self.directory / "deleted").exists())
+        result = self.run_script(script, "cuda-base", KEEP="2", DRY_RUN="false")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sorted((self.directory / "deleted").read_text().splitlines()), ["1", "2", "5", "6"])
+        self.assertEqual(release_tags.read_text(), "latest\n")
+
+    def test_base_inspection_failure_prevents_all_deletion(self):
+        self.registry_fixture()
+        result = self.run_script("scripts/prune-container-images.sh", "cuda-base", DRY_RUN="false",
+                                 MISSING_REF=":sha-new")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.directory / "deleted").exists())
+
+    def test_incomplete_registry_responses_never_authorize_deletion(self):
+        self.registry_fixture()
+        script = "scripts/prune-container-images.sh"
+        for raw in ("", "{}", '{"schemaVersion":2,"manifests":[{}]}', '{"schemaVersion":2,"manifests":null}'):
+            with self.subTest(raw=raw):
+                result = self.run_script(script, "cuda-base", DRY_RUN="false", INVALID_MANIFEST=raw)
+                self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.directory / "deleted").exists())
+        (self.directory / "keep-tags.txt").write_text("1.0.0\n")
+        self.assertNotEqual(self.run_script(script, "verify", INVALID_MANIFEST="").returncode, 0)
+
+    def test_no_retained_tags_prevents_deletion(self):
+        self.registry_fixture()
+        listing = self.directory / "versions.json"
+        for mode, tags in (("cuda-base", []), ("images", ["sha-new"])):
+            listing.write_text(json.dumps([version(1, "image", tags), version(2, "child", [])]))
+            result = self.run_script("scripts/prune-container-images.sh", mode, DRY_RUN="false")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((self.directory / "deleted").exists())
+
+    def test_invalid_retention_settings_prevent_all_deletion(self):
+        self.registry_fixture()
+        for override in ({"KEEP": "0"}, {"KEEP": "-1"}, {"UNTAGGED_GRACE_SECONDS": "-1"}):
+            result = self.run_script("scripts/prune-container-images.sh", "cuda-base", DRY_RUN="false", **override)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Invalid retention count", result.stderr)
+        self.assertFalse((self.directory / "deleted").exists())
+
+    def test_retention_rejects_bad_dates_and_listing_failures_before_deletion(self):
+        self.registry_fixture()
+        listing = self.directory / "versions.json"
+        bad = version(8, "recent", [], "unknown")
+        listing.write_text(listing.read_text() + "\n" + json.dumps([bad]))
+        for mode in ("images", "cuda-base"):
+            for failure in ("", "1"):
+                result = self.run_script("scripts/prune-container-images.sh", mode, DRY_RUN="false",
+                                         LIST_FAILED=failure)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Failed to list" if failure else "jq:", result.stderr)
+        self.assertFalse((self.directory / "deleted").exists())
+
+    def test_default_tagged_version_limits_and_permanent_aliases(self):
+        self.registry_fixture()
+        self.env.pop("KEEP")
+        for mode, permanent, count in (("images", "1.0.0", 10), ("cuda-base", "buildcache", 5)):
+            with self.subTest(mode=mode):
+                rows = [version(1, "permanent", [permanent, "sha-alias"])]
+                rows.extend(version(i, f"build-{i}", [f"sha-{i}"], f"2025-01-{i:02}T00:00:00Z")
+                            for i in range(2, count + 3))
+                (self.directory / "versions.json").write_text(json.dumps(rows))
+                result = self.run_script("scripts/prune-container-images.sh", mode, DRY_RUN="false")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                deleted = self.directory / "deleted"
+                self.assertEqual(deleted.read_text().splitlines(), ["2"])
+                deleted.unlink()
+        self.assertEqual((self.directory / "keep-tags.txt").read_text().splitlines(), ["1.0.0"])
 
     def test_cuda_cleanup_only_when_needed(self):
         self.executable("df", '''
