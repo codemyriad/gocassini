@@ -41,7 +41,7 @@ RUN FFMPEG_BUILD_JOBS="${FFMPEG_BUILD_JOBS}" \
 FROM ubuntu:22.04 AS transcribe-builder
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      build-essential ca-certificates cmake git ninja-build \
+      build-essential ca-certificates cmake git ninja-build patch \
  && rm -rf /var/lib/apt/lists/*
 COPY deployment/transcribe /tmp/cassini-transcribe-build
 RUN /tmp/cassini-transcribe-build/build.sh /out/transcribe
