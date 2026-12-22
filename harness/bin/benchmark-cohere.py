@@ -113,7 +113,7 @@ def run(args, work, flags, commit, image=None):
     cuda = args.backend == "cuda"
     observed = work / "gpu-observed"
     observed.unlink(missing_ok=True)
-    container = output("docker", "create", *flags, "--network=none", "--read-only",
+    container = output("docker", "create", *flags, "--network=none", "--read-only", "--no-healthcheck",
                        "-v", f"{work}:/bench:ro", "-v", f"{args.model.resolve(strict=True)}:/model.gguf:ro",
                        "-e", f"CASSINI_BENCH_DEVICE={args.backend}", "--entrypoint", "/bench/probe",
                        image or args.image, "-test.run=^TestCohereSharedFixtures$", "-test.timeout=5m")
