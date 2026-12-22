@@ -43,7 +43,7 @@ RUN FFMPEG_BUILD_JOBS="${FFMPEG_BUILD_JOBS}" \
 FROM debian:bookworm-slim AS transcribe-builder
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      build-essential ca-certificates cmake git ninja-build \
+      build-essential ca-certificates cmake git ninja-build patch \
  && rm -rf /var/lib/apt/lists/*
 COPY deployment/transcribe /tmp/cassini-transcribe-build
 RUN /tmp/cassini-transcribe-build/build.sh /out/transcribe
