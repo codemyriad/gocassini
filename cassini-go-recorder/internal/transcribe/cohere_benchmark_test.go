@@ -191,6 +191,19 @@ func TestCohereSharedFixtures(t *testing.T) {
 	}
 	if device == "cuda" {
 		report["cuda_cache_populated_before"] = cachePopulated
+		// Keep the engine alive for the host PID check even when a cached
+		// run finishes between observations. This wait is outside all timers.
+		deadline := time.Now().Add(15 * time.Second)
+		for {
+			_, err := os.Stat("/bench/gpu-observed")
+			if err == nil {
+				break
+			}
+			if !os.IsNotExist(err) || time.Now().After(deadline) {
+				t.Fatal("host did not confirm the recorder GPU process")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
 	}
 	data, err := json.Marshal(report)
 	if err != nil {

@@ -57,13 +57,17 @@ def observe_gpu(container):
     return None
 
 
+def checked_commit():
+    if output("git", "status", "--porcelain", "--", "cassini-go-recorder", "harness/bin/benchmark-cohere.py"):
+        raise SystemExit("Commit changes to the recorder and probe before benchmarking")
+    return output("git", "rev-parse", "HEAD")
+
+
 def measure(args, work):
     endpoint = output("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
     if not endpoint.startswith("unix://") or not os.getenv("DOCKER_HOST", "unix://").startswith("unix://"):
         raise SystemExit("Use a local Docker socket on the machine being measured")
-    if output("git", "status", "--porcelain", "--", "cassini-go-recorder", "harness/bin/benchmark-cohere.py"):
-        raise SystemExit("Commit changes to the recorder and probe before benchmarking")
-    commit = output("git", "rev-parse", "HEAD")
+    commit = checked_commit()
     work.chmod(0o755)
 
     for name, digest in FIXTURES.items():
@@ -78,8 +82,7 @@ def measure(args, work):
 
     output("go", "-C", "cassini-go-recorder", "test", "-c", "-o", work / "probe",
            "./internal/transcribe")
-    if commit != output("git", "rev-parse", "HEAD") or output(
-            "git", "status", "--porcelain", "--", "cassini-go-recorder", "harness/bin/benchmark-cohere.py"):
+    if commit != checked_commit():
         raise SystemExit("Recorder checkout changed during build")
     flags = ["-e", f"CASSINI_BENCH_THREADS={args.threads}"] if args.threads else []
     if args.backend == "cpu":
@@ -108,6 +111,8 @@ def measure(args, work):
 
 def run(args, work, flags, commit, image=None):
     cuda = args.backend == "cuda"
+    observed = work / "gpu-observed"
+    observed.unlink(missing_ok=True)
     container = output("docker", "create", *flags, "--network=none", "--read-only",
                        "-v", f"{work}:/bench:ro", "-v", f"{args.model.resolve(strict=True)}:/model.gguf:ro",
                        "-e", f"CASSINI_BENCH_DEVICE={args.backend}", "--entrypoint", "/bench/probe",
@@ -121,11 +126,14 @@ def run(args, work, flags, commit, image=None):
                                 if line.startswith(("model name", "Hardware")))}
         if cuda:
             hardware["gpu_and_driver"] = observe_gpu(container)
+            if hardware["gpu_and_driver"]:
+                observed.touch()
         status = output("docker", "wait", container)
         logs = subprocess.check_output(["docker", "logs", container], stderr=subprocess.STDOUT, text=True)
         if status != "0":
             raise SystemExit(f"Probe exited {status}: " + "\n".join(
-                line for line in logs.splitlines() if "go:" in line or "error while loading" in line))
+                line for line in logs.splitlines()
+                if any(key in line for key in (".go:", "error while loading", "not found (required by"))))
         proof = backend_proof(logs, args.backend, hardware.get("gpu_and_driver"))
         report = json.loads(next(line.removeprefix("MEASUREMENT ") for line in
                                  logs.splitlines() if line.startswith("MEASUREMENT ")))
