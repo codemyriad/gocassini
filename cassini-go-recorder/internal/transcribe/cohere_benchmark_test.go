@@ -115,14 +115,18 @@ func TestCohereSharedFixtures(t *testing.T) {
 	if device != os.Getenv("CASSINI_STT_DEVICE") {
 		t.Fatal("wrong ExApp image for requested device")
 	}
-	threads := DefaultNumThreadsForDevice(device)
+	pass := passConfig{
+		Backend: CohereBackend, Device: device,
+		NumThreads: DefaultNumThreadsForDevice(device), automaticThreads: true,
+	}
 	if override := os.Getenv("CASSINI_BENCH_THREADS"); override != "" {
 		n, err := strconv.Atoi(override)
 		if err != nil || n < 1 || n > 16 {
 			t.Fatal("benchmark threads must be between 1 and 16")
 		}
-		threads = n
+		pass.NumThreads, pass.automaticThreads = n, false
 	}
+	threads := pass.recognizerThreads()
 	cachePopulated := false
 	if device == "cuda" {
 		entries, err := os.ReadDir(os.Getenv("CUDA_CACHE_PATH"))

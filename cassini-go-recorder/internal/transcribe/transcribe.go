@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -194,7 +195,8 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	if cfg.ModelID == "" {
 		cfg.ModelID = ModelForQuality(cfg.Quality, cfg.Device)
 	}
-	if cfg.NumThreads < 1 {
+	automaticThreads := cfg.NumThreads < 1
+	if automaticThreads {
 		cfg.NumThreads = DefaultNumThreadsForDevice(cfg.Device)
 	}
 	// Backend errors affect transcription only; the prepared audio is retained.
@@ -223,7 +225,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	if cfg.StandIn != nil {
 		fmt.Fprintf(stdout, "  STT model %s stands in for %s, which is not ready (%s)\n", cfg.ModelID, cfg.StandIn.For, cfg.StandIn.Detail)
 	}
-	fmt.Fprintf(stdout, "  STT policy: backend=%s device=%s model=%s threads=%d quality=%s\n",
+	fmt.Fprintf(stdout, "  STT policy: backend=%s device=%s model=%s thread_budget=%d quality=%s\n",
 		backend,
 		cfg.Device, cfg.ModelID, cfg.NumThreads, NormalizeQuality(string(cfg.Quality)))
 	if cfg.CacheDir == "" {
@@ -327,6 +329,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		Backend:           backend,
 		Device:            cfg.Device,
 		NumThreads:        cfg.NumThreads,
+		automaticThreads:  automaticThreads,
 		Decoder:           decoder,
 		SpeakerDecoders:   speakerDecoderMap,
 		Guarantee:         wordEnds,
@@ -527,11 +530,12 @@ func shouldFireMergedFallback(segments []Segment) bool {
 // makes it impossible to build a recognizer for a pass while forgetting the
 // hints or the word-end guarantee that belong to it.
 type passConfig struct {
-	ModelPaths ModelPaths
-	VADPath    string
-	Backend    string
-	Device     string
-	NumThreads int
+	ModelPaths       ModelPaths
+	VADPath          string
+	Backend          string
+	Device           string
+	NumThreads       int
+	automaticThreads bool
 	// Decoder selects the search and any hotword biasing for this pass.
 	Decoder *DecoderConfig
 	// SpeakerDecoders overrides Decoder for participant streams whose own
@@ -549,8 +553,24 @@ func (p passConfig) withThreads(n int) passConfig {
 	return p
 }
 
+func (p passConfig) recognizerThreads() int {
+	return p.recognizerThreadsFor(runtime.GOARCH)
+}
+
+// Limit the threads sharing one Nano decoder after dividing the job budget
+// across streams. Its small matrix operations wait at a barrier between
+// tokens. Extra workers can spend more time waiting than doing arithmetic.
+// Keep the full budget for independent speakers and honor explicit tuning.
+// The thread sweep covered x86-64. Leave other processors unchanged.
+func (p passConfig) recognizerThreadsFor(arch string) int {
+	if arch == "amd64" && p.automaticThreads && p.Backend == CohereBackend && p.Device == "cpu" {
+		return min(p.NumThreads, 4)
+	}
+	return p.NumThreads
+}
+
 func (p passConfig) newRecognizer() (SpeechRecognizer, error) {
-	return newRecognizerForPass(p.Backend, p.ModelPaths, p.VADPath, p.Device, p.NumThreads, p.Decoder, p.Guarantee, p.FrontendGuarantee)
+	return newRecognizerForPass(p.Backend, p.ModelPaths, p.VADPath, p.Device, p.recognizerThreads(), p.Decoder, p.Guarantee, p.FrontendGuarantee)
 }
 
 func (p passConfig) decoderForStream(stream AudioStream) *DecoderConfig {
@@ -724,7 +744,7 @@ func transcribePass(ctx context.Context, mkvPath string, streams []AudioStream, 
 // Participant-specific context graphs are constructor state in sherpa-onnx, so
 // the recognizer is reconstructed when the desired decoder changes.
 func transcribeStreamsSequential(ctx context.Context, mkvPath string, streams []AudioStream, pass passConfig, stdout io.Writer) ([]Segment, error) {
-	fmt.Fprintf(stdout, "  loading recognizer (device=%s)...\n", pass.Device)
+	fmt.Fprintf(stdout, "  loading recognizer (device=%s, threads=%d)...\n", pass.Device, pass.recognizerThreads())
 	var rec SpeechRecognizer
 	var currentDecoder *DecoderConfig
 	defer func() {
@@ -772,7 +792,8 @@ func transcribeStreamsParallel(ctx context.Context, mkvPath string, streams []Au
 	if threadsPer < 1 {
 		threadsPer = 1
 	}
-	fmt.Fprintf(stdout, "  transcribing %d streams, concurrency=%d (%d threads each, device=%s)...\n", len(streams), conc, threadsPer, pass.Device)
+	workerPass := pass.withThreads(threadsPer)
+	fmt.Fprintf(stdout, "  transcribing %d streams, concurrency=%d (%d threads each, device=%s)...\n", len(streams), conc, workerPass.recognizerThreads(), pass.Device)
 
 	perSpeakerSegs := make([][]Segment, len(streams))
 	type streamJob struct {
@@ -817,7 +838,7 @@ func transcribeStreamsParallel(ctx context.Context, mkvPath string, streams []Au
 				return
 			}
 			var err error
-			rec, currentDecoder, err = recognizerForDecoder(rec, currentDecoder, pass.decoderForStream(j.stream), pass.withThreads(threadsPer))
+			rec, currentDecoder, err = recognizerForDecoder(rec, currentDecoder, pass.decoderForStream(j.stream), workerPass)
 			if err != nil {
 				fail(fmt.Errorf("create recognizer for %s: %w", j.stream.SpeakerLabel, err))
 				return

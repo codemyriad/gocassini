@@ -65,6 +65,14 @@ faster while making a short one wait longer. The probe uses the recorder’s
 default thread count for a single stream on each device. It reports the
 count, the processor the engine actually selected and the image ID.
 
+On x86-64, a single Cohere Nano CPU recognizer uses at most four threads
+by default. More threads can spend longer waiting for each other between
+words than they save on computation. The recorder still divides the full
+job budget among simultaneous speakers first. For example, two streams can
+use four threads each on an eight-thread server. A positive
+`CASSINI_STT_NUM_THREADS` explicitly sets the job budget and skips the
+per-recognizer limit. ARM64, other recognizers and CUDA keep their defaults.
+
 Run from a clean checkout on Linux x86-64 with Go 1.25, cgo, Python
 3.9+, curl and local Docker. Use a compiler environment compatible with
 both images (for example Debian Bookworm). CUDA also needs the NVIDIA

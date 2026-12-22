@@ -89,3 +89,47 @@ func TestDefaultNumThreadsForDevice(t *testing.T) {
 		t.Errorf("CPU threads = %d, want %d", got, DefaultNumThreads())
 	}
 }
+
+func TestRecognizerThreads(t *testing.T) {
+	for _, tc := range []struct {
+		name, backend, device string
+		automatic             bool
+		budget, want          int
+	}{
+		{"small server", CohereBackend, "cpu", true, 2, 2},
+		{"four cores", CohereBackend, "cpu", true, 4, 4},
+		{"shared server", CohereBackend, "cpu", true, 8, 4},
+		{"large server", CohereBackend, "cpu", true, 16, 4},
+		{"explicit tuning", CohereBackend, "cpu", false, 8, 8},
+		{"different recognizer", "sherpa-onnx", "cpu", true, 8, 8},
+		{"CUDA", CohereBackend, "cuda", true, 1, 1},
+		{"explicit CUDA", CohereBackend, "cuda", false, 6, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pass := passConfig{Device: tc.device, Backend: tc.backend, automaticThreads: tc.automatic, NumThreads: tc.budget}
+			if got := pass.recognizerThreadsFor("arm64"); got != tc.budget {
+				t.Fatalf("arm64 got %d, want unchanged %d", got, tc.budget)
+			}
+			if got := pass.recognizerThreadsFor("amd64"); got != tc.want {
+				t.Fatalf("got %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCohereLimitsEachWorkerWithoutReducingStreamBudget(t *testing.T) {
+	pass := passConfig{Device: "cpu", Backend: CohereBackend, automaticThreads: true, NumThreads: 16}
+	if got := pass.withThreads(8).recognizerThreadsFor("amd64"); got != 4 {
+		t.Fatalf("two busy streams: got %d threads per worker", got)
+	}
+	if got := pass.withThreads(2).recognizerThreadsFor("amd64"); got != 2 {
+		t.Fatalf("eight busy streams: got %d threads per worker", got)
+	}
+	if pass.NumThreads != 16 {
+		t.Fatal("worker limit changed the job budget")
+	}
+	pass.Backend = "sherpa-onnx"
+	if pass.recognizerThreadsFor("amd64") != 16 {
+		t.Fatal("additional model inherited the Nano limit")
+	}
+}
