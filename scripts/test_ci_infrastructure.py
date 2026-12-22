@@ -46,6 +46,31 @@ class InfrastructureTests(unittest.TestCase):
         for threshold in ("nan", "0", "-1", "1.1"):
             self.assertNotEqual(self.quality(["hello"], expected="hello", minimum=threshold).returncode, 0)
 
+    def test_talk_ports_reserve_janus_and_the_persistent_model_mirror(self):
+        result = subprocess.run(["bash", "-euc", """
+            unset MODEL_MIRROR_PORT NEXTCLOUD_HOST_PORT
+            source harness/bin/lib/ci-ports.sh
+            for ((pid = 0; pid < 900; pid++)); do
+                harness_talk_nextcloud_port "$pid"
+            done
+            harness_talk_nextcloud_port 2294480
+            MODEL_MIRROR_PORT=28189 harness_talk_nextcloud_port 88
+            MODEL_MIRROR_PORT=28187 harness_talk_nextcloud_port 87
+            MODEL_MIRROR_PORT=28999 harness_talk_nextcloud_port 899
+            NEXTCLOUD_HOST_PORT=37580 harness_talk_nextcloud_port 88
+        """], cwd=ROOT, env=self.env, text=True, capture_output=True, check=True)
+        ports = list(map(int, result.stdout.splitlines()))
+        self.assertEqual(len(ports), 905)
+        for pid, port in enumerate(ports[:900]):
+            self.assertIn(port, range(28100, 29000))
+            self.assertNotIn(port, (28188, 28480))
+            if 28100 + pid not in (28188, 28480):
+                self.assertEqual(port, 28100 + pid)
+        for port, mirror in zip(ports[900:904], (28480, 28189, 28187, 28999)):
+            self.assertIn(port, range(28100, 29000))
+            self.assertNotIn(port, (28188, mirror))
+        self.assertEqual(ports[-1], 37580)
+
     def test_phase_timing_preserves_command_failure(self):
         script = self.directory / "phases.sh"
         script.write_text('''#!/usr/bin/env bash
