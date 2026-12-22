@@ -56,3 +56,64 @@ This script starts the Go recorder and drives Go player clients through the shar
 
 - Resolution adaptation inside a single continuous player session is not yet simulated.
 - Explicit packet-loss/jitter shaping is not yet part of the harness.
+
+## Opt-in Cohere recorder benchmark
+
+Before choosing a recorder image, compare both startup and repeated
+recognition on the intended server. A GPU can finish a long recording
+faster while making a short one wait longer. The probe uses the recorder’s
+default thread count for a single stream on each device. It reports the
+count, the processor the engine actually selected and the image ID.
+
+Run from a clean checkout on Linux x86-64 with Go 1.25, cgo, Python
+3.9+, curl and local Docker. Use a compiler environment compatible with
+both images (for example Debian Bookworm). CUDA also needs the NVIDIA
+container runtime and host `nvidia-smi`. Set `MODEL` to an existing decoded
+Cohere Transcribe 2 Nano Q4_K_M GGUF. The recorder checks its SHA-256.
+For a first run, the public catalogue file can be prepared explicitly with
+`curl -fsSL https://dist.gocassini.com/models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst | zstd -d > model.gguf`.
+
+```bash
+MODEL="$PWD/model.gguf"
+image=ghcr.io/codemyriad/gocassini
+python3 harness/bin/benchmark-cohere.py cpu "$image:latest" "$MODEL" > cpu.json
+python3 harness/bin/benchmark-cohere.py cuda "$image:latest-cuda" "$MODEL" > cuda.json
+```
+
+Docker can reuse cached tags. Pin the images by digest for repeat runs.
+The script verifies the two public clips from transcribe.cpp fcdf11ce
+(`fleurs-en.wav` and `jfk.wav`). Use `--fixtures DIR` to supply cached
+copies and skip the download. The script builds the recorder test binary
+and runs it in a read-only container with networking disabled. No meeting
+audio or transcript text is included in the JSON report.
+
+CPU produces a one-element array. CUDA produces two entries from separate
+containers using the same image. Both share a temporary writable driver
+cache that starts empty and is removed afterwards. The second entry's
+`cuda_cache_populated_before` shows whether the first process left files
+there. The driver decides whether to reuse them. Host file caches and
+other workloads can also affect startup.
+
+CUDA requires both a native CUDA selection and an NVIDIA compute process
+matching the container. On nested Linux hosts with direct GPU access,
+`--nvidia-driver-dir DIR` selects GPU 0 through the NVIDIA device nodes
+and mounts the matching host libraries read-only. The report records the
+access method, GPU, driver and compute capability. Use a local Docker
+daemon so the host information and process IDs refer to the same machine.
+
+- `load_ms` covers engine creation including hashing, model and session setup.
+- `first_ms` times the first call for each clip including word retrieval.
+  Only the first clip pays initialization deferred until recognition.
+- `throughput_x` divides total audio duration by the sum of the two clip
+  medians over three further passes per clip. At 10×, a minute takes six
+  seconds. Recognition uses automatic language, Verbatim and word timings.
+  This excludes WAV loading, speech detection, speaker labels and formatting.
+  Use `--threads N` only for a controlled comparison with a fixed thread count.
+- The probe requires the pinned words and language for both public clips.
+  Every pass must match the initial text, language and word times exactly.
+  Across devices compare `word_sha256` for content and `result_sha256` for
+  content with timings. The pairs in `boundaries_ms` locate any shifts.
+  Validation and hashing happen outside the timed interval.
+
+Run the offline checks with `python3 harness/bin/test-benchmark-cohere.py`
+and `go -C cassini-go-recorder test ./internal/transcribe -run '^TestCohereBenchmarkReport$'`.

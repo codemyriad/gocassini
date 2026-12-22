@@ -289,6 +289,7 @@ jobs:
           # starting with its prefix. Stub docker, no daemon.
           ./harness/bin/test-stale-sweep.sh
           python3 ./harness/bin/test-seed-published-maintenance.py
+          python3 ./harness/bin/test-benchmark-cohere.py
           # The synthetic-meeting generator's self-overlap slide: a slid
           # turn is recorded at its slid start, the declared duration is
           # recomputed after sliding, and every track shares that extent.
