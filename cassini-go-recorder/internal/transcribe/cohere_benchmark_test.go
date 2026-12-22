@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,8 @@ type cohereClip struct {
 	MedianMS     float64    `json:"median_ms"`
 	Words        int        `json:"stable_timed_words"`
 	FirstMS      float64    `json:"first_ms"`
+	WordSHA256   string     `json:"word_sha256"`
+	Boundaries   [][2]int64 `json:"boundaries_ms"`
 	ResultSHA256 string     `json:"result_sha256"`
 }
 
@@ -51,6 +54,24 @@ func cohereResultDigest(t *testing.T, result RawCohereResult) string {
 	return fmt.Sprintf("%x", sha256.Sum256(data))
 }
 
+// Separate timing drift from content changes without printing any text.
+// Zero a private copy so the reference remains intact for the timed passes.
+func (c *cohereClip) summarize(t *testing.T, ref RawCohereResult) {
+	t.Helper()
+	c.Words = len(ref.Words)
+	c.ResultSHA256 = cohereResultDigest(t, ref)
+	ref.Words = slices.Clone(ref.Words)
+	c.Boundaries = make([][2]int64, len(ref.Words))
+	for i, w := range ref.Words {
+		if w.StartMS < 0 || w.EndMS < w.StartMS || float64(w.EndMS) > c.AudioMS {
+			t.Fatalf("%s: invalid timing at word %d", c.Name, i)
+		}
+		c.Boundaries[i] = [2]int64{w.StartMS, w.EndMS}
+		ref.Words[i].StartMS, ref.Words[i].EndMS = 0, 0
+	}
+	c.WordSHA256 = cohereResultDigest(t, ref)
+}
+
 func TestCohereBenchmarkReport(t *testing.T) {
 	clips := []cohereClip{{AudioMS: 1000, PassMS: [3]float64{250, 999, 100}}, {AudioMS: 3000, PassMS: [3]float64{900, 500, 750}}}
 	if x := cohereThroughput(clips); x != 4 || clips[0].MedianMS != 250 || clips[1].MedianMS != 750 || clips[0].PassMS[1] != 999 {
@@ -71,6 +92,13 @@ func TestCohereBenchmarkReport(t *testing.T) {
 		t.Fatal("missed timing drift")
 	}
 	changed = ref
+	var first, second = cohereClip{AudioMS: 1000}, cohereClip{AudioMS: 1000}
+	first.summarize(t, ref)
+	second.summarize(t, RawCohereResult{Text: "one", Words: []RawCohereWord{{Text: "one", EndMS: 101}}})
+	if first.WordSHA256 != second.WordSHA256 || first.ResultSHA256 == second.ResultSHA256 ||
+		first.Boundaries[0] != [2]int64{0, 100} || ref.Words[0].EndMS != 100 {
+		t.Fatal("failed to isolate timing drift")
+	}
 	changed.Language = "it"
 	if stableCoherePass(ref, changed) || cohereResultDigest(t, ref) == cohereResultDigest(t, changed) {
 		t.Fatal("missed language drift")
@@ -87,7 +115,22 @@ func TestCohereSharedFixtures(t *testing.T) {
 	if device != os.Getenv("CASSINI_STT_DEVICE") {
 		t.Fatal("wrong ExApp image for requested device")
 	}
-	const threads = 4
+	threads := DefaultNumThreadsForDevice(device)
+	if override := os.Getenv("CASSINI_BENCH_THREADS"); override != "" {
+		n, err := strconv.Atoi(override)
+		if err != nil || n < 1 || n > 16 {
+			t.Fatal("benchmark threads must be between 1 and 16")
+		}
+		threads = n
+	}
+	cachePopulated := false
+	if device == "cuda" {
+		entries, err := os.ReadDir(os.Getenv("CUDA_CACHE_PATH"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cachePopulated = len(entries) != 0
+	}
 	start := time.Now()
 	engine, err := NewTranscribeCppEngine("/model.gguf", "", device, threads)
 	load := time.Since(start)
@@ -104,6 +147,12 @@ func TestCohereSharedFixtures(t *testing.T) {
 		// libtranscribe.so from the checksum-pinned v0.6.0 CUDA archive in Dockerfile.exapp.cuda.
 		t.Fatal("unexpected CUDA library")
 	}
+	// Pin the complete public words and language, allowing device-specific
+	// alignment. A stable truncated or repeated answer is still wrong.
+	expected := map[string]string{
+		"fleurs-en.wav": "e57567c8d77a984479147d4c00d243f2af8b104f1110c0be88453522ee1977fe",
+		"jfk.wav":       "d38c1202d79911b16be6d49e33246a8819e8b32f4ca6a33071e8ab1b6a045ef5",
+	}
 	clips := []cohereClip{{Name: "fleurs-en.wav"}, {Name: "jfk.wav"}}
 	for i := range clips {
 		c := &clips[i]
@@ -118,8 +167,10 @@ func TestCohereSharedFixtures(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c.Words = len(ref.Words)
-		c.ResultSHA256 = cohereResultDigest(t, ref)
+		c.summarize(t, ref)
+		if c.WordSHA256 != expected[c.Name] {
+			t.Fatalf("%s: unrecognized reference words or language", c.Name)
+		}
 		for j := range c.PassMS {
 			start := time.Now()
 			got, err := engine.TranscribeRaw(samples, "verbatim")
@@ -137,6 +188,9 @@ func TestCohereSharedFixtures(t *testing.T) {
 		"runtime": engine.RuntimeIdentity(), "version": engine.Version(), "commit": TranscribeCppCommit,
 		"language": "auto", "style": "verbatim", "timestamps": "word", "warmups_per_clip": 1,
 		"load_ms": float64(load) / float64(time.Millisecond), "throughput_x": cohereThroughput(clips), "clips": clips,
+	}
+	if device == "cuda" {
+		report["cuda_cache_populated_before"] = cachePopulated
 	}
 	data, err := json.Marshal(report)
 	if err != nil {

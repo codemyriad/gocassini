@@ -59,7 +59,13 @@ This script starts the Go recorder and drives Go player clients through the shar
 
 ## Opt-in Cohere recorder benchmark
 
-Run from the repository root on Linux x86-64 with Go 1.25, cgo, Python
+Before choosing a recorder image, compare both startup and repeated
+recognition on the intended server. A GPU can finish a long recording
+faster while making a short one wait longer. The probe uses the recorder’s
+default thread count for a single stream on each device. It reports the
+count, the processor the engine actually selected and the image ID.
+
+Run from a clean checkout on Linux x86-64 with Go 1.25, cgo, Python
 3.9+, curl and local Docker. Use a compiler environment compatible with
 both images (for example Debian Bookworm). CUDA also needs the NVIDIA
 container runtime and host `nvidia-smi`. Set `MODEL` to an existing decoded
@@ -74,22 +80,40 @@ python3 harness/bin/benchmark-cohere.py cpu "$image:latest" "$MODEL" > cpu.json
 python3 harness/bin/benchmark-cohere.py cuda "$image:latest-cuda" "$MODEL" > cuda.json
 ```
 
-Docker can reuse cached tags. Supply image references pinned by digest
-for repeat runs. The script downloads and verifies only the public
-`samples/fleurs-en.wav` and `samples/jfk.wav` from transcribe.cpp fcdf11ce,
-builds the recorder test binary and runs it as the sole process in a
-read-only container with networking disabled. CUDA results require both
-native CUDA selection and an NVIDIA compute context matching that process.
-Use only successful command output. No transcript is included.
+Docker can reuse cached tags. Pin the images by digest for repeat runs.
+The script verifies the two public clips from transcribe.cpp fcdf11ce
+(`fleurs-en.wav` and `jfk.wav`). Use `--fixtures DIR` to supply cached
+copies and skip the download. The script builds the recorder test binary
+and runs it in a read-only container with networking disabled. No meeting
+audio or transcript text is included in the JSON report.
 
-`load_ms` covers engine creation including hashing, model and session setup.
-Each clip gets a first call (`first_ms`) followed by three timed calls to
-`TranscribeRaw` on the same engine, including word retrieval. Only the
-first clip pays any one-time initialization deferred until recognition.
-Every pass must match its first call’s text, detected language and timed
-words exactly. Compare each clip’s `result_sha256` across reports to check
-those same fields between devices. The hash is outside the timed interval. With four session
-threads, automatic language, Verbatim and word timestamps, `throughput_x`
-is total audio milliseconds divided by the sum of clip median milliseconds.
-This excludes WAV loading, VAD and formatting. Run the offline regression
-with `go -C cassini-go-recorder test ./internal/transcribe -run '^TestCohereBenchmarkReport$'`.
+CPU produces a one-element array. CUDA produces two entries from separate
+containers using the same image. Both share a temporary writable driver
+cache that starts empty and is removed afterwards. The second entry's
+`cuda_cache_populated_before` shows whether the first process left files
+there. The driver decides whether to reuse them. Host file caches and
+other workloads can also affect startup.
+
+CUDA requires both a native CUDA selection and an NVIDIA compute process
+matching the container. On nested Linux hosts with direct GPU access,
+`--nvidia-driver-dir DIR` selects GPU 0 through the NVIDIA device nodes
+and mounts the matching host libraries read-only. The report records the
+access method, GPU, driver and compute capability. Use a local Docker
+daemon so the host information and process IDs refer to the same machine.
+
+- `load_ms` covers engine creation including hashing, model and session setup.
+- `first_ms` times the first call for each clip including word retrieval.
+  Only the first clip pays initialization deferred until recognition.
+- `throughput_x` divides total audio duration by the sum of the two clip
+  medians over three further passes per clip. At 10×, a minute takes six
+  seconds. Recognition uses automatic language, Verbatim and word timings.
+  This excludes WAV loading, speech detection, speaker labels and formatting.
+  Use `--threads N` only for a controlled comparison with a fixed thread count.
+- The probe requires the pinned words and language for both public clips.
+  Every pass must match the initial text, language and word times exactly.
+  Across devices compare `word_sha256` for content and `result_sha256` for
+  content with timings. The pairs in `boundaries_ms` locate any shifts.
+  Validation and hashing happen outside the timed interval.
+
+Run the offline checks with `python3 harness/bin/test-benchmark-cohere.py`
+and `go -C cassini-go-recorder test ./internal/transcribe -run '^TestCohereBenchmarkReport$'`.
