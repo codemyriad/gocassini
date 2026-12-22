@@ -21,10 +21,14 @@ fi
 mkdir -p "$WORK_DIR" "$OUT_DIR"
 
 if [[ ! -d "$WORK_DIR/src/.git" ]]; then
-  git clone --filter=blob:none --no-checkout "$REPO_URL" "$WORK_DIR/src"
+  git init -q "$WORK_DIR/src"
+  git -C "$WORK_DIR/src" remote add origin "$REPO_URL"
 fi
-git -C "$WORK_DIR/src" fetch --depth=1 origin "$PIN_COMMIT" 2>/dev/null || true
-git -C "$WORK_DIR/src" checkout --force "$PIN_COMMIT"
+# Fetch the complete pinned tree once. A reused workspace can build offline.
+if ! git -C "$WORK_DIR/src" cat-file -e "$PIN_COMMIT^{commit}" 2>/dev/null; then
+  git -C "$WORK_DIR/src" fetch --depth=1 origin "$PIN_COMMIT"
+fi
+git -C "$WORK_DIR/src" checkout --detach --force "$PIN_COMMIT"
 
 generator_args=()
 if command -v ninja >/dev/null 2>&1; then
@@ -33,42 +37,29 @@ fi
 
 jobs="${TRANSCRIBE_BUILD_JOBS:-$(nproc 2>/dev/null || echo 2)}"
 
-# On x86-64, build runtime-dispatched CPU backend modules (GGML_CPU_ALL_VARIANTS
-# + TRANSCRIBE_GGML_BACKEND_DL) so older CPUs/VMs load libggml-cpu-x64.so
-# without SIGILL while AVX2/FMA hosts load their native tier at runtime.
-# On ARM64, Debian Bookworm's GCC 12 lacks -march=armv9.2-a (needed by
-# GGML_CPU_ALL_VARIANTS), while GGML_NATIVE=OFF already builds portable armv8-a.
-arch="$(uname -m)"
-cpu_variant_args=()
-if [[ "$arch" == "x86_64" || "$arch" == "amd64" ]]; then
-  cpu_variant_args=(
-    -DTRANSCRIBE_GGML_BACKEND_DL=ON
-    -DGGML_CPU_ALL_VARIANTS=ON
-    -DTRANSCRIBE_X86_CONSERVATIVE=ON
-  )
-fi
+inference="$(cd "$(dirname "$0")" && pwd)/inference"
+case "$(uname -m)" in
+  x86_64|amd64) isa=x86_64 ;;
+  aarch64|arm64) isa=arm64 ;;
+  *) echo "Unsupported Cohere CPU architecture" >&2; exit 1 ;;
+esac
+for name in transcribe-cpu-pool cpu-encoder-cancel cpu "$isa"; do
+  patch --batch --forward --fuzz=0 -p1 -d "$WORK_DIR/src" < "$inference/patches/$name.patch"
+done
 
-# shellcheck disable=SC2016
-cmake -S "$WORK_DIR/src" -B "$WORK_DIR/build" "${generator_args[@]}" \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
-  -DCMAKE_INSTALL_RPATH='$ORIGIN' \
-  -DTRANSCRIBE_BUILD_SHARED=ON \
-  "${cpu_variant_args[@]}" \
-  -DGGML_NATIVE=OFF \
-  -DTRANSCRIBE_USE_OPENMP=OFF \
-  -DTRANSCRIBE_BUILD_TESTS=OFF \
-  -DTRANSCRIBE_BUILD_EXAMPLES=OFF \
-  -DTRANSCRIBE_BUILD_TOOLS=OFF
+# Stage only the transcribe.cpp C ABI and its CPU dependencies. Never put
+# these CPU modules in the CUDA directory or resolve a GPU at CPU startup.
+cmake -S "$inference" -B "$WORK_DIR/inference-build" "${generator_args[@]}" \
+  -DZI_TRANSCRIBE_SOURCE="$(realpath "$WORK_DIR/src")" \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build "$WORK_DIR/inference-build" -j"$jobs"
+cmake --install "$WORK_DIR/inference-build" --component nc-cpu --prefix "$(realpath "$OUT_DIR")"
 
-cmake --build "$WORK_DIR/build" -j"$jobs"
+# Load exactly the staged files via dlopen, as the Go recorder does. The
+# check covers the C ABI, and does not load model weights or require a GPU.
+cc -I"$WORK_DIR/src/include" "$inference/tests/nc.c" -ldl -o "$WORK_DIR/check-nc"
+"$WORK_DIR/check-nc" "$(realpath "$OUT_DIR")/libtranscribe.so"
 
-find "$WORK_DIR/build" -maxdepth 4 \( -type f -o -type l \) \( -name 'libtranscribe.so*' -o -name 'libggml*.so*' \) -exec cp -a {} "$OUT_DIR/" \;
-
-if [[ ! -e "$OUT_DIR/libtranscribe.so" ]]; then
-  echo "ERROR: libtranscribe.so was not produced in $OUT_DIR" >&2
-  exit 1
-fi
-
-printf 'transcribe_cpp=0.6.0\ncommit=%s\narch=%s\n' "$PIN_COMMIT" "$(uname -m)" > "$OUT_DIR/transcribe-cpp-buildinfo.txt"
+printf 'transcribe_cpp=0.6.0\ncommit=%s\narch=%s\nzirmeto_inference=%s\n' \
+  "$PIN_COMMIT" "$(uname -m)" "$(cat "$inference/REVISION")" > "$OUT_DIR/transcribe-cpp-buildinfo.txt"
 ls -la "$OUT_DIR"
