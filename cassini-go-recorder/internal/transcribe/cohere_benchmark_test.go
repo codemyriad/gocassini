@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -115,14 +114,13 @@ func TestCohereSharedFixtures(t *testing.T) {
 	if device != os.Getenv("CASSINI_STT_DEVICE") {
 		t.Fatal("wrong ExApp image for requested device")
 	}
-	threads := DefaultNumThreadsForDevice(device)
-	if override := os.Getenv("CASSINI_BENCH_THREADS"); override != "" {
-		n, err := strconv.Atoi(override)
-		if err != nil || n < 1 || n > 16 {
-			t.Fatal("benchmark threads must be between 1 and 16")
-		}
-		threads = n
+	cfg := DefaultBuildConfig()
+	if cfg.Device != device {
+		t.Fatal("recorder device differs from the requested benchmark")
 	}
+	budget, automatic := cfg.threadBudget()
+	pass := passConfig{Backend: CohereBackend, Device: device, NumThreads: budget, automaticThreads: automatic}
+	threads := pass.recognizerThreads()
 	cachePopulated := false
 	if device == "cuda" {
 		entries, err := os.ReadDir(os.Getenv("CUDA_CACHE_PATH"))
@@ -185,6 +183,7 @@ func TestCohereSharedFixtures(t *testing.T) {
 	}
 	report := map[string]any{
 		"backend": device, "threads": threads, "model": engine.ModelIdentity(),
+		"thread_budget": budget, "managed_threads": cfg.managedThreads,
 		"runtime": engine.RuntimeIdentity(), "version": engine.Version(), "commit": TranscribeCppCommit,
 		"language": "auto", "style": "verbatim", "timestamps": "word", "warmups_per_clip": 1,
 		"load_ms": float64(load) / float64(time.Millisecond), "throughput_x": cohereThroughput(clips), "clips": clips,
