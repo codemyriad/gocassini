@@ -42,6 +42,9 @@ run_streamer() {
   || fail "prebuilt publisher failed"
 tail -n +3 "$TMP_DIR/default.args" | cmp - "$TMP_DIR/prebuilt.args" \
   || fail "prebuilt publisher received different arguments"
+if (cd "$TMP_DIR/rotator" && GO_ROTATOR_BIN=../bin/go run_streamer "$TMP_DIR/relative.args"); then
+  fail "a relative path to an executable publisher must be refused"
+fi
 if GO_ROTATOR_BIN="$TMP_DIR/missing" run_streamer "$TMP_DIR/missing.args"; then
   fail "a missing publisher must not fall through to go run"
 fi

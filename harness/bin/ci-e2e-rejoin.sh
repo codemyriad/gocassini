@@ -73,9 +73,9 @@ log "Starting local Nextcloud Talk stack for CI (leave/rejoin)"
 # in the recorder's fixed capture window. Prepare both publishers before
 # starting the clock, including on a runner with empty Go and media caches.
 log "Building recorder and publisher before capture"
-go build -C "$RECORDER_DIR" -o "$REJOIN_DIR/recorder" ./cmd/gocassini
+go build -C "$RECORDER_DIR" -buildvcs=false -o "$REJOIN_DIR/recorder" ./cmd/gocassini
 export GO_ROTATOR_BIN="$REJOIN_DIR/publisher"
-go build -C "${GO_ROTATOR_DIR:-$TEST_DIR/go-talk-rotator}" -o "$GO_ROTATOR_BIN" .
+go build -C "${GO_ROTATOR_DIR:-$TEST_DIR/go-talk-rotator}" -buildvcs=false -o "$GO_ROTATOR_BIN" .
 if [[ -z "${MEDIA_PREFIX:-}" && -z "${MEDIA_PREFIXES:-}" && "${PREPARE:-1}" == "1" ]]; then
   export MEDIA_PREFIX="$REJOIN_DIR/sample"
   "$SCRIPT_DIR/prepare-media.sh" --prefix "$MEDIA_PREFIX"
