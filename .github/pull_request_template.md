@@ -11,6 +11,14 @@ Open it as a draft while you are still changing it.
 
 <!-- Tests you added or ran, or the steps you followed by hand. -->
 
+## AI assistance
+
+<!--
+Optional, but appreciated: if an AI tool helped write this, say which one and
+how. It doesn't change how we review: we judge the pull request, not how it
+was written.
+-->
+
 ## Checklist
 
 - [ ] A new feature or a change in behaviour was agreed in an issue first.

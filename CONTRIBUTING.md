@@ -41,6 +41,11 @@ open an issue for a security vulnerability: see [SECURITY.md](SECURITY.md).
   when it is complete and the checks pass.
 - Keep changes scoped to one behavioral or release-readiness concern. Put
   unrelated fixes, clean-ups and formatting changes in their own pull requests.
+- **Say if an AI tool helped.** We'd like to know which tool and how you used
+  it, in the pull request description or a `Co-Authored-By` line. It isn't
+  required, and it doesn't change the review: a good pull request is welcome
+  however it was written. You are still responsible for every line, so read and
+  test what a tool produced before you submit it.
 - Include tests or a clear verification note when changing runtime behavior.
 - Add a `changelog.d/` fragment for user-facing changes, install/release
   behavior, app-store metadata, security posture, or operator documentation.
