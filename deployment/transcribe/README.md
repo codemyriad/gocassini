@@ -10,10 +10,16 @@ The CUDA image installs the CPU and CUDA bundles in separate directories.
 The operator’s device selection still determines which bundle loads. The
 CPU package requires no GPU driver.
 
+For word times, the CPU runtime scores the labels present in the decoded
+text and a blank that represents gaps. The same alignment algorithm still
+chooses start and end times. This reduces CPU work and temporary memory,
+especially in a busy recorder. The build compares these times against a
+full calculation on synthetic speech frames. The CUDA bundle is unchanged.
+
 ## Build and verify the CPU bundle
 
-Run on Linux x86-64 or Arm64 with a C and C++ toolchain, Git, CMake and
-patch. Ninja is optional.
+Run on Linux x86-64 or Arm64 with a C and C++ toolchain, Git and CMake.
+Ninja is optional.
 
 ```sh
 out=$(mktemp -d)
@@ -23,7 +29,9 @@ cat "$out/transcribe-cpp-buildinfo.txt"
 
 The build verifies the installed library’s symbols, ABI sizes and backend
 initialization with the same dynamic loading pattern as the recorder.
-Pass a second directory to reuse a local source checkout. The recorder CI
+An optional second argument names a dedicated work directory. The script
+reuses its local source checkout, resetting it to the pinned revision on
+each build. Use a directory with no edits to preserve. The recorder CI
 job also runs the Italian speech and word timing tests against this bundle.
 
 ## Verify the CUDA bundle
@@ -51,7 +59,7 @@ a GPU. The recorder smoke test later transcribes speech on a real GPU.
 ## Refreshing the source
 
 `inference/REVISION` pins the Zirmeto inference sources. The snapshot is
-the CPU build subset of [the shared source tree](https://github.com/codemyriad/zirmeto-inference/tree/5cc6baa6ace69a51b50952cb6114e3f7846bd097).
+the CPU build subset of [the shared source tree](https://github.com/codemyriad/zirmeto-inference/tree/ff910fdb9b050b2f626ceac2ca7a8ef231ed7c95).
 It allows container builds using only this checkout and public transcribe.cpp.
 To refresh from a reviewed upstream revision, start with an empty staging directory.
 
@@ -59,7 +67,7 @@ To refresh from a reviewed upstream revision, start with an empty staging direct
 revision=$(git -C "$INFERENCE" rev-parse HEAD)
 stage=$(mktemp -d)
 git -C "$INFERENCE" archive "$revision" CMakeLists.txt cmake cpu inference.c inference.h \
-  tests/nc.c patches/{transcribe-cpu-pool,cpu-encoder-cancel,cpu,arm64,x86_64}.patch |
+  tests/{nc.c,ctc.cpp} patches/{transcribe-cpu-pool,cpu-encoder-cancel,cpu,arm64,x86_64,ctc}.patch |
   tar xf - -C "$stage"
 echo "$revision" > "$stage/REVISION"
 diff -ru deployment/transcribe/inference "$stage"

@@ -29,7 +29,7 @@ typedef struct {
     int64_t start_ms, end_ms;
 } zi_word;
 
-// Each session owns one memory-mapped Cohere model and one reusable decoder.
+// A CPU session owns one memory-mapped Cohere model and one reusable decoder.
 // Serialize calls per session except zi_cancel. Join callers before zi_close.
 // On failure a non-null out is set to NULL.
 int zi_open_cohere(const char *gguf, int threads, zi_session **out);
@@ -37,6 +37,11 @@ int zi_open_cohere(const char *gguf, int threads, zi_session **out);
 // fixes process discovery to CPU plus the requested compiled module. The
 // legacy entry point always requests CPU. Keep the verified model file
 // available and unchanged through close for a possible CPU reload.
+//
+// The separate Android OpenCL build also accepts "opencl-encoder" for
+// verified Nano files. Each paired session owns a second model on the GPU.
+// Run it only in a disposable process. The host must retry failures and
+// partial outputs on its own CPU runtime. No in-process fallback.
 int zi_open_backend(const char *gguf, int threads, const char *backend, zi_session **out);
 // Inspect after each run. Borrowed until next run or close. Fallback is
 // the original backend error code (0 if no fallback was necessary).
@@ -55,7 +60,8 @@ void zi_cancel(zi_session *session);
 void zi_clear_cancel(zi_session *session);
 
 // ZI_OK publishes a complete result. ZI_OUTPUT_TRUNCATED and ZI_OUTPUT_REPETITION
-// publish partial results. All other statuses hide the previous result, including
+// publish partial results on ordinary backends. The experimental OpenCL
+// pair exposes complete results only. All other statuses hide the previous result, including
 // on cancellation. Text is borrowed UTF-8 until the next run or close. Language may
 // be NULL or empty when the backend cannot identify it.
 const char *zi_full_text(const zi_session *session);
