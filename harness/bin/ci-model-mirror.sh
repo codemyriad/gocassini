@@ -25,7 +25,9 @@ set -euo pipefail
 NAME=cassini-ci-model-mirror
 VOLUME=cassini-ci-model-mirror-cache
 IMAGE="${MODEL_MIRROR_IMAGE:-nginx:1.31-alpine}"
-PORT="${MODEL_MIRROR_PORT:-28480}"
+# shellcheck source=./lib/ci-ports.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/ci-ports.sh"
+PORT="$MODEL_MIRROR_PORT"
 CONF="$(cd "$(dirname "${BASH_SOURCE[0]}")/../config/model-mirror" && pwd)/default.conf"
 
 log() { printf '[model-mirror] %s\n' "$*" >&2; }

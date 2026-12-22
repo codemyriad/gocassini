@@ -46,6 +46,59 @@ class InfrastructureTests(unittest.TestCase):
         for threshold in ("nan", "0", "-1", "1.1"):
             self.assertNotEqual(self.quality(["hello"], expected="hello", minimum=threshold).returncode, 0)
 
+    def test_talk_ports_reserve_janus_and_the_persistent_model_mirror(self):
+        result = subprocess.run(["bash", "-euc", """
+            unset MODEL_MIRROR_PORT NEXTCLOUD_HOST_PORT
+            source harness/bin/lib/ci-ports.sh
+            for ((pid = 0; pid < 900; pid++)); do
+                harness_talk_nextcloud_port "$pid"
+            done
+            harness_talk_nextcloud_port 2294480
+            MODEL_MIRROR_PORT=28189 harness_talk_nextcloud_port 88
+            MODEL_MIRROR_PORT=28187 harness_talk_nextcloud_port 87
+            MODEL_MIRROR_PORT=28999 harness_talk_nextcloud_port 899
+            NEXTCLOUD_HOST_PORT=37580 harness_talk_nextcloud_port 88
+        """], cwd=ROOT, env=self.env, text=True, capture_output=True, check=True)
+        ports = list(map(int, result.stdout.splitlines()))
+        self.assertEqual(len(ports), 905)
+        for pid, port in enumerate(ports[:900]):
+            self.assertIn(port, range(28100, 29000))
+            self.assertNotIn(port, (28188, 28480))
+            if 28100 + pid not in (28188, 28480):
+                self.assertEqual(port, 28100 + pid)
+        for port, mirror in zip(ports[900:904], (28480, 28189, 28187, 28999)):
+            self.assertIn(port, range(28100, 29000))
+            self.assertNotIn(port, (28188, mirror))
+        self.assertEqual(ports[-1], 37580)
+
+    def test_talk_signaling_avoids_the_port_published_by_the_mirror(self):
+        self.executable("docker", '''
+            import sys
+            if sys.argv[1:3] == ["network", "inspect"]:
+                print("172.17.0.1")
+        ''')
+        self.executable("curl", "pass")
+        for override in ("", "28189"):
+            with self.subTest(override=override):
+                mirror = self.run_script("harness/bin/ci-model-mirror.sh", MODEL_MIRROR_PORT=override)
+                self.assertEqual(mirror.returncode, 0, mirror.stderr)
+                cache_port = mirror.stdout.strip().rsplit(":", 1)[-1]
+                self.assertEqual(cache_port, override or "28480")
+                # Force a collision where the Talk harness renders the signaling allowlist.
+                result = subprocess.run(["bash", "-euc", '''
+                    SCRIPT_DIR=$PWD/harness/bin
+                    HARNESS_DIR=$PWD/harness
+                    IMAGE_REF=test APP_ID=test APP_VERSION=1 APP_SECRET=test TALK_RECORDING_SECRET=test
+                    source "$SCRIPT_DIR/lib/talk-roundtrip.sh" >&2
+                    echo "$NEXTCLOUD_HOST_PORT"
+                '''], cwd=ROOT, env=dict(self.env, MODEL_MIRROR_PORT=override, NEXTCLOUD_HOST_PORT=cache_port),
+                    text=True, capture_output=True, check=True)
+                chosen = result.stdout.strip()
+                self.assertNotIn(chosen, (cache_port, "28188"))
+                lines = (self.directory / "signaling.conf").read_text().splitlines()
+                ports = {line.rsplit(":", 1)[-1] for line in lines if line.startswith("url = http://")}
+                self.assertEqual(ports, {chosen})
+
     def test_phase_timing_preserves_command_failure(self):
         script = self.directory / "phases.sh"
         script.write_text('''#!/usr/bin/env bash
