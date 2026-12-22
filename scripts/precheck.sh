@@ -71,8 +71,10 @@ fi
 if ((${#shellcheck_cmd[@]})); then
   # Batches across every CPU, as in lint.yml: one call checks the scripts one
   # after another. Batches of 20 keep Docker's per-call start-up small.
+  # getconf, not nproc: macOS has no nproc.
+  cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
   if files '*.sh' | sort -z \
-      | xargs -0 -n 20 -P "$(nproc)" "${shellcheck_cmd[@]}" -x --source-path=SCRIPTDIR --severity=style; then
+      | xargs -0 -n 20 -P "$cpus" "${shellcheck_cmd[@]}" -x --source-path=SCRIPTDIR --severity=style; then
     echo ok
   else
     failed+=(shellcheck)
@@ -86,7 +88,11 @@ if [[ -z "$actionlint_version" ]]; then
   echo "could not read ACTIONLINT_VERSION from .github/workflows/lint.yml" >&2
   failed+=(actionlint)
 else
-  if command -v actionlint >/dev/null; then
+  # actionlint runs shellcheck on every `run:` block, and silently skips that
+  # when shellcheck is not on PATH (exiting 0). So a local actionlint is used
+  # only next to a local shellcheck; otherwise the Docker image, which ships
+  # both.
+  if command -v actionlint >/dev/null && command -v shellcheck >/dev/null; then
     actionlint_cmd=(actionlint)
     installed="$(actionlint -version | head -n1)"
     if [[ "$installed" != "$actionlint_version" ]]; then
@@ -96,7 +102,7 @@ else
     actionlint_cmd=(docker run --rm -v "$ROOT:/repo" -w /repo "rhysd/actionlint:$actionlint_version")
   else
     actionlint_cmd=()
-    echo "actionlint not found, and no docker to run it from: install actionlint $actionlint_version" >&2
+    echo "actionlint needs shellcheck on PATH, or docker to run both: install actionlint $actionlint_version and shellcheck" >&2
     failed+=(actionlint)
   fi
   if ((${#actionlint_cmd[@]})); then
