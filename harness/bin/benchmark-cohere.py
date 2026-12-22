@@ -63,7 +63,19 @@ def checked_commit():
     return output("git", "rev-parse", "HEAD")
 
 
+def thread_environment(threads, operator_budget):
+    # Clear any baked values. The operator sets a host ceiling and uses one
+    # stream at a time. Replay a supplied ceiling without guessing the reserve.
+    return {
+        "CASSINI_STT_NUM_THREADS": str(threads or operator_budget or ""),
+        "CASSINI_STT_THREADS_MANAGED": "1" if operator_budget else "",
+        "CASSINI_STT_STREAM_CONCURRENCY": "1",
+    }
+
+
 def measure(args, work):
+    if args.operator_budget and args.backend != "cpu":
+        raise SystemExit("The operator CPU budget only applies to CPU images")
     endpoint = output("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
     if not endpoint.startswith("unix://") or not os.getenv("DOCKER_HOST", "unix://").startswith("unix://"):
         raise SystemExit("Use a local Docker socket on the machine being measured")
@@ -84,7 +96,9 @@ def measure(args, work):
            "./internal/transcribe")
     if commit != checked_commit():
         raise SystemExit("Recorder checkout changed during build")
-    flags = ["-e", f"CASSINI_BENCH_THREADS={args.threads}"] if args.threads else []
+    flags = []
+    for key, value in thread_environment(args.threads, args.operator_budget).items():
+        flags.extend(["-e", f"{key}={value}"])
     if args.backend == "cpu":
         if args.nvidia_driver_dir:
             raise SystemExit("Driver mapping is only valid for CUDA")
@@ -141,8 +155,15 @@ def run(args, work, flags, commit, image=None):
             raise SystemExit("Unexpected reported backend")
         if cuda:
             report["gpu_access"] = "device-mappings" if args.nvidia_driver_dir else "docker-gpus"
+        policy = "override" if args.threads else "standalone"
+        if args.operator_budget:
+            if not report["managed_threads"] or report["thread_budget"] != args.operator_budget:
+                raise SystemExit("Recorder did not receive the operator budget")
+            policy = "operator-budget"
+        if args.threads and report["threads"] != args.threads:
+            raise SystemExit("Recorder did not apply the requested override")
         report.update(hardware=hardware, image_id=image, device_log=proof,
-                      recorder_commit=commit, thread_policy="override" if args.threads else "recorder")
+                      recorder_commit=commit, thread_policy=policy)
         return report
     finally:
         output("docker", "rm", "-f", container)
@@ -153,7 +174,10 @@ if __name__ == "__main__":
     parser.add_argument("backend", choices=("cpu", "cuda"))
     parser.add_argument("image")
     parser.add_argument("model", type=Path)
-    parser.add_argument("--threads", type=int, choices=range(1, 17), help="override recorder default")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--threads", type=int, choices=range(1, 17), help="force a standalone recorder count")
+    group.add_argument("--operator-budget", type=int, choices=range(1, 17),
+                       help="replay the CPU budget after the Nextcloud operator reserve")
     parser.add_argument("--fixtures", type=Path, help="directory containing both pinned public WAVs")
     parser.add_argument("--nvidia-driver-dir", type=Path, help="use explicit GPU 0 devices and driver libraries")
     with tempfile.TemporaryDirectory() as temp:

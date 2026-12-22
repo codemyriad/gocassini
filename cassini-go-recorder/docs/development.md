@@ -61,9 +61,27 @@ This script starts the Go recorder and drives Go player clients through the shar
 
 Before choosing a recorder image, compare both startup and repeated
 recognition on the intended server. A GPU can finish a long recording
-faster while making a short one wait longer. The probe uses the recorder’s
-default thread count for a single stream on each device. It reports the
-count, the processor the engine actually selected and the image ID.
+faster while making a short one wait longer. The probe reports the thread count,
+the processor the engine actually selected and the image ID.
+
+**Choose the matching CPU setting.** Nextcloud's operator reserves CPU
+capacity for Talk and runs one speaker stream at a time. Its child receives
+a thread budget, logged as `thread_budget`. On x86-64 each Nano CPU recognizer
+uses at most four of those threads. More can spend longer waiting for each
+other between words than they save on computation. On an eight-thread server
+with the default two reserved, the operator allows six and Nano uses four.
+With only two available it uses two. ARM64, other recognizers and CUDA keep
+their existing settings.
+
+- Use `--operator-budget 6` to replay the operator's six-thread ceiling in
+  the CPU probe. Supply the actual budget for the installation being tested.
+  The probe runs without the operator and cannot infer a custom reserve.
+- With no option the probe reports the **standalone recorder** default.
+  In standalone multi-stream builds, streams share the entire budget before
+  the per-recognizer limit applies.
+- Use `--threads 6` for a controlled comparison with exactly six threads.
+  This matches a standalone `CASSINI_STT_NUM_THREADS=6` override. The
+  Nextcloud operator discards inherited overrides and sets its own ceiling.
 
 Run from a clean checkout on Linux x86-64 with Go 1.25, cgo, Python
 3.9+, curl and local Docker. Use a compiler environment compatible with
@@ -108,7 +126,6 @@ daemon so the host information and process IDs refer to the same machine.
   medians over three further passes per clip. At 10×, a minute takes six
   seconds. Recognition uses automatic language, Verbatim and word timings.
   This excludes WAV loading, speech detection, speaker labels and formatting.
-  Use `--threads N` only for a controlled comparison with a fixed thread count.
 - The probe requires the pinned words and language for both public clips.
   Every pass must match the initial text, language and word times exactly.
   Across devices compare `word_sha256` for content and `result_sha256` for

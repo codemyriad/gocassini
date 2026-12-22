@@ -104,12 +104,15 @@ func TestApplyToEnv(t *testing.T) {
 	// CPU: no VRAM probe, device pinned so the child cannot re-detect, and the
 	// thread budget (cores minus reserve) rather than the CUDA single thread.
 	probeGPUFreeMB = func() (int, bool) { return 0, false }
-	out, err := l.applyToEnv([]string{"X=1", "CASSINI_STT_DEVICE=cuda"}, deviceCPU, modelParakeetUltraInt8)
+	out, err := l.applyToEnv([]string{"X=1", "CASSINI_STT_DEVICE=cuda", "CASSINI_STT_THREADS_MANAGED=0", "CASSINI_STT_NUM_THREADS=12"}, deviceCPU, modelParakeetUltraInt8)
 	if err != nil {
 		t.Fatalf("CPU applyToEnv() error = %v", err)
 	}
 	if !contains(out, "CASSINI_STT_DEVICE=cpu") ||
 		!contains(out, "CASSINI_STT_NUM_THREADS=6") ||
+		!contains(out, "CASSINI_STT_THREADS_MANAGED=1") ||
+		countKey(out, "CASSINI_STT_THREADS_MANAGED=") != 1 ||
+		countKey(out, "CASSINI_STT_NUM_THREADS=") != 1 ||
 		!contains(out, "CASSINI_STT_STREAM_CONCURRENCY=1") ||
 		!contains(out, "X=1") {
 		t.Errorf("CPU policy not applied (device=cpu, 6 threads, one recognizer): %v", out)
@@ -148,6 +151,7 @@ func TestApplyToEnv(t *testing.T) {
 	}
 	if !contains(out, "CASSINI_STT_DEVICE=cuda") ||
 		!contains(out, "CASSINI_STT_NUM_THREADS=1") ||
+		!contains(out, "CASSINI_STT_THREADS_MANAGED=1") ||
 		!contains(out, "CASSINI_STT_STREAM_CONCURRENCY=1") {
 		t.Errorf("CUDA policy not pinned to cuda/one thread/one recognizer: %v", out)
 	}

@@ -51,11 +51,13 @@ STACK_TOPOLOGY=(
   --recording-backend legacy
 )
 
+REJOIN_DIR="$(mktemp -d /tmp/cassini-rejoin.XXXXXXXX)"
 cleanup() {
   if [[ -n "${JANUS_MONITOR_PID:-}" ]] && kill -0 "$JANUS_MONITOR_PID" 2>/dev/null; then
     kill "$JANUS_MONITOR_PID"
     wait "$JANUS_MONITOR_PID" || true
   fi
+  rm -rf "$REJOIN_DIR"
   log "Cleaning up local test stack"
   "$REPO_ROOT/bin/cassini" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
 }
@@ -66,6 +68,18 @@ log "Starting local Nextcloud Talk stack for CI (leave/rejoin)"
 # --reset: e2e wants a deterministic fresh stack; a leaked project from an
 # earlier aborted run must not fail the bring-up guard.
 "$REPO_ROOT/bin/cassini" dev stack up "${STACK_TOPOLOGY[@]}" --reset
+
+# Neither compilation nor rendering the first publisher's video belongs
+# in the recorder's fixed capture window. Prepare both publishers before
+# starting the clock, including on a runner with empty Go and media caches.
+log "Building recorder and publisher before capture"
+go build -C "$RECORDER_DIR" -buildvcs=false -o "$REJOIN_DIR/recorder" ./cmd/gocassini
+export GO_ROTATOR_BIN="$REJOIN_DIR/publisher"
+go build -C "${GO_ROTATOR_DIR:-$TEST_DIR/go-talk-rotator}" -buildvcs=false -o "$GO_ROTATOR_BIN" .
+if [[ -z "${MEDIA_PREFIX:-}" && -z "${MEDIA_PREFIXES:-}" && "${PREPARE:-1}" == "1" ]]; then
+  export MEDIA_PREFIX="$REJOIN_DIR/sample"
+  "$SCRIPT_DIR/prepare-media.sh" --prefix "$MEDIA_PREFIX"
+fi
 
 log "Creating temporary room for CI capture"
 CALL_URL="$(create_room_with_retry "$CALL_NAME")"
@@ -92,7 +106,7 @@ fi
 
 (
   cd "$RECORDER_DIR"
-  go run ./cmd/gocassini \
+  "$REJOIN_DIR/recorder" \
     --mode talk \
     --retain-video="${RETAIN_VIDEO:-true}" \
     --call-url "$CALL_URL" \

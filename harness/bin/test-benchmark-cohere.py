@@ -14,6 +14,17 @@ CUDA = "cohere_v2: using cuda backend: CUDA0"
 
 
 class RecorderProofTest(unittest.TestCase):
+    def test_operator_budget_is_distinct_from_standalone_override(self):
+        env = probe["thread_environment"]
+        self.assertEqual(env(None, 6), {
+            "CASSINI_STT_NUM_THREADS": "6",
+            "CASSINI_STT_THREADS_MANAGED": "1",
+            "CASSINI_STT_STREAM_CONCURRENCY": "1",
+        })
+        self.assertEqual(env(6, None)["CASSINI_STT_NUM_THREADS"], "6")
+        self.assertEqual(env(6, None)["CASSINI_STT_THREADS_MANAGED"], "")
+        self.assertEqual(env(None, None)["CASSINI_STT_NUM_THREADS"], "")
+
     def test_requires_exact_compute_pid(self):
         apps = "1112, GPU-unrelated\n 112, GPU-recorder\n"
         self.assertEqual(compute_device(apps, "112"), "GPU-recorder")

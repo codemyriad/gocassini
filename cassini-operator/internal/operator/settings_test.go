@@ -29,6 +29,7 @@ func TestChildEnvStripsImageModelPinAndStaleQuality(t *testing.T) {
 		"CASSINI_STT_MODEL=parakeet-tdt-0.6b-v3-int8",
 		"CASSINI_STT_QUALITY=fast",
 		"CASSINI_STT_NUM_THREADS=8",
+		"CASSINI_STT_THREADS_MANAGED=1",
 		"CASSINI_STT_DEVICE=cpu",
 		"CASSINI_STT_ADDITIONAL_MODELS=parakeet-tdt-0.6b-v3-int8",
 		"CASSINI_TRANSCRIPTION_TERMS=[\"stale\"]",
@@ -47,6 +48,9 @@ func TestChildEnvStripsImageModelPinAndStaleQuality(t *testing.T) {
 	}
 	if _, ok := envValue(env, envSTTDevice); ok {
 		t.Fatalf("CASSINI_STT_DEVICE must be stripped when no device override; env=%v", env)
+	}
+	if _, ok := envValue(env, envSTTThreadsManaged); ok {
+		t.Fatal("inherited thread policy must be stripped")
 	}
 	if _, ok := envValue(env, envSTTNumThreads); ok {
 		t.Fatalf("CASSINI_STT_NUM_THREADS must be stripped; env=%v", env)

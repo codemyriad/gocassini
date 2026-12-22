@@ -96,6 +96,7 @@ const (
 
 	envSTTQuality           = "CASSINI_STT_QUALITY"
 	envSTTNumThreads        = "CASSINI_STT_NUM_THREADS"
+	envSTTThreadsManaged    = "CASSINI_STT_THREADS_MANAGED"
 	envSTTStreamConcurrency = "CASSINI_STT_STREAM_CONCURRENCY"
 	envSTTAdditionalModels  = "CASSINI_STT_ADDITIONAL_MODELS"
 	envTranscriptionTerms   = "CASSINI_TRANSCRIPTION_TERMS"
@@ -517,8 +518,8 @@ func (s STTSettings) effectiveStyle() string {
 //     when the user set an explicit override, so otherwise the recorder's
 //     auto-detect + tier resolution takes over (the deployed image pins
 //     CASSINI_STT_MODEL=int8, which must NOT shadow the chosen tier).
-//   - CASSINI_STT_NUM_THREADS is always stripped: thread count is a host concern
-//     the recorder derives from the core count; a baked value would override it.
+//   - Thread settings always come from resource admission. Strip inherited
+//     counts and their managed marker before applying this host's budget.
 //   - CASSINI_STT_ADDITIONAL_MODELS is always stripped. Unreviewed secondary
 //     graphs could fall back to CPU or allocate another model outside the
 //     operator's GPU/RAM admission budget.
@@ -539,6 +540,7 @@ func (s STTSettings) ChildEnv(base []string) []string {
 		"CASSINI_TRANSCRIPT_STYLE":     true,
 		envSTTQuality:                  true,
 		envSTTNumThreads:               true,
+		envSTTThreadsManaged:           true,
 		envSTTDevice:                   true,
 		envSTTModel:                    true,
 		envSTTAdditionalModels:         true,

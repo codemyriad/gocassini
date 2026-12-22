@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,6 +43,7 @@ type BuildConfig struct {
 	CacheDir         string     // root cache directory, e.g. ~/.cache/cassini
 	SummaryLLM       LLMConfig  // optional; if not configured, skip summary generation
 	NumThreads       int        // 0 = derive from device (CUDA=1; CPU=core count, capped)
+	managedThreads   bool       // operator ceiling, not a standalone CLI override
 	Quality          STTQuality // "" = balanced; picks model/device when not explicitly set
 	// Vocabulary lists preferred spellings for names and project terms. It is
 	// biasing evidence for the decoder itself (see hotwords.go), not a
@@ -194,9 +196,7 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	if cfg.ModelID == "" {
 		cfg.ModelID = ModelForQuality(cfg.Quality, cfg.Device)
 	}
-	if cfg.NumThreads < 1 {
-		cfg.NumThreads = DefaultNumThreadsForDevice(cfg.Device)
-	}
+	budget, automaticThreads := cfg.threadBudget()
 	// Backend errors affect transcription only; the prepared audio is retained.
 	backend, err := LookupRecognizerBackend(ResolveRecognizerBackendForModel(cfg.Backend, cfg.ModelID))
 	if err != nil {
@@ -223,9 +223,9 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 	if cfg.StandIn != nil {
 		fmt.Fprintf(stdout, "  STT model %s stands in for %s, which is not ready (%s)\n", cfg.ModelID, cfg.StandIn.For, cfg.StandIn.Detail)
 	}
-	fmt.Fprintf(stdout, "  STT policy: backend=%s device=%s model=%s threads=%d quality=%s\n",
+	fmt.Fprintf(stdout, "  STT policy: backend=%s device=%s model=%s thread_budget=%d quality=%s\n",
 		backend,
-		cfg.Device, cfg.ModelID, cfg.NumThreads, NormalizeQuality(string(cfg.Quality)))
+		cfg.Device, cfg.ModelID, budget, NormalizeQuality(string(cfg.Quality)))
 	if cfg.CacheDir == "" {
 		cfg.CacheDir = DefaultCacheDir()
 	}
@@ -326,7 +326,8 @@ func transcribePrepared(ctx context.Context, mkvPath, outputDir, webmPath, recor
 		VADPath:           vadPath,
 		Backend:           backend,
 		Device:            cfg.Device,
-		NumThreads:        cfg.NumThreads,
+		NumThreads:        budget,
+		automaticThreads:  automaticThreads,
 		Decoder:           decoder,
 		SpeakerDecoders:   speakerDecoderMap,
 		Guarantee:         wordEnds,
@@ -527,11 +528,12 @@ func shouldFireMergedFallback(segments []Segment) bool {
 // makes it impossible to build a recognizer for a pass while forgetting the
 // hints or the word-end guarantee that belong to it.
 type passConfig struct {
-	ModelPaths ModelPaths
-	VADPath    string
-	Backend    string
-	Device     string
-	NumThreads int
+	ModelPaths       ModelPaths
+	VADPath          string
+	Backend          string
+	Device           string
+	NumThreads       int
+	automaticThreads bool
 	// Decoder selects the search and any hotword biasing for this pass.
 	Decoder *DecoderConfig
 	// SpeakerDecoders overrides Decoder for participant streams whose own
@@ -549,8 +551,33 @@ func (p passConfig) withThreads(n int) passConfig {
 	return p
 }
 
+// The operator passes its CPU allowance after reserving capacity for Talk.
+// A standalone user can still explicitly choose a specific thread count.
+func (cfg BuildConfig) threadBudget() (int, bool) {
+	if cfg.NumThreads < 1 {
+		return DefaultNumThreadsForDevice(cfg.Device), true
+	}
+	return cfg.NumThreads, cfg.managedThreads
+}
+
+func (p passConfig) recognizerThreads() int {
+	return p.recognizerThreadsFor(runtime.GOARCH)
+}
+
+// Limit the threads sharing one Nano decoder after dividing the job budget
+// across streams. Its small matrix operations wait at a barrier between
+// tokens. Extra workers can spend more time waiting than doing arithmetic.
+// Keep the full budget for independent speakers and honor explicit tuning.
+// The thread sweep covered x86-64. Leave other processors unchanged.
+func (p passConfig) recognizerThreadsFor(arch string) int {
+	if arch == "amd64" && p.automaticThreads && p.Backend == CohereBackend && p.Device == "cpu" {
+		return min(p.NumThreads, 4)
+	}
+	return p.NumThreads
+}
+
 func (p passConfig) newRecognizer() (SpeechRecognizer, error) {
-	return newRecognizerForPass(p.Backend, p.ModelPaths, p.VADPath, p.Device, p.NumThreads, p.Decoder, p.Guarantee, p.FrontendGuarantee)
+	return newRecognizerForPass(p.Backend, p.ModelPaths, p.VADPath, p.Device, p.recognizerThreads(), p.Decoder, p.Guarantee, p.FrontendGuarantee)
 }
 
 func (p passConfig) decoderForStream(stream AudioStream) *DecoderConfig {
@@ -724,7 +751,7 @@ func transcribePass(ctx context.Context, mkvPath string, streams []AudioStream, 
 // Participant-specific context graphs are constructor state in sherpa-onnx, so
 // the recognizer is reconstructed when the desired decoder changes.
 func transcribeStreamsSequential(ctx context.Context, mkvPath string, streams []AudioStream, pass passConfig, stdout io.Writer) ([]Segment, error) {
-	fmt.Fprintf(stdout, "  loading recognizer (device=%s)...\n", pass.Device)
+	fmt.Fprintf(stdout, "  loading recognizer (device=%s, threads=%d)...\n", pass.Device, pass.recognizerThreads())
 	var rec SpeechRecognizer
 	var currentDecoder *DecoderConfig
 	defer func() {
@@ -772,7 +799,8 @@ func transcribeStreamsParallel(ctx context.Context, mkvPath string, streams []Au
 	if threadsPer < 1 {
 		threadsPer = 1
 	}
-	fmt.Fprintf(stdout, "  transcribing %d streams, concurrency=%d (%d threads each, device=%s)...\n", len(streams), conc, threadsPer, pass.Device)
+	workerPass := pass.withThreads(threadsPer)
+	fmt.Fprintf(stdout, "  transcribing %d streams, concurrency=%d (%d threads each, device=%s)...\n", len(streams), conc, workerPass.recognizerThreads(), pass.Device)
 
 	perSpeakerSegs := make([][]Segment, len(streams))
 	type streamJob struct {
@@ -817,7 +845,7 @@ func transcribeStreamsParallel(ctx context.Context, mkvPath string, streams []Au
 				return
 			}
 			var err error
-			rec, currentDecoder, err = recognizerForDecoder(rec, currentDecoder, pass.decoderForStream(j.stream), pass.withThreads(threadsPer))
+			rec, currentDecoder, err = recognizerForDecoder(rec, currentDecoder, pass.decoderForStream(j.stream), workerPass)
 			if err != nil {
 				fail(fmt.Errorf("create recognizer for %s: %w", j.stream.SpeakerLabel, err))
 				return
@@ -1108,6 +1136,7 @@ func DefaultBuildConfig() BuildConfig {
 		AdditionalModels:    additional,
 		SummaryLLM:          summaryLLM,
 		NumThreads:          envInt("CASSINI_STT_NUM_THREADS"),
+		managedThreads:      envBool("CASSINI_STT_THREADS_MANAGED"),
 		Quality:             NormalizeQuality(os.Getenv("CASSINI_STT_QUALITY")),
 		Backend:             strings.TrimSpace(strings.ToLower(os.Getenv("CASSINI_STT_BACKEND"))),
 		SkipAttribution:     envBool("CASSINI_ATTRIBUTION_DISABLED"),
