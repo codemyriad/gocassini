@@ -882,6 +882,7 @@ jobs:
     # per-commit CUDA app build reuses it via FROM (D-375). Stays on
     # ubuntu-26.04 — no GPU needed, keeps george free.
     runs-on: ubuntu-26.04
+    timeout-minutes: 240
     needs: prepare
     # Heavy tier: builds on push/dispatch, or on a PR explicitly labeled
     # `full-ci`. The same-repo clause keeps the CUDA chain (which feeds the
@@ -959,6 +960,10 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.base.outputs.base_ref }}
+          # Preserve the expensive compiler stage when only runtime layers
+          # change. Pull requests can read the main cache but cannot replace it.
+          cache-from: type=gha,scope=cuda-base
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,scope=cuda-base,mode=max' || '' }}
 
   build-image-cuda:
     name: Build CUDA ExApp image

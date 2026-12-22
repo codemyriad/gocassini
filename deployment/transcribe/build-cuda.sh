@@ -3,6 +3,14 @@
 # GPU hardware and host drivers are only needed by the later smoke test.
 set -euo pipefail
 
+commit=fcdf11ce393741db1bf7a84c9d3b6d74c6684866
+architectures='75;80;86;89;90;100-real;120-real'
+
+build_info() {
+  printf 'commit=%s\ncuda_architectures=%s\n' "$commit" "$architectures"
+  sha256sum libtranscribe.so libggml.so libggml-base.so libggml-cpu.so libggml-cuda.so
+}
+
 check_bundle() {
   local lib=$1/libggml-cuda.so arch
   local cubins ptx
@@ -54,16 +62,16 @@ export LD_LIBRARY_PATH="$work/cuda/lib"
 
 # Match the upstream source and wheel settings. Keep the existing five GPU
 # targets and PTX, then add native Blackwell code to avoid first-use JIT.
-commit=fcdf11ce393741db1bf7a84c9d3b6d74c6684866
 extract 2549f11a50447b95db742844b0c1f7c9eb4a9fa9408aa23ff800e34aa7a1a8a2 \
   "https://codeload.github.com/handy-computer/transcribe.cpp/tar.gz/$commit" src
 cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSKBUILD=ON \
   -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
   -DTRANSCRIBE_GGML_BACKEND_DL=ON -DTRANSCRIBE_CUDA=ON -DTRANSCRIBE_X86_CONSERVATIVE=ON \
-  '-DCMAKE_CUDA_ARCHITECTURES=75;80;86;89;90;100-real;120-real' -DCUDAToolkit_ROOT="$work/cuda"
+  "-DCMAKE_CUDA_ARCHITECTURES=$architectures" -DCUDAToolkit_ROOT="$work/cuda"
 cmake --build build --parallel 2
 cmake --install build --component wheel --prefix "$work/stage" --strip
 check_bundle stage/_native
 mkdir -p "$out/licenses"
 cp stage/_native/{libtranscribe,libggml,libggml-base,libggml-cpu,libggml-cuda}.so "$out/"
 cp src/bindings/python-native-cu12/LICENSE* "$out/licenses/"
+(cd "$out" && build_info >transcribe-cpp-buildinfo.txt)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -141,9 +142,6 @@ func TestCohereSharedFixtures(t *testing.T) {
 		if err != nil || !strings.Contains(string(info), "commit="+TranscribeCppCommit+"\n") {
 			t.Fatal("unexpected CPU build")
 		}
-	} else if engine.RuntimeIdentity() != "ebfaa0ad9be7f44c1550dd7a3b1b687e2dacb79e26416baf192ec84665240556/cuda" {
-		// libtranscribe.so from the checksum-pinned v0.6.0 CUDA archive in Dockerfile.exapp.cuda.
-		t.Fatal("unexpected CUDA library")
 	}
 	// Pin the complete public words and language, allowing device-specific
 	// alignment. A stable truncated or repeated answer is still wrong.
@@ -189,6 +187,11 @@ func TestCohereSharedFixtures(t *testing.T) {
 		"load_ms": float64(load) / float64(time.Millisecond), "throughput_x": cohereThroughput(clips), "clips": clips,
 	}
 	if device == "cuda" {
+		// Check the source pin and the actual GPU module after timing so
+		// reading a large library cannot prime the first decode.
+		if err := checkCohereCUDA(filepath.Dir(ResolveTranscribeLibraryPath(device)), engine.RuntimeIdentity()); err != nil {
+			t.Fatal(err)
+		}
 		report["cuda_cache_populated_before"] = cachePopulated
 		// Keep the engine alive for the host PID check even when a cached
 		// run finishes between observations. This wait is outside all timers.
@@ -209,4 +212,70 @@ func TestCohereSharedFixtures(t *testing.T) {
 		t.Fatal(err)
 	}
 	fmt.Printf("MEASUREMENT %s\n", data)
+}
+
+// Released 0.6.0 images predate build manifests. Keep those exact images
+// measurable as a baseline for the first-use compilation cost.
+const releasedCohereCUDA = "ebfaa0ad9be7f44c1550dd7a3b1b687e2dacb79e26416baf192ec84665240556/cuda"
+
+func checkCohereCUDA(dir, runtime string) error {
+	info, err := os.ReadFile(filepath.Join(dir, "transcribe-cpp-buildinfo.txt"))
+	if os.IsNotExist(err) && runtime == releasedCohereCUDA {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("CUDA build metadata: %w", err)
+	}
+	var want strings.Builder
+	fmt.Fprintf(&want, "commit=%s\ncuda_architectures=75;80;86;89;90;100-real;120-real\n", TranscribeCppCommit)
+	for _, name := range []string{"libtranscribe.so", "libggml.so", "libggml-base.so", "libggml-cpu.so", "libggml-cuda.so"} {
+		digest, err := fileSHA256(filepath.Join(dir, name))
+		if err != nil {
+			return err
+		}
+		if name == "libtranscribe.so" && runtime != digest+"/cuda" {
+			return fmt.Errorf("CUDA engine does not match %s", name)
+		}
+		fmt.Fprintf(&want, "%s  %s\n", digest, name)
+	}
+	if string(info) != want.String() {
+		return fmt.Errorf("unexpected CUDA source, target list or library checksum")
+	}
+	return nil
+}
+
+func TestCohereCUDABuild(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, data string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var manifest strings.Builder
+	manifest.WriteString("commit=" + TranscribeCppCommit + "\ncuda_architectures=75;80;86;89;90;100-real;120-real\n")
+	for _, name := range []string{"libtranscribe.so", "libggml.so", "libggml-base.so", "libggml-cpu.so", "libggml-cuda.so"} {
+		write(name, name)
+		fmt.Fprintf(&manifest, "%x  %s\n", sha256.Sum256([]byte(name)), name)
+	}
+	identity := fmt.Sprintf("%x/cuda", sha256.Sum256([]byte("libtranscribe.so")))
+	check := func(runtime string, valid bool) {
+		t.Helper()
+		err := checkCohereCUDA(dir, runtime)
+		if (err == nil) != valid {
+			t.Fatalf("expected valid=%t, got %v", valid, err)
+		}
+	}
+	check(releasedCohereCUDA, true)
+	check(identity, false)
+	const info = "transcribe-cpp-buildinfo.txt"
+	for _, wrong := range []string{strings.ReplaceAll(manifest.String(), TranscribeCppCommit, "other"), strings.ReplaceAll(manifest.String(), ";120-real", "")} {
+		write(info, wrong)
+		check(identity, false)
+	}
+	write(info, manifest.String())
+	check(identity, true)
+	check(releasedCohereCUDA, false)
+	write("libggml-cuda.so", "different")
+	check(identity, false)
 }
