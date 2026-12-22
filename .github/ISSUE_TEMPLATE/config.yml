@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/codemyriad/gocassini/blob/main/SECURITY.md
+    about: Please don't open a public issue. Email us as described in SECURITY.md.
