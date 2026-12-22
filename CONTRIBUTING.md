@@ -26,9 +26,21 @@ credentials, real meeting recordings, or deployment-specific configuration.
 The checked-in harness credentials are deterministic local test values. Treat
 them as public and unsuitable for any real deployment.
 
+## Issues
+
+Report bugs and suggest features in GitHub issues, using the templates. Don't
+open an issue for a security vulnerability: see [SECURITY.md](SECURITY.md).
+
 ## Pull Requests
 
-- Keep changes scoped to one behavioral or release-readiness concern.
+- **Agree on the approach first.** Before you build a new feature or change how
+  something behaves, open an issue (or comment on one) and wait until we agree
+  on the approach. Limits, admin settings and privacy are easier to settle
+  before the code is written. Small bug fixes can go straight to a pull request.
+- **Open a draft while you iterate.** Mark the pull request ready for review
+  when it is complete and the checks pass.
+- Keep changes scoped to one behavioral or release-readiness concern. Put
+  unrelated fixes, clean-ups and formatting changes in their own pull requests.
 - Include tests or a clear verification note when changing runtime behavior.
 - Add a `changelog.d/` fragment for user-facing changes, install/release
   behavior, app-store metadata, security posture, or operator documentation.
@@ -55,6 +67,8 @@ so a simple failure can wait a day to show up. You can see it sooner:
   shellcheck and actionlint from your `PATH`, or from Docker when they are not
   installed. To run it before every push, add `./scripts/precheck.sh || exit 1`
   to `.git/hooks/pre-push`, above the Git LFS lines already there.
+
+The pull request template has a short checklist covering all of the above.
 
 ## PR conflict warnings
 
