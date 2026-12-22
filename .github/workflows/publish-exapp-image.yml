@@ -19,12 +19,13 @@ permissions:
   contents: read
   packages: write
 
-# Cancel any in-progress run for the same branch when a new push arrives.
-# Pushes to main and to each version tag get their own concurrency group,
-# so a tag publish never cancels a main publish and vice-versa.
+# Serialise main publishes. A fresh CUDA base can take longer to build
+# than the interval between merges. Let the active build publish its
+# content-addressed base, then the newest pending push can reuse it.
+# A superseded pull request can still stop immediately.
 concurrency:
   group: publish-exapp-image-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   REGISTRY: ghcr.io
@@ -960,10 +961,11 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.base.outputs.base_ref }}
-          # Preserve the expensive compiler stage when only runtime layers
-          # change. Pull requests can read the main cache but cannot replace it.
-          cache-from: type=gha,scope=cuda-base
-          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,scope=cuda-base,mode=max' || '' }}
+          # A trusted full-ci PR often publishes the base before main ever
+          # runs. Share its intermediate stages across refs in the same
+          # registry, separate from the runnable tags and Actions caches.
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/gocassini-cuda-base:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/gocassini-cuda-base:buildcache,mode=max,ignore-error=true
 
   build-image-cuda:
     name: Build CUDA ExApp image
