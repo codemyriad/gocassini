@@ -285,7 +285,14 @@ if [[ ! -d "$GO_ROTATOR_DIR" || ! -f "$GO_ROTATOR_DIR/main.go" ]]; then
   echo "go rotator not found: $GO_ROTATOR_DIR" >&2
   exit 1
 fi
-if ! command -v go >/dev/null 2>&1; then
+# Rejoin tests start the same publisher twice inside a bounded capture.
+# Refuse an invalid prebuilt path instead of compiling during that window.
+if [[ -n "${GO_ROTATOR_BIN:-}" ]]; then
+  if [[ "$GO_ROTATOR_BIN" != /* || ! -f "$GO_ROTATOR_BIN" || ! -x "$GO_ROTATOR_BIN" ]]; then
+    echo "GO_ROTATOR_BIN must be an absolute path to an executable file" >&2
+    exit 1
+  fi
+elif ! command -v go >/dev/null 2>&1; then
   echo "go is required to run the Go rotator" >&2
   exit 1
 fi
@@ -388,5 +395,8 @@ done
 
 (
   cd "$GO_ROTATOR_DIR"
+  if [[ -n "${GO_ROTATOR_BIN:-}" ]]; then
+    exec "$GO_ROTATOR_BIN" "${CMD_ARGS[@]}"
+  fi
   go run . "${CMD_ARGS[@]}"
 )
