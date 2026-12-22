@@ -71,6 +71,34 @@ class InfrastructureTests(unittest.TestCase):
             self.assertNotIn(port, (28188, mirror))
         self.assertEqual(ports[-1], 37580)
 
+    def test_talk_signaling_avoids_the_port_published_by_the_mirror(self):
+        self.executable("docker", '''
+            import sys
+            if sys.argv[1:3] == ["network", "inspect"]:
+                print("172.17.0.1")
+        ''')
+        self.executable("curl", "pass")
+        for override in ("", "28189"):
+            with self.subTest(override=override):
+                mirror = self.run_script("harness/bin/ci-model-mirror.sh", MODEL_MIRROR_PORT=override)
+                self.assertEqual(mirror.returncode, 0, mirror.stderr)
+                cache_port = mirror.stdout.strip().rsplit(":", 1)[-1]
+                self.assertEqual(cache_port, override or "28480")
+                # Force a collision where the Talk harness renders the signaling allowlist.
+                result = subprocess.run(["bash", "-euc", '''
+                    SCRIPT_DIR=$PWD/harness/bin
+                    HARNESS_DIR=$PWD/harness
+                    IMAGE_REF=test APP_ID=test APP_VERSION=1 APP_SECRET=test TALK_RECORDING_SECRET=test
+                    source "$SCRIPT_DIR/lib/talk-roundtrip.sh" >&2
+                    echo "$NEXTCLOUD_HOST_PORT"
+                '''], cwd=ROOT, env=dict(self.env, MODEL_MIRROR_PORT=override, NEXTCLOUD_HOST_PORT=cache_port),
+                    text=True, capture_output=True, check=True)
+                chosen = result.stdout.strip()
+                self.assertNotIn(chosen, (cache_port, "28188"))
+                lines = (self.directory / "signaling.conf").read_text().splitlines()
+                ports = {line.rsplit(":", 1)[-1] for line in lines if line.startswith("url = http://")}
+                self.assertEqual(ports, {chosen})
+
     def test_phase_timing_preserves_command_failure(self):
         script = self.directory / "phases.sh"
         script.write_text('''#!/usr/bin/env bash
