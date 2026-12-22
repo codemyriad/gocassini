@@ -83,9 +83,12 @@ native CUDA selection and an NVIDIA compute context matching that process.
 Use only successful command output. No transcript is included.
 
 `load_ms` covers engine creation including hashing, model and session setup.
-Each clip gets one warm-up followed by three timed calls to `TranscribeRaw`
-on the same engine, including word retrieval. Every pass must match the
-warm-up text, detected language and timed words exactly. With four session
+Each clip gets a first call (`first_ms`) followed by three timed calls to
+`TranscribeRaw` on the same engine, including word retrieval. Only the
+first clip pays any one-time initialization deferred until recognition.
+Every pass must match its first call’s text, detected language and timed
+words exactly. Compare each clip’s `result_sha256` across reports to check
+those same fields between devices. The hash is outside the timed interval. With four session
 threads, automatic language, Verbatim and word timestamps, `throughput_x`
 is total audio milliseconds divided by the sum of clip median milliseconds.
 This excludes WAV loading, VAD and formatting. Run the offline regression

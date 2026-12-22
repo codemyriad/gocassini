@@ -1,6 +1,7 @@
 package transcribe
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -11,11 +12,13 @@ import (
 )
 
 type cohereClip struct {
-	Name     string     `json:"name"`
-	AudioMS  float64    `json:"audio_ms"`
-	PassMS   [3]float64 `json:"passes_ms"`
-	MedianMS float64    `json:"median_ms"`
-	Words    int        `json:"stable_timed_words"`
+	Name         string     `json:"name"`
+	AudioMS      float64    `json:"audio_ms"`
+	PassMS       [3]float64 `json:"passes_ms"`
+	MedianMS     float64    `json:"median_ms"`
+	Words        int        `json:"stable_timed_words"`
+	FirstMS      float64    `json:"first_ms"`
+	ResultSHA256 string     `json:"result_sha256"`
 }
 
 func cohereThroughput(clips []cohereClip) float64 {
@@ -37,6 +40,17 @@ func stableCoherePass(ref, got RawCohereResult) bool {
 		slices.ContainsFunc(got.Words, func(w RawCohereWord) bool { return w.EndMS > w.StartMS })
 }
 
+// Only used for the pinned public clips. Compare outputs across machines
+// without writing the text or the timed words into the benchmark report.
+func cohereResultDigest(t *testing.T, result RawCohereResult) string {
+	t.Helper()
+	data, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
 func TestCohereBenchmarkReport(t *testing.T) {
 	clips := []cohereClip{{AudioMS: 1000, PassMS: [3]float64{250, 999, 100}}, {AudioMS: 3000, PassMS: [3]float64{900, 500, 750}}}
 	if x := cohereThroughput(clips); x != 4 || clips[0].MedianMS != 250 || clips[1].MedianMS != 750 || clips[0].PassMS[1] != 999 {
@@ -48,13 +62,18 @@ func TestCohereBenchmarkReport(t *testing.T) {
 	}
 	changed := ref
 	changed.Text = "two"
-	if stableCoherePass(ref, changed) {
+	if stableCoherePass(ref, changed) || cohereResultDigest(t, ref) == cohereResultDigest(t, changed) {
 		t.Fatal("missed text drift")
 	}
 	changed = ref
 	changed.Words = []RawCohereWord{{Text: "one", EndMS: 101}}
-	if stableCoherePass(ref, changed) {
+	if stableCoherePass(ref, changed) || cohereResultDigest(t, ref) == cohereResultDigest(t, changed) {
 		t.Fatal("missed timing drift")
+	}
+	changed = ref
+	changed.Language = "it"
+	if stableCoherePass(ref, changed) || cohereResultDigest(t, ref) == cohereResultDigest(t, changed) {
+		t.Fatal("missed language drift")
 	}
 }
 
@@ -93,11 +112,14 @@ func TestCohereSharedFixtures(t *testing.T) {
 			t.Fatalf("%s: sample rate %d, error %v", c.Name, hz, err)
 		}
 		c.AudioMS = float64(len(samples)) * 1000 / float64(hz)
+		start := time.Now()
 		ref, err := engine.TranscribeRaw(samples, "verbatim")
+		c.FirstMS = float64(time.Since(start)) / float64(time.Millisecond)
 		if err != nil {
 			t.Fatal(err)
 		}
 		c.Words = len(ref.Words)
+		c.ResultSHA256 = cohereResultDigest(t, ref)
 		for j := range c.PassMS {
 			start := time.Now()
 			got, err := engine.TranscribeRaw(samples, "verbatim")
