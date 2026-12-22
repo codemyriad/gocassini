@@ -39,6 +39,23 @@ them as public and unsuitable for any real deployment.
   on every install that saved more. A PR that tightens a limit must make the
   loader trim or drop the offending value, with a log line, instead.
 
+## Checks before you open a pull request
+
+Our CI runs on a pull request from a fork only after a maintainer approves it,
+so a simple failure can wait a day to show up. You can see it sooner:
+
+- **Turn on Actions in your fork.** Open your fork's Actions tab and enable
+  workflows (GitHub turns them off on new forks). Each push of a branch then
+  runs the **Fork checks** workflow on your fork: the lint job and the unit and
+  UI tests. It needs no secrets, and runs on your fork's free Actions minutes.
+  Open the pull request once it is green. The integration tests run on the pull
+  request itself.
+- **Run `./scripts/precheck.sh` locally.** It runs gofmt, shellcheck and
+  actionlint the way the required lint job does, in a few seconds. It uses
+  shellcheck and actionlint from your `PATH`, or from Docker when they are not
+  installed. To run it before every push, add `./scripts/precheck.sh || exit 1`
+  to `.git/hooks/pre-push`, above the Git LFS lines already there.
+
 ## PR conflict warnings
 
 The PR conflict impact workflow compares each open PR against the other open PRs
