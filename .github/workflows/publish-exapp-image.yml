@@ -928,6 +928,7 @@ jobs:
           test -n "$NV_DIGEST" || { echo "could not resolve ${NV_REF} digest" >&2; exit 1; }
 
           BASE_HASH="$(printf '%s\n' \
+            "$(sha256sum deployment/transcribe/build-cuda.sh | cut -d' ' -f1)" \
             "$(deployment/sherpa/build.sh --fingerprint)" \
             "$NV_DIGEST" \
             "$(sha256sum "$DF" | cut -d' ' -f1)" \
