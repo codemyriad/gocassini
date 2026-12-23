@@ -12,6 +12,10 @@
 struct zi_session {
     struct transcribe_model *model;
     struct transcribe_session *decoder;
+#ifdef ZI_OPENCL_ENCODER
+    zi_session *encoder;
+    bool retired;
+#endif
     atomic_bool cancelled;
     bool has_result;
     int words;
@@ -78,6 +82,9 @@ static void unload(zi_session *s) {
 void zi_close(zi_session *s) {
     if (!s) return;
     unload(s);
+#ifdef ZI_OPENCL_ENCODER
+    zi_close(s->encoder);
+#endif
     free(s->path);
     free(s);
 }
@@ -145,6 +152,34 @@ static bool recoverable(int status) {
            status == TRANSCRIBE_ERR_NOT_IMPLEMENTED;
 }
 
+#ifdef ZI_OPENCL_ENCODER
+extern int zi_pair_opencl(struct transcribe_session *cpu, struct transcribe_session *gpu);
+
+// This process must be isolated from the app. A driver or compiler failure may
+// terminate it. Let the caller handle any failure using its independent CPU path.
+static int open_paired(zi_session *s, const char *path) {
+    int status = load_model(s, path, TRANSCRIBE_BACKEND_CPU);
+    if (status) return status;
+    zi_session *gpu = calloc(1, sizeof(*gpu));
+    if (!gpu) return ZI_OUT_OF_MEMORY;
+    s->encoder = gpu;
+    atomic_init(&gpu->cancelled, false);
+    gpu->threads = s->threads;
+    status = load_model(gpu, path, TRANSCRIBE_BACKEND_AUTO);
+    if (status) return status;
+    // A second CPU model is not a successful acceleration probe.
+    if (strcmp(gpu->backend, "gpu") ||
+        (strcmp(gpu->device, "QUALCOMM Adreno(TM) 830") && strcmp(gpu->device, "QUALCOMM Adreno(TM) 840")))
+        return TRANSCRIBE_ERR_BACKEND;
+    status = zi_pair_opencl(s->decoder, gpu->decoder);
+    if (status) return status;
+    transcribe_set_abort_callback(gpu->decoder, cancelled, s);
+    s->backend = gpu->backend;
+    s->device = gpu->device;
+    return ZI_OK;
+}
+#endif
+
 int zi_open_backend(const char *path, int threads, const char *backend, zi_session **out) {
     if (!out) return ZI_INVALID_ARGUMENT;
     *out = NULL;
@@ -168,6 +203,10 @@ int zi_open_backend(const char *path, int threads, const char *backend, zi_sessi
         mask = TRANSCRIBE_BACKEND_MASK_ROCM;
         request = TRANSCRIBE_BACKEND_ROCM;
 #endif
+#ifdef ZI_OPENCL_ENCODER
+    } else if (!strcmp(backend, "opencl-encoder")) {
+        mask = TRANSCRIBE_BACKEND_MASK_OTHER;
+#endif
     } else if (strcmp(backend, "cpu")) return ZI_INVALID_ARGUMENT;
 
     int status = discover(mask);
@@ -176,6 +215,14 @@ int zi_open_backend(const char *path, int threads, const char *backend, zi_sessi
     if (!s) return ZI_OUT_OF_MEMORY;
     atomic_init(&s->cancelled, false);
     s->threads = threads;
+#ifdef ZI_OPENCL_ENCODER
+    if (mask == TRANSCRIBE_BACKEND_MASK_OTHER) {
+        status = open_paired(s, path);
+        if (status) zi_close(s);
+        else *out = s;
+        return status;
+    }
+#endif
     if (!mask && strcmp(backend, "cpu")) s->fallback = TRANSCRIBE_ERR_NOT_IMPLEMENTED;
     status = load_model(s, path, request);
     if (mask && recoverable(status)) {
@@ -209,6 +256,9 @@ int zi_run_ex(zi_session *s, const float *pcm, int samples, const char *language
     s->words = 0;
     if (!pcm || samples <= 0) return TRANSCRIBE_ERR_INVALID_ARG;
     if (cancelled(s)) return TRANSCRIBE_ERR_ABORTED;
+#ifdef ZI_OPENCL_ENCODER
+    if (s->retired) return TRANSCRIBE_ERR_BACKEND;
+#endif
     struct transcribe_run_params run;
     transcribe_run_params_init(&run);
     run.language = language && *language ? language : NULL;
@@ -222,6 +272,13 @@ int zi_run_ex(zi_session *s, const float *pcm, int samples, const char *language
     }
     if (cancelled(s)) return ZI_ABORTED;
     int status = transcribe_run(s->decoder, pcm, samples, &run);
+#ifdef ZI_OPENCL_ENCODER
+    // Do not publish partial words or retry the same device after a failure.
+    if (s->encoder && status != ZI_OK) {
+        if (status != ZI_ABORTED) s->retired = true;
+        return cancelled(s) ? ZI_ABORTED : status;
+    }
+#endif
     if (s->path && !s->fallback && recoverable(status)) {
         s->fallback = status;
         unload(s);
@@ -234,7 +291,12 @@ int zi_run_ex(zi_session *s, const float *pcm, int samples, const char *language
     if (status == ZI_OK || status == ZI_OUTPUT_TRUNCATED || status == ZI_OUTPUT_REPETITION) {
         const int count = word_timestamps ? transcribe_n_words(s->decoder) : 0;
         // JNI returns a pair of timestamps for each word in one signed-size array.
-        if (count < 0 || count > INT_MAX / 2) return TRANSCRIBE_ERR_BACKEND;
+        if (count < 0 || count > INT_MAX / 2) {
+#ifdef ZI_OPENCL_ENCODER
+            if (s->encoder) s->retired = true;
+#endif
+            return TRANSCRIBE_ERR_BACKEND;
+        }
         s->words = count;
         s->has_result = true;
     }
