@@ -2,6 +2,8 @@ package transcribe
 
 import (
 	"fmt"
+	"maps"
+	"math/rand"
 	"reflect"
 	"slices"
 	"testing"
@@ -243,5 +245,50 @@ func TestRepliesUseNativeDurationBeforeClipping(t *testing.T) {
 	want := []SpeakerTurn{{1000, 1250, 0}, {5000, 5100, 0}}
 	if !slices.Equal(got, want) {
 		t.Errorf("turns with replies = %v, want %v", got, want)
+	}
+}
+
+// assertVoiceContinuity also checks the actual slot numbers. If an extra
+// short turn shifts a slot, later words can land on the wrong named voice.
+func assertVoiceContinuity(t *testing.T, regular, got []SpeakerTurn) {
+	t.Helper()
+	if !maps.Equal(voiceOrdinals(regular), voiceOrdinals(got)) {
+		t.Fatalf("reply changed the roster or order: regular %v, with replies %v", regular, got)
+	}
+	for _, turn := range regular {
+		if !slices.Contains(got, turn) {
+			t.Fatalf("lost regular turn %v in %v", turn, got)
+		}
+	}
+}
+
+func TestRepliesPreserveVoiceOrderAcrossOverlaps(t *testing.T) {
+	// Sortformer outputs an 80 ms grid. Give each slot coincident start
+	// times and vary the duration, including slots with only short sounds.
+	randSource := rand.New(rand.NewSource(1677))
+	for range 500 {
+		var raw, regular []rawTurn
+		next := 0
+		for slot := 0; slot < 4; slot++ {
+			admitted := false
+			for frame := 0; frame < 96; frame += 16 {
+				width := randSource.Intn(7)
+				if width < 2 {
+					continue
+				}
+				turn := rawTurn{float64(float32(frame) * 0.08), float64(float32(frame+width) * 0.08), slot}
+				raw = append(raw, turn)
+				if width >= 4 {
+					admitted = true
+					turn.Speaker = next
+					regular = append(regular, turn)
+				}
+			}
+			if admitted {
+				next++
+			}
+		}
+		randSource.Shuffle(len(raw), func(i, j int) { raw[i], raw[j] = raw[j], raw[i] })
+		assertVoiceContinuity(t, normalizeTurns(regular, 7680), turnsWithReplies(raw, 7680))
 	}
 }

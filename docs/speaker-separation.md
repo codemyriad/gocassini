@@ -102,7 +102,10 @@ its own cannot add a voice.
 A reply can come before the first longer turn. Cassini only keeps such a
 reply if the voices ahead of it in the original order have already appeared.
 This keeps the same speaker numbers. Saved turns stay as they are when
-someone edits a name, undoes a split or runs speech recognition again.
+someone edits a name, undoes a split or runs speech recognition again. If a
+missing turn file has to be regenerated from the audio, the reply rule can
+change which words each voice receives. A previously wordless voice can
+then appear in the speaker list and make a split conclusive.
 
 Until someone names it, a voice is called `<participant label> · Speaker n`.
 

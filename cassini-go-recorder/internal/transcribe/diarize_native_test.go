@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	sherpa "github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx"
 )
 
 // DiarizeSpeaker runs the model with the threads it is given and records them
@@ -106,4 +108,25 @@ func TestDiarizeSpeakerSeparatesTwoRealVoicesOnOneTrack(t *testing.T) {
 		t.Fatalf("found %d voices in %+v, want at least 2", len(voices), set.Turns)
 	}
 	t.Logf("%d turns, %d voices, %d ms", len(set.Turns), len(voices), set.ElapsedMS)
+
+	// A runtime upgrade must preserve how the old 300 ms configuration
+	// numbered voices. Compare the native settings on exactly the same mix.
+	mix, err := AddSpeakerFloats(mkvPath, streams[0], nil)
+	if err != nil || len(mix) == 0 {
+		t.Fatalf("shared track: %d samples, %v", len(mix), err)
+	}
+	cfg := sherpa.OfflineSpeakerDiarizationConfig{MinDurationOn: 0.3, MinDurationOff: 0.5}
+	cfg.Segmentation.Sortformer.Model = model.Path
+	cfg.Segmentation.NumThreads = DefaultDiarizationThreads
+	cfg.Segmentation.Provider = "cpu"
+	old := sherpa.NewOfflineSpeakerDiarization(&cfg)
+	if old == nil {
+		t.Fatal("failed to open the original diarizer")
+	}
+	defer sherpa.DeleteOfflineSpeakerDiarization(old)
+	var regular []rawTurn
+	for _, s := range old.Process(mix) {
+		regular = append(regular, rawTurn{float64(s.Start), float64(s.End), s.Speaker})
+	}
+	assertVoiceContinuity(t, normalizeTurns(regular, set.DurationMS), set.SpeakerTurns())
 }
