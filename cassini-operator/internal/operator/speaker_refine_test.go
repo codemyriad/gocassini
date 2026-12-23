@@ -9,8 +9,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -325,10 +328,9 @@ func TestRefineDiarizationWaitsForMemoryLikeABuild(t *testing.T) {
 	}
 }
 
-// The diarizer gets the thread budget a CPU transcription gets: the cores
-// minus the reserve left for Nextcloud and Talk. A value the operator's own
-// environment carries does not reach it.
-func TestRefineDiarizesWithTheBuildThreadBudget(t *testing.T) {
+// The operator passes the speaker budget to the CLI even when its own
+// environment already contains a larger thread count.
+func TestRefineDiarizesWithTheSpeakerThreadBudget(t *testing.T) {
 	rt, bin := newSpeakerRuntime(t, "JOB1")
 	t.Setenv("CASSINI_BUILD_CPU_RESERVE", "2")
 	t.Setenv(envDiarizationThreads, "12")
@@ -336,30 +338,44 @@ func TestRefineDiarizesWithTheBuildThreadBudget(t *testing.T) {
 	t.Cleanup(func() { probeOnlineCPUs = orig })
 	probeOnlineCPUs = func() int { return 8 }
 
+	oldFiles := speakerCPUFiles
+	t.Cleanup(func() { speakerCPUFiles = oldFiles })
+	speakerCPUFiles = speakerTopology("ff", "0,4", "1,5", "2,6", "3,7", "0,4", "1,5", "2,6", "3,7")
+
 	queueSpeakerEdits(t, rt, "JOB1", 0, splitDoc(speakerTestRoom))
 	waitForSpeakerEdits(t, rt.store, "JOB1", func(r speakerEditsRecord) bool { return r.AppliedRevision == 1 })
-	if got := strings.TrimSpace(annTestRead(t, bin+".threads")); got != "6" {
-		t.Fatalf("diarize ran with %s=%q, want the build budget 8-2 = 6", envDiarizationThreads, got)
+	want := "6"
+	if runtime.GOARCH == "amd64" {
+		want = "4"
+	}
+	if got := strings.TrimSpace(annTestRead(t, bin+".threads")); got != want {
+		t.Fatalf("diarize ran with %s=%q, want %s", envDiarizationThreads, got, want)
 	}
 }
 
 func TestSpeakerDiarizeThreads(t *testing.T) {
 	orig := probeOnlineCPUs
 	t.Cleanup(func() { probeOnlineCPUs = orig })
+	oldFiles := speakerCPUFiles
+	t.Cleanup(func() { speakerCPUFiles = oldFiles })
+	speakerCPUFiles = speakerTopology("ff", "0,4", "1,5", "2,6", "3,7", "0,4", "1,5", "2,6", "3,7")
 	for _, c := range []struct {
-		name          string
+		name, arch    string
 		cpus, reserve int
 		want          int
 	}{
-		{"budget", 8, 2, 6},
-		{"one core left", 2, 1, 1},
-		{"reserve takes every core", 2, 4, 1},
-		{"capped at 16", 64, 0, 16},
-		{"cores unknown keep the default", 0, 0, speakerDiarizeThreadsDefault},
+		{"eight logical CPUs", "amd64", 8, 2, 4},
+		{"small quota", "amd64", 4, 1, 3},
+		{"larger reserve", "amd64", 8, 6, 2},
+		{"one core left", "amd64", 2, 1, 1},
+		{"reserve takes every core", "amd64", 2, 4, 1},
+		{"cores unknown keep the default", "amd64", 0, 0, speakerDiarizeThreadsDefault},
+		{"other architectures keep the budget", "arm64", 8, 2, 6},
+		{"CLI maximum", "arm64", 64, 0, 16},
 	} {
 		probeOnlineCPUs = func() int { return c.cpus }
 		limits := resourceLimits{cpuReserve: c.reserve}
-		if got := limits.speakerDiarizeThreads(); got != c.want {
+		if got := limits.speakerDiarizeThreads(c.arch); got != c.want {
 			t.Errorf("%s: %d cpus, reserve %d: threads = %d, want %d", c.name, c.cpus, c.reserve, got, c.want)
 		}
 	}
@@ -815,4 +831,45 @@ func jobErrorText(job Job) string {
 		return "<nil>"
 	}
 	return *job.Error
+}
+
+func speakerTopology(mask string, groups ...string) fstest.MapFS {
+	files := fstest.MapFS{
+		"proc/self/status": {Data: []byte("Name:\toperator\nCpus_allowed:\t" + mask + "\nCpus_allowed_list:\t0-7\n")},
+	}
+	for cpu, list := range groups {
+		if list == "-" {
+			continue
+		}
+		path := "sys/devices/system/cpu/cpu" + strconv.Itoa(cpu) + "/topology/core_cpus_list"
+		files[path] = &fstest.MapFile{Data: []byte(list + "\n")}
+	}
+	return files
+}
+
+func TestSpeakerCoreLimit(t *testing.T) {
+	eight := []string{"0,8", "1,9", "2,10", "3,11", "4,12", "5,13", "6,14", "7,15"}
+	sixteen := speakerTopology("ffff", append(eight, eight...)...)
+	high := speakerTopology("00000002,00000001", "0,33")
+	high["sys/devices/system/cpu/cpu33/topology/core_cpus_list"] = &fstest.MapFile{Data: []byte("0,33\n")}
+	for _, tc := range []struct {
+		name         string
+		files        fstest.MapFS
+		budget, want int
+	}{
+		{"eight physical cores", sixteen, 12, 8},
+		{"quota smaller than physical count", sixteen, 3, 3},
+		{"one CPU per core", speakerTopology("f", "0", "1", "2", "3"), 3, 3},
+		{"sparse allowed set", speakerTopology("aa", "-", "1,5", "-", "3,7", "-", "1,5", "-", "3,7"), 3, 2},
+		{"hexadecimal groups", high, 2, 1},
+		{"hidden topology", speakerTopology("f", "0-1", "0-1", "2-3", "-"), 3, 3},
+		{"empty topology entry", speakerTopology("3", "0-1", " "), 2, 2},
+		{"unknown affinity", fstest.MapFS{}, 3, 3},
+		{"no CPUs", speakerTopology("0"), 3, 3},
+		{"malformed mask", speakerTopology("invalid"), 3, 3},
+	} {
+		if got := speakerCoreLimit(tc.files, tc.budget); got != tc.want {
+			t.Errorf("%s: got %d threads, want %d", tc.name, got, tc.want)
+		}
+	}
 }

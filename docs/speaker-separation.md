@@ -41,9 +41,9 @@ a person: the voices are anonymous until someone types a name.
 
 1. **Diarize one track.** `cassini speakers diarize` decodes the chosen
    participant's own audio from the recording (`current/<job>.run`) and runs
-   the diarizer on it, locally on the CPU, with the number of threads in
-   `CASSINI_DIARIZATION_THREADS` (2 unless the operator sets it). Nothing is
-   re-transcribed. It takes about 1–2 s per minute of audio. The result is the
+   the diarizer locally on the CPU. The standalone command uses two threads
+   by default. The operator sets `CASSINI_DIARIZATION_THREADS` from the server's
+   CPU budget. It reuses the words already written. The result is the
    list of turns. It is computed once per participant and kept, so the voice
    numbers never move after someone has named them.
 2. **Apply the edits.** `cassini speakers apply` rewrites the bundle from its
@@ -462,12 +462,23 @@ resolved under the job's artifact lock so nothing moves while it copies
 split participant once from `current/<job>.run` (the turns are stored
 write-once in the operator database and reused forever), runs
 `cassini speakers apply --recording current/<job>.run`, then seals and
-publishes like any build. It runs `cassini speakers diarize` with
-`CASSINI_DIARIZATION_THREADS` set to the same thread budget a CPU
-transcription gets: the host's CPU cores less the reserve kept for Nextcloud
-and Talk (`CASSINI_BUILD_CPU_RESERVE`), between 1 and 16, and 2 when it cannot
-count the cores. A diarization runs on a build worker, so it never shares that
-budget with a transcription. Before diarizing it waits, as a build does, until
+publishes like any build.
+
+The operator keeps CPU capacity free for Nextcloud and Talk. It subtracts
+`CASSINI_BUILD_CPU_RESERVE` from the CPUs available to the container, leaving
+at least one thread for the task. It sets `CASSINI_DIARIZATION_THREADS` to at
+most 16. If it cannot count the CPUs, it uses two.
+
+On x86-64, several logical CPUs can share one physical core. Using them all
+can slow down speaker separation and leave less CPU time for calls. When
+Linux reports which CPUs the container can use and which share a core, the
+operator limits the thread count to the number of distinct cores available.
+For example, eight logical CPUs on four cores with a reserve of two give
+four speaker threads. With a quota of four and a reserve of one, the same
+server uses three. If the topology is hidden, the usual CPU budget applies.
+
+Speaker separation runs on a build worker and never shares that budget with
+a transcription. Before it starts, the operator waits until
 the host has free the model's working set (about 384 MiB), the decoded track
 (64 bytes per audio millisecond, about 230 MiB an hour) and the usual CPU
 headroom; when that does not come it goes back to the queue rather than fail.

@@ -100,7 +100,11 @@ func defaultCPUReserve(cpus int) int {
 // threadBudget is the intra-op thread count a build may use: available cores
 // minus the reserve, clamped to [1,16] (sherpa's useful intra-op ceiling).
 func (l resourceLimits) threadBudget() int {
-	n := probeOnlineCPUs() - l.cpuReserve
+	return l.threadBudgetFor(probeOnlineCPUs())
+}
+
+func (l resourceLimits) threadBudgetFor(cpus int) int {
+	n := cpus - l.cpuReserve
 	switch {
 	case n < 1:
 		return 1
