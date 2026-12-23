@@ -7,6 +7,26 @@ body:
       value: |
         Thanks for reporting a bug. Please remove passwords, tokens, internal hostnames and any personal data before you post logs or screenshots.
         To report a security vulnerability, don't open an issue: see SECURITY.md.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: What the bug is about. Pick all that apply.
+      multiple: true
+      options:
+        - Recording in Talk
+        - Transcription
+        - Speakers
+        - Summaries and insights (AI)
+        - Playback and the meeting viewer
+        - Search and tags
+        - Access and sharing
+        - Importing or uploading audio
+        - Install, upgrade or settings
+        - CLI
+        - Other
+    validations:
+      required: true
   - type: textarea
     id: what-happened
     attributes:
@@ -27,6 +47,26 @@ body:
       placeholder: |
         1. Start a call in Talk
         2. ...
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once so far
+    validations:
+      required: true
+  - type: dropdown
+    id: regression
+    attributes:
+      label: Did it work before?
+      options:
+        - Yes, in an earlier version of the app
+        - No, it never worked
+        - This is the first time I tried
+    validations:
+      required: true
   - type: input
     id: app-version
     attributes:
@@ -37,15 +77,66 @@ body:
   - type: input
     id: nextcloud-version
     attributes:
-      label: Nextcloud and Talk versions
-      placeholder: Nextcloud 32.0.2, Talk 22.0.4
+      label: Nextcloud version
+      description: The full version, from Administration settings → Overview. The app supports Nextcloud 33 to 35.
+      placeholder: "34.0.2"
     validations:
       required: true
+  - type: input
+    id: talk-version
+    attributes:
+      label: Talk version
+      description: Shown in the Nextcloud apps list.
+      placeholder: "22.0.4"
+    validations:
+      required: true
+  - type: dropdown
+    id: nextcloud-install
+    attributes:
+      label: How Nextcloud runs
+      description: If you pick Other, describe it under "More about your setup".
+      options:
+        - All-in-One (AIO)
+        - Docker, not AIO
+        - Bare metal or a distribution package
+        - Snap
+        - Managed hosting
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: deploy-daemon
+    attributes:
+      label: AppAPI deploy daemon
+      description: Shown in Administration settings → AppAPI.
+      options:
+        - HaRP
+        - Docker Socket Proxy
+        - Manual install
+    validations:
+      required: true
+  - type: dropdown
+    id: transcription-hardware
+    attributes:
+      label: Transcription ran on
+      description: In the app, Settings → Hardware shows whether a GPU was found and which device transcription uses.
+      options:
+        - CPU
+        - NVIDIA GPU
+        - Not relevant, no recording was transcribed
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU model and video memory
+      description: Needed if transcription ran on a GPU.
+      placeholder: RTX 4060, 8 GB
   - type: textarea
     id: setup
     attributes:
-      label: Setup
-      description: How Nextcloud runs (for example AIO, Docker or a package), the AppAPI deploy daemon (HaRP or Docker socket), and whether transcription uses a GPU.
+      label: More about your setup
+      description: Anything else that may matter, such as a reverse proxy, external storage, or the details of an "Other" choice above.
   - type: textarea
     id: logs
     attributes:
