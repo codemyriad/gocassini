@@ -14,11 +14,12 @@ import (
 	sherpa "github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx"
 )
 
-// Settings shared with cassini-android (Diarization.kt). The activity threshold
-// stays at the model's own 0.5 (Sortformer.Threshold left at 0).
+// Keep the activity threshold at the model's own 0.5. Ask for shorter
+// turns in the same pass, but keep the original threshold for new voices.
 const (
-	diarizationMinDurationOn  = 0.3
-	diarizationMinDurationOff = 0.5
+	diarizationMinDurationOn      = 0.3
+	diarizationMinReplyDurationOn = 0.15
+	diarizationMinDurationOff     = 0.5
 )
 
 // DiarizationThreadsEnv sets how many CPU threads the diarizer uses. The
@@ -154,7 +155,7 @@ func diarizeWithSherpa(model DiarizationModel, samples []float32, sampleRate, th
 		return nil, nil
 	}
 	cfg := sherpa.OfflineSpeakerDiarizationConfig{
-		MinDurationOn:  diarizationMinDurationOn,
+		MinDurationOn:  diarizationMinReplyDurationOn,
 		MinDurationOff: diarizationMinDurationOff,
 	}
 	// The Sortformer member of k2-fsa/sherpa-onnx#4032.
@@ -175,7 +176,7 @@ func diarizeWithSherpa(model DiarizationModel, samples []float32, sampleRate, th
 	for i, s := range segs {
 		raw[i] = rawTurn{Start: float64(s.Start), End: float64(s.End), Speaker: s.Speaker}
 	}
-	return normalizeTurns(raw, durationMS), nil
+	return turnsWithReplies(raw, durationMS), nil
 }
 
 func fileSHA256(path string) (string, error) {

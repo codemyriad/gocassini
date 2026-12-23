@@ -46,10 +46,11 @@ type TurnSetModel struct {
 }
 
 type TurnSetParams struct {
-	MinDurationOn  float64 `json:"minDurationOn"`
-	MinDurationOff float64 `json:"minDurationOff"`
-	Threads        int     `json:"threads"`
-	Provider       string  `json:"provider"`
+	MinReplyDurationOn float64 `json:"minReplyDurationOn,omitempty"`
+	MinDurationOn      float64 `json:"minDurationOn"`
+	MinDurationOff     float64 `json:"minDurationOff"`
+	Threads            int     `json:"threads"`
+	Provider           string  `json:"provider"`
 }
 
 type SpeakerTurnEntry struct {
@@ -181,10 +182,11 @@ func DiarizeSpeaker(ctx context.Context, mkvPath, speakerID string, model Diariz
 		DurationMS: int64(len(mix)) * 1000 / 16000,
 		Model:      TurnSetModel{Name: model.Name, SHA256: model.SHA256, Runtime: RuntimeVersion()},
 		Params: TurnSetParams{
-			MinDurationOn:  diarizationMinDurationOn,
-			MinDurationOff: diarizationMinDurationOff,
-			Threads:        threads,
-			Provider:       "cpu",
+			MinReplyDurationOn: diarizationMinReplyDurationOn,
+			MinDurationOn:      diarizationMinDurationOn,
+			MinDurationOff:     diarizationMinDurationOff,
+			Threads:            threads,
+			Provider:           "cpu",
 		},
 		ElapsedMS: time.Since(start).Milliseconds(),
 		Turns:     make([]SpeakerTurnEntry, len(turns)),
