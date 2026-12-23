@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -54,16 +55,19 @@ func speakerDiarizeMemMB(audioMs int64) int {
 	return speakerDiarizeModelMB + int((max(audioMs, 0)*64+(1<<20)-1)>>20)
 }
 
-// speakerDiarizeThreads is the thread count a diarization may use: the same
-// budget as a CPU transcription, the host's cores minus the reserve left for
-// Nextcloud and Talk, within 1-16. A diarization runs on a build worker, so
-// it never runs beside a transcription that would share the budget. When the
-// cores cannot be counted it keeps the CLI's default.
-func (l resourceLimits) speakerDiarizeThreads() int {
-	if probeOnlineCPUs() < 1 {
+// Speaker separation runs on a build worker and shares the host with Talk.
+// On amd64, extra threads can slow a single Sortformer pass while using
+// substantially more CPU. Always respect smaller quotas and the host reserve.
+func (l resourceLimits) speakerDiarizeThreads(arch string) int {
+	cpus := probeOnlineCPUs()
+	if cpus < 1 {
 		return speakerDiarizeThreadsDefault
 	}
-	return l.threadBudget()
+	n := l.threadBudgetFor(cpus)
+	if arch == "amd64" && n > 1 {
+		return speakerCoreLimit(speakerCPUFiles, n)
+	}
+	return n
 }
 
 // withSpeakerEdits wraps the build stage. A refine attempt runs no build at
@@ -223,7 +227,7 @@ func (rt *Runtime) applySpeakerEdits(ctx context.Context, task buildTask, meetin
 			if err := limits.waitForMemory(ctx, need, rt.logger.Printf); err != nil {
 				return err
 			}
-			diarizeEnv := setEnvKey(env, envDiarizationThreads, strconv.Itoa(limits.speakerDiarizeThreads()))
+			diarizeEnv := setEnvKey(env, envDiarizationThreads, strconv.Itoa(limits.speakerDiarizeThreads(runtime.GOARCH)))
 			if turns, err = rt.diarizeSpeaker(ctx, task, split.SpeakerID, workDir, diarizeEnv, logFile); err != nil {
 				return err
 			}
