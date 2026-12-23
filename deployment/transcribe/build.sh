@@ -43,15 +43,23 @@ case "$(uname -m)" in
   aarch64|arm64) isa=arm64 ;;
   *) echo "Unsupported Cohere CPU architecture" >&2; exit 1 ;;
 esac
-for name in transcribe-cpu-pool cpu-encoder-cancel cpu "$isa"; do
-  patch --batch --forward --fuzz=0 -p1 -d "$WORK_DIR/src" < "$inference/patches/$name.patch"
+# Track files created by the patches too. The next forced checkout must
+# remove the generated timing header when reusing an offline work directory.
+for name in transcribe-cpu-pool cpu-encoder-cancel cpu "$isa" ctc; do
+  git -C "$WORK_DIR/src" apply --index -p1 < "$inference/patches/$name.patch"
 done
+
+# Compare the selected scores and word boundaries with a full projection.
+# This uses the patched aligner and synthetic data, without loading a model.
+arch="$WORK_DIR/src/src/arch/cohere_v2"
+c++ -std=c++17 -O2 -I"$arch" "$inference/tests/ctc.cpp" "$arch/align.cpp" -o "$WORK_DIR/check-ctc"
+"$WORK_DIR/check-ctc"
 
 # Stage only the transcribe.cpp C ABI and its CPU dependencies. Never put
 # these CPU modules in the CUDA directory or resolve a GPU at CPU startup.
 cmake -S "$inference" -B "$WORK_DIR/inference-build" "${generator_args[@]}" \
   -DZI_TRANSCRIBE_SOURCE="$(realpath "$WORK_DIR/src")" \
-  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DZI_COMPACT_CTC=ON
 cmake --build "$WORK_DIR/inference-build" -j"$jobs"
 cmake --install "$WORK_DIR/inference-build" --component nc-cpu --prefix "$(realpath "$OUT_DIR")"
 

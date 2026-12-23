@@ -19,12 +19,13 @@ permissions:
   contents: read
   packages: write
 
-# Cancel any in-progress run for the same branch when a new push arrives.
-# Pushes to main and to each version tag get their own concurrency group,
-# so a tag publish never cancels a main publish and vice-versa.
+# Serialise main publishes. A fresh CUDA base can take longer to build
+# than the interval between merges. Let the active build publish its
+# content-addressed base, then the newest pending push can reuse it.
+# A superseded pull request can still stop immediately.
 concurrency:
   group: publish-exapp-image-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   REGISTRY: ghcr.io
@@ -882,6 +883,7 @@ jobs:
     # per-commit CUDA app build reuses it via FROM (D-375). Stays on
     # ubuntu-26.04 — no GPU needed, keeps george free.
     runs-on: ubuntu-26.04
+    timeout-minutes: 240
     needs: prepare
     # Heavy tier: builds on push/dispatch, or on a PR explicitly labeled
     # `full-ci`. The same-repo clause keeps the CUDA chain (which feeds the
@@ -928,6 +930,7 @@ jobs:
           test -n "$NV_DIGEST" || { echo "could not resolve ${NV_REF} digest" >&2; exit 1; }
 
           BASE_HASH="$(printf '%s\n' \
+            "$(sha256sum deployment/transcribe/build-cuda.sh | cut -d' ' -f1)" \
             "$(deployment/sherpa/build.sh --fingerprint)" \
             "$NV_DIGEST" \
             "$(sha256sum "$DF" | cut -d' ' -f1)" \
@@ -958,6 +961,11 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.base.outputs.base_ref }}
+          # A trusted full-ci PR often publishes the base before main ever
+          # runs. Share its intermediate stages across refs in the same
+          # registry, separate from the runnable tags and Actions caches.
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/gocassini-cuda-base:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/gocassini-cuda-base:buildcache,mode=max,ignore-error=true
 
   build-image-cuda:
     name: Build CUDA ExApp image

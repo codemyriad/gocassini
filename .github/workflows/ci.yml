@@ -171,6 +171,8 @@ jobs:
       - name: Test the CUDA base image's library check
         # Builds tiny shared libraries with cc; no CUDA, no image, no network.
         run: ./deployment/sherpa/test-check-cuda-runtime.sh
+      - name: Test the Cohere CUDA architecture and source checks
+        run: ./deployment/transcribe/test-build-cuda.sh
       - name: Run offline harness regressions
         run: |
           ./harness/bin/test-base-helpers.sh

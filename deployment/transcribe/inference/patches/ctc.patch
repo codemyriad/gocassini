@@ -1,0 +1,175 @@
+--- a/src/arch/cohere_v2/encoder.cpp
++++ b/src/arch/cohere_v2/encoder.cpp
+@@ -434,7 +434,12 @@
+         const bool lf_dump = cfg.long_form && cfg.dump_level != DumpLevel::None;
+         // CTC head (M _word_timestamp_logits, CohereAsrV2EncoderCTCHead: a
+         // kernel-1 Conv1d) on block ctc_layer's output, all T_full frames.
+-        eg.ctc_logits      = bd.linear(ctc_src, w.ctc_w, w.ctc_b);  // [n_classes, T_full]
++        // Keep the original hidden states as a graph output only when
++        // their layout lets the host project selected rows directly.
++        eg.compact_ctc = cfg.compact_ctc && !ctc_src->view_src && ctc_src->type == GGML_TYPE_F32 &&
++                         ggml_is_contiguous(ctc_src) &&
++                         ctc_src->ne[0] == d && ctc_src->ne[1] == T && ggml_is_matrix(ctc_src);
++        eg.ctc_logits = eg.compact_ctc ? ctc_src : bd.linear(ctc_src, w.ctc_w, w.ctc_b);
+         if (bd.keep(DumpLevel::Light) || lf_dump) {
+             bd.dump(eg.ctc_logits, "ctc.logits");
+         }
+--- a/src/arch/cohere_v2/encoder.h
++++ b/src/arch/cohere_v2/encoder.h
+@@ -37,6 +37,7 @@
+     int       n_mel_frames = 0;      // T_mel
+     int       n_mel_valid  = 0;      // L
+     bool      heads        = false;  // CTC + boundary heads
++    bool      compact_ctc  = false;  // defer the CTC projection until after decoding
+     DumpLevel dump_level   = DumpLevel::None;
+     bool      long_form    = false;  // long-form dump set (enc.final, ctc.logits, wbh.logits)
+     // Primary backend kind, for the few ops whose fastest ggml form differs
+@@ -65,7 +66,8 @@
+
+     // Outputs.
+     ggml_tensor * enc_dec_out = nullptr;  // [D, T_full]
+-    ggml_tensor * ctc_logits  = nullptr;  // [n_classes, T_full] (heads)
++    bool          compact_ctc = false;
++    ggml_tensor * ctc_logits  = nullptr;  // [n_classes, T_full] or [d, T_full] states when compact
+     ggml_tensor * wbh_logits  = nullptr;  // [2, L] (heads)
+
+     int T_full  = 0;
+--- a/src/arch/cohere_v2/model.cpp
++++ b/src/arch/cohere_v2/model.cpp
+@@ -8,6 +8,7 @@
+
+ #include "align.h"
+ #include "cohere_v2.h"
++#include "compact-ctc.h"
+ #include "decoder.h"
+ #include "encoder.h"
+ #include "ggml-alloc.h"
+@@ -653,7 +654,8 @@
+     int                T_full      = 0;
+     int                T_valid     = 0;
+     std::vector<float> enc_dec;  // [T_valid, D] row-major
+-    std::vector<float> ctc;      // [T_full, n_classes] (heads)
++    bool               compact_ctc = false;
++    std::vector<float> ctc;      // [T_full, n_classes] or [T_full, enc_d_model] states when compact
+     std::vector<float> wbh;      // [L, 2] (heads)
+     int64_t            mel_us = 0;
+     int64_t            enc_us = 0;
+@@ -666,6 +668,21 @@
+     // Batch parity dumps: "" = single path (dec.enc_out, wbh.logits),
+     // ".b<i>" = batched utterance i; nullptr = none.
+     const char * parity_suffix = nullptr;
++
++    bool can_compact(const CohereV2Model & m) const {
++        const auto & hp = m.hparams;
++        const auto * w = m.weights.ctc_w;
++        const auto * b = m.weights.ctc_b;
++        auto host_f32 = [](const ggml_tensor * t) {
++            return t && t->type == GGML_TYPE_F32 && ggml_is_contiguous(t) && t->data && t->buffer &&
++                   ggml_backend_buffer_is_host(t->buffer);
++        };
++        return heads && !long_form && dump == DumpLevel::None && !parity_suffix &&
++               m.plan.primary_kind == transcribe::BackendKind::Cpu && hp.enc_d_model == 768 &&
++               hp.ctc_n_classes == 14965 && hp.ctc_blank_id == hp.ctc_n_classes - 1 &&
++               host_f32(w) && host_f32(b) && ggml_is_matrix(w) && w->ne[0] == hp.enc_d_model &&
++               w->ne[1] == hp.ctc_n_classes && ggml_nelements(b) == hp.ctc_n_classes;
++    }
+ };
+
+ transcribe_status encode_piece(CohereV2Session *     s,
+@@ -743,6 +760,11 @@
+         cfg.gpu = cfg.metal || k == BackendKind::Vulkan || k == BackendKind::Cuda || k == BackendKind::Rocm ||
+                   k == BackendKind::Sycl || k == BackendKind::OtherGpu;
+     }
++#if defined(ZI_COMPACT_CTC) && !defined(ZI_PORTABLE_REFERENCE)
++    // Only the pinned Nano CPU layout has been qualified. Preserve the
++    // full timing head for other models, batch, long-form and diagnostics.
++    cfg.compact_ctc = opt.can_compact(*m);
++#endif
+     cfg.dw_direct   = cfg.gpu || m->quantized_weights;
+     EncoderGraph eg = build_encoder_graph(s->compute_ctx, m->weights, hp, cfg);
+     out.T_full      = eg.T_full;
+@@ -779,7 +801,8 @@
+     out.enc_dec.resize(static_cast<size_t>(D) * out.T_valid);
+     ggml_backend_tensor_get(eg.enc_dec_out, out.enc_dec.data(), 0, out.enc_dec.size() * sizeof(float));
+     if (opt.heads) {
+-        out.ctc.resize(static_cast<size_t>(hp.ctc_n_classes) * out.T_full);
++        out.compact_ctc = eg.compact_ctc;
++        out.ctc.resize(static_cast<size_t>(eg.compact_ctc ? hp.enc_d_model : hp.ctc_n_classes) * out.T_full);
+         ggml_backend_tensor_get(eg.ctc_logits, out.ctc.data(), 0, out.ctc.size() * sizeof(float));
+         out.wbh.resize(static_cast<size_t>(2) * out.n_mel_valid);
+         ggml_backend_tensor_get(eg.wbh_logits, out.wbh.data(), 0, out.wbh.size() * sizeof(float));
+@@ -1118,8 +1141,18 @@
+     ap.window_frames       = hp.ts_window_frames;
+     ap.penalty             = hp.ts_penalty;
+     ap.min_duration_frames = hp.ts_min_duration;
+-    AlignOutput ao         = align_row(words, label_error, e.ctc.data(), e.T_full, hp.ctc_n_classes, hp.ctc_blank_id,
+-                                       e.wbh.data(), e.n_mel_valid, ap);
++    int classes = hp.ctc_n_classes, blank = hp.ctc_blank_id;
++    const float * logits = e.ctc.data();
++    std::vector<float> compact;
++    if (e.compact_ctc && !label_error) {
++        label_error = !compact_ctc_logits(words, e.ctc.data(), e.T_full, hp.enc_d_model,
++                                          ggml_get_data_f32(m->weights.ctc_w), ggml_get_data_f32(m->weights.ctc_b),
++                                          blank, compact, classes);
++        blank  = 0;
++        logits = compact.data();
++    }
++    AlignOutput ao = align_row(words, label_error, logits, e.T_full, classes, blank,
++                               e.wbh.data(), e.n_mel_valid, ap);
+     pr.words               = std::move(ao.words);
+     pr.align_error         = ao.error;
+     if (dump && !ao.frame_labels.empty()) {
+--- /dev/null
++++ b/src/arch/cohere_v2/compact-ctc.h
+@@ -0,0 +1,51 @@
++// Compute the columns needed by forced alignment once the text is known.
++#pragma once
++
++#include "align.h"
++
++#include <algorithm>
++#include <cstddef>
++#include <vector>
++
++namespace transcribe::cohere_v2 {
++
++// Every alignment consumes one score per frame. Removing unreachable
++// columns changes the log-softmax by a frame-specific constant shared by
++// every path. The path is invariant in exact arithmetic, but the scores
++// are not. Keep debug dumps on the original full-vocabulary graph.
++inline bool compact_ctc_logits(std::vector<CtcWord> & words, const float * states, int frames, int width,
++                               const float * weights, const float * bias, int blank,
++                               std::vector<float> & logits, int & classes) {
++    // The pinned model uses the last class for blank. Move it to zero
++    // and remap labels in place, preserving adjacent repeats and order.
++    std::vector<int> rows{ blank };
++    for (auto & word : words) {
++        for (auto & label : word.labels) {
++            if (label < 0 || label >= blank) {
++                return false;
++            }
++            const auto it    = std::find(rows.begin(), rows.end(), label);
++            const int  index = static_cast<int>(it - rows.begin());
++            if (it == rows.end()) {
++                rows.push_back(label);
++            }
++            label = index;
++        }
++    }
++    classes = static_cast<int>(rows.size());
++    logits.resize(static_cast<size_t>(frames) * classes);
++    for (int t = 0; t < frames; ++t) {
++        const float * x = states + static_cast<size_t>(t) * width;
++        for (int c = 0; c < classes; ++c) {
++            const float * row = weights + static_cast<size_t>(rows[c]) * width;
++            float         sum = 0;
++            for (int k = 0; k < width; ++k) {
++                sum += x[k] * row[k];
++            }
++            logits[static_cast<size_t>(t) * classes + c] = sum + bias[rows[c]];
++        }
++    }
++    return true;
++}
++
++}  // namespace transcribe::cohere_v2
