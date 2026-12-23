@@ -312,11 +312,13 @@ type speakerDiarizationRecord struct {
 }
 
 type speakerDiarizationSplit struct {
-	SpeakerID    string   `json:"speakerId"`
-	Voices       []string `json:"voices"`
-	TurnCount    int      `json:"turnCount"`
-	SpeakerCount int      `json:"speakerCount"`
-	Inconclusive bool     `json:"inconclusive"`
+	// A meeting can contain both previously saved turns and new splits.
+	MinReplyDurationOn float64  `json:"minReplyDurationOn,omitempty"`
+	SpeakerID          string   `json:"speakerId"`
+	Voices             []string `json:"voices"`
+	TurnCount          int      `json:"turnCount"`
+	SpeakerCount       int      `json:"speakerCount"`
+	Inconclusive       bool     `json:"inconclusive"`
 }
 
 // speakerSummaryRecord is the summary member of x-speakerEdits: the
@@ -636,11 +638,12 @@ func applySpeakerEditsToBundle(meetingDir string, editsRaw []byte, turnsDir, rec
 				record.Assignment = set.Assignment
 			}
 			record.Splits = append(record.Splits, speakerDiarizationSplit{
-				SpeakerID:    split.ParentID,
-				Voices:       report.Splits[i].Voices,
-				TurnCount:    split.TurnCount,
-				SpeakerCount: split.SpeakerCount,
-				Inconclusive: report.Splits[i].Inconclusive,
+				MinReplyDurationOn: set.Params.MinReplyDurationOn,
+				SpeakerID:          split.ParentID,
+				Voices:             report.Splits[i].Voices,
+				TurnCount:          split.TurnCount,
+				SpeakerCount:       split.SpeakerCount,
+				Inconclusive:       report.Splits[i].Inconclusive,
 			})
 		}
 		// The summary model runs before the first write: it is the slow,

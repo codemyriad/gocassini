@@ -91,6 +91,22 @@ recognition, or undoing and redoing the split, gives the same voice the same
 id. A voice the diarizer found but no word landed on keeps its number and is
 left out of the speaker list.
 
+### Short replies
+
+When someone says a quick “yes” from a shared microphone, the nearest long
+turn may belong to somebody else. For new splits, Cassini keeps replies
+longer than 150 ms from a voice that has at least one turn longer than 300 ms
+in the recording. It finds both lengths in a single pass. A short sound on
+its own cannot add a voice.
+
+A reply can come before the first longer turn. Cassini only keeps such a
+reply if the voices ahead of it in the original order have already appeared.
+This keeps the same speaker numbers. Saved turns stay as they are when
+someone edits a name, undoes a split or runs speech recognition again. If a
+missing turn file has to be regenerated from the audio, the reply rule can
+change which words each voice receives. A previously wordless voice can
+then appear in the speaker list and make a split conclusive.
+
 Until someone names it, a voice is called `<participant label> · Speaker n`.
 
 ## What apply changes in the bundle
@@ -170,8 +186,10 @@ writes it: the backend (`sherpa-onnx <runtime> Nemotron diarization, CPU,
 <n> threads`), model name and SHA-256, `minDurationOn` / `minDurationOff`, the
 word assignment rule, `sourceSeparation: false` (voices are not separated from
 each other's sound, only their words), and per split the voice ids, turn
-count, number of voices found and whether it was inconclusive. Counts, ids and
-hashes only.
+count, number of voices found and whether it was inconclusive. For splits
+with short replies, the split also records `minReplyDurationOn` in seconds.
+`minDurationOn` still gives the threshold for introducing a voice. Older
+splits without the reply setting use the same threshold for every turn.
 
 ### The summary
 
@@ -519,13 +537,12 @@ installs it.
 
 ## Differences from Cassini for Android
 
-Android runs the same model and the same word assignment rule ("largest union
-overlap; nearest turn in gaps; one speaker per word", with the same
-`minDurationOn` 0.3 s, `minDurationOff` 0.5 s and activity threshold 0.5), so
-both produce the same split of one recording. Android uses two CPU threads;
-Cassini uses as many as the operator gives it, two by default, which changes
-only how fast the turns come. They differ in
-what they run on and how they name things:
+Both use the same model and assign words by the largest overlap with a
+speaker's turns. Words in gaps go to the nearest turn. The activity
+threshold is 0.5 and turns of a single speaker can bridge gaps up to 0.5 s.
+The input and filtering can differ, so a word can still go to a different
+speaker. Cassini runs with the operator's thread budget, or two threads
+when run directly without an override.
 
 - **Input.** Android diarizes a whole mixed recording, because a phone has one
   microphone. Cassini diarizes one participant's own track, chosen by a
