@@ -208,3 +208,40 @@ func TestSplitSpeakerVoiceNumbersDependOnlyOnTheTurns(t *testing.T) {
 		t.Fatalf("voice without words must keep its number: %+v", b)
 	}
 }
+
+func TestRepliesDoNotIntroduceOrRenumberVoices(t *testing.T) {
+	// The last model slot speaks briefly before the first full turn.
+	// Calling it voice 1 would swap the names on the two longer turns.
+	raw := []rawTurn{
+		{4, 4.5, 3}, {0, 0.25, 3}, {0.25, 0.5, 0}, {0.5, 0.75, 2},
+		{1, 1.5, 1}, {2, 2.25, 3},
+	}
+	got := turnsWithReplies(raw, 5000)
+	// Two short-only slots disappear. The later reply survives even
+	// though its voice's confirming turn comes at 4 s.
+	want := []SpeakerTurn{{1000, 1500, 0}, {2000, 2250, 1}, {4000, 4500, 1}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("turns with replies = %v, want %v", got, want)
+	}
+	if ids := voiceOrdinals(got); !reflect.DeepEqual(ids, map[int]int{0: 1, 1: 2}) {
+		t.Errorf("voice numbers = %v", ids)
+	}
+	words := []Word{diarWord(1100, 1150), diarWord(2040, 2090), diarWord(4100, 4150)}
+	if assigned := assignWordsToTurns(words, got); !slices.Equal(assigned, []int{0, 1, 1}) {
+		t.Errorf("word labels = %v, want the reply on voice 2", assigned)
+	}
+	if got := turnsWithReplies(raw[1:4], 5000); len(got) != 0 {
+		t.Errorf("short sounds alone introduced voices: %v", got)
+	}
+}
+
+func TestRepliesUseNativeDurationBeforeClipping(t *testing.T) {
+	// At zero seconds an exact 0.3 s fails the strict test. At 5 seconds,
+	// float32(5.3) - float32(5) exceeds float32(0.3) by a fraction of a
+	// millisecond. That voice qualifies even if we clip its last turn.
+	got := turnsWithReplies([]rawTurn{{0, 0.3, 0}, {1, 1.25, 1}, {5, 5.3, 1}}, 5100)
+	want := []SpeakerTurn{{1000, 1250, 0}, {5000, 5100, 0}}
+	if !slices.Equal(got, want) {
+		t.Errorf("turns with replies = %v, want %v", got, want)
+	}
+}

@@ -460,6 +460,23 @@ func TestSpeakersApplySplitsASharedDevice(t *testing.T) {
 	}
 }
 
+func TestSpeakersApplyRecordsReplyThresholdOnItsSplit(t *testing.T) {
+	tmp := t.TempDir()
+	bundle := writeSpeakersBundle(t, tmp, speakersBundleOptions{})
+	turnsDir := writeSpeakersTurns(t, tmp, false)
+	rewriteSpeakersTurns(t, turnsDir, func(set *transcribe.SpeakerTurnSet) {
+		set.Params.MinReplyDurationOn = 0.15
+	})
+	edits := writeSpeakersEdits(t, tmp, "edits.json", speakersSplitDoc(1, speakersNoMergesNoLabels))
+	speakersApplyOK(t, bundle, edits, turnsDir)
+	manifest := readJSONMap(t, filepath.Join(bundle, "manifest.json"))
+	record := manifest["x-speakerDiarization"].(map[string]any)
+	split := record["splits"].([]any)[0].(map[string]any)
+	if record["minDurationOn"] != 0.3 || split["minReplyDurationOn"] != 0.15 {
+		t.Errorf("wrong voice or reply threshold in %v", record)
+	}
+}
+
 func TestSpeakersApplyTwiceChangesNothing(t *testing.T) {
 	tmp := t.TempDir()
 	bundle := writeSpeakersBundle(t, tmp, speakersBundleOptions{})

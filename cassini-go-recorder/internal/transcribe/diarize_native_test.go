@@ -30,6 +30,9 @@ func TestDiarizeSpeakerRunsWithTheThreadsItIsGiven(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DiarizeSpeaker() error = %v", err)
 	}
+	if set.Params.MinDurationOn != 0.3 || set.Params.MinReplyDurationOn != 0.15 || set.Params.MinDurationOff != 0.5 {
+		t.Errorf("wrong voice and reply thresholds: %+v", set.Params)
+	}
 	if gotThreads != 5 || set.Params.Threads != 5 {
 		t.Errorf("model ran with %d threads, turn set records %d; want 5 and 5", gotThreads, set.Params.Threads)
 	}
