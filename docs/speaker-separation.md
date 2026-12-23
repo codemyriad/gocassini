@@ -41,9 +41,9 @@ a person: the voices are anonymous until someone types a name.
 
 1. **Diarize one track.** `cassini speakers diarize` decodes the chosen
    participant's own audio from the recording (`current/<job>.run`) and runs
-   the diarizer on it, locally on the CPU, with the number of threads in
-   `CASSINI_DIARIZATION_THREADS` (2 unless the operator sets it). Nothing is
-   re-transcribed. It takes about 1–2 s per minute of audio. The result is the
+   the diarizer locally on the CPU. The standalone command uses two threads
+   by default. The operator sets `CASSINI_DIARIZATION_THREADS` from the server's
+   CPU budget. It reuses the words already written. The result is the
    list of turns. It is computed once per participant and kept, so the voice
    numbers never move after someone has named them.
 2. **Apply the edits.** `cassini speakers apply` rewrites the bundle from its
@@ -90,6 +90,22 @@ stored diarizer output. It does not depend on the words, so a rerun of speech
 recognition, or undoing and redoing the split, gives the same voice the same
 id. A voice the diarizer found but no word landed on keeps its number and is
 left out of the speaker list.
+
+### Short replies
+
+When someone says a quick “yes” from a shared microphone, the nearest long
+turn may belong to somebody else. For new splits, Cassini keeps replies
+longer than 150 ms from a voice that has at least one turn longer than 300 ms
+in the recording. It finds both lengths in a single pass. A short sound on
+its own cannot add a voice.
+
+A reply can come before the first longer turn. Cassini only keeps such a
+reply if the voices ahead of it in the original order have already appeared.
+This keeps the same speaker numbers. Saved turns stay as they are when
+someone edits a name, undoes a split or runs speech recognition again. If a
+missing turn file has to be regenerated from the audio, the reply rule can
+change which words each voice receives. A previously wordless voice can
+then appear in the speaker list and make a split conclusive.
 
 Until someone names it, a voice is called `<participant label> · Speaker n`.
 
@@ -170,8 +186,10 @@ writes it: the backend (`sherpa-onnx <runtime> Nemotron diarization, CPU,
 <n> threads`), model name and SHA-256, `minDurationOn` / `minDurationOff`, the
 word assignment rule, `sourceSeparation: false` (voices are not separated from
 each other's sound, only their words), and per split the voice ids, turn
-count, number of voices found and whether it was inconclusive. Counts, ids and
-hashes only.
+count, number of voices found and whether it was inconclusive. For splits
+with short replies, the split also records `minReplyDurationOn` in seconds.
+`minDurationOn` still gives the threshold for introducing a voice. Older
+splits without the reply setting use the same threshold for every turn.
 
 ### The summary
 
@@ -444,12 +462,23 @@ resolved under the job's artifact lock so nothing moves while it copies
 split participant once from `current/<job>.run` (the turns are stored
 write-once in the operator database and reused forever), runs
 `cassini speakers apply --recording current/<job>.run`, then seals and
-publishes like any build. It runs `cassini speakers diarize` with
-`CASSINI_DIARIZATION_THREADS` set to the same thread budget a CPU
-transcription gets: the host's CPU cores less the reserve kept for Nextcloud
-and Talk (`CASSINI_BUILD_CPU_RESERVE`), between 1 and 16, and 2 when it cannot
-count the cores. A diarization runs on a build worker, so it never shares that
-budget with a transcription. Before diarizing it waits, as a build does, until
+publishes like any build.
+
+The operator keeps CPU capacity free for Nextcloud and Talk. It subtracts
+`CASSINI_BUILD_CPU_RESERVE` from the CPUs available to the container, leaving
+at least one thread for the task. It sets `CASSINI_DIARIZATION_THREADS` to at
+most 16. If it cannot count the CPUs, it uses two.
+
+On x86-64, several logical CPUs can share one physical core. Using them all
+can slow down speaker separation and leave less CPU time for calls. When
+Linux reports which CPUs the container can use and which share a core, the
+operator limits the thread count to the number of distinct cores available.
+For example, eight logical CPUs on four cores with a reserve of two give
+four speaker threads. With a quota of four and a reserve of one, the same
+server uses three. If the topology is hidden, the usual CPU budget applies.
+
+Speaker separation runs on a build worker and never shares that budget with
+a transcription. Before it starts, the operator waits until
 the host has free the model's working set (about 384 MiB), the decoded track
 (64 bytes per audio millisecond, about 230 MiB an hour) and the usual CPU
 headroom; when that does not come it goes back to the queue rather than fail.
@@ -519,13 +548,12 @@ installs it.
 
 ## Differences from Cassini for Android
 
-Android runs the same model and the same word assignment rule ("largest union
-overlap; nearest turn in gaps; one speaker per word", with the same
-`minDurationOn` 0.3 s, `minDurationOff` 0.5 s and activity threshold 0.5), so
-both produce the same split of one recording. Android uses two CPU threads;
-Cassini uses as many as the operator gives it, two by default, which changes
-only how fast the turns come. They differ in
-what they run on and how they name things:
+Both use the same model and assign words by the largest overlap with a
+speaker's turns. Words in gaps go to the nearest turn. The activity
+threshold is 0.5 and turns of a single speaker can bridge gaps up to 0.5 s.
+The input and filtering can differ, so a word can still go to a different
+speaker. Cassini runs with the operator's thread budget, or two threads
+when run directly without an override.
 
 - **Input.** Android diarizes a whole mixed recording, because a phone has one
   microphone. Cassini diarizes one participant's own track, chosen by a

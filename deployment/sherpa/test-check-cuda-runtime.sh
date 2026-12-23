@@ -37,7 +37,8 @@ lib_set() {
 fails=0
 expect() {
   local want=$1 label=$2 dir=$3
-  if LD_LIBRARY_PATH='' "$root/check-cuda-runtime.sh" "$dir" >"$tmp/out" 2>&1; then got=pass; else got=fail; fi
+  shift 3
+  if LD_LIBRARY_PATH='' "$root/check-cuda-runtime.sh" "$dir" "$@" >"$tmp/out" 2>&1; then got=pass; else got=fail; fi
   if [[ $got != "$want" ]]; then
     echo "check-cuda-runtime.sh: $label: got $got, want $want" >&2
     sed 's/^/  /' "$tmp/out" >&2
@@ -61,6 +62,27 @@ expect fail 'a truncated library' "$tmp/truncated"
 
 lib_set "$tmp/absent" "libsherpa-onnx-c-api.so="
 expect fail 'a missing library' "$tmp/absent"
+
+expect fail 'a base without the required Cohere bundle' "$tmp/clean" --cohere
+lib_dir="$tmp/clean/cohere/cuda"
+mkdir -p "$lib_dir"
+for name in libtranscribe libggml libggml-base libggml-cpu libggml-cuda; do
+  cp "$tmp/ok.so" "$lib_dir/$name.so"
+done
+expect pass 'complete Sherpa and Cohere bundles' "$tmp/clean" --cohere
+# Load a sibling just as the real CUDA libraries do. The checker must not
+# mask a missing runpath by exporting the whole bundle in LD_LIBRARY_PATH.
+printf 'extern int cassini_ok(void); int cassini_call(void) { return cassini_ok(); }\n' >"$tmp/call.c"
+cp "$tmp/ok.so" "$lib_dir/libcassini_sibling.so"
+cc -shared -fPIC -o "$lib_dir/libggml-cuda.so" "$tmp/call.c" -L"$lib_dir" -lcassini_sibling
+expect fail 'a sibling without a runpath' "$tmp/clean" --cohere
+# shellcheck disable=SC2016
+cc -shared -fPIC -Wl,-rpath,'$ORIGIN' -o "$lib_dir/libggml-cuda.so" "$tmp/call.c" -L"$lib_dir" -lcassini_sibling
+expect pass 'a sibling with its own runpath' "$tmp/clean" --cohere
+
+cp "$tmp/bad.so" "$lib_dir/libggml-cuda.so"
+expect fail 'an unresolved Cohere CUDA symbol' "$tmp/clean" --cohere
+expect pass 'standalone Sherpa checks skip Cohere' "$tmp/clean"
 
 [[ $fails == 0 ]] || exit 1
 echo "check-cuda-runtime.sh tests passed"

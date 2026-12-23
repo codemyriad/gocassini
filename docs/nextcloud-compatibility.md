@@ -124,8 +124,10 @@ against one fresh transcription; short-clip regression remains a separate scenar
 
 `Registry housekeeping` runs daily or manually, independently of qualification.
 Manual runs default to a dry run. It retains named release tags, the ten newest
-rolling image versions, their child manifests, a two-hour untagged upload grace,
-and five CUDA bases; it verifies named tags and their children remain pullable.
+rolling image versions, the five newest tagged CUDA bases and the CUDA compiler
+cache. It protects their child manifests, including build attestations, and
+gives untagged uploads two hours to finish. It verifies that named app releases
+and their children remain pullable.
 Maintenance failures have their own workflow notifications and do not invalidate
 product evidence. A newly added scheduled workflow becomes active after merge.
 

@@ -18,147 +18,120 @@ delete_version() {
   fi
 }
 
+# Empty output, an incomplete index or an unknown document must stop a
+# prune. A regular image (including the build cache) has no child manifests.
+manifest_children() {
+  jq -rs '
+    if length != 1 or .[0].schemaVersion != 2 then error("Expected one image manifest or index")
+    else .[0] end
+    | if has("manifests") then
+        if (.manifests | type) != "array" or (.manifests | length) == 0 then error("Invalid index")
+        else .manifests[].digest
+             | if type == "string" and length > 0 then . else error("Missing child digest") end
+        end
+      elif (.config | type) == "object" and (.layers | type) == "array" then empty
+      else error("Unrecognised manifest") end
+  '
+}
+
 case "${1:-}" in
-  images)
-    PACKAGE=gocassini
-    KEEP="${KEEP:-10}"
+  images|cuda-base)
+    if [[ "$1" == cuda-base ]]; then
+      PACKAGE=gocassini-cuda-base
+      KEEP="${KEEP:-5}"
+    else
+      PACKAGE=gocassini
+      KEEP="${KEEP:-10}"
+    fi
     UNTAGGED_GRACE_SECONDS="${UNTAGGED_GRACE_SECONDS:-7200}"
+    if [[ ! "$KEEP" =~ ^[1-9][0-9]{0,8}$ || ! "$UNTAGGED_GRACE_SECONDS" =~ ^(0|[1-9][0-9]{0,8})$ ]]; then
+      echo 'Invalid retention count or upload grace' >&2
+      exit 1
+    fi
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
 
-    # Fetch every version of the container package.
-    gh api --paginate \
-      -H "Accept: application/vnd.github+json" \
-      "/orgs/${OWNER}/packages/container/${PACKAGE}/versions" \
-      > "$tmp/versions.json"
+    # Fetch every version before making any retention decision.
+    if ! gh api --paginate \
+        -H "Accept: application/vnd.github+json" \
+        "/orgs/${OWNER}/packages/container/${PACKAGE}/versions" \
+        > "$tmp/versions.json"; then
+      echo "::error::Failed to list ${PACKAGE} versions; aborting prune" >&2
+      exit 1
+    fi
 
-    # Protect manifests referenced BY a kept tag. A multi-arch index is
-    # itself tagged, but the per-platform manifests it points at are
-    # untagged — so a tag-only keep rule happily deletes the actual
-    # image out from under a tag it just decided to keep forever.
-    # We must protect child manifests of both keep-forever tags AND
-    # the rolling $KEEP retained SHA tags so multi-arch images remain pullable.
+    # Even a single-platform CUDA base can be an index with untagged
+    # children (image and build attestations). Count tagged versions only.
+    # Parse all timestamps before pruning. An invalid date must never make
+    # an in-progress upload look old enough to delete.
+    cutoff=$(( $(date +%s) - UNTAGGED_GRACE_SECONDS ))
+    jq -s --arg mode "$1" --argjson keep "$KEEP" --argjson cutoff "$cutoff" '
+      def permanent:
+        if $mode == "cuda-base" then . == "buildcache"
+        else . == "latest" or . == "latest-cuda" or . == "latest-rocm"
+             or . == "cuda" or startswith("v")
+             or test("^[0-9]+\\.[0-9]+\\.[0-9]+")
+        end;
+      def timestamp: sub("(\\.[0-9]+)?(Z|\\+00:00)$"; "Z") | fromdateiso8601;
+      if length == 0 or any(.[]; type != "array") then error("Invalid version listing") else add end
+      | map(.metadata.container.tags as $tags
+            | if (.id | type) != "number" or (.name | type) != "string" or (.name | length) == 0
+                 or ($tags | type) != "array" or any($tags[]; type != "string" or length == 0)
+              then error("Invalid registry version") else . end
+            | {id, name, created_at, created: (.created_at | timestamp),
+               tags: $tags, permanent: [$tags[] | select(permanent)]})
+      | sort_by(.created) | reverse
+      | (map(select((.tags | length) > 0 and (.permanent | length) == 0))[:$keep] | map(.id)) as $rolling
+      | map(.id as $id | . + {state:
+          (if (.permanent | length) > 0 or ($rolling | index($id) != null) then "retain"
+           elif (.tags | length) > 0 then "expired"
+           elif .created > $cutoff then "upload"
+           else "orphan" end)})
+    ' "$tmp/versions.json" > "$tmp/plan.json"
+
+    # The independent verify step uses exactly the permanent app tags.
+    if [[ "$1" == images ]]; then
+      jq -r '.[].permanent[]' "$tmp/plan.json" | sort -u > "${RUNNER_TEMP}/keep-tags.txt"
+    fi
+    jq -r '.[] | select(.state == "retain") | .tags[]' "$tmp/plan.json" \
+      | sort -u > "$tmp/all-retained-tags.txt"
+
+    if [[ ! -s "$tmp/all-retained-tags.txt" || ( "$1" == images && ! -s "$RUNNER_TEMP/keep-tags.txt" ) ]]; then
+      echo "::error::No retained tags found for ${PACKAGE}; refusing to prune" >&2
+      exit 1
+    fi
+
+    # Resolve all retained tags before deleting any old image or child.
     echo "${GH_TOKEN}" | docker login ghcr.io -u "${OWNER}" --password-stdin >/dev/null
     : > "$tmp/protected.txt"
-
-    # 1. Keep-forever tag set. Persist it under RUNNER_TEMP so the
-    # verify step below asserts pullability over exactly the tags this step
-    # decided to keep, instead of a second hardcoded list that can drift
-    # from this predicate (D-567).
-    jq -r -s '
-      add // []
-      | .[] | .metadata.container.tags[]?
-      | select(. == "latest" or . == "latest-cuda" or . == "latest-rocm"
-               or . == "cuda" or startswith("v")
-               or test("^[0-9]+\\.[0-9]+\\.[0-9]+"))
-    ' "$tmp/versions.json" | sort -u > "${RUNNER_TEMP}/keep-tags.txt"
-
-    # 2. Candidate tagged versions for rolling retention: tagged with sha-*, branch-*, etc.
-    # Sort newest -> oldest by creation time across all pages.
-    jq -r -s '
-      add // []
-      | sort_by(.created_at) | reverse
-      | .[]
-      | select(.metadata.container.tags | length > 0)
-      | select(
-          (.metadata.container.tags | any(. == "latest" or . == "latest-cuda" or . == "latest-rocm" or . == "cuda" or startswith("v") or test("^[0-9]+\\.[0-9]+\\.[0-9]+"))) | not
-        )
-      | "\(.id)\t\(.name)\t\(.created_at)\t\(.metadata.container.tags | join(","))"
-    ' "$tmp/versions.json" > "$tmp/candidates-tagged.tsv"
-
-    # Retain the newest $KEEP tagged versions, and collect tags to protect their child manifests.
-    head -n "${KEEP}" "$tmp/candidates-tagged.tsv" | awk -F'\t' '{print $4}' | tr ',' '\n' | grep -v '^$' > "$tmp/retained-rolling-tags.txt" || true
-
-    # Combine keep-forever tags and retained rolling tags for manifest protection.
-    cat "${RUNNER_TEMP}/keep-tags.txt" "$tmp/retained-rolling-tags.txt" | sort -u > "$tmp/all-retained-tags.txt"
-
     while read -r tag; do
       [[ -z "$tag" ]] && continue
       if ! raw="$(docker buildx imagetools inspect --raw "ghcr.io/${OWNER}/${PACKAGE}:${tag}")"; then
         echo "::error::Failed to inspect retained tag ghcr.io/${OWNER}/${PACKAGE}:${tag}; aborting prune to protect manifests" >&2
         exit 1
       fi
-      echo "$raw" | jq -r '.manifests[]?.digest // empty' >> "$tmp/protected.txt"
+      manifest_children <<< "$raw" >> "$tmp/protected.txt"
     done < "$tmp/all-retained-tags.txt"
     sort -u -o "$tmp/protected.txt" "$tmp/protected.txt"
     echo "Protected $(wc -l < "$tmp/protected.txt") child manifest(s) referenced by kept tags."
 
-    # Versions worth keeping outright (any named keep-forever tag).
-    jq -r -s '
-      add // []
-      | .[]
-      | .metadata.container.tags as $tags
-      | select(
-          ($tags | any(. == "latest" or . == "latest-cuda" or . == "latest-rocm" or . == "cuda" or startswith("v") or test("^[0-9]+\\.[0-9]+\\.[0-9]+")))
-        )
-      | "KEEP \(.id) tags=\($tags | join(","))"
-    ' "$tmp/versions.json" | tee "$tmp/keep.log" || true
+    jq -r '
+      .[] | select(.state == "retain" or .state == "upload")
+      | "KEEP \(.id) reason=\(.state) tags=\(.tags | join(","))"
+    ' "$tmp/plan.json"
 
-    # 3. Prune tagged versions beyond the newest $KEEP.
-    tail -n +$((KEEP + 1)) "$tmp/candidates-tagged.tsv" | while IFS=$'\t' read -r id digest created tags; do
-      [[ -z "$id" ]] && continue
-      if grep -qxF "${digest}" "$tmp/protected.txt"; then
-        echo "SKIP   tagged id=${id} digest=${digest} — referenced by a retained tag"
-        continue
-      fi
-      echo "DELETE tagged id=${id} digest=${digest} created=${created} tags=${tags}"
+    # Expire old tags before their unreferenced children. Either kind of
+    # version can still be a child of a retained index.
+    jq -r --rawfile refs "$tmp/protected.txt" '
+      ($refs | split("\n")) as $protected
+      | ((.[] | select(.state == "expired")), (.[] | select(.state == "orphan")))
+      | .name as $digest | select($protected | index($digest) == null)
+      | [.id, .name, .created_at, (.tags | join(","))] | @tsv
+    ' "$tmp/plan.json" > "$tmp/candidates.tsv"
+    while IFS=$'\t' read -r id digest created tags; do
+      echo "DELETE id=${id} digest=${digest} created=${created} tags=${tags}"
       delete_version "$id"
-    done
-
-    # 4. Prune untagged child manifests that are not referenced by ANY retained tag,
-    # and are older than UNTAGGED_GRACE_SECONDS to protect in-progress uploads.
-    now=$(date +%s)
-    cutoff=$((now - UNTAGGED_GRACE_SECONDS))
-
-    jq -r -s '
-      add // []
-      | .[]
-      | select(.metadata.container.tags | length == 0)
-      | "\(.id)\t\(.name)\t\(.created_at)"
-    ' "$tmp/versions.json" > "$tmp/untagged-manifests.tsv"
-
-    while IFS=$'\t' read -r id digest created; do
-      [[ -z "$id" ]] && continue
-      if grep -qxF "${digest}" "$tmp/protected.txt"; then
-        echo "SKIP   untagged id=${id} digest=${digest} — referenced by a retained tag"
-        continue
-      fi
-      created_sec=$(date -u -d "${created}" +%s 2>/dev/null || echo 0)
-      if [ "${created_sec}" -gt "${cutoff}" ]; then
-        echo "SKIP   untagged id=${id} digest=${digest} created=${created} — within upload grace period"
-        continue
-      fi
-      echo "DELETE untagged id=${id} digest=${digest} created=${created} (unreferenced manifest)"
-      delete_version "$id"
-    done < "$tmp/untagged-manifests.tsv"
-    ;;
-  cuda-base)
-    PACKAGE=gocassini-cuda-base
-    KEEP="${KEEP:-5}"
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-
-    # The package may not exist yet on the very first base build cycle.
-    if ! gh api --paginate \
-        -H "Accept: application/vnd.github+json" \
-        "/orgs/${OWNER}/packages/container/${PACKAGE}/versions" \
-        > "$tmp/versions.json" 2>/dev/null; then
-      echo "Package ${PACKAGE} not found yet — nothing to prune."
-      exit 0
-    fi
-
-    jq -r -s '(add // []) | sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.created_at)\t\(.metadata.container.tags | join(","))"' \
-      "$tmp/versions.json" > "$tmp/all.tsv"
-    total=$(wc -l < "$tmp/all.tsv")
-    echo "Found ${total} base versions; keeping newest ${KEEP}"
-    if [[ "${total}" -le "${KEEP}" ]]; then
-      echo "Nothing to prune."
-      exit 0
-    fi
-    tail -n +$((KEEP + 1)) "$tmp/all.tsv" | while IFS=$'\t' read -r id created tags; do
-      echo "DELETE id=${id} created=${created} tags=${tags}"
-      delete_version "$id"
-    done
+    done < "$tmp/candidates.tsv"
     ;;
   verify)
     PACKAGE=gocassini
@@ -182,15 +155,19 @@ case "${1:-}" in
         echo "FAIL ${tag}: tag does not resolve"; failed=1; continue
       fi
       # For an index, every referenced child must itself resolve.
+      if ! children=$(manifest_children <<< "$raw"); then
+        echo "FAIL ${tag}: unreadable index or manifest"; failed=1; continue
+      fi
       tag_ok=1
-      for child in $(printf '%s' "${raw}" | jq -r '.manifests[]?.digest'); do
+      while read -r child; do
+        [[ -z "$child" ]] && continue
         if ! docker buildx imagetools inspect --raw \
              "ghcr.io/${OWNER}/${PACKAGE}@${child}" >/dev/null 2>&1; then
           echo "FAIL ${tag}: child ${child} is missing from the registry"
           tag_ok=0
           failed=1
         fi
-      done
+      done <<< "$children"
       if [ "${tag_ok}" -eq 1 ]; then echo "OK   ${tag}"; fi
     done < "${keep_tags}"
     if [ "${failed}" -ne 0 ]; then

@@ -131,6 +131,11 @@ jobs:
           if ! git describe --exact-match --tags HEAD | grep -qx "v${VERSION}"; then
             echo "::error::HEAD is not exactly tag v${VERSION}"; exit 1
           fi
+          # gocassini ships nothing past the 0.5 line, on a dispatch too
+          # (docs/release.md#cassini-and-zirmeto).
+          if ! msg="$(./scripts/release-version.sh app-line "$VERSION" 2>&1)"; then
+            echo "::error::${msg#error: }"; exit 1
+          fi
           # Release notes must exist for this version (also used by the publish job).
           ./scripts/extract-release-notes.sh --version "$VERSION" >/dev/null
 

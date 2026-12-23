@@ -90,6 +90,31 @@ eq "1.10.0 on release/1.10" "release/1.10" "$(rv_release_branch 1.10.0)"
 
 eq "release-version.sh branch (used by the release workflows)" "release/0.2" "$("$SCRIPT_DIR/release-version.sh" branch 0.2.1)"
 
+echo "rv_check_app_line — gocassini ships nothing past the 0.5 line"
+for v in 0.5.2 0.5.0-rc.1 0.4.1 0.2.0; do
+  if rv_check_app_line gocassini "$v" 2>/dev/null; then ok "gocassini $v may be released"; else bad "gocassini $v should be allowed"; fi
+done
+for v in 0.6.0-alpha.1 0.6.0 0.10.0 1.0.0-alpha.1; do
+  if rv_check_app_line gocassini "$v" 2>/dev/null; then bad "gocassini $v should be refused"; else ok "gocassini $v is refused"; fi
+done
+for v in 0.6.0-alpha.1 1.0.0 0.1.0; do
+  if rv_check_app_line zirmeto "$v" 2>/dev/null; then ok "zirmeto $v may be released"; else bad "zirmeto $v should be allowed"; fi
+done
+out="$(rv_check_app_line gocassini 0.6.0-alpha.1 2>&1 || true)"
+if grep -qF "released from release/0.5 only, and main releases zirmeto" <<<"$out"; then ok "the refusal says where gocassini is released from"; else bad "the refusal should name release/0.5 (got: $out)"; fi
+if rv_check_app_line gocassini not-a-version 2>/dev/null; then bad "rv_check_app_line should reject a malformed version"; else ok "rv_check_app_line rejects a malformed version"; fi
+AI="$(mktemp -d)"
+printf '<?xml version="1.0"?>\n<info>\n  <id>zirmeto</id>\n  <name>Zirmeto</name>\n</info>\n' >"$AI/with-id.xml"
+printf '<?xml version="1.0"?>\n<info>\n  <name>x</name>\n</info>\n' >"$AI/no-id.xml"
+printf '<?xml version="1.0"?>\n<info>\n  <id>gocassini</id>\n</info>\n' >"$AI/gocassini.xml"
+eq "rv_read_app_id reads <id>" "zirmeto" "$(rv_read_app_id "$AI/with-id.xml")"
+if [[ -n "$(rv_read_app_id "$SCRIPT_DIR/../appinfo/info.xml")" ]]; then ok "rv_read_app_id reads this repo's manifest"; else bad "rv_read_app_id should read appinfo/info.xml"; fi
+if rv_read_app_id "$AI/no-id.xml" >/dev/null 2>&1; then bad "rv_read_app_id should fail without <id>"; else ok "rv_read_app_id fails without <id>"; fi
+# release-version.sh app-line reads this repo's manifest; what it answers
+# depends on the id main carries, so only a version every app may release.
+if "$SCRIPT_DIR/release-version.sh" app-line 0.5.0 >/dev/null 2>&1; then ok "release-version.sh app-line passes 0.5.0 for this repo's app"; else bad "release-version.sh app-line should pass 0.5.0"; fi
+if "$SCRIPT_DIR/release-version.sh" app-line nope >/dev/null 2>&1; then bad "release-version.sh app-line should reject a malformed version"; else ok "release-version.sh app-line rejects a malformed version"; fi
+
 echo "rv_previous_in_line — the newest lower version in the same X.Y line"
 tags=$'0.2.0
 0.2.1
@@ -115,14 +140,18 @@ case "$GH_STUB" in
 esac
 STUB
 chmod +x "$GHSTUB/gh"
-# ctb <stub> <version> — run the check against the stub, echo its output.
-ctb() { PATH="$GHSTUB:$PATH" GH_STUB="$1" GITHUB_REPOSITORY=o/r GITHUB_ACTIONS='' "$SCRIPT_DIR/check-tag-branch.sh" "$2" abc123 2>&1; }
+# ctb <stub> <version> [info.xml] — run the check against the stub, echo its
+# output. The manifest defaults to a gocassini one.
+ctb() { PATH="$GHSTUB:$PATH" GH_STUB="$1" GITHUB_REPOSITORY=o/r GITHUB_ACTIONS='' INFO_XML="${3:-$AI/gocassini.xml}" "$SCRIPT_DIR/check-tag-branch.sh" "$2" abc123 2>&1; }
 if out="$(ctb behind 0.2.1)" && grep -qF "v0.2.1 is on release/0.2" <<<"$out"; then ok "check-tag-branch passes a commit on its branch"; else bad "check-tag-branch should pass 'behind' (got: $out)"; fi
 if out="$(ctb identical 0.3.0-alpha.1)" && grep -qF "on main" <<<"$out"; then ok "check-tag-branch passes an alpha at main's head"; else bad "check-tag-branch should pass 'identical' (got: $out)"; fi
 if ! out="$(ctb diverged 0.2.1)" && grep -qF "is not on it (compare: diverged)" <<<"$out"; then ok "check-tag-branch refuses a commit off its branch"; else bad "check-tag-branch should refuse 'diverged' (got: $out)"; fi
 if ! out="$(ctb fail-404 0.2.1)" && grep -qF "which GitHub doesn't have" <<<"$out"; then ok "check-tag-branch names a missing branch"; else bad "check-tag-branch should name a 404 (got: $out)"; fi
 if ! out="$(ctb fail-500 0.2.1)" && grep -qF "could not compare abc123 with release/0.2: gh: Server Error (HTTP 500)" <<<"$out"; then ok "check-tag-branch reports an API failure as one"; else bad "check-tag-branch should report the API error (got: $out)"; fi
-rm -rf "$GHSTUB"
+if ! out="$(ctb identical 0.6.0-alpha.1)" && grep -qF "gocassini 0.6.0-alpha.1 would start a new Cassini line" <<<"$out"; then ok "check-tag-branch refuses a gocassini tag past the 0.5 line, even on its branch"; else bad "check-tag-branch should refuse gocassini 0.6.0-alpha.1 (got: $out)"; fi
+if out="$(ctb identical 0.6.0-alpha.1 "$AI/with-id.xml")" && grep -qF "on main" <<<"$out"; then ok "check-tag-branch passes a zirmeto alpha on main"; else bad "check-tag-branch should pass zirmeto 0.6.0-alpha.1 (got: $out)"; fi
+if ! out="$(ctb identical 0.5.2 "$AI/no-id.xml")" && grep -qF "could not extract <id>" <<<"$out"; then ok "check-tag-branch refuses a manifest without <id>"; else bad "check-tag-branch should refuse a manifest without <id> (got: $out)"; fi
+rm -rf "$GHSTUB" "$AI"
 
 echo "check-release-migrations.sh — release branches take no operator migrations"
 MR="$(mktemp -d)"
@@ -341,6 +370,7 @@ cp "$SCRIPT_DIR"/{lib-release-version.sh,release-version.sh,fold-changelog.sh,ex
 cat >"$PR/appinfo/info.xml" <<'EOF'
 <?xml version="1.0"?>
 <info>
+  <id>gocassini</id>
   <version>0.2.0</version>
   <external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app>
 </info>
@@ -402,6 +432,19 @@ if grep -qF "git switch -c release/0.3 main" <<<"$out"; then ok "prepare-release
 ( cd "$PR" && ./scripts/release-version.sh set 0.4.0-alpha.0 >/dev/null ) && git -C "$PR" commit -qam "main develops 0.4.0"
 out="$(prep --version 0.3.0-alpha.2 --allow-empty-changelog 2>&1 || true)"
 if grep -qF "not greater than main's version 0.4.0-alpha.0" <<<"$out"; then ok "prepare-release refuses an alpha on main below main's version"; else bad "prepare-release should refuse 0.3.0-alpha.2 below main's 0.4.0-alpha.0 (got: $out)"; fi
+git -C "$PR" reset -q --hard HEAD~1
+
+# gocassini ships nothing past the 0.5 line: main's next alpha is refused
+# until main has switched to zirmeto (docs/release.md#cassini-and-zirmeto).
+( cd "$PR" && ./scripts/release-version.sh set 0.6.0-alpha.0 >/dev/null ) && git -C "$PR" commit -qam "main develops 0.6.0"
+out="$(prep --promote alpha --allow-empty-changelog 2>&1 || true)"
+if grep -qF "gocassini 0.6.0-alpha.1 would start a new Cassini line" <<<"$out" \
+   && ! git -C "$PR" rev-parse -q --verify refs/tags/v0.6.0-alpha.1 >/dev/null; then
+  ok "prepare-release refuses a gocassini alpha past the 0.5 line"
+else
+  bad "prepare-release should refuse gocassini 0.6.0-alpha.1 (got: $out)"
+fi
+eq "refused gocassini alpha changes nothing" "0.6.0-alpha.0" "$(rv_read_version "$PR/appinfo/info.xml")"
 git -C "$PR" reset -q --hard HEAD~1
 
 # A patch on an older line ships after the next minor's alpha: the version is
@@ -490,7 +533,7 @@ git -C "$SY" config user.email t@t
 git -C "$SY" config user.name t
 mkdir -p "$SY/scripts" "$SY/appinfo" "$SY/changelog.d"
 cp "$SCRIPT_DIR"/{lib-release-version.sh,fold-changelog.sh,extract-release-notes.sh,prepare-release.sh,sync-release-to-main.sh,user-release-notes.sh} "$SY/scripts/"
-printf '<?xml version="1.0"?>\n<info><version>0.2.0</version><external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app></info>\n' > "$SY/appinfo/info.xml"
+printf '<?xml version="1.0"?>\n<info><id>gocassini</id><version>0.2.0</version><external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app></info>\n' > "$SY/appinfo/info.xml"
 printf '# Changelog\n\n## [Unreleased]\n\n## [0.2.0] - 2026-10-13\n\n### Added\n- Initial.\n' > "$SY/CHANGELOG.md"
 printf '# Fragments\n' > "$SY/changelog.d/README.md"
 git -C "$SY" add -A; git -C "$SY" commit -qm init; git -C "$SY" tag v0.2.0
@@ -809,7 +852,7 @@ prev() { ( cd "$PV" && "$PV/scripts/release-preview.sh" ); }
 foldprev() { ( cd "$PV" && "$PV/scripts/fold-changelog.sh" --preview ); }
 
 # --preview with no fragments says so and does not error.
-printf '<?xml version="1.0"?>\n<info><version>0.2.0</version><external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app></info>\n' > "$PV/appinfo/info.xml"
+printf '<?xml version="1.0"?>\n<info><id>gocassini</id><version>0.2.0</version><external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app></info>\n' > "$PV/appinfo/info.xml"
 git -C "$PV" add -A; git -C "$PV" commit -qm init
 if foldprev | grep -qF "no pending changelog"; then ok "fold --preview reports an empty changelog.d"; else bad "fold --preview should report empty"; fi
 
@@ -854,7 +897,7 @@ git -C "$GD" config user.email t@t
 git -C "$GD" config user.name t
 mkdir -p "$GD/scripts" "$GD/appinfo" "$GD/changelog.d"
 cp "$SCRIPT_DIR"/{lib-release-version.sh,release-version.sh,fold-changelog.sh,extract-release-notes.sh,user-release-notes.sh,prepare-release.sh,release-preview.sh} "$GD/scripts/"
-printf '<?xml version="1.0"?>\n<info><version>0.2.0</version><external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app></info>\n' > "$GD/appinfo/info.xml"
+printf '<?xml version="1.0"?>\n<info><id>gocassini</id><version>0.2.0</version><external-app><docker-install><image-tag>0.2.0</image-tag></docker-install></external-app></info>\n' > "$GD/appinfo/info.xml"
 printf '# Changelog\n\n## [Unreleased]\n' > "$GD/CHANGELOG.md"
 printf '# Fragments\n' > "$GD/changelog.d/README.md"
 printf '### Added\n- guided feature.\n' > "$GD/changelog.d/10.f.md"

@@ -43,6 +43,10 @@ on:
   push:
     branches: [main, 'release/**']
   pull_request:
+  # Contributors' forks run this on every branch push, through
+  # fork-checks.yml (D-922). Upstream never calls it, so the required check
+  # above keeps exactly one source here.
+  workflow_call:
 
 permissions:
   contents: read
@@ -201,11 +205,14 @@ jobs:
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          # A push whose `before` is the null sha (a new branch, or the first
-          # push after a force) has no usable base. Fall back to the merge base
-          # with main rather than skipping: skipping is how a gate goes quiet
-          # for exactly the pushes most likely to carry a surprise.
-          if [ -z "${BASE_SHA:-}" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+          # A push whose `before` is the null sha (a new branch) has no usable
+          # base, and after a force push `before` is the old tip, which the
+          # checkout doesn't have (common on contributors' forks, D-922). Fall
+          # back to the merge base with main rather than skipping: skipping is
+          # how a gate goes quiet for exactly the pushes most likely to carry a
+          # surprise.
+          if [ -z "${BASE_SHA:-}" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             BASE_SHA="$(git merge-base origin/main HEAD)"
           fi
           ./scripts/check-added-blobs.sh "$BASE_SHA" HEAD
@@ -282,6 +289,7 @@ jobs:
           # starting with its prefix. Stub docker, no daemon.
           ./harness/bin/test-stale-sweep.sh
           python3 ./harness/bin/test-seed-published-maintenance.py
+          python3 ./harness/bin/test-benchmark-cohere.py
           # The synthetic-meeting generator's self-overlap slide: a slid
           # turn is recorded at its slid start, the declared duration is
           # recomputed after sliding, and every track shares that extent.

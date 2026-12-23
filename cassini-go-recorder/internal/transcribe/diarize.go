@@ -2,7 +2,9 @@ package transcribe
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -17,8 +19,44 @@ type SpeakerTurn struct {
 
 // DiarizationAssignment names the word-to-speaker rule so provenance records
 // which rule produced a split. It is the Android rule (cassini-android
-// Diarization.assign), kept identical so both producers agree on one recording.
+// Diarization.assign). For the same words and turns both assign the same voices.
 const DiarizationAssignment = "largest union overlap; nearest turn in gaps; one speaker per word"
+
+// turnsWithReplies accepts a brief reply only from a voice with a regular
+// turn somewhere on this track. A short sound must never introduce a new
+// voice or change which person gets a particular ~n when people name them.
+func turnsWithReplies(raw []rawTurn, durationMS int64) []SpeakerTurn {
+	var regular []rawTurn
+	for _, r := range raw {
+		// Match Sortformer's strict float comparison before rounding or
+		// clipping to the end of the recording.
+		if float32(r.End)-float32(r.Start) > diarizationMinDurationOn {
+			regular = append(regular, r)
+		}
+	}
+	ranks := voiceOrdinals(normalizeTurns(regular, durationMS))
+	// Sortformer numbers the surviving model slots in slot order. Undo
+	// the shift caused by any voice made up entirely of short turns.
+	slots := map[int]int{}
+	for index, speaker := range slices.Sorted(maps.Keys(ranks)) {
+		slots[speaker] = index
+	}
+	all := normalizeTurns(raw, durationMS)
+	kept := all[:0]
+	introduced := 0
+	for _, turn := range all {
+		rank := ranks[turn.Speaker]
+		// We may hear a reply before this voice's first regular turn. Keep
+		// it only once all the voices ahead of it have already appeared.
+		if rank == 0 || rank > introduced+1 {
+			continue
+		}
+		introduced = max(introduced, rank)
+		turn.Speaker = slots[turn.Speaker]
+		kept = append(kept, turn)
+	}
+	return kept
+}
 
 // normalizeTurns applies the Android post-processing to raw diarizer output
 // given in seconds: drop non-finite times and negative speakers, convert to

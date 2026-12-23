@@ -38,6 +38,20 @@ on:
         type: string
         required: false
         default: ''
+  # Contributors' forks run this on every branch push, through
+  # fork-checks.yml (D-922), without the integration jobs.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit SHA, branch or tag to test (empty = the pushed commit)
+        type: string
+        required: false
+        default: ''
+      skip-integration:
+        description: Skip the integration jobs (a Nextcloud stack, up to 45 minutes each)
+        type: boolean
+        required: false
+        default: false
 
 # Cancel a PR's superseded in-progress runs when a new commit is pushed, so
 # rapid pushes don't stack multiple ~45-min e2e runs (a major source of the
@@ -80,6 +94,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SKIP_INTEGRATION: ${{ inputs.skip-integration }}
         run: |
           set -euo pipefail
           suite=true
@@ -104,6 +119,10 @@ jobs:
             if [[ "$suite" == true ]]; then
               recorder="$(printf '%s\n' "$changed" | ./scripts/classify-recorder-integration-relevance.sh)"
             fi
+          fi
+          # Fork checks (D-922): the integration jobs stay with the PR run.
+          if [[ "$SKIP_INTEGRATION" == true ]]; then
+            recorder=false
           fi
           {
             echo "suite=$suite"
@@ -152,6 +171,8 @@ jobs:
       - name: Test the CUDA base image's library check
         # Builds tiny shared libraries with cc; no CUDA, no image, no network.
         run: ./deployment/sherpa/test-check-cuda-runtime.sh
+      - name: Test the Cohere CUDA architecture and source checks
+        run: ./deployment/transcribe/test-build-cuda.sh
       - name: Run offline harness regressions
         run: |
           ./harness/bin/test-base-helpers.sh
@@ -430,14 +451,14 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/cohere-runtime
-          key: cohere-transcribe-cpp-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deployment/transcribe/build.sh') }}
+          key: cohere-transcribe-cpp-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deployment/transcribe/**') }}
       - name: Build Cohere transcribe.cpp runtime
         if: matrix.module == 'cassini-go-recorder' && steps.cohere-runtime.outputs.cache-hit != 'true'
         timeout-minutes: 15
         run: |
           set -euo pipefail
           sudo ./scripts/ci-apt-update.sh
-          sudo apt-get install -y --no-install-recommends cmake ninja-build
+          sudo apt-get install -y --no-install-recommends cmake ninja-build patch
           ./deployment/transcribe/build.sh "$RUNNER_TEMP/cohere-runtime"
       - name: Cache Cohere transcribe.cpp runtime
         if: matrix.module == 'cassini-go-recorder' && steps.cohere-runtime.outputs.cache-hit != 'true'

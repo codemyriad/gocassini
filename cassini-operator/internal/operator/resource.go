@@ -100,7 +100,11 @@ func defaultCPUReserve(cpus int) int {
 // threadBudget is the intra-op thread count a build may use: available cores
 // minus the reserve, clamped to [1,16] (sherpa's useful intra-op ceiling).
 func (l resourceLimits) threadBudget() int {
-	n := probeOnlineCPUs() - l.cpuReserve
+	return l.threadBudgetFor(probeOnlineCPUs())
+}
+
+func (l resourceLimits) threadBudgetFor(cpus int) int {
+	n := cpus - l.cpuReserve
 	switch {
 	case n < 1:
 		return 1
@@ -198,6 +202,11 @@ func (l resourceLimits) applyToEnv(env []string, device, model string) ([]string
 	// separate recognizer/model allocation, and concurrent CUDA provider setup
 	// has crashed in practice. Override even a stale inherited value.
 	env = setEnvKey(env, envSTTStreamConcurrency, "1")
+
+	// Supply the numeric ceiling even to older recorders. A newer recorder
+	// can use fewer workers for models that slow down at the host limit.
+	// An unmarked thread count remains a direct recorder override.
+	env = setEnvKey(env, envSTTThreadsManaged, "1")
 
 	// Pin the model the governor sized this build for. The recorder would
 	// derive the same one from the tier and device, but deriving it twice makes

@@ -6,7 +6,7 @@
 # Dockerfile for the CUDA variant of the Cassini ExApp image — thin app layer.
 #
 # The slow-changing substrate (nvidia/cuda runtime, apt layer, and
-# sherpa-onnx CUDA native libs) lives in the
+# sherpa-onnx and Cohere CUDA libraries) lives in the
 # prebuilt base image Dockerfile.exapp.cuda.base, published as
 # ghcr.io/codemyriad/gocassini-cuda-base:<hash> and reused across commits (D-375).
 # This file builds only the fast, per-commit layers (Go binaries + SPAs) on top.
@@ -45,19 +45,6 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 COPY deployment/transcribe /tmp/cassini-transcribe-build
 RUN /tmp/cassini-transcribe-build/build.sh /out/transcribe
-
-# Keep each libtranscribe, ggml core and backend modules together outside
-# LD_LIBRARY_PATH. Their $ORIGIN runpath resolves the matching dependencies.
-# The CPU build retains its runtime-dispatched kernels and timestamp parity.
-ADD --checksum=sha256:aeb41e9c1dc8a05c77240da4a3700a912d8b4c3863e84792f5d6f8ff124b9a31 https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-linux-x86_64-cuda.tar.gz /tmp/cohere-cuda.tar.gz
-RUN mkdir -p /out/transcribe-cuda \
- && tar -xzf /tmp/cohere-cuda.tar.gz -C /out/transcribe-cuda --strip-components=1 \
-      transcribe-native-linux-x86_64-cuda/libtranscribe.so \
-      transcribe-native-linux-x86_64-cuda/libggml.so \
-      transcribe-native-linux-x86_64-cuda/libggml-base.so \
-      transcribe-native-linux-x86_64-cuda/libggml-cpu.so \
-      transcribe-native-linux-x86_64-cuda/libggml-cuda.so \
-      transcribe-native-linux-x86_64-cuda/licenses
 
 # ---- Stage: go-builder (recorder + operator, identical to CPU image) ----
 FROM golang:1.25-bookworm AS go-builder
@@ -165,7 +152,6 @@ COPY --from=go-builder /out/cassini /usr/local/bin/cassini
 COPY --from=go-builder /out/cassini-operator /usr/local/bin/cassini-operator
 COPY --from=frpc-fetcher /out/frpc /usr/local/bin/frpc
 COPY --from=transcribe-builder /out/transcribe/ /opt/cassini/lib/cohere/cpu/
-COPY --from=transcribe-builder /out/transcribe-cuda/ /opt/cassini/lib/cohere/cuda/
 COPY --from=ffmpeg-builder /out/ffmpeg /opt/cassini/ffmpeg
 COPY cassini-publisher/bin/export-static-meetings.sh /opt/cassini/cassini-publisher/bin/export-static-meetings.sh
 COPY cassini-viewer/package.json /opt/cassini/cassini-viewer/package.json
@@ -177,8 +163,12 @@ COPY --from=web-builder /src/cassini-app/dist /opt/cassini/cassini-app/dist
 COPY deployment/exapp-start.sh /usr/local/bin/cassini-exapp-entrypoint.sh
 COPY deployment/exapp-healthcheck.sh /usr/local/bin/healthcheck.sh
 
-# The base already ships /opt/cassini/lib; refresh the linker cache for it and
-# finalize the thin app artifacts.
+# Detect a stale base before publishing an image without the CUDA recorder.
+RUN test -s /opt/cassini/lib/cohere/cuda/libtranscribe.so \
+ && test -s /opt/cassini/lib/cohere/cuda/libggml-cuda.so \
+ || { echo "Missing Cohere GPU libraries. Rebuild the CUDA base image." >&2; exit 1; }
+
+# Refresh the linker cache and finalize the thin app artifacts.
 RUN printf '%s\n' /opt/cassini/lib /opt/cassini/ffmpeg/lib > /etc/ld.so.conf.d/cassini.conf \
  && ldconfig \
  && chmod +x \

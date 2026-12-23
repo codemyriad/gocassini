@@ -9,6 +9,16 @@ RUN apt-get update \
 COPY deployment/sherpa /tmp/cassini-sherpa
 RUN /tmp/cassini-sherpa/build.sh cuda /out/lib /tmp/native-build
 
+# Compile with the runtime's glibc. A single build supplies the existing GPU
+# targets and native Blackwell code, without shipping the build tools.
+FROM ubuntu:22.04 AS transcribe-cuda-builder
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      build-essential ca-certificates cmake curl ninja-build xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+COPY deployment/transcribe/build-cuda.sh /tmp/build-cuda.sh
+RUN /tmp/build-cuda.sh /out/cohere-cuda
+
 # ---- Base substrate: nvidia/cuda base + node + the CUDA libraries ORT uses ----
 # ONNX Runtime 1.28.2's CUDA provider (sherpa-onnx 2.0.1) imports libcudart
 # symbols that the CUDA 12.4 runtime lacks (cudaLibraryGetKernel and others).
@@ -35,8 +45,11 @@ RUN apt-get update \
 
 # Native CUDA libraries are reused independently from application binaries.
 COPY --from=sherpa-cuda-fetcher /out/lib /opt/cassini/lib
+# Keep this bundle outside LD_LIBRARY_PATH. Each library resolves its
+# matching ggml dependencies through its own $ORIGIN runpath.
+COPY --from=transcribe-cuda-builder /out/cohere-cuda/ /opt/cassini/lib/cohere/cuda/
 # Fail the build if any native library, the CUDA provider included (ORT opens
 # it only when a session asks for CUDA), does not resolve against this image's
 # CUDA runtime.
 COPY deployment/sherpa/check-cuda-runtime.sh /tmp/check-cuda-runtime.sh
-RUN /tmp/check-cuda-runtime.sh /opt/cassini/lib && rm /tmp/check-cuda-runtime.sh
+RUN /tmp/check-cuda-runtime.sh /opt/cassini/lib --cohere && rm /tmp/check-cuda-runtime.sh

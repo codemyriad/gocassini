@@ -63,20 +63,15 @@ RECORD_DURATION_SECONDS="${RECORD_DURATION_SECONDS:-40}"
 MIN_LEVENSHTEIN="${MIN_LEVENSHTEIN:-0.40}"
 
 # Host port for Nextcloud. Run-scoped by default (28100-28999, derived
-# from the PID like PROJECT_NAME) so a leaked stack from an older,
-# cancelled run can never block bringup with "port is already allocated"
-# (gh issue #51). The stale-run sweep below removes such leaks anyway;
-# the run-scoped port is belt-and-braces on top of it. The exported value
+# from the PID like PROJECT_NAME) to limit collisions with leaked stacks
+# from cancelled runs (gh issue #51). Reserve Janus and the model mirror
+# even when the stale-run sweep finds no old stacks. The exported value
 # flows into compose.yml's "${NEXTCLOUD_HOST_PORT:-28080}:80" mapping and
 # into common.sh's NEXTCLOUD_URL default for callees (bootstrap.sh,
 # stream-synthetic-meeting.sh). Other harness flows keep the stock 28080.
-NEXTCLOUD_HOST_PORT="${NEXTCLOUD_HOST_PORT:-$(( 28100 + $$ % 900 ))}"
-# janus binds ws_port 28188 on the host network (harness/config/janus/
-# janus.transport.websockets.jcfg), which sits inside the derived range;
-# step over it so PID % 900 == 88 cannot collide with our own stack.
-if [ "$NEXTCLOUD_HOST_PORT" -eq 28188 ]; then
-  NEXTCLOUD_HOST_PORT=28189
-fi
+# shellcheck source=./ci-ports.sh
+source "$SCRIPT_DIR/lib/ci-ports.sh"
+NEXTCLOUD_HOST_PORT="$(harness_talk_nextcloud_port "$$")"
 export NEXTCLOUD_HOST_PORT
 CONTAINER_NAME="${CONTAINER_NAME:-${TALK_RT_PREFIX}-app}"
 LOG_DIR="${LOG_DIR:-/tmp/${TALK_RT_PREFIX}-$$}"
