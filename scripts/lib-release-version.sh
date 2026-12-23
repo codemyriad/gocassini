@@ -194,6 +194,40 @@ rv_gt() {
   [[ "$(rv_compare "$1" "$2")" == 1 ]]
 }
 
+# The Cassini app (App Store id gocassini) ships nothing past its 0.5 line: it
+# is released from release/0.5 only, and main releases Zirmeto (App Store id
+# zirmeto) instead (docs/release.md#cassini-and-zirmeto).
+RV_CASSINI_APP_ID=gocassini
+RV_CASSINI_LAST_LINE=0.5
+
+# rv_check_app_line <app-id> <version>
+# Fail, saying why, when <version> of <app-id> may not be released: a
+# gocassini version above the 0.5 line (main before it switched to zirmeto).
+# Any other app id passes.
+rv_check_app_line() {
+  local app_id="$1" version="$2" parsed major minor last_major last_minor
+  parsed="$(rv_parse "$version")" || return 1
+  [[ "$app_id" == "$RV_CASSINI_APP_ID" ]] || return 0
+  read -r major minor _ _ _ <<<"$parsed"
+  IFS=. read -r last_major last_minor <<<"$RV_CASSINI_LAST_LINE"
+  if (( major > last_major || (major == last_major && minor > last_minor) )); then
+    echo "error: $app_id $version would start a new Cassini line; $app_id is released from release/$RV_CASSINI_LAST_LINE only, and main releases zirmeto (docs/release.md#cassini-and-zirmeto)" >&2
+    return 1
+  fi
+}
+
+# rv_read_app_id <info.xml>
+# Echo the manifest's <id>, or fail with a message.
+rv_read_app_id() {
+  local info_xml="$1" id
+  id="$(sed -n 's|.*<id>\([^<]*\)</id>.*|\1|p' "$info_xml" | head -n1)"
+  if [[ -z "$id" ]]; then
+    echo "error: could not extract <id> from $info_xml" >&2
+    return 1
+  fi
+  printf '%s\n' "$id"
+}
+
 # rv_read_version <info.xml>
 # Echo the <version> pinned in the manifest, or fail with a message.
 rv_read_version() {

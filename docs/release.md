@@ -110,6 +110,22 @@ is never published. Installing from main means building that image yourself:
 the harness's `--build` mode does this (and its default `reuse-local` reuses
 that build); its `pull` mode works only on a release tag's checkout.
 
+### Cassini and Zirmeto
+
+The Nextcloud app is being renamed from Cassini to Zirmeto, under a new App
+Store id. For a few months both are in the store:
+
+- **Cassini (`gocassini`) is released from `release/0.5` only**, and gets
+  fixes only. It ships nothing past the 0.5 line.
+- **Main releases Zirmeto (`zirmeto`)** once its manifest carries that id.
+
+The release tooling refuses a `gocassini` version above 0.5, wherever it is
+cut: `prepare-release.sh`, the tag check in `publish-exapp-image.yml` and
+`release.yml` (`check-tag-branch.sh`), and `release.yml` on a dispatch too.
+Until main switches to `zirmeto`, main has no release to cut: `--promote
+alpha` on main's `0.6.0-alpha.0` stops there. `./scripts/release-version.sh
+app-line <version>` answers whether the manifest's app may release a version.
+
 ## Cut a release
 
 One guided command, run on the version's `release/X.Y` branch (see

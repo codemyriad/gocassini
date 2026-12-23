@@ -10,6 +10,11 @@
 # Store. It asks GitHub's compare API rather than git, so a shallow checkout
 # works: <branch>...<sha> is "behind" or "identical" exactly when the commit is
 # on the branch. Needs gh with GH_TOKEN, and GITHUB_REPOSITORY.
+#
+# It also refuses a tag for a gocassini version above the 0.5 line, which only
+# release/0.5 ships (docs/release.md#cassini-and-zirmeto). The app id is read
+# from the checked-out appinfo/info.xml, which is the tag's in both workflows;
+# INFO_XML overrides the path.
 
 set -euo pipefail
 
@@ -25,8 +30,11 @@ die() {
 main() {
   local version="${1:?usage: $0 <version> <commit-sha>}" sha="${2:?usage: $0 <version> <commit-sha>}"
   local repo="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY must be set (owner/repo)}"
-  local branch status
+  local branch status app_id msg
   branch="$(rv_release_branch "$version")" || exit 1
+
+  app_id="$(rv_read_app_id "${INFO_XML:-$SCRIPT_DIR/../appinfo/info.xml}" 2>&1)" || die "${app_id#error: }"
+  msg="$(rv_check_app_line "$app_id" "$version" 2>&1)" || die "${msg#error: }"
 
   if ! status="$(gh api "repos/${repo}/compare/${branch}...${sha}" --jq .status 2>&1)"; then
     # A missing branch (or commit) is a 404; anything else is the API failing,
