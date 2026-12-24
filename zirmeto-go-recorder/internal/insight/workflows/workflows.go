@@ -100,9 +100,9 @@ const (
 	SummariseID      = "summarise"
 	SummariseVersion = "v0"
 	TodosID          = "todos"
-	TodosVersion     = "v0"
+	TodosVersion     = "v1"
 	AskID            = "ask"
-	AskVersion       = "v0"
+	AskVersion       = "v1"
 )
 
 // spec is one shipped workflow: its identity, the two files its prompt is made
@@ -144,7 +144,7 @@ var shipped = []spec{
 	{
 		ID:           TodosID,
 		Version:      TodosVersion,
-		SystemFile:   "todos.v0.md",
+		SystemFile:   "todos.v1.md",
 		TemplateFile: "todos-template.v0.md",
 		SkillDir:     "cassini-meeting-todos",
 		Name:         "Commitments and owners",
@@ -153,7 +153,7 @@ var shipped = []spec{
 	{
 		ID:           AskID,
 		Version:      AskVersion,
-		SystemFile:   "ask.v0.md",
+		SystemFile:   "ask.v1.md",
 		TemplateFile: "ask-template.v0.md",
 		SkillDir:     "cassini-meeting-ask",
 		Name:         "Ask your own question",
