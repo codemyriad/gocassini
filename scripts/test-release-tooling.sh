@@ -695,7 +695,7 @@ fi
 
 # Package contains exactly the allowlisted files (directories filtered out).
 files="$(tar -tzf "$TARBALL" | grep -v '/$' | LC_ALL=C sort | tr '\n' ',')"
-expected="zirmeto-nc/CHANGELOG.md,zirmeto/LICENSE,zirmeto/appinfo/app.php,zirmeto/appinfo/info.xml,zirmeto/img/app.svg,"
+expected="zirmeto/CHANGELOG.md,zirmeto/LICENSE,zirmeto/appinfo/app.php,zirmeto/appinfo/info.xml,zirmeto/img/app.svg,"
 eq "package contains only expected files" "$expected" "$files"
 packaged_changelog="$(tar -xzOf "$TARBALL" zirmeto/CHANGELOG.md)"
 if [[ "$packaged_changelog" == *"What changed in each Zirmeto release."* ]]; then

@@ -100,7 +100,7 @@ main() {
   done <<<"$entries"
 
   # Signature presence in signed mode.
-  if [[ "$signed" -eq 1 ]] && ! grep -qxF "zirmeto-nc/appinfo/signature.json" <<<"$entries"; then
+  if [[ "$signed" -eq 1 ]] && ! grep -qxF "zirmeto/appinfo/signature.json" <<<"$entries"; then
     bad "signed mode requested but zirmeto/appinfo/signature.json is absent"
   fi
 
@@ -118,10 +118,10 @@ main() {
   info="$tmp/zirmeto/appinfo/info.xml"
   if tar -xzf "$tarball" -C "$tmp" zirmeto/appinfo/info.xml 2>/dev/null && [[ -f "$info" ]]; then
     if command -v xmllint >/dev/null 2>&1; then
-      xmllint --noout "$info" 2>/dev/null || bad "zirmeto-nc/appinfo/info.xml is not well-formed"
+      xmllint --noout "$info" 2>/dev/null || bad "zirmeto/appinfo/info.xml is not well-formed"
     elif command -v python3 >/dev/null 2>&1; then
       python3 -c "import sys,xml.dom.minidom as m; m.parse(sys.argv[1])" "$info" 2>/dev/null \
-        || bad "zirmeto-nc/appinfo/info.xml is not well-formed"
+        || bad "zirmeto/appinfo/info.xml is not well-formed"
     fi
     local id ver tag
     id="$(sed -n 's|.*<id>\(.*\)</id>.*|\1|p' "$info" | head -n1)"
@@ -160,7 +160,7 @@ main() {
       echo "warn: xsltproc/xmllint not found — skipping store-schema validation" >&2
     fi
   else
-    bad "zirmeto-nc/appinfo/info.xml is missing from the archive"
+    bad "zirmeto/appinfo/info.xml is missing from the archive"
   fi
 
   if [[ "$fail" -eq 0 ]]; then

@@ -377,7 +377,7 @@ func TestRunStartupReportsResolvedExAppPublishSink(t *testing.T) {
 		"--db", filepath.Join(dataRoot, "jobs.sqlite3"),
 		"--work-root", filepath.Join(dataRoot, "jobs"),
 		"--site-root", filepath.Join(dataRoot, "site"),
-		"--zirmeto-bin", filepath.Join(repoRoot, "bin", "zirmeto"),
+		"--zirmeto-bin", filepath.Join(repoRoot, "bin", "zirmeto-nc"),
 	}
 	cfg, exitCode, err := loadConfig(args, ioDiscard{})
 	if err != nil || exitCode != 0 {
@@ -435,7 +435,7 @@ func TestRunMountsMeetingsContextWithTheFlagResolvedZirmetoBin(t *testing.T) {
 	// the flag is the only source of the path.
 	t.Setenv(envZirmetoBin, "")
 
-	zirmetoBin := filepath.Join(repoRoot, "bin", "zirmeto")
+	zirmetoBin := filepath.Join(repoRoot, "bin", "zirmeto-nc")
 	args := []string{
 		"--bind", "127.0.0.1:0",
 		"--db", filepath.Join(dataRoot, "jobs.sqlite3"),
@@ -2889,7 +2889,7 @@ func newTestRuntimeWithLogger(t *testing.T, logger *log.Logger) (*Runtime, func(
 		DBPath:           filepath.Join(tmp, "jobs.sqlite3"),
 		WorkRoot:         filepath.Join(tmp, "jobs"),
 		SiteRoot:         filepath.Join(tmp, "site"),
-		ZirmetoBin:       filepath.Join(repoRoot, "bin", "zirmeto"),
+		ZirmetoBin:       filepath.Join(repoRoot, "bin", "zirmeto-nc"),
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
@@ -3180,7 +3180,7 @@ func makeFakeOperatorRepoRoot(t *testing.T) string {
 	if err := os.MkdirAll(filepath.Join(repoRoot, "bin"), 0o755); err != nil {
 		t.Fatalf("mkdir fake bin: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(repoRoot, "bin", "zirmeto"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(repoRoot, "bin", "zirmeto-nc"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatalf("write fake bin/zirmeto-nc: %v", err)
 	}
 	return repoRoot

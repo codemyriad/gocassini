@@ -958,7 +958,7 @@ func defaultOperatorDataRoot(repoRoot string) string {
 
 func defaultZirmetoBinPath(repoRoot string) string {
 	if strings.TrimSpace(repoRoot) != "" {
-		return filepath.Join(repoRoot, "bin", "zirmeto")
+		return filepath.Join(repoRoot, "bin", "zirmeto-nc")
 	}
 	return "/usr/local/bin/zirmeto-nc"
 }
@@ -1828,7 +1828,7 @@ func looksLikeRepoRoot(dir string) bool {
 	if _, err := os.Stat(filepath.Join(dir, "zirmeto-go-recorder", "go.mod")); err != nil {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(dir, "bin", "zirmeto")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "bin", "zirmeto-nc")); err != nil {
 		return false
 	}
 	return true

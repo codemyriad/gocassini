@@ -137,7 +137,7 @@ func ChatCompletion(ctx context.Context, cfg LLMConfig, system, user string) (st
 		// empty bearer token rather than ignoring it.
 		req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 	}
-	req.Header.Set("HTTP-Referer", "https://github.com/zirmeto")
+	req.Header.Set("HTTP-Referer", "https://github.com/codemyriad/zirmeto-nc")
 	req.Header.Set("X-Title", "zirmeto")
 
 	resp, err := client.Do(req)

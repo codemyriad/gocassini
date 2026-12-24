@@ -452,7 +452,7 @@ func TestEventPayloadsMatchTheDocumentedContract(t *testing.T) {
 			if err := json.Unmarshal([]byte(raw), &envelope); err != nil {
 				t.Fatal(err)
 			}
-			if got, want := sortedEventKeys(envelope), "at,zirmeto_version,data,id,type"; got != want {
+			if got, want := sortedEventKeys(envelope), "at,data,id,type,zirmeto_version"; got != want {
 				t.Fatalf("envelope keys = %s, want %s", got, want)
 			}
 			var data map[string]json.RawMessage

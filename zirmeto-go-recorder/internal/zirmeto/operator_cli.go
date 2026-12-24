@@ -121,7 +121,7 @@ func looksLikeZirmetoRepoRoot(dir string) bool {
 	if _, err := os.Stat(filepath.Join(dir, "zirmeto-go-recorder", "go.mod")); err != nil {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(dir, "bin", "zirmeto")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "bin", "zirmeto-nc")); err != nil {
 		return false
 	}
 	return true
