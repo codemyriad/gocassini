@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -19,8 +19,8 @@ import (
 
 const (
 	devPlayPrivateScaffoldStateRel      = "harness/runtime/play-private-scaffold.json"
-	devPlayPrivateFallbackPassword      = "CassiniDevPass!2026"
-	devPlayPrivateUserPrefix            = "cassini-"
+	devPlayPrivateFallbackPassword      = "ZirmetoDevPass!2026"
+	devPlayPrivateUserPrefix            = "zirmeto-"
 	devPlayPrivateConversationSynthetic = "synthetic"
 	devPlayPrivateConversationAdmin     = "admin"
 	devPlayPrivateRecordingStatusVideo  = "1"
@@ -118,7 +118,7 @@ func runDevPlayPrivate(ctx context.Context, repoRoot string, args []string, stdo
 		}
 	}
 
-	fs := flag.NewFlagSet("cassini dev play-private", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc dev play-private", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&opts.nextcloudHost, "nextcloud-host", "", "Nextcloud harness host or base URL (defaults to CASSINI_HARNESS_HOST, then 127.0.0.1)")
 	fs.BoolVar(&opts.scaffoldOnly, "scaffold-only", false, "prepare private playback users/conversations and exit")
@@ -184,12 +184,12 @@ func validateDevPlayPrivateOptions(opts *devPlayPrivateOptions) error {
 
 func printDevPlayPrivateUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  cassini dev play-private --scaffold-only [--nextcloud-host <host-or-url>]
-  cassini dev play-private --conversation synthetic|admin [--nextcloud-host <host-or-url>] [--media-prefix <path>] [--duration <seconds>]
+  zirmeto-nc dev play-private --scaffold-only [--nextcloud-host <host-or-url>]
+  zirmeto-nc dev play-private --conversation synthetic|admin [--nextcloud-host <host-or-url>] [--media-prefix <path>] [--duration <seconds>]
 
 Examples:
-  cassini dev play-private --scaffold-only
-  cassini dev play-private --nextcloud-host 192.168.252.21 --scaffold-only
+  zirmeto-nc dev play-private --scaffold-only
+  zirmeto-nc dev play-private --nextcloud-host 192.168.252.21 --scaffold-only
 
 `)
 	fmt.Fprintf(w, `Options:
@@ -441,7 +441,7 @@ func readDevPlayPrivateScaffoldState(path string) (devPlayPrivateScaffoldState, 
 	body, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return devPlayPrivateScaffoldState{}, fmt.Errorf("missing scaffold state %s; run `cassini dev play-private --scaffold-only`", path)
+			return devPlayPrivateScaffoldState{}, fmt.Errorf("missing scaffold state %s; run `zirmeto-nc dev play-private --scaffold-only`", path)
 		}
 		return devPlayPrivateScaffoldState{}, fmt.Errorf("read scaffold state: %w", err)
 	}
@@ -450,7 +450,7 @@ func readDevPlayPrivateScaffoldState(path string) (devPlayPrivateScaffoldState, 
 		return devPlayPrivateScaffoldState{}, fmt.Errorf("decode scaffold state: %w", err)
 	}
 	if state.Version != 1 {
-		return devPlayPrivateScaffoldState{}, fmt.Errorf("unsupported scaffold state version %d; rerun `cassini dev play-private --scaffold-only`", state.Version)
+		return devPlayPrivateScaffoldState{}, fmt.Errorf("unsupported scaffold state version %d; rerun `zirmeto-nc dev play-private --scaffold-only`", state.Version)
 	}
 	return state, nil
 }
@@ -459,7 +459,7 @@ func resolveDevPlayPrivatePlaybackBaseURL(opts devPlayPrivateOptions, state devP
 	hasOverride := strings.TrimSpace(opts.nextcloudHost) != "" || strings.TrimSpace(os.Getenv("CASSINI_HARNESS_HOST")) != ""
 	if !hasOverride {
 		if strings.TrimSpace(state.BaseURL) == "" {
-			return "", errors.New("scaffold state missing baseUrl; rerun `cassini dev play-private --scaffold-only`")
+			return "", errors.New("scaffold state missing baseUrl; rerun `zirmeto-nc dev play-private --scaffold-only`")
 		}
 		return strings.TrimRight(state.BaseURL, "/"), nil
 	}
@@ -468,7 +468,7 @@ func resolveDevPlayPrivatePlaybackBaseURL(opts devPlayPrivateOptions, state devP
 		return "", err
 	}
 	if strings.TrimRight(state.BaseURL, "/") != baseURL {
-		return "", fmt.Errorf("scaffold state baseUrl %s does not match requested %s; rerun `cassini dev play-private --scaffold-only --nextcloud-host %s`", state.BaseURL, baseURL, opts.nextcloudHost)
+		return "", fmt.Errorf("scaffold state baseUrl %s does not match requested %s; rerun `zirmeto-nc dev play-private --scaffold-only --nextcloud-host %s`", state.BaseURL, baseURL, opts.nextcloudHost)
 	}
 	return baseURL, nil
 }
@@ -491,7 +491,7 @@ func devPlayPrivatePasswordForState(state devPlayPrivateScaffoldState) (string, 
 func resolveDevPlayPrivateTarget(repoRoot string, baseURL string, state devPlayPrivateScaffoldState, password string, conversationName string, mediaOverride string) (devPlayPrivatePlaybackTarget, error) {
 	conversation, ok := state.conversation(conversationName)
 	if !ok || strings.TrimSpace(conversation.Token) == "" {
-		return devPlayPrivatePlaybackTarget{}, fmt.Errorf("scaffold state missing %s conversation; rerun `cassini dev play-private --scaffold-only`", conversationName)
+		return devPlayPrivatePlaybackTarget{}, fmt.Errorf("scaffold state missing %s conversation; rerun `zirmeto-nc dev play-private --scaffold-only`", conversationName)
 	}
 	outputDir := strings.TrimSpace(state.Fixture.OutputDir)
 	if outputDir == "" {
@@ -541,7 +541,7 @@ func resolveDevPlayPrivateTarget(repoRoot string, baseURL string, state devPlayP
 			prefix = filepath.Join(outputDir, publisher.SpeakerID)
 		}
 		if !devPlayMediaPairExists(prefix) {
-			return devPlayPrivatePlaybackTarget{}, fmt.Errorf("missing media for %s; run `cassini dev play --room <room> --mode single` or rerun scaffold", prefix)
+			return devPlayPrivatePlaybackTarget{}, fmt.Errorf("missing media for %s; run `zirmeto-nc dev play --room <room> --mode single` or rerun scaffold", prefix)
 		}
 		mediaPrefixes = append(mediaPrefixes, prefix)
 	}

@@ -30,7 +30,7 @@ Temporary audio -> transcription -> JSON publication -> delete recording media
                    terminal failure -----------------> delete recording media
 ```
 
-This removes Cassini-managed recording media; it does not mean audio never touches
+This removes Zirmeto-managed recording media; it does not mean audio never touches
 disk. External backups and snapshots are outside this policy.
 
 ## Choose what to publish

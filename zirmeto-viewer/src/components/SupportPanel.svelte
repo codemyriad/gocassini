@@ -1,7 +1,7 @@
 <script lang="ts">
   // Help, opened from the rooms rail's footer. The viewer owns the sheet's
   // chrome only: what can be downloaded here is a fact about the deployment
-  // around this viewer (the Cassini shell knows it; a standalone export has
+  // around this viewer (the Zirmeto shell knows it; a standalone export has
   // nothing to offer), so the body is the shell's, through the default slot.
   import { createEventDispatcher } from "svelte";
   import CloseButton from "./ui/CloseButton.svelte";

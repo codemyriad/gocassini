@@ -61,7 +61,7 @@ describe("singleMeetingEntry", () => {
   });
 
   it("lets the embedding page name the recording", () => {
-    expect(singleMeetingEntry("/talk.opus", "  Cassini at NCC 2026  ").title).toBe("Cassini at NCC 2026");
+    expect(singleMeetingEntry("/talk.opus", "  Zirmeto at NCC 2026  ").title).toBe("Zirmeto at NCC 2026");
     expect(singleMeetingEntry("/talk.opus", "   ").title).toBe("Talk");
   });
 

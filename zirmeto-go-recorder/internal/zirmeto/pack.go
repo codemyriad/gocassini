@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -10,12 +10,12 @@ import (
 )
 
 // runPack packs an already-built `.meeting` bundle directory into a single
-// portable `.opus` file. Unlike `cassini build`, it does not transcribe: it
+// portable `.opus` file. Unlike `zirmeto-nc build`, it does not transcribe: it
 // reuses the existing meeting artifacts (audio, transcript, summary, ...) and
 // only re-encodes them into the portable container.
 //
 // This is the missing primitive between a built `.meeting` bundle and the
-// durable `.opus` artifact. The operator uses it (via `cassini pack`) to store
+// durable `.opus` artifact. The operator uses it (via `zirmeto-nc pack`) to store
 // a durable `.opus` next to each promoted meeting in current/ so cloud imports
 // survive once `.meeting` is no longer a publish input (D-428).
 type packOptions struct {
@@ -31,7 +31,7 @@ type packOptions struct {
 func runPack(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var opts packOptions
 
-	fs := flag.NewFlagSet("cassini pack", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc pack", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&opts.outPath, "out", "", "output portable .opus file")
 	fs.StringVar(&opts.title, "title", "", "override the meeting title embedded in the .opus file")
@@ -41,8 +41,8 @@ func runPack(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.IntVar(&opts.attemptNumber, "attempt-number", 0, "1-based attempt of that job; 0 means unknown")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini pack ./meetings/demo.meeting --out "./My Meetings/Demo.opus"
-  cassini pack ./meetings/demo.meeting --out ./Demo.opus \
+  zirmeto-nc pack ./meetings/demo.meeting --out "./My Meetings/Demo.opus"
+  zirmeto-nc pack ./meetings/demo.meeting --out ./Demo.opus \
     --room-token a7bc3k9x --room-name "Weekly Sync" \
     --job-id 01K3Q7W8ZC9F0MJXQ2NB8V4RTD --attempt-number 1
 
@@ -68,7 +68,7 @@ the meeting title; the room's current name belongs in the catalog, where a
 rename costs one edit instead of one rewrite per artifact.
 
 --job-id and --attempt-number record which operator job and attempt produced the
-file. Both are optional; a bundle packed by hand has neither. Use "cassini
+file. Both are optional; a bundle packed by hand has neither. Use "zirmeto
 retag" to correct any of these on an already-packed file.
 
 `+"\n")

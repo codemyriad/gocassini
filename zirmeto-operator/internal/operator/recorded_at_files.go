@@ -20,7 +20,7 @@ import (
 )
 
 // The file half of the recordedAtUtc backfill: each delivered .opus of a
-// recorded meeting is re-tagged in place with `cassini retag
+// recorded meeting is re-tagged in place with `zirmeto-nc retag
 // --recorded-at-utc`, so the instant travels with the file to downloads,
 // native apps and the CLI, not only to the catalog. It goes through the same
 // safety pipeline as the annotation write-behind (annotations_workers.go):
@@ -105,11 +105,11 @@ type recordedAtFileWorker struct {
 }
 
 func newRecordedAtFileWorker(rt *Runtime, exapp ExAppConfig, client *http.Client, logger *log.Logger) *recordedAtFileWorker {
-	if rt == nil || rt.meetingMetadata == nil || strings.TrimSpace(rt.cfg.CassiniBin) == "" || client == nil {
+	if rt == nil || rt.meetingMetadata == nil || strings.TrimSpace(rt.cfg.ZirmetoBin) == "" || client == nil {
 		return nil
 	}
 	w := &recordedAtFileWorker{
-		rt: rt, exapp: exapp, client: client, bin: rt.cfg.CassiniBin, logger: logger,
+		rt: rt, exapp: exapp, client: client, bin: rt.cfg.ZirmetoBin, logger: logger,
 		wake: make(chan struct{}, recordedAtFileWorkers), now: time.Now,
 		pause: func(ctx context.Context) bool { return sleepCtx(ctx, recordedAtFilePace) },
 	}
@@ -299,7 +299,7 @@ func (e *recordedAtFileDeferred) Error() string { return e.reason }
 // reason is the English kept in last_error, for the log, the CLI and older
 // apps; code and params are stored beside it so the app can word the reason
 // in its reader's language (D-921). Every code is listed in
-// cassini-app/src/operator/doctorCatalog.json (doctor_catalog_test.go).
+// zirmeto-app/src/operator/doctorCatalog.json (doctor_catalog_test.go).
 type recordedAtFileBlocked struct {
 	code   string
 	reason string
@@ -467,7 +467,7 @@ func (w *recordedAtFileWorker) retagFile(ctx context.Context, name string) error
 	if err != nil {
 		var cliErr *retagCLIError
 		if errors.As(err, &cliErr) && cliErr.Code == 2 {
-			return &recordedAtFileBlocked{code: "cli_too_old", reason: "the cassini CLI cannot set recordedAtUtc; upgrade it and retry"}
+			return &recordedAtFileBlocked{code: "cli_too_old", reason: "the zirmeto CLI cannot set recordedAtUtc; upgrade it and retry"}
 		}
 		return err
 	}
@@ -633,7 +633,7 @@ func (w *recordedAtFileWorker) reconcileAnnotations(ctx context.Context, name, d
 	return store.recordAnnotationDelivery(ctx, name, shown)
 }
 
-// retagRecordedAtResult is what `cassini retag --json` reports for the field.
+// retagRecordedAtResult is what `zirmeto-nc retag --json` reports for the field.
 type retagRecordedAtResult struct {
 	// Changed: the file now carries the value and did not before.
 	Changed bool
@@ -647,7 +647,7 @@ type retagCLIError struct {
 }
 
 func (e *retagCLIError) Error() string {
-	return fmt.Sprintf("cassini retag exited %d: %s", e.Code, e.Message)
+	return fmt.Sprintf("zirmeto-nc retag exited %d: %s", e.Code, e.Message)
 }
 
 // runRetagRecordedAt writes a copy of in at out carrying value as
@@ -655,7 +655,7 @@ func (e *retagCLIError) Error() string {
 // moved. The input is never modified.
 func runRetagRecordedAt(ctx context.Context, bin, in, out, value string) (retagRecordedAtResult, error) {
 	if strings.TrimSpace(bin) == "" {
-		return retagRecordedAtResult{}, errors.New("no cassini binary is configured")
+		return retagRecordedAtResult{}, errors.New("no zirmeto binary is configured")
 	}
 	cmd := exec.CommandContext(ctx, bin, "retag", in, "--out", out, "--recorded-at-utc", value, "--json")
 	cmd.Env = contextChildEnv(os.Environ())
@@ -674,7 +674,7 @@ func runRetagRecordedAt(ctx context.Context, bin, in, out, value string) (retagR
 		return retagRecordedAtResult{}, &retagCLIError{Code: exitErr.ExitCode(), Message: msg}
 	}
 	if err != nil {
-		return retagRecordedAtResult{}, fmt.Errorf("run cassini retag: %w", err)
+		return retagRecordedAtResult{}, fmt.Errorf("run zirmeto-nc retag: %w", err)
 	}
 	var summary struct {
 		Changes []struct {
@@ -684,7 +684,7 @@ func runRetagRecordedAt(ctx context.Context, bin, in, out, value string) (retagR
 		} `json:"changes"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &summary); err != nil {
-		return retagRecordedAtResult{}, fmt.Errorf("read cassini retag summary: %w", err)
+		return retagRecordedAtResult{}, fmt.Errorf("read zirmeto-nc retag summary: %w", err)
 	}
 	for _, change := range summary.Changes {
 		if change.Field != recordedAtUTCField {

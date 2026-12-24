@@ -31,7 +31,7 @@ func (f *fakeNCFiles) server(t *testing.T) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rel := r.URL.Path
-		if i := strings.Index(rel, "/Cassini"); i >= 0 {
+		if i := strings.Index(rel, "/Zirmeto"); i >= 0 {
 			rel = rel[i+1:]
 		}
 		f.mu.Lock()

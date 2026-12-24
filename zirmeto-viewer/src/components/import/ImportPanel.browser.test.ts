@@ -12,7 +12,7 @@ let app: ReturnType<typeof mount> | undefined;
 let host: HTMLDivElement;
 afterEach(async () => { if (app) await unmount(app); app = undefined; host?.remove(); localStorage.clear(); vi.restoreAllMocks(); });
 function job(id: string, state: ImportJobRecord["state"]): ImportJobRecord {
- return { id, batchId: "b", createdBy: "alice", sourceName: `${id}.json`, stagedPath: `.CassiniImports/${id}.json`, state, stagingState: state === "upload_failed" ? "pending" : "present", sharing: { share: false }, createdAt: "", updatedAt: "", error: state === "upload_failed" ? "Upload did not complete. Add the file again to import it." : undefined };
+ return { id, batchId: "b", createdBy: "alice", sourceName: `${id}.json`, stagedPath: `.ZirmetoImports/${id}.json`, state, stagingState: state === "upload_failed" ? "pending" : "present", sharing: { share: false }, createdAt: "", updatedAt: "", error: state === "upload_failed" ? "Upload did not complete. Add the file again to import it." : undefined };
 }
 function open(provider: DataProvider, opts: { open?: boolean; onStatus?: (status: ImportStatus) => void; openableIds?: Set<string>; onOpen?: (id: string) => void } = {}) {
  host = document.createElement("div"); document.body.append(host);
@@ -67,7 +67,7 @@ it.each(["success", "failure"])("warns before leaving only during the local impo
  expect(wouldWarn()).toBe(false);
  await submit.click();
  expect(wouldWarn()).toBe(true);
- finishUpload(".CassiniImports/meeting.json");
+ finishUpload(".ZirmetoImports/meeting.json");
  await vi.waitFor(() => expect(provider.startImports).toHaveBeenCalled());
  expect(wouldWarn()).toBe(true);
  finishHandoff();
@@ -205,7 +205,7 @@ it("says why the server failed an import when it knows", async () => {
  expect(line("big.json")).toBe("Too big to import right now. Ask your administrator.");
  expect(line("slow.json")).toBe("The download from your Files stopped. Try again.");
  expect(line("long.json")).toBe("The import took too long. Try again.");
- expect(line("odd.json")).toBe("Not a valid meeting file from Cassini");
+ expect(line("odd.json")).toBe("Not a valid meeting file from Zirmeto");
  expect(line("new.json")).toBe("Couldn't import this file");
  // Retrying an invalid file would fail the same way; the others may succeed.
  const row = (name: string) => Array.from(host.querySelectorAll(".import-item")).find((r) => r.textContent?.includes(name))!;
@@ -223,10 +223,10 @@ it("says why a dropped file was skipped", async () => {
  transfer.items.add(new File([JSON.stringify({ kind: "cassini-transcription", version: 2 })], "future.json"));
  const input = host.querySelector('input[type="file"]') as HTMLInputElement;
  input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
- await expect.element(page.getByText("Not a meeting file from Cassini or an audio recording, so it was skipped.")).toBeVisible();
- await expect.element(page.getByText(/^This file was made by a newer version of Cassini/)).toBeVisible();
+ await expect.element(page.getByText("Not a meeting file from Zirmeto or an audio recording, so it was skipped.")).toBeVisible();
+ await expect.element(page.getByText(/^This file was made by a newer version of Zirmeto/)).toBeVisible();
  // The parser's words stay on hover.
- expect(page.getByText("Not a meeting file from Cassini or an audio recording, so it was skipped.").element().getAttribute("title")).toMatch(/neither an Ogg\/Opus/);
+ expect(page.getByText("Not a meeting file from Zirmeto or an audio recording, so it was skipped.").element().getAttribute("title")).toMatch(/neither an Ogg\/Opus/);
 });
 
 it("imports a 51-file selection without hitting the server batch limit", async () => {
@@ -234,7 +234,7 @@ it("imports a 51-file selection without hitting the server batch limit", async (
  let uploads = 0;
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
   listImports: async () => [...jobs],
-  stageImportUpload: vi.fn(async () => `.CassiniImports/batch-${++uploads}.json`),
+  stageImportUpload: vi.fn(async () => `.ZirmetoImports/batch-${++uploads}.json`),
   startImports: vi.fn(async (files: Array<{ stagedPath: string }>) => {
    if (files.length > 50) throw new Error("an import names between 1 and 50 staged files");
    const created = files.map((file) => ({ ...job(file.stagedPath.split("/").at(-1)!, "done"), stagedPath: file.stagedPath }));
@@ -289,7 +289,7 @@ it("tells the Import button about failures until the sheet is opened, and about 
 it("groups the people a meeting is shared with, and an empty list means only me", async () => {
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
   listImports: async () => [],
-  stageImportUpload: vi.fn(async () => ".CassiniImports/x.json"),
+  stageImportUpload: vi.fn(async () => ".ZirmetoImports/x.json"),
   startImports: vi.fn(async () => []),
   searchImportSharees: vi.fn(async () => [{ type: "group" as const, id: "sales", label: "Sales" }]),
  });
@@ -329,14 +329,14 @@ it("skips a file over the server's size limit, and rechecks it when the limit ch
  limit = 4 * 2 ** 30;
  drop(new File(["RIFF....WAVE"], "song.bin"));
  await expect.element(page.getByText(/^This file is larger than/)).not.toBeInTheDocument();
- await vi.waitFor(() => expect(page.getByText("Not a meeting file from Cassini or an audio recording, so it was skipped.").elements()).toHaveLength(2));
+ await vi.waitFor(() => expect(page.getByText("Not a meeting file from Zirmeto or an audio recording, so it was skipped.").elements()).toHaveLength(2));
 });
 
 // #505: an audio recording gets a title and start, editable before upload,
 // and is registered as audio with them; a row without a title holds the
 // import back.
 it("lets the person name and date an audio recording before it is uploaded", async () => {
- const stageImportUpload = vi.fn(async () => ".CassiniImports/x-call.wav");
+ const stageImportUpload = vi.fn(async () => ".ZirmetoImports/x-call.wav");
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
   listImports: async () => [],
   stageImportUpload,
@@ -377,7 +377,7 @@ it("says what an audio import is doing", async () => {
  await expect.element(page.getByText("Meeting created")).toBeVisible();
 });
 
-// #475: a picked file whose recording Cassini already holds is not uploaded.
+// #475: a picked file whose recording Zirmeto already holds is not uploaded.
 // The person who can open that meeting is offered it; anyone else learns only
 // that it exists.
 const fixtureContentId = fixture.tags.CASSINI_MEETING_ID;
@@ -391,7 +391,7 @@ const meetingFile = (name: string) => new File([JSON.stringify(fixture)], name, 
 
 it("skips a file the person already has, and offers to open it", async () => {
  const findImportDuplicates = vi.fn(async () => []);
- const stageImportUpload = vi.fn(async () => ".CassiniImports/x.json");
+ const stageImportUpload = vi.fn(async () => ".ZirmetoImports/x.json");
  const opened: string[] = [];
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: async () => [], findImportDuplicates, stageImportUpload, startImports: vi.fn(async () => []) });
  open(provider, { openableIds: new Set([fixtureContentId]), onOpen: (id) => opened.push(id) });
@@ -412,7 +412,7 @@ it("asks the server about a file the catalog does not list", async () => {
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: async () => [], findImportDuplicates });
  open(provider);
  pick(meetingFile("theirs.json"));
- await expect.element(page.getByText("This recording is already in Cassini, in a meeting you can't open, so it was skipped.")).toBeVisible();
+ await expect.element(page.getByText("This recording is already in Zirmeto, in a meeting you can't open, so it was skipped.")).toBeVisible();
  expect(findImportDuplicates).toHaveBeenCalledWith([fixtureContentId]);
  expect(page.getByRole("button", { name: "Open", exact: true }).query()).toBeNull();
 
@@ -439,8 +439,8 @@ it("says a refused duplicate import is already there, and offers no retry", asyn
  const opened: string[] = [];
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
   listImports: async () => [
-   failed("mine", "duplicate", "this recording is already in Cassini, and you already have it"),
-   failed("theirs", "duplicate_hidden", "this recording is already in Cassini, in a meeting you cannot see"),
+   failed("mine", "duplicate", "this recording is already in Zirmeto, and you already have it"),
+   failed("theirs", "duplicate_hidden", "this recording is already in Zirmeto, in a meeting you cannot see"),
   ],
   retryImport: vi.fn(async () => {}),
  });
@@ -448,7 +448,7 @@ it("says a refused duplicate import is already there, and offers no retry", asyn
  const row = (name: string) => Array.from(host.querySelectorAll(".import-item")).find((r) => r.textContent?.includes(name))!;
  await expect.element(page.getByText("mine.json", { exact: true })).toBeVisible();
  expect(row("mine.json").querySelector("span.text-error")?.textContent).toBe("You already have this recording");
- expect(row("theirs.json").querySelector("span.text-error")?.textContent).toBe("This recording is already in Cassini, in a meeting you can't open");
+ expect(row("theirs.json").querySelector("span.text-error")?.textContent).toBe("This recording is already in Zirmeto, in a meeting you can't open");
  for (const name of ["mine.json", "theirs.json"]) expect(row(name).textContent).not.toContain("Retry");
  expect(row("theirs.json").textContent).not.toContain("Open");
  (Array.from(row("mine.json").querySelectorAll("button")).find((b) => b.textContent === "Open") as HTMLButtonElement).click();
@@ -479,8 +479,8 @@ it("asks for access from a refused import, and offers to ask again when asking f
  });
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
   listImports: async () => [
-   { ...job("mine", "failed"), errorCode: "duplicate", error: "this recording is already in Cassini, and you already have it", contentId: fixtureContentId },
-   { ...job("theirs", "failed"), errorCode: "duplicate_hidden", error: "this recording is already in Cassini, in a meeting you cannot see", contentId: fixtureContentId.replace(/.$/, "0") },
+   { ...job("mine", "failed"), errorCode: "duplicate", error: "this recording is already in Zirmeto, and you already have it", contentId: fixtureContentId },
+   { ...job("theirs", "failed"), errorCode: "duplicate_hidden", error: "this recording is already in Zirmeto, in a meeting you cannot see", contentId: fixtureContentId.replace(/.$/, "0") },
   ],
   askImportAccess,
  });
@@ -493,7 +493,7 @@ it("asks for access from a refused import, and offers to ask again when asking f
  expect(warn).toHaveBeenCalled();
  fail = false;
  await page.getByRole("button", { name: "Ask for access", exact: true }).click();
- await expect.element(page.getByText("Cassini can't tell who has this meeting. Ask your administrator.")).toBeVisible();
+ await expect.element(page.getByText("Zirmeto can't tell who has this meeting. Ask your administrator.")).toBeVisible();
  expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
 });
 
@@ -504,7 +504,7 @@ it("offers no way to ask without a provider that can", async () => {
  });
  open(provider);
  pick(meetingFile("theirs.json"));
- await expect.element(page.getByText("This recording is already in Cassini, in a meeting you can't open, so it was skipped.")).toBeVisible();
+ await expect.element(page.getByText("This recording is already in Zirmeto, in a meeting you can't open, so it was skipped.")).toBeVisible();
  expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
 });
 
@@ -512,11 +512,11 @@ it("explains uploaded-not-started rows and warns when a same-name import already
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
   listImports: async () => [
    { ...job("done-1", "done"), sourceName: "Chris - Talk - Nextcloud.opus" },
-   { ...job("staged-dup", "staged"), sourceName: "Chris - Talk - Nextcloud.opus", stagedPath: ".CassiniImports/dup.opus" },
+   { ...job("staged-dup", "staged"), sourceName: "Chris - Talk - Nextcloud.opus", stagedPath: ".ZirmetoImports/dup.opus" },
    { ...job("run-1", "fetching"), sourceName: "Standup.opus" },
-   { ...job("staged-act", "staged"), sourceName: "Standup.opus", stagedPath: ".CassiniImports/act.opus" },
-   { ...job("staged-solo", "staged"), sourceName: "Solo.opus", stagedPath: ".CassiniImports/solo.opus" },
-   { ...job("staged-swept", "staged"), sourceName: "Swept.opus", stagedPath: ".CassiniImports/swept.opus", stagingState: "removed" },
+   { ...job("staged-act", "staged"), sourceName: "Standup.opus", stagedPath: ".ZirmetoImports/act.opus" },
+   { ...job("staged-solo", "staged"), sourceName: "Solo.opus", stagedPath: ".ZirmetoImports/solo.opus" },
+   { ...job("staged-swept", "staged"), sourceName: "Swept.opus", stagedPath: ".ZirmetoImports/swept.opus", stagingState: "removed" },
   ],
   retryImport: async () => {},
   removeImport: async () => {},
@@ -529,7 +529,7 @@ it("explains uploaded-not-started rows and warns when a same-name import already
 });
 
 it("shows Removing… immediately, blocks duplicate clicks, and refreshes the list", async () => {
- let listed = [{ ...job("st-1", "staged"), stagedPath: ".CassiniImports/st-1.opus" }];
+ let listed = [{ ...job("st-1", "staged"), stagedPath: ".ZirmetoImports/st-1.opus" }];
  let releaseRemove!: () => void;
  const removeImport = vi.fn(
   () =>
@@ -562,13 +562,13 @@ it("suppresses a start timeout banner when the refreshed list shows the upload a
  let failStartWithAlreadyQueued = true;
  const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
   listImports: async () => listed,
-  stageImportUpload: async () => ".CassiniImports/talk.json",
+  stageImportUpload: async () => ".ZirmetoImports/talk.json",
   startImports: async () => {
    if (failStartWithAlreadyQueued) {
-    listed = [{ ...job("q-1", "queued"), stagedPath: ".CassiniImports/talk.json" }];
-    throw new Error("Cassini took too long to answer.");
+    listed = [{ ...job("q-1", "queued"), stagedPath: ".ZirmetoImports/talk.json" }];
+    throw new Error("Zirmeto took too long to answer.");
    }
-   throw new Error("Cassini is busy right now. Try again in a moment.");
+   throw new Error("Zirmeto is busy right now. Try again in a moment.");
   },
  });
  open(provider);
@@ -578,11 +578,11 @@ it("suppresses a start timeout banner when the refreshed list shows the upload a
  expect(host.querySelector('[role="alert"]')).toBeNull();
 
  // When start genuinely did not queue the upload, the banner shows and can be dismissed.
- listed = [{ ...job("s-2", "staged"), stagedPath: ".CassiniImports/talk.json" }];
+ listed = [{ ...job("s-2", "staged"), stagedPath: ".ZirmetoImports/talk.json" }];
  failStartWithAlreadyQueued = false;
  pick(meetingFile("talk-2.json"));
  await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
- await expect.element(page.getByText("Cassini is busy right now. Try again in a moment.")).toBeVisible();
+ await expect.element(page.getByText("Zirmeto is busy right now. Try again in a moment.")).toBeVisible();
  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
  expect(host.querySelector('[role="alert"]')).toBeNull();
 });

@@ -52,11 +52,11 @@ import {
 } from "./meetingSearch";
 import type { ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "./imports";
 
-// Re-exported so a provider implemented outside this package (cassini-app's,
+// Re-exported so a provider implemented outside this package (zirmeto-app's,
 // which has an operator behind it) can type its methods without reaching past
 // the viewing layer's published entry points.
 export type { MeetingCatalogEntry, InsightRecord, MeetingSearchOptions, MeetingSearchOutcome };
-// The import types, for the same reason: cassini-app's provider implements the
+// The import types, for the same reason: zirmeto-app's provider implements the
 // optional import methods below.
 export type { ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest };
 // The speaker-edit types and their error, for the same reason: a provider with
@@ -102,7 +102,7 @@ export interface DataProvider {
   loadBundledArtifact(): Promise<LoadedArtifact>;
 
   // OPTIONAL (D-626): assemble the picked meetings into one
-  // cassini.meetings.context.v1 document — the bytes `cassini meetings context`
+  // zirmeto.meetings.context.v1 document — the bytes `zirmeto-nc meetings context`
   // prints for the same ids in the same order.
   //
   // Optional because it is a capability, not a fallback: a deployment either
@@ -244,7 +244,7 @@ export interface DataProvider {
   // Optional because only a build inside Nextcloud has a Files app to open. A
   // standalone export does not implement it, and the document sheet offers no
   // "Open in Files" rather than a link to nowhere. Sharing is left to Files'
-  // own share sidebar, so Cassini needs no share dialog of its own.
+  // own share sidebar, so Zirmeto needs no share dialog of its own.
   insightFilesUrl?(record: InsightRecord): string;
 
   // OPTIONAL (D-861): delete a meeting everywhere — `POST
@@ -324,7 +324,7 @@ export interface DataProvider {
   // The largest file this server imports, as the last listImports said; until
   // then, undefined (the panel assumes the most any server takes).
   importMaxFileBytes?(): number | undefined;
-  // Where an agent outside Cassini connects to read meetings as this person
+  // Where an agent outside Zirmeto connects to read meetings as this person
   // (D-813), for the "Connect an agent" panel. Optional like every capability
   // here: only an operator behind Nextcloud serves the MCP endpoint, so a
   // standalone export, the public view and a bundled artifact offer no way in

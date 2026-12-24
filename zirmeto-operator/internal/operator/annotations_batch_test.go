@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 func batchFixture(t *testing.T) (*annotationService, http.Handler, *annotationStore, *annotationsNextcloud) {

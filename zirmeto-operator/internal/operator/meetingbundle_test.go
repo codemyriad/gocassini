@@ -14,7 +14,7 @@ func writeBundleManifestFixture(t *testing.T) string {
 	t.Helper()
 	bundleDir := t.TempDir()
 	original := `{"kind":"meeting","version":"cassini.meeting.v1","state":"ready","future_field":"keep-me"}`
-	if err := os.WriteFile(filepath.Join(bundleDir, "cassini.json"), []byte(original), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(bundleDir, "zirmeto.json"), []byte(original), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
 	return bundleDir
@@ -22,7 +22,7 @@ func writeBundleManifestFixture(t *testing.T) string {
 
 func readBundleManifestFixture(t *testing.T, bundleDir string) map[string]any {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(bundleDir, "cassini.json"))
+	raw, err := os.ReadFile(filepath.Join(bundleDir, "zirmeto.json"))
 	if err != nil {
 		t.Fatalf("read manifest: %v", err)
 	}

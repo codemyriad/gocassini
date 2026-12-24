@@ -55,7 +55,7 @@ type AudioEntry = Pick<MeetingCatalogEntry, "id" | "title" | "audioPath" | "meet
  * progress and writes the file straight to disk, instead of the page holding
  * the whole recording in memory first.
  *
- * Cassini's operator answers `?download=<name>` with the file as an
+ * Zirmeto's operator answers `?download=<name>` with the file as an
  * attachment under that name. A one-byte read asks first, so a file the
  * reader cannot open still fails here, in the page, rather than in the
  * browser's download list. Answers false where the file is not served that

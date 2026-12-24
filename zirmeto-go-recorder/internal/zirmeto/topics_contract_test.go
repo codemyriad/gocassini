@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cassini-annotations/startertopics"
+	"zirmeto-annotations/startertopics"
 
-	"gocassini/internal/topics"
+	"zirmeto-nc/internal/topics"
 )
 
 func starterBit(t *testing.T, key string) uint16 {
@@ -23,7 +23,7 @@ func starterBit(t *testing.T, key string) uint16 {
 	return 0
 }
 
-// cassini-operator reads the passages file `cassini topics embed` writes, and
+// zirmeto-operator reads the passages file `zirmeto-nc topics embed` writes, and
 // it is another Go module: it cannot share these types. So one output is
 // pinned byte for byte in testdata/topics, and the operator's
 // TestTopicsReadsThePassagesFileTheRecorderWrites reads that same file. A
@@ -32,7 +32,7 @@ func starterBit(t *testing.T, key string) uint16 {
 //
 // The meeting is synthetic: an opening that names an agenda, a commitment,
 // and a goodbye too short to support a topic, with pauses between them.
-// Regenerate with `go test ./internal/cassini -run Golden -update-golden`.
+// Regenerate with `go test ./internal/zirmeto -run Golden -update-golden`.
 func TestTopicsPassagesGoldenIsTheOperatorContract(t *testing.T) {
 	root := t.TempDir()
 	m := fakeInstallShipped(t, root, DefaultEmbeddingModelID)

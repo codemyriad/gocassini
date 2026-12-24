@@ -65,7 +65,7 @@ func (c ExAppConfig) talkSignalingMode(ctx context.Context, client *http.Client)
 // hpbFinding reports Talk's signaling backend, or nil when the probe's own
 // talk.hpb finding should stand instead.
 //
-// needs_action, not warn: without a High Performance Backend Cassini cannot
+// needs_action, not warn: without a High Performance Backend Zirmeto cannot
 // record at all, so this is not a degradation to note — it is the reason
 // nothing works. It says what is lost and links to the backend's own docs
 // rather than describing an installation procedure we cannot verify.
@@ -76,11 +76,11 @@ func hpbCheckForMode(mode string) *readinessCheck {
 	case "internal":
 		return &readinessCheck{
 			ID: "talk.hpb", State: "needs_action", Code: "hpb_disabled",
-			// Scoped, not contrasted. "Cassini cannot record" followed by "calls
+			// Scoped, not contrasted. "Zirmeto cannot record" followed by "calls
 			// keep working" read as a contradiction; the second clause was meant
 			// to bound the damage and instead undercut the first. So: what does
 			// not work, why, and what the fault does NOT extend to.
-			Message: "Recording cannot work until Talk has a High Performance Backend. Cassini records by joining the call as a hidden participant, and Talk only allows that through standalone signaling — here it is signalling by itself. Nothing else about Talk is affected.",
+			Message: "Recording cannot work until Talk has a High Performance Backend. Zirmeto records by joining the call as a hidden participant, and Talk only allows that through standalone signaling — here it is signalling by itself. Nothing else about Talk is affected.",
 			Docs:    hpbDocsURL,
 		}
 	case "":
@@ -96,7 +96,7 @@ func hpbCheckForMode(mode string) *readinessCheck {
 		// something else was wrong. Saying what IS known beats saying nothing.
 		return &readinessCheck{
 			ID: "talk.hpb", State: "not_verified", Code: "hpb_declared_unverified",
-			Message: "Talk names a High Performance Backend. Whether Cassini can authenticate to it is what the Talk connection check below establishes.",
+			Message: "Talk names a High Performance Backend. Whether Zirmeto can authenticate to it is what the Talk connection check below establishes.",
 			Params:  readinessParams{"variant": "unverified"},
 			Action:  "recheck",
 		}
@@ -120,7 +120,7 @@ func (rt *Runtime) hpbFinding(ctx context.Context) *readinessCheck {
 		rt.logger.Printf("ERROR: could not read Talk's signaling mode: %v", err)
 		return &readinessCheck{
 			ID: "talk.hpb", State: "warn", Code: "signaling_mode_unknown",
-			Message: "Cassini could not read Talk's signaling configuration, so it cannot tell whether a High Performance Backend is available.",
+			Message: "Zirmeto could not read Talk's signaling configuration, so it cannot tell whether a High Performance Backend is available.",
 			Action:  "recheck",
 		}
 	}
@@ -169,7 +169,7 @@ func mergeCredentialIntoBackend(row *readinessCheck, secret, source string) {
 		// lives sends an administrator hunting, which is what happened.
 		row.State, row.Code = "needs_action", "internal_secret_missing"
 		row.Params = nil
-		row.Message = "Talk has a High Performance Backend, and Cassini needs that server's internal secret to join calls invisibly. This is not a Nextcloud setting: it belongs to the signaling server, which is why Cassini cannot read it for you."
+		row.Message = "Talk has a High Performance Backend, and Zirmeto needs that server's internal secret to join calls invisibly. This is not a Nextcloud setting: it belongs to the signaling server, which is why Zirmeto cannot read it for you."
 		row.Action = "configure_talk"
 		row.Steps = []readinessStep{
 			{ID: "print_aio_internal_secret", Label: "On Nextcloud All-in-One, print it with:", Commands: []string{"docker exec nextcloud-aio-talk printenv INTERNAL_SECRET"}},
@@ -185,10 +185,10 @@ func mergeCredentialIntoBackend(row *readinessCheck, secret, source string) {
 		row.Action = "configure_talk"
 	}
 	if row.Code == "hpb_declared_unverified" && source == "env" {
-		row.Message = "Talk names a High Performance Backend, and the internal secret comes from Cassini's deployment configuration. Whether that secret is the right one is what this check establishes."
+		row.Message = "Talk names a High Performance Backend, and the internal secret comes from Zirmeto's deployment configuration. Whether that secret is the right one is what this check establishes."
 		row.Params = readinessParams{"variant": "secret_from_env"}
 	} else if row.Code == "hpb_declared_unverified" {
-		row.Message = "Talk names a High Performance Backend and an internal secret is saved. Whether Cassini can authenticate with it is what this check establishes."
+		row.Message = "Talk names a High Performance Backend and an internal secret is saved. Whether Zirmeto can authenticate with it is what this check establishes."
 		row.Params = readinessParams{"variant": "secret_saved"}
 	}
 }

@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // Accepting pending recording shares (D-885). The counterpart of the pending
@@ -58,7 +58,7 @@ const (
 )
 
 // sharesAcceptHandler accepts pending recording shares AS the caller, and
-// only shares in the caller's own pending list that are Cassini's recordings:
+// only shares in the caller's own pending list that are Zirmeto's recordings:
 // the list is read again first, and an id outside it is reported as failed,
 // never forwarded. Never for another user, never as the recordings owner.
 func (rt *Runtime) sharesAcceptHandler(w http.ResponseWriter, r *http.Request) {
@@ -107,7 +107,7 @@ func (rt *Runtime) sharesAcceptHandler(w http.ResponseWriter, r *http.Request) {
 	waiting, ordered, err := rt.recordingSharesWaitingFor(ctx, sink, caller)
 	if err != nil {
 		rt.logger.Printf("accept shares for %s: %v", caller, err)
-		writeJSONError(w, http.StatusBadGateway, "Cassini could not read the shares waiting for you. Try again.")
+		writeJSONError(w, http.StatusBadGateway, "Zirmeto could not read the shares waiting for you. Try again.")
 		return
 	}
 	response := sharesAcceptResponse{Accepted: []string{}, Failed: []shareAcceptFailure{}}
@@ -174,7 +174,7 @@ func (rt *Runtime) sharesAcceptHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // recordingSharesWaitingFor reads, as the caller, the pending shares that are
-// Cassini's recordings: the set of their ids, and the ids in Nextcloud's
+// Zirmeto's recordings: the set of their ids, and the ids in Nextcloud's
 // order. Only these may be accepted.
 func (rt *Runtime) recordingSharesWaitingFor(ctx context.Context, sink *directSharesPublishSink, caller string) (waiting map[string]bool, ordered []string, err error) {
 	readCtx, cancel := context.WithTimeout(ctx, sharingReadTimeout)

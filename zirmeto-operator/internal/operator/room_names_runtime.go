@@ -216,7 +216,7 @@ func (rt *Runtime) roomEntryHasLocalLineage(ctx context.Context, job Job, entry 
 	// destination in artifact_site_path. Recover identity from the retained
 	// portable archive, matching the last successful publication's digest.
 	// Never derive an old room ID using today's pepper or trust an imported ID.
-	if rt.cfg.WorkRoot == "" || rt.cfg.CassiniBin == "" || !validArtifactJob(job.ID) || entry.ID != job.ID {
+	if rt.cfg.WorkRoot == "" || rt.cfg.ZirmetoBin == "" || !validArtifactJob(job.ID) || entry.ID != job.ID {
 		return false
 	}
 	var attempt int
@@ -231,7 +231,7 @@ func (rt *Runtime) roomEntryHasLocalLineage(ctx context.Context, job Job, entry 
 			continue
 		}
 		readCtx, cancel := context.WithTimeout(ctx, talkRoomNameTimeout)
-		raw, err := exec.CommandContext(readCtx, rt.cfg.CassiniBin, "inspect", "--meeting-identity", file).Output()
+		raw, err := exec.CommandContext(readCtx, rt.cfg.ZirmetoBin, "inspect", "--meeting-identity", file).Output()
 		cancel()
 		if err != nil {
 			continue

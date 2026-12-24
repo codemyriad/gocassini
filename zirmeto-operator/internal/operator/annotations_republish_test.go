@@ -34,7 +34,7 @@ func TestAnnotationRepublishReconcilesRepairedAndChangedAudio(t *testing.T) {
 				if err := os.WriteFile(local, data, 0600); err != nil {
 					t.Fatal(err)
 				}
-				sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, cassiniBin: s.bin, rt: s.rt}
+				sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, zirmetoBin: s.bin, rt: s.rt}
 				state, err := s.exapp.davPropfindLeafState(ctx, s.client, ncRecordingsOwner, annTestRecording)
 				if err != nil {
 					t.Fatal(err)
@@ -93,7 +93,7 @@ func TestAnnotationCleanRepublishRecoversLostUploadResponse(t *testing.T) {
 		}
 		return resp, err
 	})
-	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, cassiniBin: s.bin, rt: s.rt}
+	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, zirmetoBin: s.bin, rt: s.rt}
 	if err := sink.putAssetBytes(ctx, upload{meetingID: "MEETING1", local: local, remote: annTestRecording, size: int64(len(data))}, ""); err == nil {
 		t.Fatal("expected lost response")
 	}

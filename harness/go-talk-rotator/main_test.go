@@ -105,7 +105,7 @@ func TestRecordingStarterStartsTalkRecordingAndPollsActive(t *testing.T) {
 	started := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, password, ok := r.BasicAuth()
-		if !ok || user != "cassini-erlich" || password != "pw" {
+		if !ok || user != "zirmeto-erlich" || password != "pw" {
 			t.Fatalf("auth=%s:%s ok=%v", user, password, ok)
 		}
 		switch r.URL.Path {
@@ -142,7 +142,7 @@ func TestRecordingStarterStartsTalkRecordingAndPollsActive(t *testing.T) {
 		BaseURL:              server.URL,
 		RoomToken:            "token",
 		GuestName:            "Erlich Bachman",
-		AuthUser:             "cassini-erlich",
+		AuthUser:             "zirmeto-erlich",
 		AuthPass:             "pw",
 		RecordingStatus:      "1",
 		RecordingPollTimeout: time.Second,
@@ -161,7 +161,7 @@ func TestAuthenticatedBotJoinSkipsGuestName(t *testing.T) {
 	seenForceTrue := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, password, ok := r.BasicAuth()
-		if !ok || user != "cassini-erlich" || password != "pw" {
+		if !ok || user != "zirmeto-erlich" || password != "pw" {
 			t.Fatalf("auth=%s:%s ok=%v", user, password, ok)
 		}
 		switch r.URL.Path {
@@ -196,7 +196,7 @@ func TestAuthenticatedBotJoinSkipsGuestName(t *testing.T) {
 		BaseURL:   server.URL,
 		RoomToken: "token",
 		GuestName: "Erlich Bachman",
-		AuthUser:  "cassini-erlich",
+		AuthUser:  "zirmeto-erlich",
 		AuthPass:  "pw",
 	})
 	defer b.http.Close()

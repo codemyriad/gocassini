@@ -1,6 +1,6 @@
 <script lang="ts">
   // A shell around the viewer for its not-found slot's browser test: it
-  // fills `meeting-not-found` for the ids it is given, as cassini-app does.
+  // fills `meeting-not-found` for the ids it is given, as zirmeto-app does.
   import App from "../App.svelte";
   import type { DataProvider } from "../viewer/dataProvider";
 

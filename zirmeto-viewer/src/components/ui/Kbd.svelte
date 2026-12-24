@@ -4,16 +4,16 @@
   export let size: "xs" | "sm" = "xs";
 </script>
 
-<kbd class="kbd cassini-kbd" class:kbd-xs={size === "xs"} class:kbd-sm={size === "sm"}><slot /></kbd>
+<kbd class="kbd zirmeto-kbd" class:kbd-xs={size === "xs"} class:kbd-sm={size === "sm"}><slot /></kbd>
 
 <style>
-  .cassini-kbd {
+  .zirmeto-kbd {
     padding-inline: 5px;
     border-radius: 5px;
     font-size: 11px;
     line-height: 1.4;
   }
-  .cassini-kbd.kbd-sm {
+  .zirmeto-kbd.kbd-sm {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -29,7 +29,7 @@
   }
   /* In a button, a tint of the button's own ink, so it sits as well on a
      coloured fill as on a plain one. */
-  :global(.btn) .cassini-kbd {
+  :global(.btn) .zirmeto-kbd {
     padding-inline: 4px;
     font-size: 10.5px;
     color: inherit;

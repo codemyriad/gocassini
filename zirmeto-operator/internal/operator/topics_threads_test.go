@@ -62,12 +62,12 @@ func TestTopicsCLIIsToldItsThreads(t *testing.T) {
 	t.Setenv("CASSINI_BUILD_CPU_RESERVE", "")
 	t.Setenv(envTopicsThreads, "")
 	// Record each command line, then run the usual stand-in.
-	wrapper := filepath.Join(t.TempDir(), "cassini")
-	script := fmt.Sprintf("#!/bin/sh\necho \"$*\" >> \"$FAKE_TOPICS_DIR/args\"\nexec %q \"$@\"\n", s.rt.cfg.CassiniBin)
+	wrapper := filepath.Join(t.TempDir(), "zirmeto")
+	script := fmt.Sprintf("#!/bin/sh\necho \"$*\" >> \"$FAKE_TOPICS_DIR/args\"\nexec %q \"$@\"\n", s.rt.cfg.ZirmetoBin)
 	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	s.rt.cfg.CassiniBin = wrapper
+	s.rt.cfg.ZirmetoBin = wrapper
 	publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	if !s.runOnce(context.Background()) {
 		t.Fatal("nothing ran")

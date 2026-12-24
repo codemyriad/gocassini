@@ -4,14 +4,14 @@ _Last validated in `dev-vm` on 2026-06-26._
 
 ## Goal
 
-Validate in `dev-vm` that Cassini can be installed as a Nextcloud ExApp, its control panel and viewer are visible, and two private admin + Erlich Bachman 1:1 Talk recordings produce transcripts in the viewer without losing existing published meetings.
+Validate in `dev-vm` that Zirmeto can be installed as a Nextcloud ExApp, its control panel and viewer are visible, and two private admin + Erlich Bachman 1:1 Talk recordings produce transcripts in the viewer without losing existing published meetings.
 
 ## Host/VM setup
 
 From the host repo:
 
 ```bash
-cd /Users/ivan/dev/cassini
+cd /Users/ivan/dev/zirmeto
 multipass list
 multipass info dev-vm
 ```
@@ -21,7 +21,7 @@ Planning-time VM facts:
 - VM name: `dev-vm`
 - VM IP: `192.168.252.29`
 - actual repo mounts:
-  - `/home/ubuntu/cassini`
+  - `/home/ubuntu/zirmeto`
   - `/home/ubuntu/dev/workspace`
 
 Use the mounted workspace inside VM:
@@ -33,7 +33,7 @@ multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && git branch -
 If old stacks are running and you want a clean validation:
 
 ```bash
-multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && docker compose -p cassini-exapp-test -f harness/compose.yml --profile full down --volumes || true'
+multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && docker compose -p zirmeto-exapp-test -f harness/compose.yml --profile full down --volumes || true'
 multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace/deployment && docker compose down --volumes || true'
 ```
 
@@ -44,9 +44,9 @@ Run:
 ```bash
 multipass exec dev-vm -- bash -lc '
   cd /home/ubuntu/dev/workspace
-  ./bin/cassini dev stack up \
+  ./bin/zirmeto-nc dev stack up \
     --services full \
-    --cassini installed-exapp \
+    --zirmeto installed-exapp \
     --recording-backend installed-exapp \
     --build
 '
@@ -56,8 +56,8 @@ Expected evidence:
 
 - Nextcloud reachable at `http://<vm-ip>:28080/`.
 - AppAPI is installed/enabled.
-- Cassini ExApp is registered/enabled.
-- Talk `recording_servers` points at the AppAPI proxy base for `gocassini`.
+- Zirmeto ExApp is registered/enabled.
+- Talk `recording_servers` points at the AppAPI proxy base for `zirmeto-nc-recorder`.
 - `/api/v1/welcome` through proxy returns `{"version":1}`.
 - `/operator/status` reports Talk recording secret and internal signaling secret configured.
 
@@ -78,16 +78,16 @@ admin / admin
 
 Check:
 
-1. Nextcloud app menu has `Cassini`.
-2. Open `Cassini` as an administrator.
+1. Nextcloud app menu has `Zirmeto`.
+2. Open `Zirmeto` as an administrator.
 3. The `Operator` section opens the control panel.
-4. `Cassini` opens the viewer.
+4. `Zirmeto` opens the viewer.
 
 If Chrome needs the VM HTTP origin treated as secure for Talk media:
 
 ```bash
 open -na "Google Chrome" --args \
-  --user-data-dir=/tmp/cassini-vm-chrome \
+  --user-data-dir=/tmp/zirmeto-vm-chrome \
   --unsafely-treat-insecure-origin-as-secure="http://${VM_IP}:28080" \
   "http://${VM_IP}:28080/"
 ```
@@ -108,8 +108,8 @@ multipass exec dev-vm -- bash -lc '
 Expected helper behavior:
 
 - creates/reuses users:
-  - `cassini-erlich` / `Erlich Bachman`
-  - `cassini-monica` / `Monica Hall`
+  - `zirmeto-erlich` / `Erlich Bachman`
+  - `zirmeto-monica` / `Monica Hall`
   - `admin`
 - creates/reuses admin-facing 1:1 conversation with Erlich;
 - starts recording through Talk/OCS so Talk calls the installed ExApp backend;
@@ -127,7 +127,7 @@ If the helper needs to be driven manually:
 ```bash
 multipass exec dev-vm -- bash -lc '
   cd /home/ubuntu/dev/workspace
-  ./bin/cassini dev play-private --scaffold-only --nextcloud-host 192.168.252.29
+  ./bin/zirmeto-nc dev play-private --scaffold-only --nextcloud-host 192.168.252.29
 '
 ```
 
@@ -136,12 +136,12 @@ Then run playback/recording twice:
 ```bash
 multipass exec dev-vm -- bash -lc '
   cd /home/ubuntu/dev/workspace
-  ./bin/cassini dev play-private --conversation admin --nextcloud-host 192.168.252.29 --duration 60
+  ./bin/zirmeto-nc dev play-private --conversation admin --nextcloud-host 192.168.252.29 --duration 60
 '
 
 multipass exec dev-vm -- bash -lc '
   cd /home/ubuntu/dev/workspace
-  ./bin/cassini dev play-private --conversation admin --nextcloud-host 192.168.252.29 --duration 60
+  ./bin/zirmeto-nc dev play-private --conversation admin --nextcloud-host 192.168.252.29 --duration 60
 '
 ```
 
@@ -149,10 +149,10 @@ Open the admin 1:1 call URL from `harness/runtime/play-private-scaffold.json` if
 
 ## Verify transcript in viewer
 
-Open the Cassini viewer from the Nextcloud app menu, or direct proxy route if needed:
+Open the Zirmeto viewer from the Nextcloud app menu, or direct proxy route if needed:
 
 ```text
-http://<vm-ip>:28080/index.php/apps/app_api/proxy/gocassini/viewer/
+http://<vm-ip>:28080/index.php/apps/app_api/proxy/zirmeto/viewer/
 ```
 
 Expected:
@@ -168,7 +168,7 @@ Status through AppAPI proxy:
 
 ```bash
 curl -fsS -u admin:admin \
-  "http://${VM_IP}:28080/index.php/apps/app_api/proxy/gocassini/operator/status" | python3 -m json.tool
+  "http://${VM_IP}:28080/index.php/apps/app_api/proxy/zirmeto/operator/status" | python3 -m json.tool
 ```
 
 Talk config inside Nextcloud:
@@ -176,23 +176,23 @@ Talk config inside Nextcloud:
 ```bash
 multipass exec dev-vm -- bash -lc '
   cd /home/ubuntu/dev/workspace
-  docker compose -p cassini-exapp-test -f harness/compose.yml exec -T -u www-data nextcloud php occ config:app:get spreed recording_servers
-  docker compose -p cassini-exapp-test -f harness/compose.yml exec -T -u www-data nextcloud php occ config:app:get spreed call_recording
+  docker compose -p zirmeto-exapp-test -f harness/compose.yml exec -T -u www-data nextcloud php occ config:app:get spreed recording_servers
+  docker compose -p zirmeto-exapp-test -f harness/compose.yml exec -T -u www-data nextcloud php occ config:app:get spreed call_recording
 '
 ```
 
 ExApp logs:
 
 ```bash
-multipass exec dev-vm -- bash -lc 'docker logs nc_app_gocassini --tail=200'
+multipass exec dev-vm -- bash -lc 'docker logs nc_app_zirmeto --tail=200'
 ```
 
 Archive preservation:
 
 ```bash
 multipass exec dev-vm -- bash -lc '
-  docker exec nc_app_gocassini sh -lc '\''find "$APP_PERSISTENT_STORAGE/operator/jobs/current" -maxdepth 1 -name "*.meeting" | sort'\''
-  docker exec nc_app_gocassini sh -lc '\''python3 - <<PY
+  docker exec nc_app_zirmeto sh -lc '\''find "$APP_PERSISTENT_STORAGE/operator/jobs/current" -maxdepth 1 -name "*.meeting" | sort'\''
+  docker exec nc_app_zirmeto sh -lc '\''python3 - <<PY
 import json, os
 p=os.path.join(os.environ["APP_PERSISTENT_STORAGE"], "site/published/catalog.json")
 d=json.load(open(p))

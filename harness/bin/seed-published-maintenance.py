@@ -8,9 +8,9 @@ import tempfile
 
 
 MAINTENANCE = """set -eu
-/usr/local/bin/cassini-operator import-meeting-metadata --catalog /cassini-seed/catalog.json
-/usr/local/bin/cassini-operator backfill-search --strict
-/usr/local/bin/cassini-operator backfill-annotations --strict
+/usr/local/bin/zirmeto-operator import-meeting-metadata --catalog /zirmeto-seed/catalog.json
+/usr/local/bin/zirmeto-operator backfill-search --strict
+/usr/local/bin/zirmeto-operator backfill-annotations --strict
 """
 
 
@@ -32,7 +32,7 @@ def restore(container, catalog):
 
     # Docker env files avoid exposing the AppAPI secret in command arguments.
     # TemporaryDirectory is private and removed on both success and failure.
-    with tempfile.TemporaryDirectory(prefix='cassini-seed-maintenance-') as temp:
+    with tempfile.TemporaryDirectory(prefix='zirmeto-seed-maintenance-') as temp:
         env_file = pathlib.Path(temp) / 'environment'
         env = info['Config']['Env'] or []
         if any('\n' in value or '\r' in value for value in env):
@@ -42,7 +42,7 @@ def restore(container, catalog):
         args = [
             'create', '--volumes-from', container, '--env-file', str(env_file),
             '--network', networks[0],
-            '--mount', f'type=bind,src={catalog},dst=/cassini-seed/catalog.json,readonly',
+            '--mount', f'type=bind,src={catalog},dst=/zirmeto-seed/catalog.json,readonly',
             '--entrypoint', '/bin/sh',
         ]
         for key, flag in [('User', '--user'), ('WorkingDir', '--workdir')]:

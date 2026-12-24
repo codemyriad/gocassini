@@ -18,7 +18,7 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 page.setDefaultTimeout(60_000);
 // Fresh Nextcloud accounts show an animated Hub welcome dialog. Wait for its
-// real Close button when it obstructs an action; Escape also reaches Cassini's
+// real Close button when it obstructs an action; Escape also reaches Zirmeto's
 // recording viewer, so it would close the very recording being tested.
 await page.addLocatorHandler(page.locator(".first-run-wizard"), async (dialog) => {
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -33,7 +33,7 @@ try {
   await page.locator('button[type="submit"], input[type="submit"]').first().click();
   await page.waitForURL((url) => !url.pathname.includes("/login"));
   checks.login = true;
-  const url = new URL("/index.php/apps/app_api/embedded/gocassini/viewer", base);
+  const url = new URL("/index.php/apps/app_api/embedded/zirmeto/viewer", base);
   url.hash = new URLSearchParams({ meeting: summary.last_job_id }).toString();
   const response = await page.goto(url.href);
   assert.equal(response.status(), 200);
@@ -42,15 +42,15 @@ try {
   // A meeting sheet makes shell chrome inert but does not remove the reminder.
   const reminder = page.locator(".retention-reminder");
   await reminder.waitFor({ state: "visible" });
-  const retentionURL = new URL("/index.php/apps/app_api/proxy/gocassini/operator/storage/retention", base).href;
+  const retentionURL = new URL("/index.php/apps/app_api/proxy/zirmeto/operator/storage/retention", base).href;
   const beforeResponse = await page.request.get(retentionURL, { headers: { "Cache-Control": "no-cache" } });
   assert.equal(beforeResponse.status(), 200);
   const before = await beforeResponse.json();
   assert.equal(before.revision, 0, "fresh installs must start with unacknowledged settings");
-  assert.equal(await page.getByRole("dialog", { name: "Choose what Cassini keeps" }).count(), 0);
-  await page.locator(".cassini-shell").waitFor({ state: "visible" });
+  assert.equal(await page.getByRole("dialog", { name: "Choose what Zirmeto keeps" }).count(), 0);
+  await page.locator(".zirmeto-shell").waitFor({ state: "visible" });
   checks.embedded_app = true;
-  await page.locator(".cassini-word").first().waitFor({ state: "visible" });
+  await page.locator(".zirmeto-word").first().waitFor({ state: "visible" });
   checks.transcript = true;
   const audio = page.locator("audio").first();
   await audio.waitFor({ state: "attached" });
@@ -93,7 +93,7 @@ try {
   assert.equal(await reminder.count(), 0);
   checks.retention_review_persisted = true;
   await page.goto(url.href);
-  await page.locator(".cassini-word").first().waitFor({ state: "visible" });
+  await page.locator(".zirmeto-word").first().waitFor({ state: "visible" });
   assert.equal(await reminder.count(), 0);
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.waitForFunction(() => {

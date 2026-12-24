@@ -18,7 +18,7 @@ import (
 	"sync"
 	"testing"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // annotations/meetings/<id> (D-737). MEETING1 is alice's to read; SECRET is in
@@ -27,8 +27,8 @@ import (
 // behave exactly as they do for the publish sink's tests.
 
 const (
-	annTestRecording = "CassiniRecordings/meetings/MEETING1.opus"
-	annTestSecret    = "CassiniRecordings/meetings/SECRET.opus"
+	annTestRecording = "ZirmetoRecordings/meetings/MEETING1.opus"
+	annTestSecret    = "ZirmetoRecordings/meetings/SECRET.opus"
 	annTestNamespace = "urn:uuid:07e4eab6-4f5f-4cc4-8913-46432c5cd726"
 	annTestMark      = `{"ops":[{"op":"mark","tag":{"label":"hiring"},"target":{"kind":"meeting"}}]}`
 
@@ -37,7 +37,7 @@ const (
 		`{"id":"SECRET","title":"Someone else's","audioPath":"./meetings/SECRET.opus"}]}`
 
 	// annTestApplied is what the stand-in CLI reports after an apply.
-	annTestApplied = `{"format":"cassini.annotate.result.v1",` +
+	annTestApplied = `{"format":"zirmeto.annotate.result.v1",` +
 		`"annotations":{"format":"cassini.annotations.v1","revision":1,"tags":[{"id":"tag_known","label":"hiring"}],` +
 		`"items":[{"id":"mk_1","tagId":"tag_known","target":{"kind":"meeting"},"actor":{"kind":"person","id":"alice"},"operationId":"op_1"}]},` +
 		`"revision":1,"operationId":"op_1","added":["mk_1"],"resolved":true,"audioOpusSha256":"aa","containerSha256":"bb"}`
@@ -266,7 +266,7 @@ func (f *fakeAnnotationIndex) state() (recorded, unavailable []string) {
 	return append([]string(nil), f.recorded...), append([]string(nil), f.unavailable...)
 }
 
-// annTestCLIPrints is a stand-in `cassini annotate` that counts its runs, writes
+// annTestCLIPrints is a stand-in `zirmeto-nc annotate` that counts its runs, writes
 // a rewritten recording wherever --out points, and prints result.
 func annTestCLIPrints(result string) string {
 	return `echo run >> "$0.runs"
@@ -310,7 +310,7 @@ func annTestRead(t *testing.T, path string) string {
 func annTestService(t *testing.T, ncURL, bin string, index annotationIndex) (http.Handler, *bytes.Buffer) {
 	t.Helper()
 	rt := &Runtime{}
-	rt.cfg.CassiniBin = bin
+	rt.cfg.ZirmetoBin = bin
 	rt.annotations = index
 	cfg := testExAppConfig(ncURL)
 	cfg.PublishSink = publishSinkNextcloudFiles

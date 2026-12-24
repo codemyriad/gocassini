@@ -223,7 +223,7 @@ and run this again (or pass --no-user-notes)"
   rv_write_version "$info_xml" "$target" || die "failed to update info.xml"
 
   local notes_dir="$root/build/release" notes_file
-  notes_file="$notes_dir/gocassini-$target-notes.md"
+  notes_file="$notes_dir/zirmeto-$target-notes.md"
   mkdir -p "$notes_dir"
 
   local staged=("$info_xml") published

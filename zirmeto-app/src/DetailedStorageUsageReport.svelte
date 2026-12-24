@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dateFormat, LL } from "cassini-viewer/i18n";
+  import { dateFormat, LL } from "zirmeto-viewer/i18n";
   import { onDestroy, onMount } from "svelte";
   import { HardDrive, RefreshCw, TriangleAlert } from "@lucide/svelte";
   import { formatStorageBytes, storageUsageTotal } from "./operator/storageUsage";

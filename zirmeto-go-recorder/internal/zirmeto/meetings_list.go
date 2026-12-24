@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -12,21 +12,21 @@ import (
 
 func runMeetingsList(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings list", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings list", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	asJSON := fs.Bool("json", false, "emit the catalog as JSON instead of one line per meeting")
 	fromDate := fs.String("from", "", "only meetings on or after this date (e.g. 2026-08-01)")
 	toDate := fs.String("to", "", "only meetings on or before this date (a bare date includes the whole day)")
-	room := fs.String("room", "", "only meetings from this room, as printed by `cassini meetings rooms`")
-	tag := fs.String("tag", "", "only meetings carrying this tag: a label, or the tag= id `cassini meetings tags` prints")
+	room := fs.String("room", "", "only meetings from this room, as printed by `zirmeto-nc meetings rooms`")
+	tag := fs.String("tag", "", "only meetings carrying this tag: a label, or the tag= id `zirmeto-nc meetings tags` prints")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings list
-  cassini meetings list --json
-  cassini meetings list --from 2026-08-01 --to 2026-08-31
-  cassini meetings list --room <room>
-  cassini meetings list --tag hiring
+  zirmeto-nc meetings list
+  zirmeto-nc meetings list --json
+  zirmeto-nc meetings list --from 2026-08-01 --to 2026-08-31
+  zirmeto-nc meetings list --room <room>
+  zirmeto-nc meetings list --tag hiring
 
 List the meetings your Nextcloud account may read. Prints nothing but a count
 when the account may read none — which is also what a mis-provisioned
@@ -41,13 +41,13 @@ meeting dates do not. A bare date covers the whole day at both ends, so
 --from 2026-08-01 --to 2026-08-31 means all of August. A meeting whose date
 cannot be read is left out of any dated range and reported separately.
 
---room takes the room= value from `+"`cassini meetings rooms`"+` — an opaque
+--room takes the room= value from `+"`zirmeto-nc meetings rooms`"+` — an opaque
 derived id, shaped rm_<16 hex>. Copy it; it is not the conversation's name and
 not its Talk token, and neither of those will match. A meeting that records no
 room at all is matched by no --room value.
 
 --tag keeps the meetings with at least one mark of that tag. It takes the tag's
-label or the tag= id `+"`cassini meetings tags`"+` prints. The app does the narrowing,
+label or the tag= id `+"`zirmeto-nc meetings tags`"+` prints. The app does the narrowing,
 so against an app that does not offer tags the command fails rather than
 listing every meeting as though it had narrowed them.
 
@@ -136,7 +136,7 @@ listing every meeting as though it had narrowed them.
 			// telling someone whose filter matched nothing that the recordings
 			// folder may be mis-provisioned would send them to debug a
 			// provisioning failure that does not exist.
-			fmt.Fprintf(stdout, "note=your filter excluded all %d readable meeting(s); widen it, or run `cassini meetings rooms` to see what to filter by\n", result.excluded)
+			fmt.Fprintf(stdout, "note=your filter excluded all %d readable meeting(s); widen it, or run `zirmeto-nc meetings rooms` to see what to filter by\n", result.excluded)
 		case listing.Skipped > 0:
 			// Not a permissions or provisioning story: the server did return
 			// meetings and every one was unusable. Claiming none are visible to

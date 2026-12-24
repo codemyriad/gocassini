@@ -23,7 +23,7 @@ func TestRebuildAudioEncodePolicyRepeatsThePublishedMeetingsEncode(t *testing.T)
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rt, _ := newAdmissionTestRuntime(t, fakeModelCassini(t, readyInt8Inventory), "job-1")
+			rt, _ := newAdmissionTestRuntime(t, fakeModelZirmeto(t, readyInt8Inventory), "job-1")
 			if !tt.noBundle {
 				seedCanonicalMeeting(t, rt.cfg.WorkRoot, "job-1", tt.manifest)
 			}
@@ -60,7 +60,7 @@ func TestRebuildAudioEncodePolicyRefusesToGuess(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rt, _ := newAdmissionTestRuntime(t, fakeModelCassini(t, readyInt8Inventory), "job-1")
+			rt, _ := newAdmissionTestRuntime(t, fakeModelZirmeto(t, readyInt8Inventory), "job-1")
 			seedCanonicalMeeting(t, rt.cfg.WorkRoot, "job-1", "")
 			tt.seed(t, canonicalMeetingPath(rt.cfg.WorkRoot, "job-1"))
 			if got, err := rt.rebuildAudioEncodePolicy("job-1"); err == nil {
@@ -87,7 +87,7 @@ func TestRebuildAudioEncodePolicyWithoutAPublishedMeetingBundle(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rt, _ := newAdmissionTestRuntime(t, fakeModelCassini(t, readyInt8Inventory), "job-1")
+			rt, _ := newAdmissionTestRuntime(t, fakeModelZirmeto(t, readyInt8Inventory), "job-1")
 			if tt.published != "" {
 				seal := filepath.Join(attemptSealDir(rt.cfg.WorkRoot, "job-1", 1), tt.published)
 				res, err := rt.store.db.Exec(`UPDATE job_attempts SET artifact_opus_path=? WHERE job_id=? AND attempt_number=1`, seal, "job-1")
@@ -123,7 +123,7 @@ func TestExecuteBuildCLIRerunKeepsThePublishedAudioEncode(t *testing.T) {
 	const jobID = "rerun-keeps-marks"
 	argsLog := filepath.Join(t.TempDir(), "args.log")
 	t.Setenv("FAKE_ARGS_LOG", argsLog)
-	bin := fakeModelCassini(t, readyInt8Inventory)
+	bin := fakeModelZirmeto(t, readyInt8Inventory)
 	script, err := os.ReadFile(bin)
 	if err != nil {
 		t.Fatal(err)
@@ -211,7 +211,7 @@ func TestRerunProtectsPublishedWordsButAllowsAudioOnly(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			const jobID = "rerun-style"
 			ctx := context.Background()
-			rt, run := newAdmissionTestRuntime(t, fakeModelCassini(t, readyInt8Inventory), jobID)
+			rt, run := newAdmissionTestRuntime(t, fakeModelZirmeto(t, readyInt8Inventory), jobID)
 			rt.settings.TranscriptionEnabled = tc.enable
 			prior := "{\"kind\":\"cassini.meeting-artifact.v1\",\"processing\":{\"transcription\":{\"status\":\"" + tc.status + "\"}}}"
 			seedCanonicalMeeting(t, rt.cfg.WorkRoot, jobID, prior)

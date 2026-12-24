@@ -16,18 +16,18 @@ describe("loadConfig operatorBasePath", () => {
     // Regression (D-420 V3): on the embedded page the base is captured as an
     // ABSOLUTE URL; rejecting it made loadConfig throw and the operator tab
     // silently vanished for admins.
-    const base = "http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini/operator";
+    const base = "http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto/operator";
     stubWindow({ operatorBasePath: base });
     expect(loadConfig().operatorBasePath).toBe(base);
   });
 
   it("end-to-end: an absolute captured viewer base flows to a usable operator base", () => {
-    const viewerBase = "http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini/";
+    const viewerBase = "http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto/";
     const opBase = operatorBaseFrom(viewerBase);
     expect(opBase).not.toBeNull();
     stubWindow({ operatorBasePath: opBase as string });
     expect(loadConfig().operatorBasePath).toBe(
-      "http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini/operator",
+      "http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto/operator",
     );
   });
 

@@ -187,14 +187,14 @@ describe("Proposed topics", () => {
     const before = get(locale);
     const kept = loadedLocales.hr;
     const dictionary = structuredClone(loadedLocales.en);
-    dictionary.viewer.topics.inbox.proposed_as = "{name} is what Cassini proposes";
+    dictionary.viewer.topics.inbox.proposed_as = "{name} is what Zirmeto proposes";
     loadedLocales.hr = dictionary;
     setLocale("hr");
     try {
       show();
       await page.getByRole("button", { name: "Create topic" }).first().click();
-      const line = page.getByText("is what Cassini proposes", { exact: false }).first();
-      await expect.element(line).toHaveTextContent(/^parking \/ garage is what Cassini proposes · /);
+      const line = page.getByText("is what Zirmeto proposes", { exact: false }).first();
+      await expect.element(line).toHaveTextContent(/^parking \/ garage is what Zirmeto proposes · /);
       expect(line.element().querySelector("strong")?.textContent).toBe("parking / garage");
     } finally {
       loadedLocales.hr = kept;
@@ -215,7 +215,7 @@ describe("Proposed topics", () => {
   it("says when rooms are looked at while nothing is proposed", async () => {
     proposals = [];
     show();
-    await expect.element(page.getByText("No proposed topics right now. Cassini looks at each room again after new meetings, and once a night.")).toBeVisible();
+    await expect.element(page.getByText("No proposed topics right now. Zirmeto looks at each room again after new meetings, and once a night.")).toBeVisible();
   });
 
   it("shows an action's error on the card acted on, even while creating another", async () => {
@@ -288,7 +288,7 @@ describe("Proposed topics", () => {
     await page.getByRole("button", { name: "Link to topic" }).click();
     await page.getByRole("button", { name: "Link", exact: true }).click();
     const box = page.getByRole("group", { name: "Definition of Action items" });
-    await expect.element(box.getByText(/Built-in topic\. Cassini looks for typical English phrases anywhere in the meeting/)).toBeVisible();
+    await expect.element(box.getByText(/Built-in topic\. Zirmeto looks for typical English phrases anywhere in the meeting/)).toBeVisible();
     expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull();
     await page.getByRole("textbox", { name: "New definition" }).fill("Who will do what by when, including follow-ups for the release.");
     await expect.element(box.getByText(STARTER_EDIT_WARNING)).toBeVisible();

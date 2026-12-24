@@ -142,8 +142,8 @@ func (c ExAppConfig) scanDetailedStorageUsage(ctx context.Context, workRoot stri
 	result := detailedStorageUsageResponse{}
 	for _, root := range []struct{ id, label, path string }{
 		{"published", "Published recordings", ncRecordingsRoot},
-		{"default", "Legacy recordings archive", "CassiniNoACL/Recordings"},
-		{"access-controlled", "Legacy shared archive", "Cassini/Recordings"},
+		{"default", "Legacy recordings archive", "ZirmetoNoACL/Recordings"},
+		{"access-controlled", "Legacy shared archive", "Zirmeto/Recordings"},
 	} {
 		source := storageUsageSource{ID: root.id, Label: root.label, Location: root.path}
 		if strings.TrimSpace(c.NextcloudURL) == "" {

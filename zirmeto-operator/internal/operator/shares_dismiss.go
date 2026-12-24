@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // Dismissing a Browse notice (D-885). Browse tells a person, one meeting at a
@@ -76,7 +76,7 @@ func (rt *Runtime) sharesDismissHandler(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := rt.store.DismissShareNotices(r.Context(), caller, ids); err != nil {
 		rt.logger.Printf("dismiss share notices for %s: %v", caller, err)
-		writeJSONError(w, http.StatusInternalServerError, "Cassini could not dismiss the notice. Try again.")
+		writeJSONError(w, http.StatusInternalServerError, "Zirmeto could not dismiss the notice. Try again.")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

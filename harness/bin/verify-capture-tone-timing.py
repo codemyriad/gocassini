@@ -50,7 +50,7 @@ def main():
     turns = {440: [], 880: []}
     with open(args.publisher_log) as handle:
         for line in handle:
-            match = re.search(r"audible=CassiniGoE2E([12]) active=2 .*wall_ns=(\d+)", line)
+            match = re.search(r"audible=ZirmetoGoE2E([12]) active=2 .*wall_ns=(\d+)", line)
             if match:
                 frequency = 440 if match[1] == "1" else 880
                 turns[frequency].append(int(match[2]) / 1e9 - origin)

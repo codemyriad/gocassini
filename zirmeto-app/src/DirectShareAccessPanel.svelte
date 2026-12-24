@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import type { OperatorClient } from "./operator/client";
   import { accountSteps, isSetupAvailable, runSetupPlan } from "./operator/ncSetup";
   import { notifySetupChanged } from "./operator/setupSignal";
@@ -60,7 +60,7 @@
   <h2 class="set-row-name op-card-title">{$LL.app.settings.direct_share.heading()}</h2>
   <div class="access-body grid gap-3 text-sm">
     <!-- Same points as the rooms rail's audience note
-         (cassini-viewer RoomsRail.svelte); change both together. -->
+         (zirmeto-viewer RoomsRail.svelte); change both together. -->
     <p>{$LL.common.audience.intro()}</p>
     <p>{$LL.app.settings.direct_share.audience_choose()}</p>
     <div class="audience-choice" role="group" aria-label={$LL.app.settings.direct_share.audience_group_label()}>

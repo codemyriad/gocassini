@@ -7,7 +7,7 @@ import (
 	"time"
 	_ "time/tzdata" // the zone tests must not depend on the host's zoneinfo
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 func TestMeetingStartLine(t *testing.T) {

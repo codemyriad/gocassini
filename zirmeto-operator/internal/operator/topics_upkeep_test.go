@@ -89,7 +89,7 @@ func TestTopicsReconcileGivesOldBlocksANewTry(t *testing.T) {
 	}
 	// Each attempt fails on a model fault; the CLI exits 4.
 	cli.write("exit", "4")
-	cli.write("stderr", "cassini topics embed: model fault: NaN")
+	cli.write("stderr", "zirmeto-nc topics embed: model fault: NaN")
 	for range 4 {
 		s.runOnce(ctx)
 	}

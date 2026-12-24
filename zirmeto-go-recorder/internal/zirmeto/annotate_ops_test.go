@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"errors"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // The op semantics, worked out in memory — no ffmpeg, no files. The round trips

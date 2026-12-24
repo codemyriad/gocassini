@@ -12,8 +12,8 @@ import {
   packArtifactDirectory,
 } from "./pack-portable-artifacts.mjs";
 
-// Mirrors writeReadyMeetingBundleFixture in cassini-go-recorder's
-// internal/cassini/cli_test.go: the minimal directory `cassini pack` accepts.
+// Mirrors writeReadyMeetingBundleFixture in zirmeto-go-recorder's
+// internal/zirmeto/cli_test.go: the minimal directory `zirmeto-nc pack` accepts.
 // With realAudio the audio is an actual Opus-in-WebM (needs ffmpeg); without
 // it, a placeholder good enough for discovery tests, which only stat files.
 function writeReadyBundleFixture(bundleDir: string, opts: { realAudio?: boolean; state?: string } = {}) {
@@ -68,7 +68,7 @@ function writeReadyBundleFixture(bundleDir: string, opts: { realAudio?: boolean;
     }),
   );
   writeFileSync(
-    join(bundleDir, "cassini.json"),
+    join(bundleDir, "zirmeto.json"),
     JSON.stringify({
       kind: "meeting",
       version: "cassini.meeting.v1",
@@ -113,7 +113,7 @@ describe("packArtifactDirectory", () => {
     expect(result).toEqual({ status: "write" });
     expect(calls).toEqual([
       [
-        "cassini",
+        "zirmeto",
         ["pack", "/tmp/example.meeting", "--out", "/tmp/example.opus"],
         { stdio: "inherit" },
       ],
@@ -137,7 +137,7 @@ describe("canonicalPortableMeetingName", () => {
 
 describe("listArtifactDirectories", () => {
   it("selects ready bundles and ignores unrelated directories", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-pack-discover-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-pack-discover-"));
     try {
       const readyDir = join(root, "a-ready.meeting");
       writeReadyBundleFixture(readyDir);
@@ -149,8 +149,8 @@ describe("listArtifactDirectories", () => {
     }
   });
 
-  it("rejects a bundle whose cassini.json state is not ready", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-pack-notready-"));
+  it("rejects a bundle whose zirmeto.json state is not ready", () => {
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-pack-notready-"));
     try {
       const failedDir = join(root, "failed.meeting");
       writeReadyBundleFixture(failedDir, { state: "failed" });
@@ -163,7 +163,7 @@ describe("listArtifactDirectories", () => {
   });
 
   it("rejects a bundle missing one of the files the Go packer requires", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-pack-partial-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-pack-partial-"));
     try {
       const partialDir = join(root, "partial.meeting");
       writeReadyBundleFixture(partialDir);
@@ -177,11 +177,11 @@ describe("listArtifactDirectories", () => {
   });
 
   it("treats an unset bundle state as ready, like the Go packer does", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-pack-unset-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-pack-unset-"));
     try {
       const dir = join(root, "unset.meeting");
       writeReadyBundleFixture(dir);
-      const manifestPath = join(dir, "cassini.json");
+      const manifestPath = join(dir, "zirmeto.json");
       const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
       delete manifest.state;
       writeFileSync(manifestPath, JSON.stringify(manifest));
@@ -193,19 +193,19 @@ describe("listArtifactDirectories", () => {
   });
 });
 
-describe("pack:portable-artifacts against the real cassini CLI", () => {
+describe("pack:portable-artifacts against the real zirmeto CLI", () => {
   // Proves the delegated command actually accepts what discovery selects:
   // builds the Go packer, discovers a real ready bundle, and lets the script
-  // run `cassini pack` on it for real (no mocked runner).
+  // run `zirmeto-nc pack` on it for real (no mocked runner).
   it.skipIf(!hasRealCliToolchain)(
     "packs a discovered ready bundle end-to-end",
     { timeout: 240_000 },
     () => {
-      const root = mkdtempSync(join(tmpdir(), "cassini-pack-cli-"));
+      const root = mkdtempSync(join(tmpdir(), "zirmeto-pack-cli-"));
       try {
-        const goRecorderDir = fileURLToPath(new URL("../../cassini-go-recorder/", import.meta.url));
-        const cassiniBin = join(root, "cassini");
-        execFileSync("go", ["build", "-o", cassiniBin, "./cmd/cassini"], {
+        const goRecorderDir = fileURLToPath(new URL("../../zirmeto-go-recorder/", import.meta.url));
+        const zirmetoBin = join(root, "zirmeto");
+        execFileSync("go", ["build", "-o", zirmetoBin, "./cmd/zirmeto-nc"], {
           cwd: goRecorderDir,
           stdio: "pipe",
         });
@@ -218,7 +218,7 @@ describe("pack:portable-artifacts against the real cassini CLI", () => {
         const stdout = execFileSync(
           process.execPath,
           [scriptPath, "--source-dir", sourceDir, "--output-dir", outputDir],
-          { env: { ...process.env, CASSINI_BIN: cassiniBin }, encoding: "utf8" },
+          { env: { ...process.env, CASSINI_BIN: zirmetoBin }, encoding: "utf8" },
         );
 
         const packedPath = join(outputDir, "demo.opus");

@@ -20,7 +20,7 @@ import (
 // actually returns (spike-x1):
 //
 //	2xx  this actor IS an administrator
-//	403  the actor exists but is not one   (`cassini` proves this)
+//	403  the actor exists but is not one   (`zirmeto` proves this)
 //	401  no such actor, or the act-as was refused
 //	404  the provisioning route is absent — an instance fault, not an answer
 
@@ -76,7 +76,7 @@ func TestResolveAdminIdentityFindsANonAdminNamedAdministratorThroughTheRoster(t 
 }
 
 // An account that exists but is not an administrator must be skipped, not
-// treated as a hard failure — `cassini` itself is exactly that account.
+// treated as a hard failure — `zirmeto` itself is exactly that account.
 func TestResolveAdminIdentitySkipsAnExistingNonAdministrator(t *testing.T) {
 	resetProvisioningUser(t)
 	mock := &provisionMock{

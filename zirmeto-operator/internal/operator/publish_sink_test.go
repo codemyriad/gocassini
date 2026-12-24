@@ -215,7 +215,7 @@ func TestPublishRecordsTheLocationTheSinkReturns(t *testing.T) {
 	}
 }
 
-// writeAttemptSite builds the one-meeting site `cassini publish` produces: a
+// writeAttemptSite builds the one-meeting site `zirmeto-nc publish` produces: a
 // catalog naming the meeting, and the .opus it points at.
 func writeAttemptSite(t *testing.T, dir string, meetingIDs ...string) string {
 	t.Helper()
@@ -719,7 +719,7 @@ func TestPublishHandsTheSinkTheSealedDigest(t *testing.T) {
 func TestPublishRefusesASealedArtifactThatChanged(t *testing.T) {
 	rt, cleanup := newBarePublishRuntime(t, log.New(ioDiscard{}, "", 0))
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeCassini(t, "echo 'publish must not run' >&2\nexit 9\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "echo 'publish must not run' >&2\nexit 9\n")
 	rt.publishJobFn = rt.executePublishCLI
 
 	sealed := attemptOpusPath(rt.cfg.WorkRoot, "pub-tampered", 1)

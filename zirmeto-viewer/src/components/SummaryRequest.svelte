@@ -39,7 +39,7 @@
   {/if}
   {#if state.state === "writing"}
     <p class="sr-status" role="status">
-      <span class="cassini-spinner sr-spinner" aria-hidden="true"></span>
+      <span class="zirmeto-spinner sr-spinner" aria-hidden="true"></span>
       {$LL.viewer.insights.summary.request.writing()}
     </p>
   {:else}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 import llmSettingsPanelSource from "./LLMSettingsPanel.svelte?raw";
 

@@ -7,7 +7,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/e2e-local.sh"
 
 : "${OPERATOR_URL:?Set the installed AppAPI proxy URL including /operator}"
 DEVICE="${DEVICE:-cpu}"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-model-setup-$$}"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-model-setup-$$}"
 mkdir -p "$LOG_DIR"
 case "$DEVICE" in
   cpu) model=parakeet-ultra-0.6b-int8-v2; quality=balanced ;;
@@ -15,7 +15,7 @@ case "$DEVICE" in
   *) echo "Unsupported test device: $DEVICE" >&2; exit 1 ;;
 esac
 
-CATALOGUE_PATH="${CASSINI_TEST_CATALOGUE_PATH:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/cassini-go-recorder/internal/modelstore/catalogue.json}"
+CATALOGUE_PATH="${CASSINI_TEST_CATALOGUE_PATH:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/zirmeto-go-recorder/internal/modelstore/catalogue.json}"
 
 # Preserve redirected error bodies on stderr when curl --fail-with-body exits
 # non-zero, so 4xx/5xx operator replies surface in CI logs.

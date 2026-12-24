@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# wire-cassini.sh — install/update Cassini on a Nextcloud All-in-One (AIO) host.
+# wire-zirmeto.sh — install/update Zirmeto on a Nextcloud All-in-One (AIO) host.
 #
 # The staging sandbox runs on Nextcloud AIO (the substrate a real admin runs), NOT
 # the CI/dev harness. AIO owns Nextcloud, Postgres, the Talk HPB (signaling +
 # Janus + TURN), and the reverse-proxy apache. This script owns only the
-# Cassini-specific wiring on top of a already-provisioned AIO instance:
+# Zirmeto-specific wiring on top of a already-provisioned AIO instance:
 #
 #   1. enable AppAPI
 #   2. run + register a HaRP deploy daemon beside AIO   (see "Why manual HaRP")
-#   3. install Cassini from the App Store (or a given image) via that daemon
+#   3. install Zirmeto from the App Store (or a given image) via that daemon
 #   4. wire Talk recording the zero-config way (D-447): install with NO recording
-#      secret so Cassini self-generates one, read it back from the ExApp, and
-#      point spreed's recording backend at Cassini. Only AIO's HPB INTERNAL_SECRET
+#      secret so Zirmeto self-generates one, read it back from the ExApp, and
+#      point spreed's recording backend at Zirmeto. Only AIO's HPB INTERNAL_SECRET
 #      (which cannot be generated) is injected, read from the AIO Talk container.
 #   5. (optional) reset the admin password to SANDBOX_NC_ADMIN_PASSWORD
 #
-# It is idempotent: re-run it to update Cassini or reconcile config. The one-time
+# It is idempotent: re-run it to update Zirmeto or reconcile config. The one-time
 # host setup (install AIO, enable the Talk container, the Caddy /exapps route,
 # and opening firewall port 3478) lives in sandbox/README.md — this script
 # verifies those are in place and fails loudly with the fix if they are not.
@@ -24,7 +24,7 @@
 # its UI (the AppAPI HaRP integration is gated behind a newer AIO/Talk bundle).
 # Until it does, we run HaRP ourselves and point the host reverse proxy's
 # /exapps/* at it. When AIO ships HaRP, steps 2 + the /exapps route collapse into
-# "tick the HaRP box" and Cassini installs one-click from the store.
+# "tick the HaRP box" and Zirmeto installs one-click from the store.
 
 set -euo pipefail
 
@@ -58,10 +58,10 @@ HARP_DAEMON="${HARP_DAEMON:-harp_aio}"
 HARP_HTTP_PORT="${HARP_HTTP_PORT:-8780}"   # /exapps HTTP frontend the reverse proxy targets
 HARP_FRP_PORT="${HARP_FRP_PORT:-8782}"     # frpc tunnel the ExApp dials back on
 
-# Where to source Cassini from: "store" (latest published release) or "image".
+# Where to source Zirmeto from: "store" (latest published release) or "image".
 CASSINI_INSTALL_SOURCE="${CASSINI_INSTALL_SOURCE:-store}"
-CASSINI_EXAPP_IMAGE="${CASSINI_EXAPP_IMAGE:-ghcr.io/codemyriad/gocassini:latest}"
-CASSINI_APPSTORE_ID="${CASSINI_APPSTORE_ID:-gocassini}"
+CASSINI_EXAPP_IMAGE="${CASSINI_EXAPP_IMAGE:-ghcr.io/codemyriad/zirmeto-nc:latest}"
+CASSINI_APPSTORE_ID="${CASSINI_APPSTORE_ID:-zirmeto}"
 CASSINI_APPSTORE_CATALOG_URL="${CASSINI_APPSTORE_CATALOG_URL:-https://apps.nextcloud.com/api/v1/appapi_apps.json}"
 # `beta` makes AppAPI's ExApp store accept pre-release (alpha/beta/rc) apps.
 SANDBOX_UPDATE_CHANNEL="${SANDBOX_UPDATE_CHANNEL:-beta}"
@@ -70,7 +70,7 @@ SANDBOX_UPDATE_CHANNEL="${SANDBOX_UPDATE_CHANNEL:-beta}"
 # shared path (not per-user $HOME) so every operator and CI share ONE HaRP key —
 # otherwise a second user's run would regenerate the key and break the daemon.
 # Create it once, writable by all deploy users (see require_state below / README).
-STATE_DIR="${CASSINI_AIO_STATE:-/opt/cassini-aio}"
+STATE_DIR="${CASSINI_AIO_STATE:-/opt/zirmeto-aio}"
 
 REGISTER_ONLY=false
 RESET_HARP=false
@@ -82,15 +82,15 @@ while [[ $# -gt 0 ]]; do
     --reset)         RESET_HARP=true; shift ;;
     -h|--help)
       cat <<EOF
-Usage: sandbox/wire-cassini.sh [options]
+Usage: sandbox/wire-zirmeto.sh [options]
 
-Installs/updates Cassini on an already-provisioned Nextcloud AIO host
+Installs/updates Zirmeto on an already-provisioned Nextcloud AIO host
 (see sandbox/README.md for the one-time AIO + reverse-proxy + firewall setup).
 
 Options:
   --from-store        Install the latest published release from the App Store (default)
   --image IMAGE       Register this container image instead of the store release
-  --register-only     Only (re-)register Cassini; skip HaRP/daemon setup
+  --register-only     Only (re-)register Zirmeto; skip HaRP/daemon setup
   --reset             Rebuild the HaRP container + daemon from scratch (use after
                       a HaRP key change or a broken/half-configured daemon)
   -h, --help          Show this help
@@ -104,7 +104,7 @@ done
 # info.xml) goes in a private per-run temp dir — never in STATE_DIR, so leftovers
 # owned by one user can't block another user's / CI's next run. STATE_DIR holds
 # only the two persistent secrets.
-WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cassini-wire.XXXXXX")"
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/zirmeto-wire.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 log()  { printf '\n\033[1;34m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
@@ -116,7 +116,7 @@ require_state() {
   [[ -w "$STATE_DIR" ]] || die "State dir '$STATE_DIR' is not writable by $(id -un).
 Create it once so every deploy user (and CI) shares one HaRP key, e.g.:
   sudo install -d -g docker -m 2770 $STATE_DIR
-(setgid so files inherit the docker group; every user who deploys Cassini is
+(setgid so files inherit the docker group; every user who deploys Zirmeto is
 already in that group), or set
 CASSINI_AIO_STATE to a path you can write."
 }
@@ -206,10 +206,10 @@ aio_talk_internal_secret() {
     || die "Could not read INTERNAL_SECRET from '$AIO_TALK'."
 }
 
-# --- Cassini source (store release or image) ---------------------------------
+# --- Zirmeto source (store release or image) ---------------------------------
 
 resolve_info_xml() {
-  local out="$WORK_DIR/gocassini-info.xml"
+  local out="$WORK_DIR/zirmeto-info.xml"
   if [[ "$CASSINI_INSTALL_SOURCE" == "store" ]]; then
     log "Resolving latest $CASSINI_APPSTORE_ID release from the App Store"
     local catalog="$WORK_DIR/appapi_apps.json"
@@ -217,7 +217,7 @@ resolve_info_xml() {
     local url; url="$(store_latest_release_url "$CASSINI_APPSTORE_ID" "$catalog")" \
       || die "No $CASSINI_APPSTORE_ID release found in $CASSINI_APPSTORE_CATALOG_URL"
     log "Latest release artifact: $url"
-    local tgz="$WORK_DIR/gocassini-store.tar.gz" ex="$WORK_DIR/store-extract"
+    local tgz="$WORK_DIR/zirmeto-store.tar.gz" ex="$WORK_DIR/store-extract"
     curl -fsSL "$url" -o "$tgz"; rm -rf "$ex"; mkdir -p "$ex"; tar xzf "$tgz" -C "$ex"
     local info; info="$(find "$ex" -name info.xml | head -n1)"
     [[ -n "$info" ]] || die "info.xml not found in store artifact"
@@ -238,10 +238,10 @@ resolve_info_xml() {
   docker pull "$pinned" >/dev/null 2>&1 || true
 }
 
-register_cassini() {
-  log "Registering Cassini ExApp"
+register_zirmeto() {
+  log "Registering Zirmeto ExApp"
   # The Talk RECORDING secret is deliberately NOT set here: this is the default,
-  # zero-config install path (D-447). Cassini generates and persists its own
+  # zero-config install path (D-447). Zirmeto generates and persists its own
   # recording secret on first start; handoff_talk_recording reads it back and
   # registers it in spreed. Only the HPB INTERNAL secret is injected — it must
   # equal AIO's existing INTERNAL_SECRET (it cannot be generated), so we read it
@@ -250,8 +250,8 @@ register_cassini() {
 
   occ config:system:set updater.release.channel --value "$SANDBOX_UPDATE_CHANNEL" >/dev/null
 
-  docker cp "$WORK_DIR/gocassini-info.xml" "$AIO_NEXTCLOUD:/tmp/gocassini-info.xml"
-  docker exec -u root "$AIO_NEXTCLOUD" chown www-data:www-data /tmp/gocassini-info.xml
+  docker cp "$WORK_DIR/zirmeto-info.xml" "$AIO_NEXTCLOUD:/tmp/zirmeto-info.xml"
+  docker exec -u root "$AIO_NEXTCLOUD" chown www-data:www-data /tmp/zirmeto-info.xml
 
   # A stale registration holds a secret the freshly-deployed container no longer
   # shares, which 401s at /init. Unregister first (keep the data volume).
@@ -259,7 +259,7 @@ register_cassini() {
     occ app_api:app:unregister "$CASSINI_APPSTORE_ID" || true
   fi
   occ app_api:app:register "$CASSINI_APPSTORE_ID" "$HARP_DAEMON" \
-    --info-xml /tmp/gocassini-info.xml \
+    --info-xml /tmp/zirmeto-info.xml \
     --env "CASSINI_TALK_SIGNALING_INTERNAL_SECRET=$int_secret" \
     --env "CASSINI_TALK_BACKEND_URL=$PUBLIC_URL" \
     --env "CASSINI_PUBLISH_SINK=${CASSINI_PUBLISH_SINK:-nextcloud-files}" \
@@ -268,12 +268,12 @@ register_cassini() {
   occ app_api:app:enable "$CASSINI_APPSTORE_ID" || true
 }
 
-# cassini_recording_secret reads the recording secret Cassini generated and
+# zirmeto_recording_secret reads the recording secret Zirmeto generated and
 # persisted on the ExApp's AppAPI volume (D-447). Reading it from the container
 # rather than the provisioning HTTP endpoint keeps the deploy auth-free (no admin
 # password needed) and self-contained for CI. The find fallback tolerates a
 # change in the operator's on-volume data layout.
-cassini_recording_secret() {
+zirmeto_recording_secret() {
   local c="nc_app_$CASSINI_APPSTORE_ID"
   docker exec "$c" sh -c '
     f="$APP_PERSISTENT_STORAGE/operator/talk-provisioning.json"
@@ -283,10 +283,10 @@ cassini_recording_secret() {
 }
 
 handoff_talk_recording() {
-  log "Handing Talk recording to Cassini"
-  local rec_secret; rec_secret="$(cassini_recording_secret)"
+  log "Handing Talk recording to Zirmeto"
+  local rec_secret; rec_secret="$(zirmeto_recording_secret)"
   [[ -n "$rec_secret" ]] \
-    || die "Could not read Cassini's generated recording secret from 'nc_app_$CASSINI_APPSTORE_ID'. Is the ExApp registered and running?"
+    || die "Could not read Zirmeto's generated recording secret from 'nc_app_$CASSINI_APPSTORE_ID'. Is the ExApp registered and running?"
   occ config:app:set spreed recording_servers --value \
     "{\"servers\":[{\"server\":\"$PUBLIC_URL/index.php/apps/app_api/proxy/$CASSINI_APPSTORE_ID\",\"verify\":true}],\"secret\":\"$rec_secret\"}" >/dev/null
   occ config:app:set spreed call_recording --value yes >/dev/null
@@ -322,18 +322,18 @@ if [[ "$REGISTER_ONLY" != "true" ]]; then
   ensure_harp
 fi
 resolve_info_xml
-register_cassini
+register_zirmeto
 handoff_talk_recording
 reset_admin_password
 verify
 
 cat <<EOF
 
-Cassini wired onto AIO.
+Zirmeto wired onto AIO.
 
   Nextcloud:  $PUBLIC_URL
-  Cassini:    open the "Cassini" entry in the top bar (admins get the operator surface)
+  Zirmeto:    open the "Zirmeto" entry in the top bar (admins get the operator surface)
   Source:     $CASSINI_INSTALL_SOURCE
   State dir:  $STATE_DIR  (HaRP shared key)
-  Talk secret: self-generated by Cassini (D-447), registered in spreed automatically
+  Talk secret: self-generated by Zirmeto (D-447), registered in spreed automatically
 EOF

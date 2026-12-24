@@ -348,9 +348,9 @@
   $: canDelete = Boolean(dataProvider.deleteMeeting);
 
   type ThemeMode = "saturn-light" | "saturn-dark";
-  const THEME_STORAGE_KEY = "cassini-theme";
+  const THEME_STORAGE_KEY = "zirmeto-theme";
   let themeMode: ThemeMode = "saturn-light";
-  // theme + theme-switching live on the .cassini-root wrapper (data-theme /
+  // theme + theme-switching live on the .zirmeto-root wrapper (data-theme /
   // class:theme-switching), NOT on document.documentElement — in the embedded
   // build the SPA renders inside a shadow root, so the document's <html> is
   // outside it and daisyUI's [data-theme] rule (scoped to the shadow stylesheet)
@@ -358,7 +358,7 @@
   let themeSwitching = false;
   let prefersDarkMedia: MediaQueryList | null = null;
 
-  // The .cassini-root wrapper carries the daisyUI theme and hosts both surfaces.
+  // The .zirmeto-root wrapper carries the daisyUI theme and hosts both surfaces.
   let rootEl: HTMLElement | undefined;
 
   const DESKTOP_MEDIA_QUERY = "(min-width: 981px)";
@@ -1036,7 +1036,7 @@
   }
 
   function applyTheme(mode: ThemeMode) {
-    // data-theme is bound on the .cassini-root wrapper; updating themeMode is
+    // data-theme is bound on the .zirmeto-root wrapper; updating themeMode is
     // all that's needed (no document.documentElement — it's outside the shadow
     // root in the embedded build).
     themeMode = mode;
@@ -1046,7 +1046,7 @@
     // Suppress per-element transitions during the theme swap so the
     // attribute change applies in a single paint instead of cascading
     // animations across every transcript token. theme-switching is bound on the
-    // .cassini-root wrapper via class:theme-switching.
+    // .zirmeto-root wrapper via class:theme-switching.
     themeSwitching = true;
     applyTheme(mode);
     requestAnimationFrame(() => {
@@ -1072,7 +1072,7 @@
   }
 
   async function hydrateCatalogMeetingMetadata(meetings: MeetingCatalogEntry[]) {
-    // The installed app's list is backed by Cassini's local metadata index.
+    // The installed app's list is backed by Zirmeto's local metadata index.
     // Fetching one .opus per card would turn a thousand-meeting list into a
     // thousand serial network requests. Static exports still hydrate here.
     if (embedded) return;
@@ -1382,7 +1382,7 @@
       const listed = await provider.listInsights();
       return !listed.some((row) => row.id === id);
     } catch (error) {
-      console.warn("cassini: could not check whether a refused insight delete had already landed", error);
+      console.warn("zirmeto: could not check whether a refused insight delete had already landed", error);
       return false;
     }
   }
@@ -1788,12 +1788,12 @@
 
 <svelte:window on:keydown={handleShellKeydown} on:pointerdown={handleShellPointerDown} />
 
-<!-- .cassini-root carries the daisyUI theme (data-theme) and the theme-switching
+<!-- .zirmeto-root carries the daisyUI theme (data-theme) and the theme-switching
      transition-suppression for the whole app. It lives here (in-tree), not on
      document.documentElement, so it works inside the embedded build's shadow
      root. MeetingView's shortcuts <dialog> is inside this wrapper too so
      [data-theme] styles it. -->
-<div bind:this={rootEl} class="cassini-root" data-theme={themeMode} class:theme-switching={themeSwitching}>
+<div bind:this={rootEl} class="zirmeto-root" data-theme={themeMode} class:theme-switching={themeSwitching}>
 
 {#if bundledMode}
   <!-- A standalone single-meeting export has no list to open over: the meeting
@@ -1926,7 +1926,7 @@
       <!-- Forwarded, not decided, like Prepare's readiness slot (D-722): what
            a reader with an empty list should be told, and what sits above a
            full one, are facts about the deployment around this viewer — the
-           Cassini shell knows them and a standalone export has none. The
+           Zirmeto shell knows them and a standalone export has none. The
            refresh rides down as a slot prop so the shell can re-read the list
            after it changes what the reader can see, through the same path an
            import takes, without remounting anything; the listed meetings ride
@@ -2232,7 +2232,7 @@
       on:unavailable={() => refreshCatalog()} />
   {/key}
 {/if}
-</div><!-- /.cassini-root -->
+</div><!-- /.zirmeto-root -->
 
 <style>
   /* The browse shell: rail + list side by side, with the meeting sheet and its

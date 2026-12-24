@@ -5,31 +5,31 @@ source: docs/agent-meeting-access.md
 copied: "2026-09-17"
 ---
 
-`cassini meetings` reads published recordings from outside Nextcloud, as a
+`zirmeto-nc meetings` reads published recordings from outside Nextcloud, as a
 Nextcloud user with an app password. It sees exactly what that account can see
 in the app, and nothing more.
 
 ```bash
-cassini meetings list --from 2026-08-01
-cassini meetings search "offer" --tag hiring   # finds where it was said
-cassini meetings context <meeting-id>          # transcript and summary, ready for an agent
-cassini meetings fetch <meeting-id> --out standup.opus
+zirmeto-nc meetings list --from 2026-08-01
+zirmeto-nc meetings search "offer" --tag hiring   # finds where it was said
+zirmeto-nc meetings context <meeting-id>          # transcript and summary, ready for an agent
+zirmeto-nc meetings fetch <meeting-id> --out standup.opus
 ```
 
-An agent skill ships at `.claude/skills/cassini-meetings/SKILL.md`. It teaches a
+An agent skill ships at `.claude/skills/zirmeto-nc-meetings/SKILL.md`. It teaches a
 coding agent when and how to use these commands. Claude Code loads it from a
 checkout; for other agents, point them at the file.
 
 | Command | What it answers |
 |---------|-----------------|
-| `cassini meetings rooms` | Which conversations does this account have recordings from? |
-| `cassini meetings search "<words>"` | Where was this said, across the meetings I may read? |
-| `cassini meetings list` | Which meetings may this account read — optionally only a room's, a date range's, or a tag's? |
-| `cassini meetings fetch <id>` | Give me that meeting's single portable file. |
-| `cassini meetings context <id> [<id> ...]` | Give me those meetings as one document I can read. |
-| `cassini meetings tags` | Which tags are on the meetings I may read? |
-| `cassini meetings annotations <id>` | What is marked in that meeting, and by whom? |
-| `cassini meetings annotate <id> --ops <file>` | Mark that meeting, or remove marks, in one batch. |
+| `zirmeto-nc meetings rooms` | Which conversations does this account have recordings from? |
+| `zirmeto-nc meetings search "<words>"` | Where was this said, across the meetings I may read? |
+| `zirmeto-nc meetings list` | Which meetings may this account read — optionally only a room's, a date range's, or a tag's? |
+| `zirmeto-nc meetings fetch <id>` | Give me that meeting's single portable file. |
+| `zirmeto-nc meetings context <id> [<id> ...]` | Give me those meetings as one document I can read. |
+| `zirmeto-nc meetings tags` | Which tags are on the meetings I may read? |
+| `zirmeto-nc meetings annotations <id>` | What is marked in that meeting, and by whom? |
+| `zirmeto-nc meetings annotate <id> --ops <file>` | Mark that meeting, or remove marks, in one batch. |
 
 ## How it works
 
@@ -37,19 +37,19 @@ What the commands return depends on
 [who can see a recording](/docs/guides/who-can-see-a-recording): the recordings
 shared with the calling account, through its Talk rooms or by hand. The app
 reads each one from Nextcloud Files **as the calling user**, so Nextcloud decides
-per recording. Cassini keeps no separate list of who may see what, and never
+per recording. Zirmeto keeps no separate list of who may see what, and never
 returns more than the account is entitled to.
 
 ```text
-  cassini meetings list --from 2026-08-01
+  zirmeto-nc meetings list --from 2026-08-01
         │
-        │  GET https://<nextcloud>/index.php/apps/app_api/proxy/gocassini/published/meetings-list?from=...
+        │  GET https://<nextcloud>/index.php/apps/app_api/proxy/zirmeto/published/meetings-list?from=...
         │      Authorization: Basic <user>:<app password>
         ▼
   Nextcloud  ── authenticates the app password
         │     ── mints the app-API identity for the session
         ▼
-  Cassini app ── GET catalog.json as the recordings owner   (what exists)
+  Zirmeto app ── GET catalog.json as the recordings owner   (what exists)
         │     ── PROPFIND meetings/ AS THE CALLING USER     (what they may read)
         │     ── intersect, then narrow by the query
         │
@@ -83,10 +83,10 @@ means "never looked".
 
 You need:
 
-1. **The `cassini` CLI.** From a checkout, `./bin/cassini`. It needs `ffprobe` on
+1. **The `zirmeto` CLI.** From a checkout, `./bin/zirmeto-nc`. It needs `ffprobe` on
    `PATH` for `meetings context`, which reads the downloaded meeting's metadata.
-   `cassini doctor` checks for it.
-2. **A Nextcloud account** on an instance running the Cassini app, which can read
+   `zirmeto-nc doctor` checks for it.
+2. **A Nextcloud account** on an instance running the Zirmeto app, which can read
    at least one recording. Verify in the browser first: if the account cannot see
    a meeting in the app, the CLI will not see it either. That is the whole point.
 3. **A Nextcloud app password** for that account — not the login password.
@@ -95,7 +95,7 @@ You need:
 
 1. Log in as the account the agent will act as.
 2. Go to **Settings → Security → Devices & sessions**.
-3. Under *Create new app password*, name it (for example `cassini-agent`) and
+3. Under *Create new app password*, name it (for example `zirmeto-agent`) and
    confirm.
 4. Copy the generated password immediately — Nextcloud shows it once.
 
@@ -121,7 +121,7 @@ export CASSINI_NC_APP_PASSWORD="xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"
 | `CASSINI_NC_URL` | `--nextcloud-url` | *required* |
 | `CASSINI_NC_USER` | `--user` | *required* |
 | `CASSINI_NC_APP_PASSWORD` | `--app-password` | *required* |
-| `CASSINI_NC_APP_ID` | `--app-id` | `gocassini` |
+| `CASSINI_NC_APP_ID` | `--app-id` | `zirmeto` |
 
 A flag always wins over the environment. A bare host becomes `https://`, never
 `http://`, so a typo cannot put the app password on the wire in clear text.
@@ -129,7 +129,7 @@ A flag always wins over the environment. A bare host becomes `https://`, never
 ## 2. List what the account may read
 
 ```bash
-cassini meetings list
+zirmeto-nc meetings list
 ```
 
 Expected: a first line summarising the result
@@ -158,9 +158,9 @@ server sent them, so the server's payload stays the single contract.
 Three optional filters, which combine:
 
 ```bash
-cassini meetings list --room rm_9f2a1c3d4e5b6a70
-cassini meetings list --from 2026-08-01 --to 2026-08-31
-cassini meetings list --tag hiring --from 2026-08-01
+zirmeto-nc meetings list --room rm_9f2a1c3d4e5b6a70
+zirmeto-nc meetings list --from 2026-08-01 --to 2026-08-31
+zirmeto-nc meetings list --tag hiring --from 2026-08-01
 ```
 
 `--from` and `--to` take `2026-08-11`, `2026-08-11 14:30`, or
@@ -171,14 +171,14 @@ clock whose zone was never recorded. A bare date covers the whole day at both
 ends. A range whose ends are backwards is rejected rather than
 returning an empty list.
 
-`--room` takes the `room=` value `cassini meetings rooms` prints; matching is
+`--room` takes the `room=` value `zirmeto-nc meetings rooms` prints; matching is
 exact. When any filter is in effect the output gains a line naming it and
 counting what it removed, so a short list is never mysterious.
 
 ## 3. List the rooms
 
 ```bash
-cassini meetings rooms
+zirmeto-nc meetings rooms
 ```
 
 ```text
@@ -199,8 +199,8 @@ token. Administrators should set `CASSINI_ROOM_ID_PEPPER` once, at install.
 ## 4. Read meetings as context
 
 ```bash
-cassini meetings context 01JZ8K3M4N5P6Q7R8S9T0VWXYZ
-cassini meetings context 01JZ8K3M… 01K2R4N7… 01K5T9P2…
+zirmeto-nc meetings context 01JZ8K3M4N5P6Q7R8S9T0VWXYZ
+zirmeto-nc meetings context 01JZ8K3M… 01K2R4N7… 01K5T9P2…
 ```
 
 Expected: a markdown document on stdout — for each meeting, its identity and
@@ -235,8 +235,8 @@ bytes as an id run.
 ## 5. Download the meeting file itself
 
 ```bash
-cassini meetings fetch 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --out "./Daily Standup.opus"
-cassini inspect "./Daily Standup.opus"
+zirmeto-nc meetings fetch 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --out "./Daily Standup.opus"
+zirmeto-nc inspect "./Daily Standup.opus"
 ```
 
 The result is byte-identical to the published file: a single self-contained
@@ -255,8 +255,8 @@ or on a stretch of it. Marks are stored inside the recording's `.opus` file, so
 everyone who can read a meeting sees its marks, and a downloaded copy keeps them.
 
 ```bash
-cassini meetings tags
-cassini meetings annotations 01JZ8K3M4N5P6Q7R8S9T0VWXYZ
+zirmeto-nc meetings tags
+zirmeto-nc meetings annotations 01JZ8K3M4N5P6Q7R8S9T0VWXYZ
 ```
 
 ```text
@@ -279,7 +279,7 @@ To write marks, send a batch as an `{"ops": [...]}` document:
 ```
 
 ```bash
-cassini meetings annotate 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --ops ./ops.json
+zirmeto-nc meetings annotate 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --ops ./ops.json
 ```
 
 | Op | Effect |
@@ -338,7 +338,7 @@ names where the credential was read from, so you know which to fix; it never
 echoes the value.
 
 **`meetings=0`** — either the account genuinely has no readable recordings, or
-the recordings folder is not set up. Check the same account in the Cassini app in
+the recordings folder is not set up. Check the same account in the Zirmeto app in
 a browser: if it sees nothing there either, this is a provisioning question, not
 a CLI one.
 
@@ -349,7 +349,7 @@ this account can read.
 
 The full list, including the redirect and host guards, the tag-index states and
 the `ffprobe` requirement, is in
-[`docs/agent-meeting-access.md`](https://github.com/codemyriad/gocassini/blob/main/docs/agent-meeting-access.md).
+[`docs/agent-meeting-access.md`](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/agent-meeting-access.md).
 
 ## Related
 

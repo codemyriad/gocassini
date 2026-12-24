@@ -24,7 +24,7 @@ import {
   accessLine,
 } from "./sharingNotice";
 import type { PendingRecording, RecordingNotice, SharingStatus } from "./setupHealth";
-import { durationFormat } from "cassini-viewer/i18n";
+import { durationFormat } from "zirmeto-viewer/i18n";
 
 const weekly: PendingRecording = {
   shareIds: ["34", "35"], jobId: "01K9QV7X3B2MA8ZC4D6N0RT5WE", title: "Weekly sync",
@@ -78,7 +78,7 @@ describe("a refused or unpublished recording, one at a time", () => {
 
   it("knows a meeting the list shows by its file, wherever the list keeps it", () => {
     const ids = listedJobIds([
-      { id: "a", audioPath: "https://cloud.example/apps/app_api/proxy/cassini/meetings/J7.opus?v=2" },
+      { id: "a", audioPath: "https://cloud.example/apps/app_api/proxy/zirmeto/meetings/J7.opus?v=2" },
       { id: "b", meetingPath: "./meetings/J8.json" },
       { id: "J9" },
       { id: "c", artifactPath: "./meetings/J%2010/" },
@@ -162,8 +162,8 @@ describe("POST operator/shares/accept", () => {
   });
 
   it("throws the operator's own sentence for a refused call", async () => {
-    const refused = vi.fn(async () => Response.json({ error: "Cassini could not read your pending shares." }, { status: 502 }));
-    await expect(acceptShares("/operator", ["34"], refused as unknown as typeof fetch)).rejects.toThrow("Cassini could not read your pending shares.");
+    const refused = vi.fn(async () => Response.json({ error: "Zirmeto could not read your pending shares." }, { status: 502 }));
+    await expect(acceptShares("/operator", ["34"], refused as unknown as typeof fetch)).rejects.toThrow("Zirmeto could not read your pending shares.");
     const bare = vi.fn(async () => new Response("", { status: 503 }));
     await expect(acceptShares("/operator", ["34"], bare as unknown as typeof fetch)).rejects.toThrow("Could not accept the share (HTTP 503).");
   });
@@ -185,8 +185,8 @@ describe("POST operator/shares/dismiss", () => {
   });
 
   it("throws the operator's own sentence for a refused call", async () => {
-    const refused = vi.fn(async () => Response.json({ error: "Cassini could not dismiss the notice. Try again." }, { status: 500 }));
-    await expect(dismissNotices("/operator", ["J7"], refused as unknown as typeof fetch)).rejects.toThrow("Cassini could not dismiss the notice. Try again.");
+    const refused = vi.fn(async () => Response.json({ error: "Zirmeto could not dismiss the notice. Try again." }, { status: 500 }));
+    await expect(dismissNotices("/operator", ["J7"], refused as unknown as typeof fetch)).rejects.toThrow("Zirmeto could not dismiss the notice. Try again.");
     const bare = vi.fn(async () => new Response("", { status: 404 }));
     await expect(dismissNotices("/operator", ["J7"], bare as unknown as typeof fetch)).rejects.toThrow("Could not dismiss the notice (HTTP 404).");
   });

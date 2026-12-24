@@ -38,8 +38,8 @@
       "point_moderators": "Jede Aufnahme wird nur mit dem Besitzer und den Moderatoren der Talk-Unterhaltung geteilt, ob sie beim Anruf dabei waren oder nicht.",
       "point_mixed": "Die Aufnahmen hier werden nicht alle mit denselben Personen geteilt: manche mit der ganzen Talk-Unterhaltung, manche mit weniger Personen.",
       "point_guests": "Gäste ohne Nextcloud-Konto können sie nicht öffnen.",
-      "point_no_reshare": "Cassini erstellt nie einen öffentlichen Link, und wer eine Aufnahme erhält, kann die Datei nicht weiterteilen.",
-      "point_public_links": "Cassini erstellt nie einen öffentlichen Link. In öffentlichen Unterhaltungen können andere die Datei weiterteilen, wenn diese Nextcloud das erlaubt."
+      "point_no_reshare": "Zirmeto erstellt nie einen öffentlichen Link, und wer eine Aufnahme erhält, kann die Datei nicht weiterteilen.",
+      "point_public_links": "Zirmeto erstellt nie einen öffentlichen Link. In öffentlichen Unterhaltungen können andere die Datei weiterteilen, wenn diese Nextcloud das erlaubt."
     },
     "place": {
       "operator": "Betrieb",

@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -13,12 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/inspect"
-	"gocassini/internal/modelstore"
-	"gocassini/internal/passages"
-	"gocassini/internal/portable"
-	"gocassini/internal/topics"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/passages"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/topics"
+	"zirmeto-nc/internal/transcribe"
 )
 
 func TestSearchPassagesWorker(t *testing.T) {

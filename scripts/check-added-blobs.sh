@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Refuse a change that adds a large blob or a compiled executable to the tree.
 #
-# Why this exists: PR #261 landed a 14 MB Linux `cassini` binary, a 7 MB webm,
+# Why this exists: PR #261 landed a 14 MB Linux `zirmeto` binary, a 7 MB webm,
 # a 7 MB opus and ~22k lines of transcript JSON — none of them intended, all of
 # them swept in by a `git add -A` during a conflict-resolution merge. They were
 # untracked scratch output that had been sitting in a working tree for months.

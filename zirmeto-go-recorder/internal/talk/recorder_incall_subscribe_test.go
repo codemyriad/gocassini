@@ -12,7 +12,7 @@ package talk
 import (
 	"testing"
 
-	"gocassini/internal/signaling"
+	"zirmeto-nc/internal/signaling"
 )
 
 // newInCallSubscribeTestRecorder builds a recorder whose signaling client

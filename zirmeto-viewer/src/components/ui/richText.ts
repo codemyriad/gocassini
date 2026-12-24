@@ -1,6 +1,6 @@
 // A translated sentence with marked-up parts in it (a link, a bold phrase, a
 // name as code), without {@html} and without building the sentence from
-// fragments. Shared by the viewer and the shell (`cassini-viewer/ui/richText`).
+// fragments. Shared by the viewer and the shell (`zirmeto-viewer/ui/richText`).
 //
 // The dictionary holds the whole sentence with named placeholders, e.g.
 // "{title} in {link}. Revoking it disconnects the agent." Call it with

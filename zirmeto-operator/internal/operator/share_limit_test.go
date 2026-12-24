@@ -43,13 +43,13 @@ func ids(entries []skippedShare) []string {
 }
 
 // Nextcloud answers its limit on new shares with HTTP 429 and nothing else.
-// That is its own error, not a reply Cassini failed to read.
+// That is its own error, not a reply Zirmeto failed to read.
 func TestTheShareLimitIsItsOwnErrorNotAnUnreadableReply(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	_, err := cfg.shareCall(context.Background(), server.Client(), ncRecordingsOwner, http.MethodPost, cfg.shareAPIURL(), nil)
 	if !shareRateLimited(err) || strings.Contains(err.Error(), "decode") || recipientShareRefusal(err) {
 		t.Fatalf("429 = %v", err)
@@ -244,7 +244,7 @@ func (f *shareServer) serve(t *testing.T) (*httptest.Server, ExAppConfig) {
 		_, _ = w.Write([]byte(`{"ocs":{"meta":{"statuscode":100},"data":[` + strings.Join(data, ",") + `]}}`))
 	}))
 	t.Cleanup(server.Close)
-	return server, ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	return server, ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 }
 
 // #484: an import that meets the limit is added anyway; who the limit held
@@ -360,7 +360,7 @@ func TestDoctorCountsShareLimitedMeetingsApartFromUnshared(t *testing.T) {
 	}
 }
 
-// #484, end to end: an import the limit held back is finished by Cassini's
+// #484, end to end: an import the limit held back is finished by Zirmeto's
 // own pass once the limit allows, one window at a time, and its row stops
 // waiting; a retired meeting has nobody left to share with.
 func TestTheCompletionPassFinishesWaitingImports(t *testing.T) {
@@ -377,7 +377,7 @@ func TestTheCompletionPassFinishesWaitingImports(t *testing.T) {
 	s := &importService{rt: rt, logger: rt.logger, importer: &meetingImporter{sink: &nextcloudFilesPublishSink{cfg: cfg, client: server.Client(), rt: rt}}}
 	add := func(id string, waiting ...string) {
 		t.Helper()
-		job := ImportJob{ID: id, BatchID: "b", CreatedBy: "alice", SourceName: id + ".opus", StagedPath: ".CassiniImports/" + id + ".opus",
+		job := ImportJob{ID: id, BatchID: "b", CreatedBy: "alice", SourceName: id + ".opus", StagedPath: ".ZirmetoImports/" + id + ".opus",
 			Sharing: importAudience{Share: true, Audience: []importPrincipal{{Type: "user", ID: "bob", Label: "Bob"}, {Type: "user", ID: "carol"}, {Type: "group", ID: "staff"}}}}
 		if err := store.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
 			t.Fatal(err)
@@ -496,7 +496,7 @@ func TestACompletionThatKeepsFailingBacksOffAndGivesUp(t *testing.T) {
 	cfg.lifecycle = store
 	rt := &Runtime{store: store, ctx: ctx, logger: log.New(testWriter{t}, "", 0)}
 	s := &importService{rt: rt, logger: rt.logger, importer: &meetingImporter{sink: &nextcloudFilesPublishSink{cfg: cfg, client: server.Client(), rt: rt}}}
-	job := ImportJob{ID: "IMP", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".CassiniImports/a.opus",
+	job := ImportJob{ID: "IMP", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".ZirmetoImports/a.opus",
 		Sharing: importAudience{Share: true, Audience: []importPrincipal{{Type: "user", ID: "bob"}}}}
 	if err := store.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
 		t.Fatal(err)
@@ -528,7 +528,7 @@ func TestACompletionThatKeepsFailingBacksOffAndGivesUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(got.Sharing.Waiting) != 0 || len(got.Sharing.NotShared) != 1 || got.Sharing.NotShared[0].ID != "bob" ||
-		!strings.Contains(got.Sharing.NotShared[0].Reason, "Cassini could not share it") {
+		!strings.Contains(got.Sharing.NotShared[0].Reason, "Zirmeto could not share it") {
 		t.Fatalf("after giving up: %+v", got.Sharing)
 	}
 	if left, _ := store.ImportsWaitingToShare(ctx); len(left) != 0 {

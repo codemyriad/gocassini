@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -12,10 +12,10 @@ import (
 	"sync"
 	"testing"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/insight/workflows"
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/insight/workflows"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // summaryBody checks that a written summary is the document alone — the

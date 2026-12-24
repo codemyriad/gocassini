@@ -42,7 +42,7 @@ expect false "changelog.d/foo.md"                 # subsumed by *.md (brief's ex
 expect false $'README.md\ndocs/guide.md\nimg/app.svg'   # several docs-only files
 
 # any non-docs path -> true (run the required gate)
-expect true  "cassini-go-recorder/main.go"
+expect true  "zirmeto-go-recorder/main.go"
 expect true  "Dockerfile"                         # a bare root build input
 expect true  ".dockerignore"                      # #131's point-fix, now covered by default
 expect true  ".gitattributes"
@@ -65,15 +65,15 @@ expect true  "scripts/process-recordings.sh"
 # lint.yml and pr-conflict-impact.yml and still built and tested the image.
 expect false $'.github/workflows/lint.yml\n.github/workflows/pr-conflict-impact.yml'
 expect false $'.github/workflows/ci.yml\nREADME.md'
-expect false $'cassini-microsite/src/pages/index.astro\n.github/workflows/microsite.yml'
+expect false $'zirmeto-microsite/src/pages/index.astro\n.github/workflows/microsite.yml'
 expect false $'.claude/skills/x/SKILL.md\n.claude/settings.json'
 expect false $'.github/workflows/release.yml\nchangelog.d/x.md'
 # ...but the image's own workflow, its actions and new workflows still build it.
 expect true  ".github/workflows/publish-exapp-image.yml"
 expect true  ".github/actions/load-exapp-image/action.yml"
 expect true  ".github/workflows/new-workflow.yml"
-expect true  $'.github/workflows/lint.yml\ncassini-operator/main.go'
-expect true  $'cassini-microsite/x.astro\nscripts/lib-release-version.sh'
+expect true  $'.github/workflows/lint.yml\nzirmeto-operator/main.go'
+expect true  $'zirmeto-microsite/x.astro\nscripts/lib-release-version.sh'
 
 # ci.yml's suites (--ci-suite): the same, except that ci.yml tests itself.
 expect_suite() {
@@ -86,14 +86,14 @@ expect_suite false ""
 expect_suite false $'\n'
 expect_suite false $'README.md\ndocs/guide.md'
 expect_suite false $'.github/workflows/lint.yml\n.github/workflows/pr-conflict-impact.yml'
-expect_suite false $'cassini-microsite/src/pages/index.astro\n.claude/settings.json'
+expect_suite false $'zirmeto-microsite/src/pages/index.astro\n.claude/settings.json'
 expect_suite true  ".github/workflows/ci.yml"
 expect_suite true  $'.github/workflows/ci.yml\nREADME.md'
 # contracts tests the image workflow's gate, so it runs the suites too.
 expect_suite true  ".github/workflows/publish-exapp-image.yml"
 expect_suite true  ".github/workflows/new-workflow.yml"
 expect_suite true  "scripts/classify-image-relevance.sh"
-expect_suite true  $'README.md\ncassini-operator/main.go'
+expect_suite true  $'README.md\nzirmeto-operator/main.go'
 "$CLASSIFIER" --bogus </dev/null >/dev/null 2>&1 && fail "an unknown option must fail"
 
 # A release sync's version-only info.xml bump (D-915), against a scratch repo

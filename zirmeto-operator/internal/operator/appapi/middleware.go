@@ -1,5 +1,5 @@
 // Package appapi implements the Nextcloud AppAPI shared-secret bearer scheme
-// used by the ExApp build of cassini-operator.
+// used by the ExApp build of zirmeto-operator.
 //
 // Inbound proxied requests carry AUTHORIZATION-APP-API: base64(userId:appSecret).
 // AppAPI on the Nextcloud side computes that header against the same shared secret

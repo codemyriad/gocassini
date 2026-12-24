@@ -58,6 +58,6 @@ archive are available. Automatic retries also continue, with backoff capped at
 16 minutes, and pending work resumes after restart.
 
 Do not interpret a transcription-only viewer as proof of server deletion: use
-the operator cleanup status. This policy removes Cassini-managed media; transcripts,
+the operator cleanup status. This policy removes Zirmeto-managed media; transcripts,
 metadata and diagnostic logs remain under their retention rules, and external
 backups/snapshots are outside its control. General orphan GC is separate work.

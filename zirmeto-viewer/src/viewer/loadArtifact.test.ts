@@ -2272,7 +2272,7 @@ function buildPortableOpusFixture({
       id,
       role,
       default: true,
-      format: String(body.format ?? body.version ?? `cassini.${role}.v1`),
+      format: String(body.format ?? body.version ?? `zirmeto.${role}.v1`),
       sourceTranscriptId: rawTranscriptId,
       payloadRef: encoded.payloadRef,
     });
@@ -2339,7 +2339,7 @@ function buildOpusHeadPacket(): Uint8Array {
 
 function buildOpusTagsPacket(tags: Record<string, string>): Uint8Array {
   const encoder = new TextEncoder();
-  const vendor = encoder.encode("cassini-viewer-test");
+  const vendor = encoder.encode("zirmeto-viewer-test");
   const comments = Object.entries(tags).map(([key, value]) => encoder.encode(`${key}=${value}`));
   const totalLength =
     8 +

@@ -249,7 +249,7 @@ func TestMergedFallbackDoesNotInventRequestedHints(t *testing.T) {
 func TestMergedFallbackKeepsTheReasonHintsWereNotApplied(t *testing.T) {
 	t.Setenv(envHintsDisabled, "")
 	paths := ModelPaths{ModelID: ModelParakeetUltra, EncoderFile: "encoder.onnx", BpeVocabFile: "bpe.vocab"}
-	_, off, err := resolveDecoderVocabulary(t.TempDir(), decoderVocabulary{Terms: []string{"Cassini", "Silvio"}, ParticipantTermCount: 1}, paths)
+	_, off, err := resolveDecoderVocabulary(t.TempDir(), decoderVocabulary{Terms: []string{"Zirmeto", "Silvio"}, ParticipantTermCount: 1}, paths)
 	if err != nil || off == nil || off.Applied {
 		t.Fatalf("default build should record an unapplied vocabulary: %+v, %v", off, err)
 	}

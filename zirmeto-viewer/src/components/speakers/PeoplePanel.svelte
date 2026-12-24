@@ -403,15 +403,15 @@
           <div class="pp-status-row">
             <p class="pp-status" role="status">
               {#if $store.saving}
-                <span class="cassini-spinner pp-spinner" aria-hidden="true"></span>{$LL.common.action.saving()}
+                <span class="zirmeto-spinner pp-spinner" aria-hidden="true"></span>{$LL.common.action.saving()}
               {:else if server.state === "applying"}
-                <span class="cassini-spinner pp-spinner" aria-hidden="true"></span>{applyingText}
+                <span class="zirmeto-spinner pp-spinner" aria-hidden="true"></span>{applyingText}
                 {#if timeLeft}<span aria-hidden="true">{timeLeft}</span>{/if}
               {:else if server.state === "failed"}
                 <span title={server.lastError || undefined}>{$LL.viewer.meeting.people.update_failed()}</span> ·
                 <button type="button" class="link" on:click={() => session?.retry()}>{$LL.common.action.retry()}</button>
               {:else if $store.reloading}
-                <span class="cassini-spinner pp-spinner" aria-hidden="true"></span>{$LL.viewer.meeting.people.loading_updated()}
+                <span class="zirmeto-spinner pp-spinner" aria-hidden="true"></span>{$LL.viewer.meeting.people.loading_updated()}
               {:else if stale}
                 {$LL.viewer.meeting.people.voices_updated()} ·
                 <button type="button" class="link" on:click={() => dispatch("reload")}>{$LL.viewer.meeting.people.reload()}</button>

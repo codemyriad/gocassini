@@ -13,16 +13,16 @@ There is no fallback to newer app-store packages during a baseline run.
 
 ## Run and reproduce
 
-Use a dedicated Docker host with no retained Cassini fixture. The runner refuses
+Use a dedicated Docker host with no retained Zirmeto fixture. The runner refuses
 existing fixture containers, volumes and network because the underlying harness
 resets and tears down its own resources. Other Docker workloads are not removed.
 Install the tools listed in `.github/actions/compatibility-tools/action.yml`
-and load the exact Cassini image to test first. Choose a new `LOG_DIR` for every
+and load the exact Zirmeto image to test first. Choose a new `LOG_DIR` for every
 attempt; an existing evidence directory is refused to prevent stale results.
 
 ```bash
-IMAGE_REF=ghcr.io/codemyriad/gocassini@sha256:THE_TESTED_DIGEST \
-LOG_DIR=/tmp/cassini-nc35 \
+IMAGE_REF=ghcr.io/codemyriad/zirmeto-nc@sha256:THE_TESTED_DIGEST \
+LOG_DIR=/tmp/zirmeto-nc35 \
   ./harness/bin/ci-nextcloud-compatibility.sh nc35
 ```
 
@@ -78,7 +78,7 @@ merging; editing the inventory does not itself establish compatibility.
 ## Upstream canaries and Nextcloud 36
 
 The daily/manual `Nextcloud upstream canary` workflow resolves newer Nextcloud
-patches and compatible stable Talk/ACL app releases against the frozen Cassini
+patches and compatible stable Talk/ACL app releases against the frozen Zirmeto
 `canary_image` digest. Infrastructure images remain pinned to isolate that
 release train. The resolved `candidate.json` is retained even if the product
 test fails. A retained change report compares server/app versions, app checksums
@@ -88,7 +88,7 @@ never a compatibility pass. GitHub reports failures through normal workflow
 notifications; the maintainer on release duty reviews them.
 
 To replay a downloaded candidate, use it as `COMPAT_STACK`, set `COMPAT_MODE=canary`,
-and use the recorded Cassini digest as `IMAGE_REF`. Prepare the frozen release's
+and use the recorded Zirmeto digest as `IMAGE_REF`. Prepare the frozen release's
 manifest with `scripts/prepare-compatibility-preview.py` and pass its path as
 `D453_MANIFEST_PATH`. Set `GH_TOKEN` for the manifest fetch. The canary preserves
 the released image's AppAPI version and records any temporary support-bound
@@ -113,7 +113,7 @@ the compatibility record, plus a phase table in the Actions summary. Log groups
 separate stack pulls (including extraction), host CLI/installation, identity
 checks, recording/publication/access/restart, browser, observations and cleanup.
 Failed phases retain their exit code; timings are diagnostic and cannot qualify
-a release. Tool setup and Cassini image transfer/load have separate Actions steps.
+a release. Tool setup and Zirmeto image transfer/load have separate Actions steps.
 
 The shared tool action caches both host Go modules by their `go.sum` files.
 CUDA-base preparation runs only when that content-addressed base needs building.

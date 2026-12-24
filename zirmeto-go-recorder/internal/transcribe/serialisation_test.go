@@ -78,7 +78,7 @@ func TestTranscriptJSONSerialisesAttributionEvidence(t *testing.T) {
 // producer writes.
 func assertWordConformsToViewerSchema(t *testing.T, word map[string]any) {
 	t.Helper()
-	schemaPath := filepath.Join("..", "..", "..", "cassini-viewer", "schema", "transcript-words-v1.schema.json")
+	schemaPath := filepath.Join("..", "..", "..", "zirmeto-viewer", "schema", "transcript-words-v1.schema.json")
 	raw, err := os.ReadFile(schemaPath)
 	if err != nil {
 		t.Fatalf("viewer schema missing: %v", err)

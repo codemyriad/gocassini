@@ -45,7 +45,7 @@ func TestReadableMeetingNames(t *testing.T) {
 	if got := fileNameTitle("Launch 🎉 party"); got != "Launch party" {
 		t.Errorf("emoji title -> %q", got)
 	}
-	if got := readableMeetingName(json.RawMessage(`{"title":"x","createdAtUtc":"2026-12-03T10:00:00Z","cassiniNameDay":"2025-01-02"}`), ref, 6); got != "2025-01-02 x (YDHBCM).opus" {
+	if got := readableMeetingName(json.RawMessage(`{"title":"x","createdAtUtc":"2026-12-03T10:00:00Z","zirmetoNameDay":"2025-01-02"}`), ref, 6); got != "2025-01-02 x (YDHBCM).opus" {
 		t.Errorf("fixed day -> %q", got)
 	}
 	if got := readableMeetingName(json.RawMessage(`{"title":"x"}`), ref, 6); !isoDatePrefix.MatchString(got) {

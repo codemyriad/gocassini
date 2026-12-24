@@ -11,8 +11,8 @@ import (
 	"net/url"
 	"strings"
 
-	"cassini-operator/internal/operator/appapi"
-	"cassini-operator/internal/operator/mcpserver"
+	"zirmeto-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/mcpserver"
 )
 
 // The MCP server's read service (D-813). mcpserver owns the protocol and the
@@ -323,7 +323,7 @@ func (m *mcpReader) Context(ctx context.Context, caller string, in mcpserver.Con
 			return mcpserver.ContextResult{}, err
 		}
 	}
-	if strings.TrimSpace(m.exapp.CassiniBin) == "" {
+	if strings.TrimSpace(m.exapp.ZirmetoBin) == "" {
 		return mcpserver.ContextResult{}, errors.New("reading meetings is not available on this deployment; this is not an empty result")
 	}
 	document, err := m.exapp.meetingsContextDocument(ctx, m.client, caller, request, m.logger)
@@ -350,7 +350,7 @@ func (m *mcpReader) Context(ctx context.Context, caller string, in mcpserver.Con
 	return result, nil
 }
 
-// decodeContextDocument reads either form of cassini.meetings.context.v1 into
+// decodeContextDocument reads either form of zirmeto.meetings.context.v1 into
 // the container form the tool always answers in: one meeting is printed as the
 // bare document, several under "meetings".
 func decodeContextDocument(raw []byte) (mcpserver.ContextResult, error) {
@@ -389,10 +389,10 @@ func decodeContextDocument(raw []byte) (mcpserver.ContextResult, error) {
 	return result, nil
 }
 
-// contextDocumentVersion is the cassini.meetings.context.v1 version string.
+// contextDocumentVersion is the zirmeto.meetings.context.v1 version string.
 // The contract lives in the CLI's module, which this one does not import; the
 // document is the CLI's output, and this is the one field read to trust it.
-const contextDocumentVersion = "cassini.meetings.context.v1"
+const contextDocumentVersion = "zirmeto.meetings.context.v1"
 
 func (m *mcpReader) logf(format string, args ...any) {
 	if m.logger != nil {

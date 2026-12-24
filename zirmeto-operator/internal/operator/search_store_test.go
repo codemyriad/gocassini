@@ -333,8 +333,8 @@ func TestSearchStoreSurvivesFileDeletion(t *testing.T) {
 
 // The sidecar is a separate file beside the job database, never inside it.
 func TestSearchStorePathIsASiblingOfTheJobDatabase(t *testing.T) {
-	got := searchStorePath("/var/lib/cassini/state/jobs.sqlite3")
-	want := "/var/lib/cassini/state/" + searchStoreFilename
+	got := searchStorePath("/var/lib/zirmeto/state/jobs.sqlite3")
+	want := "/var/lib/zirmeto/state/" + searchStoreFilename
 	if got != want {
 		t.Fatalf("path = %q, want %q", got, want)
 	}

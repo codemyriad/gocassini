@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/pkg/core/session"
+	"zirmeto-nc/pkg/core/session"
 )
 
 func TestResolveSessionJSONPathFromFileAndDir(t *testing.T) {
@@ -238,7 +238,7 @@ func TestBuildStreamPlansIncludesTimelineAdjustments(t *testing.T) {
 	}
 }
 
-func TestMergeSegmentsEmbedsCassiniMetadata(t *testing.T) {
+func TestMergeSegmentsEmbedsZirmetoMetadata(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not available")
 	}
@@ -339,7 +339,7 @@ func TestMergeSegmentsEmbedsCassiniMetadata(t *testing.T) {
 
 	outputPath := filepath.Join(tmp, "out.mkv")
 	skipped := []SkippedStream{{StreamID: "s_000002", Reason: "stream log missing: boom"}}
-	if err := mergeSegments(outputPath, "Cassini Test Meeting", sess, segments, plans, skipped, tmp); err != nil {
+	if err := mergeSegments(outputPath, "Zirmeto Test Meeting", sess, segments, plans, skipped, tmp); err != nil {
 		t.Fatalf("merge segments: %v", err)
 	}
 

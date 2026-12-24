@@ -89,7 +89,7 @@ func (c ExAppConfig) scanStorageUsage(ctx context.Context, rt *Runtime) storageU
 	result := storageUsageResponse{}
 	addLocal := func(id, label, dir string) {
 		sourceStarted := time.Now()
-		source := storageUsageSource{ID: id, Label: label, Location: "Cassini persistent storage"}
+		source := storageUsageSource{ID: id, Label: label, Location: "Zirmeto persistent storage"}
 		source.Bytes, source.Files, source.Collections, source.Error = directoryLogicalBytes(dir)
 		source.DurationMS = elapsedMilliseconds(sourceStarted)
 		result.Sources = append(result.Sources, source)
@@ -119,7 +119,7 @@ func (c ExAppConfig) scanStorageUsage(ctx context.Context, rt *Runtime) storageU
 			result.Sources = append(result.Sources, storageUsageSource{
 				ID:          "legacy-site",
 				Label:       "Legacy local published archive",
-				Location:    "Cassini persistent storage",
+				Location:    "Zirmeto persistent storage",
 				Bytes:       legacy,
 				DurationMS:  elapsedMilliseconds(sourceStarted),
 				Files:       files,

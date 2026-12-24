@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// fakeCassini writes a shell script standing in for the CLI. It records its
+// fakeZirmeto writes a shell script standing in for the CLI. It records its
 // arguments and stdin beside itself, then runs body.
-func fakeCassini(t *testing.T, body string) string {
+func fakeZirmeto(t *testing.T, body string) string {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "cassini")
+	p := filepath.Join(t.TempDir(), "zirmeto")
 	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.args\"\ncat > \"$0.stdin\"\n" + body + "\n"
 	if err := os.WriteFile(p, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
@@ -21,7 +21,7 @@ func fakeCassini(t *testing.T, body string) string {
 }
 
 func TestRunAnnotateApplyHonoursTheContract(t *testing.T) {
-	bin := fakeCassini(t, `printf '{"format":"cassini.annotate.result.v1","revision":3,"operationId":"op_x","resolved":true,"audioOpusSha256":"aa","containerSha256":"bb","added":["mk_1"]}'`)
+	bin := fakeZirmeto(t, `printf '{"format":"zirmeto.annotate.result.v1","revision":3,"operationId":"op_x","resolved":true,"audioOpusSha256":"aa","containerSha256":"bb","added":["mk_1"]}'`)
 	two := 2
 	res, err := runAnnotateApply(context.Background(), bin, "in.opus", "out.opus", []byte(`{"ops":[]}`), annotateApplyOptions{
 		ActorID: "alice", ActorKind: "agent", OperationID: "op_x", ExpectRevision: &two,
@@ -44,13 +44,13 @@ func TestRunAnnotateApplyHonoursTheContract(t *testing.T) {
 }
 
 func TestRunAnnotateApplyRefusesWithoutACaller(t *testing.T) {
-	if _, err := runAnnotateApply(context.Background(), "cassini", "a", "b", nil, annotateApplyOptions{}); err == nil {
+	if _, err := runAnnotateApply(context.Background(), "zirmeto", "a", "b", nil, annotateApplyOptions{}); err == nil {
 		t.Fatal("apply without an actor id must refuse before running anything")
 	}
 }
 
 func TestRunAnnotateMapsExitCodes(t *testing.T) {
-	bin := fakeCassini(t, `echo "annotations.items[0].target: [5, 5) is empty or reversed" >&2; exit 4`)
+	bin := fakeZirmeto(t, `echo "annotations.items[0].target: [5, 5) is empty or reversed" >&2; exit 4`)
 	_, err := runAnnotateShow(context.Background(), bin, "x.opus")
 	if annotateExitCode(err) != annotateExitInvalid {
 		t.Fatalf("want exit %d, got %v", annotateExitInvalid, err)
@@ -64,7 +64,7 @@ func TestRunAnnotateMapsExitCodes(t *testing.T) {
 }
 
 func TestRunAnnotateRejectsAForeignResult(t *testing.T) {
-	bin := fakeCassini(t, `printf '{"format":"something.else"}'`)
+	bin := fakeZirmeto(t, `printf '{"format":"something.else"}'`)
 	if _, err := runAnnotateCarry(context.Background(), bin, "a", "b", "c"); err == nil || !strings.Contains(err.Error(), "format") {
 		t.Fatalf("a result in another format must be refused, got %v", err)
 	}

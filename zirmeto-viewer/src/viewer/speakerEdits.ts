@@ -6,7 +6,7 @@
 // people name the voices or say two of them are the same person.
 //
 // The document is the DESIRED state, applied to the original transcript every
-// time (cassini-go-recorder/internal/transcribe/speaker_edits.go): removing a
+// time (zirmeto-go-recorder/internal/transcribe/speaker_edits.go): removing a
 // split undoes it exactly, and a label for a voice that is not in the current
 // result is kept and has no effect, so names come back when a split is redone.
 // The viewer only ever sends whole documents; it never re-cuts a transcript.

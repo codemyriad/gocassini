@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/config"
-	"gocassini/internal/talk"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/config"
+	"zirmeto-nc/internal/talk"
+	"zirmeto-nc/internal/transcribe"
 )
 
 func TestRootHelpExitsZero(t *testing.T) {
@@ -27,7 +27,7 @@ func TestRootHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "Cassini is the product-oriented CLI") {
+	if !strings.Contains(stdout.String(), "Zirmeto is the product-oriented CLI") {
 		t.Fatalf("expected root usage in stdout, got %q", stdout.String())
 	}
 }
@@ -40,7 +40,7 @@ func TestRecordHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini record --call") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc record --call") {
 		t.Fatalf("expected record usage in stderr, got %q", stderr.String())
 	}
 }
@@ -169,7 +169,7 @@ func TestRecordEnablesRequestOfferRetryDefaults(t *testing.T) {
 	// D-366: the product CLI never set RequestOfferInterval /
 	// MaxRequestOfferAttempts, so requestOfferLoop returned immediately
 	// and the per-peer offer retry machinery was disabled — a silent
-	// regression vs the legacy gocassini binary's 2s/8 flag defaults. A
+	// regression vs the legacy zirmeto-nc-recorder binary's 2s/8 flag defaults. A
 	// dropped initial requestoffer then silently lost that participant's
 	// media with exit 0.
 	prevRecorder := runRecorderApp
@@ -308,7 +308,7 @@ func TestRecordAbnormalStopWithoutRecordingStaysFailed(t *testing.T) {
 
 func TestRecordNoAudioFailsWithDescriptiveReason(t *testing.T) {
 	// A call where everyone was muted captures no audio. Its recorder run
-	// returns ErrNoAudio after finalizing nothing; `cassini record` must keep
+	// returns ErrNoAudio after finalizing nothing; `zirmeto-nc record` must keep
 	// the run failed, write a descriptive reason into the bundle, and exit 4
 	// so the operator can say "No audio was captured" instead of the generic
 	// "Process exited with error".
@@ -360,7 +360,7 @@ func TestDoctorHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini doctor") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc doctor") {
 		t.Fatalf("expected doctor usage in stderr, got %q", stderr.String())
 	}
 }
@@ -373,7 +373,7 @@ func TestDevHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "Cassini dev commands") {
+	if !strings.Contains(stdout.String(), "Zirmeto dev commands") {
 		t.Fatalf("expected dev usage in stdout, got %q", stdout.String())
 	}
 }
@@ -386,14 +386,14 @@ func TestOperatorHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "cassini operator start") {
+	if !strings.Contains(stdout.String(), "zirmeto-nc operator start") {
 		t.Fatalf("expected operator usage in stdout, got %q", stdout.String())
 	}
 }
 
 func TestOperatorStartLaunchesResolvedBinary(t *testing.T) {
 	tmp := t.TempDir()
-	binPath := filepath.Join(tmp, "cassini-operator")
+	binPath := filepath.Join(tmp, "zirmeto-operator")
 	if err := os.WriteFile(binPath, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
 		t.Fatalf("write operator bin: %v", err)
 	}
@@ -430,9 +430,9 @@ func TestInspectRunBundleUsesBundleManifest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(runDir, "recording.csr"), []byte("not-a-real-archive"), 0o644); err != nil {
 		t.Fatalf("write archive: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(runDir, "cassini.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(runDir, "zirmeto.json"), []byte(`{
   "kind": "run",
-  "version": "cassini.run.v1",
+  "version": "zirmeto.run.v1",
   "source_mode": "simulate",
   "recording": {
     "path": "recording.csr",
@@ -465,13 +465,13 @@ func TestInspectHelpIncludesMeetingAndSite(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini inspect ./meetings/meeting.meeting") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc inspect ./meetings/meeting.meeting") {
 		t.Fatalf("expected meeting usage in help, got %q", stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini inspect ./site") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc inspect ./site") {
 		t.Fatalf("expected site usage in help, got %q", stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini inspect ./archive/meeting.opus") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc inspect ./archive/meeting.opus") {
 		t.Fatalf("expected opus usage in help, got %q", stderr.String())
 	}
 }
@@ -484,7 +484,7 @@ func TestBuildHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini build") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc build") {
 		t.Fatalf("expected build usage in stderr, got %q", stderr.String())
 	}
 }
@@ -511,7 +511,7 @@ func TestBuildUsesRunnerOverrideAndWritesMeetingManifest(t *testing.T) {
 		t.Fatalf("expected build success, got code=%d stderr=%q stdout=%q", code, stderr.String(), stdout.String())
 	}
 
-	raw, err := os.ReadFile(filepath.Join(outDir, "cassini.json"))
+	raw, err := os.ReadFile(filepath.Join(outDir, "zirmeto.json"))
 	if err != nil {
 		t.Fatalf("read meeting manifest: %v", err)
 	}
@@ -523,7 +523,7 @@ func TestBuildUsesRunnerOverrideAndWritesMeetingManifest(t *testing.T) {
 	}
 }
 
-// The operator reruns a published meeting with `cassini build --audio-encode
+// The operator reruns a published meeting with `zirmeto-nc build --audio-encode
 // <policy>` so the rebuilt audio, and the marks bound to it, stay the same. The
 // flag has to reach the build, and a policy this build does not know must stop
 // it rather than fall back to the default encode.
@@ -606,7 +606,7 @@ func TestBuildRejectsArtifactOutputsMissingRequiredFiles(t *testing.T) {
 	if !strings.Contains(stderr.String(), "missing required files: meeting.webm") {
 		t.Fatalf("expected missing-audio detail, got stderr=%q", stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(outDir, "cassini.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(outDir, "zirmeto.json")); err != nil {
 		t.Fatalf("expected partial meeting manifest for failed build, got err=%v", err)
 	}
 }
@@ -642,7 +642,7 @@ func TestBuildPortableUsesRunnerOverrideAndWritesPortableMeeting(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("inspect portable meeting failed: code=%d stderr=%q stdout=%q", code, inspectErr.String(), inspectOut.String())
 	}
-	if !strings.Contains(inspectOut.String(), "cassini=ok") {
+	if !strings.Contains(inspectOut.String(), "zirmeto=ok") {
 		t.Fatalf("expected portable meeting integrity ok, got %q", inspectOut.String())
 	}
 }
@@ -719,7 +719,7 @@ func TestRecordPortableWritesPortableMeetingArtifact(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("inspect recorded portable meeting failed: code=%d stderr=%q stdout=%q", code, inspectErr.String(), inspectOut.String())
 	}
-	if !strings.Contains(inspectOut.String(), "cassini=ok") {
+	if !strings.Contains(inspectOut.String(), "zirmeto=ok") {
 		t.Fatalf("expected portable meeting integrity ok, got %q", inspectOut.String())
 	}
 }
@@ -779,7 +779,7 @@ func TestRecordPortableResumesFromReadyRunAfterBuildFailure(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("inspect resumed portable meeting failed: code=%d stderr=%q stdout=%q", code, inspectErr.String(), inspectOut.String())
 	}
-	if !strings.Contains(inspectOut.String(), "cassini=ok") {
+	if !strings.Contains(inspectOut.String(), "zirmeto=ok") {
 		t.Fatalf("expected portable meeting integrity ok, got %q", inspectOut.String())
 	}
 }
@@ -832,7 +832,7 @@ func TestBuildPortableResumesFromReadyMeetingWorkspace(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("inspect rebuilt portable meeting failed: code=%d stderr=%q stdout=%q", code, inspectErr.String(), inspectOut.String())
 	}
-	if !strings.Contains(inspectOut.String(), "cassini=ok") {
+	if !strings.Contains(inspectOut.String(), "zirmeto=ok") {
 		t.Fatalf("expected portable meeting integrity ok, got %q", inspectOut.String())
 	}
 }
@@ -843,7 +843,7 @@ func TestInspectMeetingBundlePrintsBundleSummary(t *testing.T) {
 	if err := os.MkdirAll(meetingDir, 0o755); err != nil {
 		t.Fatalf("mkdir meeting dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingDir, "cassini.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(meetingDir, "zirmeto.json"), []byte(`{
   "kind": "meeting",
   "version": "cassini.meeting.v1",
   "source_kind": "mkv",
@@ -900,7 +900,7 @@ func TestPublishHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini publish") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc publish") {
 		t.Fatalf("expected publish usage in stderr, got %q", stderr.String())
 	}
 }
@@ -947,7 +947,7 @@ printf '{}' >"$OUTPUT_DIR/meetings/demo/manifest.json"
 		t.Fatalf("expected publish success, got code=%d stderr=%q stdout=%q", code, stderr.String(), stdout.String())
 	}
 
-	raw, err := os.ReadFile(filepath.Join(outDir, "cassini.json"))
+	raw, err := os.ReadFile(filepath.Join(outDir, "zirmeto.json"))
 	if err != nil {
 		t.Fatalf("read site manifest: %v", err)
 	}
@@ -969,7 +969,7 @@ func TestPublishRejectsPartialMeetingBundle(t *testing.T) {
 	if err := os.MkdirAll(meetingDir, 0o755); err != nil {
 		t.Fatalf("mkdir meeting dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingDir, "cassini.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(meetingDir, "zirmeto.json"), []byte(`{
   "kind": "meeting",
   "version": "cassini.meeting.v1",
   "state": "failed",
@@ -1005,7 +1005,7 @@ func TestPublishRejectsReadyMeetingBundleMissingDeclaredFiles(t *testing.T) {
 	if err := os.MkdirAll(meetingDir, 0o755); err != nil {
 		t.Fatalf("mkdir meeting dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingDir, "cassini.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(meetingDir, "zirmeto.json"), []byte(`{
   "kind": "meeting",
   "version": "cassini.meeting.v1",
   "state": "ready",
@@ -1046,7 +1046,7 @@ func TestServeHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini serve") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc serve") {
 		t.Fatalf("expected serve usage in stderr, got %q", stderr.String())
 	}
 }
@@ -1057,7 +1057,7 @@ func TestInspectSiteBundlePrintsBundleSummary(t *testing.T) {
 	if err := os.MkdirAll(siteDir, 0o755); err != nil {
 		t.Fatalf("mkdir site dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(siteDir, "cassini.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(siteDir, "zirmeto.json"), []byte(`{
   "kind": "site",
   "version": "cassini.site.v1",
   "source_path": "/tmp/meetings",
@@ -1188,7 +1188,7 @@ func writeReadyMeetingBundleFixture(meetingDir string, sourcePath string) error 
 	}
 	bundle := MeetingBundle{
 		RootDir:      meetingDir,
-		ManifestPath: filepath.Join(meetingDir, "cassini.json"),
+		ManifestPath: filepath.Join(meetingDir, "zirmeto.json"),
 	}
 	return FinalizeMeetingBundle(bundle, MeetingBundleManifest{
 		SourceKind: "mkv",
@@ -1259,7 +1259,7 @@ func TestFailedRecordKeepsCapturePolicyProvenance(t *testing.T) {
 			expected = "audio-video"
 		}
 		runRecorderApp = func(_ context.Context, cfg config.Config) error {
-			meta, err := readRunManifest(filepath.Join(output, "cassini.json"))
+			meta, err := readRunManifest(filepath.Join(output, "zirmeto.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1273,7 +1273,7 @@ func TestFailedRecordKeepsCapturePolicyProvenance(t *testing.T) {
 		if code != 1 {
 			t.Fatalf("failed record returned %d", code)
 		}
-		meta, err := readRunManifest(filepath.Join(output, "cassini.json"))
+		meta, err := readRunManifest(filepath.Join(output, "zirmeto.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

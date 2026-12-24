@@ -51,14 +51,14 @@
   /* Two to a row, a label and its key can outgrow the half they are given; the
      label gives way, and the key keeps its size, rather than one lying on the
      other. */
-  .ab :global(.cassini-kbd) {
+  .ab :global(.zirmeto-kbd) {
     flex: none;
   }
   .ab-compact {
     gap: 4px;
     padding-inline: 6px;
   }
-  .ab-compact :global(.cassini-kbd) {
+  .ab-compact :global(.zirmeto-kbd) {
     padding-inline: 3px;
   }
   .ab-block {

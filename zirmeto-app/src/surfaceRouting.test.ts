@@ -175,7 +175,7 @@ describe("operator panels (D-723)", () => {
 
 // The shell and the viewing layer share one location.hash, and
 // core/transcript.ts's parseTimeHash anchors `#t=…` at end-of-string
-// (cassini-viewer/src/viewer/hashRouting.ts writes t= last for that reason). A
+// (zirmeto-viewer/src/viewer/hashRouting.ts writes t= last for that reason). A
 // shell param written after it does not collide with a viewer key — it silently
 // costs a meeting deep-link its seek time. applySurface already guards this by
 // writing surface= first; the appending writers have to guard it too.

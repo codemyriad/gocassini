@@ -69,7 +69,7 @@
   // Whether the host fills the `list-empty` slot (D-885). A slot cannot be
   // provided conditionally, and one that renders nothing still replaces the
   // fallback, so the host has to say when it has something better than "No
-  // meetings yet" to show — the Cassini shell does when the reader has
+  // meetings yet" to show — the Zirmeto shell does when the reader has
   // recordings waiting for their acceptance, or kept from them by a sharing
   // setting, which is the actual answer to why their list is empty.
   export let listEmptyFilled = false;
@@ -230,7 +230,7 @@
   // Tags join the promise only where there are any. An install with no tags
   // yet would otherwise offer to search something that cannot match, which is
   // the same empty promise searchOffered exists to avoid.
-  const TAGS_SEARCHABLE_KEY = "cassini:list:tags-searchable";
+  const TAGS_SEARCHABLE_KEY = "zirmeto:list:tags-searchable";
   let rememberedTagsSearchable = false;
   try {
     rememberedTagsSearchable = localStorage.getItem(TAGS_SEARCHABLE_KEY) === "1";
@@ -539,7 +539,7 @@
     {#if shown}
     {#if totalCount > 0 || totalInsightCount > 0}
       <!-- Above the list, for a host with something to say about the listing
-           as a whole — the Cassini shell puts the recordings still waiting for
+           as a whole — the Zirmeto shell puts the recordings still waiting for
            the reader's acceptance here (D-885). Only where there IS a list:
            the empty state below has a slot of its own. -->
       <slot name="list-notice" />
@@ -682,7 +682,7 @@
                 <label class="row-pick">
                   <input
                     type="checkbox"
-                    class="cassini-check"
+                    class="zirmeto-check"
                     checked={pickedIds.has(meeting.id)}
                     aria-label={text.select_meeting({ title: meeting.title })}
                     on:change={() => dispatch("pick", meeting)}
@@ -793,7 +793,7 @@
                       <span class="row-snippet">{moment.snippet || text.matched_here()}</span>
                       {#if moment.matched === "alias"}
                         <!-- Finding "casino" is not the same as finding
-                             "cassini", and a row that hides the difference is
+                             "zirmeto", and a row that hides the difference is
                              lying by omission. -->
                         <span class="row-moment-alias" title={text.matched_alias()}>~</span>
                       {/if}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# lib-store-release.sh — pure helper for picking a Cassini release from the
+# lib-store-release.sh — pure helper for picking a Zirmeto release from the
 # Nextcloud AppAPI ExApp store catalog. No network, no Docker; sourced by
-# sandbox/wire-cassini.sh and exercised by sandbox/test-store-release.sh.
+# sandbox/wire-zirmeto.sh and exercised by sandbox/test-store-release.sh.
 
 # store_latest_release_url <app-id> [catalog-file]
 #
@@ -12,7 +12,7 @@
 # (printing nothing) when no matching release is found.
 #
 # Release download URLs embed the version tag as …/download/v<version>/<id>.tar.gz.
-# We keep every gocassini artifact whose path carries a vX.Y.Z tag and take the
+# We keep every zirmeto artifact whose path carries a vX.Y.Z tag and take the
 # highest via `sort -V`. `sort -V` follows semver precedence for these URLs: a
 # pre-release sorts before its own stable (v0.2.0-rc.1 < v0.2.0), so the newest
 # stable wins when both exist, and a pre-release is only picked when it is

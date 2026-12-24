@@ -1,8 +1,8 @@
-// Package mcpserver is Cassini's MCP server (D-813): the CLI's meeting reads,
-// offered as MCP tools to an agent outside Cassini, read as the person who
+// Package mcpserver is Zirmeto's MCP server (D-813): the CLI's meeting reads,
+// offered as MCP tools to an agent outside Zirmeto, read as the person who
 // connected it.
 //
-// It imports the MCP SDK and the standard library, and nothing from Cassini.
+// It imports the MCP SDK and the standard library, and nothing from Zirmeto.
 // What it reads through is the Reader interface; who is asking comes from a
 // function the host supplies. That keeps the boundary the hub design asks for:
 // moving the server into a separate app later is a move, not a rewrite.
@@ -51,7 +51,7 @@ type CallerFunc func(ctx context.Context) string
 // errNoIdentity is the refusal for a call that reached the server without an
 // authenticated caller. Refused rather than answered empty: an agent that read
 // "no meetings" here would act on a false negative it cannot detect.
-var errNoIdentity = errors.New("your Nextcloud identity did not reach Cassini; this is not an empty result")
+var errNoIdentity = errors.New("your Nextcloud identity did not reach Zirmeto; this is not an empty result")
 
 // Version is reported to clients as the server's version.
 const Version = "1"
@@ -84,7 +84,7 @@ func NewHandler(reader Reader, caller CallerFunc, logger *log.Logger, proxyHost 
 
 // NewServer builds the server and registers the tools.
 func NewServer(reader Reader, caller CallerFunc, logger *log.Logger) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "cassini", Title: "Cassini meetings", Version: Version}, &mcp.ServerOptions{
+	server := mcp.NewServer(&mcp.Implementation{Name: "zirmeto", Title: "Zirmeto meetings", Version: Version}, &mcp.ServerOptions{
 		Instructions: "Read the meetings this Nextcloud account may read. " +
 			"Find meetings with list (or rooms, then list by room), find where something was said with search, " +
 			"then read what was said with context; cite the minute.",

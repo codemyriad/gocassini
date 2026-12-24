@@ -1,5 +1,5 @@
 <script lang="ts">
-  // AI providers: where Cassini sends transcripts, and nothing else.
+  // AI providers: where Zirmeto sends transcripts, and nothing else.
   //
   // This panel used to carry the summarise step and an insight step as well.
   // Both are gone, for different reasons.
@@ -25,7 +25,7 @@
   // removing one — because there is no coherent half-edited state of a list of
   // endpoints worth holding on to.
   import { onMount } from "svelte";
-  import { richText, slotMark, type RichPart } from "cassini-viewer/ui/richText";
+  import { richText, slotMark, type RichPart } from "zirmeto-viewer/ui/richText";
   import {
     CircleCheck,
     FileText,
@@ -33,7 +33,7 @@
     TextAlignStart,
     TriangleAlert,
   } from "@lucide/svelte";
-  import { formatCount, LL, operatorPlace } from "cassini-viewer/i18n";
+  import { formatCount, LL, operatorPlace } from "zirmeto-viewer/i18n";
   import ModelCombobox from "./ModelCombobox.svelte";
   import { OperatorClient, OperatorHttpError } from "./operator/client";
   import type {
@@ -338,7 +338,7 @@
 
   // Sentences with marked-up parts in them (a bold place name, a provider in
   // medium weight, a model as code), translated whole and cut where each part
-  // goes (cassini-viewer/ui/richText).
+  // goes (zirmeto-viewer/ui/richText).
   type Slot = "place" | "provider" | "model";
   const slot = (name: Slot): string => slotMark(name);
   const segments = (sentence: string): RichPart<Slot>[] => richText<Slot>(sentence);
@@ -605,7 +605,7 @@
         <h1>{$LL.app.settings.llm.heading()}</h1>
         <!-- Optional, and said out loud: recording and transcription need none
              of this, and an administrator who reads this page as a required
-             step has been misled about what Cassini does on its own. -->
+             step has been misled about what Zirmeto does on its own. -->
         <span class="panel-badge">{$LL.app.settings.llm.optional_badge()}</span>
       </div>
       {#if showSubtitle}

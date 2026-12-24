@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Smoke test for the Cassini ExApp image: runs the container with dev-mode env
+# Smoke test for the Zirmeto ExApp image: runs the container with dev-mode env
 # (no AppAPI required), then verifies that:
 #   - /enabled and /init lifecycle endpoints respond
 #   - /operator/jobs serves the existing JSON API
-#   - /viewer/ serves the bundled Cassini SPA (D-420: one unified entry)
+#   - /viewer/ serves the bundled Zirmeto SPA (D-420: one unified entry)
 #   - /viewer/ serves the bundled viewer SPA
 #
 # This does NOT exercise AppAPI auth or installation. See ci-e2e-exapp.sh for
@@ -11,11 +11,11 @@
 # the installed Nextcloud/AppAPI and Talk product path.
 set -euo pipefail
 
-: "${IMAGE_REF:?IMAGE_REF must be set (e.g. ghcr.io/codemyriad/gocassini:sha-abc)}"
+: "${IMAGE_REF:?IMAGE_REF must be set (e.g. ghcr.io/codemyriad/zirmeto-nc:sha-abc)}"
 "$(dirname "${BASH_SOURCE[0]}")/ci-ffmpeg-bundle.sh"
 PORT="${PORT:-18080}"
-CONTAINER_NAME="cassini-exapp-smoke-$$"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-smoke-${$}}"
+CONTAINER_NAME="zirmeto-exapp-smoke-$$"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-smoke-${$}}"
 mkdir -p "${LOG_DIR}"
 
 log() {
@@ -42,7 +42,7 @@ docker run -d \
   -e APP_HOST=0.0.0.0 \
   -e APP_PORT=8080 \
   -p "${PORT}:8080" \
-  --entrypoint /usr/local/bin/cassini-operator \
+  --entrypoint /usr/local/bin/zirmeto-operator \
   "${IMAGE_REF}" >/dev/null
 
 log "waiting for HTTP listener"

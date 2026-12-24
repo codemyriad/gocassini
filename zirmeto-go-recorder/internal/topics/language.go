@@ -7,7 +7,7 @@ import (
 // DetectorVersion names the language detector and its rules below. The scorer
 // treats a meeting whose recorded detector version is not the one it expects
 // as language unknown, so a change here must bump it, together with
-// topicsExpectedDetectorVersion in cassini-operator. A meeting's language is
+// topicsExpectedDetectorVersion in zirmeto-operator. A meeting's language is
 // detected only when the meeting is embedded, so a new detector version also
 // needs a new ChunkerVersion: without it no meeting already read is detected
 // again, and each of them stays language unknown.

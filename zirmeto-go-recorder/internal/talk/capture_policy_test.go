@@ -13,7 +13,7 @@ import (
 	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
-	"gocassini/internal/config"
+	"zirmeto-nc/internal/config"
 )
 
 func TestAudioOnlyArtifactRejectsVideoBeforeSideEffects(t *testing.T) {

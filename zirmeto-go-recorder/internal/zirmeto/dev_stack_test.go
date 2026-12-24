@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -59,8 +59,8 @@ func TestResolveDevStackPlanDefaultsPreserveCompatibility(t *testing.T) {
 	if plan.SpreedProfile != "full" {
 		t.Fatalf("SpreedProfile = %q, want full", plan.SpreedProfile)
 	}
-	if plan.CassiniMode != devStackCassiniNone {
-		t.Fatalf("CassiniMode = %q", plan.CassiniMode)
+	if plan.ZirmetoMode != devStackZirmetoNone {
+		t.Fatalf("ZirmetoMode = %q", plan.ZirmetoMode)
 	}
 	if plan.PatchMode != devStackPatchAuto {
 		t.Fatalf("PatchMode = %q", plan.PatchMode)
@@ -93,40 +93,40 @@ func TestResolveDevStackPlanValidationWarnings(t *testing.T) {
 			want:    []string{"SPREED_PROFILE=default is ignored because service mode full forces SPREED_PROFILE=full."},
 		},
 		{
-			name:    "explicit pull image mode without Cassini",
+			name:    "explicit pull image mode without Zirmeto",
 			command: "plan",
 			args:    []string{"--exapp-image-mode", "pull"},
-			want:    []string{"ExApp image mode pull is ignored because Cassini mode is none."},
+			want:    []string{"ExApp image mode pull is ignored because Zirmeto mode is none."},
 		},
 		{
-			name:    "explicit reuse-local image mode without Cassini",
+			name:    "explicit reuse-local image mode without Zirmeto",
 			command: "plan",
 			args:    []string{"--exapp-image-mode", "reuse-local"},
-			want:    []string{"ExApp image mode reuse-local is ignored because Cassini mode is none."},
+			want:    []string{"ExApp image mode reuse-local is ignored because Zirmeto mode is none."},
 		},
 		{
-			name:    "env image mode without Cassini",
+			name:    "env image mode without Zirmeto",
 			command: "plan",
 			env:     map[string]string{"CASSINI_HARNESS_EXAPP_IMAGE_MODE": "pull"},
-			want:    []string{"ExApp image mode pull is ignored because Cassini mode is none."},
+			want:    []string{"ExApp image mode pull is ignored because Zirmeto mode is none."},
 		},
 		{
-			name:    "explicit force patch mode without Cassini",
+			name:    "explicit force patch mode without Zirmeto",
 			command: "plan",
 			args:    []string{"--patch", "force"},
-			want:    []string{"Patch mode force is ignored because Cassini mode is none; no AppAPI CSP patch will run."},
+			want:    []string{"Patch mode force is ignored because Zirmeto mode is none; no AppAPI CSP patch will run."},
 		},
 		{
-			name:    "explicit none patch mode without Cassini",
+			name:    "explicit none patch mode without Zirmeto",
 			command: "plan",
 			args:    []string{"--patch", "none"},
-			want:    []string{"Patch mode none is ignored because Cassini mode is none; no AppAPI CSP patch will run."},
+			want:    []string{"Patch mode none is ignored because Zirmeto mode is none; no AppAPI CSP patch will run."},
 		},
 		{
-			name:    "env patch mode without Cassini",
+			name:    "env patch mode without Zirmeto",
 			command: "plan",
 			env:     map[string]string{"CASSINI_HARNESS_PATCH_MODE": "force"},
-			want:    []string{"Patch mode force is ignored because Cassini mode is none; no AppAPI CSP patch will run."},
+			want:    []string{"Patch mode force is ignored because Zirmeto mode is none; no AppAPI CSP patch will run."},
 		},
 		{
 			name:    "remote media inputs without media services",
@@ -143,14 +143,14 @@ func TestResolveDevStackPlanValidationWarnings(t *testing.T) {
 		{
 			name:    "installed ExApp bypassed by legacy backend",
 			command: "plan",
-			args:    []string{"--services", "full", "--cassini", "installed-exapp", "--recording-backend", "legacy"},
-			want:    []string{"Cassini is installed as an ExApp, but Talk recording uses the legacy backend; the installed ExApp will not receive recording callbacks."},
+			args:    []string{"--services", "full", "--zirmeto", "installed-exapp", "--recording-backend", "legacy"},
+			want:    []string{"Zirmeto is installed as an ExApp, but Talk recording uses the legacy backend; the installed ExApp will not receive recording callbacks."},
 		},
 		{
 			name:    "installed ExApp bypassed by direct operator backend",
 			command: "plan",
-			args:    []string{"--services", "full", "--cassini", "installed-exapp", "--recording-backend", "direct-operator"},
-			want:    []string{"Cassini is installed as an ExApp, but Talk recording uses the direct-operator backend; the installed ExApp will not receive recording callbacks."},
+			args:    []string{"--services", "full", "--zirmeto", "installed-exapp", "--recording-backend", "direct-operator"},
+			want:    []string{"Zirmeto is installed as an ExApp, but Talk recording uses the direct-operator backend; the installed ExApp will not receive recording callbacks."},
 		},
 		{
 			name:    "private media IP in remote mode",
@@ -172,7 +172,7 @@ func TestResolveDevStackPlanValidationWarnings(t *testing.T) {
 		{
 			name:    "plan reset from env with installed ExApp",
 			command: "plan",
-			args:    []string{"--services", "full", "--cassini", "installed-exapp", "--recording-backend", "installed-exapp"},
+			args:    []string{"--services", "full", "--zirmeto", "installed-exapp", "--recording-backend", "installed-exapp"},
 			env:     map[string]string{"CASSINI_HARNESS_EXISTING": "reset"},
 			want:    []string{"Existing-resource mode reset will remove and recreate the resolved stack, including Docker Compose volumes and installed ExApp state."},
 		},
@@ -227,12 +227,12 @@ func TestResolveDevStackPlanDoesNotWarnForDeferredScenarios(t *testing.T) {
 			args: []string{"--services", "appapi"},
 		},
 		{
-			name: "explicit auto patch without Cassini",
+			name: "explicit auto patch without Zirmeto",
 			args: []string{"--patch", "auto"},
 		},
 		{
 			name: "none patch with installed ExApp",
-			args: []string{"--services", "full", "--cassini", "installed-exapp", "--recording-backend", "installed-exapp", "--patch", "none"},
+			args: []string{"--services", "full", "--zirmeto", "installed-exapp", "--recording-backend", "installed-exapp", "--patch", "none"},
 		},
 		{
 			name: "explicit local mode masks remote env",
@@ -255,7 +255,7 @@ func TestResolveDevStackPlanDoesNotWarnForDeferredScenarios(t *testing.T) {
 		},
 		{
 			name: "pull image for installed ExApp",
-			args: []string{"--services", "full", "--cassini", "installed-exapp", "--recording-backend", "installed-exapp", "--exapp-image-mode", "pull"},
+			args: []string{"--services", "full", "--zirmeto", "installed-exapp", "--recording-backend", "installed-exapp", "--exapp-image-mode", "pull"},
 		},
 	}
 
@@ -278,7 +278,7 @@ func TestResolveDevStackPlanWarningOrder(t *testing.T) {
 		"--public-host", "remote.example",
 		"--media-host", "192.168.1.10",
 		"--services", "appapi",
-		"--cassini", "installed-exapp",
+		"--zirmeto", "installed-exapp",
 		"--recording-backend", "legacy",
 		"--reset",
 	}, testEnv(map[string]string{"SPREED_PROFILE": "full"}))
@@ -289,7 +289,7 @@ func TestResolveDevStackPlanWarningOrder(t *testing.T) {
 	want := []string{
 		"SPREED_PROFILE=full is ignored because service mode appapi forces SPREED_PROFILE=default.",
 		"Media/signaling remote inputs are ignored because the resolved service topology does not start the Talk media stack.",
-		"Cassini is installed as an ExApp, but Talk recording uses the legacy backend; the installed ExApp will not receive recording callbacks.",
+		"Zirmeto is installed as an ExApp, but Talk recording uses the legacy backend; the installed ExApp will not receive recording callbacks.",
 		"Recording backend legacy will not be configured because the resolved service topology does not start the Talk media stack; use recording backend none for install-only checks.",
 		"Existing-resource mode reset will remove and recreate the resolved stack, including Docker Compose volumes and installed ExApp state.",
 	}
@@ -326,7 +326,7 @@ func TestRFC1918IPv4Host(t *testing.T) {
 func TestResolveDevStackPlanHardFailureDoesNotCollectWarnings(t *testing.T) {
 	plan, _, err := resolveDevStackPlan("plan", []string{
 		"--services", "appapi",
-		"--cassini", "installed-exapp",
+		"--zirmeto", "installed-exapp",
 		"--recording-backend", "direct-operator",
 	}, testEnv(map[string]string{"SPREED_PROFILE": "full"}))
 	if err == nil {
@@ -488,7 +488,7 @@ func TestResolveDevStackPlanLANHTTPRequiresExplicitConfiguration(t *testing.T) {
 				"--media-host", "192.168.1.67",
 				"--signaling-public-url", "http://192.168.1.67:28082",
 				"--services", "full",
-				"--cassini", "installed-exapp",
+				"--zirmeto", "installed-exapp",
 				"--recording-backend", "installed-exapp",
 			},
 			wantErr: "requires --talk-backend-url",
@@ -513,7 +513,7 @@ func TestResolveDevStackPlanLANHTTPInstalledExApp(t *testing.T) {
 		"--signaling-public-url", "http://192.168.1.67:28082",
 		"--talk-backend-url", "http://reverse-proxy",
 		"--services", "full",
-		"--cassini", "installed-exapp",
+		"--zirmeto", "installed-exapp",
 		"--recording-backend", "installed-exapp",
 		"--build",
 	}, testEnv(nil))
@@ -528,18 +528,18 @@ func TestResolveDevStackPlanLANHTTPInstalledExApp(t *testing.T) {
 	}
 }
 
-func TestResolveDevStackPlanInstalledRecordingRequiresInstalledCassini(t *testing.T) {
+func TestResolveDevStackPlanInstalledRecordingRequiresInstalledZirmeto(t *testing.T) {
 	_, _, err := resolveDevStackPlan("up", []string{"--recording-backend", "installed-exapp"}, testEnv(nil))
 	if err == nil {
 		t.Fatal("expected validation error")
 	}
-	if !strings.Contains(err.Error(), "requires --cassini installed-exapp") {
+	if !strings.Contains(err.Error(), "requires --zirmeto installed-exapp") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
 
-func TestResolveDevStackPlanInstalledCassiniRejectsCoreServices(t *testing.T) {
-	_, _, err := resolveDevStackPlan("up", []string{"--cassini", "installed-exapp", "--services", "core"}, testEnv(nil))
+func TestResolveDevStackPlanInstalledZirmetoRejectsCoreServices(t *testing.T) {
+	_, _, err := resolveDevStackPlan("up", []string{"--zirmeto", "installed-exapp", "--services", "core"}, testEnv(nil))
 	if err == nil {
 		t.Fatal("expected validation error")
 	}
@@ -559,7 +559,7 @@ func TestResolveDevStackPlanRecordingBackendRequiresMediaServices(t *testing.T) 
 }
 
 func TestResolveDevStackPlanInstalledExAppRecordingShape(t *testing.T) {
-	plan, _, err := resolveDevStackPlan("up", []string{"--cassini", "installed-exapp", "--recording-backend", "installed-exapp", "--services", "full", "--build"}, testEnv(nil))
+	plan, _, err := resolveDevStackPlan("up", []string{"--zirmeto", "installed-exapp", "--recording-backend", "installed-exapp", "--services", "full", "--build"}, testEnv(nil))
 	if err != nil {
 		t.Fatalf("resolveDevStackPlan: %v", err)
 	}
@@ -606,7 +606,7 @@ func TestRunDevStackPlanPrintsResolvedPlan(t *testing.T) {
 	out := stdout.String()
 	for _, want := range []string{
 		"public:\n  mode: local-http",
-		"cassini:\n  mode: none",
+		"zirmeto:\n  mode: none",
 		"patch:\n  mode: auto",
 		"lifecycle:\n  existing_resources: fail",
 		"validation: ok",
@@ -864,7 +864,7 @@ func TestResolveDevStackPlanPublishedSeed(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(seed, "catalog.json"), []byte(`{"version":"cassini.viewer.catalog.v1","meetings":[{"id":"daily","audioPath":"./meetings/daily--10:30.opus"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	plan, _, err := resolveDevStackPlan("up", []string{"--cassini", "installed-exapp", "--seed-published", seed}, testEnv(nil))
+	plan, _, err := resolveDevStackPlan("up", []string{"--zirmeto", "installed-exapp", "--seed-published", seed}, testEnv(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -875,10 +875,10 @@ func TestResolveDevStackPlanPublishedSeed(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--seed-published", seed}, "requires --cassini installed-exapp"},
-		{[]string{"--cassini", "installed-exapp", "--debug-skip-storage-scaffold", "--seed-published", seed}, "requires the recordings owner"},
-		{[]string{"--cassini", "installed-exapp", "--seed-published", t.TempDir()}, "has no regular catalog.json"},
-		{[]string{"--cassini", "installed-exapp", "--storage-mode", "default", "--seed-published", seed}, "storage-mode \"default\" is unsupported"},
+		{[]string{"--seed-published", seed}, "requires --zirmeto installed-exapp"},
+		{[]string{"--zirmeto", "installed-exapp", "--debug-skip-storage-scaffold", "--seed-published", seed}, "requires the recordings owner"},
+		{[]string{"--zirmeto", "installed-exapp", "--seed-published", t.TempDir()}, "has no regular catalog.json"},
+		{[]string{"--zirmeto", "installed-exapp", "--storage-mode", "default", "--seed-published", seed}, "storage-mode \"default\" is unsupported"},
 	} {
 		_, _, err := resolveDevStackPlan("up", tc.args, testEnv(nil))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -897,7 +897,7 @@ func TestResolveDevStackPlanOperatorSeed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	plan, _, err := resolveDevStackPlan("up", []string{"--cassini", "installed-exapp", "--seed-operator", seed}, testEnv(nil))
+	plan, _, err := resolveDevStackPlan("up", []string{"--zirmeto", "installed-exapp", "--seed-operator", seed}, testEnv(nil))
 	if err != nil {
 		t.Fatalf("resolveDevStackPlan: %v", err)
 	}
@@ -924,14 +924,14 @@ func TestResolveDevStackPlanRejectsInvalidOrUnsafeOperatorSeed(t *testing.T) {
 		args []string
 		want string
 	}{
-		"wrong shape": {[]string{"--cassini", "installed-exapp", "--seed-operator", empty}, "expected operator/jobs"},
-		"missing database": {[]string{"--cassini", "installed-exapp", "--seed-operator", func() string {
+		"wrong shape": {[]string{"--zirmeto", "installed-exapp", "--seed-operator", empty}, "expected operator/jobs"},
+		"missing database": {[]string{"--zirmeto", "installed-exapp", "--seed-operator", func() string {
 			missing := t.TempDir()
 			_ = os.MkdirAll(filepath.Join(missing, "operator", "jobs"), 0o700)
 			return missing
 		}()}, "expected non-empty operator/jobs.sqlite3"},
-		"no ExApp": {[]string{"--seed-operator", good}, "requires --cassini installed-exapp"},
-		"resume":   {[]string{"--cassini", "installed-exapp", "--resume", "--seed-operator", good}, "cannot be combined with --resume"},
+		"no ExApp": {[]string{"--seed-operator", good}, "requires --zirmeto installed-exapp"},
+		"resume":   {[]string{"--zirmeto", "installed-exapp", "--resume", "--seed-operator", good}, "cannot be combined with --resume"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, _, err := resolveDevStackPlan("up", tc.args, testEnv(nil))

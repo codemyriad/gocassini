@@ -10,14 +10,14 @@ import (
 	"os"
 )
 
-// `cassini-operator topics-export`: every topic verdict with its scores, for
+// `zirmeto-operator topics-export`: every topic verdict with its scores, for
 // offline analysis by someone with shell access on the server. No route
 // serves these numbers (docs/proposals/automatic-tagging, "Why no suggestion
 // or verdict counts on ADMIN routes"). Rows carry ids and numbers, never a
 // transcript, a label or a definition, and nothing from a retired meeting.
 const topicsExportCommand = "topics-export"
 
-const topicsExportFormat = "cassini.topic-verdicts.v1"
+const topicsExportFormat = "zirmeto.topic-verdicts.v1"
 
 type topicsExportHeader struct {
 	Format          string  `json:"format"`
@@ -51,7 +51,7 @@ type topicsExportRow struct {
 }
 
 func runTopicsExport(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini-operator "+topicsExportCommand, flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-operator "+topicsExportCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	out := fs.String("out", "", "write here instead of stdout")
 	fs.Usage = func() {
@@ -63,7 +63,7 @@ against, the suggestion's scores and the meeting's detected language. No
 transcript text, labels or definitions; nothing from retired meetings.
 
 Usage:
-  cassini-operator `+topicsExportCommand+` [--out FILE]
+  zirmeto-operator `+topicsExportCommand+` [--out FILE]
 
 Flags:
 `)

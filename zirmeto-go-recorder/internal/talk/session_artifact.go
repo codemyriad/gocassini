@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	"gocassini/pkg/core/session"
-	"gocassini/pkg/core/store"
+	"zirmeto-nc/pkg/core/session"
+	"zirmeto-nc/pkg/core/store"
 
 	"github.com/pion/rtcp"
 	"github.com/pion/rtp"

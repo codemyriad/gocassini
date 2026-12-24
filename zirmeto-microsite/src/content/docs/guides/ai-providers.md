@@ -23,7 +23,7 @@ default model, and the request bounds.
 
 - **A base URL is what switches the calls on.** An API key is optional, so a
   keyless self-hosted OpenAI-compatible endpoint works. With no key configured
-  Cassini omits the `Authorization` header entirely rather than sending an empty
+  Zirmeto omits the `Authorization` header entirely rather than sending an empty
   bearer token, which some self-hosted servers reject.
 - **Give the API root**, not a specific route. A base URL ending in
   `/chat/completions` or `/models` is refused with a hint.
@@ -119,7 +119,7 @@ An insight asks one question of several meetings and keeps the answer.
 4. **Press Generate.** The run appears at the top of the Browse list as
    `queued`, then `running`, then a result or a failure. Two runs are performed
    at a time; the rest wait, and say they are queued.
-5. **The answer is written into your own Nextcloud Files**, under a **Cassini
+5. **The answer is written into your own Nextcloud Files**, under a **Zirmeto
    Insights** folder in your home. You own the file, so Nextcloud's own sharing
    works on it and nothing new decides who may read it. A document is never
    overwritten: each file is named for the day, the template and the run it came
@@ -140,8 +140,8 @@ providers panel. Retry replays the request as you made it, to the endpoint you
 picked; it falls back to the deployment's configured endpoint only if you picked
 none, or the one you picked has since been removed.
 
-Outside the app, `cassini insight run` asks the same question of a context
-bundle — the document `cassini meetings context` prints. See
+Outside the app, `zirmeto-nc insight run` asks the same question of a context
+bundle — the document `zirmeto-nc meetings context` prints. See
 [Agent access via the CLI](/docs/guides/agent-access) for how that bundle is
 assembled, and under whose permissions.
 
@@ -165,7 +165,7 @@ template can ask for so far.
 
 The file name is made from the name when the template is first saved and stays
 the same after that; the editor shows it as **File**. It is what
-`cassini insight run --workflow <id>` and each insight's record call the
+`zirmeto-nc insight run --workflow <id>` and each insight's record call the
 template. **Edit** and **Delete** work on your own templates only, and
 **Built in** templates stay as shipped. Delete asks first; a template that the
 summary or insight step is set to run is not deleted, and the dialog says which

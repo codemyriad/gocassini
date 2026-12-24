@@ -1,7 +1,6 @@
 package operator
 
 import (
-	ann "cassini-annotations"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -12,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	ann "zirmeto-annotations"
 )
 
 const maxAnnotationBatchMeetings = 100

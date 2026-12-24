@@ -1,6 +1,6 @@
 # Lifecycle events (webhooks)
 
-Cassini can POST signed JSON events to one HTTP receiver when a recording moves
+Zirmeto can POST signed JSON events to one HTTP receiver when a recording moves
 through its lifecycle. This is the integration surface for automation: post a
 summary to a channel, notify an incident tool, update a wiki, or start a
 downstream process without polling the operator or parsing the `.opus`
@@ -10,7 +10,7 @@ Events are opt-in. The receiver is configured in the running app, not in
 AppAPI's creation-time deploy environment, so enabling events, rotating the
 secret or changing the allow-list does not require recreating the ExApp.
 
-Events are an early feature and the contract is experimental until Cassini
+Events are an early feature and the contract is experimental until Zirmeto
 1.0. Event names, payload fields and the settings endpoint may change in any
 release before then, stable releases included; every change is listed in the
 changelog.
@@ -71,11 +71,11 @@ A body that is not valid JSON, or has a field not listed above, is a plain
 
 ```http
 PUT operator/settings/webhook
-{"url": "https://flows.example/hooks/cassini", "secret": "…", "events": ["summary.completed"]}
+{"url": "https://flows.example/hooks/zirmeto", "secret": "…", "events": ["summary.completed"]}
 
 200 OK
 {
-  "url": "https://flows.example/hooks/cassini",
+  "url": "https://flows.example/hooks/zirmeto",
   "secret_set": true,
   "events": ["summary.completed"],
   "timeout_seconds": 10,
@@ -136,7 +136,7 @@ retried, not counted in `delivery`, and sent whatever `events` lists.
   "id": "evt_01K2...",
   "type": "webhook.test",
   "at": "2026-11-17T09:10:02.000000000Z",
-  "cassini_version": "0.4.0",
+  "zirmeto_version": "0.4.0",
   "data": {}
 }
 ```
@@ -148,7 +148,7 @@ should answer it with a `2xx` and ignore it.
 |---|---|
 | `200 {"status": 204, "duration_ms": 182}` | The receiver answered. Any status is reported, a `3xx`, `4xx` or `5xx` included; only a `2xx` means real events will be accepted. |
 | `200 {"error": "dial tcp 10.0.0.5:443: connect: connection refused", "duration_ms": 3}` | There was no HTTP answer: the connection was refused, the name did not resolve, or nothing came back within the timeout (`no answer within 10s`). |
-| `200 {"error": "address not allowed: link-local/metadata (169.254.169.254)", "error_code": "webhook_address_not_allowed", "duration_ms": 1}` | The receiver's address, or the address its name resolves to, is one Cassini never connects to (see [Security and privacy](#security-and-privacy)). |
+| `200 {"error": "address not allowed: link-local/metadata (169.254.169.254)", "error_code": "webhook_address_not_allowed", "duration_ms": 1}` | The receiver's address, or the address its name resolves to, is one Zirmeto never connects to (see [Security and privacy](#security-and-privacy)). |
 | `409`, `error_code: webhook_not_configured` | No receiver is saved. |
 
 The route is new in `info.xml`: an in-place deploy that keeps the same
@@ -202,7 +202,7 @@ Every POST has the same envelope:
   "id": "evt_01K2...",
   "type": "summary.completed",
   "at": "2026-11-11T14:03:21.000000000Z",
-  "cassini_version": "0.4.0-alpha.2",
+  "zirmeto_version": "0.4.0-alpha.2",
   "data": {
     "job_id": "01K2...",
     "attempt_number": 1,
@@ -217,7 +217,7 @@ Every POST has the same envelope:
 ```
 
 `data` always has `job_id` and `attempt_number`. The common fields below are
-added only when Cassini knows them as the event is queued, so a receiver must
+added only when Zirmeto knows them as the event is queued, so a receiver must
 treat each of them as optional, on every event:
 
 | Field | Value, and when it is present |
@@ -226,7 +226,7 @@ treat each of them as optional, on every event:
 | `record_finished_at` | When the recording stopped. Present from `recording.stopped` on. |
 | `started_at` | When the meeting started: the start the published meeting states once it has one, otherwise the recorder's start. Present from `recording.started` on. |
 | `duration_seconds` | How long the meeting runs: the length of the published audio once it is known, otherwise the time from `record_started_at` to `record_finished_at`. Present from `recording.stopped` on. |
-| `room_name` | The Talk conversation's name. Cassini asks Talk for it just after the recorder starts, so it is usually missing on `recording.started`. It stays missing on every later event if Talk did not answer. |
+| `room_name` | The Talk conversation's name. Zirmeto asks Talk for it just after the recorder starts, so it is usually missing on `recording.started`. It stays missing on every later event if Talk did not answer. |
 | `title` | The published meeting's title. Before publication, the title it will be published with: the room's name, or for a one-to-one call the two participants' names. Missing while neither is known, which is usual on `recording.started`. |
 
 The event-specific fields in the catalog are added to them. Every time is UTC,
@@ -243,11 +243,11 @@ Headers on every request:
 
 | Header | Value |
 |---|---|
-| `X-Cassini-Event` | Event type, e.g. `summary.completed` |
-| `X-Cassini-Delivery` | Event id, unique per event; use it to deduplicate |
-| `X-Cassini-Timestamp` | Unix seconds when the request was signed |
-| `X-Cassini-Signature` | `sha256=<hex>` |
-| `User-Agent` | `Cassini/<version>` |
+| `X-Zirmeto-Event` | Event type, e.g. `summary.completed` |
+| `X-Zirmeto-Delivery` | Event id, unique per event; use it to deduplicate |
+| `X-Zirmeto-Timestamp` | Unix seconds when the request was signed |
+| `X-Zirmeto-Signature` | `sha256=<hex>` |
+| `User-Agent` | `Zirmeto/<version>` |
 
 The signature is:
 
@@ -271,7 +271,7 @@ if !hmac.Equal([]byte(expected), []byte(header)) {
 
 A receiver can reject timestamps outside a short window (for example five
 minutes) to limit replay. Delivery ids are stable across retries, so a
-receiver should deduplicate by `X-Cassini-Delivery`.
+receiver should deduplicate by `X-Zirmeto-Delivery`.
 
 ## Delivery and retries
 
@@ -322,15 +322,15 @@ given up: a delivery wins.
 1. Create a Windmill webhook trigger and set its URL as the receiver address
    in Operator › Settings › Webhooks (or `url` with
    `PUT operator/settings/webhook`).
-2. In the trigger script, verify `X-Cassini-Signature` with the shared secret.
+2. In the trigger script, verify `X-Zirmeto-Signature` with the shared secret.
 3. Tick only `summary.completed` (`"events": ["summary.completed"]`), and
    answer `webhook.test` with a `2xx`.
 4. Post the summary excerpt to Mattermost or Talk.
-5. Deduplicate on `X-Cassini-Delivery`.
+5. Deduplicate on `X-Zirmeto-Delivery`.
 
 The `data` object already includes the Markdown summary and, when Talk has
-told Cassini the room's name, the meeting title and room name, so the flow
-does not need to call back into Cassini.
+told Zirmeto the room's name, the meeting title and room name, so the flow
+does not need to call back into Zirmeto.
 Send a test event from the panel to check the address and the secret before
 the first meeting.
 
@@ -353,7 +353,7 @@ people who can open a meeting are told where they went:
   accepted again is not announced. Meetings shared only with attendees or
   moderators get no chat posts.
 - **The host** is the URL's host only, never its port, path, query or
-  credentials. Cassini names only plain hosts, written as a browser writes
+  credentials. Zirmeto names only plain hosts, written as a browser writes
   them: ASCII names (an international name in its `xn--` form), dotted
   decimal IPv4, compressed IPv6. Any other address is refused on save while
   `summary.completed` is ticked. A receiver saved by 0.4.0 with another
@@ -375,7 +375,7 @@ setting (**Administration settings › Talk › Recording consent**).
 - It never sees audio, raw transcripts, Nextcloud credentials or Talk tokens.
 - Prefer a receiver on the same trusted network. If the receiver is remote,
   terminate TLS in front of it.
-- Cassini never connects a webhook request, real or test, to a link-local or
+- Zirmeto never connects a webhook request, real or test, to a link-local or
   cloud-metadata address: `169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`
   (AWS), `fd20:ce::254` (GCP), `fd00:c1::a9fe:a9fe` (Oracle Cloud),
   `100.100.100.200` (Alibaba Cloud) and
@@ -386,7 +386,7 @@ setting (**Administration settings › Talk › Recording consent**).
   save as well.
   Private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) and
   loopback are allowed. When an HTTP proxy is configured through the
-  environment (`HTTP_PROXY`, `HTTPS_PROXY`), Cassini connects to the proxy,
+  environment (`HTTP_PROXY`, `HTTPS_PROXY`), Zirmeto connects to the proxy,
   and the check applies to the proxy's address only.
 - Keep the secret out of logs and client-side code; rotate it with a `PUT`,
   then update the receiver's configuration. Requests the receiver rejects in

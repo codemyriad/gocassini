@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"gocassini/internal/modelstore"
+	"zirmeto-nc/internal/modelstore"
 )
 
 // STTQuality selects a hardware-adaptive (device, model, threads) policy. It
@@ -87,8 +87,8 @@ func ResolveDevice(explicit string) string {
 // the tiers trade accuracy for speed: best=Ultra fp32, balanced=Ultra int8,
 // fast=110M CTC.
 //
-// The operator (cassini-operator/internal/operator/device.go) and the app
-// (cassini-app src/speechModels.ts, src/operator/pipelineStatus.ts) keep copies
+// The operator (zirmeto-operator/internal/operator/device.go) and the app
+// (zirmeto-app src/speechModels.ts, src/operator/pipelineStatus.ts) keep copies
 // of this map; change all four together.
 func ModelForQuality(q STTQuality, device string) ModelID {
 	if strings.EqualFold(device, "cuda") {

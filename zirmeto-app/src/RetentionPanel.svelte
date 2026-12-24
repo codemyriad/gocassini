@@ -2,7 +2,7 @@
   import { createEventDispatcher, onMount, onDestroy } from "svelte";
   import { unsavedChanges, leavePrompt, guardLeave } from "./operator/unsaved";
   import type { OperatorClient } from "./operator/client";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import { changeRetentionMode, retentionLabel, type RetentionSettings } from "./operator/retention";
   import RetentionPolicyField from "./RetentionPolicyField.svelte";
   import { notifyRetentionChanged } from "./operator/retentionSignal";

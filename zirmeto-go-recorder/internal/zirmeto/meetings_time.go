@@ -1,15 +1,15 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
 	"strings"
 	"time"
 
-	"gocassini/internal/meetingcontext"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/meetingcontext"
+	"zirmeto-nc/internal/portable"
 )
 
-// meetingsLocationKey carries the zone `cassini meetings` renders and reads
+// meetingsLocationKey carries the zone `zirmeto-nc meetings` renders and reads
 // times in. Commands run with time.Local; tests inject a fixed zone through
 // the context instead of changing time.Local for the whole process.
 type meetingsLocationKey struct{}

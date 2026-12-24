@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test for the Cassini ExApp image.
+# End-to-end test for the Zirmeto ExApp image.
 #
 # Runs the production image with the same env vars Nextcloud's AppAPI would
 # inject on a real install, then verifies the contract from the outside:
@@ -8,7 +8,7 @@
 #     accepted; missing/wrong header is rejected with 401
 #   - PUT /enabled and POST /init lifecycle callbacks return 200
 #   - Operator JSON API works under the configured BasePath
-#   - The unified Cassini SPA (/viewer) serves content (D-420)
+#   - The unified Zirmeto SPA (/viewer) serves content (D-420)
 #   - Direct probe without the AppAPI header returns 401 (the
 #     proper middleware test, per the planning doc)
 #
@@ -25,12 +25,12 @@ source "$SCRIPT_DIR/lib-exapp-manifest.sh"
 
 : "${IMAGE_REF:?IMAGE_REF must be set}"
 PORT="${PORT:-18080}"
-CONTAINER_NAME="cassini-exapp-e2e-$$"
+CONTAINER_NAME="zirmeto-exapp-e2e-$$"
 APP_SECRET="${APP_SECRET:-ci-secret-$(head -c 8 /dev/urandom | base64 | tr -d '/+=' | head -c 16)}"
 APP_ID="${APP_ID:-$(exapp_app_id "$INFO_XML")}"
 APP_VERSION="${APP_VERSION:-$(exapp_app_version "$INFO_XML")}"
 AA_VERSION="${AA_VERSION:-5.0.0}"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-e2e-$$}"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-e2e-$$}"
 mkdir -p "${LOG_DIR}"
 
 log() {
@@ -69,7 +69,7 @@ docker run -d \
   -e APP_SECRET="${APP_SECRET}" \
   -e AA_VERSION="${AA_VERSION}" \
   -p "${PORT}:8080" \
-  --entrypoint /usr/local/bin/cassini-operator \
+  --entrypoint /usr/local/bin/zirmeto-operator \
   "${IMAGE_REF}" >/dev/null
 
 log "waiting for HTTP listener (middleware should refuse unauth requests)"
@@ -159,7 +159,7 @@ got=$(curl_with_headers POST /init \
   -H "EX-APP-VERSION: ${APP_VERSION}")
 assert_status "POST /init (replay, idempotent)" 200 "${got}"
 
-# --- Static SPA through AppAPI middleware (D-420: one unified Cassini SPA at
+# --- Static SPA through AppAPI middleware (D-420: one unified Zirmeto SPA at
 #     /viewer, served to every logged-in user; the operator surface is gated
 #     inside the app and the operator JSON API stays ADMIN) ---
 
@@ -171,15 +171,15 @@ assert_status "GET /viewer/ WITH user auth" 200 "${got}"
 
 # A 200 on the SPA root only proves the proxy didn't refuse — it doesn't prove
 # the SPA actually shipped in the image. Pin the body shape against
-# cassini-app/index.html so a missing/broken bundle fails here instead of
+# zirmeto-app/index.html so a missing/broken bundle fails here instead of
 # surfacing later as a blank page in a real Nextcloud install.
 body=$(curl -sS -X GET \
   -H "$(auth_header alice)" \
   -H "EX-APP-ID: ${APP_ID}" \
   -H "EX-APP-VERSION: ${APP_VERSION}" \
   "http://127.0.0.1:${PORT}/viewer/")
-if grep -qF "<title>Cassini</title>" <<<"${body}"; then
-  log "OK   GET /viewer/ returns the cassini SPA HTML (title marker present)"
+if grep -qF "<title>Zirmeto</title>" <<<"${body}"; then
+  log "OK   GET /viewer/ returns the zirmeto SPA HTML (title marker present)"
 else
   log "FAIL GET /viewer/ body did not contain the SPA title marker"
   log "first 200 chars of response: ${body:0:200}"
@@ -209,7 +209,7 @@ log 'OK   saved recording setup is redacted'
 # --- Saved state persistence after restart ---
 
 log "restarting container; saved state should survive only if the data path is persistent"
-# State lives in /var/lib/cassini-operator inside the container. With docker
+# State lives in /var/lib/zirmeto-operator inside the container. With docker
 # restart (not run -rm), the same writable layer is reused.
 docker restart "${CONTAINER_NAME}" >/dev/null
 for attempt in $(seq 1 30); do

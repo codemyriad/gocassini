@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // The published format draws one line through the middle of this file: a body
@@ -28,8 +28,8 @@ func TestInspectRepeatedBodyChunkShowsNoManifestField(t *testing.T) {
 		t.Fatalf("a repeated load-bearing tag reported success: %q", out.String())
 	}
 	got := out.String()
-	if !strings.Contains(got, "cassini=invalid-cassini-metadata") {
-		t.Errorf("expected cassini=invalid-cassini-metadata, got %q", got)
+	if !strings.Contains(got, "zirmeto=invalid-zirmeto-metadata") {
+		t.Errorf("expected zirmeto=invalid-zirmeto-metadata, got %q", got)
 	}
 	// "The consumer MUST NOT show any manifest field."
 	for _, leaked := range []string{"Weekly Sync", "mtg_", "transcript id=", "payload encoding="} {
@@ -51,7 +51,7 @@ func TestInspectMissingBodyChunkKeepsTheFileState(t *testing.T) {
 		t.Fatalf("an unreadable body reported success: %q", out.String())
 	}
 	got := out.String()
-	if strings.Contains(got, "cassini=invalid-cassini-metadata") {
+	if strings.Contains(got, "zirmeto=invalid-zirmeto-metadata") {
 		t.Errorf("an unreadable body is that transcript's problem, not the file's; got %q", got)
 	}
 	// The meeting is still good, and the reader still says what it lost.

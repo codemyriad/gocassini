@@ -37,18 +37,18 @@
 # and, optionally, a function talk_rt_cleanup_hook, run by the EXIT trap
 # before the stack is torn down.
 
-TALK_RT_PREFIX="${TALK_RT_PREFIX:-cassini-talk-rec-e2e}"
+TALK_RT_PREFIX="${TALK_RT_PREFIX:-zirmeto-talk-rec-e2e}"
 TALK_RT_LOG_TAG="${TALK_RT_LOG_TAG:-talk-rec-e2e}"
 TALK_RT_COMPOSE_PROFILES="${TALK_RT_COMPOSE_PROFILES:-}"
 # Every scenario family built on this lib. CI runs one of them per GPU job
 # (D-1228), but local runs and older branches use either prefix on the same
 # single-runner GPU host, so each run's sweep reaps all of them: on one
 # runner any match is debris, whichever scenario leaked it.
-TALK_RT_SWEEP_PREFIXES=(cassini-talk-rec-e2e cassini-summary-tpl-e2e)
+TALK_RT_SWEEP_PREFIXES=(zirmeto-talk-rec-e2e zirmeto-summary-tpl-e2e)
 
 # ---- Configuration --------------------------------------------------------
 
-: "${IMAGE_REF:?IMAGE_REF must be set, e.g. ghcr.io/codemyriad/gocassini:latest}"
+: "${IMAGE_REF:?IMAGE_REF must be set, e.g. ghcr.io/codemyriad/zirmeto-nc:latest}"
 
 PROJECT_NAME="${PROJECT_NAME:-${TALK_RT_PREFIX}-$$}"
 APP_ID="${APP_ID:-$(exapp_app_id "$INFO_XML")}"
@@ -137,12 +137,12 @@ talk_rt_cleanup() {
   if declare -F talk_rt_cleanup_hook >/dev/null; then
     talk_rt_cleanup_hook "$rc" || true
   fi
-  docker logs "$CONTAINER_NAME" >"$LOG_DIR/cassini-exapp.log" 2>&1 || true
+  docker logs "$CONTAINER_NAME" >"$LOG_DIR/zirmeto-exapp.log" 2>&1 || true
   compose logs nextcloud >"$LOG_DIR/nextcloud.log" 2>&1 || true
   compose logs signaling >"$LOG_DIR/signaling.log" 2>&1 || true
   if [[ $rc -ne 0 ]]; then
     log "logs in $LOG_DIR"
-    for f in cassini-exapp nextcloud signaling; do
+    for f in zirmeto-exapp nextcloud signaling; do
       if [[ -s "$LOG_DIR/$f.log" ]]; then
         log "--- last 60 lines of $f ---"
         tail -n 60 "$LOG_DIR/$f.log" | sed 's/^/    /' || true
@@ -232,17 +232,17 @@ talk_rt_phase1_stack() {
   # ExApp, legacy recording backend (phase 5 re-points recording_servers at
   # this script's own operator container). The run-scoped PROJECT_NAME,
   # NEXTCLOUD_HOST_PORT, and SIGNALING_CONF exports above flow through
-  # `cassini dev stack up` into compose/bootstrap; plain `up` (no --reset)
+  # `zirmeto-nc dev stack up` into compose/bootstrap; plain `up` (no --reset)
   # because the PID-scoped project is fresh by construction and the stale-run
   # sweep above already reaped debris.
   export PROJECT_NAME
-  "$REPO_ROOT/bin/cassini" dev stack up \
+  "$REPO_ROOT/bin/zirmeto-nc" dev stack up \
     --public-mode local-http \
     --services full \
-    --cassini none \
+    --zirmeto none \
     --recording-backend legacy \
     >"$LOG_DIR/stack-up.log" 2>&1 \
-    || { tail -n 40 "$LOG_DIR/stack-up.log"; fail "cassini dev stack up failed"; }
+    || { tail -n 40 "$LOG_DIR/stack-up.log"; fail "zirmeto-nc dev stack up failed"; }
   log "OK stack up + bootstrap (Talk + signaling configured) at $NC_URL_HOST"
 
   # Nextcloud and Talk run inside the compose network while the GPU-enabled
@@ -276,15 +276,15 @@ talk_rt_phase2_appapi() {
 
 talk_rt_phase3_exapp() {
   # ============================================================================
-  # Phase 3: run cassini-exapp container on the compose network
+  # Phase 3: run zirmeto-exapp container on the compose network
   # ============================================================================
-  phase 3 "Start cassini-exapp ($IMAGE_REF) on the compose network"
+  phase 3 "Start zirmeto-exapp ($IMAGE_REF) on the compose network"
 
   docker pull "$IMAGE_REF" >>"$LOG_DIR/docker.log" 2>&1 || true
 
   # Both state dirs are mounted volumes (see OPERATOR_VOLUME). A new volume
   # starts as a copy of the image's directory, so the operator's record
-  # doctor still finds /var/lib/cassini-operator/tmp. /srv/cassini-site must
+  # doctor still finds /var/lib/zirmeto-operator/tmp. /srv/zirmeto-site must
   # be a mount too: on the container's overlayfs, publish promote hits EXDEV
   # on dir rename. Everything reads them through `docker exec`.
 
@@ -293,7 +293,7 @@ talk_rt_phase3_exapp() {
   # Talk's POSTs).
   # Override the default entrypoint (exapp-start.sh) which expects HaRP env
   # vars (HP_FRP_ADDRESS etc) that we don't have outside a real AppAPI deploy.
-  # Run cassini-operator directly with AppAPI-shaped environment variables.
+  # Run zirmeto-operator directly with AppAPI-shaped environment variables.
   # Detect CUDA variant from the image tag so the harness works against both
   # CPU and GPU exapp images without a separate runbook. The CUDA image tags
   # end in -cuda (per .github/workflows/publish-exapp-image.yml) and the
@@ -315,8 +315,8 @@ talk_rt_phase3_exapp() {
     --name "$CONTAINER_NAME" \
     --network host \
     "${GPU_ARGS[@]}" \
-    -v "$OPERATOR_VOLUME:/var/lib/cassini-operator" \
-    -v "$SITE_VOLUME:/srv/cassini-site" \
+    -v "$OPERATOR_VOLUME:/var/lib/zirmeto-operator" \
+    -v "$SITE_VOLUME:/srv/zirmeto-site" \
     -e CASSINI_MODEL_MIRROR \
     -e "APP_HOST=0.0.0.0" \
     -e "APP_PORT=${OPERATOR_HOST_PORT}" \
@@ -333,13 +333,13 @@ talk_rt_phase3_exapp() {
     -e "CASSINI_APPAPI_REQUIRED=true" \
     -e "CASSINI_PUBLISH_SINK=local" \
     "${STT_DEVICE_ENV[@]}" \
-    --entrypoint /usr/local/bin/cassini-operator \
+    --entrypoint /usr/local/bin/zirmeto-operator \
     "$IMAGE_REF" \
     >>"$LOG_DIR/docker.log" 2>&1
 
   # Wait for /heartbeat to answer. Operator is on host network, listens on
   # OPERATOR_HOST_PORT directly on the host's loopback.
-  log "waiting for cassini-exapp /heartbeat"
+  log "waiting for zirmeto-exapp /heartbeat"
   DEADLINE=$(( SECONDS + 60 ))
   HB_OK=0
   while (( SECONDS < DEADLINE )); do
@@ -348,12 +348,12 @@ talk_rt_phase3_exapp() {
     if [[ "$status" == "200" ]]; then HB_OK=1; break; fi
     sleep 2
   done
-  [[ $HB_OK -eq 1 ]] || fail "cassini-exapp /heartbeat never reached 200"
-  log "OK cassini-exapp heartbeat 200"
+  [[ $HB_OK -eq 1 ]] || fail "zirmeto-exapp /heartbeat never reached 200"
+  log "OK zirmeto-exapp heartbeat 200"
 
   # Register the already-running container as an ExApp. Merely registering its
   # daemon does not tell Nextcloud the APP_SECRET: without this matching app row,
-  # Cassini's act-as-owner Talk OCS lookup is rejected and roomName can never
+  # Zirmeto's act-as-owner Talk OCS lookup is rejected and roomName can never
   # reach the catalog even though roomId (derived locally from the token) does.
   # Keep the routes manifest-derived so AppAPI validates the same application
   # identity shipped by this image.
@@ -366,7 +366,7 @@ talk_rt_phase3_exapp() {
     --argjson port "$OPERATOR_HOST_PORT" \
     '{
        appid:               $appid,
-       name:                "Cassini",
+       name:                "Zirmeto",
        daemon_config_name:  "manual_install",
        version:             $version,
        secret:              $secret,
@@ -413,9 +413,9 @@ talk_rt_phase4_recording_servers() {
   WELCOME=$(compose exec -T nextcloud sh -c \
     "curl -sf $TALK_BACKEND_URL_INTERNAL/api/v1/welcome" 2>/dev/null || true)
   if [[ "$WELCOME" != *'"version":1'* ]]; then
-    fail "Talk welcome from Nextcloud → gocassini failed (got: ${WELCOME:-<empty>})"
+    fail "Talk welcome from Nextcloud → zirmeto failed (got: ${WELCOME:-<empty>})"
   fi
-  log "OK Talk reaches gocassini /api/v1/welcome"
+  log "OK Talk reaches zirmeto /api/v1/welcome"
 }
 
 talk_rt_phase5_room_and_bots() {
@@ -515,7 +515,7 @@ talk_rt_phase5_room_and_bots() {
 
 talk_rt_phase6_record() {
   # ============================================================================
-  # Phase 6: trigger Talk recording via OCS; Talk fires HMAC POST at gocassini
+  # Phase 6: trigger Talk recording via OCS; Talk fires HMAC POST at zirmeto
   # ============================================================================
   phase 6 "Trigger Talk recording via OCS POST /apps/spreed/api/v1/recording"
 
@@ -531,7 +531,7 @@ talk_rt_phase6_record() {
   log "OCS recording trigger response: ${TRIGGER_RESP:0:200}"
 
   # Within a few seconds Talk should call /api/v1/room/$ROOM_TOKEN on
-  # gocassini with the HMAC headers. Confirm by tailing the operator log.
+  # zirmeto with the HMAC headers. Confirm by tailing the operator log.
   log "waiting for operator to log Talk-started callback (up to 30s)"
   DEADLINE=$(( SECONDS + 30 ))
   until docker logs "$CONTAINER_NAME" 2>&1 | grep -qE "record started id="; do
@@ -573,11 +573,11 @@ talk_rt_phase7_await_publish() {
   # v3 int8 on 30s of audio takes ~10-20s on CPU), then publish. Generous
   # timeout:
   PUBLISH_DEADLINE=$(( SECONDS + RECORD_DURATION_SECONDS + 180 ))
-  log "waiting for /srv/cassini-site/published/meetings/<id>.opus (up to $((PUBLISH_DEADLINE - SECONDS))s)"
+  log "waiting for /srv/zirmeto-site/published/meetings/<id>.opus (up to $((PUBLISH_DEADLINE - SECONDS))s)"
   PUBLISHED_OPUS=""
   while (( SECONDS < PUBLISH_DEADLINE )); do
     CANDIDATE=$(docker exec "$CONTAINER_NAME" \
-      sh -c 'ls /srv/cassini-site/published/meetings/*.opus 2>/dev/null | head -n1' \
+      sh -c 'ls /srv/zirmeto-site/published/meetings/*.opus 2>/dev/null | head -n1' \
       || true)
     if [[ -n "$CANDIDATE" ]] && \
        docker exec "$CONTAINER_NAME" test -s "$CANDIDATE"; then
@@ -616,7 +616,7 @@ CATALOG_HOST_PATH="$LOG_DIR/published-catalog.json"
 CATALOG_DEADLINE=$(( SECONDS + 90 ))
 CATALOG_READY=0
 while (( SECONDS < CATALOG_DEADLINE )); do
-  if docker exec "$CONTAINER_NAME" cat /srv/cassini-site/published/catalog.json \
+  if docker exec "$CONTAINER_NAME" cat /srv/zirmeto-site/published/catalog.json \
        >"$CATALOG_HOST_PATH" 2>/dev/null &&
      CATALOG_PATH="$CATALOG_HOST_PATH" python3 -c \
        'import json,os,sys; sys.exit(0 if json.load(open(os.environ["CATALOG_PATH"])).get("meetings") else 1)' \
@@ -671,11 +671,11 @@ log "OK catalog carries room: name=$ROOM_NAME"
 
 talk_rt_phase7c_no_talk_upload() {
 # ============================================================================
-# Phase 7c: assert Cassini uploaded NOTHING to Talk's recording store
+# Phase 7c: assert Zirmeto uploaded NOTHING to Talk's recording store
 # ============================================================================
-phase 7c "Assert Cassini uploaded nothing to Talk's recording store"
+phase 7c "Assert Zirmeto uploaded nothing to Talk's recording store"
 
-# Cassini never uses Talk's OCS recording-store endpoint, for any file
+# Zirmeto never uses Talk's OCS recording-store endpoint, for any file
 # (D-551). A meeting reaches Nextcloud exactly once, as the published .opus
 # under the canonical recordings root — the only tree covered by the per-file
 # ACL model the read proxy enforces (D-521). A raw .mkv filed into the room
@@ -706,7 +706,7 @@ case "$DAV_STATUS" in
   207)
     # The folder exists (a previous run, an unrelated Talk recording, or a
     # pre-created tree). It must contain no files — only the collection itself.
-    TALK_RT_LOG_TAG="$TALK_RT_LOG_TAG" python3 - "$DAV_PROPFIND" <<'PY' || fail "Cassini uploaded a file to Talk's recording store (PROPFIND response: $DAV_PROPFIND)"
+    TALK_RT_LOG_TAG="$TALK_RT_LOG_TAG" python3 - "$DAV_PROPFIND" <<'PY' || fail "Zirmeto uploaded a file to Talk's recording store (PROPFIND response: $DAV_PROPFIND)"
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -733,7 +733,7 @@ for resp in ET.parse(sys.argv[1]).getroot().findall("d:response", ns):
 
 if files:
     print(
-        f"{TAG} FAIL Talk's recording folder is not empty — Cassini "
+        f"{TAG} FAIL Talk's recording folder is not empty — Zirmeto "
         f"must never upload through the recording store (D-551): {files}",
         file=sys.stderr,
     )
@@ -756,16 +756,16 @@ phase 7d "Levenshtein-check transcript vs scenario expected text"
 
 # Recover the transcript by decoding it back OUT of the published .opus, not
 # from the build bundle. This proves the published artifact actually EMBEDS the
-# expected transcript (D-429): `cassini inspect --transcript` reads the default
+# expected transcript (D-429): `zirmeto-nc inspect --transcript` reads the default
 # words transcript from the portable .opus's CASSINI_TX_<id>_PAYLOAD_* tags and
 # emits transcript.words.v1.json — the exact inverse of the transcript
 # packer. The Levenshtein check below then runs against THAT .opus-derived
 # transcript.
 TRANSCRIPT_HOST="$LOG_DIR/transcript.words.v1.json"
 if ! docker exec "$CONTAINER_NAME" \
-  cassini inspect --transcript "$PUBLISHED_OPUS" >"$TRANSCRIPT_HOST" 2>"$LOG_DIR/inspect-transcript.err"; then
+  zirmeto-nc inspect --transcript "$PUBLISHED_OPUS" >"$TRANSCRIPT_HOST" 2>"$LOG_DIR/inspect-transcript.err"; then
   sed 's/^/    /' "$LOG_DIR/inspect-transcript.err" 2>/dev/null | head -n 20 || true
-  fail "cassini inspect --transcript failed to decode transcript from published .opus: $PUBLISHED_OPUS"
+  fail "zirmeto-nc inspect --transcript failed to decode transcript from published .opus: $PUBLISHED_OPUS"
 fi
 if [[ ! -s "$TRANSCRIPT_HOST" ]]; then
   fail "decoded transcript from $PUBLISHED_OPUS is empty"

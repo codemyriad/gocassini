@@ -72,7 +72,7 @@ describe("topic helpers", () => {
 
   it("keeps checked for the worker and validated for the language", () => {
     expect(meetingNote({ enabled: true, state: "not-checked" })).toBe("Topic suggestions: this meeting has not been checked yet.");
-    // One word for a meeting Cassini could not read, whatever the reason.
+    // One word for a meeting Zirmeto could not read, whatever the reason.
     expect(meetingNote({ enabled: true, state: "blocked" })).toBe("Topic suggestions: this meeting could not be checked (checking it failed). An administrator can retry it.");
     expect(UNVALIDATED_NOTE).toBe("Suggestions have not been validated for this meeting's language.");
   });

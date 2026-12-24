@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 func TestExtractMeetingPublishedV1RecoversChunkedTranscriptAndSummary(t *testing.T) {

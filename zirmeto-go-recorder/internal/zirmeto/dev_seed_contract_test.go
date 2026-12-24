@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -66,7 +66,7 @@ func TestSeedPullCurrentAnnotationsEmbedsAcceptedSnapshot(t *testing.T) {
 			return
 		}
 		if r.URL.Path == meetingsTestListPath {
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, oneMeetingCatalog)
 			return
 		}

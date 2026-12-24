@@ -6,10 +6,10 @@ import (
 	"log"
 	"time"
 
-	"gocassini/internal/cassette"
-	"gocassini/internal/config"
-	"gocassini/internal/recorder"
-	"gocassini/internal/talk"
+	"zirmeto-nc/internal/cassette"
+	"zirmeto-nc/internal/config"
+	"zirmeto-nc/internal/recorder"
+	"zirmeto-nc/internal/talk"
 
 	"github.com/pion/rtp"
 )

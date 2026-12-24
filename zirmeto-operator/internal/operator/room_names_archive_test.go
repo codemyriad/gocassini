@@ -24,14 +24,14 @@ func TestRoomNamesRecoverAfterNextcloudStagingCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rt.store.db.Exec(`UPDATE jobs SET artifact_site_path='CassiniRecordings' WHERE id='old'`); err != nil {
+	if _, err := rt.store.db.Exec(`UPDATE jobs SET artifact_site_path='ZirmetoRecordings' WHERE id='old'`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rt.store.db.Exec(`UPDATE job_attempts SET stage='done',state='succeeded',publish_finished_at='2026-10-21',artifact_opus_sha256=? WHERE job_id='old'`, digest); err != nil {
 		t.Fatal(err)
 	}
-	rt.cfg.CassiniBin = filepath.Join(t.TempDir(), "cassini")
-	if err := os.WriteFile(rt.cfg.CassiniBin, []byte("#!/bin/sh\n[ \"$1\" = inspect ] && [ \"$2\" = --meeting-identity ] || exit 1\nprintf '%s\\n' '{\"roomId\":\"opaque-existing\",\"jobId\":\"old\",\"attemptNumber\":1}'\n"), 0700); err != nil {
+	rt.cfg.ZirmetoBin = filepath.Join(t.TempDir(), "zirmeto")
+	if err := os.WriteFile(rt.cfg.ZirmetoBin, []byte("#!/bin/sh\n[ \"$1\" = inspect ] && [ \"$2\" = --meeting-identity ] || exit 1\nprintf '%s\\n' '{\"roomId\":\"opaque-existing\",\"jobId\":\"old\",\"attemptNumber\":1}'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	raw := json.RawMessage(`{"id":"old","roomId":"opaque-existing","roomName":"Alice","audioPath":"./meetings/old.opus"}`)

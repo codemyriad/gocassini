@@ -66,7 +66,7 @@ func (s *annotationService) remoteRetentionCapability(ctx context.Context) error
 	}
 	exists, err := s.exapp.privateArchiveRoot(ctx, client)
 	if err != nil || !exists {
-		return fmt.Errorf("Cassini archive must be an existing private home folder")
+		return fmt.Errorf("Zirmeto archive must be an existing private home folder")
 	}
 	return nil
 }

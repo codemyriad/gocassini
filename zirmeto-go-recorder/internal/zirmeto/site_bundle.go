@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -47,7 +47,7 @@ func PrepareSiteBundle(outDir string) (SiteBundle, error) {
 	}
 	bundle := SiteBundle{
 		RootDir:      rootDir,
-		ManifestPath: filepath.Join(rootDir, "cassini.json"),
+		ManifestPath: filepath.Join(rootDir, "zirmeto.json"),
 	}
 	if err := writeSiteManifest(bundle, SiteBundleManifest{
 		State: bundleStatePreparing,
@@ -83,13 +83,13 @@ func LoadSiteBundle(path string) (LoadedSiteBundle, bool, error) {
 
 	root := path
 	if !info.IsDir() {
-		if filepath.Base(path) != "cassini.json" {
+		if filepath.Base(path) != "zirmeto.json" {
 			return LoadedSiteBundle{}, false, nil
 		}
 		root = filepath.Dir(path)
 	}
 
-	manifestPath := filepath.Join(root, "cassini.json")
+	manifestPath := filepath.Join(root, "zirmeto.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		if os.IsNotExist(err) {

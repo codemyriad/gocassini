@@ -27,16 +27,16 @@ func TestStorageUsageReportsRecordingAndBuildLocations(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/xml")
 		switch r.URL.Path {
-		case "/remote.php/dav/files/cassini/CassiniRecordings":
+		case "/remote.php/dav/files/zirmeto/ZirmetoRecordings":
 			_, _ = w.Write([]byte(davSizesXML(
-				"CassiniRecordings", true, 0,
-				"CassiniRecordings/catalog.json", false, 5,
-				"CassiniRecordings/meetings", true, 0,
+				"ZirmetoRecordings", true, 0,
+				"ZirmetoRecordings/catalog.json", false, 5,
+				"ZirmetoRecordings/meetings", true, 0,
 			)))
-		case "/remote.php/dav/files/cassini/CassiniRecordings/meetings":
+		case "/remote.php/dav/files/zirmeto/ZirmetoRecordings/meetings":
 			_, _ = w.Write([]byte(davSizesXML(
-				"CassiniRecordings/meetings", true, 0,
-				"CassiniRecordings/meetings/one.opus", false, 7,
+				"ZirmetoRecordings/meetings", true, 0,
+				"ZirmetoRecordings/meetings/one.opus", false, 7,
 			)))
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
@@ -215,7 +215,7 @@ func davSizesXML(entries ...any) string {
 		if collection {
 			resourceType = "<d:collection/>"
 		}
-		out += "<d:response><d:href>/remote.php/dav/files/cassini/" + rel + "</d:href><d:propstat><d:prop><d:resourcetype>" + resourceType + "</d:resourcetype><d:getcontentlength>" + strconv.Itoa(size) + "</d:getcontentlength></d:prop></d:propstat></d:response>"
+		out += "<d:response><d:href>/remote.php/dav/files/zirmeto/" + rel + "</d:href><d:propstat><d:prop><d:resourcetype>" + resourceType + "</d:resourcetype><d:getcontentlength>" + strconv.Itoa(size) + "</d:getcontentlength></d:prop></d:propstat></d:response>"
 	}
 	return `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">` + out + `</d:multistatus>`
 }

@@ -5,29 +5,29 @@ const shell = {
   // The shell's own chrome: the tabs, and the notices above them.
   app: {
     // Label of the navigation holding the two tabs below.
-    nav_label: "Cassini surfaces",
+    nav_label: "Zirmeto surfaces",
     // Tab: the meeting list and meetings.
     tab_browse: "Browse",
     retention_load_failed: "Could not load retention settings.",
     // Shown above the retention reminder. {detail} is the server's error, in English.
     retention_dismiss_failed: "Could not dismiss the reminder: {detail}",
   },
-  // A settings section that could not be read from Cassini.
+  // A settings section that could not be read from Zirmeto.
   load_error: {
-    title: "Cassini couldn't read these settings",
-    summary_default: "Try again in a moment. If it still won't load, share the technical details below with Cassini support.",
+    title: "Zirmeto couldn't read these settings",
+    summary_default: "Try again in a moment. If it still won't load, share the technical details below with Zirmeto support.",
     summary_unauthorized: "Sign in to Nextcloud again, then try again.",
     summary_forbidden: "Nextcloud denied access. Make sure you're signed in with an administrator account, then try again.",
-    summary_not_found: "Cassini's storage settings couldn't be found. If you just updated Cassini, check that the update has finished, then try again.",
-    summary_server_error: "Cassini couldn't respond right now. Wait a moment and try again.",
-    summary_unreachable: "Cassini couldn't be reached. Check your connection and try again.",
+    summary_not_found: "Zirmeto's storage settings couldn't be found. If you just updated Zirmeto, check that the update has finished, then try again.",
+    summary_server_error: "Zirmeto couldn't respond right now. Wait a moment and try again.",
+    summary_unreachable: "Zirmeto couldn't be reached. Check your connection and try again.",
   },
   // Renaming a meeting room.
   room_names: {
-    unreachable: "Could not reach Cassini. Your draft is still here.",
+    unreachable: "Could not reach Zirmeto. Your draft is still here.",
     room_gone: "This room is no longer available to you.",
     update_failed: "Could not update the room name.",
-    invalid_response: "Cassini returned an invalid room name. Refresh before trying again.",
+    invalid_response: "Zirmeto returned an invalid room name. Refresh before trying again.",
   },
   // A meeting opened from a link that the reader cannot open yet.
   meeting_access: {
@@ -45,19 +45,19 @@ const shell = {
     not_enough_space: "Not enough space in your Nextcloud Files for this upload.",
     // {status} is an HTTP status code.
     upload_refused: "The upload was refused (HTTP {status}).",
-    upload_unregistered: "This upload is no longer registered with Cassini; add the file again.",
-    upload_unanswered: "Cassini stopped answering during the upload, so it was interrupted; add the file again.",
+    upload_unregistered: "This upload is no longer registered with Zirmeto; add the file again.",
+    upload_unanswered: "Zirmeto stopped answering during the upload, so it was interrupted; add the file again.",
     imports_not_served: "This deployment does not serve meeting imports.",
     item_not_found: "This import is no longer in the list.",
-    identity_unverified: "Cassini could not verify who you are; reload and try again.",
+    identity_unverified: "Zirmeto could not verify who you are; reload and try again.",
     // {status} is an HTTP status code.
     request_failed: "The import request failed (HTTP {status}).",
-    request_timed_out: "Cassini took too long to answer. Try again in a moment.",
+    request_timed_out: "Zirmeto took too long to answer. Try again in a moment.",
     // Searching for people to share an import with. {status} is an HTTP status code.
     people_search_failed: "People search failed (HTTP {status}).",
     // Refusals from the server, by their error_code (#510).
-    refused_busy: "Cassini is busy right now. Try again in a moment.",
-    refused_timed_out: "Cassini took too long to answer. Check Recent imports below before trying again — your upload may already be there.",
+    refused_busy: "Zirmeto is busy right now. Try again in a moment.",
+    refused_timed_out: "Zirmeto took too long to answer. Check Recent imports below before trying again — your upload may already be there.",
     // {limit}: the largest file this server imports, such as "4 GiB" or "500 MiB".
     refused_too_large: "This file is larger than {limit} and can't be imported.",
     refused_add_again: "This upload can't be used any more. Add the file again.",
@@ -67,9 +67,9 @@ const shell = {
   // Preparing a bundle of meetings as context for an AI assistant.
   data_provider: {
     bundle_needs_meetings: "Pick at least one meeting first.",
-    bundle_bad_request: "Cassini could not read that request for a bundle.",
+    bundle_bad_request: "Zirmeto could not read that request for a bundle.",
     bundle_not_found: "One of these meetings is not available to you, or this deployment cannot assemble bundles.",
-    bundle_nextcloud_unreadable: "Cassini could not read these meetings from Nextcloud.",
+    bundle_nextcloud_unreadable: "Zirmeto could not read these meetings from Nextcloud.",
     // {status} is an HTTP status code.
     bundle_failed: "Could not prepare the bundle (HTTP {status}).",
   },
@@ -79,7 +79,7 @@ const shell = {
     // A button for administrators. {place} is the path to the checks, "Operator › Doctor".
     open_doctor: "Open {place}",
     title_failing: "New recordings can't be saved",
-    title_unchecked: "Cassini hasn't checked that it can save recordings",
+    title_unchecked: "Zirmeto hasn't checked that it can save recordings",
     // After the title, for someone who is not an administrator.
     reader_failing: "Calls still work and existing recordings are still here. Ask an administrator to fix this.",
     reader_unchecked: "Existing recordings are still here. New ones may not save until an administrator checks this.",
@@ -91,14 +91,14 @@ const shell = {
     title_recording: "Recording setup isn't finished",
     // After title_recording, for someone who is not an administrator.
     reader_recording: "New calls may not be recorded until an administrator finishes it.",
-    cause_unknown: "Cassini could not confirm its recordings setup.",
+    cause_unknown: "Zirmeto could not confirm its recordings setup.",
     // Why recordings cannot be saved, by the check that failed. Shown to
     // administrators after the title.
     cause: {
       nextcloud_probe: "Nextcloud did not answer the recordings account check.",
-      private_archive: "Cassini could not confirm its recordings folder is private and writable.",
-      sharing_api: "Nextcloud file sharing is unavailable to the Cassini recordings account.",
-      owner_account: "The Cassini recordings account does not exist.",
+      private_archive: "Zirmeto could not confirm its recordings folder is private and writable.",
+      sharing_api: "Nextcloud file sharing is unavailable to the Zirmeto recordings account.",
+      owner_account: "The Zirmeto recordings account does not exist.",
     },
   },
   // SharingNotice.svelte and operator/sharingNotice.ts: what Browse says about
@@ -119,7 +119,7 @@ const shell = {
     // {title}: the recording's title, or its date.
     accept_row_label: "Accept {title}",
     why_accept:
-      "Why? Your account accepts shared files by hand (Personal settings › Sharing), or this server asks everyone to. Cassini never accepts for you.",
+      "Why? Your account accepts shared files by hand (Personal settings › Sharing), or this server asks everyone to. Zirmeto never accepts for you.",
     accept_refused: "Nextcloud did not accept this share.",
     // {status}: an HTTP status code.
     accept_failed: "Could not accept the share (HTTP {status}).",

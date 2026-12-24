@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"io"
 
-	"gocassini/internal/modelstore"
-	"gocassini/internal/passages"
-	"gocassini/internal/topics"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/passages"
+	"zirmeto-nc/internal/topics"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // Trusted backend protocol. The operator supplies current, authorized local
@@ -25,7 +25,7 @@ type passageRequest struct {
 }
 
 func runSearchPassages(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini search_passages", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto search_passages", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	root := fs.String("cache-root", transcribe.DefaultCacheDir(), "installed model store")
 	if err := fs.Parse(args); err != nil {

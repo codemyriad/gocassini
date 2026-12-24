@@ -15,7 +15,7 @@ const (
 	topicsDefaultThreads = 4
 )
 
-// embedThreads is the thread count to pass `cassini topics`, or zero to pass
+// embedThreads is the thread count to pass `zirmeto-nc topics`, or zero to pass
 // none. The administrator's setting comes first, then the CLI's environment
 // variable, which the CLI reads by itself. Otherwise it is up to four threads
 // within the budget a CPU transcription gets, the host's cores minus the

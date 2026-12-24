@@ -1,6 +1,6 @@
 # Operator stack
 
-This page explains the operator backend and its browser clients: the unified Cassini app and the standalone viewer.
+This page explains the operator backend and its browser clients: the unified Zirmeto app and the standalone viewer.
 
 If you want to see this running first, start here:
 
@@ -8,7 +8,7 @@ If you want to see this running first, start here:
 
 ## What this stack is for
 
-The operator stack turns the Cassini file pipeline into a service.
+The operator stack turns the Zirmeto file pipeline into a service.
 
 It adds:
 
@@ -29,10 +29,10 @@ The operator owns job admission, SQLite persistence, work-root artifacts,
 record/build/seal/publish execution, artifact promotion, and retention. It also
 serves the installed app's annotation and insight APIs.
 
-### Cassini app and viewer
+### Zirmeto app and viewer
 
-The Nextcloud app (`cassini-app`) combines the meeting browser from
-`cassini-viewer`, insights, and the administrator-only **Operator** section.
+The Nextcloud app (`zirmeto-app`) combines the meeting browser from
+`zirmeto-viewer`, insights, and the administrator-only **Operator** section.
 That section handles job creation, stop/rerun actions, attempt inspection,
 live status, and setup/settings.
 
@@ -51,7 +51,7 @@ The standalone `deployment/compose.yml` bundle has two services:
 ```text
 browser -> viewer -> shared published-site volume (read-only)
 app Vite server -> operator API -> SQLite and work root
-                               -> cassini CLI subprocesses
+                               -> zirmeto CLI subprocesses
                                -> shared published-site volume
 ```
 
@@ -62,12 +62,12 @@ control-panel Compose service. See [Local developer stack](./local-developer-sta
 
 The operator is an **orchestrator**, not a second implementation of the media pipeline.
 
-It shells out to the Cassini CLI for stage execution:
+It shells out to the Zirmeto CLI for stage execution:
 
-- `cassini doctor --target record`
-- `cassini record`
-- `cassini build`
-- `cassini publish`
+- `zirmeto-nc doctor --target record`
+- `zirmeto-nc record`
+- `zirmeto-nc build`
+- `zirmeto-nc publish`
 
 That means:
 
@@ -180,7 +180,7 @@ Sealing uses:
 
 - an in-memory queue
 - exactly one worker
-- a per-run timeout, so a hung `cassini pack` cannot hold the worker forever
+- a per-run timeout, so a hung `zirmeto-nc pack` cannot hold the worker forever
 
 Sealing is off the build worker's critical path — the build hands the job over and
 returns — but it is **not** off the pipeline's. A job cannot become
@@ -200,7 +200,7 @@ Publish is serialized because every successful publish can replace the shared li
 ```text
   record ──▶ build ──▶ seal ──▶ publish ──▶ done
                         │
-                        ├─ cassini pack   runs/<job>--attempt-NNN.meeting
+                        ├─ zirmeto-nc pack   runs/<job>--attempt-NNN.meeting
                         │                   -> runs/<job>--attempt-NNN.seal/<job>.opus
                         ├─ sha256(file)   -> job_attempts.artifact_opus_sha256
                         └─ promote        -> current/<job>.opus   (atomic rename)
@@ -213,16 +213,16 @@ For a new job, the operator:
 1. reserves a recording slot
 2. persists job and attempt `1`
 3. runs record preflight
-4. runs `cassini record`
+4. runs `zirmeto-nc record`
 5. promotes a usable `.run` into `current/`
 6. queues build
-7. runs `cassini build`
+7. runs `zirmeto-nc build`
 8. stamps the Talk room name into the attempt `.meeting`, then promotes it into `current/`
 9. queues seal
-10. runs `cassini pack` on the attempt `.meeting`, producing the attempt's immutable `.opus`
+10. runs `zirmeto-nc pack` on the attempt `.meeting`, producing the attempt's immutable `.opus`
 11. records that file's SHA-256 and promotes it to `current/<job>.opus`
 12. queues publish
-13. runs `cassini publish` on that exact sealed `.opus`, after re-checking its digest
+13. runs `zirmeto-nc publish` on that exact sealed `.opus`, after re-checking its digest
 14. hands the attempt-local `.site` to the publish sink, which verifies the staged asset against the sealed digest and upserts that meeting into the live site root (leaving every other meeting untouched)
 
 ### The seal stage
@@ -245,7 +245,7 @@ Sealing is now a stage of the job:
   because the static-site exporter derives a meeting's catalog id from the input
   file's stem — an attempt-named file would publish a rerun as a second, separate
   meeting.
-- **its failure is a job failure.** `cassini pack` verifies its own output before
+- **its failure is a job failure.** `zirmeto-nc pack` verifies its own output before
   renaming it into place, so a zero exit means packed *and* integrity-checked; the
   operator adds the two things pack cannot report — the file exists, and it is not
   empty — and then records its digest. Anything else ends the job at
@@ -263,7 +263,7 @@ attempt sealed" a verified claim rather than a naming convention.
 
 Since D-737 a delivered recording can gain tags and marks after it is published,
 and a rerun must not erase them. So a re-delivery fetches the delivered copy,
-has `cassini annotate carry` write its marks into a staged copy of the sealed
+has `zirmeto-nc annotate carry` write its marks into a staged copy of the sealed
 file, and delivers that with `If-Match` (a 412 means a mark landed meanwhile:
 fetch again, at most three times, then fail). The seal check still runs on the
 sealed file, unchanged, and carry verifies that its staged copy has the same
@@ -297,7 +297,7 @@ The stop action is only valid while a job is:
 
 A stop request:
 
-- targets the live `cassini record` subprocess
+- targets the live `zirmeto-nc record` subprocess
 - asks the recorder to terminate cleanly first
 - may still leave a usable `.run`
 
@@ -322,7 +322,7 @@ The merge order is the failure boundary, and it runs in this direction on purpos
   1. asset     stage beside its destination, verify its digest, rename into place
   2. shell     index.html / assets, staged and swapped (only when the attempt
                site carries a shell — the ExApp image serves it from the image)
-  3. manifest  cassini.json lineage
+  3. manifest  zirmeto.json lineage
   4. catalog   catalog.json, written atomically, LAST
 ```
 
@@ -330,7 +330,7 @@ A crash before step 4 leaves an unreferenced file: invisible, harmless. A crash
 after it has everything the catalog names already on disk. The reverse order
 would publish a catalog pointing at audio that is not there yet.
 
-This gives Cassini an important failure boundary:
+This gives Zirmeto an important failure boundary:
 
 - failed publish attempts do not corrupt the currently served site
 - a failed shell refresh leaves the previous, working viewer in place
@@ -402,7 +402,7 @@ If the operator stops mid-flight:
 ## Optional transcription and model installation
 
 Transcription defaults to Off. Audio processing, publication, and playback need no
-model. Settings downloads models from `dist.gocassini.com` with progress and
+model. Settings downloads models from `dist.zirmeto.talk` with progress and
 explicit activation. Models live under the operator's persistent model-cache root,
-independently of app versions. Use `cassini models pack` and `cassini models import`
+independently of app versions. Use `zirmeto-nc models pack` and `zirmeto-nc models import`
 for air-gapped provisioning; see the [operator guide](proposals/optional-transcription-model-storage/implementation.md).

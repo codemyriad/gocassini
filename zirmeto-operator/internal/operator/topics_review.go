@@ -1,7 +1,6 @@
 package operator
 
 import (
-	ann "cassini-annotations"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -18,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	ann "zirmeto-annotations"
 )
 
 // Reviewing suggestions (docs/proposals/automatic-tagging, "Review: states

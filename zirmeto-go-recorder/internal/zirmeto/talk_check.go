@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -7,8 +7,8 @@ import (
 	"io"
 	"time"
 
-	"gocassini/internal/config"
-	"gocassini/internal/talk"
+	"zirmeto-nc/internal/config"
+	"zirmeto-nc/internal/talk"
 )
 
 func runTalkCheck(ctx context.Context, args []string, stdout, stderr io.Writer) int {

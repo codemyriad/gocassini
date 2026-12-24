@@ -123,13 +123,13 @@ func TestDecodeJSONRejectsAVersionItDoesNotKnow(t *testing.T) {
 	// Decoding what it can from an unknown version is how a consumer ends up
 	// answering confidently out of a shape it does not understand.
 	cases := map[string]string{
-		"a later single document":            `{"version":"cassini.meetings.context.v2","meeting":{"id":"A"},"segments":[]}`,
-		"a later container":                  `{"version":"cassini.meetings.context.v2","meetings":[]}`,
-		"a container of later ones":          `{"version":"cassini.meetings.context.v1","meetings":[{"version":"cassini.meetings.context.v2","meeting":{"id":"A"}}]}`,
+		"a later single document":            `{"version":"zirmeto.meetings.context.v2","meeting":{"id":"A"},"segments":[]}`,
+		"a later container":                  `{"version":"zirmeto.meetings.context.v2","meetings":[]}`,
+		"a container of later ones":          `{"version":"zirmeto.meetings.context.v1","meetings":[{"version":"zirmeto.meetings.context.v2","meeting":{"id":"A"}}]}`,
 		"a document with no version":         `{"meeting":{"id":"A"},"segments":[]}`,
-		"an empty container":                 `{"version":"cassini.meetings.context.v1","meetings":[]}`,
+		"an empty container":                 `{"version":"zirmeto.meetings.context.v1","meetings":[]}`,
 		"something that is not JSON":         `not json at all`,
-		"a JSON array rather than an object": `["cassini.meetings.context.v1"]`,
+		"a JSON array rather than an object": `["zirmeto.meetings.context.v1"]`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -146,11 +146,11 @@ func TestDecodeJSONRejectsAVersionItDoesNotKnow(t *testing.T) {
 // caller asked about, or answering out of a meeting with no id and no speech,
 // and both are silent.
 func TestDecodeJSONRejectsADocumentThatIsNeitherForm(t *testing.T) {
-	const meeting = `{"version":"cassini.meetings.context.v1","meeting":{"id":"A"},"segments":[]}`
+	const meeting = `{"version":"zirmeto.meetings.context.v1","meeting":{"id":"A"},"segments":[]}`
 	cases := map[string]string{
-		"both forms at once":         `{"version":"cassini.meetings.context.v1","meeting":{"id":"A"},"segments":[],"meetings":[` + meeting + `]}`,
-		"a container of a container": `{"version":"cassini.meetings.context.v1","meetings":[{"version":"cassini.meetings.context.v1","meetings":[` + meeting + `]}]}`,
-		"neither form":               `{"version":"cassini.meetings.context.v1"}`,
+		"both forms at once":         `{"version":"zirmeto.meetings.context.v1","meeting":{"id":"A"},"segments":[],"meetings":[` + meeting + `]}`,
+		"a container of a container": `{"version":"zirmeto.meetings.context.v1","meetings":[{"version":"zirmeto.meetings.context.v1","meetings":[` + meeting + `]}]}`,
+		"neither form":               `{"version":"zirmeto.meetings.context.v1"}`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

@@ -14,10 +14,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"gocassini/internal/config"
-	"gocassini/internal/nextcloud"
-	"gocassini/internal/signaling"
-	coreremux "gocassini/pkg/core/remux"
+	"zirmeto-nc/internal/config"
+	"zirmeto-nc/internal/nextcloud"
+	"zirmeto-nc/internal/signaling"
+	coreremux "zirmeto-nc/pkg/core/remux"
 
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
@@ -109,7 +109,7 @@ var ErrAbnormalStop = errors.New("talk recorder stopped abnormally")
 // they were muted, or silent for the whole call. There is nothing to compose,
 // transcribe or publish. The run is still a failure — somebody pressed Record
 // and got no recording — but it has its own reason so the operator can show
-// the real cause instead of a generic process exit. `cassini record` exits 4
+// the real cause instead of a generic process exit. `zirmeto-nc record` exits 4
 // for it and keeps the session artifacts and logs for diagnosis.
 var ErrNoAudio = errors.New("no audio captured: every participant was muted or silent")
 
@@ -2348,7 +2348,7 @@ func (r *Recorder) composeFinalOutputFromSessionArtifact() error {
 			WorkDir:      workDir,
 			KeepWork:     true,
 			StrictCodecs: false,
-			Title:        fmt.Sprintf("Cassini Go Recording %s", r.roomToken),
+			Title:        fmt.Sprintf("Zirmeto Go Recording %s", r.roomToken),
 		},
 	)
 	if err != nil {
@@ -3332,7 +3332,7 @@ func prepareSegmentsDir(finalOutput string, configured string) (string, error) {
 	}
 	base := strings.TrimSuffix(filepath.Base(finalOutput), filepath.Ext(finalOutput))
 	if base == "" {
-		base = "gocassini"
+		base = "zirmeto"
 	}
 	dir, err := os.MkdirTemp(parent, base+"-segments-")
 	if err != nil {

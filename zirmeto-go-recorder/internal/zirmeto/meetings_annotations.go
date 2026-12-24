@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/inspect"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
 )
 
-// `cassini meetings tags | annotations | annotate`: the agent's side of tags
+// `zirmeto-nc meetings tags | annotations | annotate`: the agent's side of tags
 // and marks. This CLI never touches a file. The app reads a meeting's marks as
 // the caller, and writes a batch after the same visibility check, stamping each
 // new mark with the caller's authenticated user id — never a value sent from
@@ -42,7 +42,7 @@ var meetingsStdin io.Reader = os.Stdin
 
 // errMeetingsTagsUnavailable is an app whose tags route answers 404: one that
 // serves no tags, so a --tag can only be refused, never passed on and ignored.
-var errMeetingsTagsUnavailable = errors.New("this Cassini app does not offer tags and marks; ask an administrator to update it")
+var errMeetingsTagsUnavailable = errors.New("this Zirmeto app does not offer tags and marks; ask an administrator to update it")
 
 type meetingsAnnotationsAnswer struct {
 	MeetingID   string          `json:"meetingId"`
@@ -85,13 +85,13 @@ type meetingsTagsAnswer struct {
 
 func runMeetingsTags(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings tags", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings tags", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	asJSON := fs.Bool("json", false, "emit the app's answer as JSON")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings tags [--json]
+  zirmeto-nc meetings tags [--json]
 
 List the tags on the meetings you may read: each tag's id and label, and how
 many of your meetings and marks carry it. The tag= value, or the label, is what
@@ -143,23 +143,23 @@ many of your meetings and marks carry it. The tag= value, or the label, is what
 		fmt.Fprintf(stdout, "tag=%s meetings=%d marks=%d label=%s\n",
 			inspect.Token(tag.TagID), tag.Meetings, tag.Marks, blankMeetingsDash(tag.Label))
 	}
-	fmt.Fprintln(stdout, "hint=narrow a search or a list with --tag <label or tag= value>; read one meeting's marks with `cassini meetings annotations <meeting-id>`")
+	fmt.Fprintln(stdout, "hint=narrow a search or a list with --tag <label or tag= value>; read one meeting's marks with `zirmeto-nc meetings annotations <meeting-id>`")
 	return 0
 }
 
 func runMeetingsAnnotations(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings annotations", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings annotations", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	asJSON := fs.Bool("json", false, "emit the app's answer as JSON")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings annotations <meeting-id> [--json]
+  zirmeto-nc meetings annotations <meeting-id> [--json]
 
 Print one meeting's tags and marks: for each mark, its tag, what it covers (the
 whole meeting, or a stretch of it), who made it, and the batch it came in. Use
-`+"`cassini meetings list`"+` to find the id.
+`+"`zirmeto-nc meetings list`"+` to find the id.
 
 `)
 		fs.PrintDefaults()
@@ -194,7 +194,7 @@ func printMeetingsAnnotations(stdout, stderr io.Writer, cfg meetingsConfig, meet
 	if err != nil {
 		fmt.Fprintf(stdout, "meeting=%s revision=%d caller=%s\n", inspect.Token(meetingID), answer.Revision, cfg.user)
 		if errors.Is(err, portable.ErrAnnotationsFormatUnsupported) {
-			fmt.Fprintln(stdout, "note=this meeting's marks are in a format this cassini build does not read; update the CLI, or read the raw document with --json")
+			fmt.Fprintln(stdout, "note=this meeting's marks are in a format this zirmeto-nc build does not read; update the CLI, or read the raw document with --json")
 		} else {
 			fmt.Fprintf(stderr, "warning=this meeting's marks could not be read (%s); --json shows the raw document\n", oneLineField(err.Error()))
 		}
@@ -228,12 +228,12 @@ func printMeetingsAnnotations(stdout, stderr io.Writer, cfg meetingsConfig, meet
 			inspect.Token(item.TagID),
 			blankMeetingsDash(labels[item.TagID]))
 	}
-	fmt.Fprintf(stdout, "hint=add or remove marks with `cassini meetings annotate %s --ops <file>`; --json carries each range's exact milliseconds\n", inspect.Token(meetingID))
+	fmt.Fprintf(stdout, "hint=add or remove marks with `zirmeto-nc meetings annotate %s --ops <file>`; --json carries each range's exact milliseconds\n", inspect.Token(meetingID))
 }
 
 func runMeetingsAnnotate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings annotate", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings annotate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	opsPath := fs.String("ops", "", `required: the {"ops": [...]} file to apply, or - to read it from stdin`)
@@ -245,11 +245,11 @@ func runMeetingsAnnotate(ctx context.Context, args []string, stdout, stderr io.W
 	asJSON := fs.Bool("json", false, "emit the app's answer as JSON")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings annotate <meeting-id> --ops ./ops.json [--actor-kind agent|person]
+  zirmeto-nc meetings annotate <meeting-id> --ops ./ops.json [--actor-kind agent|person]
                             [--expect-revision N] [--operation-id ID] [--json]
 
 Apply a batch of ops to one meeting's marks, as one commit. The ops file is the
-{"ops": [...]} document `+"`cassini annotate apply`"+` reads, for example:
+{"ops": [...]} document `+"`zirmeto-nc annotate apply`"+` reads, for example:
 
   {"ops": [
     {"op": "mark", "tag": {"label": "hiring"}, "target": {"kind": "meeting"}},
@@ -383,7 +383,7 @@ func parseMeetingsOneID(fs *flag.FlagSet, args []string, verb string, stderr io.
 	// PathEscape leaves "." and "..", which would resolve as dot segments and
 	// send the request to another route.
 	if meetingID == "" || meetingID == "." || meetingID == ".." {
-		fmt.Fprintf(stderr, "%s configuration error: %q is not a meeting id; run `cassini meetings list` to find one\n", verb, meetingID)
+		fmt.Fprintf(stderr, "%s configuration error: %q is not a meeting id; run `zirmeto-nc meetings list` to find one\n", verb, meetingID)
 		return "", 2, false
 	}
 	return meetingID, 0, true
@@ -481,7 +481,7 @@ func (n meetingsTagNarrowing) report(w io.Writer, key string) {
 		return
 	}
 	if !n.known {
-		fmt.Fprintf(w, "%s=no meeting you can read carries that tag, so nothing can match it; run `cassini meetings tags` to see the tags that exist\n", key)
+		fmt.Fprintf(w, "%s=no meeting you can read carries that tag, so nothing can match it; run `zirmeto-nc meetings tags` to see the tags that exist\n", key)
 	}
 	if n.unindexed > 0 {
 		fmt.Fprintf(w, "%s=%d meeting(s) you can read are not in the tag index yet, so --tag cannot reach them and this answer does not cover them\n", key, n.unindexed)
@@ -489,7 +489,7 @@ func (n meetingsTagNarrowing) report(w io.Writer, key string) {
 }
 
 // reportAnnotateError maps the app's refusals of a batch onto the exit codes
-// `cassini annotate` gives the same conditions.
+// `zirmeto-nc annotate` gives the same conditions.
 func reportAnnotateError(stderr io.Writer, cfg meetingsConfig, err error) int {
 	status, reason := meetingsHTTPStatus(err), meetingsServerReason(err)
 	switch {
@@ -500,7 +500,7 @@ func reportAnnotateError(stderr io.Writer, cfg meetingsConfig, err error) int {
 		fmt.Fprintln(stderr, "meetings annotate failed: the batch is too large for the app; split it into several")
 		return annotateExitInvalid
 	case status == http.StatusConflict && reason == "revision-conflict":
-		fmt.Fprintln(stderr, "meetings annotate failed: the meeting's marks are no longer at the revision you expected; re-read them with `cassini meetings annotations <meeting-id>` and decide again")
+		fmt.Fprintln(stderr, "meetings annotate failed: the meeting's marks are no longer at the revision you expected; re-read them with `zirmeto-nc meetings annotations <meeting-id>` and decide again")
 		return annotateExitRevision
 	case status == http.StatusConflict && reason == "unresolved":
 		fmt.Fprintln(stderr, "meetings annotate failed: this meeting's marks were made against different audio, so no new mark can be added to it")

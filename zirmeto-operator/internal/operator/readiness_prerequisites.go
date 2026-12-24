@@ -4,7 +4,7 @@ import "fmt"
 
 // Some checks cannot mean anything until another one passes.
 //
-// Talk recording is a chain: a High Performance Backend has to exist, Cassini
+// Talk recording is a chain: a High Performance Backend has to exist, Zirmeto
 // needs that backend's credential, and only then can the connection be
 // verified. Reported independently, one missing backend produced three rows
 // wanting attention — the backend needing action, the credential unverified,
@@ -31,7 +31,7 @@ var readinessPrerequisites = map[string][]string{
 	// only fail. A warning does not block it: the test's own starter may well
 	// be reachable.
 	"test": {"storage", "talk.hpb", "talk.discovery", "talk.handoff", "storage.sharing"},
-	// Sharing settings only matter once Cassini can store recordings at all.
+	// Sharing settings only matter once Zirmeto can store recordings at all.
 	"storage.sharing": {"storage"},
 }
 
@@ -80,7 +80,7 @@ var blockedReadinessCodes = map[string]bool{
 // The distinction matters: most of what talk.discovery can report is a
 // CONSEQUENCE of the chain — the credential was rejected, Nextcloud could not be
 // reached, no room was chosen — and reporting those while the backend is missing
-// is noise. But a Talk backend URL pointing at Cassini's own proxy is wrong
+// is noise. But a Talk backend URL pointing at Zirmeto's own proxy is wrong
 // whether or not a backend exists, nobody else will report it, and suppressing
 // it would hide the single fault hardest to diagnose from the outside.
 var independentReadinessCodes = map[string]bool{

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { get } from "svelte/store";
 
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 import {
   createInsight,
@@ -29,7 +29,7 @@ import {
 // wrong version of would be a bug rather than a preference, which is why they
 // live here and not in the card.
 
-const PROXY_BASE = "https://cloud.example/index.php/apps/app_api/proxy/gocassini/";
+const PROXY_BASE = "https://cloud.example/index.php/apps/app_api/proxy/zirmeto/";
 
 function run(overrides: Partial<InsightRun> = {}): InsightRun {
   return readRun({
@@ -183,7 +183,7 @@ describe("createInsight", () => {
     const fetchMock = respondWith("", { status: 502 });
 
     await expect(createInsight({ meetingIds: ["a"] }, fetchMock)).rejects.toThrow(
-      "Cassini could not start the insight.",
+      "Zirmeto could not start the insight.",
     );
   });
 });
@@ -211,7 +211,7 @@ describe("listInsights", () => {
     const fetchMock = respondWith(JSON.stringify({}));
 
     await expect(listInsights(fetchMock)).rejects.toThrow(
-      "Cassini could not read the list of insights.",
+      "Zirmeto could not read the list of insights.",
     );
   });
 });
@@ -297,7 +297,7 @@ describe("renameInsight", () => {
     const fetchMock = respondWith("", { status: 502 });
 
     await expect(renameInsight("ins_0123456789abcdef", "x", fetchMock)).rejects.toThrow(
-      "Cassini could not rename the insight.",
+      "Zirmeto could not rename the insight.",
     );
   });
 
@@ -331,11 +331,11 @@ describe("deleteInsight", () => {
     );
   });
 
-  it("says the document may still be in Files when Cassini could not delete it", async () => {
+  it("says the document may still be in Files when Zirmeto could not delete it", async () => {
     const fetchMock = respondWith("", { status: 502 });
 
     await expect(deleteInsight("ins_0123456789abcdef", fetchMock)).rejects.toThrow(
-      "Cassini could not delete the insight. Its document may still be in your Files.",
+      "Zirmeto could not delete the insight. Its document may still be in your Files.",
     );
   });
 
@@ -420,11 +420,11 @@ describe("the template list everybody reads (D-819)", () => {
         ),
     );
     const { defaultId, templates: choices } = await listInsightTemplates(
-      "/apps/app_api/proxy/gocassini/operator/",
+      "/apps/app_api/proxy/zirmeto/operator/",
       fetchImpl as unknown as typeof fetch,
     );
     expect(fetchImpl).toHaveBeenCalledWith(
-      "/apps/app_api/proxy/gocassini/operator/insights/workflows",
+      "/apps/app_api/proxy/zirmeto/operator/insights/workflows",
       expect.objectContaining({ method: "GET", cache: "no-store" }),
     );
     expect(choices.map((c) => c.id)).toEqual(["summarise", "pregunta"]);

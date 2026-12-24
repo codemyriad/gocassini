@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppDataProvider } from "./appDataProvider";
-import type { InsightRecord } from "cassini-viewer/insights";
+import type { InsightRecord } from "zirmeto-viewer/insights";
 
 // The provider's whole job is the request it builds and the answer it reports
 // (D-626): the bundle itself is produced by the operator, from the same
-// implementation `cassini meetings context` uses, so there is nothing here that
+// implementation `zirmeto-nc meetings context` uses, so there is nothing here that
 // formats a document — and a test that asserted a shape would be inventing a
 // second opinion about it.
 
-const PROXY_BASE = "https://cloud.example/index.php/apps/app_api/proxy/gocassini/";
+const PROXY_BASE = "https://cloud.example/index.php/apps/app_api/proxy/zirmeto/";
 
 type Entry = { id: string; title: string; dateLabel: string };
 
@@ -113,7 +113,7 @@ describe("AppDataProvider.loadContextBundle", () => {
     respondWith("<html><body>Gateway problem</body></html>", { status: 400 });
 
     await expect(new AppDataProvider().loadContextBundle([entry("a")])).rejects.toThrow(
-      "Cassini could not read that request for a bundle.",
+      "Zirmeto could not read that request for a bundle.",
     );
   });
 
@@ -131,7 +131,7 @@ describe("AppDataProvider.loadContextBundle", () => {
     respondWith("", { status: 502 });
 
     await expect(new AppDataProvider().loadContextBundle([entry("a")])).rejects.toThrow(
-      "Cassini could not read these meetings from Nextcloud.",
+      "Zirmeto could not read these meetings from Nextcloud.",
     );
   });
 
@@ -548,29 +548,29 @@ describe("AppDataProvider.insightFilesUrl", () => {
   const record = {
     id: "ins_0123456789abcdef",
     status: "succeeded",
-    documentPath: "Cassini Insights/Design sync · 3 meetings #2.md",
+    documentPath: "Zirmeto Insights/Design sync · 3 meetings #2.md",
     documentFileId: "4242",
   } as unknown as InsightRecord;
 
   it("takes Nextcloud's own root from the page's scripts when they are there", () => {
     vi.stubGlobal("window", {
-      location: { origin: "https://host.example", pathname: "/apps/cloud/index.php/apps/app_api/embedded/gocassini/viewer" },
+      location: { origin: "https://host.example", pathname: "/apps/cloud/index.php/apps/app_api/embedded/zirmeto/viewer" },
     });
     vi.stubGlobal("OC", { getRootPath: () => "/apps/cloud" });
     expect(new AppDataProvider().insightFilesUrl(record)).toBe(
-      "https://host.example/apps/cloud/apps/files/files/4242?dir=%2FCassini%20Insights&opendetails",
+      "https://host.example/apps/cloud/apps/files/files/4242?dir=%2FZirmeto%20Insights&opendetails",
     );
   });
 
   it("falls back to the page's own URL without them, and to the folder without a file id", () => {
     vi.stubGlobal("window", {
-      location: { origin: "https://cloud.example", pathname: "/index.php/apps/app_api/proxy/gocassini/viewer" },
+      location: { origin: "https://cloud.example", pathname: "/index.php/apps/app_api/proxy/zirmeto/viewer" },
     });
     expect(new AppDataProvider().insightFilesUrl(record)).toBe(
-      "https://cloud.example/apps/files/files/4242?dir=%2FCassini%20Insights&opendetails",
+      "https://cloud.example/apps/files/files/4242?dir=%2FZirmeto%20Insights&opendetails",
     );
     expect(new AppDataProvider().insightFilesUrl({ ...record, documentFileId: undefined })).toBe(
-      "https://cloud.example/apps/files/files?dir=%2FCassini%20Insights",
+      "https://cloud.example/apps/files/files?dir=%2FZirmeto%20Insights",
     );
   });
 });

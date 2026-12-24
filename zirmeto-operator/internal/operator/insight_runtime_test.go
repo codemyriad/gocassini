@@ -140,9 +140,9 @@ func newInsightDAV(t *testing.T, catalog string, visible ...string) *insightDAV 
 			w.WriteHeader(http.StatusMultiStatus)
 			body := strings.Builder{}
 			body.WriteString(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">`)
-			body.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/</d:href></d:response>`)
+			body.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/</d:href></d:response>`)
 			for _, name := range visible {
-				body.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/` + name + `</d:href></d:response>`)
+				body.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/` + name + `</d:href></d:response>`)
 			}
 			body.WriteString(`</d:multistatus>`)
 			_, _ = w.Write([]byte(body.String()))
@@ -269,19 +269,19 @@ func (d *insightDAV) markExisting(relPath string) {
 	d.existing[relPath] = true
 }
 
-// fakeInsightCassini stands in for the CLI. It answers both verbs a run makes,
+// fakeInsightZirmeto stands in for the CLI. It answers both verbs a run makes,
 // records the argv of each, and exits with the code the test wants from
 // `insight run` — which is the only way the exit-code contract can be exercised
 // without a model endpoint.
-func fakeInsightCassini(t *testing.T, document string, insightExit int) (bin, argvPath string) {
+func fakeInsightZirmeto(t *testing.T, document string, insightExit int) (bin, argvPath string) {
 	t.Helper()
-	return fakeInsightCassiniExits(t, document, 0, insightExit)
+	return fakeInsightZirmetoExits(t, document, 0, insightExit)
 }
 
-// fakeInsightCassiniExits is fakeInsightCassini with the exit code of
+// fakeInsightZirmetoExits is fakeInsightZirmeto with the exit code of
 // `meetings context` under the test's control as well, for the one failure
 // that happens there.
-func fakeInsightCassiniExits(t *testing.T, document string, contextExit, insightExit int) (bin, argvPath string) {
+func fakeInsightZirmetoExits(t *testing.T, document string, contextExit, insightExit int) (bin, argvPath string) {
 	t.Helper()
 	dir := t.TempDir()
 	argvPath = filepath.Join(dir, "argv")
@@ -292,7 +292,7 @@ func fakeInsightCassiniExits(t *testing.T, document string, contextExit, insight
 	script := `printf '%s\n' "$@" >> "` + argvPath + `"
 verb="$1 $2"
 if [ "$verb" = "meetings context" ]; then
-  printf '%s' '{"version":"cassini.meetings.context.v1","meetings":[]}'
+  printf '%s' '{"version":"zirmeto.meetings.context.v1","meetings":[]}'
   exit ` + strconv.Itoa(contextExit) + `
 fi
 record=""
@@ -304,7 +304,7 @@ if [ -n "$record" ]; then printf '%s' '{"provider":{"kind":"openai-compatible","
 cat "` + docPath + `"
 exit ` + strconv.Itoa(insightExit) + `
 `
-	return writeFakeCassini(t, script), argvPath
+	return writeFakeZirmeto(t, script), argvPath
 }
 
 // insightTestService builds a service over a hand-made Runtime: the run path
@@ -318,7 +318,7 @@ func insightTestService(t *testing.T, ncURL, bin string, store insightRunStore) 
 	rt := &Runtime{
 		ctx:    ctx,
 		cancel: cancel,
-		cfg:    Config{CassiniBin: bin},
+		cfg:    Config{ZirmetoBin: bin},
 		logger: log.New(logs, "", 0),
 		llm: LLMSettings{
 			Providers: []LLMProvider{{ID: "local", Name: "Local", BaseURL: "http://model.invalid/v1", APIKey: "sk-test"}},
@@ -327,7 +327,7 @@ func insightTestService(t *testing.T, ncURL, bin string, store insightRunStore) 
 	}
 	exapp := testExAppConfig(ncURL)
 	exapp.PublishSink = publishSinkNextcloudFiles
-	exapp.CassiniBin = bin
+	exapp.ZirmetoBin = bin
 	return &insightService{
 		rt:       rt,
 		exapp:    exapp,
@@ -372,7 +372,7 @@ func TestNewInsightServiceIsNilWhereARunCannotBePerformed(t *testing.T) {
 		{"no store", &Runtime{cfg: rt.cfg}, active},
 		{"outside AppAPI", rt, func() ExAppConfig { c := active; c.AppSecret = ""; return c }()},
 		{"under the local sink", rt, func() ExAppConfig { c := active; c.PublishSink = "local"; return c }()},
-		{"with no cassini binary", &Runtime{store: rt.store}, active},
+		{"with no zirmeto binary", &Runtime{store: rt.store}, active},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if service := newInsightService(tc.rt, tc.exapp, logger); service != nil {
@@ -403,7 +403,7 @@ func TestNewInsightServiceIsNilWhereARunCannotBePerformed(t *testing.T) {
 }
 
 // The delivery root must not be inside the recordings Team folder. Every account
-// has "Cassini" mounted read-only from the Everyone group, so a path under it in
+// has "Zirmeto" mounted read-only from the Everyone group, so a path under it in
 // a caller's home is not their own storage at all — it is a write into the
 // shared archive, which the service account alone may perform and which is the
 // wrong place for a personal document even where it is allowed.
@@ -480,7 +480,7 @@ func TestInsightFileSafeNameCapsByBytesOnARuneBoundary(t *testing.T) {
 // on the document rather than its folder (D-792).
 func TestPerformKeepsTheDeliveredDocumentsFileID(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, logs := insightTestService(t, dav.server.URL, bin, nil)
 
 	outcome := service.perform(context.Background(), insightTestRun())
@@ -515,7 +515,7 @@ func TestDAVFileIDDigits(t *testing.T) {
 func TestPerformDeliversUnderTheDatedNameWhenNextcloudRefusesTheName(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 	dav.refusePut["alice/"+ncInsightsRoot+"/Weekly sync.md"] = http.StatusBadRequest
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, logs := insightTestService(t, dav.server.URL, bin, nil)
 	run := insightTestRun()
 	run.Name = "Weekly sync"
@@ -543,7 +543,7 @@ func TestPerformDeliversUnderTheDatedNameWhenNextcloudRefusesTheName(t *testing.
 func TestPerformFailsWhenNextcloudRefusesTheDatedName(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 	dav.refusePut["alice/"+ncInsightsRoot+"/2026-09-03-summarise-ins_0123456789abcdef.md"] = http.StatusForbidden
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 
 	outcome := service.perform(context.Background(), insightTestRun())
@@ -559,7 +559,7 @@ func TestPerformFailsWhenNextcloudRefusesTheDatedName(t *testing.T) {
 func TestPerformDoesNotOverwriteAFileThatAppearedAfterTheHead(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 	dav.raced["alice/"+ncInsightsRoot+"/Weekly sync.md"] = true
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, logs := insightTestService(t, dav.server.URL, bin, nil)
 	run := insightTestRun()
 	run.Name = "Weekly sync"
@@ -589,7 +589,7 @@ func TestPerformFallsBackToTheDatedNameWhenTheNameIsTaken(t *testing.T) {
 	for attempt := 2; attempt <= maxInsightDeliveryAttempts; attempt++ {
 		dav.markExisting("alice/" + ncInsightsRoot + "/Weekly sync-" + strconv.Itoa(attempt) + ".md")
 	}
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 	run := insightTestRun()
 	run.Name = "Weekly sync"
@@ -769,7 +769,7 @@ func TestInsightCatalogRoomsAreFirstAppearanceAndUnique(t *testing.T) {
 func TestPerformDeliversTheDocumentIntoTheRequestersOwnHome(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 	const document = "---\nartifactId: \"ins_x\"\n---\n\n# What was decided\n"
-	bin, argvPath := fakeInsightCassini(t, document, 0)
+	bin, argvPath := fakeInsightZirmeto(t, document, 0)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 
 	outcome := service.perform(context.Background(), insightTestRun())
@@ -825,7 +825,7 @@ func TestPerformDeliversTheDocumentIntoTheRequestersOwnHome(t *testing.T) {
 // the old provenance (D-819).
 func TestPerformHoldsTheChildToTheRecordedTemplateHash(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, argvPath := fakeInsightCassini(t, "---\n---\n\n# x\n", 0)
+	bin, argvPath := fakeInsightZirmeto(t, "---\n---\n\n# x\n", 0)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 	run := insightTestRun()
 	run.WorkflowSHA256 = "abc123"
@@ -838,7 +838,7 @@ func TestPerformHoldsTheChildToTheRecordedTemplateHash(t *testing.T) {
 		t.Errorf("the child was not held to the recorded hash; argv:\n%s", argv)
 	}
 
-	bin, _ = fakeInsightCassini(t, "", 6)
+	bin, _ = fakeInsightZirmeto(t, "", 6)
 	service, _ = insightTestService(t, dav.server.URL, bin, nil)
 	if outcome := service.perform(context.Background(), run); outcome.Status != insightStatusFailed || outcome.Error != insightReasonTemplateChanged {
 		t.Errorf("exit 6 = %+v, want failed with %q", outcome, insightReasonTemplateChanged)
@@ -852,7 +852,7 @@ func TestPerformNeverOverwritesADocumentAlreadyThere(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 	taken := "alice/" + ncInsightsRoot + "/2026-09-03-summarise-ins_0123456789abcdef.md"
 	dav.markExisting(taken)
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 
 	outcome := service.perform(context.Background(), insightTestRun())
@@ -876,7 +876,7 @@ func TestPerformNeverOverwritesADocumentAlreadyThere(t *testing.T) {
 // spinner or a sentence of the operator's own.
 func TestPerformTurnsAnExitCodeIntoAReasonToken(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, _ := fakeInsightCassini(t, "", 3)
+	bin, _ := fakeInsightZirmeto(t, "", 3)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 
 	outcome := service.perform(context.Background(), insightTestRun())
@@ -899,7 +899,7 @@ func TestPerformTurnsAnExitCodeIntoAReasonToken(t *testing.T) {
 // when they asked and cannot read now drops the run rather than the meeting.
 func TestPerformRefusesAMeetingTheCallerCanNoLongerRead(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus")
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 
 	outcome := service.perform(context.Background(), insightTestRun())
@@ -919,7 +919,7 @@ func TestPerformRefusesAMeetingTheCallerCanNoLongerRead(t *testing.T) {
 // longer available to the caller, including on an insight retry.
 func TestPerformTreatsAnEmptyShareListAsMeetingUnavailable(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog)
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 
 	outcome := service.perform(context.Background(), insightTestRun())
@@ -934,7 +934,7 @@ func TestPerformTreatsAnEmptyShareListAsMeetingUnavailable(t *testing.T) {
 
 func TestPerformCallsAFailedShareLookupAnOutage(t *testing.T) {
 	srv := newFailingSharesServer(t)
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	service, _ := insightTestService(t, srv.URL, bin, nil)
 	outcome := service.perform(context.Background(), insightTestRun())
 	if outcome.Error != insightReasonCatalogFailed {
@@ -966,33 +966,33 @@ func TestEveryFailurePathStoresAReasonToken(t *testing.T) {
 	}{
 		{"staging directory cannot be made", func(t *testing.T) (*insightService, *bytes.Buffer, context.Context) {
 			dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-			bin, _ := fakeInsightCassini(t, document, 0)
+			bin, _ := fakeInsightZirmeto(t, document, 0)
 			t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "does-not-exist"))
 			service, logs := insightTestService(t, dav.server.URL, bin, nil)
 			return service, logs, context.Background()
 		}, insightReasonStagingFailed},
 		{"meeting list cannot be read", func(t *testing.T) (*insightService, *bytes.Buffer, context.Context) {
 			srv := newFailingSharesServer(t)
-			bin, _ := fakeInsightCassini(t, document, 0)
+			bin, _ := fakeInsightZirmeto(t, document, 0)
 			service, logs := insightTestService(t, srv.URL, bin, nil)
 			return service, logs, context.Background()
 		}, insightReasonCatalogFailed},
 		{"a meeting is not in the readable set", func(t *testing.T) (*insightService, *bytes.Buffer, context.Context) {
 			dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus")
-			bin, _ := fakeInsightCassini(t, document, 0)
+			bin, _ := fakeInsightZirmeto(t, document, 0)
 			service, logs := insightTestService(t, dav.server.URL, bin, nil)
 			return service, logs, context.Background()
 		}, insightReasonMeetingUnavailable},
 		{"a meeting cannot be downloaded", func(t *testing.T) (*insightService, *bytes.Buffer, context.Context) {
 			dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 			dav.failFetch = true
-			bin, _ := fakeInsightCassini(t, document, 0)
+			bin, _ := fakeInsightZirmeto(t, document, 0)
 			service, logs := insightTestService(t, dav.server.URL, bin, nil)
 			return service, logs, context.Background()
 		}, insightReasonDownloadFailed},
 		{"the bundle cannot be assembled", func(t *testing.T) (*insightService, *bytes.Buffer, context.Context) {
 			dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-			bin, _ := fakeInsightCassiniExits(t, document, 1, 0)
+			bin, _ := fakeInsightZirmetoExits(t, document, 1, 0)
 			service, logs := insightTestService(t, dav.server.URL, bin, nil)
 			return service, logs, context.Background()
 		}, insightReasonAssembleFailed},
@@ -1006,9 +1006,9 @@ func TestEveryFailurePathStoresAReasonToken(t *testing.T) {
 			dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 			// The child sleeps past the attempt's deadline; staging is local and
 			// finishes well inside it.
-			bin := writeFakeCassini(t, `verb="$1 $2"
+			bin := writeFakeZirmeto(t, `verb="$1 $2"
 if [ "$verb" = "meetings context" ]; then
-  printf '%s' '{"version":"cassini.meetings.context.v1","meetings":[]}'
+  printf '%s' '{"version":"zirmeto.meetings.context.v1","meetings":[]}'
   exit 0
 fi
 sleep 30
@@ -1021,7 +1021,7 @@ sleep 30
 		{"the document cannot be delivered", func(t *testing.T) (*insightService, *bytes.Buffer, context.Context) {
 			dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 			dav.failPut = true
-			bin, _ := fakeInsightCassini(t, document, 0)
+			bin, _ := fakeInsightZirmeto(t, document, 0)
 			service, logs := insightTestService(t, dav.server.URL, bin, nil)
 			return service, logs, context.Background()
 		}, insightReasonDeliverFailed},
@@ -1050,7 +1050,7 @@ sleep 30
 func exitsWith(document string, code int) func(t *testing.T) (*insightService, *bytes.Buffer, context.Context) {
 	return func(t *testing.T) (*insightService, *bytes.Buffer, context.Context) {
 		dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-		bin, _ := fakeInsightCassini(t, document, code)
+		bin, _ := fakeInsightZirmeto(t, document, code)
 		service, logs := insightTestService(t, dav.server.URL, bin, nil)
 		return service, logs, context.Background()
 	}
@@ -1063,7 +1063,7 @@ func exitsWith(document string, code int) func(t *testing.T) (*insightService, *
 func TestFetchInsightDocumentRefusesMoreThanTheCapWithoutHoldingIt(t *testing.T) {
 	const relPath = ncInsightsRoot + "/2026-09-03-summarise-ins_0123456789abcdef.md"
 	dav := newInsightDAV(t, insightTestCatalog)
-	bin, _ := fakeInsightCassini(t, "", 0)
+	bin, _ := fakeInsightZirmeto(t, "", 0)
 	service, _ := insightTestService(t, dav.server.URL, bin, nil)
 
 	dav.holdDocument("alice/"+relPath, strings.Repeat("x", maxInsightDocumentBytes+1))
@@ -1095,7 +1095,7 @@ func TestFetchInsightDocumentRefusesMoreThanTheCapWithoutHoldingIt(t *testing.T)
 // handler instead would report `running` for a run still waiting for a worker.
 func TestLaunchClaimsTheAttemptItRunsAndRecordsTheOutcome(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	queued := insightTestRun()
 	queued.Status = insightStatusQueued
 	store := newFakeInsightStore(queued)
@@ -1122,7 +1122,7 @@ func TestLaunchClaimsTheAttemptItRunsAndRecordsTheOutcome(t *testing.T) {
 // as busy or start a second attempt beside the first.
 func TestLaunchDoesNotClaimAnAttemptTheRequestAlreadyTook(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	claimed := insightTestRun()
 	store := newFakeInsightStore(claimed)
 	service, _ := insightTestService(t, dav.server.URL, bin, store)
@@ -1144,7 +1144,7 @@ func TestLaunchDoesNotClaimAnAttemptTheRequestAlreadyTook(t *testing.T) {
 func TestLaunchRetriesRecordingTheOutcomeAndNamesTheDocumentIfItCannot(t *testing.T) {
 	t.Run("a transient failure is retried", func(t *testing.T) {
 		dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-		bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+		bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 		queued := insightTestRun()
 		queued.Status = insightStatusQueued
 		store := newFakeInsightStore(queued)
@@ -1166,7 +1166,7 @@ func TestLaunchRetriesRecordingTheOutcomeAndNamesTheDocumentIfItCannot(t *testin
 
 	t.Run("a persistent failure names the document", func(t *testing.T) {
 		dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-		bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+		bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 		queued := insightTestRun()
 		queued.Status = insightStatusQueued
 		store := newFakeInsightStore(queued)
@@ -1190,7 +1190,7 @@ func TestLaunchRetriesRecordingTheOutcomeAndNamesTheDocumentIfItCannot(t *testin
 
 	t.Run("a row that moved on is not retried", func(t *testing.T) {
 		dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-		bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+		bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 		store := newFakeInsightStore()
 		service, _ := insightTestService(t, dav.server.URL, bin, store)
 
@@ -1210,7 +1210,7 @@ func TestLaunchRetriesRecordingTheOutcomeAndNamesTheDocumentIfItCannot(t *testin
 // 2's row (D-740).
 func TestLaunchDoesNotRunAnAttemptTheRowHasMovedOnFrom(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	claimed := insightTestRun() // running, attempt 1: what the retry handler handed out
 	store := newFakeInsightStore(claimed)
 	service, logs := insightTestService(t, dav.server.URL, bin, store)
@@ -1255,7 +1255,7 @@ func TestLaunchDoesNotRunAnAttemptTheRowHasMovedOnFrom(t *testing.T) {
 // the queue is deep, which is the one thing that word must not be able to mean.
 func TestLaunchWaitsForASlotBeforeItClaims(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	queued := insightTestRun()
 	queued.Status = insightStatusQueued
 	store := newFakeInsightStore(queued)
@@ -1294,7 +1294,7 @@ func TestLaunchWaitsForASlotBeforeItClaims(t *testing.T) {
 // for, and shutdown must.
 func TestLaunchStopsWhenTheOperatorDoes(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	queued := insightTestRun()
 	queued.Status = insightStatusQueued
 	store := newFakeInsightStore(queued)
@@ -1329,8 +1329,8 @@ func TestLaunchStopsWhenTheOperatorDoes(t *testing.T) {
 // running for ever.
 func TestLaunchKillsAnAttemptTheOperatorOutlives(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin := writeFakeCassini(t, `if [ "$1 $2" = "meetings context" ]; then
-  printf '%s' '{"version":"cassini.meetings.context.v1","meetings":[]}'
+	bin := writeFakeZirmeto(t, `if [ "$1 $2" = "meetings context" ]; then
+  printf '%s' '{"version":"zirmeto.meetings.context.v1","meetings":[]}'
   exit 0
 fi
 sleep 600
@@ -1524,7 +1524,7 @@ func TestTheChildEnvNeverBorrowsAnotherEndpointsModel(t *testing.T) {
 // under: deliver reads the row, not the snapshot the attempt began with.
 func TestPerformDeliversUnderTheNameTheRunHasWhenItLands(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
-	bin, _ := fakeInsightCassini(t, "# Answer\n", 0)
+	bin, _ := fakeInsightZirmeto(t, "# Answer\n", 0)
 	store := newInsightTestStore(t)
 	snapshot := insightTestRun()
 	seedInsightRun(t, store, snapshot.ID, snapshot.CreatedBy)

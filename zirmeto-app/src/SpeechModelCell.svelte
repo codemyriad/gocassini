@@ -7,7 +7,7 @@
   // Three root elements rather than one box: the row that holds this is a
   // grid, and the parent places the meta, the action and the detail in it.
   import { createEventDispatcher } from "svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModel, SpeechModelInventory } from "./operator/types";
   import { jobRunning, jobStepText, modelJob, modelSize } from "./speechModels";

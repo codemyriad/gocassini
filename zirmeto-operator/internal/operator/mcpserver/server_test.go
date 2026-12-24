@@ -53,7 +53,7 @@ func (f fakeReader) Search(_ context.Context, _ string, in SearchInput) (SearchR
 }
 
 func (f fakeReader) Context(_ context.Context, _ string, in ContextInput) (ContextResult, error) {
-	return ContextResult{Version: "cassini.meetings.context.v1", Meetings: []MeetingContext{}}, f.err
+	return ContextResult{Version: "zirmeto.meetings.context.v1", Meetings: []MeetingContext{}}, f.err
 }
 
 func (f fakeReader) Annotations(_ context.Context, _ string, in AnnotationsInput) (AnnotationsResult, error) {
@@ -188,7 +188,7 @@ func TestToolsRefuseWithoutIdentity(t *testing.T) {
 	if !result.IsError {
 		t.Fatalf("an anonymous call was answered: %s", resultText(result))
 	}
-	if !strings.Contains(resultText(result), "identity did not reach Cassini") {
+	if !strings.Contains(resultText(result), "identity did not reach Zirmeto") {
 		t.Fatalf("refusal = %q", resultText(result))
 	}
 	if strings.Contains(resultText(result), "leak") {

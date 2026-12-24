@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"fmt"
@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/portable"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/transcribe"
 )
 
-// `cassini meetings summarize` on a meeting BUNDLE writes the summary where
+// `zirmeto-nc meetings summarize` on a meeting BUNDLE writes the summary where
 // the operator keeps the canonical copy of a published meeting.
 //
 // A summary added only to the sealed .opus does not last: speaker edits and

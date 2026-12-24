@@ -1,13 +1,13 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
-  import { around } from "cassini-viewer/ui/richText";
+  import { around } from "zirmeto-viewer/ui/richText";
   import { Check, Copy, KeyRound } from "@lucide/svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import { copyWithFallback } from "./clipboard";
 
   // The one time the service account's password is on screen (D-708).
   //
-  // Cassini's operator authenticates as this account through AppAPI's
+  // Zirmeto's operator authenticates as this account through AppAPI's
   // act-as-user header, signed with the app secret, so it needs no password of
   // its own — and one on the operator's volume would be a credential at rest for
   // an account nothing authenticates as. The value is generated in this browser,

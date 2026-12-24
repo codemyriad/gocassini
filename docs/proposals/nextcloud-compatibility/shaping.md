@@ -25,8 +25,8 @@ The previous investigation also checked live main at
 | CURRENT6 | Earlier manual-install coverage checked embedded UI wiring over HTTP. The standalone first-run browser check used synthetic APIs; neither established that the app rendered inside each supported Nextcloud version. |
 | CURRENT7 | [Release documentation](../../release.md) says one Nextcloud major per release, contradicting the manifest. Main branch protection also names existing checks explicitly; refactoring must preserve their enforcement. |
 
-The [20 September recorder run](https://github.com/codemyriad/gocassini/actions/runs/35502822395)
-and [image run](https://github.com/codemyriad/gocassini/actions/runs/35502822474)
+The [20 September recorder run](https://github.com/codemyriad/zirmeto-nc/actions/runs/35502822395)
+and [image run](https://github.com/codemyriad/zirmeto-nc/actions/runs/35502822474)
 passed. In that single warm-cache image run, the installed CPU scenario took
 about 5m29s and manual-install scenarios 4m35s. These are feasibility observations,
 not runtime forecasts. Cold builds, downloads and runner queues must be measured.
@@ -43,13 +43,13 @@ are the proposed acceptance contract for that goal.
 
 | ID | Requirement | Status |
 |---|---|---|
-| R0 | Every advertised Nextcloud major has successful installed-product evidence for the Cassini release being published. | Core goal |
-| R1 | A maintainer can identify and rerun the exact tested server, dependency stack and Cassini artifact. | Must-have, proposed |
+| R0 | Every advertised Nextcloud major has successful installed-product evidence for the Zirmeto release being published. | Core goal |
+| R1 | A maintainer can identify and rerun the exact tested server, dependency stack and Zirmeto artifact. | Must-have, proposed |
 | R2 | Compatibility checks exercise installation, embedded UI, recording, transcription, publication and recording-access restrictions. | Must-have, proposed |
 | R3 | Routine PR feedback remains affordable without multiplying every existing scenario by every supported version. | Must-have, proposed |
 | R4 | Upstream changes are discovered on a schedule, and an upcoming major can be qualified before it is advertised. | Must-have, proposed |
 | R5 | Missing, skipped, cancelled or mismatched required evidence cannot authorize a release, and existing required checks remain enforced. | Must-have, proposed |
-| R6 | Existing recordings, configuration and access restrictions survive Nextcloud and Cassini upgrades. | Out of this bet; required follow-on before claiming 36 upgrade coverage |
+| R6 | Existing recordings, configuration and access restrictions survive Nextcloud and Zirmeto upgrades. | Out of this bet; required follow-on before claiming 36 upgrade coverage |
 | R7 | The initial improvement fits a two-week appetite for one engineer by reusing the current harness. | 🟡 Must-have; appetite confirmed |
 
 ## A: Expand the existing version matrix
@@ -67,7 +67,7 @@ are the proposed acceptance contract for that goal.
 | B2 | Wrap the existing installed CPU scenario in a shared compatibility runner, add a small real embedded-browser assertion, and emit a versioned evidence record with actual versions, image identity and per-assertion outcomes. | |
 | B3 | Run the reference and oldest supported stacks on relevant PRs; run all supported baselines on main and release tags. Preserve current named checks and aggregate only the jobs expected for that event. | |
 | B4 | Make the image workflow publish a release-evidence index after required tests pass. Make release.yml verify that exact run, commit, tag, policy and image digests before offering publication, and recheck artifact identity after the existing approval. Attach compact evidence to the release. | |
-| B5 | Add scheduled patch and preview checks using the same runner and an explicit Cassini digest. Show version differences and failures in Actions; promote passing stack updates through reviewed inventory changes. | |
+| B5 | Add scheduled patch and preview checks using the same runner and an explicit Zirmeto digest. Show version differences and failures in Actions; promote passing stack updates through reviewed inventory changes. | |
 
 Mechanics were investigated in [the handoff spike](spike-release-handoff.md).
 Actual compatibility failures and runtime remain execution risks; neither is
@@ -85,13 +85,13 @@ treated as an already-passing result.
 
 | Req | Requirement | Status | A | B | C |
 |---|---|---|:---:|:---:|:---:|
-| R0 | Every advertised Nextcloud major has successful installed-product evidence for the Cassini release being published. | Core goal | ❌ | ✅ | ✅ |
-| R1 | A maintainer can identify and rerun the exact tested server, dependency stack and Cassini artifact. | Must-have, proposed | ❌ | ✅ | ✅ |
+| R0 | Every advertised Nextcloud major has successful installed-product evidence for the Zirmeto release being published. | Core goal | ❌ | ✅ | ✅ |
+| R1 | A maintainer can identify and rerun the exact tested server, dependency stack and Zirmeto artifact. | Must-have, proposed | ❌ | ✅ | ✅ |
 | R2 | Compatibility checks exercise installation, embedded UI, recording, transcription, publication and recording-access restrictions. | Must-have, proposed | ❌ | ✅ | ✅ |
 | R3 | Routine PR feedback remains affordable without multiplying every existing scenario by every supported version. | Must-have, proposed | ✅ | ✅ | ❌ |
 | R4 | Upstream changes are discovered on a schedule, and an upcoming major can be qualified before it is advertised. | Must-have, proposed | ❌ | ✅ | ✅ |
 | R5 | Missing, skipped, cancelled or mismatched required evidence cannot authorize a release, and existing required checks remain enforced. | Must-have, proposed | ❌ | ✅ | ✅ |
-| R6 | Existing recordings, configuration and access restrictions survive Nextcloud and Cassini upgrades. | Out of this bet; required follow-on before claiming 36 upgrade coverage | ❌ | ❌ | ✅ |
+| R6 | Existing recordings, configuration and access restrictions survive Nextcloud and Zirmeto upgrades. | Out of this bet; required follow-on before claiming 36 upgrade coverage | ❌ | ❌ | ✅ |
 | R7 | The initial improvement fits a two-week appetite for one engineer by reusing the current harness. | 🟡 Must-have; appetite confirmed | ✅ | ✅ | ❌ |
 
 A leaves the release gate, dependency provenance, rendered UI and upstream
@@ -133,7 +133,7 @@ lock. No package mirror or new registry service is needed for this bet.
 
 Each result records commit SHA, workflow/run/attempt, event and tag, policy hash,
 requested and observed Nextcloud version, container digests, installed app
-versions, Cassini image index/platform/config identities, scenario, assertion
+versions, Zirmeto image index/platform/config identities, scenario, assertion
 outcomes, timestamps, duration and diagnostic links. Collect observations before
 teardown. Distinguish pass, product failure, environment failure, skipped and
 cancelled; only pass qualifies a required row. Keep short diagnostic retention
@@ -146,9 +146,9 @@ releases. Logs must redact credentials and authentication material.
 |---|---|---|
 | Every relevant PR | Existing fast and product checks; compatibility on reference and exact oldest baseline. Inventory, harness or integration-boundary changes exercise all supported baselines. | Stable required check names, explicit per-version results and applicability. |
 | Docs-only PR | Explicit not-applicable status through the existing classifier; compatibility configuration must live outside ignored docs paths. | A reason for applicability, never reusable as release evidence. |
-| Main push | Installed compatibility across all supported baselines, sharing the one built Cassini artifact. Existing specialized suites keep their current role. | 🟡 Complete baseline matrix and per-major evidence records; the release index is reserved for tag pushes. |
+| Main push | Installed compatibility across all supported baselines, sharing the one built Zirmeto artifact. Existing specialized suites keep their current role. | 🟡 Complete baseline matrix and per-major evidence records; the release index is reserved for tag pushes. |
 | Release tag | All supported baselines plus existing required image/product suites on the exact tag artifact; no relevance-based bypass. | Evidence eligible for release.yml verification. |
-| Scheduled daily / manual canary | Latest patches for supported majors; a configured upcoming-major candidate when available. Freeze the Cassini digest so upstream drift can be isolated. | Dependency differences and results; advisory to PR merging. |
+| Scheduled daily / manual canary | Latest patches for supported majors; a configured upcoming-major candidate when available. Freeze the Zirmeto digest so upstream drift can be isolated. | Dependency differences and results; advisory to PR merging. |
 
 Dedicated hosted jobs isolate the harness's fixed Docker names. Set matrix
 parallelism to cap runner use; do not run multiple installed stacks on one Docker
@@ -189,7 +189,7 @@ Names marked “proposed” below are design affordances, not existing files.
 | ID | Place | Component | Code affordance | Control | Wires Out | Returns To |
 |---|---|---|---|---|---|---|
 | N1 | P1 | Proposed compatibility inventory validator | Compare inventory, manifest and supported baseline set | Call | N2 on valid relevant CI event | U2 |
-| N2 | P2 | Proposed shared compatibility runner | Resolve requested stack; load exact Cassini image; run installed scenario and browser assertion | Call / schedule | N3 | — |
+| N2 | P2 | Proposed shared compatibility runner | Resolve requested stack; load exact Zirmeto image; run installed scenario and browser assertion | Call / schedule | N3 | — |
 | N3 | P2 | Proposed evidence collector / aggregator | Observe versions; validate required rows and existing product jobs; write result/index even on failure | Call / job finalization | S1 | U3 |
 | N4 | P3 | Proposed release evidence verifier | Select exact trusted tag run; check completion, artifact identities, policy and complete required evidence | Call | N5 preflight on success | U6 |
 | N5 | P3 | Existing protected publish job, extended | Preflight exposes existing approval; after approval recheck tag/digests, then sign, validate, attach evidence and publish | Dependency success / approval | S2 | U6 |
@@ -279,7 +279,7 @@ reduction is an explicit product decision, not an implementation shortcut.
 The first bet creates the promotion mechanism. Actual 36 qualification waits
 for upstream images and compatible dependencies; its release date is not assumed.
 
-1. Add a configured 36 candidate to previews. Run it against a fixed Cassini
+1. Add a configured 36 candidate to previews. Run it against a fixed Zirmeto
    image; record missing dependencies as unavailable, never as passed.
 2. Review Nextcloud, Talk, AppAPI and HaRP release changes. Use a temporary
    test manifest for out-of-range preview installation, record its hash/diff,
@@ -289,27 +289,27 @@ for upstream images and compatible dependencies; its release date is not assumed
    retain a 35 fixture, upgrade to 36 through the supported server procedure,
    and demonstrate existing recordings, ACLs, configuration and new recordings.
    Develop the mechanism first using available 34→35 versions. Separately
-   exercise a previous Cassini release upgrading to the candidate on one server.
+   exercise a previous Zirmeto release upgrading to the candidate on one server.
 5. In one reviewed change, add 36 to required baselines, update the production
    manifest maximum, update support documentation and select a new reference if
    appropriate. Rerun qualification using the actual production manifest.
-6. Cut a new Cassini version through the evidence-enforced release path. Evaluate
+6. Cut a new Zirmeto version through the evidence-enforced release path. Evaluate
    the minimum independently against upstream maintenance and user needs.
 
 Proposed follow-on appetite: one additional two-week bet focused on one adjacent
-server-upgrade path and one Cassini-upgrade path on the reference topology.
+server-upgrade path and one Zirmeto-upgrade path on the reference topology.
 It is not included in the first bet or represented as already shaped for build.
 
 ## Implementation record
 
 Shape B is implemented on `plan/nextcloud-compatibility`; current qualification
-is visible in [PR #321](https://github.com/codemyriad/gocassini/pull/321).
+is visible in [PR #321](https://github.com/codemyriad/zirmeto-nc/pull/321).
 The inventory contains 33.0.9, 34.0.0 and 35.0.0. The first
 hosted installed runs passed on 34 and 35; 35 is now the reference. AppAPI 33
 exposed an unsupported CLI JSON option, addressed by reading the same daemon
 metadata directly, after which recording, publication, access and restart passed
 on 33 too. The final browser check uses the welcome dialog's Close button and
-Cassini's real Play button. AppAPI is bundled by these server
+Zirmeto's real Play button. AppAPI is bundled by these server
 images: its metadata checksum and version replace an external archive lock.
 The implementation is documented in [the compatibility runbook](../../nextcloud-compatibility.md).
 

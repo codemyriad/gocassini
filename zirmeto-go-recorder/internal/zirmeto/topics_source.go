@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"errors"
@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"gocassini/internal/inspect"
-	"gocassini/internal/portable"
-	"gocassini/internal/topics"
+	"zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/topics"
 )
 
 // topicsTranscript is what a topic embed reads from a meeting: the default

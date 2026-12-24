@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -10,9 +10,9 @@ import (
 	"os"
 	"strings"
 
-	"gocassini/internal/modelstore"
-	"gocassini/internal/topics"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/topics"
+	"zirmeto-nc/internal/transcribe"
 )
 
 type modelView struct {
@@ -80,14 +80,14 @@ var (
 
 func runModels(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "Usage: cassini models list|install|probe|pack|import|prune-retired [model] [options]")
+		fmt.Fprintln(stderr, "Usage: zirmeto-nc models list|install|probe|pack|import|prune-retired [model] [options]")
 		// Topic suggestions are an unannounced preview: their model is not
 		// named here (docs/proposals/automatic-tagging/release-notes-draft.md).
 		fmt.Fprintln(stderr, "Models are speech models (installed with their VAD) and the speaker separation model "+transcribe.DefaultDiarizationModelID+".")
 		return 2
 	}
 	command := args[0]
-	fs := flag.NewFlagSet("cassini models "+command, flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc models "+command, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	root := fs.String("cache-root", transcribe.DefaultCacheDir(), "persistent operator model cache root")
 	revision := fs.String("revision", "", "pinned model revision (models list --json)")

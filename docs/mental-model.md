@@ -1,6 +1,6 @@
-# Cassini mental model
+# Zirmeto mental model
 
-Cassini records Nextcloud Talk calls, builds portable meetings, and publishes
+Zirmeto records Nextcloud Talk calls, builds portable meetings, and publishes
 those meetings for playback, transcript search, annotations, and optional insights.
 For a working installation, start with [Quick start](./quick-start.md).
 
@@ -31,13 +31,13 @@ host must supply the viewer. See [Core pipeline](./core-pipeline.md) and
 The **operator** runs CLI subprocesses, persists jobs and attempts in SQLite,
 and manages publication, access, annotations, and insights.
 
-The **Cassini app** is the unified Nextcloud interface. It uses `cassini-viewer`
+The **Zirmeto app** is the unified Nextcloud interface. It uses `zirmeto-viewer`
 for browsing meetings and provides insight generation and an administrator-only
 **Operator** section for jobs and settings. AppAPI enforces API permissions.
 The viewer can also run separately as a static or embedded meeting reader.
 
 ```text
-Nextcloud Cassini app -> AppAPI proxy -> operator -> CLI subprocesses
+Nextcloud Zirmeto app -> AppAPI proxy -> operator -> CLI subprocesses
                                        |        -> SQLite and work files
                                        +--------> Nextcloud Files
 ```
@@ -63,14 +63,14 @@ result. Administrators watch progress in the app's Operator section.
 ### Standalone CLI
 
 ```bash
-./bin/cassini record --call "$CALL_URL" --out ./runs/demo.run
-./bin/cassini build ./runs/demo.run --out ./meetings/demo.meeting
-./bin/cassini publish ./meetings --out ./site --rebuild-viewer
-./bin/cassini serve ./site
+./bin/zirmeto-nc record --call "$CALL_URL" --out ./runs/demo.run
+./bin/zirmeto-nc build ./runs/demo.run --out ./meetings/demo.meeting
+./bin/zirmeto-nc publish ./meetings --out ./site --rebuild-viewer
+./bin/zirmeto-nc serve ./site
 ```
 
 This exposes the intermediate files for debugging. For a portable file directly,
-use `./bin/cassini record --call "$CALL_URL" --out demo.opus`.
+use `./bin/zirmeto-nc record --call "$CALL_URL" --out demo.opus`.
 
 ## Useful terms
 

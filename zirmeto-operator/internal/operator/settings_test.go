@@ -36,7 +36,7 @@ func TestChildEnvStripsImageModelPinAndStaleQuality(t *testing.T) {
 	}
 	s := STTSettings{
 		Quality:            sttQualityBest,
-		TranscriptionTerms: []string{" Gocassini ", "Nextcloud Talk", "gocassini"},
+		TranscriptionTerms: []string{" Zirmeto ", "Nextcloud Talk", "zirmeto"},
 	}
 	env := s.ChildEnv(base)
 
@@ -66,7 +66,7 @@ func TestChildEnvStripsImageModelPinAndStaleQuality(t *testing.T) {
 	if err := json.Unmarshal([]byte(termsJSON), &terms); err != nil {
 		t.Fatalf("decode CASSINI_TRANSCRIPTION_TERMS: %v", err)
 	}
-	if got := strings.Join(terms, "|"); got != "Gocassini|Nextcloud Talk" {
+	if got := strings.Join(terms, "|"); got != "Zirmeto|Nextcloud Talk" {
 		t.Fatalf("CASSINI_TRANSCRIPTION_TERMS = %q, want normalized preferred spellings", got)
 	}
 	// No stale duplicate quality.
@@ -136,17 +136,17 @@ func TestNormalizeQuality(t *testing.T) {
 
 func TestNormalizeTranscriptionTerms(t *testing.T) {
 	terms, err := normalizeTranscriptionTerms([]string{
-		"  Gocassini  ",
+		"  Zirmeto  ",
 		"Nextcloud\t Talk",
-		"gocassini",
+		"zirmeto",
 		"",
 		"  ",
 	})
 	if err != nil {
 		t.Fatalf("normalizeTranscriptionTerms() error = %v", err)
 	}
-	if got := strings.Join(terms, "|"); got != "Gocassini|Nextcloud Talk" {
-		t.Fatalf("normalized terms = %q, want Gocassini|Nextcloud Talk", got)
+	if got := strings.Join(terms, "|"); got != "Zirmeto|Nextcloud Talk" {
+		t.Fatalf("normalized terms = %q, want Zirmeto|Nextcloud Talk", got)
 	}
 }
 
@@ -206,7 +206,7 @@ func TestSaveLoadRoundTripUserSettings(t *testing.T) {
 	want := STTSettings{
 		Quality:             sttQualityFast,
 		DeviceOverride:      "cuda",
-		TranscriptionTerms:  []string{"Gocassini", "Nextcloud Talk"},
+		TranscriptionTerms:  []string{"Zirmeto", "Nextcloud Talk"},
 		Source:              sttSourceUser,
 		HardwareFingerprint: "gpu=true;cores=16",
 		DetectedGPU:         true,
@@ -269,7 +269,7 @@ func TestLoadLegacySettingsHealsUnsupportedOverrides(t *testing.T) {
 			legacy := STTSettings{
 				Quality:             sttQualityFast,
 				DeviceOverride:      tc.device,
-				TranscriptionTerms:  []string{" Gocassini ", "Nextcloud\tTalk", "gocassini"},
+				TranscriptionTerms:  []string{" Zirmeto ", "Nextcloud\tTalk", "zirmeto"},
 				Source:              sttSourceUser,
 				HardwareFingerprint: "legacy-host",
 				DetectedGPU:         false,
@@ -296,7 +296,7 @@ func TestLoadLegacySettingsHealsUnsupportedOverrides(t *testing.T) {
 			if got.Quality != sttQualityFast || got.Source != sttSourceUser {
 				t.Fatalf("legacy quality/source were not preserved: %#v", got)
 			}
-			if terms := strings.Join(got.TranscriptionTerms, "|"); terms != "Gocassini|Nextcloud Talk" {
+			if terms := strings.Join(got.TranscriptionTerms, "|"); terms != "Zirmeto|Nextcloud Talk" {
 				t.Fatalf("legacy transcription terms = %q, want normalized preserved terms", terms)
 			}
 			if len(migrations) != 1 {
@@ -326,7 +326,7 @@ func TestLoadLegacySettingsHealsUnsupportedOverrides(t *testing.T) {
 			if persisted.DeviceOverride != tc.wantDevice {
 				t.Fatalf("persisted device override = %q, want %q", persisted.DeviceOverride, tc.wantDevice)
 			}
-			if persisted.Quality != sttQualityFast || persisted.Source != sttSourceUser || strings.Join(persisted.TranscriptionTerms, "|") != "Gocassini|Nextcloud Talk" {
+			if persisted.Quality != sttQualityFast || persisted.Source != sttSourceUser || strings.Join(persisted.TranscriptionTerms, "|") != "Zirmeto|Nextcloud Talk" {
 				t.Fatalf("persisted policy was not preserved: %#v", persisted)
 			}
 
@@ -347,7 +347,7 @@ func TestPutSettingsValidPersistsUserSource(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
 
-	body := `{"quality":"best","device_override":"cuda","transcription_terms":[" Gocassini ","Nextcloud Talk","gocassini"]}`
+	body := `{"quality":"best","device_override":"cuda","transcription_terms":[" Zirmeto ","Nextcloud Talk","zirmeto"]}`
 	req := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	rt.settingsHandler(rec, req)
@@ -368,7 +368,7 @@ func TestPutSettingsValidPersistsUserSource(t *testing.T) {
 	if resp.DeviceOverride != "cuda" {
 		t.Fatalf("DeviceOverride = %q, want cuda", resp.DeviceOverride)
 	}
-	if got := strings.Join(resp.TranscriptionTerms, "|"); got != "Gocassini|Nextcloud Talk" {
+	if got := strings.Join(resp.TranscriptionTerms, "|"); got != "Zirmeto|Nextcloud Talk" {
 		t.Fatalf("TranscriptionTerms = %q, want normalized preferred spellings", got)
 	}
 	if resp.Effective.Device != "cuda" {
@@ -385,7 +385,7 @@ func TestPutSettingsValidPersistsUserSource(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reload error = %v", err)
 	}
-	if reloaded.Quality != sttQualityBest || reloaded.Source != sttSourceUser || strings.Join(reloaded.TranscriptionTerms, "|") != "Gocassini|Nextcloud Talk" {
+	if reloaded.Quality != sttQualityBest || reloaded.Source != sttSourceUser || strings.Join(reloaded.TranscriptionTerms, "|") != "Zirmeto|Nextcloud Talk" {
 		t.Fatalf("persisted settings mismatch: %#v", reloaded)
 	}
 }
@@ -611,7 +611,7 @@ func TestEffectivePinsActiveModelAcrossQualityDefaults(t *testing.T) {
 // is a way to make every search slow.
 func TestNormalizeSearchAliases(t *testing.T) {
 	got, err := normalizeSearchAliases([][]string{
-		{" Cassini ", "casino", "casino", ""},
+		{" Zirmeto ", "casino", "casino", ""},
 		{"lonely"},
 		{},
 	})
@@ -621,7 +621,7 @@ func TestNormalizeSearchAliases(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("groups = %v, want only the usable one", got)
 	}
-	if got[0][0] != "Cassini" || len(got[0]) != 2 {
+	if got[0][0] != "Zirmeto" || len(got[0]) != 2 {
 		t.Errorf("group = %v, want trimmed and deduplicated", got[0])
 	}
 }
@@ -629,7 +629,7 @@ func TestNormalizeSearchAliases(t *testing.T) {
 // A group of one expands to nothing, so keeping it would make the settings look
 // like they do something. That is the natural state of a half-typed row.
 func TestNormalizeSearchAliasesDropsSingletons(t *testing.T) {
-	got, err := normalizeSearchAliases([][]string{{"cassini"}})
+	got, err := normalizeSearchAliases([][]string{{"zirmeto"}})
 	if err != nil {
 		t.Fatalf("normalize: %v", err)
 	}
@@ -827,7 +827,7 @@ func TestPutSettingsRejectsUnboundedAliases(t *testing.T) {
 func TestPutSettingsChecksTheModelOnlyWhenTheSelectionChanges(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = fakeModelCassini(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":true,"ready":false,"device":"cpu"}]`)
+	rt.cfg.ZirmetoBin = fakeModelZirmeto(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":true,"ready":false,"device":"cpu"}]`)
 	rt.cfg.ModelCacheRoot = t.TempDir()
 	rt.setSettings(STTSettings{
 		TranscriptionEnabled: true, ActiveModel: modelParakeetUltraInt8, ActiveRevision: "r1",
@@ -838,7 +838,7 @@ func TestPutSettingsChecksTheModelOnlyWhenTheSelectionChanges(t *testing.T) {
 		rt.settingsHandler(rec, httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(body)))
 		return rec.Code
 	}
-	if code := put(`{"quality":"balanced","transcription_enabled":true,"transcription_terms":["Cassini"]}`); code != http.StatusOK {
+	if code := put(`{"quality":"balanced","transcription_enabled":true,"transcription_terms":["Zirmeto"]}`); code != http.StatusOK {
 		t.Fatalf("vocabulary edit with an unchanged selection = %d, want 200", code)
 	}
 	if code := put(`{"quality":"best","transcription_enabled":true}`); code != http.StatusConflict {

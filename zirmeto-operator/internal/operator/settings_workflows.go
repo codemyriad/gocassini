@@ -16,7 +16,7 @@ import (
 )
 
 // The workflow registry is compiled into the recorder, a separate Go module.
-// The ADMIN settings endpoint reads it through `cassini insight workflows --json`.
+// The ADMIN settings endpoint reads it through `zirmeto-nc insight workflows --json`.
 const (
 	workflowsTimeout  = 15 * time.Second
 	maxWorkflowsBytes = 4 << 20
@@ -54,10 +54,10 @@ func (rt *Runtime) settingsWorkflowsHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	bin := strings.TrimSpace(rt.cfg.CassiniBin)
+	bin := strings.TrimSpace(rt.cfg.ZirmetoBin)
 	if bin == "" {
 		// A missing binary is a service failure, not an empty registry.
-		writeJSONError(w, http.StatusServiceUnavailable, "no cassini binary is configured, so the workflow registry cannot be read")
+		writeJSONError(w, http.StatusServiceUnavailable, "no zirmeto binary is configured, so the workflow registry cannot be read")
 		return
 	}
 
@@ -88,7 +88,7 @@ func (rt *Runtime) refreshWorkflowRegistry(ctx context.Context) ([]workflowView,
 // built-ins alone, and this log line is where an administrator finds out why
 // their templates are missing.
 func (rt *Runtime) listWorkflows(ctx context.Context, fresh bool) ([]workflowView, error) {
-	entries, warning, err := rt.workflowListing.read(ctx, strings.TrimSpace(rt.cfg.CassiniBin), rt.cfg.TemplatesRoot, fresh)
+	entries, warning, err := rt.workflowListing.read(ctx, strings.TrimSpace(rt.cfg.ZirmetoBin), rt.cfg.TemplatesRoot, fresh)
 	if warning != "" {
 		rt.logger.Printf("workflow registry: %s", warning)
 	}
@@ -212,7 +212,7 @@ func readWorkflowRegistry(ctx context.Context, bin, templatesDir string) ([]work
 		cmd.Env = setEnvKey(cmd.Env, envTemplatesDir, dir)
 	}
 	if err := cmd.Run(); err != nil {
-		return nil, "", fmt.Errorf("cassini insight workflows --json: %w: %s", err, strings.TrimSpace(stderr.buf.String()))
+		return nil, "", fmt.Errorf("zirmeto-nc insight workflows --json: %w: %s", err, strings.TrimSpace(stderr.buf.String()))
 	}
 
 	var entries []workflowView
@@ -279,8 +279,8 @@ func (rt *Runtime) insightWorkflowsHandler(w http.ResponseWriter, r *http.Reques
 		writeMethodNotAllowed(w, http.MethodGet)
 		return
 	}
-	if strings.TrimSpace(rt.cfg.CassiniBin) == "" {
-		writeJSONError(w, http.StatusServiceUnavailable, "no cassini binary is configured, so the templates cannot be listed")
+	if strings.TrimSpace(rt.cfg.ZirmetoBin) == "" {
+		writeJSONError(w, http.StatusServiceUnavailable, "no zirmeto binary is configured, so the templates cannot be listed")
 		return
 	}
 	entries, err := rt.readWorkflowRegistry(r.Context())

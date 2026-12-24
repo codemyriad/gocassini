@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"cassini-annotations/startertopics"
+	"zirmeto-annotations/startertopics"
 )
 
 func dirtyProposalRooms(t *testing.T, db *sql.DB) []string {

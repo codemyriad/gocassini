@@ -74,13 +74,13 @@ func (c ExAppConfig) archiveDeliveredState() searchDeliveredStateReader {
 }
 
 // archiveOpusReader reads a recording out of Nextcloud Files as the recordings
-// owner and asks the cassini CLI for its transcript.
+// owner and asks the zirmeto CLI for its transcript.
 //
 // Owner rather than caller: this is an administrative rebuild of an index whose
 // per-request answers are filtered by the caller's own visibility. Reading as
 // the owner here is what the publish path already does for the catalog, and the
 // index it fills grants nobody anything.
-func (c ExAppConfig) archiveOpusReader(cassiniBin, workDir string) searchArchiveReader {
+func (c ExAppConfig) archiveOpusReader(zirmetoBin, workDir string) searchArchiveReader {
 	client := &http.Client{Timeout: archiveOpusReadTimeout}
 	return func(ctx context.Context, meeting meetingRef) (searchArchiveCopy, func(), error) {
 		tmp, err := os.MkdirTemp(workDir, "search-backfill-")
@@ -94,7 +94,7 @@ func (c ExAppConfig) archiveOpusReader(cassiniBin, workDir string) searchArchive
 			release()
 			return searchArchiveCopy{}, nil, err
 		}
-		words, err := transcriptWordsFromOpus(ctx, cassiniBin, local)
+		words, err := transcriptWordsFromOpus(ctx, zirmetoBin, local)
 		if err != nil {
 			release()
 			return searchArchiveCopy{}, nil, err
@@ -135,10 +135,10 @@ func (c ExAppConfig) downloadArchiveOpus(ctx context.Context, client *http.Clien
 	return local, digest, nil
 }
 
-// transcriptWordsFromOpus asks the cassini CLI to read the transcript back out
+// transcriptWordsFromOpus asks the zirmeto CLI to read the transcript back out
 // of a published recording.
 //
-// Shelling out rather than reimplementing: `cassini inspect --transcript` is
+// Shelling out rather than reimplementing: `zirmeto-nc inspect --transcript` is
 // the inverse of the transcript packer and already owns the OpusTags layout,
 // the chunked payload reassembly and the gzip decode. A second decoder in the
 // operator would be a second thing to keep in step with the format.
@@ -147,13 +147,13 @@ func (c ExAppConfig) downloadArchiveOpus(ctx context.Context, client *http.Clien
 // segments — they are a re-derivation, and a speaker who talks for two minutes
 // uninterrupted becomes one row. Only the words are taken, and the windowing
 // turns them into rows the same way it does anywhere else.
-func transcriptWordsFromOpus(ctx context.Context, cassiniBin, path string) ([]searchTranscriptWord, error) {
-	if strings.TrimSpace(cassiniBin) == "" {
-		return nil, fmt.Errorf("no cassini binary configured to read %s", filepath.Base(path))
+func transcriptWordsFromOpus(ctx context.Context, zirmetoBin, path string) ([]searchTranscriptWord, error) {
+	if strings.TrimSpace(zirmetoBin) == "" {
+		return nil, fmt.Errorf("no zirmeto binary configured to read %s", filepath.Base(path))
 	}
 	// Same process-group and environment hygiene as every other CLI run on a
 	// file a caller supplied: imports feed this with uploaded recordings.
-	cmd := cassiniCommand(ctx, cassiniBin, "inspect", "--transcript", path)
+	cmd := zirmetoCommand(ctx, zirmetoBin, "inspect", "--transcript", path)
 	var stdout, stderr strings.Builder
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

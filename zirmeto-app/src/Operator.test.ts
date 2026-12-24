@@ -1,6 +1,6 @@
 import { get } from "svelte/store";
 import { describe, expect, it } from "vitest";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 import operatorSource from "./Operator.svelte?raw";
 import settingsSource from "./Settings.svelte?raw";
@@ -220,7 +220,7 @@ describe("Operator error and stop status classification", () => {
   it("classifies real failures as job errors", () => {
     expect(
       hasJobError({
-        error: "cassini record failed",
+        error: "zirmeto-nc record failed",
         state: "failed",
         record_exit_code: 1,
         stop_reason: "record_process_exit_nonzero",
@@ -315,7 +315,7 @@ describe("Operator left nav (D-723)", () => {
       "Storage",
       "Webhooks",
     ]);
-    expect(navGroups[3].items.map((item) => item.label)).toEqual(["Help", "Support Cassini"]);
+    expect(navGroups[3].items.map((item) => item.label)).toEqual(["Help", "Support Zirmeto"]);
   });
 
   it("offers every routable panel exactly once", () => {
@@ -332,7 +332,7 @@ describe("Operator left nav (D-723)", () => {
     // Recordings is the operator's own markup, not something the settings host
     // knows how to draw.
     expect(settingsSource).not.toContain('panel === "recordings"');
-    expect(operatorSource).toContain('class:cassini-op-panel-inactive={panel !== "recordings"}');
+    expect(operatorSource).toContain('class:zirmeto-op-panel-inactive={panel !== "recordings"}');
   });
 
   it("opens the rail as a drawer where there is no room for a rail", () => {
@@ -363,7 +363,7 @@ describe("Operator left nav (D-723)", () => {
   it("starts each panel at its own top", () => {
     // The scroll pane belongs to the shell, so the reset has to reach it —
     // scrolling the operator's own root would be a no-op.
-    expect(operatorSource).toContain('shellElement?.closest(".cassini-shell-scroll")');
+    expect(operatorSource).toContain('shellElement?.closest(".zirmeto-shell-scroll")');
     expect(operatorSource).toContain("scroller.scrollTop = 0;");
   });
 });
@@ -374,7 +374,7 @@ describe("Operator no-audio runs", () => {
   // the app must not fall back to "Failed · Process exited with error".
   const noAudio = {
     stage: "done", state: "failed", stop_reason: "no_audio_captured",
-    artifact_run_path: "/var/lib/cassini-operator/jobs/current/J.run",
+    artifact_run_path: "/var/lib/zirmeto-operator/jobs/current/J.run",
     build_retry_not_before: null, error: "no audio captured: every participant was muted or silent", record_exit_code: 3,
   };
 

@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"errors"
@@ -62,21 +62,21 @@ func runOperatorStart(args []string, stdout, stderr io.Writer) int {
 }
 
 func printOperatorUsage(w io.Writer) {
-	fmt.Fprint(w, `Cassini operator helpers.
+	fmt.Fprint(w, `Zirmeto operator helpers.
 
 Usage:
-  cassini operator start [args...]
+  zirmeto-nc operator start [args...]
 
 Commands:
-  start   Launch the separate cassini-operator binary
+  start   Launch the separate zirmeto-operator binary
 `)
 }
 
 func printOperatorStartUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  cassini operator start [args...]
+  zirmeto-nc operator start [args...]
 
-Launch the separate cassini-operator binary and forward args through unchanged.
+Launch the separate zirmeto-operator binary and forward args through unchanged.
 `)
 }
 
@@ -84,26 +84,26 @@ func resolveOperatorBinaryPath() (string, error) {
 	if value := strings.TrimSpace(os.Getenv("CASSINI_OPERATOR_BIN")); value != "" {
 		return filepath.Abs(value)
 	}
-	repoRoot, err := findCassiniRepoRoot()
+	repoRoot, err := findZirmetoRepoRoot()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(repoRoot, "bin", "cassini-operator"), nil
+	return filepath.Join(repoRoot, "bin", "zirmeto-operator"), nil
 }
 
-func findCassiniRepoRoot() (string, error) {
+func findZirmetoRepoRoot() (string, error) {
 	if repoRoot := strings.TrimSpace(os.Getenv("CASSINI_REPO_ROOT")); repoRoot != "" {
-		if looksLikeCassiniRepoRoot(repoRoot) {
+		if looksLikeZirmetoRepoRoot(repoRoot) {
 			return repoRoot, nil
 		}
-		return "", fmt.Errorf("CASSINI_REPO_ROOT=%q is not a Cassini repo root", repoRoot)
+		return "", fmt.Errorf("CASSINI_REPO_ROOT=%q is not a Zirmeto repo root", repoRoot)
 	}
 	cwd, err := os.Getwd()
 	if err != nil {
 		return "", fmt.Errorf("getwd: %w", err)
 	}
 	for dir := cwd; ; dir = filepath.Dir(dir) {
-		if looksLikeCassiniRepoRoot(dir) {
+		if looksLikeZirmetoRepoRoot(dir) {
 			return dir, nil
 		}
 		parent := filepath.Dir(dir)
@@ -114,14 +114,14 @@ func findCassiniRepoRoot() (string, error) {
 	return "", errors.New("could not locate repo root; set CASSINI_REPO_ROOT or CASSINI_OPERATOR_BIN")
 }
 
-func looksLikeCassiniRepoRoot(dir string) bool {
+func looksLikeZirmetoRepoRoot(dir string) bool {
 	if dir == "" {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(dir, "cassini-go-recorder", "go.mod")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "zirmeto-go-recorder", "go.mod")); err != nil {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(dir, "bin", "cassini")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "bin", "zirmeto")); err != nil {
 		return false
 	}
 	return true

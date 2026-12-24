@@ -61,7 +61,7 @@ describe.each(["saturn-light", "saturn-dark"])("in %s", (theme) => {
   it("keeps every warning and badge at 4.5:1 or more", async () => {
     root = document.createElement("div");
     root.dataset.theme = theme;
-    root.className = "cassini-root bg-base-100 text-base-content";
+    root.className = "zirmeto-root bg-base-100 text-base-content";
     document.body.append(root);
     const editor = document.createElement("div");
     const panel = document.createElement("div");

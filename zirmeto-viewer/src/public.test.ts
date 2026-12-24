@@ -97,7 +97,7 @@ describe("the embed's published names", () => {
   it("are the ones ATTRIBUTES.md documents", () => {
     expect(ELEMENT_NAME).toBe("cassini-meeting");
     expect(BADGE_HREF).toBe("https://gocassini.com");
-    expect(badgeText()).toBe("Recorded with Cassini");
+    expect(badgeText()).toBe("Recorded with Zirmeto");
     expect(PLAYBACK_ERROR_EVENT).toBe("playbackerror");
     expect(attributesDoc).toContain("`playbackerror`");
   });
@@ -162,9 +162,9 @@ describe("language files", () => {
 
   it("load over English, so a missing string reads in English", async () => {
     const english = loadedLocales.en;
-    expect(await loadEmbedLanguage("nl", "x", respond({ viewer: { embed: { badge: "Gemaakt met Cassini" } } }))).toBe(true);
+    expect(await loadEmbedLanguage("nl", "x", respond({ viewer: { embed: { badge: "Gemaakt met Zirmeto" } } }))).toBe(true);
     setLocale("nl");
-    expect(get(LL).viewer.embed.badge()).toBe("Gemaakt met Cassini");
+    expect(get(LL).viewer.embed.badge()).toBe("Gemaakt met Zirmeto");
     expect(get(LL).common.action.save()).toBe(english.common.action.save);
     setLocale("en");
   });

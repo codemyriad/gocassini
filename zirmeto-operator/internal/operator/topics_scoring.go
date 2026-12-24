@@ -1,7 +1,7 @@
 package operator
 
 import (
-	"cassini-annotations/startertopics"
+	"zirmeto-annotations/startertopics"
 
 	"context"
 	"crypto/sha256"
@@ -30,7 +30,7 @@ func topicTextSHA(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// topicVersions are the CLI's current versions (`cassini topics versions`).
+// topicVersions are the CLI's current versions (`zirmeto-nc topics versions`).
 type topicVersions struct {
 	ModelRevision   string `json:"modelRevision"`
 	ChunkerVersion  string `json:"chunkerVersion"`

@@ -319,7 +319,7 @@ type outboundEventPayload struct {
 	ID             string         `json:"id"`
 	Type           string         `json:"type"`
 	At             string         `json:"at"`
-	CassiniVersion string         `json:"cassini_version,omitempty"`
+	ZirmetoVersion string         `json:"zirmeto_version,omitempty"`
 	Data           map[string]any `json:"data"`
 }
 
@@ -328,7 +328,7 @@ func newOutboundEvent(eventType, version string, data map[string]any) outboundEv
 		ID:             "evt_" + ulid.Make().String(),
 		Type:           eventType,
 		At:             nowUTCString(),
-		CassiniVersion: version,
+		ZirmetoVersion: version,
 		Data:           data,
 	}
 }
@@ -453,11 +453,11 @@ func newSignedEventRequest(ctx context.Context, receiverURL, secret, version, ev
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Cassini/"+version)
-	req.Header.Set("X-Cassini-Event", eventType)
-	req.Header.Set("X-Cassini-Delivery", deliveryID)
-	req.Header.Set("X-Cassini-Timestamp", timestamp)
-	req.Header.Set("X-Cassini-Signature", "sha256="+signature)
+	req.Header.Set("User-Agent", "Zirmeto/"+version)
+	req.Header.Set("X-Zirmeto-Event", eventType)
+	req.Header.Set("X-Zirmeto-Delivery", deliveryID)
+	req.Header.Set("X-Zirmeto-Timestamp", timestamp)
+	req.Header.Set("X-Zirmeto-Signature", "sha256="+signature)
 	return req, nil
 }
 
@@ -1198,7 +1198,7 @@ func (rt *Runtime) updateEventWebhookSettings(w http.ResponseWriter, r *http.Req
 		// only when connecting.
 		if parsed, err := url.Parse(updated.URL); err == nil {
 			if addr, err := netip.ParseAddr(parsed.Hostname()); err == nil && eventWebhookAddressAllowed(addr) != nil {
-				refuseEventWebhookSettings(w, eventWebhookSettingsRefusal("webhook_address_not_allowed", "url is a link-local or cloud metadata address, which Cassini never connects to"))
+				refuseEventWebhookSettings(w, eventWebhookSettingsRefusal("webhook_address_not_allowed", "url is a link-local or cloud metadata address, which Zirmeto never connects to"))
 				return out, s, false
 			}
 		}

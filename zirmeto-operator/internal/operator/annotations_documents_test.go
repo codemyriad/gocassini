@@ -64,7 +64,7 @@ func TestAnnotationReadImportsOlderRecording(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	bin := fakeCassini(t, annTestCLIPrints(annTestApplied))
+	bin := fakeZirmeto(t, annTestCLIPrints(annTestApplied))
 	h, _ := annTestService(t, nc.url, bin, store)
 	rec := annTestCall(h, http.MethodGet, "MEETING1", "alice", "")
 	if rec.Code != 503 {

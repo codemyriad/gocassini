@@ -20,8 +20,8 @@
 // part worth testing. The card renders decisions it did not make.
 
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
-import { resolvePublishedUrl } from "cassini-viewer/dataProvider";
+import { LL } from "zirmeto-viewer/i18n";
+import { resolvePublishedUrl } from "zirmeto-viewer/dataProvider";
 import { readServedMessage } from "../servedMessage";
 
 // The status vocabulary is fixed by internal/insight's package doc, and this is
@@ -70,7 +70,7 @@ export interface InsightRun {
   documentFileId: string;
   // Why the latest attempt failed, as one of the operator's reason tokens
   // ("" while it has not). The words for each token live in the viewing
-  // layer (cassini-viewer/insights, insightFailureCopy), so the browse card
+  // layer (zirmeto-viewer/insights, insightFailureCopy), so the browse card
   // and the document sheet describe one failure one way (D-749).
   reason: string;
   // The same token, kept for one release; a run from before tokens existed
@@ -584,7 +584,7 @@ export function describeRequestFailure(
       // already answered. Its sentence is the answer, so it is repeated.
       return served || t.already_running();
     case 502:
-      return t.cassini_failed[action]();
+      return t.zirmeto_failed[action]();
     default:
       return t.failed_status[action]({ status });
   }

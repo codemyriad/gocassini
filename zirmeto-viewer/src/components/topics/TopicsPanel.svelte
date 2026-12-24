@@ -282,7 +282,7 @@
             <ol class="grid gap-1.5">
               {#each [...shown.revisions].reverse() as revision (revision.revision)}
                 <li class="grid gap-0.5">
-                  <span class="text-base-content/60">{(revision.byCassini ? (revision.kind === "create" ? t.revision_added : t.revision_reworded) : t.revision)({ revision: revision.revision, when: when(revision.at) })}</span>
+                  <span class="text-base-content/60">{(revision.byZirmeto ? (revision.kind === "create" ? t.revision_added : t.revision_reworded) : t.revision)({ revision: revision.revision, when: when(revision.at) })}</span>
                   {#if revision.redacted}
                     <span class="italic text-base-content/60">{t.removed()}</span>
                   {:else}

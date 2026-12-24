@@ -17,10 +17,10 @@ import (
 )
 
 // Audio upload (#505, #466): a recording made anywhere — a phone, a room
-// system, an in-person meeting — becomes a normal Cassini meeting. The file is
+// system, an in-person meeting — becomes a normal Zirmeto meeting. The file is
 // staged and fetched as the person exactly like a portable meeting; here it is
 // turned into the one-track Matroska the build reads, built by the same
-// `cassini build` a Talk recording goes through (transcript and summary with
+// `zirmeto-nc build` a Talk recording goes through (transcript and summary with
 // this server's settings), and the resulting meeting is delivered by the
 // import engine: catalog, shares, retention and search.
 //
@@ -242,7 +242,7 @@ type errAudioTranscriptionWait struct{ cause error }
 
 func (e errAudioTranscriptionWait) Error() string { return e.cause.Error() }
 
-// buildAudioMeeting runs `cassini build` over the prepared input until it
+// buildAudioMeeting runs `zirmeto-nc build` over the prepared input until it
 // finishes, waiting out recordings and transcription that cannot run yet.
 // report is told when it is waiting and when it is transcribing.
 func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, title, recordedAt, style string, duration time.Duration, report importPhaseFunc) error {
@@ -257,7 +257,7 @@ func (imp *meetingImporter) buildAudioMeeting(ctx context.Context, input, out, t
 	// are on disk.
 	importSlotHoldFrom(ctx).yield()
 	rt := imp.sink.rt
-	if rt == nil || strings.TrimSpace(imp.sink.cassiniBin) == "" {
+	if rt == nil || strings.TrimSpace(imp.sink.zirmetoBin) == "" {
 		return fmt.Errorf("build the meeting: the operator cannot run builds here")
 	}
 	// Like a recording's build, transcription that keeps not fitting is
@@ -376,7 +376,7 @@ func (imp *meetingImporter) buildAudioMeetingOnce(ctx context.Context, rt *Runti
 	}
 	tail := newTailBuffer(8 << 10)
 	runBuild := func(args []string, env []string) error {
-		cmd := exec.CommandContext(runCtx, imp.sink.cassiniBin, args...)
+		cmd := exec.CommandContext(runCtx, imp.sink.zirmetoBin, args...)
 		cmd.Env = env
 		cmd.Stdout, cmd.Stderr = io.Writer(tail), io.Writer(tail)
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -410,10 +410,10 @@ func (imp *meetingImporter) buildAudioMeetingOnce(ctx context.Context, rt *Runti
 	return nil
 }
 
-// audioBuildWorkDir is where `cassini build` keeps a portable build's work,
+// audioBuildWorkDir is where `zirmeto-nc build` keeps a portable build's work,
 // which it resumes from; a build started over must not.
 func audioBuildWorkDir(out string) string {
-	return filepath.Join(filepath.Dir(out), ".cassini-work")
+	return filepath.Join(filepath.Dir(out), ".zirmeto-work")
 }
 
 // runAudio is the audio sibling of run: probe, prepare, build, then validate

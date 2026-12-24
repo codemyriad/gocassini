@@ -1,12 +1,12 @@
 <script lang="ts">
-  // The Doctor's section for the recordedAtUtc file migration. Cassini found
+  // The Doctor's section for the recordedAtUtc file migration. Zirmeto found
   // past recordings whose delivered file lacks the recording time; writing it
   // in is a new Nextcloud version of each file and, with the Activity app, a
   // "file changed" entry for everyone it is shared with — so it only happens
   // when an administrator presses the button here, and can be paused here.
   import { onDestroy, onMount } from "svelte";
   import { CircleAlert, CircleCheck, Clock, Info, Pause, Play, TriangleAlert } from "@lucide/svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import type { OperatorClient } from "./operator/client";
   import { migrationActive, migrationButton, migrationCounting, migrationSummary, migrationVisible, notificationFacts, type RecordedAtMigration } from "./operator/recordedAtMigration";
   import { recordedAtNoticeLines } from "./operator/recordedAtNotices";

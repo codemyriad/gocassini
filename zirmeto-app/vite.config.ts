@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
-import { i18nBundle } from "../cassini-viewer/scripts/i18n-bundle-plugin.mjs";
+import { i18nBundle } from "../zirmeto-viewer/scripts/i18n-bundle-plugin.mjs";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");

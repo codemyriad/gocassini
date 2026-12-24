@@ -38,8 +38,8 @@
       "point_moderators": "Ogni registrazione è condivisa solo con il proprietario e i moderatori della conversazione di Talk, che fossero presenti alla chiamata o no.",
       "point_mixed": "Le registrazioni qui non sono tutte condivise con le stesse persone: alcune con l’intera conversazione di Talk, altre con meno persone.",
       "point_guests": "Gli ospiti senza un account Nextcloud non possono aprirla.",
-      "point_no_reshare": "Cassini non crea mai un link pubblico, e le persone che ricevono una registrazione non possono ricondividere il file.",
-      "point_public_links": "Cassini non crea mai un link pubblico. Nelle conversazioni pubbliche, le persone possono ricondividere il file se questo Nextcloud lo consente."
+      "point_no_reshare": "Zirmeto non crea mai un link pubblico, e le persone che ricevono una registrazione non possono ricondividere il file.",
+      "point_public_links": "Zirmeto non crea mai un link pubblico. Nelle conversazioni pubbliche, le persone possono ricondividere il file se questo Nextcloud lo consente."
     },
     "place": {
       "operator": "Operatore",

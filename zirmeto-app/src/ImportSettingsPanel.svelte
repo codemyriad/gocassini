@@ -5,7 +5,7 @@
   // survives redeploys; until one is saved, the default applies. A server that
   // does not serve imports answers 404, and the card is not shown.
   import { onMount } from "svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import { OperatorHttpError, type ImportSettings, type OperatorClient } from "./operator/client";
   export let operatorClient: OperatorClient | null = null;
 

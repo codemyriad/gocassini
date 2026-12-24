@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -35,7 +35,7 @@ func TestMeetingsListFiltersByRoom(t *testing.T) {
 func TestMeetingsListFiltersByABackfilledRoom(t *testing.T) {
 	fake := newMeetingsFakeNextcloud(t, serveCatalog(roomCatalog))
 
-	// A room recorded before Cassini kept the room at all. The catalog backfill
+	// A room recorded before Zirmeto kept the room at all. The catalog backfill
 	// derived its id from the room NAME rather than a token, but the id is an id
 	// like any other — there is one kind of room selector, not two.
 	code, stdout, stderr := runMeetingsCLI(t, fake.server.URL, "list", "--room", roomCatalogNameRoomID)

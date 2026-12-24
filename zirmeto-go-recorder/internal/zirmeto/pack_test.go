@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -10,20 +10,20 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
-// setBundleManifestTitle stamps a title into a fixture bundle's cassini.json,
+// setBundleManifestTitle stamps a title into a fixture bundle's zirmeto.json,
 // mirroring what the operator does after promotion (SetMeetingBundleTitle).
 func setBundleManifestTitle(t *testing.T, bundleDir, title string) {
 	t.Helper()
 	setBundleManifestFields(t, bundleDir, map[string]any{"title": title})
 }
 
-// setBundleManifestFields merges fields into a fixture bundle's cassini.json.
+// setBundleManifestFields merges fields into a fixture bundle's zirmeto.json.
 func setBundleManifestFields(t *testing.T, bundleDir string, fields map[string]any) {
 	t.Helper()
-	manifestPath := filepath.Join(bundleDir, "cassini.json")
+	manifestPath := filepath.Join(bundleDir, "zirmeto.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		t.Fatalf("read fixture manifest: %v", err)
@@ -124,7 +124,7 @@ func TestPackEmitsThePublishedWireVersionAndSchema(t *testing.T) {
 	if got := readOpusTag(t, outPath, "CASSINI_PAYLOAD_SCHEMA"); got != wantSchema {
 		t.Errorf("CASSINI_PAYLOAD_SCHEMA = %q, want %q", got, wantSchema)
 	}
-	if got := readOpusTag(t, outPath, "CASSINI_PAYLOAD_SCHEMA"); strings.Contains(got, "cassini.local") {
+	if got := readOpusTag(t, outPath, "CASSINI_PAYLOAD_SCHEMA"); strings.Contains(got, "zirmeto.local") {
 		t.Errorf("CASSINI_PAYLOAD_SCHEMA = %q, still points at the placeholder host", got)
 	}
 
@@ -546,7 +546,7 @@ func TestPackHelpExitsZero(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("expected exit code 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini pack ") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc pack ") {
 		t.Fatalf("expected pack usage in stderr, got %q", stderr.String())
 	}
 }
@@ -608,7 +608,7 @@ func TestPackRejectsPartialMeetingBundle(t *testing.T) {
 	// A meeting manifest that is present but not in the ready state must be
 	// refused so we never pack a half-built bundle into a "durable" .opus.
 	manifest := `{"kind":"meeting","version":"cassini.meeting.v1","state":"preparing","stage":"build"}`
-	if err := os.WriteFile(filepath.Join(meeting, "cassini.json"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(meeting, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
 	var stdout, stderr bytes.Buffer

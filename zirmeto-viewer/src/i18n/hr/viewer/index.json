@@ -1,9 +1,9 @@
 {
   "browse": {
     "app": {
-      "document_title_meeting": "{title} | Cassini Viewer",
-      "document_title_list": "Cassini sastanci",
-      "document_title_default": "Cassini Viewer",
+      "document_title_meeting": "{title} | Zirmeto Viewer",
+      "document_title_list": "Zirmeto sastanci",
+      "document_title_default": "Zirmeto Viewer",
       "meta_description": "Statični preglednik zvuka i transkripata za artefakte sastanaka u formatu transcript.words.v1.",
       "meeting_not_found": "Sastanak nije pronađen u katalogu: {id}",
       "no_context_bundle": "Ova verzija ne može sastaviti paket konteksta.",
@@ -215,7 +215,7 @@
       "step_password_title": "Stvori lozinku aplikacije",
       "step_password_link": "Osobne postavke › Sigurnost",
       "step_add": "{title}. Za Claude Code, sa svojom lozinkom aplikacije umjesto {placeholder}:",
-      "step_add_title": "Dodaj Cassini svom agentu",
+      "step_add_title": "Dodaj Zirmeto svom agentu",
       "password_placeholder": "<lozinka aplikacije>",
       "step_ask": "{title}, na primjer {example}",
       "step_ask_title": "Pitaj ga nešto",
@@ -224,7 +224,7 @@
     },
     "support_panel": {
       "title": "Nedostaje snimka ili nešto ne radi?",
-      "intro": "Preuzmi paket za podršku i pošalji ga onome tko ti održava Cassini.",
+      "intro": "Preuzmi paket za podršku i pošalji ga onome tko ti održava Zirmeto.",
       "close": "Zatvori Pomoć"
     },
     "import": {
@@ -234,7 +234,7 @@
       "button_failed": "{count:number|num} {{|uvoz nije uspio||uvoza nisu uspjela||uvoza nije uspjelo}}",
       "title": "Uvoz sastanaka",
       "close": "Zatvori uvoz",
-      "intro": "Dodaj sastanke preuzete iz Cassinija, ovdje ili na drugom Nextcloudu: snimku (.opus) ili samo njezin transkript (.json). Ili dodaj zvučnu snimku napravljenu bilo gdje, a Cassini od nje napravi sastanak.",
+      "intro": "Dodaj sastanke preuzete iz Cassinija, ovdje ili na drugom Nextcloudu: snimku (.opus) ili samo njezin transkript (.json). Ili dodaj zvučnu snimku napravljenu bilo gdje, a Zirmeto od nje napravi sastanak.",
       "drop_label": "Ispusti datoteke za uvoz",
       "drop_here": "Ispusti datoteke ovdje",
       "drop_more": "Ispusti još datoteka",
@@ -313,7 +313,7 @@
       "sharing_shared_with": "Dijeljeno s {count:number|num} {{|primateljem||primatelja||primatelja}}",
       "sharing_not_yet": "Još nije dijeljeno",
       "sharing_waiting": "Na čekanju: {count:number|num}",
-      "sharing_waiting_title": "Nextcloud dopušta Cassiniju samo 20 dijeljenja svakih 10 minuta. Cassini će podijeliti ovaj sastanak s: {names} čim bude mogao; nitko ne treba ništa učiniti.",
+      "sharing_waiting_title": "Nextcloud dopušta Cassiniju samo 20 dijeljenja svakih 10 minuta. Zirmeto će podijeliti ovaj sastanak s: {names} čim bude mogao; nitko ne treba ništa učiniti.",
       "sharing_not_shared": "Nije dijeljeno: {count:number|num}",
       "sharing_not_shared_title": "Nextcloud je odbio dijeljenje s: {names}.",
       "sharing_you": "ti",
@@ -329,7 +329,7 @@
       "file_too_large": "Ova datoteka veća je od {limit} pa je preskočena.",
       "file_unreadable": "Ovu datoteku nije bilo moguće pročitati pa je preskočena. Pokušaj je ponovno dodati.",
       "file_damaged": "Ova datoteka je oštećena ili nepotpuna pa je preskočena. Ako je iz Cassinija, ponovno je preuzmi i pokušaj opet.",
-      "file_newer": "Ova datoteka izrađena je novijom verzijom Cassinija pa je preskočena. Zamoli administratora da ažurira Cassini.",
+      "file_newer": "Ova datoteka izrađena je novijom verzijom Cassinija pa je preskočena. Zamoli administratora da ažurira Zirmeto.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
       "untitled": "Sastanak bez naslova",
@@ -627,17 +627,17 @@
     "speaker_edits": {
       "error_revision_conflict": "Netko drugi promijenio je glasove u ovom sastanku. Sada su prikazane njegove promjene; pokušaj ponovno.",
       "error_busy": "Ova se snimka upravo ažurira. Pokušaj ponovno kad završi.",
-      "error_invalid": "Cassini nije mogao prihvatiti ove promjene.",
-      "error_invalid_detail": "Cassini nije mogao prihvatiti ove promjene. {detail}",
+      "error_invalid": "Zirmeto nije mogao prihvatiti ove promjene.",
+      "error_invalid_detail": "Zirmeto nije mogao prihvatiti ove promjene. {detail}",
       "error_rate_limited": "Previše promjena u kratkom vremenu. Pokušaj ponovno kasnije.",
       "error_rate_limited_in": "Previše promjena u kratkom vremenu. Pokušaj ponovno za {minutes} min.",
       "error_not_found": "Ovaj ti sastanak više nije dostupan.",
       "error_unavailable": "Glasovi u ovoj snimci više se ne mogu mijenjati.",
-      "reason_no_job": "Ovaj Cassini nema zasebni zvuk svakog sudionika za ovu snimku — uvezena je ili je nastala prije nego što ga je Cassini počeo čuvati.",
+      "reason_no_job": "Ovaj Zirmeto nema zasebni zvuk svakog sudionika za ovu snimku — uvezena je ili je nastala prije nego što ga je Zirmeto počeo čuvati.",
       "reason_no_source_audio": "Zasebni zvuk svakog sudionika nije sačuvan za ovu snimku.",
       "reason_no_transcript": "Ova snimka nema transkript koji bi se mogao razdvojiti.",
       "reason_diarization_unavailable": "Razdvajanje glasova nije instalirano na ovom poslužitelju. Administrator ga može preuzeti u Cassinijevim Postavkama.",
-      "reason_unpublished_rebuild": "Ova je snimka ponovno obrađena, a nova verzija nije objavljena. Administrator je može ponovno pokrenuti iz Cassini administracije.",
+      "reason_unpublished_rebuild": "Ova je snimka ponovno obrađena, a nova verzija nije objavljena. Administrator je može ponovno pokrenuti iz Zirmeto administracije.",
       "label_too_long": "Imena mogu imati najviše {max:number|num} {{|znak||znaka||znakova}}.",
       "label_control_characters": "Imena ne smiju sadržavati kontrolne znakove.",
       "almost_done": "gotovo završeno",
@@ -784,7 +784,7 @@
         "line": "Provjeri zapisnik aplikacije."
       },
       "interrupted": {
-        "title": "Cassini se ponovno pokrenuo prije nego što je ovaj uvid dovršen",
+        "title": "Zirmeto se ponovno pokrenuo prije nego što je ovaj uvid dovršen",
         "line": "Pokušaj ponovno."
       },
       "unknown": {
@@ -841,7 +841,7 @@
       "confirm_button": "Izbriši uvid"
     },
     "export": {
-      "written_by": "Napisao Cassini, {date}",
+      "written_by": "Napisao Zirmeto, {date}",
       "template": "Predložak: {template}",
       "model": "Model: {model}",
       "sources": "Izvedeno iz ovih sastanaka:"

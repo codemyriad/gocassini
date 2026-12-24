@@ -13,7 +13,7 @@ import (
 // actingUser is the Nextcloud user whose click reached this handler.
 //
 // AppAPI signs every proxied request with AUTHORIZATION-APP-API, which is
-// base64("<userId>:<appSecret>") — the same encoding Cassini uses in the other
+// base64("<userId>:<appSecret>") — the same encoding Zirmeto uses in the other
 // direction to act as a user. The user id is the part before the first colon;
 // the secret is not checked here, because AppAPI already authenticated the
 // request and gated the route to administrators.
@@ -34,7 +34,7 @@ func actingUser(r *http.Request) string {
 //
 // Ownership is the whole question: Talk's Start recording action is
 // moderator-only and a conversation's creator is its owner. The connection
-// check creates this room as Cassini's own provisioning user, because it only
+// check creates this room as Zirmeto's own provisioning user, because it only
 // needs a token to read recording settings with and does not care whose room it
 // is — so a room can exist that the administrator reading the panel cannot
 // record in. An empty owner means exactly that, and is not a match for anyone.
@@ -59,7 +59,7 @@ func (rt *Runtime) testRoomMine(user string) bool {
 // validTestRoom still accepted it, and arming re-armed the test against a
 // conversation that had been deleted.
 //
-// Only asked about a room whose owner Cassini knows, which is every room it
+// Only asked about a room whose owner Zirmeto knows, which is every room it
 // made. A room a caller named is left alone: Talk answers 404 both for a
 // conversation that is gone and for a private one the asker cannot see, and
 // the installed-ExApp e2e arms against exactly such a room.
@@ -97,7 +97,7 @@ func (rt *Runtime) testRoomMissing(ctx context.Context, room, owner string) (boo
 }
 
 // roomIsGone reports whether the connection probe failed because the
-// conversation Cassini checks with no longer exists — or because Talk itself is
+// conversation Zirmeto checks with no longer exists — or because Talk itself is
 // not there to hold it, which the probe cannot tell apart and which makes no
 // difference here: in both cases the stored room is worth nothing.
 func roomIsGone(checks []readinessCheck) bool {
@@ -109,10 +109,10 @@ func roomIsGone(checks []readinessCheck) bool {
 	return false
 }
 
-// testRoomName is the conversation Cassini makes for its own recording test.
+// testRoomName is the conversation Zirmeto makes for its own recording test.
 // Named so an administrator finding it in Talk knows what it is and that
 // deleting it is harmless.
-const testRoomName = "Cassini recording test"
+const testRoomName = "Zirmeto recording test"
 
 // ensureTestRoom returns a room to run the recording test in, creating a
 // dedicated conversation when there is not already a usable one.
@@ -120,21 +120,21 @@ const testRoomName = "Cassini recording test"
 // This exists so the test needs no configuration. It used to refuse with
 // "Choose a test room first", which put a form in front of the one tool whose
 // whole value is being quick to reach — and the room it asked for is one
-// Cassini can perfectly well make for itself.
+// Zirmeto can perfectly well make for itself.
 //
 // `wantOwner` is who the room has to belong to. It matters because Talk's Start
 // recording action is moderator-only and the creator of a conversation is its
-// owner: a room made by Cassini's own account leaves the administrator who
+// owner: a room made by Zirmeto's own account leaves the administrator who
 // opens it an ordinary participant, with no way to start the recording they
 // were just told to start. Reported from staging, and the reason this takes an
-// owner at all. An empty wantOwner means Cassini's provisioning user and
+// owner at all. An empty wantOwner means Zirmeto's provisioning user and
 // accepts any existing room — that is the connection check, which only needs a
 // token to read recording settings with and does not care whose room it is.
 //
 // It returns the owner alongside the room, so the caller can record who the
 // conversation belongs to rather than infer it. The connection check used to
 // store no owner for a room it had just made itself, which lost the one fact
-// that distinguishes a room Cassini can speak for from one a caller supplied.
+// that distinguishes a room Zirmeto can speak for from one a caller supplied.
 //
 // roomType 2 is a GROUP conversation with no invitees, so the owner is its only
 // participant. It used to be 3, a PUBLIC one, for the convenience of being
@@ -193,7 +193,7 @@ func (rt *Runtime) ensureTestRoom(ctx context.Context, existing, currentOwner, w
 		return "", "", fmt.Errorf("the created test room does not parse as a room URL")
 	}
 	// Whoever Talk attributed the creation to is the owner, and an empty
-	// wantOwner was Cassini's own provisioning user.
+	// wantOwner was Zirmeto's own provisioning user.
 	owner := wantOwner
 	if owner == "" {
 		owner = cfg.provisioningUser()

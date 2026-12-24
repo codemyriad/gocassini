@@ -167,7 +167,7 @@ func TestTheRenamePassGivesOldFilesReadableNames(t *testing.T) {
 	}
 }
 
-// A meeting renamed in Cassini moves its file to the new name, keeping its
+// A meeting renamed in Zirmeto moves its file to the new name, keeping its
 // Nextcloud id, once; another file under that name makes the id end longer.
 func TestARenamedMeetingMovesItsFile(t *testing.T) {
 	archive := &movingArchive{files: map[string]int64{
@@ -193,7 +193,7 @@ func TestARenamedMeetingMovesItsFile(t *testing.T) {
 	}
 }
 
-// A file renamed in Files since Cassini last saw it is moved from where it
+// A file renamed in Files since Zirmeto last saw it is moved from where it
 // is now; a readable name keeps its day when only the title changes, even
 // when the meeting's dates say another day or none.
 func TestARenameFollowsTheFileAndKeepsItsDay(t *testing.T) {

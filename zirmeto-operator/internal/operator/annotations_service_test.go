@@ -6,12 +6,12 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 func TestNewAnnotationServiceMountsOnlyWhereAMarkCanBeServed(t *testing.T) {
 	rt := &Runtime{}
-	rt.cfg.CassiniBin = "cassini"
+	rt.cfg.ZirmetoBin = "zirmeto"
 	nc := testExAppConfig("http://nextcloud.invalid")
 	nc.PublishSink = publishSinkNextcloudFiles
 	if newAnnotationService(rt, nc, nil) == nil {

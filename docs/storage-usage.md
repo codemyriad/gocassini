@@ -1,6 +1,6 @@
 # Storage usage
 
-Open **Cassini → Operator → Storage** as an administrator. The page shows local
+Open **Zirmeto → Operator → Storage** as an administrator. The page shows local
 retained bytes, published Nextcloud bytes, category comparisons and date charts.
 The **Retention** editor sits below the report on the same
 page. See [retention behavior](container-retention.md) before changing policies.
@@ -81,7 +81,7 @@ neither usable date, and shared metadata such as legacy catalogs, remain undated
 
 The scan uses the metadata index or matching lifecycle metadata first. For older
 unindexed meetings it conditionally downloads the file and runs
-`cassini inspect --meeting-times`; successful inspections are cached in memory by
+`zirmeto-nc inspect --meeting-times`; successful inspections are cached in memory by
 path, Nextcloud file ID and ETag until the file changes or the operator restarts.
 These reads share the calculation's timeout. Failed date reads preserve measured
 bytes as undated and display an incomplete-breakdown warning; Recalculate retries
@@ -143,16 +143,16 @@ and npm, then install Chromium for the browser checks:
 ```sh
 npm ci
 npx playwright install chromium
-npm test --workspace=cassini-app
-npm run build:all --workspace=cassini-app
-cd cassini-operator
+npm test --workspace=zirmeto-app
+npm run build:all --workspace=zirmeto-app
+cd zirmeto-operator
 go test ./...
 ```
 
 Vitest browser checks mount the real Svelte UI with synthetic operator responses;
 they do not contact a running operator or real recordings. Storage screenshots
-are written to gitignored `cassini-app/node_modules/.cache/vitest-screenshots/`.
+are written to gitignored `zirmeto-app/node_modules/.cache/vitest-screenshots/`.
 The setup checks cover the real shell, shared retention editor, revision-based
 completion, account setup, failed/stale saves, dismissal, admin gating, focus and
 responsive layouts. Their screenshots are in
-`cassini-app/node_modules/.cache/vitest-screenshots/`.
+`zirmeto-app/node_modules/.cache/vitest-screenshots/`.

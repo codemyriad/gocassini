@@ -20,7 +20,7 @@ import (
 // minRuntimeBase is the oldest sherpa-onnx release whose C API matches the Go
 // wrapper this binary is built with. 2.0.1 widened SpeechSegment.start to
 // int64 (every VAD pass reads it) and #4032 appended the Sortformer member to
-// the diarization config, so a 1.13.7 library (cassini.1 to .8) would be
+// the diarization config, so a 1.13.7 library (zirmeto.1 to .8) would be
 // handed structures it lays out differently. Every 2.0.1 build, stock arm32
 // included, also has upstream #3999: NeMo models skip the log floor and use a
 // FLT_EPSILON/2 guard, which is what made quiet audio decode.
@@ -37,19 +37,19 @@ const parakeetTDTJoinerRuntimeMarker = ".parakeet-tdt-joiner-v1"
 // nemotronDiarizationRuntimeMarker is in the version of a runtime that runs
 // the Nemotron-3-Diarization v2 ONNX interface. On a 2.0.1 runtime that means
 // the Sortformer segmentation member of k2-fsa/sherpa-onnx#4032; the 1.13.7
-// Cassini runtimes carried the same marker for a Pyannote-slot shim this
+// Zirmeto runtimes carried the same marker for a Pyannote-slot shim this
 // binary no longer drives, which is why HasDiarizationRuntime checks the base
 // too. Stock libraries (Linux arm32) lack it and cannot diarize.
 const nemotronDiarizationRuntimeMarker = ".nemotron-diarization-v2"
 
-// legacyReferenceRuntimeMarker is the frontend marker of the 1.13.7 Cassini
-// runtimes (cassini.1 to .8). Nothing selects on it any more; it is named only
+// legacyReferenceRuntimeMarker is the frontend marker of the 1.13.7 Zirmeto
+// runtimes (zirmeto.1 to .8). Nothing selects on it any more; it is named only
 // so an error can say what it found.
 const legacyReferenceRuntimeMarker = "+cassini-parakeet-v3-reference-v1"
 
 // NativeFrontendNeMoLogGuard names the native feature frontend NeMo models
 // get on every supported runtime: sherpa's NeMo fbank with upstream #3999's
-// additive log guard. It replaced Cassini's Parakeet reference frontend
+// additive log guard. It replaced Zirmeto's Parakeet reference frontend
 // ("parakeet-reference-v1", 1.13.7 runtimes), which provenance written by
 // those builds still records as referenceFrontend.
 const NativeFrontendNeMoLogGuard = "nemo-log-guard"
@@ -109,7 +109,7 @@ func CheckNativeRuntime(id ModelID, version string) error {
 	if !runtimeABICompatible(version) {
 		hint := ""
 		if strings.Contains(version, legacyReferenceRuntimeMarker) {
-			hint = " (a 1.13.7 Cassini runtime from before the 2.0.1 move)"
+			hint = " (a 1.13.7 Zirmeto runtime from before the 2.0.1 move)"
 		}
 		return fmt.Errorf("native sherpa runtime %q%s is older than the sherpa-onnx %d.%d.%d C API this build links: install the libraries shipped with it (sherpa-onnx-go-*/v2 v2.0.1-cassini.1) and check that no older libsherpa-onnx-c-api is on the library path",
 			version, hint, minRuntimeBase[0], minRuntimeBase[1], minRuntimeBase[2])
@@ -121,7 +121,7 @@ func CheckNativeRuntime(id ModelID, version string) error {
 		}
 	}
 	if len(missing) > 0 {
-		return fmt.Errorf("model %s needs a Cassini sherpa runtime with %s (sherpa-onnx-go-*/v2 v2.0.1-cassini.1 or later); runtime %q would exit while loading it",
+		return fmt.Errorf("model %s needs a Zirmeto sherpa runtime with %s (sherpa-onnx-go-*/v2 v2.0.1-cassini.1 or later); runtime %q would exit while loading it",
 			id, strings.Join(missing, ", "), version)
 	}
 	return nil

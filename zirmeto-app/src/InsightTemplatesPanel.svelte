@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { get } from "svelte/store";
-  import { LL as dictionary } from "cassini-viewer/i18n";
+  import { LL as dictionary } from "zirmeto-viewer/i18n";
 
   // Enough hash to recognise a document by, with the whole of it a hover or a
   // copy away. A truncated hash is an identifier, not a checksum, which is why
@@ -16,7 +16,7 @@
   const MAX_DERIVED_ID = 60;
 
   // The id a new template is saved under, made from its name: it becomes the
-  // file name and what `cassini insight run --workflow` and the provenance
+  // file name and what `zirmeto-nc insight run --workflow` and the provenance
   // record call it, so people never have to choose one. Lowercase ASCII
   // letters, digits and '-', accents folded away, and a number added when the
   // result is already taken (by a custom template or a built-in). A name with
@@ -95,7 +95,7 @@
   import { OperatorClient, OperatorHttpError } from "./operator/client";
   import { QUESTION_PLACEHOLDER, workflowTakesQuestion } from "./insights/client";
   import NeedsProviderCard from "./NeedsProviderCard.svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import type { InsightTemplateDraft, InsightWorkflow } from "./operator/types";
 
   // openPipeline: the step a refused delete names, opened where it is set.
@@ -502,7 +502,7 @@
         {/if}
       </div>
       {#if editor.id !== null}
-        <!-- Not editable: the file name is what `cassini insight run
+        <!-- Not editable: the file name is what `zirmeto-nc insight run
              --workflow` and every recorded insight name it by. -->
         <p class="tpl-file">{$LL.app.insights.templates_panel.file_label()} <code>{editor.id}.md</code></p>
       {:else if editor.replaces !== undefined}

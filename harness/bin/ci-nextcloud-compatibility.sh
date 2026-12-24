@@ -2,7 +2,7 @@
 # One disposable, locked Nextcloud installation and inspectable evidence.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-: "${IMAGE_REF:?exact Cassini image required}"
+: "${IMAGE_REF:?exact Zirmeto image required}"
 : "${LOG_DIR:?isolated evidence directory required}"
 # shellcheck disable=SC1091
 source "$ROOT/harness/bin/lib/ci-phases.sh"
@@ -40,10 +40,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 # The existing orchestrator resets fixed names and volumes. Refuse any retained
 # fixture before it can reset it; unrelated Docker workloads remain untouched.
-if docker ps -a --format '{{.Names}}' | grep -Eq '^(appapi-harp|nc_app_gocassini|cassini-exapp|spreedtest[-_])' \
-  || docker volume ls --format '{{.Name}}' | grep -Eq '^(spreedtest_|nc_app_gocassini_data$)' \
+if docker ps -a --format '{{.Names}}' | grep -Eq '^(appapi-harp|nc_app_zirmeto|zirmeto-exapp|spreedtest[-_])' \
+  || docker volume ls --format '{{.Name}}' | grep -Eq '^(spreedtest_|nc_app_zirmeto_data$)' \
   || docker network ls --format '{{.Name}}' | grep -Fxq 'spreedtest_default'; then
-  echo 'Compatibility run needs a dedicated empty Cassini Docker fixture' >&2
+  echo 'Compatibility run needs a dedicated empty Zirmeto Docker fixture' >&2
   exit 1
 fi
 ci_phase_begin "Pull and extract locked stack images"

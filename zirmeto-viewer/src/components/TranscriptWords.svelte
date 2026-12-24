@@ -34,15 +34,15 @@
 
 <!-- Inline only: both ordinary speech and interjections live in one paragraph.
      Keep separators outside buttons so hover paints the word, not its gap. -->
-{#each parts as part (part.id)}{#if part.prefix}<span class="cassini-gap" data-gap-for={part.id}>{part.prefix}</span>{/if}{#each chips?.get(part.id) ?? [] as mark (mark.item.id)}<button
+{#each parts as part (part.id)}{#if part.prefix}<span class="zirmeto-gap" data-gap-for={part.id}>{part.prefix}</span>{/if}{#each chips?.get(part.id) ?? [] as mark (mark.item.id)}<button
     type="button"
-    class="cassini-tag-start"
+    class="zirmeto-tag-start"
     aria-label={$LL.viewer.meeting.marking.open_mark({ mark: describeMark(mark) })}
     on:click={() => openMark?.(mark)}
   ><TagChip label={mark.tag.label} color={mark.color} icon={mark.icon} /></button>{/each}{#if part.startMs !== undefined}<button
     type="button"
-    class="cassini-word"
-    class:cassini-word-interpolated={part.alignment === "interpolated"}
+    class="zirmeto-word"
+    class:zirmeto-word-interpolated={part.alignment === "interpolated"}
     data-word-id={part.id}
     data-start-ms={part.startMs}
     data-end-ms={part.endMs}
@@ -57,7 +57,7 @@
 <style>
   /* In the line, kept out of a copied passage: it names the passage, it is not
      part of what was said. */
-  .cassini-tag-start {
+  .zirmeto-tag-start {
     display: inline-block;
     margin-right: 4px;
     padding: 0;

@@ -13,7 +13,7 @@ ARCHIVE_OUTPUT="${ARCHIVE_OUTPUT:-}"
 SKIP_PREPARE="${SKIP_PREPARE:-0}"
 SKIP_SYNC_CHECK="${SKIP_SYNC_CHECK:-0}"
 CHECK_SESSION_ARTIFACT="${CHECK_SESSION_ARTIFACT:-1}"
-RECORDER_NAME="${RECORDER_NAME:-GocassiniThreeSongs}"
+RECORDER_NAME="${RECORDER_NAME:-ZirmetoThreeSongs}"
 REQUEST_OFFER_INTERVAL="${REQUEST_OFFER_INTERVAL:-2}"
 MAX_REQUEST_OFFER_ATTEMPTS="${MAX_REQUEST_OFFER_ATTEMPTS:-30}"
 
@@ -78,13 +78,13 @@ if [[ -z "$RECORDER_DURATION" ]]; then
   fi
 fi
 
-GO_RECORDER_DIR="$REPO_ROOT/cassini-go-recorder"
-if [[ ! -d "$GO_RECORDER_DIR" || ! -f "$GO_RECORDER_DIR/cmd/gocassini/main.go" ]]; then
+GO_RECORDER_DIR="$REPO_ROOT/zirmeto-go-recorder"
+if [[ ! -d "$GO_RECORDER_DIR" || ! -f "$GO_RECORDER_DIR/cmd/zirmeto-nc-recorder/main.go" ]]; then
   echo "go recorder not found: $GO_RECORDER_DIR" >&2
   exit 1
 fi
 if ! command -v go >/dev/null 2>&1; then
-  echo "go is required to run gocassini" >&2
+  echo "go is required to run zirmeto" >&2
   exit 1
 fi
 
@@ -106,7 +106,7 @@ log "  output: $OUTPUT"
 log "  recorder duration: ${RECORDER_DURATION}s"
 (
   cd "$GO_RECORDER_DIR"
-  go run ./cmd/gocassini \
+  go run ./cmd/zirmeto-nc-recorder \
     --mode talk \
     --call-url "$CALL_URL" \
     --name "$RECORDER_NAME" \

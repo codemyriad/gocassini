@@ -26,7 +26,7 @@ type searchArchiveInventory struct {
 // searchInventory lists the archive, or reports that it could not.
 //
 // Nextcloud: ownerRecordingNames, a Depth:1 PROPFIND of the recordings root as
-// the `cassini` account. Direct shares (#334) made reader visibility per-caller
+// the `zirmeto` account. Direct shares (#334) made reader visibility per-caller
 // and assembles each caller's catalog from their own shares, so no caller's
 // view is the archive. The owner's is, because it owns every file in it.
 //

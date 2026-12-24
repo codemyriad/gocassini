@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import { leavePrompt, cancelLeave, confirmLeave } from "./operator/unsaved";
 
   export let formId: string;

@@ -216,9 +216,9 @@ describe("InsightDocument", () => {
     it("dispatches rather than deleting, and shows the shell's refusal", () => {
       expect(insightDocumentSource).toContain('dispatch("delete")');
       const html = render(InsightDocument, {
-        props: { insight: finished("succeeded"), canDelete: true, deleteError: "Cassini could not delete the insight." },
+        props: { insight: finished("succeeded"), canDelete: true, deleteError: "Zirmeto could not delete the insight." },
       }).body;
-      expect(html).toContain("Cassini could not delete the insight.");
+      expect(html).toContain("Zirmeto could not delete the insight.");
     });
   });
 
@@ -303,20 +303,20 @@ describe("InsightDocument", () => {
       question: "",
       provider: "hosted",
       model: "",
-      documentPath: "Cassini Insights/answer.md",
+      documentPath: "Zirmeto Insights/answer.md",
       reason: "",
       error: "",
       createdAt: "2026-09-03T10:00:00Z",
       updatedAt: "2026-09-03T10:00:00Z",
     };
-    const FILES = "https://cloud.example/apps/files/?dir=%2FCassini%20Insights&amp;scrollto=answer.md";
+    const FILES = "https://cloud.example/apps/files/?dir=%2FZirmeto%20Insights&amp;scrollto=answer.md";
 
     it("offers Export and Open in Files for an answer on screen", () => {
       const html = render(InsightDocument, {
         props: {
           insight: answered,
           documentMarkdown: "The gist.",
-          filesUrl: "https://cloud.example/apps/files/?dir=%2FCassini%20Insights&scrollto=answer.md",
+          filesUrl: "https://cloud.example/apps/files/?dir=%2FZirmeto%20Insights&scrollto=answer.md",
         },
       }).body;
       // The meeting sheet's Export menu, closed: one control, not two buttons.
@@ -342,7 +342,7 @@ describe("InsightDocument", () => {
         props: {
           insight: answered,
           documentError: "the operator is restarting",
-          filesUrl: "https://cloud.example/apps/files/?dir=%2FCassini%20Insights&scrollto=answer.md",
+          filesUrl: "https://cloud.example/apps/files/?dir=%2FZirmeto%20Insights&scrollto=answer.md",
         },
       }).body;
       expect(html).toContain("Open in Files");
@@ -353,7 +353,7 @@ describe("InsightDocument", () => {
       const html = render(InsightDocument, {
         props: {
           insight: { ...answered, status: "running" as const },
-          filesUrl: "https://cloud.example/apps/files/?dir=%2FCassini%20Insights&scrollto=answer.md",
+          filesUrl: "https://cloud.example/apps/files/?dir=%2FZirmeto%20Insights&scrollto=answer.md",
         },
       }).body;
       expect(html).not.toContain("ins-actions");

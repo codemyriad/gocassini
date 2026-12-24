@@ -1,7 +1,7 @@
 # One-click install and update — what AppAPI can and cannot deliver
 
-Cassini is moving towards install and update from the Nextcloud admin UI: an
-admin picks Cassini in External Apps, presses **Install**, and later presses
+Zirmeto is moving towards install and update from the Nextcloud admin UI: an
+admin picks Zirmeto in External Apps, presses **Install**, and later presses
 **Update** when a new release appears. This page states the constraints that
 shape both, so releases stay deliverable by button-press and the ones that are
 not get flagged as such *before* they ship.
@@ -23,7 +23,7 @@ options and keeping the persistent volume. Everything below follows from that.
 AppAPI targets the daemon. Whether the daemon drives a Docker socket on the
 Nextcloud host or a Docker engine three network hops away behind an FRP tunnel
 is the daemon's problem, not the update's. The Update button does not need to
-know that Cassini's production container runs in an LXC container on a
+know that Zirmeto's production container runs in an LXC container on a
 different physical machine.
 
 **Consequence for the builder:** there is nothing remote-specific to implement.
@@ -54,8 +54,8 @@ bug: it will drift, and the two halves will not be tested equally.
 
 - The image fallback is **silent**. If `X.Y.Z-cuda` is unpullable, AppAPI
   installs the portable image on a GPU daemon and reports success — you get a
-  working install that transcribes on the CPU while the GPU sits idle. Cassini
-  makes that visible rather than fatal: `/operator/status` and Cassini’s Operator section
+  working install that transcribes on the CPU while the GPU sits idle. Zirmeto
+  makes that visible rather than fatal: `/operator/status` and Zirmeto’s Operator section
   report `device: cpu`, and the operator logs a warning when a CUDA-capable
   image cannot see an NVIDIA device. Every publish must still verify the
   `-cuda` tag is pullable *including its child manifests*; CI does this, and so
@@ -68,13 +68,13 @@ bug: it will drift, and the two halves will not be tested equally.
 > and D-702 blocked every build on a CPU daemon. Updating to this release
 > restores CPU transcription: new recordings build on whichever device the host
 > has, and recordings left in `build/blocked` are recovered with **Rerun** in
-> Cassini’s Operator section — no image or daemon change required. An installation that
+> Zirmeto’s Operator section — no image or daemon change required. An installation that
 > *wants* GPU-only behaviour pins `device_override=cuda` in Settings, which
 > keeps blocking a GPU-less host instead of falling back.
 
 ### 4. The persistent volume survives updates and container recreates
 
-`nc_app_gocassini_data` holds the job DB, the raw recordings and the published
+`nc_app_zirmeto_data` holds the job DB, the raw recordings and the published
 site. An update recreates the container and remounts the same volume.
 
 **Consequence:** a release may change code freely, but a release that changes
@@ -108,7 +108,7 @@ Encode it as a rule for release review:
 | Removed env var | ✅ yes | The stored option becomes inert. Remove the declaration in a later release |
 
 The safe default for new configuration is: **make it optional, with a working
-default**, and read it at runtime. Cassini's own required pair
+default**, and read it at runtime. Zirmeto's own required pair
 (`CASSINI_TALK_RECORDING_SECRET`, `CASSINI_TALK_SIGNALING_INTERNAL_SECRET`)
 already exists on every install and is the reason this rule is known.
 
@@ -134,7 +134,7 @@ on both surfaces — and a 404 through the proxy says nothing about its cause.
 **The answer**, measured on 2026-09-03 against a real Nextcloud with AppAPI
 34.0.0: `app_api:app:update` **does** rewrite AppAPI's route allowlist, but only
 when the manifest it is handed carries a **new `<version>`**. Handed the same
-version it short-circuits on *"ExApp gocassini is already updated"* and the
+version it short-circuits on *"ExApp zirmeto is already updated"* and the
 allowlist is left exactly as it was.
 
 The check registers the app with the real manifest **minus one real route**
@@ -151,8 +151,8 @@ that manifest, not of today's.
 | Step | route rows for the app | withheld route present? | what AppAPI said |
 |---|---|---|---|
 | register with 16 of 17 routes (**negative control**) | 16 | no — the proxy 404s that path, while a declared one 200s | — |
-| `app_api:app:update` bare | 16 | no | `Failed to get app info for gocassini from the Appstore` — a manual install is not in the store |
-| `app_api:app:update --json-info`, **same** `<version>` | 16 | no | `ExApp gocassini is already updated (0.2.0-beta.6)` |
+| `app_api:app:update` bare | 16 | no | `Failed to get app info for zirmeto from the Appstore` — a manual install is not in the store |
+| `app_api:app:update --json-info`, **same** `<version>` | 16 | no | `ExApp zirmeto is already updated (0.2.0-beta.6)` |
 | `app_api:app:update --json-info`, **bumped** `<version>` | **17** | **yes** | `update successfully deployed` — and then the `/init` 401 below |
 | re-register with the full manifest (**positive control**) | 17 | yes — proxy 200 | — |
 
@@ -208,7 +208,7 @@ after it.
 
 ### 6. Moving an app between daemons is not an update — the volume does not follow
 
-Re-registering Cassini against a different daemon creates a **new** container on
+Re-registering Zirmeto against a different daemon creates a **new** container on
 a **new** engine with a **new** empty volume. Job history, recordings and the
 published site stay on the old engine.
 
@@ -252,7 +252,7 @@ polls, so a dropped ssh cannot cause the desync.
 
 `app_api:app:register` sets the DB enabled flag but does not necessarily deliver
 the lifecycle callback, and `app_api:app:enable` short-circuits when the flag is
-already set. Cassini registers its nav entries only on receiving
+already set. Zirmeto registers its nav entries only on receiving
 `PUT /enabled?enabled=1`.
 
 **Symptom:** the app reports `[enabled]` and has no icon. **Fix:** `disable`
@@ -283,7 +283,7 @@ more (D-756), and the first-run dialog is gone too: the recordings account is
 created from **Operator › Publish pipeline › Who can see recordings**, which is
 built on that route. If routes do not refresh on update, every installation
 upgraded in place gets a settings section that cannot read the storage record
-and cannot create the `cassini` account — and the symptom says nothing about
+and cannot create the `zirmeto` account — and the symptom says nothing about
 the cause.
 
 The paragraph above ("an update re-runs the deploy against the same daemon with
@@ -295,15 +295,15 @@ the image and the daemon, and nothing asserts it about routes.
 ```bash
 # 1. Register with a manifest that predates the route.
 git stash && git checkout <pre-D-616-tag> -- appinfo/info.xml
-./bin/cassini dev stack up --cassini installed-exapp
+./bin/zirmeto-nc dev stack up --zirmeto installed-exapp
 
 # 2. Restore the current manifest and update in place.
 git checkout HEAD -- appinfo/info.xml
-occ app_api:app:update gocassini
+occ app_api:app:update zirmeto
 
 # 3. Does the route exist?
 curl -sS -u admin:admin -o /dev/null -w '%{http_code}\n' \
-  "http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini/operator/storage"
+  "http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto/operator/storage"
 ```
 
 200 means routes refresh and this section can be deleted. 404 means a release
@@ -312,7 +312,7 @@ supported path rather than a courtesy.
 
 **Mitigation already in place:** a failed `/storage` call is turned into one
 plain sentence with a **Try again** beside it, and the raw `HTTP 404: …` is kept
-under "Details for administrators" (`cassini-app/src/operator/loadError.ts`),
+under "Details for administrators" (`zirmeto-app/src/operator/loadError.ts`),
 rather than a bare HTTP error reaching the screen. The sentence asks whether the
 update has finished; it does not assert a stale manifest, because a 404 is also
 what a proxy in front of Nextcloud answers. Re-registering the app is the fix WHEN the check above

@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// meetingsRoom is one row of `cassini meetings rooms`: a distinct conversation
+// meetingsRoom is one row of `zirmeto-nc meetings rooms`: a distinct conversation
 // the caller has readable recordings from.
 //
 // The rooms are derived from the catalog, not fetched from Talk. That is a
@@ -47,22 +47,22 @@ type meetingsRoom struct {
 
 func runMeetingsRooms(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings rooms", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings rooms", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	asJSON := fs.Bool("json", false, "emit the rooms as JSON instead of one line per room")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings rooms
-  cassini meetings rooms --json
+  zirmeto-nc meetings rooms
+  zirmeto-nc meetings rooms --json
 
 List the conversations your Nextcloud account has readable recordings from.
 
 The rooms are derived from the recordings you may read, so a room you have no
 readable recording from does not appear — this command discloses nothing that
-`+"`cassini meetings list`"+` does not.
+`+"`zirmeto-nc meetings list`"+` does not.
 
-The room= value is what `+"`cassini meetings list --room`"+` accepts. It is a
+The room= value is what `+"`zirmeto-nc meetings list --room`"+` accepts. It is a
 derived id, not the conversation's Talk token — the token is never published,
 because for a public conversation it is also the link that joins it.
 
@@ -140,9 +140,9 @@ Two rows can share a display name. Their distinct room ids are kept separate.
 	if unattributed > 0 {
 		// Counted, never hidden. A rooms listing whose numbers do not add up to
 		// the meeting list is a discrepancy nobody ever tracks down, and these
-		// meetings are real — they were recorded before Cassini kept the room,
+		// meetings are real — they were recorded before Zirmeto kept the room,
 		// or their room lookup failed at record time.
-		fmt.Fprintf(stdout, "note=%d readable meeting(s) carry no room at all and are in none of the rooms above; `cassini meetings list` still shows them\n", unattributed)
+		fmt.Fprintf(stdout, "note=%d readable meeting(s) carry no room at all and are in none of the rooms above; `zirmeto-nc meetings list` still shows them\n", unattributed)
 	}
 	return 0
 }

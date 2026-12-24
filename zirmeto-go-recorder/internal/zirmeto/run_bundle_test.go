@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -58,7 +58,7 @@ func TestFinalizeRunBundleNormalizesSessionDirAndWritesManifest(t *testing.T) {
 		t.Fatalf("write recording: %v", err)
 	}
 
-	if err := FinalizeRunBundle(bundle, RunManifest{SourceMode: "talk", RecorderName: "CassiniRecorder"}); err != nil {
+	if err := FinalizeRunBundle(bundle, RunManifest{SourceMode: "talk", RecorderName: "ZirmetoRecorder"}); err != nil {
 		t.Fatalf("finalize run bundle: %v", err)
 	}
 

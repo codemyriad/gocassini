@@ -233,7 +233,7 @@ func (rt *Runtime) executePublishCLI(ctx context.Context, task publishTask) (str
 	// created, so a job whose seal is missing or altered fails immediately
 	// instead of spawning a subprocess that publishes something else.
 	//
-	// `cassini publish` copies a `.opus` input through byte for byte after
+	// `zirmeto-nc publish` copies a `.opus` input through byte for byte after
 	// re-checking its embedded integrity, so this is also where the second pack
 	// went: the hot path now packs once, at seal time.
 	if err := verifySealedPublishInput(task.JobID, task.OpusPath, task.OpusSHA256); err != nil {
@@ -255,7 +255,7 @@ func (rt *Runtime) executePublishCLI(ctx context.Context, task publishTask) (str
 		return attemptSiteDir, err
 	}
 
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, "publish", publishInput, "--out", attemptSiteDir)
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, "publish", publishInput, "--out", attemptSiteDir)
 	cmd.Stdout = io.MultiWriter(writerOrDiscard(rt.stdout), logFile)
 	cmd.Stderr = io.MultiWriter(writerOrDiscard(rt.stderr), logFile)
 	cmd.Env, err = rt.mediaScratchEnv(os.Environ(), task.JobID, task.AttemptNumber)
@@ -267,10 +267,10 @@ func (rt *Runtime) executePublishCLI(ctx context.Context, task publishTask) (str
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return killProcessGroup(cmd.Process) }
 	if err := cmd.Run(); err != nil {
-		return attemptSiteDir, fmt.Errorf("cassini publish: %w", err)
+		return attemptSiteDir, fmt.Errorf("zirmeto-nc publish: %w", err)
 	}
-	if _, err := os.Stat(filepath.Join(attemptSiteDir, "cassini.json")); err != nil {
-		return attemptSiteDir, fmt.Errorf("publish output missing cassini.json: %w", err)
+	if _, err := os.Stat(filepath.Join(attemptSiteDir, "zirmeto.json")); err != nil {
+		return attemptSiteDir, fmt.Errorf("publish output missing zirmeto.json: %w", err)
 	}
 	return attemptSiteDir, nil
 }

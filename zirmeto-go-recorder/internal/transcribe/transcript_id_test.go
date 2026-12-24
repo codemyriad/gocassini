@@ -3,7 +3,7 @@ package transcribe
 import (
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // The sanitizer's whole job is to hand the packer an id it will accept, so

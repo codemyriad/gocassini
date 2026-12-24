@@ -1,9 +1,9 @@
-package cassini
+package zirmeto
 
 import (
 	"fmt"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // buildPortableMeetingTagsFromSource builds the OpusTag map every packed file

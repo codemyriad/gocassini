@@ -8,7 +8,7 @@ import (
 )
 
 func requireReadyRunBundle(path string) (string, error) {
-	m, err := readRunManifest(filepath.Join(path, "cassini.json"))
+	m, err := readRunManifest(filepath.Join(path, "zirmeto.json"))
 	if err != nil {
 		return "", err
 	}

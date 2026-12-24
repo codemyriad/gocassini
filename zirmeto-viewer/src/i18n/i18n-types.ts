@@ -166,11 +166,11 @@ type RootTranslation = {
 			 */
 			point_guests: string
 			/**
-			 * C​a​s​s​i​n​i​ ​n​e​v​e​r​ ​c​r​e​a​t​e​s​ ​a​ ​p​u​b​l​i​c​ ​l​i​n​k​,​ ​a​n​d​ ​t​h​e​ ​p​e​o​p​l​e​ ​w​h​o​ ​r​e​c​e​i​v​e​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​c​a​n​n​o​t​ ​r​e​s​h​a​r​e​ ​t​h​e​ ​f​i​l​e​.
+			 * Z​i​r​m​e​t​o​ ​n​e​v​e​r​ ​c​r​e​a​t​e​s​ ​a​ ​p​u​b​l​i​c​ ​l​i​n​k​,​ ​a​n​d​ ​t​h​e​ ​p​e​o​p​l​e​ ​w​h​o​ ​r​e​c​e​i​v​e​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​c​a​n​n​o​t​ ​r​e​s​h​a​r​e​ ​t​h​e​ ​f​i​l​e​.
 			 */
 			point_no_reshare: string
 			/**
-			 * C​a​s​s​i​n​i​ ​n​e​v​e​r​ ​c​r​e​a​t​e​s​ ​a​ ​p​u​b​l​i​c​ ​l​i​n​k​.​ ​I​n​ ​p​u​b​l​i​c​ ​r​o​o​m​s​,​ ​p​e​o​p​l​e​ ​c​a​n​ ​r​e​s​h​a​r​e​ ​t​h​e​ ​f​i​l​e​ ​i​f​ ​t​h​i​s​ ​N​e​x​t​c​l​o​u​d​ ​a​l​l​o​w​s​ ​i​t​.
+			 * Z​i​r​m​e​t​o​ ​n​e​v​e​r​ ​c​r​e​a​t​e​s​ ​a​ ​p​u​b​l​i​c​ ​l​i​n​k​.​ ​I​n​ ​p​u​b​l​i​c​ ​r​o​o​m​s​,​ ​p​e​o​p​l​e​ ​c​a​n​ ​r​e​s​h​a​r​e​ ​t​h​e​ ​f​i​l​e​ ​i​f​ ​t​h​i​s​ ​N​e​x​t​c​l​o​u​d​ ​a​l​l​o​w​s​ ​i​t​.
 			 */
 			point_public_links: string
 		}
@@ -221,7 +221,7 @@ export type NamespaceAppTranslation = {
 	shell: {
 		app: {
 			/**
-			 * C​a​s​s​i​n​i​ ​s​u​r​f​a​c​e​s
+			 * Z​i​r​m​e​t​o​ ​s​u​r​f​a​c​e​s
 			 */
 			nav_label: string
 			/**
@@ -240,11 +240,11 @@ export type NamespaceAppTranslation = {
 		}
 		load_error: {
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​n​'​t​ ​r​e​a​d​ ​t​h​e​s​e​ ​s​e​t​t​i​n​g​s
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​n​'​t​ ​r​e​a​d​ ​t​h​e​s​e​ ​s​e​t​t​i​n​g​s
 			 */
 			title: string
 			/**
-			 * T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.​ ​I​f​ ​i​t​ ​s​t​i​l​l​ ​w​o​n​'​t​ ​l​o​a​d​,​ ​s​h​a​r​e​ ​t​h​e​ ​t​e​c​h​n​i​c​a​l​ ​d​e​t​a​i​l​s​ ​b​e​l​o​w​ ​w​i​t​h​ ​C​a​s​s​i​n​i​ ​s​u​p​p​o​r​t​.
+			 * T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.​ ​I​f​ ​i​t​ ​s​t​i​l​l​ ​w​o​n​'​t​ ​l​o​a​d​,​ ​s​h​a​r​e​ ​t​h​e​ ​t​e​c​h​n​i​c​a​l​ ​d​e​t​a​i​l​s​ ​b​e​l​o​w​ ​w​i​t​h​ ​Z​i​r​m​e​t​o​ ​s​u​p​p​o​r​t​.
 			 */
 			summary_default: string
 			/**
@@ -256,21 +256,21 @@ export type NamespaceAppTranslation = {
 			 */
 			summary_forbidden: string
 			/**
-			 * C​a​s​s​i​n​i​'​s​ ​s​t​o​r​a​g​e​ ​s​e​t​t​i​n​g​s​ ​c​o​u​l​d​n​'​t​ ​b​e​ ​f​o​u​n​d​.​ ​I​f​ ​y​o​u​ ​j​u​s​t​ ​u​p​d​a​t​e​d​ ​C​a​s​s​i​n​i​,​ ​c​h​e​c​k​ ​t​h​a​t​ ​t​h​e​ ​u​p​d​a​t​e​ ​h​a​s​ ​f​i​n​i​s​h​e​d​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​'​s​ ​s​t​o​r​a​g​e​ ​s​e​t​t​i​n​g​s​ ​c​o​u​l​d​n​'​t​ ​b​e​ ​f​o​u​n​d​.​ ​I​f​ ​y​o​u​ ​j​u​s​t​ ​u​p​d​a​t​e​d​ ​Z​i​r​m​e​t​o​,​ ​c​h​e​c​k​ ​t​h​a​t​ ​t​h​e​ ​u​p​d​a​t​e​ ​h​a​s​ ​f​i​n​i​s​h​e​d​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
 			 */
 			summary_not_found: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​n​'​t​ ​r​e​s​p​o​n​d​ ​r​i​g​h​t​ ​n​o​w​.​ ​W​a​i​t​ ​a​ ​m​o​m​e​n​t​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​n​'​t​ ​r​e​s​p​o​n​d​ ​r​i​g​h​t​ ​n​o​w​.​ ​W​a​i​t​ ​a​ ​m​o​m​e​n​t​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
 			 */
 			summary_server_error: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​n​'​t​ ​b​e​ ​r​e​a​c​h​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​n​'​t​ ​b​e​ ​r​e​a​c​h​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
 			 */
 			summary_unreachable: string
 		}
 		room_names: {
 			/**
-			 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​.​ ​Y​o​u​r​ ​d​r​a​f​t​ ​i​s​ ​s​t​i​l​l​ ​h​e​r​e​.
+			 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​Z​i​r​m​e​t​o​.​ ​Y​o​u​r​ ​d​r​a​f​t​ ​i​s​ ​s​t​i​l​l​ ​h​e​r​e​.
 			 */
 			unreachable: string
 			/**
@@ -282,7 +282,7 @@ export type NamespaceAppTranslation = {
 			 */
 			update_failed: string
 			/**
-			 * C​a​s​s​i​n​i​ ​r​e​t​u​r​n​e​d​ ​a​n​ ​i​n​v​a​l​i​d​ ​r​o​o​m​ ​n​a​m​e​.​ ​R​e​f​r​e​s​h​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​ ​r​e​t​u​r​n​e​d​ ​a​n​ ​i​n​v​a​l​i​d​ ​r​o​o​m​ ​n​a​m​e​.​ ​R​e​f​r​e​s​h​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​.
 			 */
 			invalid_response: string
 		}
@@ -324,11 +324,11 @@ export type NamespaceAppTranslation = {
 			 */
 			upload_refused: RequiredParams<'status'>
 			/**
-			 * T​h​i​s​ ​u​p​l​o​a​d​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​r​e​g​i​s​t​e​r​e​d​ ​w​i​t​h​ ​C​a​s​s​i​n​i​;​ ​a​d​d​ ​t​h​e​ ​f​i​l​e​ ​a​g​a​i​n​.
+			 * T​h​i​s​ ​u​p​l​o​a​d​ ​i​s​ ​n​o​ ​l​o​n​g​e​r​ ​r​e​g​i​s​t​e​r​e​d​ ​w​i​t​h​ ​Z​i​r​m​e​t​o​;​ ​a​d​d​ ​t​h​e​ ​f​i​l​e​ ​a​g​a​i​n​.
 			 */
 			upload_unregistered: string
 			/**
-			 * C​a​s​s​i​n​i​ ​s​t​o​p​p​e​d​ ​a​n​s​w​e​r​i​n​g​ ​d​u​r​i​n​g​ ​t​h​e​ ​u​p​l​o​a​d​,​ ​s​o​ ​i​t​ ​w​a​s​ ​i​n​t​e​r​r​u​p​t​e​d​;​ ​a​d​d​ ​t​h​e​ ​f​i​l​e​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​ ​s​t​o​p​p​e​d​ ​a​n​s​w​e​r​i​n​g​ ​d​u​r​i​n​g​ ​t​h​e​ ​u​p​l​o​a​d​,​ ​s​o​ ​i​t​ ​w​a​s​ ​i​n​t​e​r​r​u​p​t​e​d​;​ ​a​d​d​ ​t​h​e​ ​f​i​l​e​ ​a​g​a​i​n​.
 			 */
 			upload_unanswered: string
 			/**
@@ -340,7 +340,7 @@ export type NamespaceAppTranslation = {
 			 */
 			item_not_found: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​v​e​r​i​f​y​ ​w​h​o​ ​y​o​u​ ​a​r​e​;​ ​r​e​l​o​a​d​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​v​e​r​i​f​y​ ​w​h​o​ ​y​o​u​ ​a​r​e​;​ ​r​e​l​o​a​d​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
 			 */
 			identity_unverified: string
 			/**
@@ -349,7 +349,7 @@ export type NamespaceAppTranslation = {
 			 */
 			request_failed: RequiredParams<'status'>
 			/**
-			 * C​a​s​s​i​n​i​ ​t​o​o​k​ ​t​o​o​ ​l​o​n​g​ ​t​o​ ​a​n​s​w​e​r​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
+			 * Z​i​r​m​e​t​o​ ​t​o​o​k​ ​t​o​o​ ​l​o​n​g​ ​t​o​ ​a​n​s​w​e​r​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
 			 */
 			request_timed_out: string
 			/**
@@ -358,11 +358,11 @@ export type NamespaceAppTranslation = {
 			 */
 			people_search_failed: RequiredParams<'status'>
 			/**
-			 * C​a​s​s​i​n​i​ ​i​s​ ​b​u​s​y​ ​r​i​g​h​t​ ​n​o​w​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
+			 * Z​i​r​m​e​t​o​ ​i​s​ ​b​u​s​y​ ​r​i​g​h​t​ ​n​o​w​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
 			 */
 			refused_busy: string
 			/**
-			 * C​a​s​s​i​n​i​ ​t​o​o​k​ ​t​o​o​ ​l​o​n​g​ ​t​o​ ​a​n​s​w​e​r​.​ ​C​h​e​c​k​ ​R​e​c​e​n​t​ ​i​m​p​o​r​t​s​ ​b​e​l​o​w​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​ ​—​ ​y​o​u​r​ ​u​p​l​o​a​d​ ​m​a​y​ ​a​l​r​e​a​d​y​ ​b​e​ ​t​h​e​r​e​.
+			 * Z​i​r​m​e​t​o​ ​t​o​o​k​ ​t​o​o​ ​l​o​n​g​ ​t​o​ ​a​n​s​w​e​r​.​ ​C​h​e​c​k​ ​R​e​c​e​n​t​ ​i​m​p​o​r​t​s​ ​b​e​l​o​w​ ​b​e​f​o​r​e​ ​t​r​y​i​n​g​ ​a​g​a​i​n​ ​—​ ​y​o​u​r​ ​u​p​l​o​a​d​ ​m​a​y​ ​a​l​r​e​a​d​y​ ​b​e​ ​t​h​e​r​e​.
 			 */
 			refused_timed_out: string
 			/**
@@ -389,7 +389,7 @@ export type NamespaceAppTranslation = {
 			 */
 			bundle_needs_meetings: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​a​t​ ​r​e​q​u​e​s​t​ ​f​o​r​ ​a​ ​b​u​n​d​l​e​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​a​t​ ​r​e​q​u​e​s​t​ ​f​o​r​ ​a​ ​b​u​n​d​l​e​.
 			 */
 			bundle_bad_request: string
 			/**
@@ -397,7 +397,7 @@ export type NamespaceAppTranslation = {
 			 */
 			bundle_not_found: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​s​e​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​N​e​x​t​c​l​o​u​d​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​s​e​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​N​e​x​t​c​l​o​u​d​.
 			 */
 			bundle_nextcloud_unreadable: string
 			/**
@@ -417,7 +417,7 @@ export type NamespaceAppTranslation = {
 			 */
 			title_failing: string
 			/**
-			 * C​a​s​s​i​n​i​ ​h​a​s​n​'​t​ ​c​h​e​c​k​e​d​ ​t​h​a​t​ ​i​t​ ​c​a​n​ ​s​a​v​e​ ​r​e​c​o​r​d​i​n​g​s
+			 * Z​i​r​m​e​t​o​ ​h​a​s​n​'​t​ ​c​h​e​c​k​e​d​ ​t​h​a​t​ ​i​t​ ​c​a​n​ ​s​a​v​e​ ​r​e​c​o​r​d​i​n​g​s
 			 */
 			title_unchecked: string
 			/**
@@ -441,7 +441,7 @@ export type NamespaceAppTranslation = {
 			 */
 			reader_recording: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​c​o​n​f​i​r​m​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​s​ ​s​e​t​u​p​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​c​o​n​f​i​r​m​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​s​ ​s​e​t​u​p​.
 			 */
 			cause_unknown: string
 			cause: {
@@ -450,15 +450,15 @@ export type NamespaceAppTranslation = {
 				 */
 				nextcloud_probe: string
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​c​o​n​f​i​r​m​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​s​ ​f​o​l​d​e​r​ ​i​s​ ​p​r​i​v​a​t​e​ ​a​n​d​ ​w​r​i​t​a​b​l​e​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​c​o​n​f​i​r​m​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​s​ ​f​o​l​d​e​r​ ​i​s​ ​p​r​i​v​a​t​e​ ​a​n​d​ ​w​r​i​t​a​b​l​e​.
 				 */
 				private_archive: string
 				/**
-				 * N​e​x​t​c​l​o​u​d​ ​f​i​l​e​ ​s​h​a​r​i​n​g​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​ ​t​o​ ​t​h​e​ ​C​a​s​s​i​n​i​ ​r​e​c​o​r​d​i​n​g​s​ ​a​c​c​o​u​n​t​.
+				 * N​e​x​t​c​l​o​u​d​ ​f​i​l​e​ ​s​h​a​r​i​n​g​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​ ​t​o​ ​t​h​e​ ​Z​i​r​m​e​t​o​ ​r​e​c​o​r​d​i​n​g​s​ ​a​c​c​o​u​n​t​.
 				 */
 				sharing_api: string
 				/**
-				 * T​h​e​ ​C​a​s​s​i​n​i​ ​r​e​c​o​r​d​i​n​g​s​ ​a​c​c​o​u​n​t​ ​d​o​e​s​ ​n​o​t​ ​e​x​i​s​t​.
+				 * T​h​e​ ​Z​i​r​m​e​t​o​ ​r​e​c​o​r​d​i​n​g​s​ ​a​c​c​o​u​n​t​ ​d​o​e​s​ ​n​o​t​ ​e​x​i​s​t​.
 				 */
 				owner_account: string
 			}
@@ -500,7 +500,7 @@ export type NamespaceAppTranslation = {
 			 */
 			accept_row_label: RequiredParams<'title'>
 			/**
-			 * W​h​y​?​ ​Y​o​u​r​ ​a​c​c​o​u​n​t​ ​a​c​c​e​p​t​s​ ​s​h​a​r​e​d​ ​f​i​l​e​s​ ​b​y​ ​h​a​n​d​ ​(​P​e​r​s​o​n​a​l​ ​s​e​t​t​i​n​g​s​ ​›​ ​S​h​a​r​i​n​g​)​,​ ​o​r​ ​t​h​i​s​ ​s​e​r​v​e​r​ ​a​s​k​s​ ​e​v​e​r​y​o​n​e​ ​t​o​.​ ​C​a​s​s​i​n​i​ ​n​e​v​e​r​ ​a​c​c​e​p​t​s​ ​f​o​r​ ​y​o​u​.
+			 * W​h​y​?​ ​Y​o​u​r​ ​a​c​c​o​u​n​t​ ​a​c​c​e​p​t​s​ ​s​h​a​r​e​d​ ​f​i​l​e​s​ ​b​y​ ​h​a​n​d​ ​(​P​e​r​s​o​n​a​l​ ​s​e​t​t​i​n​g​s​ ​›​ ​S​h​a​r​i​n​g​)​,​ ​o​r​ ​t​h​i​s​ ​s​e​r​v​e​r​ ​a​s​k​s​ ​e​v​e​r​y​o​n​e​ ​t​o​.​ ​Z​i​r​m​e​t​o​ ​n​e​v​e​r​ ​a​c​c​e​p​t​s​ ​f​o​r​ ​y​o​u​.
 			 */
 			why_accept: string
 			/**
@@ -834,7 +834,7 @@ export type NamespaceAppTranslation = {
 				 */
 				signed_out: string
 				/**
-				 * C​a​s​s​i​n​i​ ​i​s​ ​n​o​t​ ​r​e​s​p​o​n​d​i​n​g​.​ ​I​t​ ​m​a​y​ ​b​e​ ​r​e​s​t​a​r​t​i​n​g​,​ ​s​o​ ​w​a​i​t​ ​a​ ​m​o​m​e​n​t​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.​ ​I​f​ ​i​t​ ​k​e​e​p​s​ ​h​a​p​p​e​n​i​n​g​,​ ​c​h​e​c​k​ ​t​h​a​t​ ​C​a​s​s​i​n​i​ ​i​s​ ​e​n​a​b​l​e​d​ ​u​n​d​e​r​ ​N​e​x​t​c​l​o​u​d​'​s​ ​a​p​p​s​.
+				 * Z​i​r​m​e​t​o​ ​i​s​ ​n​o​t​ ​r​e​s​p​o​n​d​i​n​g​.​ ​I​t​ ​m​a​y​ ​b​e​ ​r​e​s​t​a​r​t​i​n​g​,​ ​s​o​ ​w​a​i​t​ ​a​ ​m​o​m​e​n​t​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.​ ​I​f​ ​i​t​ ​k​e​e​p​s​ ​h​a​p​p​e​n​i​n​g​,​ ​c​h​e​c​k​ ​t​h​a​t​ ​Z​i​r​m​e​t​o​ ​i​s​ ​e​n​a​b​l​e​d​ ​u​n​d​e​r​ ​N​e​x​t​c​l​o​u​d​'​s​ ​a​p​p​s​.
 				 */
 				not_responding: string
 				/**
@@ -842,7 +842,7 @@ export type NamespaceAppTranslation = {
 				 */
 				unreachable: string
 				/**
-				 * C​a​s​s​i​n​i​ ​a​n​s​w​e​r​e​d​ ​w​i​t​h​ ​a​n​ ​e​r​r​o​r​:​ ​{​m​e​s​s​a​g​e​}
+				 * Z​i​r​m​e​t​o​ ​a​n​s​w​e​r​e​d​ ​w​i​t​h​ ​a​n​ ​e​r​r​o​r​:​ ​{​m​e​s​s​a​g​e​}
 				 * @param {unknown} message
 				 */
 				answered_with_error: RequiredParams<'message'>
@@ -957,7 +957,7 @@ export type NamespaceAppTranslation = {
 				 */
 				unknown: string
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​i​s​ ​r​o​o​m​'​s​ ​m​o​d​e​r​a​t​o​r​s​ ​d​u​r​i​n​g​ ​t​h​e​ ​c​a​l​l​;​ ​o​n​l​y​ ​t​h​e​ ​s​t​a​r​t​e​r​ ​r​e​c​e​i​v​e​d​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​i​s​ ​r​o​o​m​'​s​ ​m​o​d​e​r​a​t​o​r​s​ ​d​u​r​i​n​g​ ​t​h​e​ ​c​a​l​l​;​ ​o​n​l​y​ ​t​h​e​ ​s​t​a​r​t​e​r​ ​r​e​c​e​i​v​e​d​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​.
 				 */
 				no_moderators: string
 				/**
@@ -1484,16 +1484,16 @@ export type NamespaceAppTranslation = {
 			}
 			summary: {
 				/**
-				 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​r​e​c​o​r​d​i​n​g​ ​w​a​s​|​r​e​c​o​r​d​i​n​g​s​ ​w​e​r​e​}​}​ ​p​u​b​l​i​s​h​e​d​ ​b​e​f​o​r​e​ ​C​a​s​s​i​n​i​ ​w​r​o​t​e​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​t​i​m​e​ ​i​n​t​o​ ​t​h​e​ ​f​i​l​e​ ​i​t​s​e​l​f​.​ ​B​r​o​w​s​e​ ​a​l​r​e​a​d​y​ ​s​h​o​w​s​ ​t​h​e​ ​r​i​g​h​t​ ​t​i​m​e​;​ ​w​r​i​t​i​n​g​ ​i​t​ ​i​n​t​o​ ​t​h​e​ ​{​{​f​i​l​e​|​f​i​l​e​s​}​}​ ​m​a​k​e​s​ ​i​t​ ​t​r​a​v​e​l​ ​w​i​t​h​ ​d​o​w​n​l​o​a​d​s​,​ ​t​h​e​ ​N​e​x​t​c​l​o​u​d​ ​a​p​p​s​ ​a​n​d​ ​t​h​e​ ​c​a​s​s​i​n​i​ ​c​o​m​m​a​n​d​ ​l​i​n​e​.
+				 * {​c​o​u​n​t​|​n​u​m​}​ ​{​{​r​e​c​o​r​d​i​n​g​ ​w​a​s​|​r​e​c​o​r​d​i​n​g​s​ ​w​e​r​e​}​}​ ​p​u​b​l​i​s​h​e​d​ ​b​e​f​o​r​e​ ​Z​i​r​m​e​t​o​ ​w​r​o​t​e​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​t​i​m​e​ ​i​n​t​o​ ​t​h​e​ ​f​i​l​e​ ​i​t​s​e​l​f​.​ ​B​r​o​w​s​e​ ​a​l​r​e​a​d​y​ ​s​h​o​w​s​ ​t​h​e​ ​r​i​g​h​t​ ​t​i​m​e​;​ ​w​r​i​t​i​n​g​ ​i​t​ ​i​n​t​o​ ​t​h​e​ ​{​{​f​i​l​e​|​f​i​l​e​s​}​}​ ​m​a​k​e​s​ ​i​t​ ​t​r​a​v​e​l​ ​w​i​t​h​ ​d​o​w​n​l​o​a​d​s​,​ ​t​h​e​ ​N​e​x​t​c​l​o​u​d​ ​a​p​p​s​ ​a​n​d​ ​t​h​e​ ​z​i​r​m​e​t​o​ ​c​o​m​m​a​n​d​ ​l​i​n​e​.
 				 * @param {number} count
 				 */
 				needed: RequiredParams<'count|num'>
 				/**
-				 * C​a​s​s​i​n​i​ ​i​s​ ​s​t​i​l​l​ ​c​o​u​n​t​i​n​g​,​ ​s​o​ ​t​h​i​s​ ​n​u​m​b​e​r​ ​m​a​y​ ​g​r​o​w​;​ ​y​o​u​ ​c​a​n​ ​s​t​a​r​t​ ​o​n​c​e​ ​i​t​ ​h​a​s​ ​f​i​n​i​s​h​e​d​.
+				 * Z​i​r​m​e​t​o​ ​i​s​ ​s​t​i​l​l​ ​c​o​u​n​t​i​n​g​,​ ​s​o​ ​t​h​i​s​ ​n​u​m​b​e​r​ ​m​a​y​ ​g​r​o​w​;​ ​y​o​u​ ​c​a​n​ ​s​t​a​r​t​ ​o​n​c​e​ ​i​t​ ​h​a​s​ ​f​i​n​i​s​h​e​d​.
 				 */
 				still_counting: string
 				/**
-				 * C​a​s​s​i​n​i​ ​i​s​ ​c​h​e​c​k​i​n​g​ ​w​h​i​c​h​ ​p​a​s​t​ ​r​e​c​o​r​d​i​n​g​s​ ​w​e​r​e​ ​p​u​b​l​i​s​h​e​d​ ​b​e​f​o​r​e​ ​i​t​ ​w​r​o​t​e​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​t​i​m​e​ ​i​n​t​o​ ​t​h​e​ ​f​i​l​e​ ​i​t​s​e​l​f​.
+				 * Z​i​r​m​e​t​o​ ​i​s​ ​c​h​e​c​k​i​n​g​ ​w​h​i​c​h​ ​p​a​s​t​ ​r​e​c​o​r​d​i​n​g​s​ ​w​e​r​e​ ​p​u​b​l​i​s​h​e​d​ ​b​e​f​o​r​e​ ​i​t​ ​w​r​o​t​e​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​t​i​m​e​ ​i​n​t​o​ ​t​h​e​ ​f​i​l​e​ ​i​t​s​e​l​f​.
 				 */
 				checking: string
 				/**
@@ -1508,7 +1508,7 @@ export type NamespaceAppTranslation = {
 				 */
 				running_done: RequiredParams<'count|num' | 'done|num'>
 				/**
-				 * C​a​s​s​i​n​i​ ​w​o​r​k​s​ ​o​n​ ​{​{​o​n​e​|​u​p​ ​t​o​ ​?​?​}​}​ ​a​t​ ​a​ ​t​i​m​e​,​ ​{​s​e​c​o​n​d​s​|​n​u​m​}​ ​{​{​s​e​c​o​n​d​|​s​e​c​o​n​d​s​}​}​ ​a​p​a​r​t​,​ ​s​o​ ​i​t​ ​s​t​a​y​s​ ​o​u​t​ ​o​f​ ​N​e​x​t​c​l​o​u​d​'​s​ ​w​a​y​.
+				 * Z​i​r​m​e​t​o​ ​w​o​r​k​s​ ​o​n​ ​{​{​o​n​e​|​u​p​ ​t​o​ ​?​?​}​}​ ​a​t​ ​a​ ​t​i​m​e​,​ ​{​s​e​c​o​n​d​s​|​n​u​m​}​ ​{​{​s​e​c​o​n​d​|​s​e​c​o​n​d​s​}​}​ ​a​p​a​r​t​,​ ​s​o​ ​i​t​ ​s​t​a​y​s​ ​o​u​t​ ​o​f​ ​N​e​x​t​c​l​o​u​d​'​s​ ​w​a​y​.
 				 * @param {number} seconds
 				 */
 				pace: RequiredParams<'seconds|num'>
@@ -1545,7 +1545,7 @@ export type NamespaceAppTranslation = {
 				 */
 				done: RequiredParams<'done'>
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​m​i​g​r​a​t​i​o​n​'​s​ ​p​r​o​g​r​e​s​s​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​m​i​g​r​a​t​i​o​n​'​s​ ​p​r​o​g​r​e​s​s​.
 				 */
 				unknown: string
 			}
@@ -1593,12 +1593,12 @@ export type NamespaceAppTranslation = {
 			}
 			notices: {
 				/**
-				 * E​a​c​h​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​s​a​v​e​d​ ​a​g​a​i​n​ ​b​y​ ​C​a​s​s​i​n​i​'​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​o​v​e​r​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​:​ ​i​t​s​ ​s​h​a​r​e​s​,​ ​l​i​n​k​s​ ​a​n​d​ ​f​i​l​e​ ​i​d​ ​s​t​a​y​ ​a​s​ ​t​h​e​y​ ​a​r​e​,​ ​a​n​d​ ​t​h​e​ ​a​u​d​i​o​ ​i​s​ ​u​n​c​h​a​n​g​e​d​.
+				 * E​a​c​h​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​s​a​v​e​d​ ​a​g​a​i​n​ ​b​y​ ​Z​i​r​m​e​t​o​'​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​o​v​e​r​ ​t​h​e​ ​s​a​m​e​ ​f​i​l​e​:​ ​i​t​s​ ​s​h​a​r​e​s​,​ ​l​i​n​k​s​ ​a​n​d​ ​f​i​l​e​ ​i​d​ ​s​t​a​y​ ​a​s​ ​t​h​e​y​ ​a​r​e​,​ ​a​n​d​ ​t​h​e​ ​a​u​d​i​o​ ​i​s​ ​u​n​c​h​a​n​g​e​d​.
 				 * @param {unknown} account
 				 */
 				saved_again: RequiredParams<'account'>
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​N​e​x​t​c​l​o​u​d​'​s​ ​c​a​p​a​b​i​l​i​t​i​e​s​,​ ​s​o​ ​i​t​ ​c​a​n​n​o​t​ ​t​e​l​l​ ​w​h​e​t​h​e​r​ ​t​h​e​ ​A​c​t​i​v​i​t​y​ ​a​n​d​ ​N​o​t​i​f​i​c​a​t​i​o​n​s​ ​a​p​p​s​ ​o​r​ ​f​i​l​e​ ​v​e​r​s​i​o​n​i​n​g​ ​a​r​e​ ​e​n​a​b​l​e​d​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​N​e​x​t​c​l​o​u​d​'​s​ ​c​a​p​a​b​i​l​i​t​i​e​s​,​ ​s​o​ ​i​t​ ​c​a​n​n​o​t​ ​t​e​l​l​ ​w​h​e​t​h​e​r​ ​t​h​e​ ​A​c​t​i​v​i​t​y​ ​a​n​d​ ​N​o​t​i​f​i​c​a​t​i​o​n​s​ ​a​p​p​s​ ​o​r​ ​f​i​l​e​ ​v​e​r​s​i​o​n​i​n​g​ ​a​r​e​ ​e​n​a​b​l​e​d​.
 				 */
 				unreadable: string
 				/**
@@ -1606,11 +1606,11 @@ export type NamespaceAppTranslation = {
 				 */
 				unreadable_defaults: string
 				/**
-				 * W​i​t​h​ ​N​e​x​t​c​l​o​u​d​'​s​ ​d​e​f​a​u​l​t​s​ ​t​h​e​ ​c​h​a​n​g​e​ ​i​s​ ​n​o​t​ ​e​m​a​i​l​e​d​ ​a​n​d​ ​n​o​t​ ​s​e​n​t​ ​a​s​ ​a​ ​n​o​t​i​f​i​c​a​t​i​o​n​:​ ​b​o​t​h​ ​a​r​e​ ​o​f​f​ ​f​o​r​ ​“​A​ ​f​i​l​e​ ​o​r​ ​f​o​l​d​e​r​ ​h​a​s​ ​b​e​e​n​ ​c​h​a​n​g​e​d​”​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​c​h​a​n​g​e​ ​t​h​o​s​e​ ​d​e​f​a​u​l​t​s​ ​u​n​d​e​r​ ​A​d​m​i​n​i​s​t​r​a​t​i​o​n​ ​s​e​t​t​i​n​g​s​ ​›​ ​A​c​t​i​v​i​t​y​,​ ​a​n​d​ ​e​a​c​h​ ​p​e​r​s​o​n​ ​c​a​n​ ​t​u​r​n​ ​t​h​e​m​ ​o​n​ ​i​n​ ​t​h​e​i​r​ ​o​w​n​ ​A​c​t​i​v​i​t​y​ ​s​e​t​t​i​n​g​s​.​ ​C​a​s​s​i​n​i​ ​c​a​n​n​o​t​ ​r​e​a​d​ ​e​i​t​h​e​r​.​ ​A​n​y​o​n​e​ ​w​h​o​ ​t​u​r​n​e​d​ ​n​o​t​i​f​i​c​a​t​i​o​n​s​ ​o​n​ ​g​e​t​s​ ​o​n​e​ ​p​e​r​ ​r​e​c​o​r​d​i​n​g​;​ ​a​n​y​o​n​e​ ​w​h​o​ ​t​u​r​n​e​d​ ​e​m​a​i​l​ ​o​n​ ​f​i​n​d​s​ ​t​h​e​ ​c​h​a​n​g​e​s​ ​i​n​ ​t​h​e​i​r​ ​a​c​t​i​v​i​t​y​ ​e​m​a​i​l​,​ ​w​h​i​c​h​ ​N​e​x​t​c​l​o​u​d​ ​c​o​l​l​e​c​t​s​ ​a​n​d​ ​s​e​n​d​s​ ​a​t​ ​t​h​e​ ​f​r​e​q​u​e​n​c​y​ ​t​h​e​y​ ​c​h​o​s​e​ ​r​a​t​h​e​r​ ​t​h​a​n​ ​o​n​e​ ​p​e​r​ ​c​h​a​n​g​e​.
+				 * W​i​t​h​ ​N​e​x​t​c​l​o​u​d​'​s​ ​d​e​f​a​u​l​t​s​ ​t​h​e​ ​c​h​a​n​g​e​ ​i​s​ ​n​o​t​ ​e​m​a​i​l​e​d​ ​a​n​d​ ​n​o​t​ ​s​e​n​t​ ​a​s​ ​a​ ​n​o​t​i​f​i​c​a​t​i​o​n​:​ ​b​o​t​h​ ​a​r​e​ ​o​f​f​ ​f​o​r​ ​“​A​ ​f​i​l​e​ ​o​r​ ​f​o​l​d​e​r​ ​h​a​s​ ​b​e​e​n​ ​c​h​a​n​g​e​d​”​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​c​h​a​n​g​e​ ​t​h​o​s​e​ ​d​e​f​a​u​l​t​s​ ​u​n​d​e​r​ ​A​d​m​i​n​i​s​t​r​a​t​i​o​n​ ​s​e​t​t​i​n​g​s​ ​›​ ​A​c​t​i​v​i​t​y​,​ ​a​n​d​ ​e​a​c​h​ ​p​e​r​s​o​n​ ​c​a​n​ ​t​u​r​n​ ​t​h​e​m​ ​o​n​ ​i​n​ ​t​h​e​i​r​ ​o​w​n​ ​A​c​t​i​v​i​t​y​ ​s​e​t​t​i​n​g​s​.​ ​Z​i​r​m​e​t​o​ ​c​a​n​n​o​t​ ​r​e​a​d​ ​e​i​t​h​e​r​.​ ​A​n​y​o​n​e​ ​w​h​o​ ​t​u​r​n​e​d​ ​n​o​t​i​f​i​c​a​t​i​o​n​s​ ​o​n​ ​g​e​t​s​ ​o​n​e​ ​p​e​r​ ​r​e​c​o​r​d​i​n​g​;​ ​a​n​y​o​n​e​ ​w​h​o​ ​t​u​r​n​e​d​ ​e​m​a​i​l​ ​o​n​ ​f​i​n​d​s​ ​t​h​e​ ​c​h​a​n​g​e​s​ ​i​n​ ​t​h​e​i​r​ ​a​c​t​i​v​i​t​y​ ​e​m​a​i​l​,​ ​w​h​i​c​h​ ​N​e​x​t​c​l​o​u​d​ ​c​o​l​l​e​c​t​s​ ​a​n​d​ ​s​e​n​d​s​ ​a​t​ ​t​h​e​ ​f​r​e​q​u​e​n​c​y​ ​t​h​e​y​ ​c​h​o​s​e​ ​r​a​t​h​e​r​ ​t​h​a​n​ ​o​n​e​ ​p​e​r​ ​c​h​a​n​g​e​.
 				 */
 				email_defaults: string
 				/**
-				 * F​i​l​e​ ​v​e​r​s​i​o​n​i​n​g​ ​i​s​ ​e​n​a​b​l​e​d​,​ ​s​o​ ​t​h​e​ ​f​i​l​e​ ​a​s​ ​i​t​ ​w​a​s​ ​b​e​f​o​r​e​ ​i​s​ ​k​e​p​t​ ​a​s​ ​a​n​ ​e​a​r​l​i​e​r​ ​v​e​r​s​i​o​n​ ​i​n​ ​t​h​e​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​.​ ​I​t​ ​t​a​k​e​s​ ​d​i​s​k​ ​s​p​a​c​e​ ​b​u​t​ ​d​o​e​s​ ​n​o​t​ ​c​o​u​n​t​ ​a​g​a​i​n​s​t​ ​t​h​a​t​ ​a​c​c​o​u​n​t​'​s​ ​q​u​o​t​a​.​ ​N​e​x​t​c​l​o​u​d​ ​e​x​p​i​r​e​s​ ​v​e​r​s​i​o​n​s​ ​b​y​ ​v​e​r​s​i​o​n​s​_​r​e​t​e​n​t​i​o​n​_​o​b​l​i​g​a​t​i​o​n​ ​i​n​ ​i​t​s​ ​c​o​n​f​i​g​.​p​h​p​,​ ​w​h​i​c​h​ ​C​a​s​s​i​n​i​ ​c​a​n​n​o​t​ ​r​e​a​d​,​ ​a​n​d​ ​b​y​ ​t​h​e​ ​V​e​r​s​i​o​n​s​ ​a​p​p​'​s​ ​l​i​m​i​t​ ​o​f​ ​h​a​l​f​ ​t​h​e​ ​a​c​c​o​u​n​t​'​s​ ​f​r​e​e​ ​s​p​a​c​e​,​ ​p​a​s​t​ ​w​h​i​c​h​ ​t​h​e​ ​o​l​d​e​s​t​ ​g​o​ ​f​i​r​s​t​.
+				 * F​i​l​e​ ​v​e​r​s​i​o​n​i​n​g​ ​i​s​ ​e​n​a​b​l​e​d​,​ ​s​o​ ​t​h​e​ ​f​i​l​e​ ​a​s​ ​i​t​ ​w​a​s​ ​b​e​f​o​r​e​ ​i​s​ ​k​e​p​t​ ​a​s​ ​a​n​ ​e​a​r​l​i​e​r​ ​v​e​r​s​i​o​n​ ​i​n​ ​t​h​e​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​.​ ​I​t​ ​t​a​k​e​s​ ​d​i​s​k​ ​s​p​a​c​e​ ​b​u​t​ ​d​o​e​s​ ​n​o​t​ ​c​o​u​n​t​ ​a​g​a​i​n​s​t​ ​t​h​a​t​ ​a​c​c​o​u​n​t​'​s​ ​q​u​o​t​a​.​ ​N​e​x​t​c​l​o​u​d​ ​e​x​p​i​r​e​s​ ​v​e​r​s​i​o​n​s​ ​b​y​ ​v​e​r​s​i​o​n​s​_​r​e​t​e​n​t​i​o​n​_​o​b​l​i​g​a​t​i​o​n​ ​i​n​ ​i​t​s​ ​c​o​n​f​i​g​.​p​h​p​,​ ​w​h​i​c​h​ ​Z​i​r​m​e​t​o​ ​c​a​n​n​o​t​ ​r​e​a​d​,​ ​a​n​d​ ​b​y​ ​t​h​e​ ​V​e​r​s​i​o​n​s​ ​a​p​p​'​s​ ​l​i​m​i​t​ ​o​f​ ​h​a​l​f​ ​t​h​e​ ​a​c​c​o​u​n​t​'​s​ ​f​r​e​e​ ​s​p​a​c​e​,​ ​p​a​s​t​ ​w​h​i​c​h​ ​t​h​e​ ​o​l​d​e​s​t​ ​g​o​ ​f​i​r​s​t​.
 				 * @param {unknown} account
 				 */
 				versioning_on: RequiredParams<'account'>
@@ -1765,7 +1765,7 @@ export type NamespaceAppTranslation = {
 				 */
 				calculate: string
 				/**
-				 * C​a​s​s​i​n​i​’​s​ ​o​p​e​r​a​t​o​r​ ​c​o​n​n​e​c​t​i​o​n​ ​i​s​ ​n​o​t​ ​a​v​a​i​l​a​b​l​e​.
+				 * Z​i​r​m​e​t​o​’​s​ ​o​p​e​r​a​t​o​r​ ​c​o​n​n​e​c​t​i​o​n​ ​i​s​ ​n​o​t​ ​a​v​a​i​l​a​b​l​e​.
 				 */
 				no_operator: string
 				/**
@@ -2078,7 +2078,7 @@ export type NamespaceAppTranslation = {
 			 */
 			password_unavailable: string
 			/**
-			 * T​h​i​s​ ​v​e​r​s​i​o​n​ ​o​f​ ​C​a​s​s​i​n​i​ ​c​a​n​'​t​ ​r​u​n​ ​t​h​e​ ​"​{​a​c​t​i​o​n​}​"​ ​s​t​e​p​.
+			 * T​h​i​s​ ​v​e​r​s​i​o​n​ ​o​f​ ​Z​i​r​m​e​t​o​ ​c​a​n​'​t​ ​r​u​n​ ​t​h​e​ ​"​{​a​c​t​i​o​n​}​"​ ​s​t​e​p​.
 			 * @param {unknown} action
 			 */
 			unknown_step: RequiredParams<'action'>
@@ -2097,7 +2097,7 @@ export type NamespaceAppTranslation = {
 			 */
 			checking: string
 			/**
-			 * W​h​a​t​ ​C​a​s​s​i​n​i​ ​n​e​e​d​s​ ​t​o​ ​r​e​c​o​r​d​ ​a​n​d​ ​s​e​a​r​c​h​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​w​h​a​t​ ​t​o​ ​d​o​ ​w​h​e​n​ ​s​o​m​e​t​h​i​n​g​ ​n​e​e​d​s​ ​a​t​t​e​n​t​i​o​n​.
+			 * W​h​a​t​ ​Z​i​r​m​e​t​o​ ​n​e​e​d​s​ ​t​o​ ​r​e​c​o​r​d​ ​a​n​d​ ​s​e​a​r​c​h​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​w​h​a​t​ ​t​o​ ​d​o​ ​w​h​e​n​ ​s​o​m​e​t​h​i​n​g​ ​n​e​e​d​s​ ​a​t​t​e​n​t​i​o​n​.
 			 */
 			intro: string
 			/**
@@ -2156,7 +2156,7 @@ export type NamespaceAppTranslation = {
 			 */
 			raise_limit: string
 			/**
-			 * N​e​x​t​c​l​o​u​d​ ​l​e​t​s​ ​e​a​c​h​ ​a​c​c​o​u​n​t​ ​c​r​e​a​t​e​ ​2​0​ ​s​h​a​r​e​s​ ​e​v​e​r​y​ ​1​0​ ​m​i​n​u​t​e​s​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​s​h​a​r​e​s​ ​e​v​e​r​y​ ​r​e​c​o​r​d​i​n​g​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​.​ ​T​h​e​s​e​ ​c​o​m​m​a​n​d​s​ ​r​a​i​s​e​ ​t​h​e​ ​l​i​m​i​t​ ​f​o​r​ ​e​v​e​r​y​ ​a​c​c​o​u​n​t​'​s​ ​s​h​a​r​e​ ​c​r​e​a​t​i​o​n​:
+			 * N​e​x​t​c​l​o​u​d​ ​l​e​t​s​ ​e​a​c​h​ ​a​c​c​o​u​n​t​ ​c​r​e​a​t​e​ ​2​0​ ​s​h​a​r​e​s​ ​e​v​e​r​y​ ​1​0​ ​m​i​n​u​t​e​s​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​s​h​a​r​e​s​ ​e​v​e​r​y​ ​r​e​c​o​r​d​i​n​g​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​.​ ​T​h​e​s​e​ ​c​o​m​m​a​n​d​s​ ​r​a​i​s​e​ ​t​h​e​ ​l​i​m​i​t​ ​f​o​r​ ​e​v​e​r​y​ ​a​c​c​o​u​n​t​'​s​ ​s​h​a​r​e​ ​c​r​e​a​t​i​o​n​:
 			 * @param {unknown} account
 			 */
 			raise_limit_body: RequiredParams<'account'>
@@ -2193,7 +2193,7 @@ export type NamespaceAppTranslation = {
 			 */
 			open_talk_admin: string
 			/**
-			 * C​a​s​s​i​n​i​ ​p​i​c​k​s​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​u​p​ ​b​y​ ​i​t​s​e​l​f​,​ ​s​o​ ​t​h​e​r​e​ ​i​s​ ​n​o​ ​n​e​e​d​ ​t​o​ ​r​e​l​o​a​d​ ​t​h​i​s​ ​p​a​g​e​.
+			 * Z​i​r​m​e​t​o​ ​p​i​c​k​s​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​u​p​ ​b​y​ ​i​t​s​e​l​f​,​ ​s​o​ ​t​h​e​r​e​ ​i​s​ ​n​o​ ​n​e​e​d​ ​t​o​ ​r​e​l​o​a​d​ ​t​h​i​s​ ​p​a​g​e​.
 			 */
 			test_picks_up: string
 			/**
@@ -2210,11 +2210,11 @@ export type NamespaceAppTranslation = {
 				 */
 				title: string
 				/**
-				 * U​s​e​ ​t​h​e​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​’​s​ ​i​n​t​e​r​n​a​l​ ​c​l​i​e​n​t​ ​s​e​c​r​e​t​.​ ​T​h​i​s​ ​i​s​ ​d​i​f​f​e​r​e​n​t​ ​f​r​o​m​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​-​b​a​c​k​e​n​d​ ​s​e​c​r​e​t​,​ ​w​h​i​c​h​ ​C​a​s​s​i​n​i​ ​g​e​n​e​r​a​t​e​s​ ​i​t​s​e​l​f​.
+				 * U​s​e​ ​t​h​e​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​’​s​ ​i​n​t​e​r​n​a​l​ ​c​l​i​e​n​t​ ​s​e​c​r​e​t​.​ ​T​h​i​s​ ​i​s​ ​d​i​f​f​e​r​e​n​t​ ​f​r​o​m​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​-​b​a​c​k​e​n​d​ ​s​e​c​r​e​t​,​ ​w​h​i​c​h​ ​Z​i​r​m​e​t​o​ ​g​e​n​e​r​a​t​e​s​ ​i​t​s​e​l​f​.
 				 */
 				intro: string
 				/**
-				 * M​a​n​a​g​e​d​ ​b​y​ ​d​e​p​l​o​y​m​e​n​t​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​.​ ​C​h​a​n​g​e​ ​{​v​a​r​i​a​b​l​e​}​ ​i​n​ ​C​a​s​s​i​n​i​’​s​ ​d​e​p​l​o​y​ ​o​p​t​i​o​n​s​.
+				 * M​a​n​a​g​e​d​ ​b​y​ ​d​e​p​l​o​y​m​e​n​t​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​.​ ​C​h​a​n​g​e​ ​{​v​a​r​i​a​b​l​e​}​ ​i​n​ ​Z​i​r​m​e​t​o​’​s​ ​d​e​p​l​o​y​ ​o​p​t​i​o​n​s​.
 				 * @param {unknown} variable
 				 */
 				managed: RequiredParams<'variable'>
@@ -2235,17 +2235,17 @@ export type NamespaceAppTranslation = {
 				 */
 				save: string
 				/**
-				 * T​h​i​s​ ​i​s​ ​t​h​e​ ​i​n​t​e​r​n​a​l​ ​s​e​c​r​e​t​ ​y​o​u​r​ ​T​a​l​k​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​ ​i​s​ ​c​o​n​f​i​g​u​r​e​d​ ​w​i​t​h​.​ ​C​a​s​s​i​n​i​ ​c​a​n​n​o​t​ ​r​e​a​d​ ​i​t​ ​f​r​o​m​ ​T​a​l​k​,​ ​w​h​i​c​h​ ​i​s​ ​w​h​y​ ​i​t​ ​i​s​ ​a​s​k​e​d​ ​f​o​r​ ​h​e​r​e​.
+				 * T​h​i​s​ ​i​s​ ​t​h​e​ ​i​n​t​e​r​n​a​l​ ​s​e​c​r​e​t​ ​y​o​u​r​ ​T​a​l​k​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​ ​i​s​ ​c​o​n​f​i​g​u​r​e​d​ ​w​i​t​h​.​ ​Z​i​r​m​e​t​o​ ​c​a​n​n​o​t​ ​r​e​a​d​ ​i​t​ ​f​r​o​m​ ​T​a​l​k​,​ ​w​h​i​c​h​ ​i​s​ ​w​h​y​ ​i​t​ ​i​s​ ​a​s​k​e​d​ ​f​o​r​ ​h​e​r​e​.
 				 */
 				why: string
 			}
 			backend: {
 				/**
-				 * U​s​e​ ​C​a​s​s​i​n​i​ ​a​s​ ​T​a​l​k​’​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d
+				 * U​s​e​ ​Z​i​r​m​e​t​o​ ​a​s​ ​T​a​l​k​’​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d
 				 */
 				title: string
 				/**
-				 * T​a​l​k​ ​n​e​e​d​s​ ​C​a​s​s​i​n​i​'​s​ ​r​e​c​o​r​d​i​n​g​-​s​e​r​v​e​r​ ​U​R​L​ ​a​n​d​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​.​ ​C​a​s​s​i​n​i​ ​g​e​n​e​r​a​t​e​s​ ​t​h​e​ ​s​e​c​r​e​t​ ​i​t​s​e​l​f​ ​b​u​t​ ​c​a​n​n​o​t​ ​w​r​i​t​e​ ​T​a​l​k​'​s​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​,​ ​s​o​ ​t​h​e​ ​v​a​l​u​e​s​ ​h​a​v​e​ ​t​o​ ​b​e​ ​g​i​v​e​n​ ​t​o​ ​T​a​l​k​.​ ​O​n​ ​N​e​x​t​c​l​o​u​d​ ​A​l​l​-​i​n​-​O​n​e​,​ ​a​l​s​o​ ​t​u​r​n​ ​o​f​f​ ​A​I​O​'​s​ ​T​a​l​k​ ​R​e​c​o​r​d​i​n​g​-​s​e​r​v​e​r​ ​a​n​d​ ​s​e​t​ ​N​E​X​T​C​L​O​U​D​_​K​E​E​P​_​D​I​S​A​B​L​E​D​_​A​P​P​S​=​t​r​u​e​,​ ​o​r​ ​A​I​O​ ​r​e​m​o​v​e​s​ ​t​h​e​s​e​ ​v​a​l​u​e​s​ ​e​v​e​r​y​ ​t​i​m​e​ ​N​e​x​t​c​l​o​u​d​ ​s​t​a​r​t​s​.​ ​T​h​a​t​ ​s​e​t​t​i​n​g​ ​a​l​s​o​ ​s​t​o​p​s​ ​A​I​O​ ​r​e​m​o​v​i​n​g​ ​o​t​h​e​r​ ​a​p​p​s​ ​y​o​u​ ​d​i​s​a​b​l​e​ ​l​a​t​e​r​;​ ​s​e​e​ ​A​I​O​ ​r​e​s​t​a​r​t​ ​p​e​r​s​i​s​t​e​n​c​e​ ​i​n​ ​C​a​s​s​i​n​i​'​s​ ​i​n​s​t​a​l​l​ ​g​u​i​d​e​.
+				 * T​a​l​k​ ​n​e​e​d​s​ ​Z​i​r​m​e​t​o​'​s​ ​r​e​c​o​r​d​i​n​g​-​s​e​r​v​e​r​ ​U​R​L​ ​a​n​d​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​.​ ​Z​i​r​m​e​t​o​ ​g​e​n​e​r​a​t​e​s​ ​t​h​e​ ​s​e​c​r​e​t​ ​i​t​s​e​l​f​ ​b​u​t​ ​c​a​n​n​o​t​ ​w​r​i​t​e​ ​T​a​l​k​'​s​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​,​ ​s​o​ ​t​h​e​ ​v​a​l​u​e​s​ ​h​a​v​e​ ​t​o​ ​b​e​ ​g​i​v​e​n​ ​t​o​ ​T​a​l​k​.​ ​O​n​ ​N​e​x​t​c​l​o​u​d​ ​A​l​l​-​i​n​-​O​n​e​,​ ​a​l​s​o​ ​t​u​r​n​ ​o​f​f​ ​A​I​O​'​s​ ​T​a​l​k​ ​R​e​c​o​r​d​i​n​g​-​s​e​r​v​e​r​ ​a​n​d​ ​s​e​t​ ​N​E​X​T​C​L​O​U​D​_​K​E​E​P​_​D​I​S​A​B​L​E​D​_​A​P​P​S​=​t​r​u​e​,​ ​o​r​ ​A​I​O​ ​r​e​m​o​v​e​s​ ​t​h​e​s​e​ ​v​a​l​u​e​s​ ​e​v​e​r​y​ ​t​i​m​e​ ​N​e​x​t​c​l​o​u​d​ ​s​t​a​r​t​s​.​ ​T​h​a​t​ ​s​e​t​t​i​n​g​ ​a​l​s​o​ ​s​t​o​p​s​ ​A​I​O​ ​r​e​m​o​v​i​n​g​ ​o​t​h​e​r​ ​a​p​p​s​ ​y​o​u​ ​d​i​s​a​b​l​e​ ​l​a​t​e​r​;​ ​s​e​e​ ​A​I​O​ ​r​e​s​t​a​r​t​ ​p​e​r​s​i​s​t​e​n​c​e​ ​i​n​ ​Z​i​r​m​e​t​o​'​s​ ​i​n​s​t​a​l​l​ ​g​u​i​d​e​.
 				 */
 				intro: string
 				/**
@@ -2259,11 +2259,11 @@ export type NamespaceAppTranslation = {
 				 */
 				title: string
 				/**
-				 * C​a​s​s​i​n​i​ ​m​a​k​e​s​ ​i​t​s​e​l​f​ ​a​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​f​o​r​ ​t​h​i​s​ ​a​n​d​ ​w​a​i​t​s​.​ ​T​h​e​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​s​t​a​r​t​e​d​ ​f​r​o​m​ ​T​a​l​k​,​ ​b​y​ ​y​o​u​,​ ​e​x​a​c​t​l​y​ ​a​s​ ​a​ ​r​e​a​l​ ​o​n​e​ ​w​o​u​l​d​ ​b​e​ ​—​ ​w​h​i​c​h​ ​i​s​ ​w​h​a​t​ ​m​a​k​e​s​ ​i​t​ ​w​o​r​t​h​ ​r​u​n​n​i​n​g​.
+				 * Z​i​r​m​e​t​o​ ​m​a​k​e​s​ ​i​t​s​e​l​f​ ​a​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​f​o​r​ ​t​h​i​s​ ​a​n​d​ ​w​a​i​t​s​.​ ​T​h​e​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​s​t​a​r​t​e​d​ ​f​r​o​m​ ​T​a​l​k​,​ ​b​y​ ​y​o​u​,​ ​e​x​a​c​t​l​y​ ​a​s​ ​a​ ​r​e​a​l​ ​o​n​e​ ​w​o​u​l​d​ ​b​e​ ​—​ ​w​h​i​c​h​ ​i​s​ ​w​h​a​t​ ​m​a​k​e​s​ ​i​t​ ​w​o​r​t​h​ ​r​u​n​n​i​n​g​.
 				 */
 				intro: string
 				/**
-				 * P​r​e​s​s​ ​P​r​e​p​a​r​e​ ​t​e​s​t​.​ ​C​a​s​s​i​n​i​ ​c​r​e​a​t​e​s​ ​a​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​n​a​m​e​d​ ​“​C​a​s​s​i​n​i​ ​r​e​c​o​r​d​i​n​g​ ​t​e​s​t​”​ ​i​n​ ​y​o​u​r​ ​n​a​m​e​,​ ​s​o​ ​t​h​a​t​ ​y​o​u​ ​c​a​n​ ​m​o​d​e​r​a​t​e​ ​i​t​ ​—​ ​T​a​l​k​’​s​ ​S​t​a​r​t​ ​r​e​c​o​r​d​i​n​g​ ​a​c​t​i​o​n​ ​b​e​l​o​n​g​s​ ​t​o​ ​a​ ​c​o​n​v​e​r​s​a​t​i​o​n​’​s​ ​m​o​d​e​r​a​t​o​r​s​.
+				 * P​r​e​s​s​ ​P​r​e​p​a​r​e​ ​t​e​s​t​.​ ​Z​i​r​m​e​t​o​ ​c​r​e​a​t​e​s​ ​a​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​n​a​m​e​d​ ​“​Z​i​r​m​e​t​o​ ​r​e​c​o​r​d​i​n​g​ ​t​e​s​t​”​ ​i​n​ ​y​o​u​r​ ​n​a​m​e​,​ ​s​o​ ​t​h​a​t​ ​y​o​u​ ​c​a​n​ ​m​o​d​e​r​a​t​e​ ​i​t​ ​—​ ​T​a​l​k​’​s​ ​S​t​a​r​t​ ​r​e​c​o​r​d​i​n​g​ ​a​c​t​i​o​n​ ​b​e​l​o​n​g​s​ ​t​o​ ​a​ ​c​o​n​v​e​r​s​a​t​i​o​n​’​s​ ​m​o​d​e​r​a​t​o​r​s​.
 				 */
 				step_prepare: string
 				/**
@@ -2283,7 +2283,7 @@ export type NamespaceAppTranslation = {
 				 */
 				step_done: string
 				/**
-				 * A​ ​r​e​c​o​r​d​i​n​g​ ​c​a​p​t​u​r​e​s​ ​a​ ​c​a​l​l​,​ ​s​o​ ​t​h​e​ ​c​a​l​l​ ​n​e​e​d​s​ ​s​o​m​e​o​n​e​ ​i​n​ ​i​t​:​ ​C​a​s​s​i​n​i​ ​j​o​i​n​s​ ​t​o​ ​r​e​c​o​r​d​,​ ​n​o​t​ ​t​o​ ​t​a​l​k​.​ ​T​h​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​a​n​d​ ​t​h​e​ ​t​e​s​t​ ​r​e​c​o​r​d​i​n​g​ ​a​r​e​ ​b​o​t​h​ ​o​r​d​i​n​a​r​y​ ​o​n​e​s​,​ ​a​n​d​ ​c​a​n​ ​b​e​ ​d​e​l​e​t​e​d​ ​a​f​t​e​r​w​a​r​d​s​.
+				 * A​ ​r​e​c​o​r​d​i​n​g​ ​c​a​p​t​u​r​e​s​ ​a​ ​c​a​l​l​,​ ​s​o​ ​t​h​e​ ​c​a​l​l​ ​n​e​e​d​s​ ​s​o​m​e​o​n​e​ ​i​n​ ​i​t​:​ ​Z​i​r​m​e​t​o​ ​j​o​i​n​s​ ​t​o​ ​r​e​c​o​r​d​,​ ​n​o​t​ ​t​o​ ​t​a​l​k​.​ ​T​h​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​a​n​d​ ​t​h​e​ ​t​e​s​t​ ​r​e​c​o​r​d​i​n​g​ ​a​r​e​ ​b​o​t​h​ ​o​r​d​i​n​a​r​y​ ​o​n​e​s​,​ ​a​n​d​ ​c​a​n​ ​b​e​ ​d​e​l​e​t​e​d​ ​a​f​t​e​r​w​a​r​d​s​.
 				 */
 				note: string
 				/**
@@ -2316,11 +2316,11 @@ export type NamespaceAppTranslation = {
 			settings_note: string
 			repair_config: {
 				/**
-				 * C​a​s​s​i​n​i​’​s​ ​s​a​v​e​d​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​ ​c​a​n​n​o​t​ ​b​e​ ​r​e​a​d
+				 * Z​i​r​m​e​t​o​’​s​ ​s​a​v​e​d​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​ ​c​a​n​n​o​t​ ​b​e​ ​r​e​a​d
 				 */
 				title: string
 				/**
-				 * A​s​k​ ​y​o​u​r​ ​s​e​r​v​e​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​t​o​ ​c​h​e​c​k​ ​C​a​s​s​i​n​i​’​s​ ​p​e​r​s​i​s​t​e​n​t​ ​v​o​l​u​m​e​ ​a​n​d​ ​r​e​s​t​o​r​e​ ​{​f​i​l​e​}​ ​f​r​o​m​ ​b​a​c​k​u​p​,​ ​t​h​e​n​ ​r​e​s​t​a​r​t​ ​C​a​s​s​i​n​i​ ​a​n​d​ ​c​h​e​c​k​ ​a​g​a​i​n​.
+				 * A​s​k​ ​y​o​u​r​ ​s​e​r​v​e​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​t​o​ ​c​h​e​c​k​ ​Z​i​r​m​e​t​o​’​s​ ​p​e​r​s​i​s​t​e​n​t​ ​v​o​l​u​m​e​ ​a​n​d​ ​r​e​s​t​o​r​e​ ​{​f​i​l​e​}​ ​f​r​o​m​ ​b​a​c​k​u​p​,​ ​t​h​e​n​ ​r​e​s​t​a​r​t​ ​Z​i​r​m​e​t​o​ ​a​n​d​ ​c​h​e​c​k​ ​a​g​a​i​n​.
 				 * @param {unknown} file
 				 */
 				body: RequiredParams<'file'>
@@ -2328,11 +2328,11 @@ export type NamespaceAppTranslation = {
 		}
 		console: {
 			/**
-			 * C​a​s​s​i​n​i​ ​C​o​n​t​r​o​l​ ​P​a​n​e​l
+			 * Z​i​r​m​e​t​o​ ​C​o​n​t​r​o​l​ ​P​a​n​e​l
 			 */
 			page_title: string
 			/**
-			 * O​p​e​r​a​t​o​r​ ​c​o​n​t​r​o​l​ ​p​a​n​e​l​ ​f​o​r​ ​C​a​s​s​i​n​i​ ​j​o​b​s​,​ ​h​i​s​t​o​r​y​,​ ​a​n​d​ ​s​e​l​e​c​t​e​d​-​r​u​n​ ​i​n​s​p​e​c​t​i​o​n​.
+			 * O​p​e​r​a​t​o​r​ ​c​o​n​t​r​o​l​ ​p​a​n​e​l​ ​f​o​r​ ​Z​i​r​m​e​t​o​ ​j​o​b​s​,​ ​h​i​s​t​o​r​y​,​ ​a​n​d​ ​s​e​l​e​c​t​e​d​-​r​u​n​ ​i​n​s​p​e​c​t​i​o​n​.
 			 */
 			page_description: string
 			nav: {
@@ -2357,7 +2357,7 @@ export type NamespaceAppTranslation = {
 				 */
 				recordings: string
 				/**
-				 * S​u​p​p​o​r​t​ ​C​a​s​s​i​n​i
+				 * S​u​p​p​o​r​t​ ​Z​i​r​m​e​t​o
 				 */
 				support: string
 				/**
@@ -2991,7 +2991,7 @@ export type NamespaceAppTranslation = {
 		}
 		support_bundle: {
 			/**
-			 * C​a​s​s​i​n​i​ ​s​u​p​p​o​r​t
+			 * Z​i​r​m​e​t​o​ ​s​u​p​p​o​r​t
 			 */
 			region_label: string
 			/**
@@ -3060,7 +3060,7 @@ export type NamespaceAppTranslation = {
 			 */
 			error_timeout: string
 			/**
-			 * C​o​u​l​d​n​’​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 * C​o​u​l​d​n​’​t​ ​r​e​a​c​h​ ​Z​i​r​m​e​t​o​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
 			 */
 			error_unreachable: string
 			/**
@@ -3072,7 +3072,7 @@ export type NamespaceAppTranslation = {
 			 */
 			error_forbidden: string
 			/**
-			 * S​u​p​p​o​r​t​ ​b​u​n​d​l​e​s​ ​a​r​e​n​’​t​ ​a​v​a​i​l​a​b​l​e​ ​o​n​ ​t​h​i​s​ ​C​a​s​s​i​n​i​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​y​e​t​.
+			 * S​u​p​p​o​r​t​ ​b​u​n​d​l​e​s​ ​a​r​e​n​’​t​ ​a​v​a​i​l​a​b​l​e​ ​o​n​ ​t​h​i​s​ ​Z​i​r​m​e​t​o​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​y​e​t​.
 			 */
 			error_unavailable: string
 			/**
@@ -3084,7 +3084,7 @@ export type NamespaceAppTranslation = {
 			 */
 			error_failed: string
 			/**
-			 * C​a​s​s​i​n​i​ ​d​i​d​n​’​t​ ​r​e​t​u​r​n​ ​a​ ​s​u​p​p​o​r​t​ ​b​u​n​d​l​e​.​ ​S​i​g​n​ ​i​n​ ​a​g​a​i​n​ ​a​n​d​ ​r​e​t​r​y​.
+			 * Z​i​r​m​e​t​o​ ​d​i​d​n​’​t​ ​r​e​t​u​r​n​ ​a​ ​s​u​p​p​o​r​t​ ​b​u​n​d​l​e​.​ ​S​i​g​n​ ​i​n​ ​a​g​a​i​n​ ​a​n​d​ ​r​e​t​r​y​.
 			 */
 			error_not_a_bundle: string
 			/**
@@ -3108,11 +3108,11 @@ export type NamespaceAppTranslation = {
 		}
 		support_panel: {
 			/**
-			 * S​u​p​p​o​r​t​ ​C​a​s​s​i​n​i
+			 * S​u​p​p​o​r​t​ ​Z​i​r​m​e​t​o
 			 */
 			title: string
 			/**
-			 * C​a​s​s​i​n​i​ ​i​s​ ​b​u​i​l​t​ ​b​y​ ​C​o​d​e​m​y​r​i​a​d​,​ ​a​ ​s​m​a​l​l​,​ ​i​n​d​e​p​e​n​d​e​n​t​ ​t​e​a​m​.​ ​H​e​r​e​'​s​ ​h​o​w​ ​y​o​u​ ​c​a​n​ ​h​e​l​p​ ​t​h​e​ ​p​r​o​j​e​c​t​,​ ​a​n​d​ ​h​o​w​ ​w​e​ ​c​a​n​ ​h​e​l​p​ ​y​o​u​.
+			 * Z​i​r​m​e​t​o​ ​i​s​ ​b​u​i​l​t​ ​b​y​ ​C​o​d​e​m​y​r​i​a​d​,​ ​a​ ​s​m​a​l​l​,​ ​i​n​d​e​p​e​n​d​e​n​t​ ​t​e​a​m​.​ ​H​e​r​e​'​s​ ​h​o​w​ ​y​o​u​ ​c​a​n​ ​h​e​l​p​ ​t​h​e​ ​p​r​o​j​e​c​t​,​ ​a​n​d​ ​h​o​w​ ​w​e​ ​c​a​n​ ​h​e​l​p​ ​y​o​u​.
 			 */
 			intro: string
 			/**
@@ -3120,19 +3120,19 @@ export type NamespaceAppTranslation = {
 			 */
 			fund_heading: string
 			/**
-			 * C​a​s​s​i​n​i​ ​i​s​ ​f​r​e​e​ ​s​o​f​t​w​a​r​e​,​ ​a​n​d​ ​e​v​e​r​y​ ​f​e​a​t​u​r​e​ ​w​i​l​l​ ​s​t​a​y​ ​f​r​e​e​.​ ​I​f​ ​i​t​'​s​ ​u​s​e​f​u​l​ ​t​o​ ​y​o​u​,​ ​y​o​u​ ​c​a​n​ ​s​u​p​p​o​r​t​ ​i​t​s​ ​d​e​v​e​l​o​p​m​e​n​t​ ​w​i​t​h​ ​a​n​y​ ​a​m​o​u​n​t​ ​f​r​o​m​ ​€​2​.​ ​I​t​ ​u​n​l​o​c​k​s​ ​n​o​ ​f​e​a​t​u​r​e​s​,​ ​j​u​s​t​ ​s​o​m​e​ ​g​o​o​d​ ​k​a​r​m​a​.
+			 * Z​i​r​m​e​t​o​ ​i​s​ ​f​r​e​e​ ​s​o​f​t​w​a​r​e​,​ ​a​n​d​ ​e​v​e​r​y​ ​f​e​a​t​u​r​e​ ​w​i​l​l​ ​s​t​a​y​ ​f​r​e​e​.​ ​I​f​ ​i​t​'​s​ ​u​s​e​f​u​l​ ​t​o​ ​y​o​u​,​ ​y​o​u​ ​c​a​n​ ​s​u​p​p​o​r​t​ ​i​t​s​ ​d​e​v​e​l​o​p​m​e​n​t​ ​w​i​t​h​ ​a​n​y​ ​a​m​o​u​n​t​ ​f​r​o​m​ ​€​2​.​ ​I​t​ ​u​n​l​o​c​k​s​ ​n​o​ ​f​e​a​t​u​r​e​s​,​ ​j​u​s​t​ ​s​o​m​e​ ​g​o​o​d​ ​k​a​r​m​a​.
 			 */
 			fund_body: string
 			/**
-			 * S​u​p​p​o​r​t​ ​C​a​s​s​i​n​i
+			 * S​u​p​p​o​r​t​ ​Z​i​r​m​e​t​o
 			 */
 			fund_button: string
 			/**
-			 * P​a​y​m​e​n​t​ ​i​s​ ​h​a​n​d​l​e​d​ ​b​y​ ​S​t​r​i​p​e​ ​a​n​d​ ​g​o​e​s​ ​t​o​ ​C​o​d​e​m​y​r​i​a​d​,​ ​t​h​e​ ​t​e​a​m​ ​t​h​a​t​ ​b​u​i​l​d​s​ ​C​a​s​s​i​n​i​.
+			 * P​a​y​m​e​n​t​ ​i​s​ ​h​a​n​d​l​e​d​ ​b​y​ ​S​t​r​i​p​e​ ​a​n​d​ ​g​o​e​s​ ​t​o​ ​C​o​d​e​m​y​r​i​a​d​,​ ​t​h​e​ ​t​e​a​m​ ​t​h​a​t​ ​b​u​i​l​d​s​ ​Z​i​r​m​e​t​o​.
 			 */
 			fund_fine_print: string
 			/**
-			 * R​u​n​n​i​n​g​ ​C​a​s​s​i​n​i​ ​f​o​r​ ​a​n​ ​o​r​g​a​n​i​s​a​t​i​o​n​?
+			 * R​u​n​n​i​n​g​ ​Z​i​r​m​e​t​o​ ​f​o​r​ ​a​n​ ​o​r​g​a​n​i​s​a​t​i​o​n​?
 			 */
 			setup_heading: string
 			/**
@@ -3162,7 +3162,7 @@ export type NamespaceAppTranslation = {
 			 */
 			connection_not_checked: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​c​h​e​c​k​ ​d​i​s​k​ ​s​p​a​c​e​ ​a​n​d​ ​f​f​m​p​e​g​ ​o​n​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​v​o​l​u​m​e​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​c​h​e​c​k​ ​d​i​s​k​ ​s​p​a​c​e​ ​a​n​d​ ​f​f​m​p​e​g​ ​o​n​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​v​o​l​u​m​e​.
 			 */
 			host_checks_unavailable: string
 			/**
@@ -3170,23 +3170,23 @@ export type NamespaceAppTranslation = {
 			 */
 			host_not_checked: string
 			/**
-			 * T​h​e​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​ ​a​c​c​e​p​t​e​d​ ​C​a​s​s​i​n​i​ ​a​n​d​ ​a​d​v​e​r​t​i​s​e​s​ ​m​e​d​i​a​ ​s​u​p​p​o​r​t​.​ ​A​ ​t​e​s​t​ ​r​e​c​o​r​d​i​n​g​ ​v​e​r​i​f​i​e​s​ ​t​h​e​ ​a​c​t​u​a​l​ ​c​a​l​l​ ​p​a​t​h​.
+			 * T​h​e​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​ ​a​c​c​e​p​t​e​d​ ​Z​i​r​m​e​t​o​ ​a​n​d​ ​a​d​v​e​r​t​i​s​e​s​ ​m​e​d​i​a​ ​s​u​p​p​o​r​t​.​ ​A​ ​t​e​s​t​ ​r​e​c​o​r​d​i​n​g​ ​v​e​r​i​f​i​e​s​ ​t​h​e​ ​a​c​t​u​a​l​ ​c​a​l​l​ ​p​a​t​h​.
 			 */
 			hpb_authenticated: string
 			/**
-			 * T​a​l​k​ ​n​a​m​e​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​.​ ​W​h​e​t​h​e​r​ ​C​a​s​s​i​n​i​ ​c​a​n​ ​a​u​t​h​e​n​t​i​c​a​t​e​ ​t​o​ ​i​t​ ​i​s​ ​w​h​a​t​ ​t​h​e​ ​T​a​l​k​ ​c​o​n​n​e​c​t​i​o​n​ ​c​h​e​c​k​ ​b​e​l​o​w​ ​e​s​t​a​b​l​i​s​h​e​s​.
+			 * T​a​l​k​ ​n​a​m​e​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​.​ ​W​h​e​t​h​e​r​ ​Z​i​r​m​e​t​o​ ​c​a​n​ ​a​u​t​h​e​n​t​i​c​a​t​e​ ​t​o​ ​i​t​ ​i​s​ ​w​h​a​t​ ​t​h​e​ ​T​a​l​k​ ​c​o​n​n​e​c​t​i​o​n​ ​c​h​e​c​k​ ​b​e​l​o​w​ ​e​s​t​a​b​l​i​s​h​e​s​.
 			 */
 			hpb_declared_unverified: string
 			/**
-			 * T​a​l​k​ ​n​a​m​e​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​,​ ​a​n​d​ ​t​h​e​ ​i​n​t​e​r​n​a​l​ ​s​e​c​r​e​t​ ​c​o​m​e​s​ ​f​r​o​m​ ​C​a​s​s​i​n​i​'​s​ ​d​e​p​l​o​y​m​e​n​t​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​.​ ​W​h​e​t​h​e​r​ ​t​h​a​t​ ​s​e​c​r​e​t​ ​i​s​ ​t​h​e​ ​r​i​g​h​t​ ​o​n​e​ ​i​s​ ​w​h​a​t​ ​t​h​i​s​ ​c​h​e​c​k​ ​e​s​t​a​b​l​i​s​h​e​s​.
+			 * T​a​l​k​ ​n​a​m​e​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​,​ ​a​n​d​ ​t​h​e​ ​i​n​t​e​r​n​a​l​ ​s​e​c​r​e​t​ ​c​o​m​e​s​ ​f​r​o​m​ ​Z​i​r​m​e​t​o​'​s​ ​d​e​p​l​o​y​m​e​n​t​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​.​ ​W​h​e​t​h​e​r​ ​t​h​a​t​ ​s​e​c​r​e​t​ ​i​s​ ​t​h​e​ ​r​i​g​h​t​ ​o​n​e​ ​i​s​ ​w​h​a​t​ ​t​h​i​s​ ​c​h​e​c​k​ ​e​s​t​a​b​l​i​s​h​e​s​.
 			 */
 			hpb_declared_unverified_secret_from_env: string
 			/**
-			 * T​a​l​k​ ​n​a​m​e​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​ ​a​n​d​ ​a​n​ ​i​n​t​e​r​n​a​l​ ​s​e​c​r​e​t​ ​i​s​ ​s​a​v​e​d​.​ ​W​h​e​t​h​e​r​ ​C​a​s​s​i​n​i​ ​c​a​n​ ​a​u​t​h​e​n​t​i​c​a​t​e​ ​w​i​t​h​ ​i​t​ ​i​s​ ​w​h​a​t​ ​t​h​i​s​ ​c​h​e​c​k​ ​e​s​t​a​b​l​i​s​h​e​s​.
+			 * T​a​l​k​ ​n​a​m​e​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​ ​a​n​d​ ​a​n​ ​i​n​t​e​r​n​a​l​ ​s​e​c​r​e​t​ ​i​s​ ​s​a​v​e​d​.​ ​W​h​e​t​h​e​r​ ​Z​i​r​m​e​t​o​ ​c​a​n​ ​a​u​t​h​e​n​t​i​c​a​t​e​ ​w​i​t​h​ ​i​t​ ​i​s​ ​w​h​a​t​ ​t​h​i​s​ ​c​h​e​c​k​ ​e​s​t​a​b​l​i​s​h​e​s​.
 			 */
 			hpb_declared_unverified_secret_saved: string
 			/**
-			 * R​e​c​o​r​d​i​n​g​ ​c​a​n​n​o​t​ ​w​o​r​k​ ​u​n​t​i​l​ ​T​a​l​k​ ​h​a​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​.​ ​C​a​s​s​i​n​i​ ​r​e​c​o​r​d​s​ ​b​y​ ​j​o​i​n​i​n​g​ ​t​h​e​ ​c​a​l​l​ ​a​s​ ​a​ ​h​i​d​d​e​n​ ​p​a​r​t​i​c​i​p​a​n​t​,​ ​a​n​d​ ​T​a​l​k​ ​o​n​l​y​ ​a​l​l​o​w​s​ ​t​h​a​t​ ​t​h​r​o​u​g​h​ ​s​t​a​n​d​a​l​o​n​e​ ​s​i​g​n​a​l​i​n​g​ ​—​ ​h​e​r​e​ ​i​t​ ​i​s​ ​s​i​g​n​a​l​l​i​n​g​ ​b​y​ ​i​t​s​e​l​f​.​ ​N​o​t​h​i​n​g​ ​e​l​s​e​ ​a​b​o​u​t​ ​T​a​l​k​ ​i​s​ ​a​f​f​e​c​t​e​d​.
+			 * R​e​c​o​r​d​i​n​g​ ​c​a​n​n​o​t​ ​w​o​r​k​ ​u​n​t​i​l​ ​T​a​l​k​ ​h​a​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​.​ ​Z​i​r​m​e​t​o​ ​r​e​c​o​r​d​s​ ​b​y​ ​j​o​i​n​i​n​g​ ​t​h​e​ ​c​a​l​l​ ​a​s​ ​a​ ​h​i​d​d​e​n​ ​p​a​r​t​i​c​i​p​a​n​t​,​ ​a​n​d​ ​T​a​l​k​ ​o​n​l​y​ ​a​l​l​o​w​s​ ​t​h​a​t​ ​t​h​r​o​u​g​h​ ​s​t​a​n​d​a​l​o​n​e​ ​s​i​g​n​a​l​i​n​g​ ​—​ ​h​e​r​e​ ​i​t​ ​i​s​ ​s​i​g​n​a​l​l​i​n​g​ ​b​y​ ​i​t​s​e​l​f​.​ ​N​o​t​h​i​n​g​ ​e​l​s​e​ ​a​b​o​u​t​ ​T​a​l​k​ ​i​s​ ​a​f​f​e​c​t​e​d​.
 			 */
 			hpb_disabled: string
 			/**
@@ -3194,7 +3194,7 @@ export type NamespaceAppTranslation = {
 			 */
 			hpb_missing: string
 			/**
-			 * W​h​e​t​h​e​r​ ​T​a​l​k​ ​h​a​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​ ​h​a​s​ ​n​o​t​ ​b​e​e​n​ ​e​s​t​a​b​l​i​s​h​e​d​ ​y​e​t​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​c​a​n​ ​o​n​l​y​ ​r​e​c​o​r​d​ ​t​h​r​o​u​g​h​ ​o​n​e​.
+			 * W​h​e​t​h​e​r​ ​T​a​l​k​ ​h​a​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​ ​h​a​s​ ​n​o​t​ ​b​e​e​n​ ​e​s​t​a​b​l​i​s​h​e​d​ ​y​e​t​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​c​a​n​ ​o​n​l​y​ ​r​e​c​o​r​d​ ​t​h​r​o​u​g​h​ ​o​n​e​.
 			 */
 			hpb_not_checked: string
 			/**
@@ -3207,7 +3207,7 @@ export type NamespaceAppTranslation = {
 			 */
 			internal_clients_disabled: RequiredParams<'setting'>
 			/**
-			 * T​a​l​k​ ​h​a​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​n​e​e​d​s​ ​t​h​a​t​ ​s​e​r​v​e​r​'​s​ ​i​n​t​e​r​n​a​l​ ​s​e​c​r​e​t​ ​t​o​ ​j​o​i​n​ ​c​a​l​l​s​ ​i​n​v​i​s​i​b​l​y​.​ ​T​h​i​s​ ​i​s​ ​n​o​t​ ​a​ ​N​e​x​t​c​l​o​u​d​ ​s​e​t​t​i​n​g​:​ ​i​t​ ​b​e​l​o​n​g​s​ ​t​o​ ​t​h​e​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​,​ ​w​h​i​c​h​ ​i​s​ ​w​h​y​ ​C​a​s​s​i​n​i​ ​c​a​n​n​o​t​ ​r​e​a​d​ ​i​t​ ​f​o​r​ ​y​o​u​.
+			 * T​a​l​k​ ​h​a​s​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​n​e​e​d​s​ ​t​h​a​t​ ​s​e​r​v​e​r​'​s​ ​i​n​t​e​r​n​a​l​ ​s​e​c​r​e​t​ ​t​o​ ​j​o​i​n​ ​c​a​l​l​s​ ​i​n​v​i​s​i​b​l​y​.​ ​T​h​i​s​ ​i​s​ ​n​o​t​ ​a​ ​N​e​x​t​c​l​o​u​d​ ​s​e​t​t​i​n​g​:​ ​i​t​ ​b​e​l​o​n​g​s​ ​t​o​ ​t​h​e​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​,​ ​w​h​i​c​h​ ​i​s​ ​w​h​y​ ​Z​i​r​m​e​t​o​ ​c​a​n​n​o​t​ ​r​e​a​d​ ​i​t​ ​f​o​r​ ​y​o​u​.
 			 */
 			internal_secret_missing: string
 			/**
@@ -3215,23 +3215,23 @@ export type NamespaceAppTranslation = {
 			 */
 			internal_secret_missing_unverified: string
 			/**
-			 * N​o​t​h​i​n​g​ ​a​n​s​w​e​r​e​d​ ​a​t​ ​t​h​e​ ​N​e​x​t​c​l​o​u​d​ ​a​d​d​r​e​s​s​ ​C​a​s​s​i​n​i​ ​w​a​s​ ​g​i​v​e​n​:​ ​t​h​e​ ​c​o​n​n​e​c​t​i​o​n​ ​w​a​s​ ​r​e​f​u​s​e​d​.
+			 * N​o​t​h​i​n​g​ ​a​n​s​w​e​r​e​d​ ​a​t​ ​t​h​e​ ​N​e​x​t​c​l​o​u​d​ ​a​d​d​r​e​s​s​ ​Z​i​r​m​e​t​o​ ​w​a​s​ ​g​i​v​e​n​:​ ​t​h​e​ ​c​o​n​n​e​c​t​i​o​n​ ​w​a​s​ ​r​e​f​u​s​e​d​.
 			 */
 			nextcloud_connection_refused: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​f​i​n​d​ ​N​e​x​t​c​l​o​u​d​ ​a​t​ ​t​h​e​ ​a​d​d​r​e​s​s​ ​i​t​ ​w​a​s​ ​g​i​v​e​n​:​ ​t​h​e​ ​n​a​m​e​ ​d​o​e​s​ ​n​o​t​ ​r​e​s​o​l​v​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​'​s​ ​c​o​n​t​a​i​n​e​r​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​f​i​n​d​ ​N​e​x​t​c​l​o​u​d​ ​a​t​ ​t​h​e​ ​a​d​d​r​e​s​s​ ​i​t​ ​w​a​s​ ​g​i​v​e​n​:​ ​t​h​e​ ​n​a​m​e​ ​d​o​e​s​ ​n​o​t​ ​r​e​s​o​l​v​e​ ​f​r​o​m​ ​Z​i​r​m​e​t​o​'​s​ ​c​o​n​t​a​i​n​e​r​.
 			 */
 			nextcloud_host_not_found: string
 			/**
-			 * N​e​x​t​c​l​o​u​d​ ​r​e​t​u​r​n​e​d​ ​a​ ​s​e​r​v​e​r​ ​e​r​r​o​r​ ​w​h​i​l​e​ ​C​a​s​s​i​n​i​ ​w​a​s​ ​r​e​a​d​i​n​g​ ​T​a​l​k​'​s​ ​s​e​t​t​i​n​g​s​.
+			 * N​e​x​t​c​l​o​u​d​ ​r​e​t​u​r​n​e​d​ ​a​ ​s​e​r​v​e​r​ ​e​r​r​o​r​ ​w​h​i​l​e​ ​Z​i​r​m​e​t​o​ ​w​a​s​ ​r​e​a​d​i​n​g​ ​T​a​l​k​'​s​ ​s​e​t​t​i​n​g​s​.
 			 */
 			nextcloud_server_error: string
 			/**
-			 * N​e​x​t​c​l​o​u​d​ ​d​i​d​ ​n​o​t​ ​a​n​s​w​e​r​ ​i​n​ ​t​i​m​e​ ​a​t​ ​t​h​e​ ​a​d​d​r​e​s​s​ ​C​a​s​s​i​n​i​ ​w​a​s​ ​g​i​v​e​n​.
+			 * N​e​x​t​c​l​o​u​d​ ​d​i​d​ ​n​o​t​ ​a​n​s​w​e​r​ ​i​n​ ​t​i​m​e​ ​a​t​ ​t​h​e​ ​a​d​d​r​e​s​s​ ​Z​i​r​m​e​t​o​ ​w​a​s​ ​g​i​v​e​n​.
 			 */
 			nextcloud_timeout: string
 			/**
-			 * C​a​s​s​i​n​i​ ​r​e​a​c​h​e​d​ ​N​e​x​t​c​l​o​u​d​ ​b​u​t​ ​d​o​e​s​ ​n​o​t​ ​t​r​u​s​t​ ​i​t​s​ ​c​e​r​t​i​f​i​c​a​t​e​,​ ​s​o​ ​i​t​ ​d​i​d​ ​n​o​t​ ​r​e​a​d​ ​T​a​l​k​'​s​ ​s​e​t​t​i​n​g​s​.
+			 * Z​i​r​m​e​t​o​ ​r​e​a​c​h​e​d​ ​N​e​x​t​c​l​o​u​d​ ​b​u​t​ ​d​o​e​s​ ​n​o​t​ ​t​r​u​s​t​ ​i​t​s​ ​c​e​r​t​i​f​i​c​a​t​e​,​ ​s​o​ ​i​t​ ​d​i​d​ ​n​o​t​ ​r​e​a​d​ ​T​a​l​k​'​s​ ​s​e​t​t​i​n​g​s​.
 			 */
 			nextcloud_tls_untrusted: string
 			/**
@@ -3247,23 +3247,23 @@ export type NamespaceAppTranslation = {
 			 */
 			probe_failed: string
 			/**
-			 * T​a​l​k​ ​r​e​f​u​s​e​d​ ​C​a​s​s​i​n​i​.​ ​C​a​s​s​i​n​i​ ​i​s​ ​n​o​t​ ​s​e​t​ ​u​p​ ​a​s​ ​T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d​ ​y​e​t​,​ ​o​r​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​ ​T​a​l​k​ ​h​a​s​ ​d​o​e​s​ ​n​o​t​ ​m​a​t​c​h​ ​C​a​s​s​i​n​i​'​s​.​ ​I​f​ ​t​h​i​s​ ​c​o​m​e​s​ ​b​a​c​k​ ​a​f​t​e​r​ ​e​v​e​r​y​ ​N​e​x​t​c​l​o​u​d​ ​r​e​s​t​a​r​t​,​ ​u​p​d​a​t​e​ ​o​r​ ​b​a​c​k​u​p​,​ ​s​o​m​e​t​h​i​n​g​ ​i​n​ ​N​e​x​t​c​l​o​u​d​'​s​ ​s​t​a​r​t​u​p​ ​i​s​ ​r​e​s​e​t​t​i​n​g​ ​T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d​.​ ​N​e​x​t​c​l​o​u​d​ ​A​l​l​-​i​n​-​O​n​e​ ​d​o​e​s​ ​t​h​i​s​ ​b​y​ ​d​e​f​a​u​l​t​.
+			 * T​a​l​k​ ​r​e​f​u​s​e​d​ ​Z​i​r​m​e​t​o​.​ ​Z​i​r​m​e​t​o​ ​i​s​ ​n​o​t​ ​s​e​t​ ​u​p​ ​a​s​ ​T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d​ ​y​e​t​,​ ​o​r​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​ ​T​a​l​k​ ​h​a​s​ ​d​o​e​s​ ​n​o​t​ ​m​a​t​c​h​ ​Z​i​r​m​e​t​o​'​s​.​ ​I​f​ ​t​h​i​s​ ​c​o​m​e​s​ ​b​a​c​k​ ​a​f​t​e​r​ ​e​v​e​r​y​ ​N​e​x​t​c​l​o​u​d​ ​r​e​s​t​a​r​t​,​ ​u​p​d​a​t​e​ ​o​r​ ​b​a​c​k​u​p​,​ ​s​o​m​e​t​h​i​n​g​ ​i​n​ ​N​e​x​t​c​l​o​u​d​'​s​ ​s​t​a​r​t​u​p​ ​i​s​ ​r​e​s​e​t​t​i​n​g​ ​T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​b​a​c​k​e​n​d​.​ ​N​e​x​t​c​l​o​u​d​ ​A​l​l​-​i​n​-​O​n​e​ ​d​o​e​s​ ​t​h​i​s​ ​b​y​ ​d​e​f​a​u​l​t​.
 			 */
 			recording_auth_rejected: string
 			/**
-			 * T​a​l​k​ ​a​c​c​e​p​t​e​d​ ​C​a​s​s​i​n​i​'​s​ ​r​e​c​o​r​d​i​n​g​ ​c​r​e​d​e​n​t​i​a​l​.
+			 * T​a​l​k​ ​a​c​c​e​p​t​e​d​ ​Z​i​r​m​e​t​o​'​s​ ​r​e​c​o​r​d​i​n​g​ ​c​r​e​d​e​n​t​i​a​l​.
 			 */
 			recording_auth_verified: string
 			/**
-			 * C​a​s​s​i​n​i​ ​h​a​s​ ​n​o​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​.​ ​I​t​ ​c​r​e​a​t​e​s​ ​o​n​e​ ​w​h​e​n​ ​i​t​ ​s​t​a​r​t​s​ ​a​n​d​ ​k​e​e​p​s​ ​i​t​ ​o​n​ ​i​t​s​ ​d​a​t​a​ ​v​o​l​u​m​e​,​ ​a​n​d​ ​t​h​a​t​ ​d​i​d​ ​n​o​t​ ​s​u​c​c​e​e​d​.
+			 * Z​i​r​m​e​t​o​ ​h​a​s​ ​n​o​ ​r​e​c​o​r​d​i​n​g​ ​s​e​c​r​e​t​.​ ​I​t​ ​c​r​e​a​t​e​s​ ​o​n​e​ ​w​h​e​n​ ​i​t​ ​s​t​a​r​t​s​ ​a​n​d​ ​k​e​e​p​s​ ​i​t​ ​o​n​ ​i​t​s​ ​d​a​t​a​ ​v​o​l​u​m​e​,​ ​a​n​d​ ​t​h​a​t​ ​d​i​d​ ​n​o​t​ ​s​u​c​c​e​e​d​.
 			 */
 			recording_secret_missing: string
 			/**
-			 * C​o​n​f​i​g​u​r​e​ ​C​a​s​s​i​n​i​'​s​ ​r​e​c​o​r​d​i​n​g​ ​c​r​e​d​e​n​t​i​a​l​ ​a​n​d​ ​c​o​n​n​e​c​t​ ​T​a​l​k​ ​f​i​r​s​t​.
+			 * C​o​n​f​i​g​u​r​e​ ​Z​i​r​m​e​t​o​'​s​ ​r​e​c​o​r​d​i​n​g​ ​c​r​e​d​e​n​t​i​a​l​ ​a​n​d​ ​c​o​n​n​e​c​t​ ​T​a​l​k​ ​f​i​r​s​t​.
 			 */
 			recording_secret_missing_connection: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​i​t​s​ ​s​a​v​e​d​ ​r​e​c​o​r​d​i​n​g​ ​s​e​t​u​p​,​ ​s​o​ ​i​t​s​ ​T​a​l​k​ ​c​r​e​d​e​n​t​i​a​l​s​ ​c​a​n​n​o​t​ ​b​e​ ​c​o​n​f​i​r​m​e​d​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​i​t​s​ ​s​a​v​e​d​ ​r​e​c​o​r​d​i​n​g​ ​s​e​t​u​p​,​ ​s​o​ ​i​t​s​ ​T​a​l​k​ ​c​r​e​d​e​n​t​i​a​l​s​ ​c​a​n​n​o​t​ ​b​e​ ​c​o​n​f​i​r​m​e​d​.
 			 */
 			setup_store_unreadable: string
 			/**
@@ -3271,15 +3271,15 @@ export type NamespaceAppTranslation = {
 			 */
 			sharing_not_checked: string
 			/**
-			 * N​e​x​t​c​l​o​u​d​'​s​ ​s​h​a​r​i​n​g​ ​s​e​t​t​i​n​g​s​ ​l​e​t​ ​C​a​s​s​i​n​i​ ​s​h​a​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​w​i​t​h​ ​e​v​e​r​y​o​n​e​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​.​ ​W​h​e​t​h​e​r​ ​e​a​c​h​ ​p​e​r​s​o​n​ ​h​a​s​ ​a​c​c​e​p​t​e​d​ ​t​h​e​ ​s​h​a​r​e​ ​i​s​ ​t​h​e​i​r​s​ ​t​o​ ​d​e​c​i​d​e​;​ ​a​n​y​o​n​e​ ​w​i​t​h​ ​r​e​c​o​r​d​i​n​g​s​ ​w​a​i​t​i​n​g​ ​s​e​e​s​ ​t​h​e​m​ ​i​n​ ​B​r​o​w​s​e​.
+			 * N​e​x​t​c​l​o​u​d​'​s​ ​s​h​a​r​i​n​g​ ​s​e​t​t​i​n​g​s​ ​l​e​t​ ​Z​i​r​m​e​t​o​ ​s​h​a​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​w​i​t​h​ ​e​v​e​r​y​o​n​e​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​.​ ​W​h​e​t​h​e​r​ ​e​a​c​h​ ​p​e​r​s​o​n​ ​h​a​s​ ​a​c​c​e​p​t​e​d​ ​t​h​e​ ​s​h​a​r​e​ ​i​s​ ​t​h​e​i​r​s​ ​t​o​ ​d​e​c​i​d​e​;​ ​a​n​y​o​n​e​ ​w​i​t​h​ ​r​e​c​o​r​d​i​n​g​s​ ​w​a​i​t​i​n​g​ ​s​e​e​s​ ​t​h​e​m​ ​i​n​ ​B​r​o​w​s​e​.
 			 */
 			sharing_permitted: string
 			/**
-			 * N​e​x​t​c​l​o​u​d​ ​d​i​d​ ​n​o​t​ ​a​n​s​w​e​r​ ​i​n​ ​t​i​m​e​ ​w​h​e​n​ ​C​a​s​s​i​n​i​ ​r​e​a​d​ ​i​t​s​ ​s​h​a​r​i​n​g​ ​s​e​t​t​i​n​g​s​,​ ​s​o​ ​w​h​e​t​h​e​r​ ​t​h​e​y​ ​l​e​t​ ​i​t​ ​s​h​a​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​i​s​ ​n​o​t​ ​k​n​o​w​n​.
+			 * N​e​x​t​c​l​o​u​d​ ​d​i​d​ ​n​o​t​ ​a​n​s​w​e​r​ ​i​n​ ​t​i​m​e​ ​w​h​e​n​ ​Z​i​r​m​e​t​o​ ​r​e​a​d​ ​i​t​s​ ​s​h​a​r​i​n​g​ ​s​e​t​t​i​n​g​s​,​ ​s​o​ ​w​h​e​t​h​e​r​ ​t​h​e​y​ ​l​e​t​ ​i​t​ ​s​h​a​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​i​s​ ​n​o​t​ ​k​n​o​w​n​.
 			 */
 			sharing_policy_check_timed_out: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​N​e​x​t​c​l​o​u​d​'​s​ ​s​h​a​r​i​n​g​ ​s​e​t​t​i​n​g​s​,​ ​s​o​ ​w​h​e​t​h​e​r​ ​t​h​e​y​ ​l​e​t​ ​i​t​ ​s​h​a​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​i​s​ ​n​o​t​ ​k​n​o​w​n​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​N​e​x​t​c​l​o​u​d​'​s​ ​s​h​a​r​i​n​g​ ​s​e​t​t​i​n​g​s​,​ ​s​o​ ​w​h​e​t​h​e​r​ ​t​h​e​y​ ​l​e​t​ ​i​t​ ​s​h​a​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​i​s​ ​n​o​t​ ​k​n​o​w​n​.
 			 */
 			sharing_policy_unreadable: string
 			/**
@@ -3287,7 +3287,7 @@ export type NamespaceAppTranslation = {
 			 */
 			signaling_auth_failed: string
 			/**
-			 * T​h​e​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​ ​d​o​e​s​ ​n​o​t​ ​r​e​c​o​g​n​i​s​e​ ​t​h​i​s​ ​N​e​x​t​c​l​o​u​d​ ​a​s​ ​o​n​e​ ​o​f​ ​i​t​s​ ​b​a​c​k​e​n​d​s​.​ ​C​h​e​c​k​ ​i​t​s​ ​b​a​c​k​e​n​d​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​ ​a​n​d​ ​t​h​e​ ​U​R​L​ ​C​a​s​s​i​n​i​ ​r​e​a​c​h​e​s​ ​N​e​x​t​c​l​o​u​d​ ​o​n​.
+			 * T​h​e​ ​s​i​g​n​a​l​i​n​g​ ​s​e​r​v​e​r​ ​d​o​e​s​ ​n​o​t​ ​r​e​c​o​g​n​i​s​e​ ​t​h​i​s​ ​N​e​x​t​c​l​o​u​d​ ​a​s​ ​o​n​e​ ​o​f​ ​i​t​s​ ​b​a​c​k​e​n​d​s​.​ ​C​h​e​c​k​ ​i​t​s​ ​b​a​c​k​e​n​d​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​ ​a​n​d​ ​t​h​e​ ​U​R​L​ ​Z​i​r​m​e​t​o​ ​r​e​a​c​h​e​s​ ​N​e​x​t​c​l​o​u​d​ ​o​n​.
 			 */
 			signaling_backend_rejected: string
 			/**
@@ -3295,7 +3295,7 @@ export type NamespaceAppTranslation = {
 			 */
 			signaling_handshake_failed: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​T​a​l​k​'​s​ ​s​i​g​n​a​l​i​n​g​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​,​ ​s​o​ ​i​t​ ​c​a​n​n​o​t​ ​t​e​l​l​ ​w​h​e​t​h​e​r​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​ ​i​s​ ​a​v​a​i​l​a​b​l​e​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​T​a​l​k​'​s​ ​s​i​g​n​a​l​i​n​g​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​,​ ​s​o​ ​i​t​ ​c​a​n​n​o​t​ ​t​e​l​l​ ​w​h​e​t​h​e​r​ ​a​ ​H​i​g​h​ ​P​e​r​f​o​r​m​a​n​c​e​ ​B​a​c​k​e​n​d​ ​i​s​ ​a​v​a​i​l​a​b​l​e​.
 			 */
 			signaling_mode_unknown: string
 			/**
@@ -3303,11 +3303,11 @@ export type NamespaceAppTranslation = {
 			 */
 			signaling_unreachable: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​u​r​r​e​n​t​l​y​ ​b​l​o​c​k​s​ ​r​e​c​o​r​d​i​n​g​ ​o​n​ ​i​t​s​ ​s​t​o​r​e​d​ ​s​t​o​r​a​g​e​ ​s​t​a​t​u​s​.​ ​R​e​v​i​e​w​ ​t​h​e​ ​s​t​o​r​a​g​e​ ​d​e​t​a​i​l​s​ ​b​e​l​o​w​ ​a​n​d​ ​c​h​e​c​k​ ​a​g​a​i​n​ ​a​f​t​e​r​ ​r​e​p​a​i​r​i​n​g​ ​t​h​e​m​.
+			 * Z​i​r​m​e​t​o​ ​c​u​r​r​e​n​t​l​y​ ​b​l​o​c​k​s​ ​r​e​c​o​r​d​i​n​g​ ​o​n​ ​i​t​s​ ​s​t​o​r​e​d​ ​s​t​o​r​a​g​e​ ​s​t​a​t​u​s​.​ ​R​e​v​i​e​w​ ​t​h​e​ ​s​t​o​r​a​g​e​ ​d​e​t​a​i​l​s​ ​b​e​l​o​w​ ​a​n​d​ ​c​h​e​c​k​ ​a​g​a​i​n​ ​a​f​t​e​r​ ​r​e​p​a​i​r​i​n​g​ ​t​h​e​m​.
 			 */
 			storage_admission_blocked: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​a​n​n​o​t​ ​s​t​o​r​e​ ​o​r​ ​s​h​a​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​i​n​ ​N​e​x​t​c​l​o​u​d​ ​y​e​t​.​ ​T​h​e​ ​s​t​o​r​a​g​e​ ​d​e​t​a​i​l​s​ ​n​a​m​e​ ​t​h​e​ ​s​t​e​p​ ​t​h​a​t​ ​f​a​i​l​e​d​.
+			 * Z​i​r​m​e​t​o​ ​c​a​n​n​o​t​ ​s​t​o​r​e​ ​o​r​ ​s​h​a​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​i​n​ ​N​e​x​t​c​l​o​u​d​ ​y​e​t​.​ ​T​h​e​ ​s​t​o​r​a​g​e​ ​d​e​t​a​i​l​s​ ​n​a​m​e​ ​t​h​e​ ​s​t​e​p​ ​t​h​a​t​ ​f​a​i​l​e​d​.
 			 */
 			storage_incomplete: string
 			/**
@@ -3319,21 +3319,21 @@ export type NamespaceAppTranslation = {
 			 */
 			storage_not_probed: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​a​n​ ​s​t​o​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​i​n​ ​N​e​x​t​c​l​o​u​d​:​ ​i​t​s​ ​o​w​n​ ​a​c​c​o​u​n​t​ ​e​x​i​s​t​s​,​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​s​ ​f​o​l​d​e​r​ ​i​s​ ​w​r​i​t​a​b​l​e​,​ ​a​n​d​ ​N​e​x​t​c​l​o​u​d​'​s​ ​s​h​a​r​i​n​g​ ​A​P​I​ ​a​n​s​w​e​r​s​.​ ​W​h​e​t​h​e​r​ ​i​t​s​ ​s​h​a​r​e​s​ ​a​r​e​ ​a​c​c​e​p​t​e​d​ ​i​s​ ​t​h​e​ ​R​e​c​o​r​d​i​n​g​ ​s​h​a​r​i​n​g​ ​c​h​e​c​k​.
+			 * Z​i​r​m​e​t​o​ ​c​a​n​ ​s​t​o​r​e​ ​r​e​c​o​r​d​i​n​g​s​ ​i​n​ ​N​e​x​t​c​l​o​u​d​:​ ​i​t​s​ ​o​w​n​ ​a​c​c​o​u​n​t​ ​e​x​i​s​t​s​,​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​s​ ​f​o​l​d​e​r​ ​i​s​ ​w​r​i​t​a​b​l​e​,​ ​a​n​d​ ​N​e​x​t​c​l​o​u​d​'​s​ ​s​h​a​r​i​n​g​ ​A​P​I​ ​a​n​s​w​e​r​s​.​ ​W​h​e​t​h​e​r​ ​i​t​s​ ​s​h​a​r​e​s​ ​a​r​e​ ​a​c​c​e​p​t​e​d​ ​i​s​ ​t​h​e​ ​R​e​c​o​r​d​i​n​g​ ​s​h​a​r​i​n​g​ ​c​h​e​c​k​.
 			 */
 			storage_ready: string
 			/**
-			 * C​a​s​s​i​n​i​'​s​ ​c​o​n​f​i​g​u​r​e​d​ ​T​a​l​k​ ​b​a​c​k​e​n​d​ ​U​R​L​ ​a​d​d​r​e​s​s​e​s​ ​C​a​s​s​i​n​i​'​s​ ​o​w​n​ ​A​p​p​A​P​I​ ​p​r​o​x​y​,​ ​s​o​ ​r​e​q​u​e​s​t​s​ ​f​o​r​ ​T​a​l​k​'​s​ ​s​e​t​t​i​n​g​s​ ​n​e​v​e​r​ ​r​e​a​c​h​ ​T​a​l​k​.​ ​C​l​e​a​r​ ​{​v​a​r​i​a​b​l​e​}​ ​u​n​l​e​s​s​ ​a​ ​d​e​p​l​o​y​m​e​n​t​ ​g​e​n​u​i​n​e​l​y​ ​n​e​e​d​s​ ​a​n​ ​o​v​e​r​r​i​d​e​;​ ​T​a​l​k​ ​s​e​n​d​s​ ​t​h​e​ ​c​o​r​r​e​c​t​ ​b​a​c​k​e​n​d​ ​U​R​L​ ​w​i​t​h​ ​e​a​c​h​ ​r​e​c​o​r​d​i​n​g​ ​r​e​q​u​e​s​t​.
+			 * Z​i​r​m​e​t​o​'​s​ ​c​o​n​f​i​g​u​r​e​d​ ​T​a​l​k​ ​b​a​c​k​e​n​d​ ​U​R​L​ ​a​d​d​r​e​s​s​e​s​ ​Z​i​r​m​e​t​o​'​s​ ​o​w​n​ ​A​p​p​A​P​I​ ​p​r​o​x​y​,​ ​s​o​ ​r​e​q​u​e​s​t​s​ ​f​o​r​ ​T​a​l​k​'​s​ ​s​e​t​t​i​n​g​s​ ​n​e​v​e​r​ ​r​e​a​c​h​ ​T​a​l​k​.​ ​C​l​e​a​r​ ​{​v​a​r​i​a​b​l​e​}​ ​u​n​l​e​s​s​ ​a​ ​d​e​p​l​o​y​m​e​n​t​ ​g​e​n​u​i​n​e​l​y​ ​n​e​e​d​s​ ​a​n​ ​o​v​e​r​r​i​d​e​;​ ​T​a​l​k​ ​s​e​n​d​s​ ​t​h​e​ ​c​o​r​r​e​c​t​ ​b​a​c​k​e​n​d​ ​U​R​L​ ​w​i​t​h​ ​e​a​c​h​ ​r​e​c​o​r​d​i​n​g​ ​r​e​q​u​e​s​t​.
 			 * @param {unknown} variable
 			 */
 			talk_backend_url_invalid_app_api_proxy: RequiredParams<'variable'>
 			/**
-			 * C​a​s​s​i​n​i​'​s​ ​c​o​n​f​i​g​u​r​e​d​ ​T​a​l​k​ ​b​a​c​k​e​n​d​ ​U​R​L​ ​i​s​ ​n​o​t​ ​a​ ​u​s​a​b​l​e​ ​b​a​s​e​ ​U​R​L​.​ ​I​t​ ​m​u​s​t​ ​b​e​ ​a​ ​p​l​a​i​n​ ​h​t​t​p​(​s​)​ ​U​R​L​ ​w​i​t​h​ ​n​o​ ​q​u​e​r​y​ ​o​r​ ​f​r​a​g​m​e​n​t​.​ ​C​l​e​a​r​ ​{​v​a​r​i​a​b​l​e​}​ ​u​n​l​e​s​s​ ​a​ ​d​e​p​l​o​y​m​e​n​t​ ​g​e​n​u​i​n​e​l​y​ ​n​e​e​d​s​ ​a​n​ ​o​v​e​r​r​i​d​e​.
+			 * Z​i​r​m​e​t​o​'​s​ ​c​o​n​f​i​g​u​r​e​d​ ​T​a​l​k​ ​b​a​c​k​e​n​d​ ​U​R​L​ ​i​s​ ​n​o​t​ ​a​ ​u​s​a​b​l​e​ ​b​a​s​e​ ​U​R​L​.​ ​I​t​ ​m​u​s​t​ ​b​e​ ​a​ ​p​l​a​i​n​ ​h​t​t​p​(​s​)​ ​U​R​L​ ​w​i​t​h​ ​n​o​ ​q​u​e​r​y​ ​o​r​ ​f​r​a​g​m​e​n​t​.​ ​C​l​e​a​r​ ​{​v​a​r​i​a​b​l​e​}​ ​u​n​l​e​s​s​ ​a​ ​d​e​p​l​o​y​m​e​n​t​ ​g​e​n​u​i​n​e​l​y​ ​n​e​e​d​s​ ​a​n​ ​o​v​e​r​r​i​d​e​.
 			 * @param {unknown} variable
 			 */
 			talk_backend_url_invalid_not_a_base_url: RequiredParams<'variable'>
 			/**
-			 * T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​s​e​t​t​i​n​g​s​ ​a​r​e​ ​u​n​a​v​a​i​l​a​b​l​e​:​ ​e​i​t​h​e​r​ ​t​h​e​ ​T​a​l​k​ ​a​p​p​ ​i​s​ ​n​o​t​ ​e​n​a​b​l​e​d​,​ ​o​r​ ​t​h​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​C​a​s​s​i​n​i​ ​c​h​e​c​k​s​ ​w​i​t​h​ ​i​s​ ​g​o​n​e​.​ ​C​h​e​c​k​ ​t​h​e​ ​T​a​l​k​ ​a​p​p​,​ ​t​h​e​n​ ​r​u​n​ ​t​h​i​s​ ​c​h​e​c​k​ ​a​g​a​i​n​ ​—​ ​C​a​s​s​i​n​i​ ​w​i​l​l​ ​m​a​k​e​ ​a​ ​n​e​w​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​i​f​ ​i​t​ ​n​e​e​d​s​ ​o​n​e​.
+			 * T​a​l​k​'​s​ ​r​e​c​o​r​d​i​n​g​ ​s​e​t​t​i​n​g​s​ ​a​r​e​ ​u​n​a​v​a​i​l​a​b​l​e​:​ ​e​i​t​h​e​r​ ​t​h​e​ ​T​a​l​k​ ​a​p​p​ ​i​s​ ​n​o​t​ ​e​n​a​b​l​e​d​,​ ​o​r​ ​t​h​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​Z​i​r​m​e​t​o​ ​c​h​e​c​k​s​ ​w​i​t​h​ ​i​s​ ​g​o​n​e​.​ ​C​h​e​c​k​ ​t​h​e​ ​T​a​l​k​ ​a​p​p​,​ ​t​h​e​n​ ​r​u​n​ ​t​h​i​s​ ​c​h​e​c​k​ ​a​g​a​i​n​ ​—​ ​Z​i​r​m​e​t​o​ ​w​i​l​l​ ​m​a​k​e​ ​a​ ​n​e​w​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​i​f​ ​i​t​ ​n​e​e​d​s​ ​o​n​e​.
 			 */
 			talk_or_room_unavailable: string
 			/**
@@ -3350,7 +3350,7 @@ export type NamespaceAppTranslation = {
 			 */
 			test_failed_at_stage: RequiredParams<'stage'>
 			/**
-			 * C​a​s​s​i​n​i​ ​i​s​ ​w​a​i​t​i​n​g​ ​f​o​r​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​s​t​a​r​t​e​d​ ​i​n​ ​t​h​e​ ​t​e​s​t​ ​r​o​o​m​.
+			 * Z​i​r​m​e​t​o​ ​i​s​ ​w​a​i​t​i​n​g​ ​f​o​r​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​s​t​a​r​t​e​d​ ​i​n​ ​t​h​e​ ​t​e​s​t​ ​r​o​o​m​.
 			 */
 			test_waiting_for_talk: string
 			/**
@@ -3371,11 +3371,11 @@ export type NamespaceAppTranslation = {
 			 */
 			test_playback: string
 			/**
-			 * C​a​s​s​i​n​i​'​s​ ​c​h​e​c​k​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​s​o​l​v​e​d​.​ ​R​u​n​ ​t​h​i​s​ ​c​h​e​c​k​ ​a​g​a​i​n​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​w​i​l​l​ ​m​a​k​e​ ​a​ ​n​e​w​ ​o​n​e​.
+			 * Z​i​r​m​e​t​o​'​s​ ​c​h​e​c​k​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​s​o​l​v​e​d​.​ ​R​u​n​ ​t​h​i​s​ ​c​h​e​c​k​ ​a​g​a​i​n​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​w​i​l​l​ ​m​a​k​e​ ​a​ ​n​e​w​ ​o​n​e​.
 			 */
 			test_room_invalid: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​c​r​e​a​t​e​ ​t​h​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​i​t​ ​c​h​e​c​k​s​ ​t​h​e​ ​c​o​n​n​e​c​t​i​o​n​ ​w​i​t​h​.​ ​C​h​e​c​k​ ​t​h​a​t​ ​T​a​l​k​ ​i​s​ ​i​n​s​t​a​l​l​e​d​ ​a​n​d​ ​t​h​a​t​ ​C​a​s​s​i​n​i​'​s​ ​a​c​c​o​u​n​t​ ​m​a​y​ ​c​r​e​a​t​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​s​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​c​r​e​a​t​e​ ​t​h​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​ ​i​t​ ​c​h​e​c​k​s​ ​t​h​e​ ​c​o​n​n​e​c​t​i​o​n​ ​w​i​t​h​.​ ​C​h​e​c​k​ ​t​h​a​t​ ​T​a​l​k​ ​i​s​ ​i​n​s​t​a​l​l​e​d​ ​a​n​d​ ​t​h​a​t​ ​Z​i​r​m​e​t​o​'​s​ ​a​c​c​o​u​n​t​ ​m​a​y​ ​c​r​e​a​t​e​ ​c​o​n​v​e​r​s​a​t​i​o​n​s​.
 			 */
 			test_room_unavailable: string
 		}
@@ -3440,11 +3440,11 @@ export type NamespaceAppTranslation = {
 			 */
 			group: RequiredParams<'group'>
 			/**
-			 * N​o​b​o​d​y​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​A​l​l​o​w​ ​a​p​p​s​ ​t​o​ ​u​s​e​ ​t​h​e​ ​S​h​a​r​e​ ​A​P​I​”​ ​i​s​ ​o​f​f​,​ ​s​o​ ​e​v​e​r​y​ ​s​h​a​r​e​ ​C​a​s​s​i​n​i​ ​m​a​k​e​s​ ​i​s​ ​r​e​f​u​s​e​d​ ​a​n​d​ ​n​o​ ​n​e​w​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​b​e​ ​p​u​b​l​i​s​h​e​d​.
+			 * N​o​b​o​d​y​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​A​l​l​o​w​ ​a​p​p​s​ ​t​o​ ​u​s​e​ ​t​h​e​ ​S​h​a​r​e​ ​A​P​I​”​ ​i​s​ ​o​f​f​,​ ​s​o​ ​e​v​e​r​y​ ​s​h​a​r​e​ ​Z​i​r​m​e​t​o​ ​m​a​k​e​s​ ​i​s​ ​r​e​f​u​s​e​d​ ​a​n​d​ ​n​o​ ​n​e​w​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​b​e​ ​p​u​b​l​i​s​h​e​d​.
 			 */
 			share_api_off: string
 			/**
-			 * N​o​b​o​d​y​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​E​x​c​l​u​d​e​ ​s​o​m​e​ ​g​r​o​u​p​s​ ​f​r​o​m​ ​s​h​a​r​i​n​g​”​ ​l​i​s​t​s​ ​{​g​r​o​u​p​s​}​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​i​n​ ​{​{​t​h​a​t​ ​g​r​o​u​p​|​t​h​o​s​e​ ​g​r​o​u​p​s​}​}​.​ ​E​v​e​r​y​ ​s​h​a​r​e​ ​i​s​ ​r​e​f​u​s​e​d​,​ ​s​o​ ​n​o​ ​n​e​w​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​b​e​ ​p​u​b​l​i​s​h​e​d​.
+			 * N​o​b​o​d​y​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​E​x​c​l​u​d​e​ ​s​o​m​e​ ​g​r​o​u​p​s​ ​f​r​o​m​ ​s​h​a​r​i​n​g​”​ ​l​i​s​t​s​ ​{​g​r​o​u​p​s​}​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​i​n​ ​{​{​t​h​a​t​ ​g​r​o​u​p​|​t​h​o​s​e​ ​g​r​o​u​p​s​}​}​.​ ​E​v​e​r​y​ ​s​h​a​r​e​ ​i​s​ ​r​e​f​u​s​e​d​,​ ​s​o​ ​n​o​ ​n​e​w​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​b​e​ ​p​u​b​l​i​s​h​e​d​.
 			 * @param {unknown} account
 			 * @param {unknown} groups
 			 */
@@ -3454,13 +3454,13 @@ export type NamespaceAppTranslation = {
 			 */
 			no_allowed_group: string
 			/**
-			 * N​o​b​o​d​y​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​L​i​m​i​t​ ​s​h​a​r​i​n​g​ ​t​o​ ​s​o​m​e​ ​g​r​o​u​p​s​”​ ​a​l​l​o​w​s​ ​o​n​l​y​ ​{​g​r​o​u​p​s​}​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​i​n​ ​n​o​n​e​ ​o​f​ ​t​h​e​m​.​ ​E​v​e​r​y​ ​s​h​a​r​e​ ​i​s​ ​r​e​f​u​s​e​d​,​ ​s​o​ ​n​o​ ​n​e​w​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​b​e​ ​p​u​b​l​i​s​h​e​d​.
+			 * N​o​b​o​d​y​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​L​i​m​i​t​ ​s​h​a​r​i​n​g​ ​t​o​ ​s​o​m​e​ ​g​r​o​u​p​s​”​ ​a​l​l​o​w​s​ ​o​n​l​y​ ​{​g​r​o​u​p​s​}​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​i​n​ ​n​o​n​e​ ​o​f​ ​t​h​e​m​.​ ​E​v​e​r​y​ ​s​h​a​r​e​ ​i​s​ ​r​e​f​u​s​e​d​,​ ​s​o​ ​n​o​ ​n​e​w​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​b​e​ ​p​u​b​l​i​s​h​e​d​.
 			 * @param {unknown} account
 			 * @param {unknown} groups
 			 */
 			not_in_allowed_groups: RequiredParams<'account' | 'groups'>
 			/**
-			 * N​o​b​o​d​y​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​R​e​s​t​r​i​c​t​ ​u​s​e​r​s​ ​t​o​ ​o​n​l​y​ ​s​h​a​r​e​ ​w​i​t​h​ ​u​s​e​r​s​ ​i​n​ ​t​h​e​i​r​ ​g​r​o​u​p​s​”​ ​i​s​ ​o​n​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​i​n​ ​n​o​ ​g​r​o​u​p​.​ ​E​v​e​r​y​ ​s​h​a​r​e​ ​i​s​ ​r​e​f​u​s​e​d​,​ ​s​o​ ​n​o​ ​n​e​w​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​b​e​ ​p​u​b​l​i​s​h​e​d​.
+			 * N​o​b​o​d​y​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​R​e​s​t​r​i​c​t​ ​u​s​e​r​s​ ​t​o​ ​o​n​l​y​ ​s​h​a​r​e​ ​w​i​t​h​ ​u​s​e​r​s​ ​i​n​ ​t​h​e​i​r​ ​g​r​o​u​p​s​”​ ​i​s​ ​o​n​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​i​n​ ​n​o​ ​g​r​o​u​p​.​ ​E​v​e​r​y​ ​s​h​a​r​e​ ​i​s​ ​r​e​f​u​s​e​d​,​ ​s​o​ ​n​o​ ​n​e​w​ ​m​e​e​t​i​n​g​s​ ​c​a​n​ ​b​e​ ​p​u​b​l​i​s​h​e​d​.
 			 * @param {unknown} account
 			 */
 			in_no_group: RequiredParams<'account'>
@@ -3471,13 +3471,13 @@ export type NamespaceAppTranslation = {
 			 */
 			groups_ignored: RequiredParams<'account' | 'groups'>
 			/**
-			 * O​n​l​y​ ​m​e​m​b​e​r​s​ ​o​f​ ​{​g​r​o​u​p​s​}​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​R​e​s​t​r​i​c​t​ ​u​s​e​r​s​ ​t​o​ ​o​n​l​y​ ​s​h​a​r​e​ ​w​i​t​h​ ​u​s​e​r​s​ ​i​n​ ​t​h​e​i​r​ ​g​r​o​u​p​s​”​ ​i​s​ ​o​n​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​o​n​l​y​ ​i​n​ ​{​g​r​o​u​p​s​}​.​ ​A​n​y​o​n​e​ ​o​u​t​s​i​d​e​ ​t​h​e​s​e​ ​g​r​o​u​p​s​ ​c​a​n​n​o​t​ ​o​p​e​n​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​s​ ​o​f​ ​t​h​e​i​r​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​t​h​e​y​ ​s​t​a​r​t​ ​i​s​ ​n​o​t​ ​p​u​b​l​i​s​h​e​d​ ​a​t​ ​a​l​l​.
+			 * O​n​l​y​ ​m​e​m​b​e​r​s​ ​o​f​ ​{​g​r​o​u​p​s​}​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​R​e​s​t​r​i​c​t​ ​u​s​e​r​s​ ​t​o​ ​o​n​l​y​ ​s​h​a​r​e​ ​w​i​t​h​ ​u​s​e​r​s​ ​i​n​ ​t​h​e​i​r​ ​g​r​o​u​p​s​”​ ​i​s​ ​o​n​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​o​n​l​y​ ​i​n​ ​{​g​r​o​u​p​s​}​.​ ​A​n​y​o​n​e​ ​o​u​t​s​i​d​e​ ​t​h​e​s​e​ ​g​r​o​u​p​s​ ​c​a​n​n​o​t​ ​o​p​e​n​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​s​ ​o​f​ ​t​h​e​i​r​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​t​h​e​y​ ​s​t​a​r​t​ ​i​s​ ​n​o​t​ ​p​u​b​l​i​s​h​e​d​ ​a​t​ ​a​l​l​.
 			 * @param {unknown} account
 			 * @param {unknown} groups
 			 */
 			only_groups: RequiredParams<'account' | 'groups' | 'groups'>
 			/**
-			 * O​n​l​y​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​s​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​R​e​s​t​r​i​c​t​ ​u​s​e​r​s​ ​t​o​ ​o​n​l​y​ ​s​h​a​r​e​ ​w​i​t​h​ ​u​s​e​r​s​ ​i​n​ ​t​h​e​i​r​ ​g​r​o​u​p​s​”​ ​i​s​ ​o​n​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​o​n​l​y​ ​i​n​ ​{​g​r​o​u​p​s​}​,​ ​t​h​e​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​s​'​ ​g​r​o​u​p​.​ ​A​n​y​o​n​e​ ​w​h​o​ ​i​s​ ​n​o​t​ ​a​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​n​o​t​ ​o​p​e​n​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​s​ ​o​f​ ​t​h​e​i​r​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​t​h​e​y​ ​s​t​a​r​t​ ​i​s​ ​n​o​t​ ​p​u​b​l​i​s​h​e​d​ ​a​t​ ​a​l​l​.
+			 * O​n​l​y​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​s​ ​c​a​n​ ​r​e​c​e​i​v​e​ ​r​e​c​o​r​d​i​n​g​s​.​ ​N​e​x​t​c​l​o​u​d​'​s​ ​“​R​e​s​t​r​i​c​t​ ​u​s​e​r​s​ ​t​o​ ​o​n​l​y​ ​s​h​a​r​e​ ​w​i​t​h​ ​u​s​e​r​s​ ​i​n​ ​t​h​e​i​r​ ​g​r​o​u​p​s​”​ ​i​s​ ​o​n​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​s​h​a​r​e​s​ ​f​r​o​m​ ​i​t​s​ ​{​a​c​c​o​u​n​t​}​ ​a​c​c​o​u​n​t​,​ ​w​h​i​c​h​ ​i​s​ ​o​n​l​y​ ​i​n​ ​{​g​r​o​u​p​s​}​,​ ​t​h​e​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​s​'​ ​g​r​o​u​p​.​ ​A​n​y​o​n​e​ ​w​h​o​ ​i​s​ ​n​o​t​ ​a​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​n​o​t​ ​o​p​e​n​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​s​ ​o​f​ ​t​h​e​i​r​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​a​ ​r​e​c​o​r​d​i​n​g​ ​t​h​e​y​ ​s​t​a​r​t​ ​i​s​ ​n​o​t​ ​p​u​b​l​i​s​h​e​d​ ​a​t​ ​a​l​l​.
 			 * @param {unknown} account
 			 * @param {unknown} groups
 			 */
@@ -3493,11 +3493,11 @@ export type NamespaceAppTranslation = {
 			 */
 			index_unavailable: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​a​r​c​h​i​v​e​ ​i​n​v​e​n​t​o​r​y​,​ ​s​o​ ​s​e​a​r​c​h​ ​c​o​v​e​r​a​g​e​ ​i​s​ ​u​n​k​n​o​w​n​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​a​r​c​h​i​v​e​ ​i​n​v​e​n​t​o​r​y​,​ ​s​o​ ​s​e​a​r​c​h​ ​c​o​v​e​r​a​g​e​ ​i​s​ ​u​n​k​n​o​w​n​.
 			 */
 			inventory_unreadable: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​s​e​a​r​c​h​ ​i​n​d​e​x​,​ ​s​o​ ​a​r​c​h​i​v​e​ ​s​e​a​r​c​h​ ​c​o​v​e​r​a​g​e​ ​i​s​ ​u​n​k​n​o​w​n​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​s​e​a​r​c​h​ ​i​n​d​e​x​,​ ​s​o​ ​a​r​c​h​i​v​e​ ​s​e​a​r​c​h​ ​c​o​v​e​r​a​g​e​ ​i​s​ ​u​n​k​n​o​w​n​.
 			 */
 			index_unreadable: string
 			/**
@@ -3513,7 +3513,7 @@ export type NamespaceAppTranslation = {
 			 */
 			not_checked: string
 			/**
-			 * C​a​s​s​i​n​i​ ​h​a​s​ ​n​o​t​ ​l​i​s​t​e​d​ ​t​h​e​ ​a​r​c​h​i​v​e​ ​y​e​t​,​ ​s​o​ ​o​l​d​e​r​ ​r​e​c​o​r​d​i​n​g​s​ ​m​a​y​ ​n​o​t​ ​b​e​ ​c​o​u​n​t​e​d​.
+			 * Z​i​r​m​e​t​o​ ​h​a​s​ ​n​o​t​ ​l​i​s​t​e​d​ ​t​h​e​ ​a​r​c​h​i​v​e​ ​y​e​t​,​ ​s​o​ ​o​l​d​e​r​ ​r​e​c​o​r​d​i​n​g​s​ ​m​a​y​ ​n​o​t​ ​b​e​ ​c​o​u​n​t​e​d​.
 			 */
 			not_listed: string
 			/**
@@ -3613,7 +3613,7 @@ export type NamespaceAppTranslation = {
 				 */
 				index_unavailable: string
 				/**
-				 * T​h​e​ ​l​a​s​t​ ​r​e​-​i​n​d​e​x​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​s​e​t​t​i​n​g​s​ ​A​p​p​A​P​I​ ​g​i​v​e​s​ ​C​a​s​s​i​n​i​,​ ​s​o​ ​t​r​y​i​n​g​ ​a​g​a​i​n​ ​w​o​u​l​d​ ​f​a​i​l​ ​t​h​e​ ​s​a​m​e​ ​w​a​y​.
+				 * T​h​e​ ​l​a​s​t​ ​r​e​-​i​n​d​e​x​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​s​e​t​t​i​n​g​s​ ​A​p​p​A​P​I​ ​g​i​v​e​s​ ​Z​i​r​m​e​t​o​,​ ​s​o​ ​t​r​y​i​n​g​ ​a​g​a​i​n​ ​w​o​u​l​d​ ​f​a​i​l​ ​t​h​e​ ​s​a​m​e​ ​w​a​y​.
 				 */
 				environment: string
 				/**
@@ -3629,7 +3629,7 @@ export type NamespaceAppTranslation = {
 			 */
 			allow_sharing_for_everyone: string
 			/**
-			 * C​a​s​s​i​n​i​ ​r​e​a​d​s​ ​t​h​e​m​ ​a​s​ ​t​h​e​ ​N​e​x​t​c​l​o​u​d​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​i​t​ ​a​c​t​s​ ​a​s​.​ ​C​h​e​c​k​ ​t​h​a​t​ ​N​e​x​t​c​l​o​u​d​ ​i​s​ ​r​e​a​c​h​a​b​l​e​ ​a​n​d​ ​t​h​a​t​ ​a​c​c​o​u​n​t​ ​i​s​ ​s​t​i​l​l​ ​a​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​,​ ​t​h​e​n​ ​c​h​e​c​k​ ​a​g​a​i​n
+			 * Z​i​r​m​e​t​o​ ​r​e​a​d​s​ ​t​h​e​m​ ​a​s​ ​t​h​e​ ​N​e​x​t​c​l​o​u​d​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​i​t​ ​a​c​t​s​ ​a​s​.​ ​C​h​e​c​k​ ​t​h​a​t​ ​N​e​x​t​c​l​o​u​d​ ​i​s​ ​r​e​a​c​h​a​b​l​e​ ​a​n​d​ ​t​h​a​t​ ​a​c​c​o​u​n​t​ ​i​s​ ​s​t​i​l​l​ ​a​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​,​ ​t​h​e​n​ ​c​h​e​c​k​ ​a​g​a​i​n
 			 */
 			check_admin_account: string
 			/**
@@ -3641,15 +3641,15 @@ export type NamespaceAppTranslation = {
 			 */
 			check_affected_transcripts: string
 			/**
-			 * C​h​e​c​k​ ​t​h​a​t​ ​C​a​s​s​i​n​i​'​s​ ​d​a​t​a​ ​v​o​l​u​m​e​ ​i​s​ ​m​o​u​n​t​e​d​ ​a​n​d​ ​w​r​i​t​a​b​l​e​:​ ​t​h​e​ ​s​e​a​r​c​h​ ​i​n​d​e​x​ ​i​s​ ​k​e​p​t​ ​o​n​ ​i​t
+			 * C​h​e​c​k​ ​t​h​a​t​ ​Z​i​r​m​e​t​o​'​s​ ​d​a​t​a​ ​v​o​l​u​m​e​ ​i​s​ ​m​o​u​n​t​e​d​ ​a​n​d​ ​w​r​i​t​a​b​l​e​:​ ​t​h​e​ ​s​e​a​r​c​h​ ​i​n​d​e​x​ ​i​s​ ​k​e​p​t​ ​o​n​ ​i​t
 			 */
 			check_data_volume_search: string
 			/**
-			 * C​h​e​c​k​ ​t​h​a​t​ ​C​a​s​s​i​n​i​'​s​ ​d​a​t​a​ ​v​o​l​u​m​e​ ​i​s​ ​m​o​u​n​t​e​d​ ​a​n​d​ ​w​r​i​t​a​b​l​e​:​ ​t​h​e​ ​s​e​c​r​e​t​ ​i​s​ ​s​a​v​e​d​ ​n​e​x​t​ ​t​o​ ​i​t​s​ ​d​a​t​a​b​a​s​e
+			 * C​h​e​c​k​ ​t​h​a​t​ ​Z​i​r​m​e​t​o​'​s​ ​d​a​t​a​ ​v​o​l​u​m​e​ ​i​s​ ​m​o​u​n​t​e​d​ ​a​n​d​ ​w​r​i​t​a​b​l​e​:​ ​t​h​e​ ​s​e​c​r​e​t​ ​i​s​ ​s​a​v​e​d​ ​n​e​x​t​ ​t​o​ ​i​t​s​ ​d​a​t​a​b​a​s​e
 			 */
 			check_data_volume_secret: string
 			/**
-			 * C​h​e​c​k​ ​t​h​a​t​ ​n​o​ ​f​i​r​e​w​a​l​l​ ​b​e​t​w​e​e​n​ ​C​a​s​s​i​n​i​'​s​ ​c​o​n​t​a​i​n​e​r​ ​a​n​d​ ​N​e​x​t​c​l​o​u​d​ ​d​r​o​p​s​ ​t​h​e​ ​c​o​n​n​e​c​t​i​o​n
+			 * C​h​e​c​k​ ​t​h​a​t​ ​n​o​ ​f​i​r​e​w​a​l​l​ ​b​e​t​w​e​e​n​ ​Z​i​r​m​e​t​o​'​s​ ​c​o​n​t​a​i​n​e​r​ ​a​n​d​ ​N​e​x​t​c​l​o​u​d​ ​d​r​o​p​s​ ​t​h​e​ ​c​o​n​n​e​c​t​i​o​n
 			 */
 			check_firewall: string
 			/**
@@ -3679,7 +3679,7 @@ export type NamespaceAppTranslation = {
 			 */
 			check_search_index: string
 			/**
-			 * C​h​e​c​k​ ​t​h​a​t​ ​C​a​s​s​i​n​i​'​s​ ​s​e​a​r​c​h​ ​i​n​d​e​x​ ​d​a​t​a​b​a​s​e​ ​i​s​ ​a​v​a​i​l​a​b​l​e​,​ ​t​h​e​n​ ​c​h​e​c​k​ ​a​g​a​i​n
+			 * C​h​e​c​k​ ​t​h​a​t​ ​Z​i​r​m​e​t​o​'​s​ ​s​e​a​r​c​h​ ​i​n​d​e​x​ ​d​a​t​a​b​a​s​e​ ​i​s​ ​a​v​a​i​l​a​b​l​e​,​ ​t​h​e​n​ ​c​h​e​c​k​ ​a​g​a​i​n
 			 */
 			check_search_index_available: string
 			/**
@@ -3697,7 +3697,7 @@ export type NamespaceAppTranslation = {
 			 */
 			create_directory: RequiredParams<'path'>
 			/**
-			 * C​a​s​s​i​n​i​ ​i​s​ ​r​u​n​n​i​n​g​ ​w​i​t​h​o​u​t​ ​i​t​s​ ​A​p​p​A​P​I​ ​s​e​t​t​i​n​g​s​ ​(​{​v​a​r​i​a​b​l​e​s​}​)​.​ ​D​e​p​l​o​y​ ​i​t​ ​t​h​r​o​u​g​h​ ​A​p​p​A​P​I​ ​r​a​t​h​e​r​ ​t​h​a​n​ ​s​t​a​r​t​i​n​g​ ​i​t​s​ ​c​o​n​t​a​i​n​e​r​ ​b​y​ ​h​a​n​d
+			 * Z​i​r​m​e​t​o​ ​i​s​ ​r​u​n​n​i​n​g​ ​w​i​t​h​o​u​t​ ​i​t​s​ ​A​p​p​A​P​I​ ​s​e​t​t​i​n​g​s​ ​(​{​v​a​r​i​a​b​l​e​s​}​)​.​ ​D​e​p​l​o​y​ ​i​t​ ​t​h​r​o​u​g​h​ ​A​p​p​A​P​I​ ​r​a​t​h​e​r​ ​t​h​a​n​ ​s​t​a​r​t​i​n​g​ ​i​t​s​ ​c​o​n​t​a​i​n​e​r​ ​b​y​ ​h​a​n​d
 			 * @param {unknown} variables
 			 */
 			deploy_through_appapi: RequiredParams<'variables'>
@@ -3729,7 +3729,7 @@ export type NamespaceAppTranslation = {
 			 */
 			fix_tmpdir: RequiredParams<'variable'>
 			/**
-			 * c​h​a​n​g​e​ ​i​n​t​o​ ​a​ ​w​r​i​t​a​b​l​e​ ​w​o​r​k​i​n​g​ ​d​i​r​e​c​t​o​r​y​ ​o​r​ ​f​i​x​ ​d​i​r​e​c​t​o​r​y​ ​p​e​r​m​i​s​s​i​o​n​s​ ​b​e​f​o​r​e​ ​r​u​n​n​i​n​g​ ​C​a​s​s​i​n​i
+			 * c​h​a​n​g​e​ ​i​n​t​o​ ​a​ ​w​r​i​t​a​b​l​e​ ​w​o​r​k​i​n​g​ ​d​i​r​e​c​t​o​r​y​ ​o​r​ ​f​i​x​ ​d​i​r​e​c​t​o​r​y​ ​p​e​r​m​i​s​s​i​o​n​s​ ​b​e​f​o​r​e​ ​r​u​n​n​i​n​g​ ​Z​i​r​m​e​t​o
 			 */
 			fix_workdir_permissions: string
 			/**
@@ -3759,11 +3759,11 @@ export type NamespaceAppTranslation = {
 			 */
 			lift_group_restriction: string
 			/**
-			 * T​h​e​ ​a​d​d​r​e​s​s​ ​C​a​s​s​i​n​i​ ​u​s​e​s​ ​m​u​s​t​ ​a​l​s​o​ ​m​a​t​c​h​ ​t​h​e​ ​n​a​m​e​ ​t​h​e​ ​c​e​r​t​i​f​i​c​a​t​e​ ​w​a​s​ ​i​s​s​u​e​d​ ​f​o​r
+			 * T​h​e​ ​a​d​d​r​e​s​s​ ​Z​i​r​m​e​t​o​ ​u​s​e​s​ ​m​u​s​t​ ​a​l​s​o​ ​m​a​t​c​h​ ​t​h​e​ ​n​a​m​e​ ​t​h​e​ ​c​e​r​t​i​f​i​c​a​t​e​ ​w​a​s​ ​i​s​s​u​e​d​ ​f​o​r
 			 */
 			match_certificate_name: string
 			/**
-			 * C​a​s​s​i​n​i​ ​r​e​a​c​h​e​s​ ​N​e​x​t​c​l​o​u​d​ ​a​t​ ​{​n​e​x​t​c​l​o​u​d​_​u​r​l​}​,​ ​o​r​ ​a​t​ ​{​b​a​c​k​e​n​d​_​u​r​l​}​ ​w​h​e​n​ ​t​h​a​t​ ​i​s​ ​s​e​t​.​ ​T​h​e​ ​a​d​d​r​e​s​s​ ​h​a​s​ ​t​o​ ​w​o​r​k​ ​f​r​o​m​ ​i​n​s​i​d​e​ ​C​a​s​s​i​n​i​'​s​ ​c​o​n​t​a​i​n​e​r​,​ ​n​o​t​ ​o​n​l​y​ ​f​r​o​m​ ​y​o​u​r​ ​b​r​o​w​s​e​r
+			 * Z​i​r​m​e​t​o​ ​r​e​a​c​h​e​s​ ​N​e​x​t​c​l​o​u​d​ ​a​t​ ​{​n​e​x​t​c​l​o​u​d​_​u​r​l​}​,​ ​o​r​ ​a​t​ ​{​b​a​c​k​e​n​d​_​u​r​l​}​ ​w​h​e​n​ ​t​h​a​t​ ​i​s​ ​s​e​t​.​ ​T​h​e​ ​a​d​d​r​e​s​s​ ​h​a​s​ ​t​o​ ​w​o​r​k​ ​f​r​o​m​ ​i​n​s​i​d​e​ ​Z​i​r​m​e​t​o​'​s​ ​c​o​n​t​a​i​n​e​r​,​ ​n​o​t​ ​o​n​l​y​ ​f​r​o​m​ ​y​o​u​r​ ​b​r​o​w​s​e​r
 			 * @param {unknown} backend_url
 			 * @param {unknown} nextcloud_url
 			 */
@@ -3782,7 +3782,7 @@ export type NamespaceAppTranslation = {
 			 */
 			read_nextcloud_log: RequiredParams<'file'>
 			/**
-			 * T​h​e​ ​f​u​l​l​ ​e​r​r​o​r​ ​i​s​ ​i​n​ ​C​a​s​s​i​n​i​'​s​ ​l​o​g​.​ ​O​n​ ​t​h​e​ ​D​o​c​k​e​r​ ​h​o​s​t​:
+			 * T​h​e​ ​f​u​l​l​ ​e​r​r​o​r​ ​i​s​ ​i​n​ ​Z​i​r​m​e​t​o​'​s​ ​l​o​g​.​ ​O​n​ ​t​h​e​ ​D​o​c​k​e​r​ ​h​o​s​t​:
 			 */
 			read_search_backfill_log: string
 			/**
@@ -3790,11 +3790,11 @@ export type NamespaceAppTranslation = {
 			 */
 			recheck_slow_nextcloud: string
 			/**
-			 * C​h​e​c​k​ ​R​e​c​o​r​d​i​n​g​ ​s​t​o​r​a​g​e​ ​a​g​a​i​n​ ​s​o​ ​C​a​s​s​i​n​i​ ​c​a​n​ ​l​i​s​t​ ​t​h​e​ ​a​r​c​h​i​v​e​,​ ​t​h​e​n​ ​c​h​e​c​k​ ​s​e​a​r​c​h​ ​a​g​a​i​n
+			 * C​h​e​c​k​ ​R​e​c​o​r​d​i​n​g​ ​s​t​o​r​a​g​e​ ​a​g​a​i​n​ ​s​o​ ​Z​i​r​m​e​t​o​ ​c​a​n​ ​l​i​s​t​ ​t​h​e​ ​a​r​c​h​i​v​e​,​ ​t​h​e​n​ ​c​h​e​c​k​ ​s​e​a​r​c​h​ ​a​g​a​i​n
 			 */
 			recheck_storage_to_list_archive: string
 			/**
-			 * D​i​s​a​b​l​e​ ​a​n​d​ ​r​e​-​e​n​a​b​l​e​ ​C​a​s​s​i​n​i​ ​i​n​ ​N​e​x​t​c​l​o​u​d​,​ ​w​h​i​c​h​ ​r​e​-​r​u​n​s​ ​i​t​s​ ​s​e​t​u​p
+			 * D​i​s​a​b​l​e​ ​a​n​d​ ​r​e​-​e​n​a​b​l​e​ ​Z​i​r​m​e​t​o​ ​i​n​ ​N​e​x​t​c​l​o​u​d​,​ ​w​h​i​c​h​ ​r​e​-​r​u​n​s​ ​i​t​s​ ​s​e​t​u​p
 			 */
 			reenable_app: string
 			/**
@@ -3808,15 +3808,15 @@ export type NamespaceAppTranslation = {
 			 */
 			replace_with_directory: RequiredParams<'path'>
 			/**
-			 * T​h​e​n​ ​r​e​s​t​a​r​t​ ​C​a​s​s​i​n​i​ ​b​y​ ​d​i​s​a​b​l​i​n​g​ ​a​n​d​ ​r​e​-​e​n​a​b​l​i​n​g​ ​i​t​ ​i​n​ ​N​e​x​t​c​l​o​u​d​'​s​ ​a​p​p​s
+			 * T​h​e​n​ ​r​e​s​t​a​r​t​ ​Z​i​r​m​e​t​o​ ​b​y​ ​d​i​s​a​b​l​i​n​g​ ​a​n​d​ ​r​e​-​e​n​a​b​l​i​n​g​ ​i​t​ ​i​n​ ​N​e​x​t​c​l​o​u​d​'​s​ ​a​p​p​s
 			 */
 			restart_app: string
 			/**
-			 * T​h​e​n​ ​r​e​s​t​a​r​t​ ​C​a​s​s​i​n​i​ ​b​y​ ​d​i​s​a​b​l​i​n​g​ ​a​n​d​ ​r​e​-​e​n​a​b​l​i​n​g​ ​i​t​ ​i​n​ ​N​e​x​t​c​l​o​u​d​'​s​ ​a​p​p​s​,​ ​w​h​i​c​h​ ​c​r​e​a​t​e​s​ ​t​h​e​ ​s​e​c​r​e​t​ ​a​g​a​i​n
+			 * T​h​e​n​ ​r​e​s​t​a​r​t​ ​Z​i​r​m​e​t​o​ ​b​y​ ​d​i​s​a​b​l​i​n​g​ ​a​n​d​ ​r​e​-​e​n​a​b​l​i​n​g​ ​i​t​ ​i​n​ ​N​e​x​t​c​l​o​u​d​'​s​ ​a​p​p​s​,​ ​w​h​i​c​h​ ​c​r​e​a​t​e​s​ ​t​h​e​ ​s​e​c​r​e​t​ ​a​g​a​i​n
 			 */
 			restart_app_new_secret: string
 			/**
-			 * C​h​e​c​k​ ​t​h​a​t​ ​C​a​s​s​i​n​i​'​s​ ​p​e​r​s​i​s​t​e​n​t​ ​v​o​l​u​m​e​ ​i​s​ ​m​o​u​n​t​e​d​ ​a​n​d​ ​w​r​i​t​a​b​l​e​,​ ​t​h​e​n​ ​r​e​s​t​o​r​e​ ​{​f​i​l​e​}​ ​f​r​o​m​ ​a​ ​b​a​c​k​u​p​ ​i​f​ ​i​t​ ​i​s​ ​m​i​s​s​i​n​g
+			 * C​h​e​c​k​ ​t​h​a​t​ ​Z​i​r​m​e​t​o​'​s​ ​p​e​r​s​i​s​t​e​n​t​ ​v​o​l​u​m​e​ ​i​s​ ​m​o​u​n​t​e​d​ ​a​n​d​ ​w​r​i​t​a​b​l​e​,​ ​t​h​e​n​ ​r​e​s​t​o​r​e​ ​{​f​i​l​e​}​ ​f​r​o​m​ ​a​ ​b​a​c​k​u​p​ ​i​f​ ​i​t​ ​i​s​ ​m​i​s​s​i​n​g
 			 * @param {unknown} file
 			 */
 			restore_setup_store: RequiredParams<'file'>
@@ -3825,7 +3825,7 @@ export type NamespaceAppTranslation = {
 			 */
 			retry_reindex: string
 			/**
-			 * O​r​ ​s​e​t​ ​o​n​e​ ​y​o​u​r​s​e​l​f​ ​i​n​ ​{​v​a​r​i​a​b​l​e​}​,​ ​i​n​ ​C​a​s​s​i​n​i​'​s​ ​d​e​p​l​o​y​ ​o​p​t​i​o​n​s​.​ ​A​ ​s​e​c​r​e​t​ ​s​e​t​ ​t​h​e​r​e​ ​a​l​w​a​y​s​ ​w​i​n​s
+			 * O​r​ ​s​e​t​ ​o​n​e​ ​y​o​u​r​s​e​l​f​ ​i​n​ ​{​v​a​r​i​a​b​l​e​}​,​ ​i​n​ ​Z​i​r​m​e​t​o​'​s​ ​d​e​p​l​o​y​ ​o​p​t​i​o​n​s​.​ ​A​ ​s​e​c​r​e​t​ ​s​e​t​ ​t​h​e​r​e​ ​a​l​w​a​y​s​ ​w​i​n​s
 			 * @param {unknown} variable
 			 */
 			set_recording_secret: RequiredParams<'variable'>
@@ -3844,7 +3844,7 @@ export type NamespaceAppTranslation = {
 			 */
 			unexclude_groups: RequiredParams<'groups'>
 			/**
-			 * A​ ​s​e​l​f​-​s​i​g​n​e​d​ ​o​r​ ​p​r​i​v​a​t​e​ ​c​e​r​t​i​f​i​c​a​t​e​ ​i​s​ ​n​o​t​ ​t​r​u​s​t​e​d​ ​f​r​o​m​ ​i​n​s​i​d​e​ ​C​a​s​s​i​n​i​'​s​ ​c​o​n​t​a​i​n​e​r​.​ ​U​s​e​ ​a​ ​p​u​b​l​i​c​l​y​ ​t​r​u​s​t​e​d​ ​c​e​r​t​i​f​i​c​a​t​e​ ​o​n​ ​N​e​x​t​c​l​o​u​d​,​ ​o​r​ ​p​o​i​n​t​ ​{​b​a​c​k​e​n​d​_​u​r​l​}​ ​a​t​ ​a​n​ ​a​d​d​r​e​s​s​ ​w​h​o​s​e​ ​c​e​r​t​i​f​i​c​a​t​e​ ​C​a​s​s​i​n​i​ ​t​r​u​s​t​s
+			 * A​ ​s​e​l​f​-​s​i​g​n​e​d​ ​o​r​ ​p​r​i​v​a​t​e​ ​c​e​r​t​i​f​i​c​a​t​e​ ​i​s​ ​n​o​t​ ​t​r​u​s​t​e​d​ ​f​r​o​m​ ​i​n​s​i​d​e​ ​Z​i​r​m​e​t​o​'​s​ ​c​o​n​t​a​i​n​e​r​.​ ​U​s​e​ ​a​ ​p​u​b​l​i​c​l​y​ ​t​r​u​s​t​e​d​ ​c​e​r​t​i​f​i​c​a​t​e​ ​o​n​ ​N​e​x​t​c​l​o​u​d​,​ ​o​r​ ​p​o​i​n​t​ ​{​b​a​c​k​e​n​d​_​u​r​l​}​ ​a​t​ ​a​n​ ​a​d​d​r​e​s​s​ ​w​h​o​s​e​ ​c​e​r​t​i​f​i​c​a​t​e​ ​Z​i​r​m​e​t​o​ ​t​r​u​s​t​s
 			 * @param {unknown} backend_url
 			 */
 			use_trusted_certificate: RequiredParams<'backend_url'>
@@ -3887,11 +3887,11 @@ export type NamespaceAppTranslation = {
 		}
 		error: {
 			/**
-			 * t​h​i​s​ ​d​e​p​l​o​y​m​e​n​t​ ​h​a​s​ ​n​o​ ​d​e​l​i​v​e​r​e​d​ ​f​i​l​e​s​ ​C​a​s​s​i​n​i​ ​c​a​n​ ​r​e​w​r​i​t​e
+			 * t​h​i​s​ ​d​e​p​l​o​y​m​e​n​t​ ​h​a​s​ ​n​o​ ​d​e​l​i​v​e​r​e​d​ ​f​i​l​e​s​ ​Z​i​r​m​e​t​o​ ​c​a​n​ ​r​e​w​r​i​t​e
 			 */
 			migration_not_applicable: string
 			/**
-			 * C​a​s​s​i​n​i​ ​i​s​ ​s​t​i​l​l​ ​c​o​u​n​t​i​n​g​ ​t​h​e​ ​p​a​s​t​ ​r​e​c​o​r​d​i​n​g​s​ ​t​h​a​t​ ​n​e​e​d​ ​t​h​i​s​;​ ​t​r​y​ ​a​g​a​i​n​ ​o​n​c​e​ ​i​t​ ​h​a​s​ ​f​i​n​i​s​h​e​d
+			 * Z​i​r​m​e​t​o​ ​i​s​ ​s​t​i​l​l​ ​c​o​u​n​t​i​n​g​ ​t​h​e​ ​p​a​s​t​ ​r​e​c​o​r​d​i​n​g​s​ ​t​h​a​t​ ​n​e​e​d​ ​t​h​i​s​;​ ​t​r​y​ ​a​g​a​i​n​ ​o​n​c​e​ ​i​t​ ​h​a​s​ ​f​i​n​i​s​h​e​d
 			 */
 			migration_still_counting: string
 			/**
@@ -3915,7 +3915,7 @@ export type NamespaceAppTranslation = {
 			 */
 			test_not_published: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​c​r​e​a​t​e​ ​a​ ​t​e​s​t​ ​r​o​o​m​ ​i​n​ ​T​a​l​k​.​ ​C​h​e​c​k​ ​t​h​a​t​ ​T​a​l​k​ ​i​s​ ​i​n​s​t​a​l​l​e​d​ ​a​n​d​ ​r​e​a​c​h​a​b​l​e​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​c​r​e​a​t​e​ ​a​ ​t​e​s​t​ ​r​o​o​m​ ​i​n​ ​T​a​l​k​.​ ​C​h​e​c​k​ ​t​h​a​t​ ​T​a​l​k​ ​i​s​ ​i​n​s​t​a​l​l​e​d​ ​a​n​d​ ​r​e​a​c​h​a​b​l​e​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
 			 */
 			test_room_create_failed: string
 			/**
@@ -4052,7 +4052,7 @@ export type NamespaceAppTranslation = {
 			 */
 			loading_inventory: string
 			/**
-			 * D​o​w​n​l​o​a​d​s​ ​a​r​e​ ​d​i​s​a​b​l​e​d​.​ ​P​r​e​p​a​r​e​ ​a​ ​p​a​c​k​a​g​e​ ​w​i​t​h​ ​{​p​a​c​k​}​ ​o​n​ ​a​ ​c​o​n​n​e​c​t​e​d​ ​m​a​c​h​i​n​e​,​ ​c​o​p​y​ ​i​t​ ​h​e​r​e​,​ ​a​n​d​ ​r​u​n​ ​{​i​m​p​o​r​t​}​ ​i​n​s​i​d​e​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​a​s​s​i​n​i​ ​r​u​n​t​i​m​e​.​ ​I​m​p​o​r​t​e​d​ ​m​o​d​e​l​s​ ​a​p​p​e​a​r​ ​h​e​r​e​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 * D​o​w​n​l​o​a​d​s​ ​a​r​e​ ​d​i​s​a​b​l​e​d​.​ ​P​r​e​p​a​r​e​ ​a​ ​p​a​c​k​a​g​e​ ​w​i​t​h​ ​{​p​a​c​k​}​ ​o​n​ ​a​ ​c​o​n​n​e​c​t​e​d​ ​m​a​c​h​i​n​e​,​ ​c​o​p​y​ ​i​t​ ​h​e​r​e​,​ ​a​n​d​ ​r​u​n​ ​{​i​m​p​o​r​t​}​ ​i​n​s​i​d​e​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​Z​i​r​m​e​t​o​ ​r​u​n​t​i​m​e​.​ ​I​m​p​o​r​t​e​d​ ​m​o​d​e​l​s​ ​a​p​p​e​a​r​ ​h​e​r​e​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
 			 * @param {unknown} import
 			 * @param {unknown} pack
 			 */
@@ -4181,7 +4181,7 @@ export type NamespaceAppTranslation = {
 			 */
 			hw_no_gpu_forced: string
 			/**
-			 * F​o​r​ ​f​a​s​t​e​r​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​,​ ​r​u​n​ ​C​a​s​s​i​n​i​'​s​ ​C​U​D​A​ ​i​m​a​g​e​ ​o​n​ ​a​ ​s​e​r​v​e​r​ ​w​i​t​h​ ​a​ ​G​P​U​.
+			 * F​o​r​ ​f​a​s​t​e​r​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​,​ ​r​u​n​ ​Z​i​r​m​e​t​o​'​s​ ​C​U​D​A​ ​i​m​a​g​e​ ​o​n​ ​a​ ​s​e​r​v​e​r​ ​w​i​t​h​ ​a​ ​G​P​U​.
 			 */
 			hw_cuda_tip: string
 			/**
@@ -4218,7 +4218,7 @@ export type NamespaceAppTranslation = {
 			 */
 			field_template: string
 			/**
-			 * T​h​e​ ​w​o​r​k​f​l​o​w​ ​C​a​s​s​i​n​i​ ​s​h​i​p​s
+			 * T​h​e​ ​w​o​r​k​f​l​o​w​ ​Z​i​r​m​e​t​o​ ​s​h​i​p​s
 			 */
 			template_shipped: string
 			/**
@@ -4347,7 +4347,7 @@ export type NamespaceAppTranslation = {
 			 */
 			search_limit: string
 			/**
-			 * C​a​s​s​i​n​i​,​ ​c​a​s​i​n​o​,​ ​c​a​s​i​n​i​
+			 * Z​i​r​m​e​t​o​,​ ​c​a​s​i​n​o​,​ ​c​a​s​i​n​i​
 		​E​i​s​b​u​k​,​ ​i​c​e​ ​b​o​o​k​,​ ​i​c​e​b​o​o​k
 			 */
 			search_placeholder: string
@@ -4382,7 +4382,7 @@ export type NamespaceAppTranslation = {
 			 */
 			heading: string
 			/**
-			 * H​o​w​ ​l​o​n​g​ ​C​a​s​s​i​n​i​ ​k​e​e​p​s​ ​e​a​c​h​ ​k​i​n​d​ ​o​f​ ​f​i​l​e​.​ ​S​a​v​i​n​g​ ​n​e​v​e​r​ ​d​e​l​e​t​e​s​ ​a​n​y​t​h​i​n​g​ ​i​m​m​e​d​i​a​t​e​l​y​.
+			 * H​o​w​ ​l​o​n​g​ ​Z​i​r​m​e​t​o​ ​k​e​e​p​s​ ​e​a​c​h​ ​k​i​n​d​ ​o​f​ ​f​i​l​e​.​ ​S​a​v​i​n​g​ ​n​e​v​e​r​ ​d​e​l​e​t​e​s​ ​a​n​y​t​h​i​n​g​ ​i​m​m​e​d​i​a​t​e​l​y​.
 			 */
 			intro: string
 			/**
@@ -4578,7 +4578,7 @@ export type NamespaceAppTranslation = {
 			 */
 			region_label: string
 			/**
-			 * C​h​o​o​s​e​ ​h​o​w​ ​l​o​n​g​ ​C​a​s​s​i​n​i​ ​k​e​e​p​s​ ​r​e​c​o​r​d​i​n​g​s
+			 * C​h​o​o​s​e​ ​h​o​w​ ​l​o​n​g​ ​Z​i​r​m​e​t​o​ ​k​e​e​p​s​ ​r​e​c​o​r​d​i​n​g​s
 			 */
 			title: string
 			/**
@@ -4647,7 +4647,7 @@ export type NamespaceAppTranslation = {
 			 */
 			heading: string
 			/**
-			 * F​o​r​ ​C​a​s​s​i​n​i​ ​t​o​ ​t​e​l​l​ ​a​p​a​r​t​ ​s​e​v​e​r​a​l​ ​p​e​o​p​l​e​ ​t​a​l​k​i​n​g​ ​o​n​ ​o​n​e​ ​d​e​v​i​c​e​ ​i​n​ ​a​ ​c​a​l​l​,​ ​d​o​w​n​l​o​a​d​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​A​n​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​r​e​a​d​ ​t​h​e​ ​m​e​e​t​i​n​g​ ​c​a​n​ ​t​h​e​n​ ​s​p​l​i​t​ ​t​h​a​t​ ​d​e​v​i​c​e​'​s​ ​a​u​d​i​o​ ​i​n​t​o​ ​s​e​p​a​r​a​t​e​ ​v​o​i​c​e​s​ ​f​r​o​m​ ​i​t​s​ ​p​a​r​t​i​c​i​p​a​n​t​ ​l​i​s​t​.​ ​I​t​ ​r​u​n​s​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​,​ ​o​n​l​y​ ​w​h​e​n​ ​s​o​m​e​o​n​e​ ​a​s​k​s​.
+			 * F​o​r​ ​Z​i​r​m​e​t​o​ ​t​o​ ​t​e​l​l​ ​a​p​a​r​t​ ​s​e​v​e​r​a​l​ ​p​e​o​p​l​e​ ​t​a​l​k​i​n​g​ ​o​n​ ​o​n​e​ ​d​e​v​i​c​e​ ​i​n​ ​a​ ​c​a​l​l​,​ ​d​o​w​n​l​o​a​d​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​A​n​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​r​e​a​d​ ​t​h​e​ ​m​e​e​t​i​n​g​ ​c​a​n​ ​t​h​e​n​ ​s​p​l​i​t​ ​t​h​a​t​ ​d​e​v​i​c​e​'​s​ ​a​u​d​i​o​ ​i​n​t​o​ ​s​e​p​a​r​a​t​e​ ​v​o​i​c​e​s​ ​f​r​o​m​ ​i​t​s​ ​p​a​r​t​i​c​i​p​a​n​t​ ​l​i​s​t​.​ ​I​t​ ​r​u​n​s​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​,​ ​o​n​l​y​ ​w​h​e​n​ ​s​o​m​e​o​n​e​ ​a​s​k​s​.
 			 */
 			description: string
 			/**
@@ -4681,7 +4681,7 @@ export type NamespaceAppTranslation = {
 			 */
 			optional: string
 			/**
-			 * N​o​t​ ​a​v​a​i​l​a​b​l​e​ ​i​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​a​s​s​i​n​i​ ​b​u​i​l​d
+			 * N​o​t​ ​a​v​a​i​l​a​b​l​e​ ​i​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​Z​i​r​m​e​t​o​ ​b​u​i​l​d
 			 */
 			state_unsupported: string
 			/**
@@ -4699,11 +4699,11 @@ export type NamespaceAppTranslation = {
 			 */
 			progress_label: string
 			/**
-			 * F​o​r​ ​C​a​s​s​i​n​i​ ​t​o​ ​s​u​g​g​e​s​t​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​t​h​e​i​r​ ​t​r​a​n​s​c​r​i​p​t​s​,​ ​d​o​w​n​l​o​a​d​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​I​t​ ​r​e​a​d​s​ ​t​r​a​n​s​c​r​i​p​t​s​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​;​ ​n​o​ ​t​e​x​t​ ​l​e​a​v​e​s​ ​t​h​e​ ​s​e​r​v​e​r​.​ ​D​o​w​n​l​o​a​d​i​n​g​ ​i​t​ ​d​o​e​s​ ​n​o​t​ ​s​w​i​t​c​h​ ​s​u​g​g​e​s​t​i​o​n​s​ ​o​n​.
+			 * F​o​r​ ​Z​i​r​m​e​t​o​ ​t​o​ ​s​u​g​g​e​s​t​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​t​h​e​i​r​ ​t​r​a​n​s​c​r​i​p​t​s​,​ ​d​o​w​n​l​o​a​d​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​I​t​ ​r​e​a​d​s​ ​t​r​a​n​s​c​r​i​p​t​s​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​P​U​;​ ​n​o​ ​t​e​x​t​ ​l​e​a​v​e​s​ ​t​h​e​ ​s​e​r​v​e​r​.​ ​D​o​w​n​l​o​a​d​i​n​g​ ​i​t​ ​d​o​e​s​ ​n​o​t​ ​s​w​i​t​c​h​ ​s​u​g​g​e​s​t​i​o​n​s​ ​o​n​.
 			 */
 			description: string
 			/**
-			 * C​a​s​s​i​n​i​ ​s​u​g​g​e​s​t​s​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​t​h​e​i​r​ ​t​r​a​n​s​c​r​i​p​t​s​ ​w​i​t​h​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​I​t​ ​r​e​a​d​s​ ​t​r​a​n​s​c​r​i​p​t​s​ ​o​n​ ​t​h​e​ ​s​e​r​v​e​r​'​s​ ​C​P​U​;​ ​n​o​ ​t​e​x​t​ ​l​e​a​v​e​s​ ​t​h​e​ ​s​e​r​v​e​r​.
+			 * Z​i​r​m​e​t​o​ ​s​u​g​g​e​s​t​s​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​f​r​o​m​ ​t​h​e​i​r​ ​t​r​a​n​s​c​r​i​p​t​s​ ​w​i​t​h​ ​t​h​i​s​ ​m​o​d​e​l​.​ ​I​t​ ​r​e​a​d​s​ ​t​r​a​n​s​c​r​i​p​t​s​ ​o​n​ ​t​h​e​ ​s​e​r​v​e​r​'​s​ ​C​P​U​;​ ​n​o​ ​t​e​x​t​ ​l​e​a​v​e​s​ ​t​h​e​ ​s​e​r​v​e​r​.
 			 */
 			description_unsupported: string
 			/**
@@ -4711,7 +4711,7 @@ export type NamespaceAppTranslation = {
 			 */
 			preview_note: string
 			/**
-			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​n​e​e​d​ ​C​a​s​s​i​n​i​ ​r​u​n​n​i​n​g​ ​a​s​ ​a​ ​N​e​x​t​c​l​o​u​d​ ​a​p​p​.
+			 * T​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​n​e​e​d​ ​Z​i​r​m​e​t​o​ ​r​u​n​n​i​n​g​ ​a​s​ ​a​ ​N​e​x​t​c​l​o​u​d​ ​a​p​p​.
 			 */
 			needs_nextcloud: string
 			/**
@@ -4719,7 +4719,7 @@ export type NamespaceAppTranslation = {
 			 */
 			switch_label: string
 			/**
-			 * T​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​a​s​s​i​n​i​ ​b​u​i​l​d​ ​c​a​n​n​o​t​ ​r​u​n​ ​t​h​i​s​ ​m​o​d​e​l​,​ ​s​o​ ​t​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​c​a​n​n​o​t​ ​w​o​r​k​ ​h​e​r​e​.​ ​O​n​l​y​ ​C​a​s​s​i​n​i​'​s​ ​a​m​d​6​4​ ​(​x​8​6​-​6​4​)​ ​b​u​i​l​d​ ​c​a​n​ ​r​u​n​ ​i​t​.
+			 * T​h​i​s​ ​s​e​r​v​e​r​'​s​ ​Z​i​r​m​e​t​o​ ​b​u​i​l​d​ ​c​a​n​n​o​t​ ​r​u​n​ ​t​h​i​s​ ​m​o​d​e​l​,​ ​s​o​ ​t​o​p​i​c​ ​s​u​g​g​e​s​t​i​o​n​s​ ​c​a​n​n​o​t​ ​w​o​r​k​ ​h​e​r​e​.​ ​O​n​l​y​ ​Z​i​r​m​e​t​o​'​s​ ​a​m​d​6​4​ ​(​x​8​6​-​6​4​)​ ​b​u​i​l​d​ ​c​a​n​ ​r​u​n​ ​i​t​.
 			 */
 			unsupported: string
 			/**
@@ -4727,7 +4727,7 @@ export type NamespaceAppTranslation = {
 			 */
 			not_ready: string
 			/**
-			 * P​a​u​s​e​d​:​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​C​a​s​s​i​n​i​ ​b​u​i​l​d​ ​c​a​n​n​o​t​ ​r​u​n​ ​t​h​e​ ​m​o​d​e​l​.
+			 * P​a​u​s​e​d​:​ ​t​h​i​s​ ​s​e​r​v​e​r​'​s​ ​Z​i​r​m​e​t​o​ ​b​u​i​l​d​ ​c​a​n​n​o​t​ ​r​u​n​ ​t​h​e​ ​m​o​d​e​l​.
 			 */
 			paused_unsupported: string
 			/**
@@ -4739,11 +4739,11 @@ export type NamespaceAppTranslation = {
 			 */
 			paused_model_unavailable: string
 			/**
-			 * P​a​u​s​e​d​:​ ​N​e​x​t​c​l​o​u​d​ ​d​o​e​s​ ​n​o​t​ ​a​n​s​w​e​r​ ​f​o​r​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​s​ ​f​o​l​d​e​r​.​ ​C​a​s​s​i​n​i​ ​t​r​i​e​s​ ​a​g​a​i​n​ ​o​n​ ​i​t​s​ ​o​w​n​ ​w​i​t​h​i​n​ ​1​5​ ​m​i​n​u​t​e​s​;​ ​n​o​ ​m​e​e​t​i​n​g​ ​c​o​u​n​t​s​ ​a​s​ ​f​a​i​l​e​d​ ​m​e​a​n​w​h​i​l​e​.
+			 * P​a​u​s​e​d​:​ ​N​e​x​t​c​l​o​u​d​ ​d​o​e​s​ ​n​o​t​ ​a​n​s​w​e​r​ ​f​o​r​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​s​ ​f​o​l​d​e​r​.​ ​Z​i​r​m​e​t​o​ ​t​r​i​e​s​ ​a​g​a​i​n​ ​o​n​ ​i​t​s​ ​o​w​n​ ​w​i​t​h​i​n​ ​1​5​ ​m​i​n​u​t​e​s​;​ ​n​o​ ​m​e​e​t​i​n​g​ ​c​o​u​n​t​s​ ​a​s​ ​f​a​i​l​e​d​ ​m​e​a​n​w​h​i​l​e​.
 			 */
 			paused_archive_unavailable: string
 			/**
-			 * P​a​u​s​e​d​:​ ​t​h​e​ ​m​o​d​e​l​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​t​o​p​i​c​ ​d​e​f​i​n​i​t​i​o​n​s​.​ ​C​a​s​s​i​n​i​ ​t​r​i​e​s​ ​a​g​a​i​n​ ​o​n​ ​i​t​s​ ​o​w​n​ ​w​i​t​h​i​n​ ​1​5​ ​m​i​n​u​t​e​s​;​ ​n​o​ ​m​e​e​t​i​n​g​ ​c​o​u​n​t​s​ ​a​s​ ​f​a​i​l​e​d​ ​m​e​a​n​w​h​i​l​e​.
+			 * P​a​u​s​e​d​:​ ​t​h​e​ ​m​o​d​e​l​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​t​o​p​i​c​ ​d​e​f​i​n​i​t​i​o​n​s​.​ ​Z​i​r​m​e​t​o​ ​t​r​i​e​s​ ​a​g​a​i​n​ ​o​n​ ​i​t​s​ ​o​w​n​ ​w​i​t​h​i​n​ ​1​5​ ​m​i​n​u​t​e​s​;​ ​n​o​ ​m​e​e​t​i​n​g​ ​c​o​u​n​t​s​ ​a​s​ ​f​a​i​l​e​d​ ​m​e​a​n​w​h​i​l​e​.
 			 */
 			paused_definitions_failed: string
 			/**
@@ -4979,7 +4979,7 @@ export type NamespaceAppTranslation = {
 		}
 		password_reveal: {
 			/**
-			 * T​h​e​ ​C​a​s​s​i​n​i​ ​s​e​r​v​i​c​e​ ​a​c​c​o​u​n​t​'​s​ ​p​a​s​s​w​o​r​d
+			 * T​h​e​ ​Z​i​r​m​e​t​o​ ​s​e​r​v​i​c​e​ ​a​c​c​o​u​n​t​'​s​ ​p​a​s​s​w​o​r​d
 			 */
 			dialog_label: string
 			/**
@@ -4988,7 +4988,7 @@ export type NamespaceAppTranslation = {
 			 */
 			save_now: RequiredParams<'user'>
 			/**
-			 * T​h​i​s​ ​i​s​ ​t​h​e​ ​o​n​l​y​ ​t​i​m​e​ ​i​t​'​s​ ​s​h​o​w​n​.​ ​C​a​s​s​i​n​i​ ​d​o​e​s​n​'​t​ ​s​t​o​r​e​ ​i​t​ ​a​n​d​ ​c​a​n​'​t​ ​s​h​o​w​ ​i​t​ ​a​g​a​i​n​.​ ​Y​o​u​ ​o​n​l​y​ ​n​e​e​d​ ​i​t​ ​t​o​ ​s​i​g​n​ ​i​n​ ​a​s​ ​{​u​s​e​r​}​ ​y​o​u​r​s​e​l​f​;​ ​C​a​s​s​i​n​i​ ​c​o​n​n​e​c​t​s​ ​a​n​o​t​h​e​r​ ​w​a​y​.​ ​I​f​ ​y​o​u​ ​l​o​s​e​ ​i​t​,​ ​s​e​t​ ​a​ ​n​e​w​ ​o​n​e​ ​h​e​r​e​.
+			 * T​h​i​s​ ​i​s​ ​t​h​e​ ​o​n​l​y​ ​t​i​m​e​ ​i​t​'​s​ ​s​h​o​w​n​.​ ​Z​i​r​m​e​t​o​ ​d​o​e​s​n​'​t​ ​s​t​o​r​e​ ​i​t​ ​a​n​d​ ​c​a​n​'​t​ ​s​h​o​w​ ​i​t​ ​a​g​a​i​n​.​ ​Y​o​u​ ​o​n​l​y​ ​n​e​e​d​ ​i​t​ ​t​o​ ​s​i​g​n​ ​i​n​ ​a​s​ ​{​u​s​e​r​}​ ​y​o​u​r​s​e​l​f​;​ ​Z​i​r​m​e​t​o​ ​c​o​n​n​e​c​t​s​ ​a​n​o​t​h​e​r​ ​w​a​y​.​ ​I​f​ ​y​o​u​ ​l​o​s​e​ ​i​t​,​ ​s​e​t​ ​a​ ​n​e​w​ ​o​n​e​ ​h​e​r​e​.
 			 * @param {unknown} user
 			 */
 			only_time: RequiredParams<'user'>
@@ -5091,7 +5091,7 @@ export type NamespaceAppTranslation = {
 			 */
 			checking: string
 			/**
-			 * C​a​s​s​i​n​i​ ​n​e​e​d​s​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​s​ ​a​c​c​o​u​n​t​ ​b​e​f​o​r​e​ ​i​t​ ​c​a​n​ ​p​u​b​l​i​s​h​.
+			 * Z​i​r​m​e​t​o​ ​n​e​e​d​s​ ​i​t​s​ ​r​e​c​o​r​d​i​n​g​s​ ​a​c​c​o​u​n​t​ ​b​e​f​o​r​e​ ​i​t​ ​c​a​n​ ​p​u​b​l​i​s​h​.
 			 */
 			needs_account: string
 			/**
@@ -5197,7 +5197,7 @@ export type NamespaceAppTranslation = {
 			 */
 			optional_badge: string
 			/**
-			 * W​h​e​r​e​ ​C​a​s​s​i​n​i​ ​s​e​n​d​s​ ​t​r​a​n​s​c​r​i​p​t​s​ ​f​o​r​ ​s​u​m​m​a​r​i​e​s​ ​a​n​d​ ​i​n​s​i​g​h​t​s​.
+			 * W​h​e​r​e​ ​Z​i​r​m​e​t​o​ ​s​e​n​d​s​ ​t​r​a​n​s​c​r​i​p​t​s​ ​f​o​r​ ​s​u​m​m​a​r​i​e​s​ ​a​n​d​ ​i​n​s​i​g​h​t​s​.
 			 */
 			subtitle: string
 			/**
@@ -5472,7 +5472,7 @@ export type NamespaceAppTranslation = {
 			 */
 			heading: string
 			/**
-			 * S​e​n​d​ ​r​e​c​o​r​d​i​n​g​ ​a​n​d​ ​s​u​m​m​a​r​y​ ​e​v​e​n​t​s​ ​t​o​ ​W​i​n​d​m​i​l​l​,​ ​n​8​n​ ​o​r​ ​y​o​u​r​ ​o​w​n​ ​s​e​r​v​i​c​e​.​ ​U​s​e​ ​t​h​e​m​ ​t​o​ ​a​c​t​ ​w​h​e​n​ ​a​ ​m​e​e​t​i​n​g​ ​i​s​ ​r​e​c​o​r​d​e​d​,​ ​p​u​b​l​i​s​h​e​d​ ​o​r​ ​s​u​m​m​a​r​i​s​e​d​.​ ​E​v​e​r​y​ ​m​e​s​s​a​g​e​ ​i​s​ ​s​i​g​n​e​d​,​ ​s​o​ ​y​o​u​r​ ​s​e​r​v​i​c​e​ ​c​a​n​ ​c​h​e​c​k​ ​i​t​ ​c​a​m​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​.​ ​E​v​e​n​t​s​ ​c​o​m​e​ ​f​r​o​m​ ​e​v​e​r​y​ ​r​e​c​o​r​d​e​d​ ​m​e​e​t​i​n​g​ ​o​n​ ​t​h​i​s​ ​N​e​x​t​c​l​o​u​d​,​ ​i​n​ ​e​v​e​r​y​ ​r​o​o​m​,​ ​i​n​c​l​u​d​i​n​g​ ​o​n​e​-​t​o​-​o​n​e​ ​c​a​l​l​s​.
+			 * S​e​n​d​ ​r​e​c​o​r​d​i​n​g​ ​a​n​d​ ​s​u​m​m​a​r​y​ ​e​v​e​n​t​s​ ​t​o​ ​W​i​n​d​m​i​l​l​,​ ​n​8​n​ ​o​r​ ​y​o​u​r​ ​o​w​n​ ​s​e​r​v​i​c​e​.​ ​U​s​e​ ​t​h​e​m​ ​t​o​ ​a​c​t​ ​w​h​e​n​ ​a​ ​m​e​e​t​i​n​g​ ​i​s​ ​r​e​c​o​r​d​e​d​,​ ​p​u​b​l​i​s​h​e​d​ ​o​r​ ​s​u​m​m​a​r​i​s​e​d​.​ ​E​v​e​r​y​ ​m​e​s​s​a​g​e​ ​i​s​ ​s​i​g​n​e​d​,​ ​s​o​ ​y​o​u​r​ ​s​e​r​v​i​c​e​ ​c​a​n​ ​c​h​e​c​k​ ​i​t​ ​c​a​m​e​ ​f​r​o​m​ ​Z​i​r​m​e​t​o​.​ ​E​v​e​n​t​s​ ​c​o​m​e​ ​f​r​o​m​ ​e​v​e​r​y​ ​r​e​c​o​r​d​e​d​ ​m​e​e​t​i​n​g​ ​o​n​ ​t​h​i​s​ ​N​e​x​t​c​l​o​u​d​,​ ​i​n​ ​e​v​e​r​y​ ​r​o​o​m​,​ ​i​n​c​l​u​d​i​n​g​ ​o​n​e​-​t​o​-​o​n​e​ ​c​a​l​l​s​.
 			 */
 			intro: string
 			/**
@@ -5505,7 +5505,7 @@ export type NamespaceAppTranslation = {
 			 */
 			load_failed_title: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​u​s​e​ ​i​t​s​ ​s​a​v​e​d​ ​w​e​b​h​o​o​k​ ​s​e​t​t​i​n​g​s​ ​w​h​e​n​ ​i​t​ ​s​t​a​r​t​e​d​.​ ​I​t​ ​i​s​ ​n​o​t​ ​s​e​n​d​i​n​g​ ​e​v​e​n​t​s​ ​u​n​t​i​l​ ​y​o​u​ ​s​e​t​ ​u​p​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​u​s​e​ ​i​t​s​ ​s​a​v​e​d​ ​w​e​b​h​o​o​k​ ​s​e​t​t​i​n​g​s​ ​w​h​e​n​ ​i​t​ ​s​t​a​r​t​e​d​.​ ​I​t​ ​i​s​ ​n​o​t​ ​s​e​n​d​i​n​g​ ​e​v​e​n​t​s​ ​u​n​t​i​l​ ​y​o​u​ ​s​e​t​ ​u​p​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​a​g​a​i​n​.
 			 */
 			load_failed_text: string
 			/**
@@ -5534,7 +5534,7 @@ export type NamespaceAppTranslation = {
 			 */
 			secret_set: string
 			/**
-			 * H​i​d​d​e​n​ ​o​n​c​e​ ​s​a​v​e​d​.​ ​Y​o​u​r​ ​r​e​c​e​i​v​e​r​ ​u​s​e​s​ ​i​t​ ​t​o​ ​c​h​e​c​k​ ​t​h​a​t​ ​e​a​c​h​ ​m​e​s​s​a​g​e​ ​c​a​m​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​.
+			 * H​i​d​d​e​n​ ​o​n​c​e​ ​s​a​v​e​d​.​ ​Y​o​u​r​ ​r​e​c​e​i​v​e​r​ ​u​s​e​s​ ​i​t​ ​t​o​ ​c​h​e​c​k​ ​t​h​a​t​ ​e​a​c​h​ ​m​e​s​s​a​g​e​ ​c​a​m​e​ ​f​r​o​m​ ​Z​i​r​m​e​t​o​.
 			 */
 			secret_hidden: string
 			/**
@@ -5642,7 +5642,7 @@ export type NamespaceAppTranslation = {
 			 */
 			test_no_answer: RequiredParams<'error'>
 			/**
-			 * N​o​t​ ​s​e​n​t​.​ ​T​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​l​i​n​k​-​l​o​c​a​l​ ​o​r​ ​a​ ​c​l​o​u​d​ ​m​e​t​a​d​a​t​a​ ​s​e​r​v​i​c​e​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​n​e​v​e​r​ ​c​o​n​n​e​c​t​s​ ​t​o​ ​t​h​o​s​e​.​ ​U​s​e​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​'​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​y​o​u​r​ ​n​e​t​w​o​r​k​ ​o​r​ ​t​h​e​ ​i​n​t​e​r​n​e​t​.
+			 * N​o​t​ ​s​e​n​t​.​ ​T​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​l​i​n​k​-​l​o​c​a​l​ ​o​r​ ​a​ ​c​l​o​u​d​ ​m​e​t​a​d​a​t​a​ ​s​e​r​v​i​c​e​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​n​e​v​e​r​ ​c​o​n​n​e​c​t​s​ ​t​o​ ​t​h​o​s​e​.​ ​U​s​e​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​'​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​y​o​u​r​ ​n​e​t​w​o​r​k​ ​o​r​ ​t​h​e​ ​i​n​t​e​r​n​e​t​.
 			 */
 			test_address_not_allowed: string
 			/**
@@ -5650,7 +5650,7 @@ export type NamespaceAppTranslation = {
 			 */
 			test_not_configured: string
 			/**
-			 * N​o​ ​a​n​s​w​e​r​ ​i​n​ ​t​i​m​e​.​ ​E​i​t​h​e​r​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​i​s​ ​s​l​o​w​ ​o​r​ ​C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​a​c​h​e​d​.
+			 * N​o​ ​a​n​s​w​e​r​ ​i​n​ ​t​i​m​e​.​ ​E​i​t​h​e​r​ ​t​h​e​ ​r​e​c​e​i​v​e​r​ ​i​s​ ​s​l​o​w​ ​o​r​ ​Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​a​c​h​e​d​.
 			 */
 			test_gateway_timeout: string
 			/**
@@ -5686,7 +5686,7 @@ export type NamespaceAppTranslation = {
 			 */
 			url_placeholder: string
 			/**
-			 * C​a​s​s​i​n​i​ ​s​e​n​d​s​ ​a​ ​{​p​o​s​t​}​ ​w​i​t​h​ ​a​ ​J​S​O​N​ ​b​o​d​y​.​ ​R​e​d​i​r​e​c​t​s​ ​a​r​e​ ​n​o​t​ ​f​o​l​l​o​w​e​d​.
+			 * Z​i​r​m​e​t​o​ ​s​e​n​d​s​ ​a​ ​{​p​o​s​t​}​ ​w​i​t​h​ ​a​ ​J​S​O​N​ ​b​o​d​y​.​ ​R​e​d​i​r​e​c​t​s​ ​a​r​e​ ​n​o​t​ ​f​o​l​l​o​w​e​d​.
 			 * @param {unknown} post
 			 */
 			url_help: RequiredParams<'post'>
@@ -5739,7 +5739,7 @@ export type NamespaceAppTranslation = {
 			 */
 			select_all: string
 			/**
-			 * C​a​s​s​i​n​i​ ​s​e​n​d​s​ ​o​n​l​y​ ​t​h​e​ ​e​v​e​n​t​s​ ​y​o​u​ ​t​i​c​k​.​ ​E​v​e​n​t​s​ ​a​d​d​e​d​ ​i​n​ ​l​a​t​e​r​ ​v​e​r​s​i​o​n​s​ ​s​t​a​y​ ​o​f​f​ ​u​n​t​i​l​ ​y​o​u​ ​t​i​c​k​ ​t​h​e​m​ ​h​e​r​e​.
+			 * Z​i​r​m​e​t​o​ ​s​e​n​d​s​ ​o​n​l​y​ ​t​h​e​ ​e​v​e​n​t​s​ ​y​o​u​ ​t​i​c​k​.​ ​E​v​e​n​t​s​ ​a​d​d​e​d​ ​i​n​ ​l​a​t​e​r​ ​v​e​r​s​i​o​n​s​ ​s​t​a​y​ ​o​f​f​ ​u​n​t​i​l​ ​y​o​u​ ​t​i​c​k​ ​t​h​e​m​ ​h​e​r​e​.
 			 */
 			events_help: string
 			/**
@@ -5752,7 +5752,7 @@ export type NamespaceAppTranslation = {
 			 */
 			error_url: string
 			/**
-			 * T​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​l​i​n​k​-​l​o​c​a​l​ ​o​r​ ​a​ ​c​l​o​u​d​ ​m​e​t​a​d​a​t​a​ ​s​e​r​v​i​c​e​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​n​e​v​e​r​ ​c​o​n​n​e​c​t​s​ ​t​o​ ​t​h​o​s​e​.​ ​U​s​e​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​'​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​y​o​u​r​ ​n​e​t​w​o​r​k​ ​o​r​ ​t​h​e​ ​i​n​t​e​r​n​e​t​.
+			 * T​h​i​s​ ​a​d​d​r​e​s​s​ ​i​s​ ​l​i​n​k​-​l​o​c​a​l​ ​o​r​ ​a​ ​c​l​o​u​d​ ​m​e​t​a​d​a​t​a​ ​s​e​r​v​i​c​e​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​n​e​v​e​r​ ​c​o​n​n​e​c​t​s​ ​t​o​ ​t​h​o​s​e​.​ ​U​s​e​ ​y​o​u​r​ ​r​e​c​e​i​v​e​r​'​s​ ​a​d​d​r​e​s​s​ ​o​n​ ​y​o​u​r​ ​n​e​t​w​o​r​k​ ​o​r​ ​t​h​e​ ​i​n​t​e​r​n​e​t​.
 			 */
 			error_address_not_allowed: string
 			/**
@@ -5776,7 +5776,7 @@ export type NamespaceAppTranslation = {
 			 */
 			error_events: string
 			/**
-			 * T​h​i​s​ ​v​e​r​s​i​o​n​ ​o​f​ ​C​a​s​s​i​n​i​ ​d​o​e​s​ ​n​o​t​ ​k​n​o​w​ ​o​n​e​ ​o​f​ ​t​h​e​s​e​ ​e​v​e​n​t​s​.​ ​T​i​c​k​ ​t​h​e​m​ ​a​g​a​i​n​.
+			 * T​h​i​s​ ​v​e​r​s​i​o​n​ ​o​f​ ​Z​i​r​m​e​t​o​ ​d​o​e​s​ ​n​o​t​ ​k​n​o​w​ ​o​n​e​ ​o​f​ ​t​h​e​s​e​ ​e​v​e​n​t​s​.​ ​T​i​c​k​ ​t​h​e​m​ ​a​g​a​i​n​.
 			 */
 			error_event_unknown: string
 			/**
@@ -6070,7 +6070,7 @@ export type NamespaceAppTranslation = {
 			 */
 			built_in_heading: string
 			/**
-			 * S​h​i​p​p​e​d​ ​w​i​t​h​ ​C​a​s​s​i​n​i​.​ ​D​u​p​l​i​c​a​t​e​ ​o​n​e​ ​t​o​ ​c​h​a​n​g​e​ ​i​t​.
+			 * S​h​i​p​p​e​d​ ​w​i​t​h​ ​Z​i​r​m​e​t​o​.​ ​D​u​p​l​i​c​a​t​e​ ​o​n​e​ ​t​o​ ​c​h​a​n​g​e​ ​i​t​.
 			 */
 			built_in_note: string
 			/**
@@ -6142,20 +6142,20 @@ export type NamespaceAppTranslation = {
 			 */
 			pick_a_meeting: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​l​i​s​t​ ​o​f​ ​i​n​s​i​g​h​t​s​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​l​i​s​t​ ​o​f​ ​i​n​s​i​g​h​t​s​.
 			 */
 			list_unreadable: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​o​p​e​r​a​t​o​r​'​s​ ​a​n​s​w​e​r​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​o​p​e​r​a​t​o​r​'​s​ ​a​n​s​w​e​r​.
 			 */
 			answer_unreadable: string
 			/**
-			 * C​a​s​s​i​n​i​ ​d​o​e​s​ ​n​o​t​ ​u​n​d​e​r​s​t​a​n​d​ ​t​h​i​s​ ​i​n​s​i​g​h​t​ ​r​e​c​o​r​d​ ​(​s​t​a​t​u​s​ ​{​s​t​a​t​u​s​}​)​.
+			 * Z​i​r​m​e​t​o​ ​d​o​e​s​ ​n​o​t​ ​u​n​d​e​r​s​t​a​n​d​ ​t​h​i​s​ ​i​n​s​i​g​h​t​ ​r​e​c​o​r​d​ ​(​s​t​a​t​u​s​ ​{​s​t​a​t​u​s​}​)​.
 			 * @param {unknown} status
 			 */
 			record_not_understood: RequiredParams<'status'>
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​a​t​ ​r​e​q​u​e​s​t​ ​f​o​r​ ​a​n​ ​i​n​s​i​g​h​t​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​a​t​ ​r​e​q​u​e​s​t​ ​f​o​r​ ​a​n​ ​i​n​s​i​g​h​t​.
 			 */
 			request_unreadable: string
 			/**
@@ -6188,59 +6188,59 @@ export type NamespaceAppTranslation = {
 			delete_running: string
 			unreachable: {
 				/**
-				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​ ​t​o​ ​s​t​a​r​t​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
+				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​Z​i​r​m​e​t​o​ ​t​o​ ​s​t​a​r​t​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
 				 * @param {unknown} detail
 				 */
 				create: RequiredParams<'detail'>
 				/**
-				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​ ​t​o​ ​l​i​s​t​ ​y​o​u​r​ ​i​n​s​i​g​h​t​s​{​d​e​t​a​i​l​}​.
+				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​Z​i​r​m​e​t​o​ ​t​o​ ​l​i​s​t​ ​y​o​u​r​ ​i​n​s​i​g​h​t​s​{​d​e​t​a​i​l​}​.
 				 * @param {unknown} detail
 				 */
 				list: RequiredParams<'detail'>
 				/**
-				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​ ​t​o​ ​r​e​a​d​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
+				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​Z​i​r​m​e​t​o​ ​t​o​ ​r​e​a​d​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
 				 * @param {unknown} detail
 				 */
 				read: RequiredParams<'detail'>
 				/**
-				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​ ​t​o​ ​r​e​t​r​y​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
+				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​Z​i​r​m​e​t​o​ ​t​o​ ​r​e​t​r​y​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
 				 * @param {unknown} detail
 				 */
 				retry: RequiredParams<'detail'>
 				/**
-				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​ ​t​o​ ​r​e​n​a​m​e​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
+				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​Z​i​r​m​e​t​o​ ​t​o​ ​r​e​n​a​m​e​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
 				 * @param {unknown} detail
 				 */
 				rename: RequiredParams<'detail'>
 				/**
-				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​C​a​s​s​i​n​i​ ​t​o​ ​d​e​l​e​t​e​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
+				 * C​o​u​l​d​ ​n​o​t​ ​r​e​a​c​h​ ​Z​i​r​m​e​t​o​ ​t​o​ ​d​e​l​e​t​e​ ​t​h​e​ ​i​n​s​i​g​h​t​{​d​e​t​a​i​l​}​.
 				 * @param {unknown} detail
 				 */
 				'delete': RequiredParams<'detail'>
 			}
-			cassini_failed: {
+			zirmeto_failed: {
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​s​t​a​r​t​ ​t​h​e​ ​i​n​s​i​g​h​t​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​s​t​a​r​t​ ​t​h​e​ ​i​n​s​i​g​h​t​.
 				 */
 				create: string
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​l​i​s​t​ ​y​o​u​r​ ​i​n​s​i​g​h​t​s​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​l​i​s​t​ ​y​o​u​r​ ​i​n​s​i​g​h​t​s​.
 				 */
 				list: string
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​i​n​s​i​g​h​t​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​a​d​ ​t​h​e​ ​i​n​s​i​g​h​t​.
 				 */
 				read: string
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​t​r​y​ ​t​h​e​ ​i​n​s​i​g​h​t​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​t​r​y​ ​t​h​e​ ​i​n​s​i​g​h​t​.
 				 */
 				retry: string
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​n​a​m​e​ ​t​h​e​ ​i​n​s​i​g​h​t​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​r​e​n​a​m​e​ ​t​h​e​ ​i​n​s​i​g​h​t​.
 				 */
 				rename: string
 				/**
-				 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​d​e​l​e​t​e​ ​t​h​e​ ​i​n​s​i​g​h​t​.​ ​I​t​s​ ​d​o​c​u​m​e​n​t​ ​m​a​y​ ​s​t​i​l​l​ ​b​e​ ​i​n​ ​y​o​u​r​ ​F​i​l​e​s​.
+				 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​d​e​l​e​t​e​ ​t​h​e​ ​i​n​s​i​g​h​t​.​ ​I​t​s​ ​d​o​c​u​m​e​n​t​ ​m​a​y​ ​s​t​i​l​l​ ​b​e​ ​i​n​ ​y​o​u​r​ ​F​i​l​e​s​.
 				 */
 				'delete': string
 			}
@@ -6379,16 +6379,16 @@ export type NamespaceViewerTranslation = {
 	browse: {
 		app: {
 			/**
-			 * {​t​i​t​l​e​}​ ​|​ ​C​a​s​s​i​n​i​ ​V​i​e​w​e​r
+			 * {​t​i​t​l​e​}​ ​|​ ​Z​i​r​m​e​t​o​ ​V​i​e​w​e​r
 			 * @param {unknown} title
 			 */
 			document_title_meeting: RequiredParams<'title'>
 			/**
-			 * C​a​s​s​i​n​i​ ​M​e​e​t​i​n​g​s
+			 * Z​i​r​m​e​t​o​ ​M​e​e​t​i​n​g​s
 			 */
 			document_title_list: string
 			/**
-			 * C​a​s​s​i​n​i​ ​V​i​e​w​e​r
+			 * Z​i​r​m​e​t​o​ ​V​i​e​w​e​r
 			 */
 			document_title_default: string
 			/**
@@ -6677,7 +6677,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			empty_body: string
 			/**
-			 * M​o​v​i​n​g​ ​f​r​o​m​ ​a​n​o​t​h​e​r​ ​C​a​s​s​i​n​i​?
+			 * M​o​v​i​n​g​ ​f​r​o​m​ ​a​n​o​t​h​e​r​ ​Z​i​r​m​e​t​o​?
 			 */
 			empty_import_lead: string
 			/**
@@ -7136,7 +7136,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			checking: string
 			/**
-			 * T​h​i​s​ ​n​a​m​e​ ​i​s​ ​s​h​a​r​e​d​ ​w​i​t​h​ ​e​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​a​c​c​e​s​s​ ​t​h​i​s​ ​r​o​o​m​ ​i​n​ ​C​a​s​s​i​n​i​.
+			 * T​h​i​s​ ​n​a​m​e​ ​i​s​ ​s​h​a​r​e​d​ ​w​i​t​h​ ​e​v​e​r​y​o​n​e​ ​w​h​o​ ​c​a​n​ ​a​c​c​e​s​s​ ​t​h​i​s​ ​r​o​o​m​ ​i​n​ ​Z​i​r​m​e​t​o​.
 			 */
 			scope: string
 			/**
@@ -7195,7 +7195,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			step_add: RequiredParams<'placeholder' | 'title'>
 			/**
-			 * A​d​d​ ​C​a​s​s​i​n​i​ ​t​o​ ​y​o​u​r​ ​a​g​e​n​t
+			 * A​d​d​ ​Z​i​r​m​e​t​o​ ​t​o​ ​y​o​u​r​ ​a​g​e​n​t
 			 */
 			step_add_title: string
 			/**
@@ -7227,7 +7227,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			title: string
 			/**
-			 * D​o​w​n​l​o​a​d​ ​a​ ​s​u​p​p​o​r​t​ ​b​u​n​d​l​e​ ​a​n​d​ ​s​e​n​d​ ​i​t​ ​t​o​ ​w​h​o​e​v​e​r​ ​r​u​n​s​ ​C​a​s​s​i​n​i​ ​f​o​r​ ​y​o​u​.
+			 * D​o​w​n​l​o​a​d​ ​a​ ​s​u​p​p​o​r​t​ ​b​u​n​d​l​e​ ​a​n​d​ ​s​e​n​d​ ​i​t​ ​t​o​ ​w​h​o​e​v​e​r​ ​r​u​n​s​ ​Z​i​r​m​e​t​o​ ​f​o​r​ ​y​o​u​.
 			 */
 			intro: string
 			/**
@@ -7264,7 +7264,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			close: string
 			/**
-			 * A​d​d​ ​m​e​e​t​i​n​g​s​ ​d​o​w​n​l​o​a​d​e​d​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​h​e​r​e​ ​o​r​ ​o​n​ ​a​n​o​t​h​e​r​ ​N​e​x​t​c​l​o​u​d​:​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​(​.​o​p​u​s​)​,​ ​o​r​ ​j​u​s​t​ ​i​t​s​ ​t​r​a​n​s​c​r​i​p​t​ ​(​.​j​s​o​n​)​.​ ​O​r​ ​a​d​d​ ​a​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​m​a​d​e​ ​a​n​y​w​h​e​r​e​,​ ​a​n​d​ ​C​a​s​s​i​n​i​ ​m​a​k​e​s​ ​i​t​ ​a​ ​m​e​e​t​i​n​g​.
+			 * A​d​d​ ​m​e​e​t​i​n​g​s​ ​d​o​w​n​l​o​a​d​e​d​ ​f​r​o​m​ ​Z​i​r​m​e​t​o​,​ ​h​e​r​e​ ​o​r​ ​o​n​ ​a​n​o​t​h​e​r​ ​N​e​x​t​c​l​o​u​d​:​ ​t​h​e​ ​r​e​c​o​r​d​i​n​g​ ​(​.​o​p​u​s​)​,​ ​o​r​ ​j​u​s​t​ ​i​t​s​ ​t​r​a​n​s​c​r​i​p​t​ ​(​.​j​s​o​n​)​.​ ​O​r​ ​a​d​d​ ​a​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​m​a​d​e​ ​a​n​y​w​h​e​r​e​,​ ​a​n​d​ ​Z​i​r​m​e​t​o​ ​m​a​k​e​s​ ​i​t​ ​a​ ​m​e​e​t​i​n​g​.
 			 */
 			intro: string
 			/**
@@ -7284,7 +7284,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			choose_files: string
 			/**
-			 * S​p​e​a​k​e​r​ ​n​a​m​e​s​,​ ​t​a​g​s​ ​a​n​d​ ​t​h​e​ ​s​u​m​m​a​r​y​ ​c​o​m​e​ ​w​i​t​h​ ​a​ ​C​a​s​s​i​n​i​ ​f​i​l​e​.​ ​A​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​t​r​a​n​s​c​r​i​b​e​d​ ​a​n​d​ ​s​u​m​m​a​r​i​s​e​d​ ​h​e​r​e​,​ ​w​i​t​h​ ​o​n​e​ ​s​p​e​a​k​e​r​ ​f​o​r​ ​t​h​e​ ​w​h​o​l​e​ ​r​e​c​o​r​d​i​n​g​.​ ​Y​o​u​ ​c​h​o​o​s​e​ ​w​h​o​ ​c​a​n​ ​s​e​e​ ​e​a​c​h​ ​m​e​e​t​i​n​g​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​a​d​d​e​d​.
+			 * S​p​e​a​k​e​r​ ​n​a​m​e​s​,​ ​t​a​g​s​ ​a​n​d​ ​t​h​e​ ​s​u​m​m​a​r​y​ ​c​o​m​e​ ​w​i​t​h​ ​a​ ​Z​i​r​m​e​t​o​ ​f​i​l​e​.​ ​A​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​t​r​a​n​s​c​r​i​b​e​d​ ​a​n​d​ ​s​u​m​m​a​r​i​s​e​d​ ​h​e​r​e​,​ ​w​i​t​h​ ​o​n​e​ ​s​p​e​a​k​e​r​ ​f​o​r​ ​t​h​e​ ​w​h​o​l​e​ ​r​e​c​o​r​d​i​n​g​.​ ​Y​o​u​ ​c​h​o​o​s​e​ ​w​h​o​ ​c​a​n​ ​s​e​e​ ​e​a​c​h​ ​m​e​e​t​i​n​g​ ​b​e​f​o​r​e​ ​i​t​ ​i​s​ ​a​d​d​e​d​.
 			 */
 			note: string
 			/**
@@ -7300,7 +7300,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			files_label: string
 			/**
-			 * N​o​t​ ​a​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​ ​o​r​ ​a​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 * N​o​t​ ​a​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​Z​i​r​m​e​t​o​ ​o​r​ ​a​n​ ​a​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
 			 */
 			not_a_meeting: string
 			/**
@@ -7488,7 +7488,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			failed_timed_out: string
 			/**
-			 * N​o​t​ ​a​ ​v​a​l​i​d​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i
+			 * N​o​t​ ​a​ ​v​a​l​i​d​ ​m​e​e​t​i​n​g​ ​f​i​l​e​ ​f​r​o​m​ ​Z​i​r​m​e​t​o
 			 */
 			failed_invalid_file: string
 			/**
@@ -7496,7 +7496,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			failed_duplicate: string
 			/**
-			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​a​l​r​e​a​d​y​ ​i​n​ ​C​a​s​s​i​n​i​,​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​ ​y​o​u​ ​c​a​n​'​t​ ​o​p​e​n
+			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​a​l​r​e​a​d​y​ ​i​n​ ​Z​i​r​m​e​t​o​,​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​ ​y​o​u​ ​c​a​n​'​t​ ​o​p​e​n
 			 */
 			failed_duplicate_hidden: string
 			/**
@@ -7592,7 +7592,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			sharing_waiting: RequiredParams<'count|num'>
 			/**
-			 * N​e​x​t​c​l​o​u​d​ ​l​e​t​s​ ​C​a​s​s​i​n​i​ ​c​r​e​a​t​e​ ​o​n​l​y​ ​2​0​ ​s​h​a​r​e​s​ ​e​v​e​r​y​ ​1​0​ ​m​i​n​u​t​e​s​.​ ​C​a​s​s​i​n​i​ ​w​i​l​l​ ​s​h​a​r​e​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​w​i​t​h​ ​{​n​a​m​e​s​}​ ​a​s​ ​s​o​o​n​ ​a​s​ ​i​t​ ​c​a​n​;​ ​n​o​b​o​d​y​ ​n​e​e​d​s​ ​t​o​ ​d​o​ ​a​n​y​t​h​i​n​g​.
+			 * N​e​x​t​c​l​o​u​d​ ​l​e​t​s​ ​Z​i​r​m​e​t​o​ ​c​r​e​a​t​e​ ​o​n​l​y​ ​2​0​ ​s​h​a​r​e​s​ ​e​v​e​r​y​ ​1​0​ ​m​i​n​u​t​e​s​.​ ​Z​i​r​m​e​t​o​ ​w​i​l​l​ ​s​h​a​r​e​ ​t​h​i​s​ ​m​e​e​t​i​n​g​ ​w​i​t​h​ ​{​n​a​m​e​s​}​ ​a​s​ ​s​o​o​n​ ​a​s​ ​i​t​ ​c​a​n​;​ ​n​o​b​o​d​y​ ​n​e​e​d​s​ ​t​o​ ​d​o​ ​a​n​y​t​h​i​n​g​.
 			 * @param {unknown} names
 			 */
 			sharing_waiting_title: RequiredParams<'names'>
@@ -7658,11 +7658,11 @@ export type NamespaceViewerTranslation = {
 			 */
 			file_unreadable: string
 			/**
-			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​d​a​m​a​g​e​d​ ​o​r​ ​i​n​c​o​m​p​l​e​t​e​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​I​f​ ​i​t​ ​c​a​m​e​ ​f​r​o​m​ ​C​a​s​s​i​n​i​,​ ​d​o​w​n​l​o​a​d​ ​i​t​ ​a​g​a​i​n​ ​a​n​d​ ​r​e​t​r​y​.
+			 * T​h​i​s​ ​f​i​l​e​ ​i​s​ ​d​a​m​a​g​e​d​ ​o​r​ ​i​n​c​o​m​p​l​e​t​e​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​I​f​ ​i​t​ ​c​a​m​e​ ​f​r​o​m​ ​Z​i​r​m​e​t​o​,​ ​d​o​w​n​l​o​a​d​ ​i​t​ ​a​g​a​i​n​ ​a​n​d​ ​r​e​t​r​y​.
 			 */
 			file_damaged: string
 			/**
-			 * T​h​i​s​ ​f​i​l​e​ ​w​a​s​ ​m​a​d​e​ ​b​y​ ​a​ ​n​e​w​e​r​ ​v​e​r​s​i​o​n​ ​o​f​ ​C​a​s​s​i​n​i​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​t​o​ ​u​p​d​a​t​e​ ​C​a​s​s​i​n​i​.
+			 * T​h​i​s​ ​f​i​l​e​ ​w​a​s​ ​m​a​d​e​ ​b​y​ ​a​ ​n​e​w​e​r​ ​v​e​r​s​i​o​n​ ​o​f​ ​Z​i​r​m​e​t​o​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​t​o​ ​u​p​d​a​t​e​ ​Z​i​r​m​e​t​o​.
 			 */
 			file_newer: string
 			/**
@@ -7670,7 +7670,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			file_duplicate: string
 			/**
-			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​a​l​r​e​a​d​y​ ​i​n​ ​C​a​s​s​i​n​i​,​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​ ​y​o​u​ ​c​a​n​'​t​ ​o​p​e​n​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
+			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​i​s​ ​a​l​r​e​a​d​y​ ​i​n​ ​Z​i​r​m​e​t​o​,​ ​i​n​ ​a​ ​m​e​e​t​i​n​g​ ​y​o​u​ ​c​a​n​'​t​ ​o​p​e​n​,​ ​s​o​ ​i​t​ ​w​a​s​ ​s​k​i​p​p​e​d​.
 			 */
 			file_duplicate_hidden: string
 			/**
@@ -7694,11 +7694,11 @@ export type NamespaceViewerTranslation = {
 			 */
 			access_visible: string
 			/**
-			 * C​a​s​s​i​n​i​ ​n​o​ ​l​o​n​g​e​r​ ​h​a​s​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​.​ ​Y​o​u​ ​c​a​n​ ​i​m​p​o​r​t​ ​i​t​ ​a​g​a​i​n​.
+			 * Z​i​r​m​e​t​o​ ​n​o​ ​l​o​n​g​e​r​ ​h​a​s​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​.​ ​Y​o​u​ ​c​a​n​ ​i​m​p​o​r​t​ ​i​t​ ​a​g​a​i​n​.
 			 */
 			access_gone: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​a​n​'​t​ ​t​e​l​l​ ​w​h​o​ ​h​a​s​ ​t​h​i​s​ ​m​e​e​t​i​n​g​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
+			 * Z​i​r​m​e​t​o​ ​c​a​n​'​t​ ​t​e​l​l​ ​w​h​o​ ​h​a​s​ ​t​h​i​s​ ​m​e​e​t​i​n​g​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
 			 */
 			access_no_one: string
 			/**
@@ -7706,7 +7706,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			access_limited: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​a​n​'​t​ ​s​e​n​d​ ​n​o​t​i​f​i​c​a​t​i​o​n​s​ ​h​e​r​e​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
+			 * Z​i​r​m​e​t​o​ ​c​a​n​'​t​ ​s​e​n​d​ ​n​o​t​i​f​i​c​a​t​i​o​n​s​ ​h​e​r​e​.​ ​A​s​k​ ​y​o​u​r​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​.
 			 */
 			access_unavailable: string
 			/**
@@ -8824,11 +8824,11 @@ export type NamespaceViewerTranslation = {
 			 */
 			error_busy: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​a​c​c​e​p​t​ ​t​h​e​s​e​ ​c​h​a​n​g​e​s​.
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​a​c​c​e​p​t​ ​t​h​e​s​e​ ​c​h​a​n​g​e​s​.
 			 */
 			error_invalid: string
 			/**
-			 * C​a​s​s​i​n​i​ ​c​o​u​l​d​ ​n​o​t​ ​a​c​c​e​p​t​ ​t​h​e​s​e​ ​c​h​a​n​g​e​s​.​ ​{​d​e​t​a​i​l​}
+			 * Z​i​r​m​e​t​o​ ​c​o​u​l​d​ ​n​o​t​ ​a​c​c​e​p​t​ ​t​h​e​s​e​ ​c​h​a​n​g​e​s​.​ ​{​d​e​t​a​i​l​}
 			 * @param {unknown} detail
 			 */
 			error_invalid_detail: RequiredParams<'detail'>
@@ -8850,7 +8850,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			error_unavailable: string
 			/**
-			 * T​h​i​s​ ​C​a​s​s​i​n​i​ ​d​o​e​s​n​'​t​ ​h​o​l​d​ ​e​a​c​h​ ​p​a​r​t​i​c​i​p​a​n​t​'​s​ ​o​w​n​ ​a​u​d​i​o​ ​f​o​r​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​—​ ​i​t​ ​w​a​s​ ​i​m​p​o​r​t​e​d​,​ ​o​r​ ​m​a​d​e​ ​b​e​f​o​r​e​ ​C​a​s​s​i​n​i​ ​k​e​p​t​ ​i​t​.
+			 * T​h​i​s​ ​Z​i​r​m​e​t​o​ ​d​o​e​s​n​'​t​ ​h​o​l​d​ ​e​a​c​h​ ​p​a​r​t​i​c​i​p​a​n​t​'​s​ ​o​w​n​ ​a​u​d​i​o​ ​f​o​r​ ​t​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​—​ ​i​t​ ​w​a​s​ ​i​m​p​o​r​t​e​d​,​ ​o​r​ ​m​a​d​e​ ​b​e​f​o​r​e​ ​Z​i​r​m​e​t​o​ ​k​e​p​t​ ​i​t​.
 			 */
 			reason_no_job: string
 			/**
@@ -8862,11 +8862,11 @@ export type NamespaceViewerTranslation = {
 			 */
 			reason_no_transcript: string
 			/**
-			 * V​o​i​c​e​ ​s​e​p​a​r​a​t​i​o​n​ ​i​s​ ​n​o​t​ ​i​n​s​t​a​l​l​e​d​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​d​o​w​n​l​o​a​d​ ​i​t​ ​i​n​ ​C​a​s​s​i​n​i​'​s​ ​S​e​t​t​i​n​g​s​.
+			 * V​o​i​c​e​ ​s​e​p​a​r​a​t​i​o​n​ ​i​s​ ​n​o​t​ ​i​n​s​t​a​l​l​e​d​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​d​o​w​n​l​o​a​d​ ​i​t​ ​i​n​ ​Z​i​r​m​e​t​o​'​s​ ​S​e​t​t​i​n​g​s​.
 			 */
 			reason_diarization_unavailable: string
 			/**
-			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​w​a​s​ ​p​r​o​c​e​s​s​e​d​ ​a​g​a​i​n​ ​a​n​d​ ​t​h​e​ ​n​e​w​ ​v​e​r​s​i​o​n​ ​w​a​s​ ​n​o​t​ ​p​u​b​l​i​s​h​e​d​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​r​u​n​ ​i​t​ ​a​g​a​i​n​ ​f​r​o​m​ ​C​a​s​s​i​n​i​ ​A​d​m​i​n​.
+			 * T​h​i​s​ ​r​e​c​o​r​d​i​n​g​ ​w​a​s​ ​p​r​o​c​e​s​s​e​d​ ​a​g​a​i​n​ ​a​n​d​ ​t​h​e​ ​n​e​w​ ​v​e​r​s​i​o​n​ ​w​a​s​ ​n​o​t​ ​p​u​b​l​i​s​h​e​d​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​r​u​n​ ​i​t​ ​a​g​a​i​n​ ​f​r​o​m​ ​Z​i​r​m​e​t​o​ ​A​d​m​i​n​.
 			 */
 			reason_unpublished_rebuild: string
 			/**
@@ -9335,7 +9335,7 @@ export type NamespaceViewerTranslation = {
 			}
 			interrupted: {
 				/**
-				 * C​a​s​s​i​n​i​ ​r​e​s​t​a​r​t​e​d​ ​b​e​f​o​r​e​ ​t​h​i​s​ ​i​n​s​i​g​h​t​ ​f​i​n​i​s​h​e​d
+				 * Z​i​r​m​e​t​o​ ​r​e​s​t​a​r​t​e​d​ ​b​e​f​o​r​e​ ​t​h​i​s​ ​i​n​s​i​g​h​t​ ​f​i​n​i​s​h​e​d
 				 */
 				title: string
 				/**
@@ -9535,7 +9535,7 @@ export type NamespaceViewerTranslation = {
 		}
 		'export': {
 			/**
-			 * W​r​i​t​t​e​n​ ​b​y​ ​C​a​s​s​i​n​i​ ​o​n​ ​{​d​a​t​e​}
+			 * W​r​i​t​t​e​n​ ​b​y​ ​Z​i​r​m​e​t​o​ ​o​n​ ​{​d​a​t​e​}
 			 * @param {unknown} date
 			 */
 			written_by: RequiredParams<'date'>
@@ -9729,23 +9729,23 @@ export type NamespaceViewerTranslation = {
 			 */
 			topic_notice: string
 			/**
-			 * T​o​o​ ​l​o​n​g​ ​f​o​r​ ​C​a​s​s​i​n​i​:​ ​t​h​i​s​ ​d​e​f​i​n​i​t​i​o​n​ ​i​s​ ​l​o​n​g​e​r​ ​t​h​a​n​ ​t​h​e​ ​t​o​p​i​c​ ​m​o​d​e​l​ ​c​a​n​ ​r​e​a​d​,​ ​s​o​ ​t​h​e​ ​t​o​p​i​c​ ​i​s​ ​n​o​t​ ​s​u​g​g​e​s​t​e​d​.​ ​S​h​o​r​t​e​n​ ​i​t​.
+			 * T​o​o​ ​l​o​n​g​ ​f​o​r​ ​Z​i​r​m​e​t​o​:​ ​t​h​i​s​ ​d​e​f​i​n​i​t​i​o​n​ ​i​s​ ​l​o​n​g​e​r​ ​t​h​a​n​ ​t​h​e​ ​t​o​p​i​c​ ​m​o​d​e​l​ ​c​a​n​ ​r​e​a​d​,​ ​s​o​ ​t​h​e​ ​t​o​p​i​c​ ​i​s​ ​n​o​t​ ​s​u​g​g​e​s​t​e​d​.​ ​S​h​o​r​t​e​n​ ​i​t​.
 			 */
 			too_long_note: string
 			/**
-			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​C​a​s​s​i​n​i​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​n​e​a​r​ ​t​h​e​ ​s​t​a​r​t​ ​o​f​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
+			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​Z​i​r​m​e​t​o​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​n​e​a​r​ ​t​h​e​ ​s​t​a​r​t​ ​o​f​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
 			 */
 			starter_note_opening: string
 			/**
-			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​C​a​s​s​i​n​i​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​n​e​a​r​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
+			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​Z​i​r​m​e​t​o​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​n​e​a​r​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
 			 */
 			starter_note_closing: string
 			/**
-			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​C​a​s​s​i​n​i​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​a​n​y​w​h​e​r​e​ ​i​n​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
+			 * B​u​i​l​t​-​i​n​ ​t​o​p​i​c​.​ ​Z​i​r​m​e​t​o​ ​l​o​o​k​s​ ​f​o​r​ ​t​y​p​i​c​a​l​ ​E​n​g​l​i​s​h​ ​p​h​r​a​s​e​s​ ​a​n​y​w​h​e​r​e​ ​i​n​ ​t​h​e​ ​m​e​e​t​i​n​g​,​ ​a​n​d​ ​o​n​e​ ​m​a​t​c​h​i​n​g​ ​p​a​s​s​a​g​e​ ​i​s​ ​e​n​o​u​g​h​.
 			 */
 			starter_note_anywhere: string
 			/**
-			 * W​i​t​h​ ​y​o​u​r​ ​o​w​n​ ​d​e​f​i​n​i​t​i​o​n​ ​t​h​i​s​ ​b​e​c​o​m​e​s​ ​a​n​ ​o​r​d​i​n​a​r​y​ ​t​o​p​i​c​:​ ​C​a​s​s​i​n​i​ ​s​t​o​p​s​ ​l​o​o​k​i​n​g​ ​f​o​r​ ​t​h​o​s​e​ ​p​h​r​a​s​e​s​ ​a​n​d​ ​s​u​g​g​e​s​t​s​ ​i​t​ ​o​n​l​y​ ​f​o​r​ ​l​o​n​g​e​r​ ​d​i​s​c​u​s​s​i​o​n​s​ ​t​h​a​t​ ​m​a​t​c​h​ ​y​o​u​r​ ​t​e​x​t​.​ ​I​t​s​ ​h​i​s​t​o​r​y​ ​c​a​n​ ​b​r​i​n​g​ ​t​h​e​ ​b​u​i​l​t​-​i​n​ ​w​o​r​d​i​n​g​ ​b​a​c​k​.
+			 * W​i​t​h​ ​y​o​u​r​ ​o​w​n​ ​d​e​f​i​n​i​t​i​o​n​ ​t​h​i​s​ ​b​e​c​o​m​e​s​ ​a​n​ ​o​r​d​i​n​a​r​y​ ​t​o​p​i​c​:​ ​Z​i​r​m​e​t​o​ ​s​t​o​p​s​ ​l​o​o​k​i​n​g​ ​f​o​r​ ​t​h​o​s​e​ ​p​h​r​a​s​e​s​ ​a​n​d​ ​s​u​g​g​e​s​t​s​ ​i​t​ ​o​n​l​y​ ​f​o​r​ ​l​o​n​g​e​r​ ​d​i​s​c​u​s​s​i​o​n​s​ ​t​h​a​t​ ​m​a​t​c​h​ ​y​o​u​r​ ​t​e​x​t​.​ ​I​t​s​ ​h​i​s​t​o​r​y​ ​c​a​n​ ​b​r​i​n​g​ ​t​h​e​ ​b​u​i​l​t​-​i​n​ ​w​o​r​d​i​n​g​ ​b​a​c​k​.
 			 */
 			starter_edit_warning: string
 			/**
@@ -9867,7 +9867,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			definition_invalid: RequiredParams<'limit|num'>
 			/**
-			 * C​a​s​s​i​n​i​ ​i​s​ ​s​t​i​l​l​ ​p​r​e​p​a​r​i​n​g​ ​i​t​s​ ​t​a​g​ ​i​n​d​e​x​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
+			 * Z​i​r​m​e​t​o​ ​i​s​ ​s​t​i​l​l​ ​p​r​e​p​a​r​i​n​g​ ​i​t​s​ ​t​a​g​ ​i​n​d​e​x​.​ ​T​r​y​ ​a​g​a​i​n​ ​i​n​ ​a​ ​m​o​m​e​n​t​.
 			 */
 			index_preparing: string
 		}
@@ -9899,7 +9899,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			waiting: string
 			/**
-			 * C​a​s​s​i​n​i​ ​i​s​ ​s​t​i​l​l​ ​p​r​e​p​a​r​i​n​g​ ​t​h​e​ ​t​o​p​i​c​s​.​ ​T​h​e​ ​p​r​e​v​i​e​w​ ​s​t​a​r​t​s​ ​b​y​ ​i​t​s​e​l​f​ ​w​h​e​n​ ​t​h​e​y​ ​a​r​e​ ​r​e​a​d​y​.
+			 * Z​i​r​m​e​t​o​ ​i​s​ ​s​t​i​l​l​ ​p​r​e​p​a​r​i​n​g​ ​t​h​e​ ​t​o​p​i​c​s​.​ ​T​h​e​ ​p​r​e​v​i​e​w​ ​s​t​a​r​t​s​ ​b​y​ ​i​t​s​e​l​f​ ​w​h​e​n​ ​t​h​e​y​ ​a​r​e​ ​r​e​a​d​y​.
 			 */
 			preparing: string
 			/**
@@ -9907,7 +9907,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			busy: string
 			/**
-			 * T​h​e​ ​p​r​e​v​i​e​w​ ​n​e​e​d​s​ ​t​h​e​ ​t​o​p​i​c​ ​m​o​d​e​l​,​ ​w​h​i​c​h​ ​i​s​ ​n​o​t​ ​r​e​a​d​y​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​c​h​e​c​k​ ​i​t​ ​i​n​ ​t​h​e​ ​C​a​s​s​i​n​i​ ​s​e​t​t​i​n​g​s​.
+			 * T​h​e​ ​p​r​e​v​i​e​w​ ​n​e​e​d​s​ ​t​h​e​ ​t​o​p​i​c​ ​m​o​d​e​l​,​ ​w​h​i​c​h​ ​i​s​ ​n​o​t​ ​r​e​a​d​y​ ​o​n​ ​t​h​i​s​ ​s​e​r​v​e​r​.​ ​A​n​ ​a​d​m​i​n​i​s​t​r​a​t​o​r​ ​c​a​n​ ​c​h​e​c​k​ ​i​t​ ​i​n​ ​t​h​e​ ​Z​i​r​m​e​t​o​ ​s​e​t​t​i​n​g​s​.
 			 */
 			model: string
 			/**
@@ -10684,7 +10684,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			missed: string
 			/**
-			 * O​f​ ​t​h​e​ ​p​a​s​s​a​g​e​s​ ​C​a​s​s​i​n​i​ ​w​o​u​l​d​ ​s​k​i​p​,​ ​t​h​e​s​e​ ​a​r​e​ ​t​h​e​ ​m​o​s​t​ ​s​i​m​i​l​a​r​ ​t​o​ ​y​o​u​r​ ​d​e​f​i​n​i​t​i​o​n​.​ ​I​f​ ​o​n​e​ ​b​e​l​o​n​g​s​ ​u​n​d​e​r​ ​t​h​i​s​ ​t​o​p​i​c​,​ ​t​r​y​ ​a​d​j​u​s​t​i​n​g​ ​t​h​e​ ​d​e​f​i​n​i​t​i​o​n​.
+			 * O​f​ ​t​h​e​ ​p​a​s​s​a​g​e​s​ ​Z​i​r​m​e​t​o​ ​w​o​u​l​d​ ​s​k​i​p​,​ ​t​h​e​s​e​ ​a​r​e​ ​t​h​e​ ​m​o​s​t​ ​s​i​m​i​l​a​r​ ​t​o​ ​y​o​u​r​ ​d​e​f​i​n​i​t​i​o​n​.​ ​I​f​ ​o​n​e​ ​b​e​l​o​n​g​s​ ​u​n​d​e​r​ ​t​h​i​s​ ​t​o​p​i​c​,​ ​t​r​y​ ​a​d​j​u​s​t​i​n​g​ ​t​h​e​ ​d​e​f​i​n​i​t​i​o​n​.
 			 */
 			missed_note: string
 			/**
@@ -10817,7 +10817,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			loading: string
 			/**
-			 * N​o​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​s​ ​r​i​g​h​t​ ​n​o​w​.​ ​C​a​s​s​i​n​i​ ​l​o​o​k​s​ ​a​t​ ​e​a​c​h​ ​r​o​o​m​ ​a​g​a​i​n​ ​a​f​t​e​r​ ​n​e​w​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​o​n​c​e​ ​a​ ​n​i​g​h​t​.
+			 * N​o​ ​p​r​o​p​o​s​e​d​ ​t​o​p​i​c​s​ ​r​i​g​h​t​ ​n​o​w​.​ ​Z​i​r​m​e​t​o​ ​l​o​o​k​s​ ​a​t​ ​e​a​c​h​ ​r​o​o​m​ ​a​g​a​i​n​ ​a​f​t​e​r​ ​n​e​w​ ​m​e​e​t​i​n​g​s​,​ ​a​n​d​ ​o​n​c​e​ ​a​ ​n​i​g​h​t​.
 			 */
 			empty: string
 			/**
@@ -10954,7 +10954,7 @@ export type NamespaceViewerTranslation = {
 		}
 		panel: {
 			/**
-			 * C​a​s​s​i​n​i​ ​s​u​g​g​e​s​t​s​ ​t​h​e​s​e​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​b​y​ ​c​o​m​p​a​r​i​n​g​ ​t​r​a​n​s​c​r​i​p​t​s​ ​w​i​t​h​ ​e​a​c​h​ ​d​e​f​i​n​i​t​i​o​n​.​ ​S​o​m​e​o​n​e​ ​c​o​n​f​i​r​m​s​ ​e​v​e​r​y​ ​s​u​g​g​e​s​t​i​o​n​ ​b​e​f​o​r​e​ ​i​t​ ​b​e​c​o​m​e​s​ ​a​ ​t​a​g​.
+			 * Z​i​r​m​e​t​o​ ​s​u​g​g​e​s​t​s​ ​t​h​e​s​e​ ​t​o​p​i​c​s​ ​f​o​r​ ​m​e​e​t​i​n​g​s​ ​b​y​ ​c​o​m​p​a​r​i​n​g​ ​t​r​a​n​s​c​r​i​p​t​s​ ​w​i​t​h​ ​e​a​c​h​ ​d​e​f​i​n​i​t​i​o​n​.​ ​S​o​m​e​o​n​e​ ​c​o​n​f​i​r​m​s​ ​e​v​e​r​y​ ​s​u​g​g​e​s​t​i​o​n​ ​b​e​f​o​r​e​ ​i​t​ ​b​e​c​o​m​e​s​ ​a​ ​t​a​g​.
 			 */
 			intro: string
 			/**
@@ -10978,7 +10978,7 @@ export type NamespaceViewerTranslation = {
 			 */
 			preparing: string
 			/**
-			 * P​r​e​p​a​r​i​n​g​:​ ​C​a​s​s​i​n​i​ ​h​a​s​ ​n​o​t​ ​r​e​a​d​ ​t​h​i​s​ ​d​e​f​i​n​i​t​i​o​n​ ​y​e​t​.​ ​T​h​e​ ​t​o​p​i​c​ ​i​s​ ​s​u​g​g​e​s​t​e​d​ ​o​n​c​e​ ​i​t​ ​h​a​s​.
+			 * P​r​e​p​a​r​i​n​g​:​ ​Z​i​r​m​e​t​o​ ​h​a​s​ ​n​o​t​ ​r​e​a​d​ ​t​h​i​s​ ​d​e​f​i​n​i​t​i​o​n​ ​y​e​t​.​ ​T​h​e​ ​t​o​p​i​c​ ​i​s​ ​s​u​g​g​e​s​t​e​d​ ​o​n​c​e​ ​i​t​ ​h​a​s​.
 			 */
 			preparing_note: string
 			/**
@@ -11105,13 +11105,13 @@ export type NamespaceViewerTranslation = {
 			 */
 			revision: RequiredParams<'revision' | 'when'>
 			/**
-			 * R​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​ ​·​ ​{​w​h​e​n​}​ ​·​ ​a​d​d​e​d​ ​b​y​ ​C​a​s​s​i​n​i
+			 * R​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​ ​·​ ​{​w​h​e​n​}​ ​·​ ​a​d​d​e​d​ ​b​y​ ​Z​i​r​m​e​t​o
 			 * @param {unknown} revision
 			 * @param {unknown} when
 			 */
 			revision_added: RequiredParams<'revision' | 'when'>
 			/**
-			 * R​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​ ​·​ ​{​w​h​e​n​}​ ​·​ ​r​e​w​o​r​d​e​d​ ​b​y​ ​C​a​s​s​i​n​i
+			 * R​e​v​i​s​i​o​n​ ​{​r​e​v​i​s​i​o​n​}​ ​·​ ​{​w​h​e​n​}​ ​·​ ​r​e​w​o​r​d​e​d​ ​b​y​ ​Z​i​r​m​e​t​o
 			 * @param {unknown} revision
 			 * @param {unknown} when
 			 */
@@ -11229,7 +11229,7 @@ export type NamespaceViewerTranslation = {
 	}
 	embed: {
 		/**
-		 * R​e​c​o​r​d​e​d​ ​w​i​t​h​ ​C​a​s​s​i​n​i
+		 * R​e​c​o​r​d​e​d​ ​w​i​t​h​ ​Z​i​r​m​e​t​o
 		 */
 		badge: string
 	}
@@ -11429,11 +11429,11 @@ export type TranslationFunctions = {
 			 */
 			point_guests: () => LocalizedString
 			/**
-			 * Cassini never creates a public link, and the people who receive a recording cannot reshare the file.
+			 * Zirmeto never creates a public link, and the people who receive a recording cannot reshare the file.
 			 */
 			point_no_reshare: () => LocalizedString
 			/**
-			 * Cassini never creates a public link. In public rooms, people can reshare the file if this Nextcloud allows it.
+			 * Zirmeto never creates a public link. In public rooms, people can reshare the file if this Nextcloud allows it.
 			 */
 			point_public_links: () => LocalizedString
 		}
@@ -11482,7 +11482,7 @@ export type TranslationFunctions = {
 		shell: {
 			app: {
 				/**
-				 * Cassini surfaces
+				 * Zirmeto surfaces
 				 */
 				nav_label: () => LocalizedString
 				/**
@@ -11500,11 +11500,11 @@ export type TranslationFunctions = {
 			}
 			load_error: {
 				/**
-				 * Cassini couldn't read these settings
+				 * Zirmeto couldn't read these settings
 				 */
 				title: () => LocalizedString
 				/**
-				 * Try again in a moment. If it still won't load, share the technical details below with Cassini support.
+				 * Try again in a moment. If it still won't load, share the technical details below with Zirmeto support.
 				 */
 				summary_default: () => LocalizedString
 				/**
@@ -11516,21 +11516,21 @@ export type TranslationFunctions = {
 				 */
 				summary_forbidden: () => LocalizedString
 				/**
-				 * Cassini's storage settings couldn't be found. If you just updated Cassini, check that the update has finished, then try again.
+				 * Zirmeto's storage settings couldn't be found. If you just updated Zirmeto, check that the update has finished, then try again.
 				 */
 				summary_not_found: () => LocalizedString
 				/**
-				 * Cassini couldn't respond right now. Wait a moment and try again.
+				 * Zirmeto couldn't respond right now. Wait a moment and try again.
 				 */
 				summary_server_error: () => LocalizedString
 				/**
-				 * Cassini couldn't be reached. Check your connection and try again.
+				 * Zirmeto couldn't be reached. Check your connection and try again.
 				 */
 				summary_unreachable: () => LocalizedString
 			}
 			room_names: {
 				/**
-				 * Could not reach Cassini. Your draft is still here.
+				 * Could not reach Zirmeto. Your draft is still here.
 				 */
 				unreachable: () => LocalizedString
 				/**
@@ -11542,7 +11542,7 @@ export type TranslationFunctions = {
 				 */
 				update_failed: () => LocalizedString
 				/**
-				 * Cassini returned an invalid room name. Refresh before trying again.
+				 * Zirmeto returned an invalid room name. Refresh before trying again.
 				 */
 				invalid_response: () => LocalizedString
 			}
@@ -11582,11 +11582,11 @@ export type TranslationFunctions = {
 				 */
 				upload_refused: (arg: { status: unknown }) => LocalizedString
 				/**
-				 * This upload is no longer registered with Cassini; add the file again.
+				 * This upload is no longer registered with Zirmeto; add the file again.
 				 */
 				upload_unregistered: () => LocalizedString
 				/**
-				 * Cassini stopped answering during the upload, so it was interrupted; add the file again.
+				 * Zirmeto stopped answering during the upload, so it was interrupted; add the file again.
 				 */
 				upload_unanswered: () => LocalizedString
 				/**
@@ -11598,7 +11598,7 @@ export type TranslationFunctions = {
 				 */
 				item_not_found: () => LocalizedString
 				/**
-				 * Cassini could not verify who you are; reload and try again.
+				 * Zirmeto could not verify who you are; reload and try again.
 				 */
 				identity_unverified: () => LocalizedString
 				/**
@@ -11606,7 +11606,7 @@ export type TranslationFunctions = {
 				 */
 				request_failed: (arg: { status: unknown }) => LocalizedString
 				/**
-				 * Cassini took too long to answer. Try again in a moment.
+				 * Zirmeto took too long to answer. Try again in a moment.
 				 */
 				request_timed_out: () => LocalizedString
 				/**
@@ -11614,11 +11614,11 @@ export type TranslationFunctions = {
 				 */
 				people_search_failed: (arg: { status: unknown }) => LocalizedString
 				/**
-				 * Cassini is busy right now. Try again in a moment.
+				 * Zirmeto is busy right now. Try again in a moment.
 				 */
 				refused_busy: () => LocalizedString
 				/**
-				 * Cassini took too long to answer. Check Recent imports below before trying again — your upload may already be there.
+				 * Zirmeto took too long to answer. Check Recent imports below before trying again — your upload may already be there.
 				 */
 				refused_timed_out: () => LocalizedString
 				/**
@@ -11644,7 +11644,7 @@ export type TranslationFunctions = {
 				 */
 				bundle_needs_meetings: () => LocalizedString
 				/**
-				 * Cassini could not read that request for a bundle.
+				 * Zirmeto could not read that request for a bundle.
 				 */
 				bundle_bad_request: () => LocalizedString
 				/**
@@ -11652,7 +11652,7 @@ export type TranslationFunctions = {
 				 */
 				bundle_not_found: () => LocalizedString
 				/**
-				 * Cassini could not read these meetings from Nextcloud.
+				 * Zirmeto could not read these meetings from Nextcloud.
 				 */
 				bundle_nextcloud_unreadable: () => LocalizedString
 				/**
@@ -11670,7 +11670,7 @@ export type TranslationFunctions = {
 				 */
 				title_failing: () => LocalizedString
 				/**
-				 * Cassini hasn't checked that it can save recordings
+				 * Zirmeto hasn't checked that it can save recordings
 				 */
 				title_unchecked: () => LocalizedString
 				/**
@@ -11694,7 +11694,7 @@ export type TranslationFunctions = {
 				 */
 				reader_recording: () => LocalizedString
 				/**
-				 * Cassini could not confirm its recordings setup.
+				 * Zirmeto could not confirm its recordings setup.
 				 */
 				cause_unknown: () => LocalizedString
 				cause: {
@@ -11703,15 +11703,15 @@ export type TranslationFunctions = {
 					 */
 					nextcloud_probe: () => LocalizedString
 					/**
-					 * Cassini could not confirm its recordings folder is private and writable.
+					 * Zirmeto could not confirm its recordings folder is private and writable.
 					 */
 					private_archive: () => LocalizedString
 					/**
-					 * Nextcloud file sharing is unavailable to the Cassini recordings account.
+					 * Nextcloud file sharing is unavailable to the Zirmeto recordings account.
 					 */
 					sharing_api: () => LocalizedString
 					/**
-					 * The Cassini recordings account does not exist.
+					 * The Zirmeto recordings account does not exist.
 					 */
 					owner_account: () => LocalizedString
 				}
@@ -11750,7 +11750,7 @@ export type TranslationFunctions = {
 				 */
 				accept_row_label: (arg: { title: unknown }) => LocalizedString
 				/**
-				 * Why? Your account accepts shared files by hand (Personal settings › Sharing), or this server asks everyone to. Cassini never accepts for you.
+				 * Why? Your account accepts shared files by hand (Personal settings › Sharing), or this server asks everyone to. Zirmeto never accepts for you.
 				 */
 				why_accept: () => LocalizedString
 				/**
@@ -12069,7 +12069,7 @@ export type TranslationFunctions = {
 					 */
 					signed_out: () => LocalizedString
 					/**
-					 * Cassini is not responding. It may be restarting, so wait a moment and try again. If it keeps happening, check that Cassini is enabled under Nextcloud's apps.
+					 * Zirmeto is not responding. It may be restarting, so wait a moment and try again. If it keeps happening, check that Zirmeto is enabled under Nextcloud's apps.
 					 */
 					not_responding: () => LocalizedString
 					/**
@@ -12077,7 +12077,7 @@ export type TranslationFunctions = {
 					 */
 					unreachable: () => LocalizedString
 					/**
-					 * Cassini answered with an error: {message}
+					 * Zirmeto answered with an error: {message}
 					 */
 					answered_with_error: (arg: { message: unknown }) => LocalizedString
 					/**
@@ -12179,7 +12179,7 @@ export type TranslationFunctions = {
 					 */
 					unknown: () => LocalizedString
 					/**
-					 * Cassini could not read this room's moderators during the call; only the starter received this recording.
+					 * Zirmeto could not read this room's moderators during the call; only the starter received this recording.
 					 */
 					no_moderators: () => LocalizedString
 					/**
@@ -12669,15 +12669,15 @@ export type TranslationFunctions = {
 				}
 				summary: {
 					/**
-					 * {count|num} {{recording was|recordings were}} published before Cassini wrote the recording time into the file itself. Browse already shows the right time; writing it into the {{file|files}} makes it travel with downloads, the Nextcloud apps and the cassini command line.
+					 * {count|num} {{recording was|recordings were}} published before Zirmeto wrote the recording time into the file itself. Browse already shows the right time; writing it into the {{file|files}} makes it travel with downloads, the Nextcloud apps and the zirmeto command line.
 					 */
 					needed: (arg: { count: number }) => LocalizedString
 					/**
-					 * Cassini is still counting, so this number may grow; you can start once it has finished.
+					 * Zirmeto is still counting, so this number may grow; you can start once it has finished.
 					 */
 					still_counting: () => LocalizedString
 					/**
-					 * Cassini is checking which past recordings were published before it wrote the recording time into the file itself.
+					 * Zirmeto is checking which past recordings were published before it wrote the recording time into the file itself.
 					 */
 					checking: () => LocalizedString
 					/**
@@ -12689,7 +12689,7 @@ export type TranslationFunctions = {
 					 */
 					running_done: (arg: { count: number, done: number }) => LocalizedString
 					/**
-					 * Cassini works on {{one|up to ??}} at a time, {seconds|num} {{second|seconds}} apart, so it stays out of Nextcloud's way.
+					 * Zirmeto works on {{one|up to ??}} at a time, {seconds|num} {{second|seconds}} apart, so it stays out of Nextcloud's way.
 					 */
 					pace: (arg: { seconds: number, workers: number | string | boolean }) => LocalizedString
 					/**
@@ -12717,7 +12717,7 @@ export type TranslationFunctions = {
 					 */
 					done: (arg: { done: unknown }) => LocalizedString
 					/**
-					 * Cassini could not read the migration's progress.
+					 * Zirmeto could not read the migration's progress.
 					 */
 					unknown: () => LocalizedString
 				}
@@ -12765,11 +12765,11 @@ export type TranslationFunctions = {
 				}
 				notices: {
 					/**
-					 * Each recording is saved again by Cassini's {account} account, over the same file: its shares, links and file id stay as they are, and the audio is unchanged.
+					 * Each recording is saved again by Zirmeto's {account} account, over the same file: its shares, links and file id stay as they are, and the audio is unchanged.
 					 */
 					saved_again: (arg: { account: unknown }) => LocalizedString
 					/**
-					 * Cassini could not read Nextcloud's capabilities, so it cannot tell whether the Activity and Notifications apps or file versioning are enabled.
+					 * Zirmeto could not read Nextcloud's capabilities, so it cannot tell whether the Activity and Notifications apps or file versioning are enabled.
 					 */
 					unreadable: () => LocalizedString
 					/**
@@ -12777,11 +12777,11 @@ export type TranslationFunctions = {
 					 */
 					unreadable_defaults: () => LocalizedString
 					/**
-					 * With Nextcloud's defaults the change is not emailed and not sent as a notification: both are off for “A file or folder has been changed”. An administrator can change those defaults under Administration settings › Activity, and each person can turn them on in their own Activity settings. Cassini cannot read either. Anyone who turned notifications on gets one per recording; anyone who turned email on finds the changes in their activity email, which Nextcloud collects and sends at the frequency they chose rather than one per change.
+					 * With Nextcloud's defaults the change is not emailed and not sent as a notification: both are off for “A file or folder has been changed”. An administrator can change those defaults under Administration settings › Activity, and each person can turn them on in their own Activity settings. Zirmeto cannot read either. Anyone who turned notifications on gets one per recording; anyone who turned email on finds the changes in their activity email, which Nextcloud collects and sends at the frequency they chose rather than one per change.
 					 */
 					email_defaults: () => LocalizedString
 					/**
-					 * File versioning is enabled, so the file as it was before is kept as an earlier version in the {account} account. It takes disk space but does not count against that account's quota. Nextcloud expires versions by versions_retention_obligation in its config.php, which Cassini cannot read, and by the Versions app's limit of half the account's free space, past which the oldest go first.
+					 * File versioning is enabled, so the file as it was before is kept as an earlier version in the {account} account. It takes disk space but does not count against that account's quota. Nextcloud expires versions by versions_retention_obligation in its config.php, which Zirmeto cannot read, and by the Versions app's limit of half the account's free space, past which the oldest go first.
 					 */
 					versioning_on: (arg: { account: unknown }) => LocalizedString
 					/**
@@ -12933,7 +12933,7 @@ export type TranslationFunctions = {
 					 */
 					calculate: () => LocalizedString
 					/**
-					 * Cassini’s operator connection is not available.
+					 * Zirmeto’s operator connection is not available.
 					 */
 					no_operator: () => LocalizedString
 					/**
@@ -13218,7 +13218,7 @@ export type TranslationFunctions = {
 				 */
 				password_unavailable: () => LocalizedString
 				/**
-				 * This version of Cassini can't run the "{action}" step.
+				 * This version of Zirmeto can't run the "{action}" step.
 				 */
 				unknown_step: (arg: { action: unknown }) => LocalizedString
 			}
@@ -13236,7 +13236,7 @@ export type TranslationFunctions = {
 				 */
 				checking: () => LocalizedString
 				/**
-				 * What Cassini needs to record and search meetings, and what to do when something needs attention.
+				 * What Zirmeto needs to record and search meetings, and what to do when something needs attention.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -13288,7 +13288,7 @@ export type TranslationFunctions = {
 				 */
 				raise_limit: () => LocalizedString
 				/**
-				 * Nextcloud lets each account create 20 shares every 10 minutes, and Cassini shares every recording from its {account} account. These commands raise the limit for every account's share creation:
+				 * Nextcloud lets each account create 20 shares every 10 minutes, and Zirmeto shares every recording from its {account} account. These commands raise the limit for every account's share creation:
 				 */
 				raise_limit_body: (arg: { account: unknown }) => LocalizedString
 				/**
@@ -13324,7 +13324,7 @@ export type TranslationFunctions = {
 				 */
 				open_talk_admin: () => LocalizedString
 				/**
-				 * Cassini picks the recording up by itself, so there is no need to reload this page.
+				 * Zirmeto picks the recording up by itself, so there is no need to reload this page.
 				 */
 				test_picks_up: () => LocalizedString
 				/**
@@ -13341,11 +13341,11 @@ export type TranslationFunctions = {
 					 */
 					title: () => LocalizedString
 					/**
-					 * Use the signaling server’s internal client secret. This is different from the recording-backend secret, which Cassini generates itself.
+					 * Use the signaling server’s internal client secret. This is different from the recording-backend secret, which Zirmeto generates itself.
 					 */
 					intro: () => LocalizedString
 					/**
-					 * Managed by deployment configuration. Change {variable} in Cassini’s deploy options.
+					 * Managed by deployment configuration. Change {variable} in Zirmeto’s deploy options.
 					 */
 					managed: (arg: { variable: unknown }) => LocalizedString
 					/**
@@ -13365,17 +13365,17 @@ export type TranslationFunctions = {
 					 */
 					save: () => LocalizedString
 					/**
-					 * This is the internal secret your Talk signaling server is configured with. Cassini cannot read it from Talk, which is why it is asked for here.
+					 * This is the internal secret your Talk signaling server is configured with. Zirmeto cannot read it from Talk, which is why it is asked for here.
 					 */
 					why: () => LocalizedString
 				}
 				backend: {
 					/**
-					 * Use Cassini as Talk’s recording backend
+					 * Use Zirmeto as Talk’s recording backend
 					 */
 					title: () => LocalizedString
 					/**
-					 * Talk needs Cassini's recording-server URL and its recording secret. Cassini generates the secret itself but cannot write Talk's configuration, so the values have to be given to Talk. On Nextcloud All-in-One, also turn off AIO's Talk Recording-server and set NEXTCLOUD_KEEP_DISABLED_APPS=true, or AIO removes these values every time Nextcloud starts. That setting also stops AIO removing other apps you disable later; see AIO restart persistence in Cassini's install guide.
+					 * Talk needs Zirmeto's recording-server URL and its recording secret. Zirmeto generates the secret itself but cannot write Talk's configuration, so the values have to be given to Talk. On Nextcloud All-in-One, also turn off AIO's Talk Recording-server and set NEXTCLOUD_KEEP_DISABLED_APPS=true, or AIO removes these values every time Nextcloud starts. That setting also stops AIO removing other apps you disable later; see AIO restart persistence in Zirmeto's install guide.
 					 */
 					intro: () => LocalizedString
 					/**
@@ -13389,11 +13389,11 @@ export type TranslationFunctions = {
 					 */
 					title: () => LocalizedString
 					/**
-					 * Cassini makes itself a conversation for this and waits. The recording is started from Talk, by you, exactly as a real one would be — which is what makes it worth running.
+					 * Zirmeto makes itself a conversation for this and waits. The recording is started from Talk, by you, exactly as a real one would be — which is what makes it worth running.
 					 */
 					intro: () => LocalizedString
 					/**
-					 * Press Prepare test. Cassini creates a conversation named “Cassini recording test” in your name, so that you can moderate it — Talk’s Start recording action belongs to a conversation’s moderators.
+					 * Press Prepare test. Zirmeto creates a conversation named “Zirmeto recording test” in your name, so that you can moderate it — Talk’s Start recording action belongs to a conversation’s moderators.
 					 */
 					step_prepare: () => LocalizedString
 					/**
@@ -13413,7 +13413,7 @@ export type TranslationFunctions = {
 					 */
 					step_done: () => LocalizedString
 					/**
-					 * A recording captures a call, so the call needs someone in it: Cassini joins to record, not to talk. The conversation and the test recording are both ordinary ones, and can be deleted afterwards.
+					 * A recording captures a call, so the call needs someone in it: Zirmeto joins to record, not to talk. The conversation and the test recording are both ordinary ones, and can be deleted afterwards.
 					 */
 					note: () => LocalizedString
 					/**
@@ -13443,22 +13443,22 @@ export type TranslationFunctions = {
 				settings_note: () => LocalizedString
 				repair_config: {
 					/**
-					 * Cassini’s saved configuration cannot be read
+					 * Zirmeto’s saved configuration cannot be read
 					 */
 					title: () => LocalizedString
 					/**
-					 * Ask your server administrator to check Cassini’s persistent volume and restore {file} from backup, then restart Cassini and check again.
+					 * Ask your server administrator to check Zirmeto’s persistent volume and restore {file} from backup, then restart Zirmeto and check again.
 					 */
 					body: (arg: { file: unknown }) => LocalizedString
 				}
 			}
 			console: {
 				/**
-				 * Cassini Control Panel
+				 * Zirmeto Control Panel
 				 */
 				page_title: () => LocalizedString
 				/**
-				 * Operator control panel for Cassini jobs, history, and selected-run inspection.
+				 * Operator control panel for Zirmeto jobs, history, and selected-run inspection.
 				 */
 				page_description: () => LocalizedString
 				nav: {
@@ -13483,7 +13483,7 @@ export type TranslationFunctions = {
 					 */
 					recordings: () => LocalizedString
 					/**
-					 * Support Cassini
+					 * Support Zirmeto
 					 */
 					support: () => LocalizedString
 					/**
@@ -14100,7 +14100,7 @@ export type TranslationFunctions = {
 			}
 			support_bundle: {
 				/**
-				 * Cassini support
+				 * Zirmeto support
 				 */
 				region_label: () => LocalizedString
 				/**
@@ -14168,7 +14168,7 @@ export type TranslationFunctions = {
 				 */
 				error_timeout: () => LocalizedString
 				/**
-				 * Couldn’t reach Cassini. Check your connection and try again.
+				 * Couldn’t reach Zirmeto. Check your connection and try again.
 				 */
 				error_unreachable: () => LocalizedString
 				/**
@@ -14180,7 +14180,7 @@ export type TranslationFunctions = {
 				 */
 				error_forbidden: () => LocalizedString
 				/**
-				 * Support bundles aren’t available on this Cassini installation yet.
+				 * Support bundles aren’t available on this Zirmeto installation yet.
 				 */
 				error_unavailable: () => LocalizedString
 				/**
@@ -14192,7 +14192,7 @@ export type TranslationFunctions = {
 				 */
 				error_failed: () => LocalizedString
 				/**
-				 * Cassini didn’t return a support bundle. Sign in again and retry.
+				 * Zirmeto didn’t return a support bundle. Sign in again and retry.
 				 */
 				error_not_a_bundle: () => LocalizedString
 				/**
@@ -14216,11 +14216,11 @@ export type TranslationFunctions = {
 			}
 			support_panel: {
 				/**
-				 * Support Cassini
+				 * Support Zirmeto
 				 */
 				title: () => LocalizedString
 				/**
-				 * Cassini is built by Codemyriad, a small, independent team. Here's how you can help the project, and how we can help you.
+				 * Zirmeto is built by Codemyriad, a small, independent team. Here's how you can help the project, and how we can help you.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -14228,19 +14228,19 @@ export type TranslationFunctions = {
 				 */
 				fund_heading: () => LocalizedString
 				/**
-				 * Cassini is free software, and every feature will stay free. If it's useful to you, you can support its development with any amount from €2. It unlocks no features, just some good karma.
+				 * Zirmeto is free software, and every feature will stay free. If it's useful to you, you can support its development with any amount from €2. It unlocks no features, just some good karma.
 				 */
 				fund_body: () => LocalizedString
 				/**
-				 * Support Cassini
+				 * Support Zirmeto
 				 */
 				fund_button: () => LocalizedString
 				/**
-				 * Payment is handled by Stripe and goes to Codemyriad, the team that builds Cassini.
+				 * Payment is handled by Stripe and goes to Codemyriad, the team that builds Zirmeto.
 				 */
 				fund_fine_print: () => LocalizedString
 				/**
-				 * Running Cassini for an organisation?
+				 * Running Zirmeto for an organisation?
 				 */
 				setup_heading: () => LocalizedString
 				/**
@@ -14268,7 +14268,7 @@ export type TranslationFunctions = {
 				 */
 				connection_not_checked: () => LocalizedString
 				/**
-				 * Cassini could not check disk space and ffmpeg on the recording volume.
+				 * Zirmeto could not check disk space and ffmpeg on the recording volume.
 				 */
 				host_checks_unavailable: () => LocalizedString
 				/**
@@ -14276,23 +14276,23 @@ export type TranslationFunctions = {
 				 */
 				host_not_checked: () => LocalizedString
 				/**
-				 * The signaling server accepted Cassini and advertises media support. A test recording verifies the actual call path.
+				 * The signaling server accepted Zirmeto and advertises media support. A test recording verifies the actual call path.
 				 */
 				hpb_authenticated: () => LocalizedString
 				/**
-				 * Talk names a High Performance Backend. Whether Cassini can authenticate to it is what the Talk connection check below establishes.
+				 * Talk names a High Performance Backend. Whether Zirmeto can authenticate to it is what the Talk connection check below establishes.
 				 */
 				hpb_declared_unverified: () => LocalizedString
 				/**
-				 * Talk names a High Performance Backend, and the internal secret comes from Cassini's deployment configuration. Whether that secret is the right one is what this check establishes.
+				 * Talk names a High Performance Backend, and the internal secret comes from Zirmeto's deployment configuration. Whether that secret is the right one is what this check establishes.
 				 */
 				hpb_declared_unverified_secret_from_env: () => LocalizedString
 				/**
-				 * Talk names a High Performance Backend and an internal secret is saved. Whether Cassini can authenticate with it is what this check establishes.
+				 * Talk names a High Performance Backend and an internal secret is saved. Whether Zirmeto can authenticate with it is what this check establishes.
 				 */
 				hpb_declared_unverified_secret_saved: () => LocalizedString
 				/**
-				 * Recording cannot work until Talk has a High Performance Backend. Cassini records by joining the call as a hidden participant, and Talk only allows that through standalone signaling — here it is signalling by itself. Nothing else about Talk is affected.
+				 * Recording cannot work until Talk has a High Performance Backend. Zirmeto records by joining the call as a hidden participant, and Talk only allows that through standalone signaling — here it is signalling by itself. Nothing else about Talk is affected.
 				 */
 				hpb_disabled: () => LocalizedString
 				/**
@@ -14300,7 +14300,7 @@ export type TranslationFunctions = {
 				 */
 				hpb_missing: () => LocalizedString
 				/**
-				 * Whether Talk has a High Performance Backend has not been established yet, and Cassini can only record through one.
+				 * Whether Talk has a High Performance Backend has not been established yet, and Zirmeto can only record through one.
 				 */
 				hpb_not_checked: () => LocalizedString
 				/**
@@ -14312,7 +14312,7 @@ export type TranslationFunctions = {
 				 */
 				internal_clients_disabled: (arg: { setting: unknown }) => LocalizedString
 				/**
-				 * Talk has a High Performance Backend, and Cassini needs that server's internal secret to join calls invisibly. This is not a Nextcloud setting: it belongs to the signaling server, which is why Cassini cannot read it for you.
+				 * Talk has a High Performance Backend, and Zirmeto needs that server's internal secret to join calls invisibly. This is not a Nextcloud setting: it belongs to the signaling server, which is why Zirmeto cannot read it for you.
 				 */
 				internal_secret_missing: () => LocalizedString
 				/**
@@ -14320,23 +14320,23 @@ export type TranslationFunctions = {
 				 */
 				internal_secret_missing_unverified: () => LocalizedString
 				/**
-				 * Nothing answered at the Nextcloud address Cassini was given: the connection was refused.
+				 * Nothing answered at the Nextcloud address Zirmeto was given: the connection was refused.
 				 */
 				nextcloud_connection_refused: () => LocalizedString
 				/**
-				 * Cassini could not find Nextcloud at the address it was given: the name does not resolve from Cassini's container.
+				 * Zirmeto could not find Nextcloud at the address it was given: the name does not resolve from Zirmeto's container.
 				 */
 				nextcloud_host_not_found: () => LocalizedString
 				/**
-				 * Nextcloud returned a server error while Cassini was reading Talk's settings.
+				 * Nextcloud returned a server error while Zirmeto was reading Talk's settings.
 				 */
 				nextcloud_server_error: () => LocalizedString
 				/**
-				 * Nextcloud did not answer in time at the address Cassini was given.
+				 * Nextcloud did not answer in time at the address Zirmeto was given.
 				 */
 				nextcloud_timeout: () => LocalizedString
 				/**
-				 * Cassini reached Nextcloud but does not trust its certificate, so it did not read Talk's settings.
+				 * Zirmeto reached Nextcloud but does not trust its certificate, so it did not read Talk's settings.
 				 */
 				nextcloud_tls_untrusted: () => LocalizedString
 				/**
@@ -14352,23 +14352,23 @@ export type TranslationFunctions = {
 				 */
 				probe_failed: () => LocalizedString
 				/**
-				 * Talk refused Cassini. Cassini is not set up as Talk's recording backend yet, or the recording secret Talk has does not match Cassini's. If this comes back after every Nextcloud restart, update or backup, something in Nextcloud's startup is resetting Talk's recording backend. Nextcloud All-in-One does this by default.
+				 * Talk refused Zirmeto. Zirmeto is not set up as Talk's recording backend yet, or the recording secret Talk has does not match Zirmeto's. If this comes back after every Nextcloud restart, update or backup, something in Nextcloud's startup is resetting Talk's recording backend. Nextcloud All-in-One does this by default.
 				 */
 				recording_auth_rejected: () => LocalizedString
 				/**
-				 * Talk accepted Cassini's recording credential.
+				 * Talk accepted Zirmeto's recording credential.
 				 */
 				recording_auth_verified: () => LocalizedString
 				/**
-				 * Cassini has no recording secret. It creates one when it starts and keeps it on its data volume, and that did not succeed.
+				 * Zirmeto has no recording secret. It creates one when it starts and keeps it on its data volume, and that did not succeed.
 				 */
 				recording_secret_missing: () => LocalizedString
 				/**
-				 * Configure Cassini's recording credential and connect Talk first.
+				 * Configure Zirmeto's recording credential and connect Talk first.
 				 */
 				recording_secret_missing_connection: () => LocalizedString
 				/**
-				 * Cassini could not read its saved recording setup, so its Talk credentials cannot be confirmed.
+				 * Zirmeto could not read its saved recording setup, so its Talk credentials cannot be confirmed.
 				 */
 				setup_store_unreadable: () => LocalizedString
 				/**
@@ -14376,15 +14376,15 @@ export type TranslationFunctions = {
 				 */
 				sharing_not_checked: () => LocalizedString
 				/**
-				 * Nextcloud's sharing settings let Cassini share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse.
+				 * Nextcloud's sharing settings let Zirmeto share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse.
 				 */
 				sharing_permitted: () => LocalizedString
 				/**
-				 * Nextcloud did not answer in time when Cassini read its sharing settings, so whether they let it share recordings is not known.
+				 * Nextcloud did not answer in time when Zirmeto read its sharing settings, so whether they let it share recordings is not known.
 				 */
 				sharing_policy_check_timed_out: () => LocalizedString
 				/**
-				 * Cassini could not read Nextcloud's sharing settings, so whether they let it share recordings is not known.
+				 * Zirmeto could not read Nextcloud's sharing settings, so whether they let it share recordings is not known.
 				 */
 				sharing_policy_unreadable: () => LocalizedString
 				/**
@@ -14392,7 +14392,7 @@ export type TranslationFunctions = {
 				 */
 				signaling_auth_failed: () => LocalizedString
 				/**
-				 * The signaling server does not recognise this Nextcloud as one of its backends. Check its backend configuration and the URL Cassini reaches Nextcloud on.
+				 * The signaling server does not recognise this Nextcloud as one of its backends. Check its backend configuration and the URL Zirmeto reaches Nextcloud on.
 				 */
 				signaling_backend_rejected: () => LocalizedString
 				/**
@@ -14400,7 +14400,7 @@ export type TranslationFunctions = {
 				 */
 				signaling_handshake_failed: () => LocalizedString
 				/**
-				 * Cassini could not read Talk's signaling configuration, so it cannot tell whether a High Performance Backend is available.
+				 * Zirmeto could not read Talk's signaling configuration, so it cannot tell whether a High Performance Backend is available.
 				 */
 				signaling_mode_unknown: () => LocalizedString
 				/**
@@ -14408,11 +14408,11 @@ export type TranslationFunctions = {
 				 */
 				signaling_unreachable: () => LocalizedString
 				/**
-				 * Cassini currently blocks recording on its stored storage status. Review the storage details below and check again after repairing them.
+				 * Zirmeto currently blocks recording on its stored storage status. Review the storage details below and check again after repairing them.
 				 */
 				storage_admission_blocked: () => LocalizedString
 				/**
-				 * Cassini cannot store or share recordings in Nextcloud yet. The storage details name the step that failed.
+				 * Zirmeto cannot store or share recordings in Nextcloud yet. The storage details name the step that failed.
 				 */
 				storage_incomplete: () => LocalizedString
 				/**
@@ -14424,19 +14424,19 @@ export type TranslationFunctions = {
 				 */
 				storage_not_probed: () => LocalizedString
 				/**
-				 * Cassini can store recordings in Nextcloud: its own account exists, its recordings folder is writable, and Nextcloud's sharing API answers. Whether its shares are accepted is the Recording sharing check.
+				 * Zirmeto can store recordings in Nextcloud: its own account exists, its recordings folder is writable, and Nextcloud's sharing API answers. Whether its shares are accepted is the Recording sharing check.
 				 */
 				storage_ready: () => LocalizedString
 				/**
-				 * Cassini's configured Talk backend URL addresses Cassini's own AppAPI proxy, so requests for Talk's settings never reach Talk. Clear {variable} unless a deployment genuinely needs an override; Talk sends the correct backend URL with each recording request.
+				 * Zirmeto's configured Talk backend URL addresses Zirmeto's own AppAPI proxy, so requests for Talk's settings never reach Talk. Clear {variable} unless a deployment genuinely needs an override; Talk sends the correct backend URL with each recording request.
 				 */
 				talk_backend_url_invalid_app_api_proxy: (arg: { variable: unknown }) => LocalizedString
 				/**
-				 * Cassini's configured Talk backend URL is not a usable base URL. It must be a plain http(s) URL with no query or fragment. Clear {variable} unless a deployment genuinely needs an override.
+				 * Zirmeto's configured Talk backend URL is not a usable base URL. It must be a plain http(s) URL with no query or fragment. Clear {variable} unless a deployment genuinely needs an override.
 				 */
 				talk_backend_url_invalid_not_a_base_url: (arg: { variable: unknown }) => LocalizedString
 				/**
-				 * Talk's recording settings are unavailable: either the Talk app is not enabled, or the conversation Cassini checks with is gone. Check the Talk app, then run this check again — Cassini will make a new conversation if it needs one.
+				 * Talk's recording settings are unavailable: either the Talk app is not enabled, or the conversation Zirmeto checks with is gone. Check the Talk app, then run this check again — Zirmeto will make a new conversation if it needs one.
 				 */
 				talk_or_room_unavailable: () => LocalizedString
 				/**
@@ -14452,7 +14452,7 @@ export type TranslationFunctions = {
 				 */
 				test_failed_at_stage: (arg: { stage: unknown }) => LocalizedString
 				/**
-				 * Cassini is waiting for a recording started in the test room.
+				 * Zirmeto is waiting for a recording started in the test room.
 				 */
 				test_waiting_for_talk: () => LocalizedString
 				/**
@@ -14472,11 +14472,11 @@ export type TranslationFunctions = {
 				 */
 				test_playback: () => LocalizedString
 				/**
-				 * Cassini's check conversation could not be resolved. Run this check again and Cassini will make a new one.
+				 * Zirmeto's check conversation could not be resolved. Run this check again and Zirmeto will make a new one.
 				 */
 				test_room_invalid: () => LocalizedString
 				/**
-				 * Cassini could not create the conversation it checks the connection with. Check that Talk is installed and that Cassini's account may create conversations.
+				 * Zirmeto could not create the conversation it checks the connection with. Check that Talk is installed and that Zirmeto's account may create conversations.
 				 */
 				test_room_unavailable: () => LocalizedString
 			}
@@ -14528,11 +14528,11 @@ export type TranslationFunctions = {
 				 */
 				group: (arg: { group: unknown }) => LocalizedString
 				/**
-				 * Nobody can receive recordings. Nextcloud's “Allow apps to use the Share API” is off, so every share Cassini makes is refused and no new meetings can be published.
+				 * Nobody can receive recordings. Nextcloud's “Allow apps to use the Share API” is off, so every share Zirmeto makes is refused and no new meetings can be published.
 				 */
 				share_api_off: () => LocalizedString
 				/**
-				 * Nobody can receive recordings. Nextcloud's “Exclude some groups from sharing” lists {groups}, and Cassini shares from its {account} account, which is in {{that group|those groups}}. Every share is refused, so no new meetings can be published.
+				 * Nobody can receive recordings. Nextcloud's “Exclude some groups from sharing” lists {groups}, and Zirmeto shares from its {account} account, which is in {{that group|those groups}}. Every share is refused, so no new meetings can be published.
 				 */
 				excluded_groups: (arg: { account: unknown, count: number | string | boolean, groups: unknown }) => LocalizedString
 				/**
@@ -14540,11 +14540,11 @@ export type TranslationFunctions = {
 				 */
 				no_allowed_group: () => LocalizedString
 				/**
-				 * Nobody can receive recordings. Nextcloud's “Limit sharing to some groups” allows only {groups}, and Cassini shares from its {account} account, which is in none of them. Every share is refused, so no new meetings can be published.
+				 * Nobody can receive recordings. Nextcloud's “Limit sharing to some groups” allows only {groups}, and Zirmeto shares from its {account} account, which is in none of them. Every share is refused, so no new meetings can be published.
 				 */
 				not_in_allowed_groups: (arg: { account: unknown, groups: unknown }) => LocalizedString
 				/**
-				 * Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its {account} account, which is in no group. Every share is refused, so no new meetings can be published.
+				 * Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its {account} account, which is in no group. Every share is refused, so no new meetings can be published.
 				 */
 				in_no_group: (arg: { account: unknown }) => LocalizedString
 				/**
@@ -14552,11 +14552,11 @@ export type TranslationFunctions = {
 				 */
 				groups_ignored: (arg: { account: unknown, groups: unknown }) => LocalizedString
 				/**
-				 * Only members of {groups} can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its {account} account, which is only in {groups}. Anyone outside these groups cannot open the recordings of their meetings, and a recording they start is not published at all.
+				 * Only members of {groups} can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its {account} account, which is only in {groups}. Anyone outside these groups cannot open the recordings of their meetings, and a recording they start is not published at all.
 				 */
 				only_groups: (arg: { account: unknown, groups: unknown }) => LocalizedString
 				/**
-				 * Only administrators can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its {account} account, which is only in {groups}, the administrators' group. Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all.
+				 * Only administrators can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its {account} account, which is only in {groups}, the administrators' group. Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all.
 				 */
 				only_admins: (arg: { account: unknown, groups: unknown }) => LocalizedString
 				/**
@@ -14570,11 +14570,11 @@ export type TranslationFunctions = {
 				 */
 				index_unavailable: () => LocalizedString
 				/**
-				 * Cassini could not read the archive inventory, so search coverage is unknown.
+				 * Zirmeto could not read the archive inventory, so search coverage is unknown.
 				 */
 				inventory_unreadable: () => LocalizedString
 				/**
-				 * Cassini could not read the search index, so archive search coverage is unknown.
+				 * Zirmeto could not read the search index, so archive search coverage is unknown.
 				 */
 				index_unreadable: () => LocalizedString
 				/**
@@ -14590,7 +14590,7 @@ export type TranslationFunctions = {
 				 */
 				not_checked: () => LocalizedString
 				/**
-				 * Cassini has not listed the archive yet, so older recordings may not be counted.
+				 * Zirmeto has not listed the archive yet, so older recordings may not be counted.
 				 */
 				not_listed: () => LocalizedString
 				/**
@@ -14673,7 +14673,7 @@ export type TranslationFunctions = {
 					 */
 					index_unavailable: () => LocalizedString
 					/**
-					 * The last re-index could not read the settings AppAPI gives Cassini, so trying again would fail the same way.
+					 * The last re-index could not read the settings AppAPI gives Zirmeto, so trying again would fail the same way.
 					 */
 					environment: () => LocalizedString
 					/**
@@ -14688,7 +14688,7 @@ export type TranslationFunctions = {
 				 */
 				allow_sharing_for_everyone: () => LocalizedString
 				/**
-				 * Cassini reads them as the Nextcloud administrator it acts as. Check that Nextcloud is reachable and that account is still an administrator, then check again
+				 * Zirmeto reads them as the Nextcloud administrator it acts as. Check that Nextcloud is reachable and that account is still an administrator, then check again
 				 */
 				check_admin_account: () => LocalizedString
 				/**
@@ -14700,15 +14700,15 @@ export type TranslationFunctions = {
 				 */
 				check_affected_transcripts: () => LocalizedString
 				/**
-				 * Check that Cassini's data volume is mounted and writable: the search index is kept on it
+				 * Check that Zirmeto's data volume is mounted and writable: the search index is kept on it
 				 */
 				check_data_volume_search: () => LocalizedString
 				/**
-				 * Check that Cassini's data volume is mounted and writable: the secret is saved next to its database
+				 * Check that Zirmeto's data volume is mounted and writable: the secret is saved next to its database
 				 */
 				check_data_volume_secret: () => LocalizedString
 				/**
-				 * Check that no firewall between Cassini's container and Nextcloud drops the connection
+				 * Check that no firewall between Zirmeto's container and Nextcloud drops the connection
 				 */
 				check_firewall: () => LocalizedString
 				/**
@@ -14736,7 +14736,7 @@ export type TranslationFunctions = {
 				 */
 				check_search_index: () => LocalizedString
 				/**
-				 * Check that Cassini's search index database is available, then check again
+				 * Check that Zirmeto's search index database is available, then check again
 				 */
 				check_search_index_available: () => LocalizedString
 				/**
@@ -14752,7 +14752,7 @@ export type TranslationFunctions = {
 				 */
 				create_directory: (arg: { path: unknown }) => LocalizedString
 				/**
-				 * Cassini is running without its AppAPI settings ({variables}). Deploy it through AppAPI rather than starting its container by hand
+				 * Zirmeto is running without its AppAPI settings ({variables}). Deploy it through AppAPI rather than starting its container by hand
 				 */
 				deploy_through_appapi: (arg: { variables: unknown }) => LocalizedString
 				/**
@@ -14780,7 +14780,7 @@ export type TranslationFunctions = {
 				 */
 				fix_tmpdir: (arg: { variable: unknown }) => LocalizedString
 				/**
-				 * change into a writable working directory or fix directory permissions before running Cassini
+				 * change into a writable working directory or fix directory permissions before running Zirmeto
 				 */
 				fix_workdir_permissions: () => LocalizedString
 				/**
@@ -14804,11 +14804,11 @@ export type TranslationFunctions = {
 				 */
 				lift_group_restriction: () => LocalizedString
 				/**
-				 * The address Cassini uses must also match the name the certificate was issued for
+				 * The address Zirmeto uses must also match the name the certificate was issued for
 				 */
 				match_certificate_name: () => LocalizedString
 				/**
-				 * Cassini reaches Nextcloud at {nextcloud_url}, or at {backend_url} when that is set. The address has to work from inside Cassini's container, not only from your browser
+				 * Zirmeto reaches Nextcloud at {nextcloud_url}, or at {backend_url} when that is set. The address has to work from inside Zirmeto's container, not only from your browser
 				 */
 				nextcloud_address: (arg: { backend_url: unknown, nextcloud_url: unknown }) => LocalizedString
 				/**
@@ -14824,7 +14824,7 @@ export type TranslationFunctions = {
 				 */
 				read_nextcloud_log: (arg: { file: unknown }) => LocalizedString
 				/**
-				 * The full error is in Cassini's log. On the Docker host:
+				 * The full error is in Zirmeto's log. On the Docker host:
 				 */
 				read_search_backfill_log: () => LocalizedString
 				/**
@@ -14832,11 +14832,11 @@ export type TranslationFunctions = {
 				 */
 				recheck_slow_nextcloud: () => LocalizedString
 				/**
-				 * Check Recording storage again so Cassini can list the archive, then check search again
+				 * Check Recording storage again so Zirmeto can list the archive, then check search again
 				 */
 				recheck_storage_to_list_archive: () => LocalizedString
 				/**
-				 * Disable and re-enable Cassini in Nextcloud, which re-runs its setup
+				 * Disable and re-enable Zirmeto in Nextcloud, which re-runs its setup
 				 */
 				reenable_app: () => LocalizedString
 				/**
@@ -14848,15 +14848,15 @@ export type TranslationFunctions = {
 				 */
 				replace_with_directory: (arg: { path: unknown }) => LocalizedString
 				/**
-				 * Then restart Cassini by disabling and re-enabling it in Nextcloud's apps
+				 * Then restart Zirmeto by disabling and re-enabling it in Nextcloud's apps
 				 */
 				restart_app: () => LocalizedString
 				/**
-				 * Then restart Cassini by disabling and re-enabling it in Nextcloud's apps, which creates the secret again
+				 * Then restart Zirmeto by disabling and re-enabling it in Nextcloud's apps, which creates the secret again
 				 */
 				restart_app_new_secret: () => LocalizedString
 				/**
-				 * Check that Cassini's persistent volume is mounted and writable, then restore {file} from a backup if it is missing
+				 * Check that Zirmeto's persistent volume is mounted and writable, then restore {file} from a backup if it is missing
 				 */
 				restore_setup_store: (arg: { file: unknown }) => LocalizedString
 				/**
@@ -14864,7 +14864,7 @@ export type TranslationFunctions = {
 				 */
 				retry_reindex: () => LocalizedString
 				/**
-				 * Or set one yourself in {variable}, in Cassini's deploy options. A secret set there always wins
+				 * Or set one yourself in {variable}, in Zirmeto's deploy options. A secret set there always wins
 				 */
 				set_recording_secret: (arg: { variable: unknown }) => LocalizedString
 				/**
@@ -14880,7 +14880,7 @@ export type TranslationFunctions = {
 				 */
 				unexclude_groups: (arg: { groups: unknown }) => LocalizedString
 				/**
-				 * A self-signed or private certificate is not trusted from inside Cassini's container. Use a publicly trusted certificate on Nextcloud, or point {backend_url} at an address whose certificate Cassini trusts
+				 * A self-signed or private certificate is not trusted from inside Zirmeto's container. Use a publicly trusted certificate on Nextcloud, or point {backend_url} at an address whose certificate Zirmeto trusts
 				 */
 				use_trusted_certificate: (arg: { backend_url: unknown }) => LocalizedString
 				/**
@@ -14916,11 +14916,11 @@ export type TranslationFunctions = {
 			}
 			error: {
 				/**
-				 * this deployment has no delivered files Cassini can rewrite
+				 * this deployment has no delivered files Zirmeto can rewrite
 				 */
 				migration_not_applicable: () => LocalizedString
 				/**
-				 * Cassini is still counting the past recordings that need this; try again once it has finished
+				 * Zirmeto is still counting the past recordings that need this; try again once it has finished
 				 */
 				migration_still_counting: () => LocalizedString
 				/**
@@ -14944,7 +14944,7 @@ export type TranslationFunctions = {
 				 */
 				test_not_published: () => LocalizedString
 				/**
-				 * Cassini could not create a test room in Talk. Check that Talk is installed and reachable, then try again.
+				 * Zirmeto could not create a test room in Talk. Check that Talk is installed and reachable, then try again.
 				 */
 				test_room_create_failed: () => LocalizedString
 				/**
@@ -15076,7 +15076,7 @@ export type TranslationFunctions = {
 				 */
 				loading_inventory: () => LocalizedString
 				/**
-				 * Downloads are disabled. Prepare a package with {pack} on a connected machine, copy it here, and run {import} inside this server's Cassini runtime. Imported models appear here automatically.
+				 * Downloads are disabled. Prepare a package with {pack} on a connected machine, copy it here, and run {import} inside this server's Zirmeto runtime. Imported models appear here automatically.
 				 */
 				downloads_disabled: (arg: { import: unknown, pack: unknown }) => LocalizedString
 				/**
@@ -15184,7 +15184,7 @@ export type TranslationFunctions = {
 				 */
 				hw_no_gpu_forced: () => LocalizedString
 				/**
-				 * For faster transcription, run Cassini's CUDA image on a server with a GPU.
+				 * For faster transcription, run Zirmeto's CUDA image on a server with a GPU.
 				 */
 				hw_cuda_tip: () => LocalizedString
 				/**
@@ -15220,7 +15220,7 @@ export type TranslationFunctions = {
 				 */
 				field_template: () => LocalizedString
 				/**
-				 * The workflow Cassini ships
+				 * The workflow Zirmeto ships
 				 */
 				template_shipped: () => LocalizedString
 				/**
@@ -15336,7 +15336,7 @@ export type TranslationFunctions = {
 				 */
 				search_limit: () => LocalizedString
 				/**
-				 * Cassini, casino, casini
+				 * Zirmeto, casino, casini
 			Eisbuk, ice book, icebook
 				 */
 				search_placeholder: () => LocalizedString
@@ -15371,7 +15371,7 @@ export type TranslationFunctions = {
 				 */
 				heading: () => LocalizedString
 				/**
-				 * How long Cassini keeps each kind of file. Saving never deletes anything immediately.
+				 * How long Zirmeto keeps each kind of file. Saving never deletes anything immediately.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -15557,7 +15557,7 @@ export type TranslationFunctions = {
 				 */
 				region_label: () => LocalizedString
 				/**
-				 * Choose how long Cassini keeps recordings
+				 * Choose how long Zirmeto keeps recordings
 				 */
 				title: () => LocalizedString
 				/**
@@ -15623,7 +15623,7 @@ export type TranslationFunctions = {
 				 */
 				heading: () => LocalizedString
 				/**
-				 * For Cassini to tell apart several people talking on one device in a call, download this model. Anyone who can read the meeting can then split that device's audio into separate voices from its participant list. It runs on this server's CPU, only when someone asks.
+				 * For Zirmeto to tell apart several people talking on one device in a call, download this model. Anyone who can read the meeting can then split that device's audio into separate voices from its participant list. It runs on this server's CPU, only when someone asks.
 				 */
 				description: () => LocalizedString
 				/**
@@ -15657,7 +15657,7 @@ export type TranslationFunctions = {
 				 */
 				optional: () => LocalizedString
 				/**
-				 * Not available in this server's Cassini build
+				 * Not available in this server's Zirmeto build
 				 */
 				state_unsupported: () => LocalizedString
 				/**
@@ -15675,11 +15675,11 @@ export type TranslationFunctions = {
 				 */
 				progress_label: () => LocalizedString
 				/**
-				 * For Cassini to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.
+				 * For Zirmeto to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.
 				 */
 				description: () => LocalizedString
 				/**
-				 * Cassini suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.
+				 * Zirmeto suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.
 				 */
 				description_unsupported: () => LocalizedString
 				/**
@@ -15687,7 +15687,7 @@ export type TranslationFunctions = {
 				 */
 				preview_note: () => LocalizedString
 				/**
-				 * Topic suggestions need Cassini running as a Nextcloud app.
+				 * Topic suggestions need Zirmeto running as a Nextcloud app.
 				 */
 				needs_nextcloud: () => LocalizedString
 				/**
@@ -15695,7 +15695,7 @@ export type TranslationFunctions = {
 				 */
 				switch_label: () => LocalizedString
 				/**
-				 * This server's Cassini build cannot run this model, so topic suggestions cannot work here. Only Cassini's amd64 (x86-64) build can run it.
+				 * This server's Zirmeto build cannot run this model, so topic suggestions cannot work here. Only Zirmeto's amd64 (x86-64) build can run it.
 				 */
 				unsupported: () => LocalizedString
 				/**
@@ -15703,7 +15703,7 @@ export type TranslationFunctions = {
 				 */
 				not_ready: () => LocalizedString
 				/**
-				 * Paused: this server's Cassini build cannot run the model.
+				 * Paused: this server's Zirmeto build cannot run the model.
 				 */
 				paused_unsupported: () => LocalizedString
 				/**
@@ -15715,11 +15715,11 @@ export type TranslationFunctions = {
 				 */
 				paused_model_unavailable: () => LocalizedString
 				/**
-				 * Paused: Nextcloud does not answer for the recordings folder. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.
+				 * Paused: Nextcloud does not answer for the recordings folder. Zirmeto tries again on its own within 15 minutes; no meeting counts as failed meanwhile.
 				 */
 				paused_archive_unavailable: () => LocalizedString
 				/**
-				 * Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.
+				 * Paused: the model could not read the topic definitions. Zirmeto tries again on its own within 15 minutes; no meeting counts as failed meanwhile.
 				 */
 				paused_definitions_failed: () => LocalizedString
 				/**
@@ -15925,7 +15925,7 @@ export type TranslationFunctions = {
 			}
 			password_reveal: {
 				/**
-				 * The Cassini service account's password
+				 * The Zirmeto service account's password
 				 */
 				dialog_label: () => LocalizedString
 				/**
@@ -15933,7 +15933,7 @@ export type TranslationFunctions = {
 				 */
 				save_now: (arg: { user: unknown }) => LocalizedString
 				/**
-				 * This is the only time it's shown. Cassini doesn't store it and can't show it again. You only need it to sign in as {user} yourself; Cassini connects another way. If you lose it, set a new one here.
+				 * This is the only time it's shown. Zirmeto doesn't store it and can't show it again. You only need it to sign in as {user} yourself; Zirmeto connects another way. If you lose it, set a new one here.
 				 */
 				only_time: (arg: { user: unknown }) => LocalizedString
 				/**
@@ -16035,7 +16035,7 @@ export type TranslationFunctions = {
 				 */
 				checking: () => LocalizedString
 				/**
-				 * Cassini needs its recordings account before it can publish.
+				 * Zirmeto needs its recordings account before it can publish.
 				 */
 				needs_account: () => LocalizedString
 				/**
@@ -16137,7 +16137,7 @@ export type TranslationFunctions = {
 				 */
 				optional_badge: () => LocalizedString
 				/**
-				 * Where Cassini sends transcripts for summaries and insights.
+				 * Where Zirmeto sends transcripts for summaries and insights.
 				 */
 				subtitle: () => LocalizedString
 				/**
@@ -16391,7 +16391,7 @@ export type TranslationFunctions = {
 				 */
 				heading: () => LocalizedString
 				/**
-				 * Send recording and summary events to Windmill, n8n or your own service. Use them to act when a meeting is recorded, published or summarised. Every message is signed, so your service can check it came from Cassini. Events come from every recorded meeting on this Nextcloud, in every room, including one-to-one calls.
+				 * Send recording and summary events to Windmill, n8n or your own service. Use them to act when a meeting is recorded, published or summarised. Every message is signed, so your service can check it came from Zirmeto. Events come from every recorded meeting on this Nextcloud, in every room, including one-to-one calls.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -16423,7 +16423,7 @@ export type TranslationFunctions = {
 				 */
 				load_failed_title: () => LocalizedString
 				/**
-				 * Cassini could not use its saved webhook settings when it started. It is not sending events until you set up the receiver again.
+				 * Zirmeto could not use its saved webhook settings when it started. It is not sending events until you set up the receiver again.
 				 */
 				load_failed_text: () => LocalizedString
 				/**
@@ -16451,7 +16451,7 @@ export type TranslationFunctions = {
 				 */
 				secret_set: () => LocalizedString
 				/**
-				 * Hidden once saved. Your receiver uses it to check that each message came from Cassini.
+				 * Hidden once saved. Your receiver uses it to check that each message came from Zirmeto.
 				 */
 				secret_hidden: () => LocalizedString
 				/**
@@ -16551,7 +16551,7 @@ export type TranslationFunctions = {
 				 */
 				test_no_answer: (arg: { error: unknown }) => LocalizedString
 				/**
-				 * Not sent. This address is link-local or a cloud metadata service, and Cassini never connects to those. Use your receiver's address on your network or the internet.
+				 * Not sent. This address is link-local or a cloud metadata service, and Zirmeto never connects to those. Use your receiver's address on your network or the internet.
 				 */
 				test_address_not_allowed: () => LocalizedString
 				/**
@@ -16559,7 +16559,7 @@ export type TranslationFunctions = {
 				 */
 				test_not_configured: () => LocalizedString
 				/**
-				 * No answer in time. Either the receiver is slow or Cassini could not be reached.
+				 * No answer in time. Either the receiver is slow or Zirmeto could not be reached.
 				 */
 				test_gateway_timeout: () => LocalizedString
 				/**
@@ -16595,7 +16595,7 @@ export type TranslationFunctions = {
 				 */
 				url_placeholder: () => LocalizedString
 				/**
-				 * Cassini sends a {post} with a JSON body. Redirects are not followed.
+				 * Zirmeto sends a {post} with a JSON body. Redirects are not followed.
 				 */
 				url_help: (arg: { post: unknown }) => LocalizedString
 				/**
@@ -16647,7 +16647,7 @@ export type TranslationFunctions = {
 				 */
 				select_all: () => LocalizedString
 				/**
-				 * Cassini sends only the events you tick. Events added in later versions stay off until you tick them here.
+				 * Zirmeto sends only the events you tick. Events added in later versions stay off until you tick them here.
 				 */
 				events_help: () => LocalizedString
 				/**
@@ -16659,7 +16659,7 @@ export type TranslationFunctions = {
 				 */
 				error_url: () => LocalizedString
 				/**
-				 * This address is link-local or a cloud metadata service, and Cassini never connects to those. Use your receiver's address on your network or the internet.
+				 * This address is link-local or a cloud metadata service, and Zirmeto never connects to those. Use your receiver's address on your network or the internet.
 				 */
 				error_address_not_allowed: () => LocalizedString
 				/**
@@ -16683,7 +16683,7 @@ export type TranslationFunctions = {
 				 */
 				error_events: () => LocalizedString
 				/**
-				 * This version of Cassini does not know one of these events. Tick them again.
+				 * This version of Zirmeto does not know one of these events. Tick them again.
 				 */
 				error_event_unknown: () => LocalizedString
 				/**
@@ -16963,7 +16963,7 @@ export type TranslationFunctions = {
 				 */
 				built_in_heading: () => LocalizedString
 				/**
-				 * Shipped with Cassini. Duplicate one to change it.
+				 * Shipped with Zirmeto. Duplicate one to change it.
 				 */
 				built_in_note: () => LocalizedString
 				/**
@@ -17027,19 +17027,19 @@ export type TranslationFunctions = {
 				 */
 				pick_a_meeting: () => LocalizedString
 				/**
-				 * Cassini could not read the list of insights.
+				 * Zirmeto could not read the list of insights.
 				 */
 				list_unreadable: () => LocalizedString
 				/**
-				 * Cassini could not read the operator's answer.
+				 * Zirmeto could not read the operator's answer.
 				 */
 				answer_unreadable: () => LocalizedString
 				/**
-				 * Cassini does not understand this insight record (status {status}).
+				 * Zirmeto does not understand this insight record (status {status}).
 				 */
 				record_not_understood: (arg: { status: unknown }) => LocalizedString
 				/**
-				 * Cassini could not read that request for an insight.
+				 * Zirmeto could not read that request for an insight.
 				 */
 				request_unreadable: () => LocalizedString
 				/**
@@ -17072,53 +17072,53 @@ export type TranslationFunctions = {
 				delete_running: () => LocalizedString
 				unreachable: {
 					/**
-					 * Could not reach Cassini to start the insight{detail}.
+					 * Could not reach Zirmeto to start the insight{detail}.
 					 */
 					create: (arg: { detail: unknown }) => LocalizedString
 					/**
-					 * Could not reach Cassini to list your insights{detail}.
+					 * Could not reach Zirmeto to list your insights{detail}.
 					 */
 					list: (arg: { detail: unknown }) => LocalizedString
 					/**
-					 * Could not reach Cassini to read the insight{detail}.
+					 * Could not reach Zirmeto to read the insight{detail}.
 					 */
 					read: (arg: { detail: unknown }) => LocalizedString
 					/**
-					 * Could not reach Cassini to retry the insight{detail}.
+					 * Could not reach Zirmeto to retry the insight{detail}.
 					 */
 					retry: (arg: { detail: unknown }) => LocalizedString
 					/**
-					 * Could not reach Cassini to rename the insight{detail}.
+					 * Could not reach Zirmeto to rename the insight{detail}.
 					 */
 					rename: (arg: { detail: unknown }) => LocalizedString
 					/**
-					 * Could not reach Cassini to delete the insight{detail}.
+					 * Could not reach Zirmeto to delete the insight{detail}.
 					 */
 					'delete': (arg: { detail: unknown }) => LocalizedString
 				}
-				cassini_failed: {
+				zirmeto_failed: {
 					/**
-					 * Cassini could not start the insight.
+					 * Zirmeto could not start the insight.
 					 */
 					create: () => LocalizedString
 					/**
-					 * Cassini could not list your insights.
+					 * Zirmeto could not list your insights.
 					 */
 					list: () => LocalizedString
 					/**
-					 * Cassini could not read the insight.
+					 * Zirmeto could not read the insight.
 					 */
 					read: () => LocalizedString
 					/**
-					 * Cassini could not retry the insight.
+					 * Zirmeto could not retry the insight.
 					 */
 					retry: () => LocalizedString
 					/**
-					 * Cassini could not rename the insight.
+					 * Zirmeto could not rename the insight.
 					 */
 					rename: () => LocalizedString
 					/**
-					 * Cassini could not delete the insight. Its document may still be in your Files.
+					 * Zirmeto could not delete the insight. Its document may still be in your Files.
 					 */
 					'delete': () => LocalizedString
 				}
@@ -17247,15 +17247,15 @@ export type TranslationFunctions = {
 		browse: {
 			app: {
 				/**
-				 * {title} | Cassini Viewer
+				 * {title} | Zirmeto Viewer
 				 */
 				document_title_meeting: (arg: { title: unknown }) => LocalizedString
 				/**
-				 * Cassini Meetings
+				 * Zirmeto Meetings
 				 */
 				document_title_list: () => LocalizedString
 				/**
-				 * Cassini Viewer
+				 * Zirmeto Viewer
 				 */
 				document_title_default: () => LocalizedString
 				/**
@@ -17521,7 +17521,7 @@ export type TranslationFunctions = {
 				 */
 				empty_body: () => LocalizedString
 				/**
-				 * Moving from another Cassini?
+				 * Moving from another Zirmeto?
 				 */
 				empty_import_lead: () => LocalizedString
 				/**
@@ -17947,7 +17947,7 @@ export type TranslationFunctions = {
 				 */
 				checking: () => LocalizedString
 				/**
-				 * This name is shared with everyone who can access this room in Cassini.
+				 * This name is shared with everyone who can access this room in Zirmeto.
 				 */
 				scope: () => LocalizedString
 				/**
@@ -18001,7 +18001,7 @@ export type TranslationFunctions = {
 				 */
 				step_add: (arg: { placeholder: unknown, title: unknown }) => LocalizedString
 				/**
-				 * Add Cassini to your agent
+				 * Add Zirmeto to your agent
 				 */
 				step_add_title: () => LocalizedString
 				/**
@@ -18031,7 +18031,7 @@ export type TranslationFunctions = {
 				 */
 				title: () => LocalizedString
 				/**
-				 * Download a support bundle and send it to whoever runs Cassini for you.
+				 * Download a support bundle and send it to whoever runs Zirmeto for you.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -18065,7 +18065,7 @@ export type TranslationFunctions = {
 				 */
 				close: () => LocalizedString
 				/**
-				 * Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json). Or add an audio recording made anywhere, and Cassini makes it a meeting.
+				 * Add meetings downloaded from Zirmeto, here or on another Nextcloud: the recording (.opus), or just its transcript (.json). Or add an audio recording made anywhere, and Zirmeto makes it a meeting.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -18085,7 +18085,7 @@ export type TranslationFunctions = {
 				 */
 				choose_files: () => LocalizedString
 				/**
-				 * Speaker names, tags and the summary come with a Cassini file. An audio recording is transcribed and summarised here, with one speaker for the whole recording. You choose who can see each meeting before it is added.
+				 * Speaker names, tags and the summary come with a Zirmeto file. An audio recording is transcribed and summarised here, with one speaker for the whole recording. You choose who can see each meeting before it is added.
 				 */
 				note: () => LocalizedString
 				/**
@@ -18101,7 +18101,7 @@ export type TranslationFunctions = {
 				 */
 				files_label: () => LocalizedString
 				/**
-				 * Not a meeting file from Cassini or an audio recording, so it was skipped.
+				 * Not a meeting file from Zirmeto or an audio recording, so it was skipped.
 				 */
 				not_a_meeting: () => LocalizedString
 				/**
@@ -18281,7 +18281,7 @@ export type TranslationFunctions = {
 				 */
 				failed_timed_out: () => LocalizedString
 				/**
-				 * Not a valid meeting file from Cassini
+				 * Not a valid meeting file from Zirmeto
 				 */
 				failed_invalid_file: () => LocalizedString
 				/**
@@ -18289,7 +18289,7 @@ export type TranslationFunctions = {
 				 */
 				failed_duplicate: () => LocalizedString
 				/**
-				 * This recording is already in Cassini, in a meeting you can't open
+				 * This recording is already in Zirmeto, in a meeting you can't open
 				 */
 				failed_duplicate_hidden: () => LocalizedString
 				/**
@@ -18381,7 +18381,7 @@ export type TranslationFunctions = {
 				 */
 				sharing_waiting: (arg: { count: number }) => LocalizedString
 				/**
-				 * Nextcloud lets Cassini create only 20 shares every 10 minutes. Cassini will share this meeting with {names} as soon as it can; nobody needs to do anything.
+				 * Nextcloud lets Zirmeto create only 20 shares every 10 minutes. Zirmeto will share this meeting with {names} as soon as it can; nobody needs to do anything.
 				 */
 				sharing_waiting_title: (arg: { names: unknown }) => LocalizedString
 				/**
@@ -18441,11 +18441,11 @@ export type TranslationFunctions = {
 				 */
 				file_unreadable: () => LocalizedString
 				/**
-				 * This file is damaged or incomplete, so it was skipped. If it came from Cassini, download it again and retry.
+				 * This file is damaged or incomplete, so it was skipped. If it came from Zirmeto, download it again and retry.
 				 */
 				file_damaged: () => LocalizedString
 				/**
-				 * This file was made by a newer version of Cassini, so it was skipped. Ask your administrator to update Cassini.
+				 * This file was made by a newer version of Zirmeto, so it was skipped. Ask your administrator to update Zirmeto.
 				 */
 				file_newer: () => LocalizedString
 				/**
@@ -18453,7 +18453,7 @@ export type TranslationFunctions = {
 				 */
 				file_duplicate: () => LocalizedString
 				/**
-				 * This recording is already in Cassini, in a meeting you can't open, so it was skipped.
+				 * This recording is already in Zirmeto, in a meeting you can't open, so it was skipped.
 				 */
 				file_duplicate_hidden: () => LocalizedString
 				/**
@@ -18477,11 +18477,11 @@ export type TranslationFunctions = {
 				 */
 				access_visible: () => LocalizedString
 				/**
-				 * Cassini no longer has this recording. You can import it again.
+				 * Zirmeto no longer has this recording. You can import it again.
 				 */
 				access_gone: () => LocalizedString
 				/**
-				 * Cassini can't tell who has this meeting. Ask your administrator.
+				 * Zirmeto can't tell who has this meeting. Ask your administrator.
 				 */
 				access_no_one: () => LocalizedString
 				/**
@@ -18489,7 +18489,7 @@ export type TranslationFunctions = {
 				 */
 				access_limited: () => LocalizedString
 				/**
-				 * Cassini can't send notifications here. Ask your administrator.
+				 * Zirmeto can't send notifications here. Ask your administrator.
 				 */
 				access_unavailable: () => LocalizedString
 				/**
@@ -19517,11 +19517,11 @@ export type TranslationFunctions = {
 				 */
 				error_busy: () => LocalizedString
 				/**
-				 * Cassini could not accept these changes.
+				 * Zirmeto could not accept these changes.
 				 */
 				error_invalid: () => LocalizedString
 				/**
-				 * Cassini could not accept these changes. {detail}
+				 * Zirmeto could not accept these changes. {detail}
 				 */
 				error_invalid_detail: (arg: { detail: unknown }) => LocalizedString
 				/**
@@ -19541,7 +19541,7 @@ export type TranslationFunctions = {
 				 */
 				error_unavailable: () => LocalizedString
 				/**
-				 * This Cassini doesn't hold each participant's own audio for this recording — it was imported, or made before Cassini kept it.
+				 * This Zirmeto doesn't hold each participant's own audio for this recording — it was imported, or made before Zirmeto kept it.
 				 */
 				reason_no_job: () => LocalizedString
 				/**
@@ -19553,11 +19553,11 @@ export type TranslationFunctions = {
 				 */
 				reason_no_transcript: () => LocalizedString
 				/**
-				 * Voice separation is not installed on this server. An administrator can download it in Cassini's Settings.
+				 * Voice separation is not installed on this server. An administrator can download it in Zirmeto's Settings.
 				 */
 				reason_diarization_unavailable: () => LocalizedString
 				/**
-				 * This recording was processed again and the new version was not published. An administrator can run it again from Cassini Admin.
+				 * This recording was processed again and the new version was not published. An administrator can run it again from Zirmeto Admin.
 				 */
 				reason_unpublished_rebuild: () => LocalizedString
 				/**
@@ -20004,7 +20004,7 @@ export type TranslationFunctions = {
 				}
 				interrupted: {
 					/**
-					 * Cassini restarted before this insight finished
+					 * Zirmeto restarted before this insight finished
 					 */
 					title: () => LocalizedString
 					/**
@@ -20193,7 +20193,7 @@ export type TranslationFunctions = {
 			}
 			'export': {
 				/**
-				 * Written by Cassini on {date}
+				 * Written by Zirmeto on {date}
 				 */
 				written_by: (arg: { date: unknown }) => LocalizedString
 				/**
@@ -20379,23 +20379,23 @@ export type TranslationFunctions = {
 				 */
 				topic_notice: () => LocalizedString
 				/**
-				 * Too long for Cassini: this definition is longer than the topic model can read, so the topic is not suggested. Shorten it.
+				 * Too long for Zirmeto: this definition is longer than the topic model can read, so the topic is not suggested. Shorten it.
 				 */
 				too_long_note: () => LocalizedString
 				/**
-				 * Built-in topic. Cassini looks for typical English phrases near the start of the meeting, and one matching passage is enough.
+				 * Built-in topic. Zirmeto looks for typical English phrases near the start of the meeting, and one matching passage is enough.
 				 */
 				starter_note_opening: () => LocalizedString
 				/**
-				 * Built-in topic. Cassini looks for typical English phrases near the end of the meeting, and one matching passage is enough.
+				 * Built-in topic. Zirmeto looks for typical English phrases near the end of the meeting, and one matching passage is enough.
 				 */
 				starter_note_closing: () => LocalizedString
 				/**
-				 * Built-in topic. Cassini looks for typical English phrases anywhere in the meeting, and one matching passage is enough.
+				 * Built-in topic. Zirmeto looks for typical English phrases anywhere in the meeting, and one matching passage is enough.
 				 */
 				starter_note_anywhere: () => LocalizedString
 				/**
-				 * With your own definition this becomes an ordinary topic: Cassini stops looking for those phrases and suggests it only for longer discussions that match your text. Its history can bring the built-in wording back.
+				 * With your own definition this becomes an ordinary topic: Zirmeto stops looking for those phrases and suggests it only for longer discussions that match your text. Its history can bring the built-in wording back.
 				 */
 				starter_edit_warning: () => LocalizedString
 				/**
@@ -20509,7 +20509,7 @@ export type TranslationFunctions = {
 				 */
 				definition_invalid: (arg: { limit: number }) => LocalizedString
 				/**
-				 * Cassini is still preparing its tag index. Try again in a moment.
+				 * Zirmeto is still preparing its tag index. Try again in a moment.
 				 */
 				index_preparing: () => LocalizedString
 			}
@@ -20539,7 +20539,7 @@ export type TranslationFunctions = {
 				 */
 				waiting: () => LocalizedString
 				/**
-				 * Cassini is still preparing the topics. The preview starts by itself when they are ready.
+				 * Zirmeto is still preparing the topics. The preview starts by itself when they are ready.
 				 */
 				preparing: () => LocalizedString
 				/**
@@ -20547,7 +20547,7 @@ export type TranslationFunctions = {
 				 */
 				busy: () => LocalizedString
 				/**
-				 * The preview needs the topic model, which is not ready on this server. An administrator can check it in the Cassini settings.
+				 * The preview needs the topic model, which is not ready on this server. An administrator can check it in the Zirmeto settings.
 				 */
 				model: () => LocalizedString
 				/**
@@ -21221,7 +21221,7 @@ export type TranslationFunctions = {
 				 */
 				missed: () => LocalizedString
 				/**
-				 * Of the passages Cassini would skip, these are the most similar to your definition. If one belongs under this topic, try adjusting the definition.
+				 * Of the passages Zirmeto would skip, these are the most similar to your definition. If one belongs under this topic, try adjusting the definition.
 				 */
 				missed_note: () => LocalizedString
 				/**
@@ -21343,7 +21343,7 @@ export type TranslationFunctions = {
 				 */
 				loading: () => LocalizedString
 				/**
-				 * No proposed topics right now. Cassini looks at each room again after new meetings, and once a night.
+				 * No proposed topics right now. Zirmeto looks at each room again after new meetings, and once a night.
 				 */
 				empty: () => LocalizedString
 				/**
@@ -21465,7 +21465,7 @@ export type TranslationFunctions = {
 			}
 			panel: {
 				/**
-				 * Cassini suggests these topics for meetings by comparing transcripts with each definition. Someone confirms every suggestion before it becomes a tag.
+				 * Zirmeto suggests these topics for meetings by comparing transcripts with each definition. Someone confirms every suggestion before it becomes a tag.
 				 */
 				intro: () => LocalizedString
 				/**
@@ -21489,7 +21489,7 @@ export type TranslationFunctions = {
 				 */
 				preparing: () => LocalizedString
 				/**
-				 * Preparing: Cassini has not read this definition yet. The topic is suggested once it has.
+				 * Preparing: Zirmeto has not read this definition yet. The topic is suggested once it has.
 				 */
 				preparing_note: () => LocalizedString
 				/**
@@ -21601,11 +21601,11 @@ export type TranslationFunctions = {
 				 */
 				revision: (arg: { revision: unknown, when: unknown }) => LocalizedString
 				/**
-				 * Revision {revision} · {when} · added by Cassini
+				 * Revision {revision} · {when} · added by Zirmeto
 				 */
 				revision_added: (arg: { revision: unknown, when: unknown }) => LocalizedString
 				/**
-				 * Revision {revision} · {when} · reworded by Cassini
+				 * Revision {revision} · {when} · reworded by Zirmeto
 				 */
 				revision_reworded: (arg: { revision: unknown, when: unknown }) => LocalizedString
 				/**
@@ -21712,7 +21712,7 @@ export type TranslationFunctions = {
 		}
 		embed: {
 			/**
-			 * Recorded with Cassini
+			 * Recorded with Zirmeto
 			 */
 			badge: () => LocalizedString
 		}

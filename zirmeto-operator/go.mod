@@ -1,4 +1,4 @@
-module cassini-operator
+module zirmeto-operator
 
 go 1.25.0
 
@@ -28,8 +28,8 @@ require (
 )
 
 require (
-	cassini-annotations v0.0.0
+	zirmeto-annotations v0.0.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 )
 
-replace cassini-annotations => ../cassini-annotations
+replace zirmeto-annotations => ../zirmeto-annotations

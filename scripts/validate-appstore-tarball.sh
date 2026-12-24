@@ -3,16 +3,16 @@
 #
 # Runs against a built tarball with no secrets, so CI can gate an upload
 # without App Store credentials. Checks:
-#   - every entry is under a single `gocassini/` root
-#   - gocassini/appinfo/info.xml exists and parses
-#   - <id> is gocassini
+#   - every entry is under a single `zirmeto/` root
+#   - zirmeto/appinfo/info.xml exists and parses
+#   - <id> is zirmeto
 #   - <version> equals the requested release version
 #   - the Docker <image-tag> equals the requested version
 #   - the archive is below 20 MiB and info.xml below 512 KiB (store limits)
 #   - info.xml validates the way apps.nextcloud.com does: pre-info.xslt then
 #     info.xsd (see the store-schema note below)
 #   - no private key / certificate / CSR material is present
-#   - gocassini/appinfo/signature.json exists when --signed is given
+#   - zirmeto/appinfo/signature.json exists when --signed is given
 #
 #   ./scripts/validate-appstore-tarball.sh --version 0.3.0-alpha.1 --tarball path.tar.gz
 #   ./scripts/validate-appstore-tarball.sh --version 0.3.0-alpha.1 --tarball path.tar.gz --signed
@@ -30,7 +30,7 @@ MAX_INFO_BYTES=$((512 * 1024))     # App Store info.xml ceiling: 512 KiB
 FORBIDDEN_EXT_RE='\.(key|pem|crt|csr|p12|pfx)$'
 
 # Store metadata schema. apps.nextcloud.com runs info.xml through pre-info.xslt
-# (which drops elements outside the base schema, e.g. Cassini's
+# (which drops elements outside the base schema, e.g. Zirmeto's
 # <external-app><routes>) and THEN validates the result against info.xsd —
 # validating info.xml against the XSD directly false-fails an ExApp manifest.
 # Vendored under spec/appstore/ so this runs offline and reproducibly; override
@@ -83,12 +83,12 @@ main() {
   local entries
   entries="$(tar -tzf "$tarball")" || { echo "error: cannot read $tarball" >&2; return 1; }
 
-  # Single gocassini/ root.
+  # Single zirmeto/ root.
   local line
   while IFS= read -r line; do
     [[ -z "$line" ]] && continue
-    if [[ "$line" != gocassini/* && "$line" != "gocassini" ]]; then
-      bad "entry outside gocassini/ root: '$line'"
+    if [[ "$line" != zirmeto/* && "$line" != "zirmeto" ]]; then
+      bad "entry outside zirmeto/ root: '$line'"
     fi
   done <<<"$entries"
 
@@ -100,8 +100,8 @@ main() {
   done <<<"$entries"
 
   # Signature presence in signed mode.
-  if [[ "$signed" -eq 1 ]] && ! grep -qxF "gocassini/appinfo/signature.json" <<<"$entries"; then
-    bad "signed mode requested but gocassini/appinfo/signature.json is absent"
+  if [[ "$signed" -eq 1 ]] && ! grep -qxF "zirmeto-nc/appinfo/signature.json" <<<"$entries"; then
+    bad "signed mode requested but zirmeto/appinfo/signature.json is absent"
   fi
 
   # Size ceiling.
@@ -115,19 +115,19 @@ main() {
   local tmp info
   tmp="$(mktemp -d)"
   trap 'rm -rf "${tmp:-}"' EXIT
-  info="$tmp/gocassini/appinfo/info.xml"
-  if tar -xzf "$tarball" -C "$tmp" gocassini/appinfo/info.xml 2>/dev/null && [[ -f "$info" ]]; then
+  info="$tmp/zirmeto/appinfo/info.xml"
+  if tar -xzf "$tarball" -C "$tmp" zirmeto/appinfo/info.xml 2>/dev/null && [[ -f "$info" ]]; then
     if command -v xmllint >/dev/null 2>&1; then
-      xmllint --noout "$info" 2>/dev/null || bad "gocassini/appinfo/info.xml is not well-formed"
+      xmllint --noout "$info" 2>/dev/null || bad "zirmeto-nc/appinfo/info.xml is not well-formed"
     elif command -v python3 >/dev/null 2>&1; then
       python3 -c "import sys,xml.dom.minidom as m; m.parse(sys.argv[1])" "$info" 2>/dev/null \
-        || bad "gocassini/appinfo/info.xml is not well-formed"
+        || bad "zirmeto-nc/appinfo/info.xml is not well-formed"
     fi
     local id ver tag
     id="$(sed -n 's|.*<id>\(.*\)</id>.*|\1|p' "$info" | head -n1)"
     ver="$(rv_read_version "$info" 2>/dev/null || true)"
     tag="$(rv_read_image_tag "$info" 2>/dev/null || true)"
-    [[ "$id" == "gocassini" ]] || bad "<id> is '$id', expected 'gocassini'"
+    [[ "$id" == "zirmeto" ]] || bad "<id> is '$id', expected 'zirmeto'"
     [[ "$ver" == "$version" ]] || bad "<version> is '$ver', expected '$version'"
     [[ "$tag" == "$version" ]] || bad "<image-tag> is '$tag', expected '$version'"
 
@@ -160,11 +160,11 @@ main() {
       echo "warn: xsltproc/xmllint not found — skipping store-schema validation" >&2
     fi
   else
-    bad "gocassini/appinfo/info.xml is missing from the archive"
+    bad "zirmeto-nc/appinfo/info.xml is missing from the archive"
   fi
 
   if [[ "$fail" -eq 0 ]]; then
-    echo "OK: $tarball is a valid gocassini $version App Store archive$([[ "$signed" -eq 1 ]] && echo ' (signed)')."
+    echo "OK: $tarball is a valid zirmeto $version App Store archive$([[ "$signed" -eq 1 ]] && echo ' (signed)')."
     return 0
   fi
   echo "error: $tarball failed App Store validation" >&2

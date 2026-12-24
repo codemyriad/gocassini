@@ -29,7 +29,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE: ${{ github.repository_owner }}/gocassini
+  IMAGE: ${{ github.repository_owner }}/zirmeto
   # The CPU image is also aliased with these suffixes (:latest-rocm,
   # :X.Y.Z-rocm) so ROCm-tagged AppAPI daemons still install — real ROCm
   # support is deferred (sherpa-onnx ships no upstream ROCm artifact).
@@ -137,7 +137,7 @@ jobs:
           # seconds — the cheap tier under the on-demand D-403 sensitivity control
           # (harness/bin/ci-e2e-installed-exapp-talk.sh).
           for field in \
-            '<id>gocassini</id>' '<external-app>' '<docker-install>' '<routes>' \
+            '<id>zirmeto</id>' '<external-app>' '<docker-install>' '<routes>' \
             '<name>CASSINI_TALK_RECORDING_SECRET</name>' \
             '<name>CASSINI_TALK_SIGNALING_INTERNAL_SECRET</name>' \
             '<name>CASSINI_PUBLISH_SINK</name>'; do
@@ -216,7 +216,7 @@ jobs:
         run: |
           set -euo pipefail
           # Main resolves the newest stable FFmpeg, so an upstream release that
-          # breaks anything Cassini needs fails the image gate on main, where a
+          # breaks anything Zirmeto needs fails the image gate on main, where a
           # human is already looking.
           #
           # A release must not be the first place a given FFmpeg appears. Tag
@@ -246,9 +246,9 @@ jobs:
               --format '{{ json .Image }}' 2>/dev/null \
               | jq -r '
                   if .config? then
-                    .config.Labels?["io.gocassini.ffmpeg.requested-version"] // empty
+                    .config.Labels?["io.zirmeto.ffmpeg.requested-version"] // empty
                   else
-                    [ .[] | .config.Labels?["io.gocassini.ffmpeg.requested-version"] ]
+                    [ .[] | .config.Labels?["io.zirmeto.ffmpeg.requested-version"] ]
                     | if length > 0 and all(. != null and . != "") and (unique | length == 1) then
                         .[0]
                       else
@@ -641,7 +641,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: cassini-go-recorder/go.mod
+          go-version-file: zirmeto-go-recorder/go.mod
 
       - name: Cache apt downloads
         uses: ./.github/actions/apt-cache
@@ -826,7 +826,7 @@ jobs:
           platforms: linux/arm64
           push: false
           load: true
-          tags: gocassini:arm64-smoke
+          tags: zirmeto-nc:arm64-smoke
           build-args: |
             FFMPEG_VERSION=${{ needs.prepare.outputs.ffmpeg_version }}
             FFMPEG_BUILD_JOBS=4
@@ -836,9 +836,9 @@ jobs:
       - name: Validate environment in ARM64 container
         run: |
           set -euo pipefail
-          docker run --rm --platform linux/arm64 --entrypoint /bin/sh gocassini:arm64-smoke -c "
+          docker run --rm --platform linux/arm64 --entrypoint /bin/sh zirmeto-nc:arm64-smoke -c "
             uname -m | grep -qx aarch64
-            /usr/local/bin/cassini doctor
+            /usr/local/bin/zirmeto-nc doctor
           "
 
       - name: Materialize the two showcase voices (selective LFS pull)
@@ -848,14 +848,14 @@ jobs:
 
       - name: Install Parakeet and smoke-transcribe on ARM64
         env:
-          IMAGE_REF: gocassini:arm64-smoke
+          IMAGE_REF: zirmeto-nc:arm64-smoke
         run: ./harness/bin/ci-transcribe-smoke-exapp.sh
 
       # The arm64 ONNX Runtime has other kernels: its vectors must pass the
       # same install probe. About 290 MB of download and under a minute.
       - name: Install and run the topic suggestions model on ARM64
         env:
-          IMAGE_REF: gocassini:arm64-smoke
+          IMAGE_REF: zirmeto-nc:arm64-smoke
         run: ./harness/bin/ci-topics-smoke-exapp.sh
 
       # Same inputs as the smoke build, so every layer comes from this
@@ -936,7 +936,7 @@ jobs:
             "$(sha256sum "$DF" | cut -d' ' -f1)" \
             "$(sha256sum deployment/sherpa/check-cuda-runtime.sh | cut -d' ' -f1)" \
             | sha256sum | cut -c1-16)"
-          BASE_REF="${{ env.REGISTRY }}/${{ github.repository_owner }}/gocassini-cuda-base:${BASE_HASH}"
+          BASE_REF="${{ env.REGISTRY }}/${{ github.repository_owner }}/zirmeto-nc-cuda-base:${BASE_HASH}"
           echo "base_ref=${BASE_REF}" >> "$GITHUB_OUTPUT"
           echo "Base ref: ${BASE_REF}"
 
@@ -964,8 +964,8 @@ jobs:
           # A trusted full-ci PR often publishes the base before main ever
           # runs. Share its intermediate stages across refs in the same
           # registry, separate from the runnable tags and Actions caches.
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/gocassini-cuda-base:buildcache
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/gocassini-cuda-base:buildcache,mode=max,ignore-error=true
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/zirmeto-nc-cuda-base:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ github.repository_owner }}/zirmeto-nc-cuda-base:buildcache,mode=max,ignore-error=true
 
   build-image-cuda:
     name: Build CUDA ExApp image
@@ -1131,7 +1131,7 @@ jobs:
 
       - name: Start the runner's model mirror
         # D-1227: model installs read from a cache on this runner instead of
-        # downloading ~1.4 GB each from dist.gocassini.com. If the mirror
+        # downloading ~1.4 GB each from dist.zirmeto.talk. If the mirror
         # cannot start, installs fall back to the origin: a cache problem
         # costs bandwidth, never the job.
         run: |
@@ -1139,7 +1139,7 @@ jobs:
           if url=$(./harness/bin/ci-model-mirror.sh); then
             echo "CASSINI_MODEL_MIRROR=$url" >> "$GITHUB_ENV"
           else
-            echo "::warning::model mirror unavailable; installs download from dist.gocassini.com"
+            echo "::warning::model mirror unavailable; installs download from dist.zirmeto.talk"
           fi
 
       - name: Run CUDA transcribe smoke and transcript quality
@@ -1180,7 +1180,7 @@ jobs:
         # right after each heavy job so bursts can't outrun the cron.
         run: |
           # What this job's model installs got from the mirror (HIT = local).
-          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" cassini-ci-model-mirror 2>&1 | grep '"/models/files/' || true
+          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" zirmeto-ci-model-mirror 2>&1 | grep '"/models/files/' || true
           docker container prune -f --filter until=2h || true
           docker image prune -af --filter until=6h || true
           docker builder prune -af --filter until=6h || true
@@ -1242,7 +1242,7 @@ jobs:
         run: git lfs pull
       - uses: actions/setup-go@v7
         with:
-          go-version-file: cassini-go-recorder/go.mod
+          go-version-file: zirmeto-go-recorder/go.mod
       - name: Confirm bot media fixture is materialized
         run: |
           set -euo pipefail
@@ -1268,7 +1268,7 @@ jobs:
         run: docker compose -f harness/compose.yml --profile full --profile fake-llm pull
       - name: Start the runner's model mirror
         # D-1227: model installs read from a cache on this runner instead of
-        # downloading ~1.4 GB each from dist.gocassini.com. If the mirror
+        # downloading ~1.4 GB each from dist.zirmeto.talk. If the mirror
         # cannot start, installs fall back to the origin: a cache problem
         # costs bandwidth, never the job.
         run: |
@@ -1276,7 +1276,7 @@ jobs:
           if url=$(./harness/bin/ci-model-mirror.sh); then
             echo "CASSINI_MODEL_MIRROR=$url" >> "$GITHUB_ENV"
           else
-            echo "::warning::model mirror unavailable; installs download from dist.gocassini.com"
+            echo "::warning::model mirror unavailable; installs download from dist.zirmeto.talk"
           fi
 
       - name: Run manual-install Talk e2e + summary template (GPU)
@@ -1300,7 +1300,7 @@ jobs:
         # compose stacks; this trims accumulated image layers on top.
         run: |
           # What this job's model installs got from the mirror (HIT = local).
-          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" cassini-ci-model-mirror 2>&1 | grep '"/models/files/' || true
+          docker logs --since "${MODEL_MIRROR_SINCE:-1h}" zirmeto-ci-model-mirror 2>&1 | grep '"/models/files/' || true
           docker container prune -f --filter until=2h || true
           docker image prune -af --filter until=6h || true
           docker builder prune -af --filter until=6h || true

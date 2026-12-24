@@ -21,7 +21,7 @@ type nextcloudFilesPublishSink struct {
 	cfg        ExAppConfig
 	logger     *log.Logger
 	client     *http.Client
-	cassiniBin string
+	zirmetoBin string
 	rt         *Runtime
 }
 
@@ -89,7 +89,7 @@ func (s *nextcloudFilesPublishSink) stageDeliveredMarks(ctx context.Context, ite
 	if _, _, _, err := s.cfg.davDownloadFile(ctx, s.client, ncRecordingsOwner, item.remote, delivered, 0); err != nil {
 		return upload{}, annotateResult{}, fmt.Errorf("fetch the delivered %s to carry its marks: %w", item.remote, err)
 	}
-	result, err := runAnnotateCarry(ctx, s.cassiniBin, delivered, item.local, staged)
+	result, err := runAnnotateCarry(ctx, s.zirmetoBin, delivered, item.local, staged)
 	if err != nil {
 		return s.sealedIfDeliveredIsUnreadable(ctx, item, delivered, err)
 	}
@@ -103,17 +103,17 @@ func (s *nextcloudFilesPublishSink) stageDeliveredMarks(ctx context.Context, ite
 		}
 		// A different audio identity does not inherit the old recording's marks.
 		s.logf("nc files: %s: different audio — discarding %d carried mark(s)", item.remote, result.Carried)
-		sealed, err := runAnnotateShow(ctx, s.cassiniBin, item.local)
+		sealed, err := runAnnotateShow(ctx, s.zirmetoBin, item.local)
 		return item, sealed, err
 	}
 	return upload{meetingID: item.meetingID, local: staged, remote: item.remote, size: info.Size()}, result, nil
 }
 
 func (s *nextcloudFilesPublishSink) sealedIfDeliveredIsUnreadable(ctx context.Context, item upload, delivered string, carryErr error) (upload, annotateResult, error) {
-	if _, err := runAnnotateShow(ctx, s.cassiniBin, delivered); err == nil {
+	if _, err := runAnnotateShow(ctx, s.zirmetoBin, delivered); err == nil {
 		return upload{}, annotateResult{}, fmt.Errorf("carry the marks on %s into this rerun: %w", item.remote, carryErr)
 	}
-	sealed, err := runAnnotateShow(ctx, s.cassiniBin, item.local)
+	sealed, err := runAnnotateShow(ctx, s.zirmetoBin, item.local)
 	if err != nil {
 		return upload{}, annotateResult{}, fmt.Errorf("carry the marks on %s into this rerun: %w (and the CLI cannot read the sealed file either: %v)", item.remote, carryErr, err)
 	}
@@ -122,7 +122,7 @@ func (s *nextcloudFilesPublishSink) sealedIfDeliveredIsUnreadable(ctx context.Co
 }
 
 func (s *nextcloudFilesPublishSink) carriesMarks(item upload) bool {
-	return isMeetingFile(item.remote) && strings.TrimSpace(s.cassiniBin) != ""
+	return isMeetingFile(item.remote) && strings.TrimSpace(s.zirmetoBin) != ""
 }
 
 func newCarryDir(item upload) (string, func(), error) {
@@ -151,7 +151,7 @@ func (s *nextcloudFilesPublishSink) indexDeliveredMarks(ctx context.Context, upl
 		result, ok := carried[item.remote]
 		if !ok {
 			var err error
-			if result, err = runAnnotateShow(ctx, s.cassiniBin, item.local); err != nil {
+			if result, err = runAnnotateShow(ctx, s.zirmetoBin, item.local); err != nil {
 				s.markAnnotationsUnavailable(ctx, index, name, fmt.Errorf("read marks: %w", err))
 				continue
 			}
@@ -180,7 +180,7 @@ func (s *nextcloudFilesPublishSink) putAssetBytes(ctx context.Context, item uplo
 	var delivered annotateResult
 	if store != nil && s.carriesMarks(item) {
 		var err error
-		delivered, err = runAnnotateShow(ctx, s.cassiniBin, item.local)
+		delivered, err = runAnnotateShow(ctx, s.zirmetoBin, item.local)
 		if err != nil || delivered.Unsupported {
 			return fmt.Errorf("cannot inspect replacement annotations: %v", err)
 		}
@@ -211,7 +211,7 @@ func (s *nextcloudFilesPublishSink) confirmAssetDelivery(ctx context.Context, it
 	if store == nil || !s.carriesMarks(item) {
 		return nil
 	}
-	delivered, err := runAnnotateShow(ctx, s.cassiniBin, item.local)
+	delivered, err := runAnnotateShow(ctx, s.zirmetoBin, item.local)
 	if err != nil || delivered.Unsupported {
 		return fmt.Errorf("cannot inspect delivered annotations: %v", err)
 	}
@@ -278,7 +278,7 @@ func newPublishSinkFor(name string, cfg Config, exapp ExAppConfig, rt *Runtime, 
 		}
 		return &directSharesPublishSink{&nextcloudFilesPublishSink{
 			cfg: exapp, logger: logger, client: &http.Client{Timeout: ncFilesUploadTimeout},
-			cassiniBin: cfg.CassiniBin, rt: rt,
+			zirmetoBin: cfg.ZirmetoBin, rt: rt,
 		}}, nil
 	default:
 		return newPublishSink(name, cfg, logger)

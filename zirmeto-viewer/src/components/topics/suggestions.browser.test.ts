@@ -440,7 +440,7 @@ function contrast(element: Element): number {
 
 describe.each(["saturn-light", "saturn-dark"])("the suggestion text in %s", (theme) => {
   beforeEach(() => {
-    host.className = "cassini-root";
+    host.className = "zirmeto-root";
     host.dataset.theme = theme;
   });
 

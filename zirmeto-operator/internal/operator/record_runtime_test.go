@@ -19,7 +19,7 @@ func TestClassifyRecordStopReasonUnjoinableRoom(t *testing.T) {
 	}
 
 	exitCode := 3
-	got := classifyRecordStopReason(false, &exitCode, detail, errors.New("cassini record: exit status 3"))
+	got := classifyRecordStopReason(false, &exitCode, detail, errors.New("zirmeto-nc record: exit status 3"))
 	if got != "join_failed" {
 		t.Fatalf("classifyRecordStopReason() = %q, want %q", got, "join_failed")
 	}
@@ -39,8 +39,8 @@ func TestClassifyRecordStopReasonExistingCases(t *testing.T) {
 		{name: "operator stop", stopped: true, exitCode: &exitZero, stopDetail: "stop requested", want: "operator_requested"},
 		{name: "room empty", exitCode: &exitZero, stopDetail: "room empty for 30s after remote participants left", want: "room_empty"},
 		{name: "duration limit", exitCode: &exitZero, stopDetail: "duration limit reached", want: "duration_limit"},
-		{name: "join call failed", exitCode: &exitOne, stopDetail: "join call failed: code=400", runErr: errors.New("cassini record: exit status 1"), want: "join_failed"},
-		{name: "unclassified nonzero exit", exitCode: &exitOne, stopDetail: "something exploded", runErr: errors.New("cassini record: exit status 1"), want: "record_process_exit_nonzero"},
+		{name: "join call failed", exitCode: &exitOne, stopDetail: "join call failed: code=400", runErr: errors.New("zirmeto-nc record: exit status 1"), want: "join_failed"},
+		{name: "unclassified nonzero exit", exitCode: &exitOne, stopDetail: "something exploded", runErr: errors.New("zirmeto-nc record: exit status 1"), want: "record_process_exit_nonzero"},
 		{name: "clean exit no detail", exitCode: &exitZero, want: ""},
 	}
 	for _, tc := range cases {

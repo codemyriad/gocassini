@@ -67,7 +67,7 @@ func TestInitialAnnotationBuildReturnsFailureForRetryableImports(t *testing.T) {
 		}
 	}
 	_ = metadata.Close()
-	rt.cfg.CassiniBin = filepath.Join(t.TempDir(), "not-installed-yet")
+	rt.cfg.ZirmetoBin = filepath.Join(t.TempDir(), "not-installed-yet")
 	logger := log.New(io.Discard, "", 0)
 	if err := rt.buildAnnotationIndexOnce(meetingsListConfig(nc.url), store, logger); err == nil {
 		t.Fatal("partial initial build must fail so startup keeps the gate closed and retries")
@@ -75,7 +75,7 @@ func TestInitialAnnotationBuildReturnsFailureForRetryableImports(t *testing.T) {
 	if built, err := store.builtOnce(context.Background()); err != nil || built {
 		t.Fatalf("partial build marker: %v %v", built, err)
 	}
-	rt.cfg.CassiniBin = fakeCassini(t, annTestCLIPrints(annTestApplied))
+	rt.cfg.ZirmetoBin = fakeZirmeto(t, annTestCLIPrints(annTestApplied))
 	if err := rt.buildAnnotationIndexOnce(meetingsListConfig(nc.url), store, logger); err != nil {
 		t.Fatalf("retry after recovery: %v", err)
 	}
@@ -99,7 +99,7 @@ func (buildingIndex) Namespace(context.Context) (string, error) {
 
 func TestAnnotationsMeetingPOSTWaitsForTheFirstRebuild(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(annTestApplied))
+	bin := fakeZirmeto(t, annTestCLIPrints(annTestApplied))
 	h, _ := annTestService(t, nc.url, bin, buildingIndex{})
 
 	rec := annTestCall(h, http.MethodPost, "MEETING1", "alice", `{"ops":[{"op":"mark","tag":{"label":"hiring"},"target":{"kind":"meeting"}}]}`)

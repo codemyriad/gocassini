@@ -17,6 +17,6 @@ export ROOM_INVITE="$ADMIN_USER"
 export PUB_USERS=1
 export AUTH_USERS="$BOT_USER"
 export AUTH_PASSWORDS="$BOT_PASSWORD"
-export CALL_NAME="${CALL_NAME:-CI Gocassini private call}"
+export CALL_NAME="${CALL_NAME:-CI Zirmeto private call}"
 
 exec "$SCRIPT_DIR/ci-e2e.sh"

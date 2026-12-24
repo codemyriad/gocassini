@@ -9,7 +9,7 @@ import (
 // The seal stage sits between build and publish (D-583).
 //
 // Packing the portable `.opus` used to be a detached goroutine started *after*
-// the job was handed to the publish worker. That made the artifact Cassini calls
+// the job was handed to the publish worker. That made the artifact Zirmeto calls
 // canonical optional (a pack could fail, be killed at shutdown, or be overtaken
 // by another attempt's pack writing the same mutable path) and forced the
 // publish worker to prefer the `.meeting` bundle instead.

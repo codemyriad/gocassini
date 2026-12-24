@@ -2145,7 +2145,7 @@
       out:fade={contentFadeConfig()}
     >
       <div class="flex flex-col items-center gap-3 text-base-content">
-        <span class="cassini-spinner text-primary" aria-hidden="true"></span>
+        <span class="zirmeto-spinner text-primary" aria-hidden="true"></span>
         <p class="text-base">{$LL.viewer.meeting.view.loading()}</p>
       </div>
     </div>

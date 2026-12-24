@@ -23,7 +23,7 @@ func TestImportJobLifecycle(t *testing.T) {
 	ctx := context.Background()
 	job := ImportJob{
 		ID: "01TESTIMPORT0000000000000A", BatchID: "01TESTBATCH00000000000000A",
-		CreatedBy: "alice", SourceName: "retro.opus", StagedPath: ".CassiniImports/abc-retro.opus",
+		CreatedBy: "alice", SourceName: "retro.opus", StagedPath: ".ZirmetoImports/abc-retro.opus",
 		Sharing: importAudience{Share: true, Audience: []importPrincipal{{Type: "user", ID: "mina"}}},
 	}
 	if err := s.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
@@ -84,7 +84,7 @@ func TestImportJobLifecycle(t *testing.T) {
 func TestImportJobCancelBeatsWorkerUpdates(t *testing.T) {
 	s := openImportTestStore(t)
 	ctx := context.Background()
-	job := ImportJob{ID: "01TESTIMPORT0000000000000B", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".CassiniImports/a.opus"}
+	job := ImportJob{ID: "01TESTIMPORT0000000000000B", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".ZirmetoImports/a.opus"}
 	if err := s.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestImportJobCancelBeatsWorkerUpdates(t *testing.T) {
 func TestAnIndexingImportCannotBeCanceled(t *testing.T) {
 	s := openImportTestStore(t)
 	ctx := context.Background()
-	job := ImportJob{ID: "01TESTIMPORT0000000000000D", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".CassiniImports/a.opus"}
+	job := ImportJob{ID: "01TESTIMPORT0000000000000D", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".ZirmetoImports/a.opus"}
 	if err := s.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestAnIndexingImportCannotBeCanceled(t *testing.T) {
 func TestImportJobOutcomeOverridesALateCancel(t *testing.T) {
 	s := openImportTestStore(t)
 	ctx := context.Background()
-	job := ImportJob{ID: "01TESTIMPORT0000000000000C", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".CassiniImports/a.opus"}
+	job := ImportJob{ID: "01TESTIMPORT0000000000000C", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".ZirmetoImports/a.opus"}
 	if err := s.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestInterruptedCLIImportsAreNotRequeuedAsWebUploads(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	upload := ImportJob{ID: "upload", BatchID: "b", CreatedBy: "alice", SourceName: "upload.opus", StagedPath: ".CassiniImports/upload.opus"}
+	upload := ImportJob{ID: "upload", BatchID: "b", CreatedBy: "alice", SourceName: "upload.opus", StagedPath: ".ZirmetoImports/upload.opus"}
 	if err := s.CreateImportJobs(ctx, []ImportJob{upload}); err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func TestImportFailureCodes(t *testing.T) {
 	}
 	defer store.Close()
 	ctx := context.Background()
-	if err := store.CreateImportJobs(ctx, []ImportJob{{ID: "a", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".CassiniImports/a.opus"}}); err != nil {
+	if err := store.CreateImportJobs(ctx, []ImportJob{{ID: "a", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".ZirmetoImports/a.opus"}}); err != nil {
 		t.Fatal(err)
 	}
 	code := func() string {

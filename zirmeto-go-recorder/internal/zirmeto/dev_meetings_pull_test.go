@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -33,11 +33,11 @@ func runDevMeetingsPullCLI(t *testing.T, baseURL string, args ...string) (int, s
 // downloaded nothing. HEAD is answered by net/http from the same handler, which
 // is what the real proxy does too.
 func servePackArchive(catalog string, bodies map[string][]byte, gets map[string]int) func(http.ResponseWriter, *http.Request) {
-	const assetPrefix = "/index.php/apps/app_api/proxy/gocassini/published/meetings/"
+	const assetPrefix = "/index.php/apps/app_api/proxy/zirmeto/published/meetings/"
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == meetingsTestCatalogPath {
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, catalog)
 			return
 		}
@@ -55,7 +55,7 @@ func servePackArchive(catalog string, bodies map[string][]byte, gets map[string]
 			gets[id]++
 		}
 		w.Header().Set("Content-Type", "audio/ogg")
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 		// http.ServeContent-free on purpose: setting the length explicitly is
 		// what the real proxy relays, and it is what the pull checks against.
 		w.Header().Set("Content-Length", fmt.Sprint(len(body)))
@@ -260,7 +260,7 @@ func TestDevMeetingsPullForceRedownloads(t *testing.T) {
 // failure D-714 describes in the sibling puller. Two layers catch it, and both
 // are exercised because only the second one is ours.
 func TestDevMeetingsPullRejectsATruncatedTransfer(t *testing.T) {
-	const assetPath = "/index.php/apps/app_api/proxy/gocassini/published/meetings/MEETING1.opus"
+	const assetPath = "/index.php/apps/app_api/proxy/zirmeto/published/meetings/MEETING1.opus"
 
 	// Declared length on the GET: net/http itself refuses the short body.
 	t.Run("declared length", func(t *testing.T) {
@@ -268,7 +268,7 @@ func TestDevMeetingsPullRejectsATruncatedTransfer(t *testing.T) {
 			switch r.URL.Path {
 			case meetingsTestCatalogPath:
 				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+				w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 				fmt.Fprint(w, oneMeetingCatalog)
 			case assetPath:
 				w.Header().Set("Content-Length", "100")
@@ -299,7 +299,7 @@ func TestDevMeetingsPullRejectsATruncatedTransfer(t *testing.T) {
 			switch r.URL.Path {
 			case meetingsTestCatalogPath:
 				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+				w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 				fmt.Fprint(w, oneMeetingCatalog)
 			case assetPath:
 				if r.Method == http.MethodHead {

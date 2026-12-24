@@ -2,15 +2,15 @@
 # Targeted regression test for the Parakeet TDT short-clip transcription
 # bug, first seen with Parakeet v3 and kept for Parakeet Ultra, which replaced it. Clean speech clips of ~6–9s without trailing silence return zero
 # tokens — the decoder treats the abrupt end as mid-utterance and emits
-# nothing. cassini-go-recorder/internal/transcribe pads short chunks with
+# nothing. zirmeto-go-recorder/internal/transcribe pads short chunks with
 # synthetic silence to give the decoder an utterance boundary; this
 # script asserts that the fix is still in place.
 #
 # The script slices a known TTS source file (kokoro-generated speech) at
-# 5/6/7/8/9/10/15 seconds, runs `cassini build` against each slice
+# 5/6/7/8/9/10/15 seconds, runs `zirmeto-nc build` against each slice
 # inside the supplied IMAGE_REF, and asserts a minimum word count per
 # slice. The thresholds match measured behaviour with the fix
-# (cassini-go-recorder/internal/transcribe/stt.go transcribeSegment
+# (zirmeto-go-recorder/internal/transcribe/stt.go transcribeSegment
 # pad-tail logic):
 #
 #   length   words (v3, no fix)   v3 with fix   Ultra int8 v1 (CPU)   asserts ≥
@@ -22,7 +22,7 @@
 #   10s+     15                   24            24                    5
 #
 # The Ultra int8 v1 column (`parakeet-ultra-0.6b-int8`) was measured 2026-10-14
-# with a native `cassini build` on sherpa-onnx-go-linux v1.13.7-cassini.8
+# with a native `zirmeto-nc build` on sherpa-onnx-go-linux v1.13.7-cassini.8
 # (greedy decoding, as the int8 bundle ships without bpe.vocab), and again
 # 2026-10-28 on sherpa-onnx-go-linux/v2 v2.0.1-cassini.1 (upstream NeMo
 # log-guard frontend): the same counts on every row, 24 words at 15s. The
@@ -33,15 +33,15 @@
 # behaviour at that length is inconsistent across sherpa-onnx builds.
 #
 # Invocation:
-#   IMAGE_REF=cassini-exapp:e2e-v3-cpu-gpu ./harness/bin/ci-transcribe-short-clip-regression.sh
+#   IMAGE_REF=zirmeto-exapp:e2e-v3-cpu-gpu ./harness/bin/ci-transcribe-short-clip-regression.sh
 
 set -euo pipefail
 
-: "${IMAGE_REF:?IMAGE_REF must be set, e.g. cassini-exapp:e2e-v3-cpu-gpu}"
+: "${IMAGE_REF:?IMAGE_REF must be set, e.g. zirmeto-exapp:e2e-v3-cpu-gpu}"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SOURCE_OGG="${SOURCE_OGG:-$REPO_ROOT/harness/media/processed/showcase-lantern-festival-v1/mira.ogg}"
-CONTAINER_NAME="cassini-short-clip-$$"
+CONTAINER_NAME="zirmeto-short-clip-$$"
 
 if [[ ! -s "$SOURCE_OGG" ]]; then
   echo "FAIL: SOURCE_OGG missing or empty: $SOURCE_OGG" >&2
@@ -68,7 +68,7 @@ trap 'exit 143' TERM
 
 # shellcheck source=./lib/stale-sweep.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/stale-sweep.sh"
-harness_sweep_stale cassini-short-clip
+harness_sweep_stale zirmeto-short-clip
 
 log() { printf '[short-clip] %s\n' "$*"; }
 
@@ -110,7 +110,7 @@ docker cp "$SOURCE_OGG" "$CONTAINER_NAME:/tmp/source.ogg" >/dev/null
 # The balanced tier's model on each device: int8 on the CPU, fp32 on CUDA.
 model=parakeet-ultra-0.6b-int8-v2
 if [[ "$DEVICE" == cuda ]]; then model=parakeet-ultra-0.6b; fi
-docker exec "$CONTAINER_NAME" cassini models install "$model" --device "$DEVICE"
+docker exec "$CONTAINER_NAME" zirmeto-nc models install "$model" --device "$DEVICE"
 
 # Cases: length_seconds:min_words. Words is the lower bound at which the
 # test passes; -1 means informational (do not gate).
@@ -139,7 +139,7 @@ for case in "${CASES[@]}"; do
 
   set +e
   build_out=$(docker exec -e CASSINI_DISALLOW_MODEL_DOWNLOAD=1 -e CASSINI_STT_MODEL="$model" \
-    "$CONTAINER_NAME" cassini build /tmp/clip.mkv \
+    "$CONTAINER_NAME" zirmeto-nc build /tmp/clip.mkv \
     --out /tmp/out --device "$DEVICE" --transcription on 2>&1)
   build_rc=$?
   set -e
@@ -176,6 +176,6 @@ log "result: ${pass} pass / ${fail} fail (informational rows excluded)"
 if (( fail > 0 )); then
   log "short-clip transcription regression detected — check the"
   log "  decoderTailPadMinSeconds / pad length in"
-  log "  cassini-go-recorder/internal/transcribe/stt.go:transcribeSegment"
+  log "  zirmeto-go-recorder/internal/transcribe/stt.go:transcribeSegment"
   exit 1
 fi

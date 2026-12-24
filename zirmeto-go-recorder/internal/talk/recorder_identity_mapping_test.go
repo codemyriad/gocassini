@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/pkg/core/session"
+	"zirmeto-nc/pkg/core/session"
 )
 
 func TestGuestParticipantDisplayNameDecoupledSessionID(t *testing.T) {

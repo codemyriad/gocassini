@@ -10,9 +10,9 @@ import (
 	"sync"
 	"unicode"
 
-	"gocassini/internal/portable"
-	"gocassini/internal/topics"
 	_ "modernc.org/sqlite"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/topics"
 )
 
 // Recording is a verified source snapshot. Visible is provided afresh by

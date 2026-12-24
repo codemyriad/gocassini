@@ -3,7 +3,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 
 // Embedded control-panel build (D-382), mirroring vite.embedded.config.ts in
-// cassini-viewer (D-381).
+// zirmeto-viewer (D-381).
 //
 // Emits ONE classic IIFE (dist/embedded/embedded.js) + ONE stylesheet
 // (dist/embedded/embedded.css), the assets the operator serves at
@@ -26,10 +26,10 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [tailwindcss(), svelte()],
   base: "./",
-  // The standalone build copies public/cassini-config.js (the index.html shim
+  // The standalone build copies public/zirmeto-config.js (the index.html shim
   // that ensures window.__CASSINI_CONFIG__ exists) into dist/. The embedded
   // bundle sets that object itself in src/embedded.ts and ships no index.html,
-  // so disable publicDir — otherwise cassini-config.js lands in dist/embedded/
+  // so disable publicDir — otherwise zirmeto-config.js lands in dist/embedded/
   // as a SECOND .js, tripping assert-embedded-single-bundle.mjs.
   publicDir: false,
   define: {
@@ -47,7 +47,7 @@ export default defineConfig({
     lib: {
       entry: "src/embedded.ts",
       formats: ["iife"],
-      name: "CassiniApp",
+      name: "ZirmetoApp",
       fileName: () => "embedded.js",
     },
     rollupOptions: {

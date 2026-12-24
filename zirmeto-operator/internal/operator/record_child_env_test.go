@@ -26,7 +26,7 @@ func TestRecordChildEnvCombinesSTTLLMAndTalkPolicies(t *testing.T) {
 		cfg: Config{TalkSharedSecret: "generated-secret"},
 		settings: STTSettings{
 			Quality:            sttQualityBest,
-			TranscriptionTerms: []string{"Gocassini", "Nextcloud Talk"},
+			TranscriptionTerms: []string{"Zirmeto", "Nextcloud Talk"},
 		},
 		llm: LLMSettings{
 			Providers: []LLMProvider{{ID: "local", BaseURL: "http://qwen.internal:8000/v1"}},
@@ -38,7 +38,7 @@ func TestRecordChildEnvCombinesSTTLLMAndTalkPolicies(t *testing.T) {
 	want := map[string]string{
 		talkRecordingSecretEnv: "generated-secret",
 		envSTTQuality:          sttQualityBest,
-		envTranscriptionTerms:  `["Gocassini","Nextcloud Talk"]`,
+		envTranscriptionTerms:  `["Zirmeto","Nextcloud Talk"]`,
 		"SUMMARY_BASE_URL":     "http://qwen.internal:8000/v1",
 		"SUMMARY_MODEL":        "qwen",
 	}

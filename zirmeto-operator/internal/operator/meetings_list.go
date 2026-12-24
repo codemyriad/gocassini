@@ -14,7 +14,7 @@ import (
 // The meetings-list endpoint: `GET published/meetings`.
 //
 // Until now there was no meetings-list API at all. Every consumer — the viewer
-// in each of its three deployment modes, and the `cassini meetings` CLI that
+// in each of its three deployment modes, and the `zirmeto-nc meetings` CLI that
 // agents drive — fetched `published/catalog.json` and narrowed it client-side.
 // That works, and it stays working: this endpoint is additive, and nothing is
 // required to move to it.
@@ -73,7 +73,7 @@ type meetingsListFilter struct {
 	toWall      time.Time
 	hasTo       bool
 	toInstant   bool
-	// room is a room id exactly as `cassini meetings rooms` prints it. Matched
+	// room is a room id exactly as `zirmeto-nc meetings rooms` prints it. Matched
 	// on equality only: the id is an opaque one-way derivation, so prefix or
 	// substring matching it would be meaningless.
 	room string

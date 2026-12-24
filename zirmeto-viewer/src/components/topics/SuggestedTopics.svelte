@@ -1,6 +1,6 @@
 <script lang="ts">
   // Suggested topics on the meeting page (docs/topic-suggestions.md): after
-  // the meeting's tags, the topics Cassini suggests from its transcript. A
+  // the meeting's tags, the topics Zirmeto suggests from its transcript. A
   // person confirms one (it becomes an ordinary tag, credited to them) or says
   // "Not this meeting"; either can be undone from the message that follows,
   // and from "Decided for this meeting" later. Nothing is shown where the

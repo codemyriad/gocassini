@@ -467,7 +467,7 @@ describe("portableContentFields", () => {
   });
 
   it("counts the DEFAULT transcript, not the first or the longest", () => {
-    // The count has to be the one `cassini meetings context` reports for the
+    // The count has to be the one `zirmeto-nc meetings context` reports for the
     // same meeting, or a Prepare total disagrees with the bundle it produces.
     expect(
       portableContentFields({
@@ -551,7 +551,7 @@ describe("preferredPortableTitle", () => {
     expect(
       preferredPortableTitle({ meeting: { title: ulid } }, `${ulid}--stt-whisper-large-v3`),
     ).toBe("");
-    expect(preferredPortableTitle({ meeting: { title: "Cassini Meeting" } }, ulid)).toBe("");
+    expect(preferredPortableTitle({ meeting: { title: "Zirmeto Meeting" } }, ulid)).toBe("");
   });
 
   it("rejects missing or empty titles", () => {
@@ -1373,7 +1373,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
   it("publishes a ULID-named meeting without a temporal-dead-zone crash", () => {
     // 01KKA70QN0... encodes 2026-03-09T21:11:00Z (see the describeMeeting unit test).
     const meetingId = "01KKA70QN0ABCDEFGHJKMNPQRS";
-    const root = mkdtempSync(join(tmpdir(), "cassini-export-cli-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-export-cli-"));
     try {
       const distDir = join(root, "dist");
       mkdirSync(join(distDir, "assets"), { recursive: true });
@@ -1419,7 +1419,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
   // publish should succeed with no built shell available.
   it("default lightweight run succeeds without any viewer dist", () => {
     const meetingId = "01KKA70QN0ABCDEFGHJKMNPQRS";
-    const root = mkdtempSync(join(tmpdir(), "cassini-export-nodist-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-export-nodist-"));
     try {
       // Point the dist dir at an empty location (no index.html) to prove the
       // default path never reads it.
@@ -1456,7 +1456,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
   // D-531: --rebuild-viewer restores the old behavior — embed the built shell.
   it("--rebuild-viewer embeds the viewer shell from the dist", () => {
     const meetingId = "01KKA70QN0ABCDEFGHJKMNPQRS";
-    const root = mkdtempSync(join(tmpdir(), "cassini-export-rebuild-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-export-rebuild-"));
     try {
       const distDir = join(root, "dist");
       mkdirSync(join(distDir, "assets"), { recursive: true });
@@ -1496,7 +1496,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
   // D-685: date-only slug ids are still recording-time claims. They must win
   // over a portable's createdAtUtc even though no start time is recoverable.
   it("derives dateLabel from date-only ids for slug-named portable packs", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-export-createdat-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-export-createdat-"));
     try {
       const distDir = join(root, "dist");
       mkdirSync(distDir, { recursive: true });
@@ -1514,12 +1514,12 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
       mkdirSync(sourceDir, { recursive: true });
       writePublishedPortableProbeFixture(sourceDir, "daily-meeting-2026-04-08", {
         id: "daily-meeting-2026-04-08",
-        title: "Cassini Meeting",
+        title: "Zirmeto Meeting",
         createdAtUtc: "2026-04-08T07:31:02Z",
       });
       writePublishedPortableProbeFixture(sourceDir, "daily-meeting-2026-04-09", {
         id: "daily-meeting-2026-04-09",
-        title: "Cassini Meeting",
+        title: "Zirmeto Meeting",
       });
 
       const outputDir = join(root, "out");
@@ -1568,7 +1568,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
   // CASSINI_RECORDED_AT_UTC mirror is never read in place of the manifest. A
   // file without a start is exported as before.
   it("carries recordedAtUtc from the .opus into the catalog entry", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-export-recorded-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-export-recorded-"));
     try {
       const distDir = join(root, "dist");
       mkdirSync(distDir, { recursive: true });
@@ -1609,7 +1609,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
       }, { extraTags: { DATE: "2026-11-09T10:47:02Z" } });
       writePublishedPortableProbeFixture(sourceDir, "daily-meeting-2026-03-10--12:30", {
         id: "daily-meeting-2026-03-10--12:30",
-        title: "Cassini Meeting",
+        title: "Zirmeto Meeting",
         createdAtUtc: "2026-08-29T09:14:07Z",
         recordedAtLocal: "2026-03-10T12:30:00",
       });
@@ -1653,7 +1653,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
   // variant appended, and nothing in it distinguishes "this room is called X"
   // from "we never learned the room name and fell back to the id".
   it("carries the room from the .opus into the catalog entry", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-export-room-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-export-room-"));
     try {
       const distDir = join(root, "dist");
       mkdirSync(distDir, { recursive: true });
@@ -1674,7 +1674,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
       });
       writePublishedPortableProbeFixture(sourceDir, "01JZ8K3M4N5P6Q7R8S9T0VWXZZ", {
         id: "01JZ8K3M4N5P6Q7R8S9T0VWXZZ",
-        title: "Cassini Meeting",
+        title: "Zirmeto Meeting",
         createdAtUtc: "2026-08-12T10:32:00Z",
       });
 
@@ -1712,7 +1712,7 @@ describe("CLI entry point (export-static-meetings.mjs run directly)", () => {
   // these have a summary, and how many words is this selection" costs one
   // ranged fetch per meeting — which is the cost the catalog exists to avoid.
   it("carries summary presence and word count from the .opus into the catalog entry", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-export-content-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-export-content-"));
     try {
       const distDir = join(root, "dist");
       mkdirSync(distDir, { recursive: true });

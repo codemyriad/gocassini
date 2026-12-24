@@ -8,7 +8,7 @@
 // filesystem, shell out to ffprobe, talk to Nextcloud, know the operator
 // exists, or store anything. That is the requirement, not a style preference:
 // the operator is a separate Go module that cannot import this one, and the
-// only bridge across that boundary is the `cassini` binary. A seam that
+// only bridge across that boundary is the `zirmeto` binary. A seam that
 // reached for the pipeline would drag the pipeline through the bridge with it,
 // and there is no bridge wide enough. It is also what makes an insight run
 // testable with no model endpoint at all — a fake provider exercises every
@@ -36,7 +36,7 @@
 //
 // Failure is classified rather than flattened, because the answers differ:
 // nothing configured, the provider refused, the model failed, the request was
-// bad. `cassini insight run` turns each into its own exit code.
+// bad. `zirmeto-nc insight run` turns each into its own exit code.
 package insight
 
 import (
@@ -49,7 +49,7 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/meetingcontext"
+	"zirmeto-nc/internal/meetingcontext"
 )
 
 // RecordVersion identifies the artifact record's shape. It is versioned from
@@ -96,7 +96,7 @@ const (
 // Failure is a run failure with its reason attached.
 //
 // Callers classify with ReasonOf rather than by matching error text, which is
-// the whole point: `cassini insight run` maps the reason to an exit code, and
+// the whole point: `zirmeto-nc insight run` maps the reason to an exit code, and
 // an exit code derived from a message would change whenever a message did.
 type Failure struct {
 	Reason Reason
@@ -174,7 +174,7 @@ type Request struct {
 	Workflow Workflow
 	// Contexts are the meetings to run it over, in the order they should appear
 	// in the prompt. Several bundles, each of which may itself hold several
-	// meetings: `cassini meetings context A B C --json` writes one file, and N
+	// meetings: `zirmeto-nc meetings context A B C --json` writes one file, and N
 	// of those files are N bundles.
 	Contexts []meetingcontext.Bundle
 	// Question is the freeform question, for a workflow that takes one. Empty
@@ -400,7 +400,7 @@ func NewArtifactID() (string, error) {
 	return "ins_" + hex.EncodeToString(buf[:]), nil
 }
 
-// formatTime writes a UTC timestamp the way every other Cassini record does.
+// formatTime writes a UTC timestamp the way every other Zirmeto record does.
 func formatTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }

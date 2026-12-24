@@ -12,9 +12,9 @@ import (
 
 	"github.com/pion/rtp"
 	"github.com/pion/rtp/codecs"
-	"gocassini/pkg/core/remux"
-	"gocassini/pkg/core/session"
-	"gocassini/pkg/core/store"
+	"zirmeto-nc/pkg/core/remux"
+	"zirmeto-nc/pkg/core/session"
+	"zirmeto-nc/pkg/core/store"
 )
 
 type captureBurst struct{ start, end float64 }

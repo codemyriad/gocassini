@@ -1,9 +1,9 @@
 {
   "browse": {
     "app": {
-      "document_title_meeting": "{title} | Cassini Viewer",
-      "document_title_list": "Cassini-møder",
-      "document_title_default": "Cassini Viewer",
+      "document_title_meeting": "{title} | Zirmeto Viewer",
+      "document_title_list": "Zirmeto-møder",
+      "document_title_default": "Zirmeto Viewer",
       "meta_description": "Statisk visning af lyd og transskription for mødeartefakter i formatet transcript.words.v1.",
       "meeting_not_found": "Mødet findes ikke i kataloget: {id}",
       "no_context_bundle": "Denne version kan ikke samle en kontekstpakke.",
@@ -77,7 +77,7 @@
       "retry_delete": "Prøv sletning igen",
       "empty_title": "Ingen møder endnu",
       "empty_body": "Optagelser, du udgiver fra Talk, vises her.",
-      "empty_import_lead": "Flytter du fra en anden Cassini?",
+      "empty_import_lead": "Flytter du fra en anden Zirmeto?",
       "empty_import_link": "Importér møder",
       "no_insights_title": "Ingen indsigter endnu",
       "no_insights_body": "Vælg nogle møder, stil dem ét spørgsmål, og svaret gemmes her ved siden af dem.",
@@ -200,7 +200,7 @@
       "current_saved_review": "Nuværende gemte navn: {name}. Gennemse det, og gem igen.",
       "current_saved_draft_kept": "Nuværende gemte navn: {name}. Din kladde er uændret.",
       "checking": "Kontrollerer samtalens oplysninger…",
-      "scope": "Navnet deles med alle, der har adgang til denne samtale i Cassini.",
+      "scope": "Navnet deles med alle, der har adgang til denne samtale i Zirmeto.",
       "use_default": "Brug standard",
       "invalid_characters": "Brug et navn uden kontroltegn.",
       "invalid_length": "Brug et navn på mellem 1 og {max:number|num} {{tegn|tegn}}."
@@ -215,7 +215,7 @@
       "step_password_title": "Opret en app-adgangskode",
       "step_password_link": "Personlige indstillinger › Sikkerhed",
       "step_add": "{title}. Til Claude Code, med din app-adgangskode i stedet for {placeholder}:",
-      "step_add_title": "Tilføj Cassini til din agent",
+      "step_add_title": "Tilføj Zirmeto til din agent",
       "password_placeholder": "<app-adgangskode>",
       "step_ask": "{title}, f.eks. {example}",
       "step_ask_title": "Spørg den om noget",
@@ -224,7 +224,7 @@
     },
     "support_panel": {
       "title": "Mangler en optagelse, eller virker noget ikke?",
-      "intro": "Hent en supportpakke, og send den til den, der driver Cassini for dig.",
+      "intro": "Hent en supportpakke, og send den til den, der driver Zirmeto for dig.",
       "close": "Luk Hjælp"
     },
     "import": {
@@ -234,16 +234,16 @@
       "button_failed": "{count:number|num} {{import|importer}} mislykkedes",
       "title": "Importér møder",
       "close": "Luk import",
-      "intro": "Tilføj møder hentet fra Cassini, her eller på en anden Nextcloud: optagelsen (.opus) eller kun dens transskription (.json). Eller tilføj en lydoptagelse lavet hvor som helst, så laver Cassini den om til et møde.",
+      "intro": "Tilføj møder hentet fra Zirmeto, her eller på en anden Nextcloud: optagelsen (.opus) eller kun dens transskription (.json). Eller tilføj en lydoptagelse lavet hvor som helst, så laver Zirmeto den om til et møde.",
       "drop_label": "Slip filer for at importere",
       "drop_here": "Slip filer her",
       "drop_more": "Slip flere filer",
       "choose_files": "Vælg filer",
-      "note": "Talernavne, mærker og opsummeringen følger med en Cassini-fil. En lydoptagelse transskriberes og opsummeres her, med én taler for hele optagelsen. Du vælger, hvem der kan se hvert møde, før det tilføjes.",
+      "note": "Talernavne, mærker og opsummeringen følger med en Zirmeto-fil. En lydoptagelse transskriberes og opsummeres her, med én taler for hele optagelsen. Du vælger, hvem der kan se hvert møde, før det tilføjes.",
       "share_all_with": "Del alle med",
       "share_all_placeholder": "En person, gruppe eller et team",
       "files_label": "Filer, der skal importeres",
-      "not_a_meeting": "Hverken en mødefil fra Cassini eller en lydoptagelse, så den blev sprunget over.",
+      "not_a_meeting": "Hverken en mødefil fra Zirmeto eller en lydoptagelse, så den blev sprunget over.",
       "audio_title_label": "Titel",
       "audio_start_label": "Start",
       "audio_title_empty": "Giv mødet en titel.",
@@ -288,7 +288,7 @@
       "failed_disk_short": "For stor til at importere lige nu. Spørg din administrator.",
       "failed_stalled": "Hentningen fra dine Filer stoppede. Prøv igen.",
       "failed_timed_out": "Importen tog for lang tid. Prøv igen.",
-      "failed_invalid_file": "Ikke en gyldig mødefil fra Cassini",
+      "failed_invalid_file": "Ikke en gyldig mødefil fra Zirmeto",
       "failed_duplicate": "",
       "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Denne lyd kan ikke bruges: den kan ikke læses, eller den er længere end 12 timer",
@@ -313,7 +313,7 @@
       "sharing_shared_with": "Delt med {count:number|num} {{modtager|modtagere}}",
       "sharing_not_yet": "Ikke delt endnu",
       "sharing_waiting": "{count:number|num} venter",
-      "sharing_waiting_title": "Nextcloud lader kun Cassini oprette 20 delinger hvert 10. minut. Cassini deler dette møde med {names}, så snart det kan; ingen behøver at gøre noget.",
+      "sharing_waiting_title": "Nextcloud lader kun Zirmeto oprette 20 delinger hvert 10. minut. Zirmeto deler dette møde med {names}, så snart det kan; ingen behøver at gøre noget.",
       "sharing_not_shared": "{count:number|num} ikke delt",
       "sharing_not_shared_title": "Nextcloud afviste at dele det med {names}.",
       "sharing_you": "dig",
@@ -328,8 +328,8 @@
       "file_empty": "Filen er tom.",
       "file_too_large": "Denne fil er større end {limit}, så den blev sprunget over.",
       "file_unreadable": "Denne fil kunne ikke læses, så den blev sprunget over. Prøv at tilføje den igen.",
-      "file_damaged": "Denne fil er beskadiget eller ufuldstændig, så den blev sprunget over. Hvis den kommer fra Cassini, så hent den igen og prøv igen.",
-      "file_newer": "Denne fil er lavet med en nyere version af Cassini, så den blev sprunget over. Bed din administrator om at opdatere Cassini.",
+      "file_damaged": "Denne fil er beskadiget eller ufuldstændig, så den blev sprunget over. Hvis den kommer fra Zirmeto, så hent den igen og prøv igen.",
+      "file_newer": "Denne fil er lavet med en nyere version af Zirmeto, så den blev sprunget over. Bed din administrator om at opdatere Zirmeto.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
       "untitled": "Møde uden titel",
@@ -627,17 +627,17 @@
     "speaker_edits": {
       "error_revision_conflict": "En anden har ændret stemmerne i dette møde. Deres ændringer vises nu; prøv igen.",
       "error_busy": "Denne optagelse er ved at blive opdateret. Prøv igen, når den er færdig.",
-      "error_invalid": "Cassini kunne ikke acceptere disse ændringer.",
-      "error_invalid_detail": "Cassini kunne ikke acceptere disse ændringer. {detail}",
+      "error_invalid": "Zirmeto kunne ikke acceptere disse ændringer.",
+      "error_invalid_detail": "Zirmeto kunne ikke acceptere disse ændringer. {detail}",
       "error_rate_limited": "For mange ændringer på kort tid. Prøv igen senere.",
       "error_rate_limited_in": "For mange ændringer på kort tid. Prøv igen om {minutes} min.",
       "error_not_found": "Dette møde er ikke længere tilgængeligt for dig.",
       "error_unavailable": "Stemmerne i denne optagelse kan ikke længere ændres.",
-      "reason_no_job": "Denne Cassini har ikke hver deltagers egen lyd for denne optagelse – den blev importeret eller lavet, før Cassini gemte den.",
+      "reason_no_job": "Denne Zirmeto har ikke hver deltagers egen lyd for denne optagelse – den blev importeret eller lavet, før Zirmeto gemte den.",
       "reason_no_source_audio": "Hver deltagers egen lyd blev ikke gemt for denne optagelse.",
       "reason_no_transcript": "Denne optagelse har ingen transskription at adskille.",
       "reason_diarization_unavailable": "Stemmeadskillelse er ikke installeret på denne server. En administrator kan hente den i Cassinis indstillinger.",
-      "reason_unpublished_rebuild": "Denne optagelse blev behandlet igen, og den nye version blev ikke udgivet. En administrator kan køre den igen fra Cassini Admin.",
+      "reason_unpublished_rebuild": "Denne optagelse blev behandlet igen, og den nye version blev ikke udgivet. En administrator kan køre den igen fra Zirmeto Admin.",
       "label_too_long": "Navne må højst være på {max:number|num} {{tegn|tegn}}.",
       "label_control_characters": "Navne må ikke indeholde kontroltegn.",
       "almost_done": "næsten færdig",
@@ -784,7 +784,7 @@
         "line": "Tjek appens log."
       },
       "interrupted": {
-        "title": "Cassini blev genstartet, før denne indsigt var færdig",
+        "title": "Zirmeto blev genstartet, før denne indsigt var færdig",
         "line": "Prøv igen."
       },
       "unknown": {
@@ -841,7 +841,7 @@
       "confirm_button": "Slet indsigt"
     },
     "export": {
-      "written_by": "Skrevet af Cassini den {date}",
+      "written_by": "Skrevet af Zirmeto den {date}",
       "template": "Skabelon: {template}",
       "model": "Model: {model}",
       "sources": "Hentet fra disse møder:"
@@ -1256,7 +1256,7 @@
     }
   },
   "embed": {
-    "badge": "Optaget med Cassini"
+    "badge": "Optaget med Zirmeto"
   },
   "export": {
     "button": "Eksportér",

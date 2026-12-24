@@ -1,9 +1,9 @@
 {
   "browse": {
     "app": {
-      "document_title_meeting": "{title} | Cassini Viewer",
-      "document_title_list": "Réunions Cassini",
-      "document_title_default": "Cassini Viewer",
+      "document_title_meeting": "{title} | Zirmeto Viewer",
+      "document_title_list": "Réunions Zirmeto",
+      "document_title_default": "Zirmeto Viewer",
       "meta_description": "Visionneuse statique d’audio et de transcriptions pour les artefacts de réunion transcript.words.v1.",
       "meeting_not_found": "Réunion introuvable dans le catalogue : {id}",
       "no_context_bundle": "Cette version ne peut pas assembler un lot de contexte.",
@@ -77,7 +77,7 @@
       "retry_delete": "Réessayer la suppression",
       "empty_title": "Aucune réunion pour l’instant",
       "empty_body": "Les enregistrements que vous publiez depuis Talk apparaissent ici.",
-      "empty_import_lead": "Vous venez d’un autre Cassini ?",
+      "empty_import_lead": "Vous venez d’un autre Zirmeto ?",
       "empty_import_link": "Importer des réunions",
       "no_insights_title": "Aucune analyse pour l’instant",
       "no_insights_body": "Choisissez quelques réunions, posez-leur une question, et la réponse est conservée ici, à côté d’elles.",
@@ -200,7 +200,7 @@
       "current_saved_review": "Nom actuellement sauvegardé : {name}. Vérifiez-le, puis enregistrez à nouveau.",
       "current_saved_draft_kept": "Nom actuellement sauvegardé : {name}. Votre brouillon est inchangé.",
       "checking": "Vérification des détails de la conversation…",
-      "scope": "Ce nom est partagé avec toutes les personnes qui ont accès à cette conversation dans Cassini.",
+      "scope": "Ce nom est partagé avec toutes les personnes qui ont accès à cette conversation dans Zirmeto.",
       "use_default": "Utiliser le nom par défaut",
       "invalid_characters": "Utilisez un nom sans caractères de contrôle.",
       "invalid_length": "Utilisez un nom de 1 à {max:number|num} {{|caractère|||caractères|caractères}}."
@@ -215,7 +215,7 @@
       "step_password_title": "Créez un mot de passe d’application",
       "step_password_link": "Paramètres personnels › Sécurité",
       "step_add": "{title}. Pour Claude Code, avec votre mot de passe d’application à la place de {placeholder} :",
-      "step_add_title": "Ajoutez Cassini à votre agent",
+      "step_add_title": "Ajoutez Zirmeto à votre agent",
       "password_placeholder": "<mot de passe d’application>",
       "step_ask": "{title}, par exemple {example}",
       "step_ask_title": "Posez-lui une question",
@@ -224,7 +224,7 @@
     },
     "support_panel": {
       "title": "Un enregistrement manque, ou quelque chose ne fonctionne pas ?",
-      "intro": "Téléchargez un paquet d’assistance et envoyez-le à la personne qui gère Cassini pour vous.",
+      "intro": "Téléchargez un paquet d’assistance et envoyez-le à la personne qui gère Zirmeto pour vous.",
       "close": "Fermer l’aide"
     },
     "import": {
@@ -234,16 +234,16 @@
       "button_failed": "{count:number|num} {{|importation a échoué|||importations ont échoué|importations ont échoué}}",
       "title": "Importer des réunions",
       "close": "Fermer l’importation",
-      "intro": "Ajoutez des réunions téléchargées depuis Cassini, ici ou sur un autre Nextcloud : l’enregistrement (.opus), ou seulement sa transcription (.json). Ou ajoutez un enregistrement audio réalisé n’importe où, et Cassini en fait une réunion.",
+      "intro": "Ajoutez des réunions téléchargées depuis Zirmeto, ici ou sur un autre Nextcloud : l’enregistrement (.opus), ou seulement sa transcription (.json). Ou ajoutez un enregistrement audio réalisé n’importe où, et Zirmeto en fait une réunion.",
       "drop_label": "Déposez des fichiers à importer",
       "drop_here": "Déposez les fichiers ici",
       "drop_more": "Déposez d’autres fichiers",
       "choose_files": "Choisir des fichiers",
-      "note": "Les noms des intervenants, les étiquettes et le résumé sont inclus dans un fichier Cassini. Un enregistrement audio est transcrit et résumé ici, avec un seul intervenant pour tout l’enregistrement. Vous choisissez qui peut voir chaque réunion avant son ajout.",
+      "note": "Les noms des intervenants, les étiquettes et le résumé sont inclus dans un fichier Zirmeto. Un enregistrement audio est transcrit et résumé ici, avec un seul intervenant pour tout l’enregistrement. Vous choisissez qui peut voir chaque réunion avant son ajout.",
       "share_all_with": "Tout partager avec",
       "share_all_placeholder": "Une personne, un groupe ou une équipe",
       "files_label": "Fichiers à importer",
-      "not_a_meeting": "Ce n’est ni un fichier de réunion Cassini ni un enregistrement audio : il a été ignoré.",
+      "not_a_meeting": "Ce n’est ni un fichier de réunion Zirmeto ni un enregistrement audio : il a été ignoré.",
       "audio_title_label": "Titre",
       "audio_start_label": "Début",
       "audio_title_empty": "Donnez un titre à la réunion.",
@@ -288,7 +288,7 @@
       "failed_disk_short": "Trop volumineux pour être importé pour le moment. Contactez votre administrateur.",
       "failed_stalled": "Le téléchargement depuis vos Fichiers s’est interrompu. Réessayez.",
       "failed_timed_out": "L’importation a pris trop de temps. Réessayez.",
-      "failed_invalid_file": "Ce n’est pas un fichier de réunion Cassini valide",
+      "failed_invalid_file": "Ce n’est pas un fichier de réunion Zirmeto valide",
       "failed_duplicate": "",
       "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Cet audio est inutilisable : il est illisible ou dure plus de 12 heures",
@@ -313,7 +313,7 @@
       "sharing_shared_with": "Partagée avec {count:number|num} {{|destinataire|||destinataires|destinataires}}",
       "sharing_not_yet": "Pas encore partagée",
       "sharing_waiting": "{count:number|num} en attente",
-      "sharing_waiting_title": "Nextcloud ne permet à Cassini de créer que 20 partages toutes les 10 minutes. Cassini partagera cette réunion avec {names} dès que possible ; personne n’a rien à faire.",
+      "sharing_waiting_title": "Nextcloud ne permet à Zirmeto de créer que 20 partages toutes les 10 minutes. Zirmeto partagera cette réunion avec {names} dès que possible ; personne n’a rien à faire.",
       "sharing_not_shared": "{count:number|num} non partagé(s)",
       "sharing_not_shared_title": "Nextcloud a refusé de la partager avec {names}.",
       "sharing_you": "vous",
@@ -328,8 +328,8 @@
       "file_empty": "Le fichier est vide.",
       "file_too_large": "Ce fichier dépasse {limit}, il a donc été ignoré.",
       "file_unreadable": "Ce fichier n’a pas pu être lu, il a donc été ignoré. Essayez de l’ajouter à nouveau.",
-      "file_damaged": "Ce fichier est endommagé ou incomplet, il a donc été ignoré. S’il provient de Cassini, téléchargez-le à nouveau et réessayez.",
-      "file_newer": "Ce fichier a été créé par une version plus récente de Cassini, il a donc été ignoré. Demandez à votre administrateur de mettre Cassini à jour.",
+      "file_damaged": "Ce fichier est endommagé ou incomplet, il a donc été ignoré. S’il provient de Zirmeto, téléchargez-le à nouveau et réessayez.",
+      "file_newer": "Ce fichier a été créé par une version plus récente de Zirmeto, il a donc été ignoré. Demandez à votre administrateur de mettre Zirmeto à jour.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
       "untitled": "Réunion sans titre",
@@ -627,17 +627,17 @@
     "speaker_edits": {
       "error_revision_conflict": "Quelqu’un d’autre a modifié les voix de cette réunion. Ses modifications sont maintenant affichées ; réessayez.",
       "error_busy": "Cet enregistrement est en cours de mise à jour. Réessayez une fois la mise à jour terminée.",
-      "error_invalid": "Cassini n’a pas pu accepter ces modifications.",
-      "error_invalid_detail": "Cassini n’a pas pu accepter ces modifications. {detail}",
+      "error_invalid": "Zirmeto n’a pas pu accepter ces modifications.",
+      "error_invalid_detail": "Zirmeto n’a pas pu accepter ces modifications. {detail}",
       "error_rate_limited": "Trop de modifications en peu de temps. Réessayez plus tard.",
       "error_rate_limited_in": "Trop de modifications en peu de temps. Réessayez dans {minutes} min.",
       "error_not_found": "Cette réunion ne vous est plus accessible.",
       "error_unavailable": "Les voix de cet enregistrement ne peuvent plus être modifiées.",
-      "reason_no_job": "Ce Cassini ne conserve pas l’audio propre à chaque participant pour cet enregistrement : il a été importé, ou réalisé avant que Cassini ne le conserve.",
+      "reason_no_job": "Ce Zirmeto ne conserve pas l’audio propre à chaque participant pour cet enregistrement : il a été importé, ou réalisé avant que Zirmeto ne le conserve.",
       "reason_no_source_audio": "L’audio propre à chaque participant n’a pas été conservé pour cet enregistrement.",
       "reason_no_transcript": "Cet enregistrement n’a pas de transcription à séparer.",
-      "reason_diarization_unavailable": "La séparation des voix n’est pas installée sur ce serveur. Un administrateur peut la télécharger dans les paramètres de Cassini.",
-      "reason_unpublished_rebuild": "Cet enregistrement a été retraité et la nouvelle version n’a pas été publiée. Un administrateur peut le réexécuter depuis l’administration de Cassini.",
+      "reason_diarization_unavailable": "La séparation des voix n’est pas installée sur ce serveur. Un administrateur peut la télécharger dans les paramètres de Zirmeto.",
+      "reason_unpublished_rebuild": "Cet enregistrement a été retraité et la nouvelle version n’a pas été publiée. Un administrateur peut le réexécuter depuis l’administration de Zirmeto.",
       "label_too_long": "Les noms peuvent comporter au plus {max:number|num} {{|caractère|||caractères|caractères}}.",
       "label_control_characters": "Les noms ne peuvent pas contenir de caractères de contrôle.",
       "almost_done": "presque terminé",
@@ -784,7 +784,7 @@
         "line": "Consultez le journal de l’application."
       },
       "interrupted": {
-        "title": "Cassini a redémarré avant la fin de cette analyse",
+        "title": "Zirmeto a redémarré avant la fin de cette analyse",
         "line": "Réessayez."
       },
       "unknown": {
@@ -841,7 +841,7 @@
       "confirm_button": "Supprimer l’analyse"
     },
     "export": {
-      "written_by": "Rédigé par Cassini le {date}",
+      "written_by": "Rédigé par Zirmeto le {date}",
       "template": "Gabarit : {template}",
       "model": "Modèle : {model}",
       "sources": "Tiré de ces réunions :"
@@ -1256,7 +1256,7 @@
     }
   },
   "embed": {
-    "badge": "Enregistré avec Cassini"
+    "badge": "Enregistré avec Zirmeto"
   },
   "export": {
     "button": "Exporter",

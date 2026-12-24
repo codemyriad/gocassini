@@ -48,7 +48,7 @@ persisted settings only on first start.
 
 Each LLM step can be pointed at its own endpoint, overriding the shared
 variables above. The steps are `SUMMARY` (the summary written when a meeting
-publishes) and `INSIGHT` (`cassini insight run`):
+publishes) and `INSIGHT` (`zirmeto-nc insight run`):
 
 | Variable | Purpose |
 |---|---|
@@ -72,7 +72,7 @@ ask by hand. The bounds are per step for the same reason — a CPU-bound local
 model needs a far longer leash than a hosted API.
 
 `CASSINI_SUMMARY_DISABLED` disables summary generation for a recorder run
-directly; `cassini insight run` deliberately ignores it. On an operator's first
+directly; `zirmeto-nc insight run` deliberately ignores it. On an operator's first
 start it seeds the persisted summary step as disabled, without disabling an
 insight that inherits the selected summary provider.
 
@@ -89,7 +89,7 @@ the fallback above takes effect. An insight run started from the app is the
 exception: its child always receives `INSIGHT_MODEL` for the endpoint the
 asker chose, and no `SUMMARY_*` variables at all, so a model chosen for one
 endpoint can never reach another. Each step also names the workflow it runs
-(`summary.template` / `insight.template`); empty means the workflow Cassini
+(`summary.template` / `insight.template`); empty means the workflow Zirmeto
 ships.
 
 `insight.template` selects the default workflow for in-app insight runs; empty
@@ -113,7 +113,7 @@ The operator supports these main flags:
 | `--site-root` | live published site root |
 | `--sink` | where published meetings are delivered (`local` or `nextcloud-files`; an installed ExApp defaults to `nextcloud-files`, otherwise `local`) |
 | `--artifact-retention` | Deprecated and ignored; use Operator → Storage. All categories default to keep forever. |
-| `--cassini-bin` | Cassini CLI binary path |
+| `--zirmeto-bin` | Zirmeto CLI binary path |
 | `--max-record-workers` | recording slot count |
 | `--max-build-workers` | build worker count |
 
@@ -130,7 +130,7 @@ Important env vars:
 | `CASSINI_PUBLISH_SINK` | publish sink name; `--sink` wins over it. Declared in `appinfo/info.xml` so AppAPI injects it |
 | `CASSINI_ARTIFACT_RETENTION` | Deprecated and ignored; retained for deployment compatibility. Use Operator → Storage. |
 | `SITE_ROOT` | fallback site-root env |
-| `CASSINI_BIN` | Cassini CLI binary path |
+| `CASSINI_BIN` | Zirmeto CLI binary path |
 | `CASSINI_MAX_RECORD_WORKERS` | record worker count |
 | `MAX_RECORD_WORKERS` | fallback record worker count |
 | `CASSINI_MAX_BUILD_WORKERS` | build worker count |
@@ -156,14 +156,14 @@ exit code 2 and the valid names listed — the same rule `--sink` follows. See
 Local non-containerized defaults resolve under:
 
 ```text
-cassini-operator/runtime/
+zirmeto-operator/runtime/
 ```
 
 Typical local defaults:
 
-- DB: `cassini-operator/runtime/jobs.sqlite3`
-- work root: `cassini-operator/runtime/jobs`
-- site root: `cassini-operator/runtime/site`
+- DB: `zirmeto-operator/runtime/jobs.sqlite3`
+- work root: `zirmeto-operator/runtime/jobs`
+- site root: `zirmeto-operator/runtime/site`
 
 ## Control panel development config
 
@@ -177,7 +177,7 @@ The control panel mainly cares about two settings:
 Development example:
 
 ```bash
-cd cassini-app
+cd zirmeto-app
 CASSINI_OPERATOR_URL=http://127.0.0.1:4000 npm run dev
 ```
 
@@ -188,15 +188,15 @@ Compose bundle does not start the app’s Vite server; run it separately.
 ## Viewer development config
 
 The viewer dev server needs meetings to show. It reads them from
-`cassini-viewer/exports/viewer-demo`; no environment variable is involved.
-See [Development in the viewer README](../../cassini-viewer/README.md#development) for the meetings the
+`zirmeto-viewer/exports/viewer-demo`; no environment variable is involved.
+See [Development in the viewer README](../../zirmeto-viewer/README.md#development) for the meetings the
 viewer dev server reads and how to fill it.
 
 ## Practical advice
 
 - Change ports in `deployment/.env` when you have local conflicts.
 - Use bind mounts when you want to inspect state from the host filesystem.
-- For installed deployments, manage LLM endpoints and workflows in Cassini’s Operator section
+- For installed deployments, manage LLM endpoints and workflows in Zirmeto’s Operator section
   after first start; use environment variables for initial seeding, standalone
   CLI runs, or explicit decoder tuning.
 

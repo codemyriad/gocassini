@@ -98,7 +98,7 @@ func (rt *Runtime) ensureModelInstall(ctx context.Context, m modelInfo, device s
 // the runtime check. Settings shows the job's progress. Meanwhile builds
 // transcribe with the replaced model's files while they are still installed,
 // and otherwise wait for the new model rather than publish without a
-// transcript (see admitTranscription). Those files are removed by `cassini
+// transcript (see admitTranscription). Those files are removed by `zirmeto
 // models probe` once the new model has passed its runtime check, or, when the
 // new model is not the retired one's replacement (another tier, or CUDA), by
 // pruneRetiredSpeechModels once it is ready.
@@ -135,7 +135,7 @@ func (rt *Runtime) migrateRetiredSpeechModel(ctx context.Context) (bool, error) 
 		_, err := rt.ensureModelInstall(ctx, target, device, true)
 		switch {
 		case errors.Is(err, errModelDownloadsDisabled):
-			rt.logger.Printf("stt_settings: %s is not installed and downloads are disabled; import it with cassini models import", target.ID)
+			rt.logger.Printf("stt_settings: %s is not installed and downloads are disabled; import it with zirmeto-nc models import", target.ID)
 		case err != nil:
 			return false, fmt.Errorf("queue %s: %w", target.ID, err)
 		}
@@ -195,7 +195,7 @@ func (rt *Runtime) recoverActiveSpeechModel(ctx context.Context) error {
 	}
 	job, err := rt.ensureModelInstall(ctx, m, device, true)
 	if errors.Is(err, errModelDownloadsDisabled) {
-		rt.logger.Printf("stt_settings: active speech model %s is not installed and downloads are disabled; import it with cassini models import", m.ID)
+		rt.logger.Printf("stt_settings: active speech model %s is not installed and downloads are disabled; import it with zirmeto-nc models import", m.ID)
 		return nil
 	}
 	if err != nil {
@@ -219,7 +219,7 @@ func (rt *Runtime) requestRetiredPrune() {
 }
 
 // pruneRetiredSpeechModels removes the files of the retired speech models that
-// can never stand in for the active model (`cassini models prune-retired`),
+// can never stand in for the active model (`zirmeto-nc models prune-retired`),
 // when a prune has been requested. Only a retired model's own replacement
 // removes it when that one passes its runtime check, so an install whose
 // settings moved to another tier or to CUDA would otherwise keep a retired
@@ -241,7 +241,7 @@ func (rt *Runtime) pruneRetiredSpeechModels(ctx context.Context) {
 		return
 	}
 	s := rt.currentSettings()
-	if !s.TranscriptionEnabled || strings.TrimSpace(s.ActiveModel) == "" || strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+	if !s.TranscriptionEnabled || strings.TrimSpace(s.ActiveModel) == "" || strings.TrimSpace(rt.cfg.ZirmetoBin) == "" {
 		return
 	}
 	device := settingsDevice(s)
@@ -264,7 +264,7 @@ func (rt *Runtime) pruneRetiredSpeechModels(ctx context.Context) {
 		return
 	}
 	defer rt.buildExecutionMu.Unlock()
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, "models", "prune-retired", m.ID, "--revision", m.Revision, "--cache-root", rt.cfg.ModelCacheRoot, "--device", device)
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, "models", "prune-retired", m.ID, "--revision", m.Revision, "--cache-root", rt.cfg.ModelCacheRoot, "--device", device)
 	cmd.Env = rt.modelEnv()
 	out, err := cmd.CombinedOutput()
 	if msg := strings.TrimSpace(string(out)); msg != "" {

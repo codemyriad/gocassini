@@ -37,7 +37,7 @@ against the release tag's inventory, checks current registry identities, and
 only then offers the existing approval. Preserve required container, ARM64 and
 CUDA checks; version coverage on CPU is not a substitute for those checks.
 
-The release workflow does not rebuild Cassini. The package must carry the same
+The release workflow does not rebuild Zirmeto. The package must carry the same
 manifest whose hash qualified, apart from explicitly validated packaging outputs
 such as its signature. Attach compact evidence as release assets and reference
 the signed tarball checksum from the final report.

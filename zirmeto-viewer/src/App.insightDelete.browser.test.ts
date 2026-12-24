@@ -49,7 +49,7 @@ const insight: InsightRecord = {
   name: "Hiring themes",
   provider: "",
   model: "",
-  documentPath: "Cassini Insights/Hiring themes.md",
+  documentPath: "Zirmeto Insights/Hiring themes.md",
   reason: "",
   error: "",
   createdAt: "2026-11-02T10:00:00Z",
@@ -133,10 +133,10 @@ it("keeps the insight and the refusal when Escape is pressed while the delete is
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(host.querySelector(".confirm-dialog")).not.toBeNull();
 
-  refuse(new Error("Cassini could not delete the insight. Its document may still be in your Files."));
+  refuse(new Error("Zirmeto could not delete the insight. Its document may still be in your Files."));
   await expect.poll(() => host.querySelector(".confirm-dialog")).toBeNull();
   await expect
-    .element(page.getByText("Cassini could not delete the insight. Its document may still be in your Files."))
+    .element(page.getByText("Zirmeto could not delete the insight. Its document may still be in your Files."))
     .toBeVisible();
 });
 
@@ -164,7 +164,7 @@ it("treats a refused delete of a run that is no longer listed as deleted", async
 it("keeps the insight open with the reason when the delete is refused", async () => {
   const { provider } = fixture({
     deleteInsight: async () => {
-      throw new Error("Cassini could not delete the insight. Its document may still be in your Files.");
+      throw new Error("Zirmeto could not delete the insight. Its document may still be in your Files.");
     },
   });
   app = mount(App, { target: host, props: { dataProvider: provider } });
@@ -174,7 +174,7 @@ it("keeps the insight open with the reason when the delete is refused", async ()
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete insight", exact: true }).click();
   await expect.poll(() => host.querySelector(".confirm-dialog")).toBeNull();
   await expect
-    .element(page.getByText("Cassini could not delete the insight. Its document may still be in your Files."))
+    .element(page.getByText("Zirmeto could not delete the insight. Its document may still be in your Files."))
     .toBeVisible();
   expect(card()).not.toBeNull();
 });

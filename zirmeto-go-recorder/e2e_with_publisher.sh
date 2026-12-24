@@ -10,12 +10,12 @@ harness_e2e_local_stack_env full legacy none
 source "$HARNESS_DIR/bin/common.sh"
 
 CALL_URL="${CALL_URL:-}"
-CALL_NAME="${CALL_NAME:-Cassini Go E2E room}"
+CALL_NAME="${CALL_NAME:-Zirmeto Go E2E room}"
 REC_DURATION="${REC_DURATION:-55}"
 PUB_DURATION="${PUB_DURATION:-24}"
 PUB_USERS="${PUB_USERS:-2}"
 START_DELAY="${START_DELAY:-6}"
-OUTPUT="${OUTPUT:-/tmp/gocassini-e2e.mkv}"
+OUTPUT="${OUTPUT:-/tmp/zirmeto-e2e.mkv}"
 FINAL_OUTPUT="${FINAL_OUTPUT:-}"
 if [[ -z "$FINAL_OUTPUT" ]]; then
   if [[ "$OUTPUT" == *.mkv ]]; then
@@ -26,7 +26,7 @@ if [[ -z "$FINAL_OUTPUT" ]]; then
     FINAL_OUTPUT="${OUTPUT}.mkv"
   fi
 fi
-NAME="${NAME:-GocassiniBot}"
+NAME="${NAME:-ZirmetoBot}"
 MEDIA_PREFIX="${MEDIA_PREFIX:-}"
 MEDIA_PREFIXES="${MEDIA_PREFIXES:-}"
 NAMES="${NAMES:-}"
@@ -39,8 +39,8 @@ CAPTURE_READY_PARTICIPANTS="${CAPTURE_READY_PARTICIPANTS:-0}"
 CAPTURE_READY_TIMEOUT="${CAPTURE_READY_TIMEOUT:-35}"
 CAPTURE_READY_STREAM_KIND="${CAPTURE_READY_STREAM_KIND:-video}"
 
-REC_LOG="${REC_LOG:-/tmp/gocassini-e2e.log}"
-PUB_LOG="${PUB_LOG:-/tmp/gocassini-publisher-e2e.log}"
+REC_LOG="${REC_LOG:-/tmp/zirmeto-e2e.log}"
+PUB_LOG="${PUB_LOG:-/tmp/zirmeto-publisher-e2e.log}"
 CHECK_SESSION_ARTIFACT="${CHECK_SESSION_ARTIFACT:-1}"
 CHECK_ARTIFACT_REMUX="${CHECK_ARTIFACT_REMUX:-1}"
 
@@ -89,7 +89,7 @@ else
   mkdir -p "$SEGMENTS_DIR"
 fi
 
-echo "=== Cassini Go Recorder E2E ==="
+echo "=== Zirmeto Go Recorder E2E ==="
 echo "CALL_URL=$CALL_URL"
 echo "REC_DURATION=$REC_DURATION"
 echo "PUB_DURATION=$PUB_DURATION"
@@ -196,7 +196,7 @@ stop_background_processes() {
 
 (
   cd "$ROOT_DIR"
-  go run ./cmd/gocassini \
+  go run ./cmd/zirmeto-nc-recorder \
     --mode talk \
     --retain-video="${RETAIN_VIDEO:-true}" \
     --call-url "$CALL_URL" \
@@ -218,7 +218,7 @@ sleep "$START_DELAY"
     --call-url "$CALL_URL"
     --users "$PUB_USERS"
     --duration "$PUB_DURATION"
-    --name-prefix "CassiniGoE2E"
+    --name-prefix "ZirmetoGoE2E"
   )
   if [[ -n "$MEDIA_PREFIX" ]]; then
     STREAM_ARGS+=(--media-prefix "$MEDIA_PREFIX")
@@ -311,12 +311,12 @@ if [[ "$CHECK_SESSION_ARTIFACT" == "1" ]]; then
 fi
 
 if [[ "$CHECK_ARTIFACT_REMUX" == "1" ]]; then
-  SESSION_JSON="$(cassini_session_json_from_mkv "$FINAL_OUTPUT" || true)"
+  SESSION_JSON="$(zirmeto_session_json_from_mkv "$FINAL_OUTPUT" || true)"
   if [[ -n "$SESSION_JSON" && -f "$SESSION_JSON" ]]; then
     REMUX_OUTPUT="${FINAL_OUTPUT%.mkv}.artifact-remux.mkv"
     (
       cd "$ROOT_DIR"
-      go run ./cmd/gocassini-remux \
+      go run ./cmd/zirmeto-nc-remux \
         --session "$SESSION_JSON" \
         --output "$REMUX_OUTPUT"
     )

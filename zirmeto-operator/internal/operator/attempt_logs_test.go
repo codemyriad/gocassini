@@ -46,7 +46,7 @@ func TestAttemptLogServesTheStepsLog(t *testing.T) {
 	if got := rec.Header().Get("Content-Type"); got != "text/plain; charset=utf-8" {
 		t.Fatalf("Content-Type = %q", got)
 	}
-	if rec.Header().Get("X-Cassini-Log-Truncated") != "" {
+	if rec.Header().Get("X-Zirmeto-Log-Truncated") != "" {
 		t.Fatal("a short log was marked as cut")
 	}
 
@@ -67,8 +67,8 @@ func TestAttemptLogViewShowsTheEnd(t *testing.T) {
 
 	rec := getAttemptLog(t, rt, "/jobs/job-long/attempts/1/logs/build")
 	got := rec.Body.String()
-	if rec.Header().Get("X-Cassini-Log-Truncated") != "1" || len(got) > maxAttemptLogView || !strings.HasSuffix(got, "the failure\n") || !strings.HasPrefix(got, "x") {
-		t.Fatalf("tail = %d bytes, truncated %q", len(got), rec.Header().Get("X-Cassini-Log-Truncated"))
+	if rec.Header().Get("X-Zirmeto-Log-Truncated") != "1" || len(got) > maxAttemptLogView || !strings.HasSuffix(got, "the failure\n") || !strings.HasPrefix(got, "x") {
+		t.Fatalf("tail = %d bytes, truncated %q", len(got), rec.Header().Get("X-Zirmeto-Log-Truncated"))
 	}
 	rec = getAttemptLog(t, rt, "/jobs/job-long/attempts/1/logs/build?download=1")
 	if rec.Body.Len() != len(body) {

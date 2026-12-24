@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -13,12 +13,12 @@ import (
 	"strconv"
 	"strings"
 
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/meetingcontext"
-	"gocassini/internal/portable"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/meetingcontext"
+	"zirmeto-nc/internal/portable"
 )
 
-// The cassini.meetings.context.v1 contract lives in internal/meetingcontext so
+// The zirmeto.meetings.context.v1 contract lives in internal/meetingcontext so
 // that consumers outside this CLI — the published read surface, the insight run
 // seam — can name the type they are specified to consume (D-715). These aliases
 // keep this package's own code and tests reading the way they did.
@@ -28,7 +28,7 @@ const meetingContextVersion = meetingcontext.Version
 
 func runMeetingsContext(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings context", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings context", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	outPath := fs.String("out", "", "write to this file instead of stdout")
@@ -41,12 +41,12 @@ func runMeetingsContext(ctx context.Context, args []string, stdout, stderr io.Wr
 	toAt := fs.String("to", "", "only the passages up to this point in the meeting, in the same forms as --from")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings context <meeting-id>
-  cassini meetings context <meeting-id> <meeting-id> [<meeting-id> ...]
-  cassini meetings context <meeting-id> --json
-  cassini meetings context <meeting-id> --out ./context.md
-  cassini meetings context --local ./meetings/<meeting-id>.opus [...]
-  cassini meetings context --local --catalog ./catalog.json ./meetings/*.opus
+  zirmeto-nc meetings context <meeting-id>
+  zirmeto-nc meetings context <meeting-id> <meeting-id> [<meeting-id> ...]
+  zirmeto-nc meetings context <meeting-id> --json
+  zirmeto-nc meetings context <meeting-id> --out ./context.md
+  zirmeto-nc meetings context --local ./meetings/<meeting-id>.opus [...]
+  zirmeto-nc meetings context --local --catalog ./catalog.json ./meetings/*.opus
 
 Print one or more meetings as context an agent can read: the transcript as
 speaker-attributed prose, plus the generated summary when the meeting has one.
@@ -57,7 +57,7 @@ bundle that quietly dropped a meeting would answer a question asked of all of
 them using only some of them, and look right doing it.
 
 --local reads portable .opus files already on disk instead of fetching ids from
-Nextcloud, the way `+"`cassini meetings summarize`"+` does, and needs none of the
+Nextcloud, the way `+"`zirmeto-nc meetings summarize`"+` does, and needs none of the
 connection flags. Each meeting's id is its file's basename without the .opus,
 which is how a published archive names one (meetings/<meeting-id>.opus). The
 room is not in the file — the catalog owns it — so pass --catalog to read it
@@ -69,7 +69,7 @@ meeting carries no separately cleaned-up transcript — so it is labelled
 derived-from-words and must not be presented as edited text.
 
 --from and --to narrow every meeting to the passages overlapping that stretch,
-so reading around a moment `+"`cassini meetings search`"+` found does not cost the
+so reading around a moment `+"`zirmeto-nc meetings search`"+` found does not cost the
 whole transcript. A passage straddling an edge is kept whole. The meeting's
 details and summary still describe the whole meeting, and the document says
 which stretch it holds.
@@ -150,7 +150,7 @@ Requires ffprobe on PATH to read each meeting file's metadata.
 }
 
 // remoteMeetingContexts builds the bundle by fetching each meeting id from
-// Nextcloud as the calling user, which is what every other `cassini meetings`
+// Nextcloud as the calling user, which is what every other `zirmeto-nc meetings`
 // verb does.
 //
 // The non-zero int is the process exit code, already reported to stderr.
@@ -179,7 +179,7 @@ func remoteMeetingContexts(ctx context.Context, fs *flag.FlagSet, cfg *meetingsC
 	}
 	warnAboutInsecureTLS(stderr, *cfg)
 	if keepOpusPath != "" && len(ids) > 1 {
-		fmt.Fprintf(stderr, "context configuration error: --keep-opus names one file and cannot hold %d meetings; ask for one meeting id, or use `cassini meetings fetch`\n", len(ids))
+		fmt.Fprintf(stderr, "context configuration error: --keep-opus names one file and cannot hold %d meetings; ask for one meeting id, or use `zirmeto-nc meetings fetch`\n", len(ids))
 		return meetingcontext.Bundle{}, 2
 	}
 
@@ -209,7 +209,7 @@ func remoteMeetingContexts(ctx context.Context, fs *flag.FlagSet, cfg *meetingsC
 
 		// The portable reader needs a filesystem path: it shells out to ffprobe to
 		// read the OpusTags. Stage the download in a temp file — and remove it on
-		// every path, since cassini has leaked temp files before. The cleanup is
+		// every path, since zirmeto has leaked temp files before. The cleanup is
 		// called rather than deferred because a bundle stages its meetings in
 		// turn, and deferring would keep every download on disk until the whole
 		// command finished — N whole meetings, for a command whose output is text.
@@ -232,7 +232,7 @@ func remoteMeetingContexts(ctx context.Context, fs *flag.FlagSet, cfg *meetingsC
 }
 
 // localMeetingContexts builds the bundle from portable .opus files already on
-// disk, reading no Nextcloud at all — the same shape `cassini meetings
+// disk, reading no Nextcloud at all — the same shape `zirmeto-nc meetings
 // summarize` has, and for a related reason: the file is the input, and getting
 // it there is somebody else's job.
 //
@@ -479,7 +479,7 @@ func (c *meetingsClient) resolveMeetingIn(listing meetingsListing, meetingID str
 // stageMeetingOpus downloads the meeting to a path the portable reader can open.
 //
 // When keepPath is set the file is kept there — useful for feeding the same
-// download to `cassini inspect`. Otherwise it goes to a temp file that the
+// download to `zirmeto-nc inspect`. Otherwise it goes to a temp file that the
 // returned cleanup removes, on success and on failure alike.
 func (c *meetingsClient) stageMeetingOpus(ctx context.Context, audioURL *url.URL, keepPath string) (string, func(), error) {
 	if strings.TrimSpace(keepPath) != "" {

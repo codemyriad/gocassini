@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Operator › Webhooks (#488): the one receiver Cassini sends recording and
+  // Operator › Webhooks (#488): the one receiver Zirmeto sends recording and
   // summary events to (docs/events.md). Summary first, form on Edit. The test
   // button sends to the SAVED receiver, so save, then test. The secret is
   // write-only: the server only says whether one is set.
@@ -7,8 +7,8 @@
   // One request at a time: every action is disabled while one is in flight,
   // so no answer can overtake another.
   import { onMount } from "svelte";
-  import { around } from "cassini-viewer/ui/richText";
-  import { formatCount, LL } from "cassini-viewer/i18n";
+  import { around } from "zirmeto-viewer/ui/richText";
+  import { formatCount, LL } from "zirmeto-viewer/i18n";
   import { copyWithFallback } from "./clipboard";
   import { OperatorClient, OperatorHttpError } from "./operator/client";
   import { formatAge } from "./operator/readiness";
@@ -34,7 +34,7 @@
 
   export let operatorClient: OperatorClient | null = null;
 
-  const REFERENCE_URL = "https://github.com/codemyriad/gocassini/blob/main/docs/events.md";
+  const REFERENCE_URL = "https://github.com/codemyriad/zirmeto-nc/blob/main/docs/events.md";
 
   let settings: WebhookSettings | null = null;
   let loadError = "";
@@ -262,7 +262,7 @@
     ? $LL.viewer.meeting.summary_sent.notice({ host: savedHost }) + (settings?.summary_notice ? ` ${settings.summary_notice}` : "")
     : "";
 
-  // An error recorded before Cassini kept its time has none.
+  // An error recorded before Zirmeto kept its time has none.
   function latestErrorText(words: typeof t, at: string): [string, string] {
     if (at === "") return around(words.latest_error_untimed, "error");
     return around((args: { error: string }) => words.latest_error({ when: formatAge(at), error: args.error }), "error");
@@ -405,7 +405,7 @@
     </div>
   </form>
 {:else if !configured}
-  <!-- Off, or saved settings Cassini refused at startup: either way the way on
+  <!-- Off, or saved settings Zirmeto refused at startup: either way the way on
        is to set one up. -->
   <div class="op-empty">
     {#if settings.error}

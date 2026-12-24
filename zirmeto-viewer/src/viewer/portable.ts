@@ -30,7 +30,7 @@ export interface PortableTranscriptEntry {
 
 /**
  * A file the producer sealed into the manifest verbatim (today only
- * `summary.md`). Written by internal/cassini/portable_meeting.go as an untyped
+ * `summary.md`). Written by internal/zirmeto/portable_meeting.go as an untyped
  * map, so every field is optional on the wire.
  */
 export interface PortableAttachment {
@@ -112,10 +112,10 @@ export interface PortableTranscriptDescriptor {
 
 // PortableFormatError marks the failures that say what kind of file was read,
 // so a reader can tell a person why it was refused (the import sheet): a file
-// that is not a Cassini meeting at all, or one written by a newer Cassini. Any
-// other failure, a plain Error, means a Cassini file that is damaged or
+// that is not a Zirmeto meeting at all, or one written by a newer Zirmeto. Any
+// other failure, a plain Error, means a Zirmeto file that is damaged or
 // incomplete. The message stays the technical one, for diagnosis.
-export type PortableFormatProblem = "not_cassini" | "newer";
+export type PortableFormatProblem = "not_zirmeto" | "newer";
 export class PortableFormatError extends Error {
   readonly problem: PortableFormatProblem;
   constructor(problem: PortableFormatProblem, message: string) {
@@ -140,7 +140,7 @@ export interface ExtractedPortableManifest {
 
 export async function extractTranscriptionDocument(value: unknown): Promise<ExtractedPortableManifest> {
   const doc = value as {kind?: string; version?: number; source?: PortableMeetingManifest; bodies?: Record<string, unknown>; tags?: unknown};
-  if (doc?.kind !== "cassini-transcription") throw new PortableFormatError("not_cassini", "Unsupported transcription document");
+  if (doc?.kind !== "cassini-transcription") throw new PortableFormatError("not_zirmeto", "Unsupported transcription document");
   if (newerVersion(doc.version, 1)) throw new PortableFormatError("newer", `Unsupported transcription document version ${String(doc.version)}`);
   if (doc.version !== 1 || !doc.source || !doc.bodies) throw new Error("Unsupported transcription document");
   const manifest = doc.source;
@@ -171,7 +171,7 @@ export async function extractPortableManifestFromArrayBuffer(
   const tags = parseOpusCommentTags(bytes);
   const format = String(tags.CASSINI_FORMAT ?? "").trim();
   if (!format) {
-    throw new PortableFormatError("not_cassini", "portable opus file is missing CASSINI_FORMAT");
+    throw new PortableFormatError("not_zirmeto", "portable opus file is missing CASSINI_FORMAT");
   }
   if (format !== `${portableFormatPrefix}1`) {
     const message = `portable opus file uses unsupported CASSINI_FORMAT=${format}`;
@@ -503,7 +503,7 @@ const SUMMARY_ATTACHMENT_NAME = "summary.md";
  * no summary, so a damaged attachment costs the summary panel and nothing else.
  *
  * The content is base64.StdEncoding (padded, `+/`), matching the writer in
- * internal/cassini/portable_meeting.go — not the base64url the
+ * internal/zirmeto/portable_meeting.go — not the base64url the
  * CASSINI_PAYLOAD_* chunks use. decodeBase64Url accepts both alphabets.
  */
 export function readPortableSummaryMarkdown(manifest: PortableMeetingManifest): string | null {
@@ -1607,7 +1607,7 @@ function parseOpusCommentTags(bytes: Uint8Array): Record<string, string> {
   const tagsPacket = packets[1];
   const signature = new TextDecoder().decode(tagsPacket.subarray(0, 8));
   if (signature !== "OpusTags") {
-    throw new PortableFormatError("not_cassini", "portable opus file does not contain a valid OpusTags packet");
+    throw new PortableFormatError("not_zirmeto", "portable opus file does not contain a valid OpusTags packet");
   }
 
   const view = new DataView(tagsPacket.buffer, tagsPacket.byteOffset, tagsPacket.byteLength);

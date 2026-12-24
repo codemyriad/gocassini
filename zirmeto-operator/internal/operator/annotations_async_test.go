@@ -16,7 +16,7 @@ import (
 // ETags, content verification and durable state without invoking ffmpeg.
 func snapshotCLI(t *testing.T) string {
 	t.Helper()
-	name := filepath.Join(t.TempDir(), "cassini")
+	name := filepath.Join(t.TempDir(), "zirmeto")
 	script := `#!/usr/bin/env python3
 import sys,json,hashlib
 args=sys.argv[1:]

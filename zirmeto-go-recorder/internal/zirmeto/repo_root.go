@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"fmt"
@@ -42,8 +42,8 @@ func findRepoRootFrom(start string) (string, error) {
 
 func validateRepoRoot(root string) error {
 	required := []string{
-		filepath.Join(root, "cassini-go-recorder"),
-		filepath.Join(root, "cassini-viewer"),
+		filepath.Join(root, "zirmeto-go-recorder"),
+		filepath.Join(root, "zirmeto-viewer"),
 	}
 	for _, path := range required {
 		if _, err := os.Stat(path); err != nil {

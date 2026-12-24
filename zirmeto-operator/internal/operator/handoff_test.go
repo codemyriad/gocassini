@@ -284,7 +284,7 @@ func TestPublishTimeoutKillsHungPublish(t *testing.T) {
 	}
 	defer store.Close()
 
-	script := filepath.Join(tmp, "hang-cassini.sh")
+	script := filepath.Join(tmp, "hang-zirmeto.sh")
 	if err := os.WriteFile(script, []byte("#!/bin/sh\nif [ \"$1\" = publish ]; then sleep 30; fi\nexit 0\n"), 0o755); err != nil {
 		t.Fatalf("write hang script: %v", err)
 	}
@@ -300,7 +300,7 @@ func TestPublishTimeoutKillsHungPublish(t *testing.T) {
 		cfg: Config{
 			WorkRoot:   filepath.Join(tmp, "jobs"),
 			SiteRoot:   filepath.Join(tmp, "site"),
-			CassiniBin: script,
+			ZirmetoBin: script,
 		},
 		publishJobTimeout: 200 * time.Millisecond,
 	}

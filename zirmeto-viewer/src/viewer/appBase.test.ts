@@ -35,13 +35,13 @@ describe("readViewerBase", () => {
   });
 
   it("resolves a proxy base relative to window.location.href into an absolute URL", () => {
-    setWindow("/index.php/apps/app_api/proxy/gocassini/");
-    expect(readViewerBase()).toBe("http://127.0.0.1:8765/index.php/apps/app_api/proxy/gocassini/");
+    setWindow("/index.php/apps/app_api/proxy/zirmeto/");
+    expect(readViewerBase()).toBe("http://127.0.0.1:8765/index.php/apps/app_api/proxy/zirmeto/");
   });
 
   it("returns an already-absolute base unchanged", () => {
-    setWindow("https://cloud.example.com/proxy/gocassini/");
-    expect(readViewerBase()).toBe("https://cloud.example.com/proxy/gocassini/");
+    setWindow("https://cloud.example.com/proxy/zirmeto/");
+    expect(readViewerBase()).toBe("https://cloud.example.com/proxy/zirmeto/");
   });
 });
 
@@ -75,14 +75,14 @@ describe("isEmbeddedViewer", () => {
   });
 
   it("is true when the embedded build injected a proxy base", () => {
-    setWindow("/index.php/apps/app_api/proxy/gocassini/");
+    setWindow("/index.php/apps/app_api/proxy/zirmeto/");
     expect(isEmbeddedViewer()).toBe(true);
   });
 
   it("does not depend on Nextcloud Theming being present", () => {
     // The whole point: no OCA global is consulted, so an ExApp whose Theming
     // app is off is still recognised as embedded.
-    setWindow("https://cloud.example.com/proxy/gocassini/");
+    setWindow("https://cloud.example.com/proxy/zirmeto/");
     expect(isEmbeddedViewer()).toBe(true);
   });
 });

@@ -13,12 +13,12 @@ import (
 	"sort"
 	"strings"
 
-	"gocassini/internal/cassette"
-	"gocassini/internal/portable"
-	"gocassini/pkg/core/session"
-	"gocassini/pkg/core/store"
-	"gocassini/pkg/core/timeline"
-	"gocassini/pkg/core/validate"
+	"zirmeto-nc/internal/cassette"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/pkg/core/session"
+	"zirmeto-nc/pkg/core/store"
+	"zirmeto-nc/pkg/core/timeline"
+	"zirmeto-nc/pkg/core/validate"
 
 	"github.com/pion/rtcp"
 	"github.com/pion/rtp"
@@ -66,7 +66,7 @@ func InspectPath(out io.Writer, path string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "%s cassini=ok profile=transcription-only title=%q words=%d playback=unavailable\n", path, meeting.Manifest.Meeting.Title, meeting.Transcript.WordCount)
+		fmt.Fprintf(out, "%s zirmeto=ok profile=transcription-only title=%q words=%d playback=unavailable\n", path, meeting.Manifest.Meeting.Title, meeting.Transcript.WordCount)
 		return nil
 	}
 

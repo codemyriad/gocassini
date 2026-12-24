@@ -82,7 +82,7 @@ type importAudience struct {
 	Share    bool              `json:"share"`
 	Audience []importPrincipal `json:"audience,omitempty"`
 	// Waiting is who Nextcloud's limit on new shares held back when the
-	// meeting was shared — the importer too, possibly. Cassini's completion
+	// meeting was shared — the importer too, possibly. Zirmeto's completion
 	// pass shares with them, and only them, once the limit allows (#484).
 	Waiting []importPrincipal `json:"waiting,omitempty"`
 	// NotShared is who Nextcloud refused, with its reason; nobody retries
@@ -134,8 +134,8 @@ type ImportJob struct {
 	// the importer cannot read they learn nothing.
 	duplicateOf string
 	Sharing     importAudience `json:"sharing"`
-	// Kind is importKindMeeting (a portable Cassini file) or importKindAudio
-	// (a recording Cassini builds into a meeting, #505). For audio, the title
+	// Kind is importKindMeeting (a portable Zirmeto file) or importKindAudio
+	// (a recording Zirmeto builds into a meeting, #505). For audio, the title
 	// and start the person entered; the start is RFC 3339 UTC, or empty.
 	Kind               string `json:"kind"`
 	AudioTitle         string `json:"audioTitle,omitempty"`

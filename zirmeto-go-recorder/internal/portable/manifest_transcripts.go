@@ -625,7 +625,7 @@ func buildMultiTranscriptOpusTags(manifest Manifest, encoded EncodedMultiTranscr
 		"TITLE":                       manifest.Meeting.Title,
 		"DATE":                        MeetingDateTag(manifest.Meeting),
 		"DESCRIPTION":                 Description,
-		"ENCODER":                     "Cassini",
+		"ENCODER":                     "Zirmeto",
 		"CASSINI_FORMAT":              Format,
 		"CASSINI_PROFILE":             Profile,
 		"CASSINI_PAYLOAD_MIME":        PayloadMIME,

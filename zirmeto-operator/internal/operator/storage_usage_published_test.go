@@ -68,8 +68,8 @@ func TestPublishedStoragePublicationAndMetadataDates(t *testing.T) {
 	entries := []davSizeEntry{
 		{relPath: ncRecordingsRoot + "/meetings/known.json", size: 10, fileID: 1},
 		{relPath: ncRecordingsRoot + "/meetings/orphan.opus", size: 20, fileID: 2},
-		{relPath: "Cassini/Recordings/meetings/created.json", size: 30, fileID: 3},
-		{relPath: "Cassini/Recordings/meetings/known.json", size: 40, fileID: 4},
+		{relPath: "Zirmeto/Recordings/meetings/created.json", size: 30, fileID: 3},
+		{relPath: "Zirmeto/Recordings/meetings/known.json", size: 40, fileID: 4},
 		{relPath: ncRecordingsRoot + "/catalog.json", size: 50},
 		{relPath: ncRecordingsRoot + "/meetings/known.opus", size: 60},
 	}
@@ -93,7 +93,7 @@ func TestPublishedStorageInspectsOrphansAndCachesByIdentity(t *testing.T) {
 		t.Run(extension, func(t *testing.T) {
 			rt, close := newBareSealRuntime(t)
 			defer close()
-			rt.cfg.CassiniBin = writeFakeCassini(t, "printf '%s' '{\"recordedAtLocal\":\"2026-03-05T23:59:59\"}'\n")
+			rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "printf '%s' '{\"recordedAtLocal\":\"2026-03-05T23:59:59\"}'\n")
 			gets := 0
 			etag := `"original"`
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +146,7 @@ func TestPublishedStorageMissingDatesAndReadFailures(t *testing.T) {
 			if scenario == "inspect failure" {
 				script = "exit 1\n"
 			}
-			rt.cfg.CassiniBin = writeFakeCassini(t, script)
+			rt.cfg.ZirmetoBin = writeFakeZirmeto(t, script)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if scenario == "changed" {
 					w.WriteHeader(412)
@@ -179,7 +179,7 @@ func TestPublishedStorageRefreshReconcilesSuccessfulRoots(t *testing.T) {
 				t.Fatal(err)
 			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				root := strings.TrimPrefix(r.URL.Path, "/remote.php/dav/files/cassini/")
+				root := strings.TrimPrefix(r.URL.Path, "/remote.php/dav/files/zirmeto/")
 				if r.Method != "PROPFIND" {
 					t.Errorf("unexpected %s", r.Method)
 				}
@@ -190,7 +190,7 @@ func TestPublishedStorageRefreshReconcilesSuccessfulRoots(t *testing.T) {
 				case ncRecordingsRoot + "/meetings":
 					w.WriteHeader(207)
 					fmt.Fprint(w, davSizesXML(root, true, 0, root+"/known.opus", false, 10))
-				case "Cassini/Recordings":
+				case "Zirmeto/Recordings":
 					if failLegacy {
 						w.WriteHeader(503)
 						return
@@ -233,7 +233,7 @@ func TestStorageDAVReadsIdentityAndRejectsMissingSizes(t *testing.T) {
 				fmt.Fprintf(w, `<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
    <d:response><d:href>%s/orphan.opus</d:href><d:propstat><d:status>%s</d:status><d:prop><d:getcontentlength>5</d:getcontentlength><oc:fileid>42</oc:fileid><d:getetag>"v1"</d:getetag></d:prop></d:propstat></d:response>
    <d:response><d:href>%s/orphan.opus</d:href><d:propstat><d:prop><d:getcontentlength>5</d:getcontentlength></d:prop></d:propstat></d:response>
-   <d:response><d:href>/remote.php/dav/files/cassini/elsewhere.opus</d:href><d:propstat><d:prop><d:getcontentlength>9</d:getcontentlength></d:prop></d:propstat></d:response>
+   <d:response><d:href>/remote.php/dav/files/zirmeto/elsewhere.opus</d:href><d:propstat><d:prop><d:getcontentlength>9</d:getcontentlength></d:prop></d:propstat></d:response>
    </d:multistatus>`, r.URL.Path, status, r.URL.Path)
 			}))
 			defer server.Close()

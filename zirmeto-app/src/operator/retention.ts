@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 export const retentionDayPresets = [7, 30, 60, 90] as const;
 export interface RetentionPolicy { forever: boolean; count?: number; unit?: "days" }

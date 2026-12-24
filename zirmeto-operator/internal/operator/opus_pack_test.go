@@ -8,15 +8,15 @@ import (
 	"testing"
 )
 
-// writeFakeCassini writes an executable shell script that stands in for the
-// cassini CLI binary. The script body decides how the fake `cassini pack`
+// writeFakeZirmeto writes an executable shell script that stands in for the
+// zirmeto CLI binary. The script body decides how the fake `zirmeto-nc pack`
 // behaves so each test can exercise success and failure paths without ffmpeg.
-func writeFakeCassini(t *testing.T, body string) string {
+func writeFakeZirmeto(t *testing.T, body string) string {
 	t.Helper()
 	dir := t.TempDir()
-	script := filepath.Join(dir, "cassini")
+	script := filepath.Join(dir, "zirmeto")
 	if err := os.WriteFile(script, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
-		t.Fatalf("write fake cassini: %v", err)
+		t.Fatalf("write fake zirmeto: %v", err)
 	}
 	return script
 }
@@ -28,7 +28,7 @@ func seedAttemptMeeting(t *testing.T, workRoot, jobID string, attemptNumber int)
 	if err := os.MkdirAll(meetingPath, 0o755); err != nil {
 		t.Fatalf("mkdir meeting: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
 		t.Fatalf("write meeting manifest: %v", err)
 	}
 	return meetingPath
@@ -41,7 +41,7 @@ func seedPromotedMeeting(t *testing.T, workRoot, jobID string) string {
 	if err := os.MkdirAll(meetingPath, 0o755); err != nil {
 		t.Fatalf("mkdir meeting: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
 		t.Fatalf("write meeting manifest: %v", err)
 	}
 	return meetingPath
@@ -52,10 +52,10 @@ func TestPackAttemptMeetingToOpusWritesTheAttemptScopedOpus(t *testing.T) {
 	jobID := "job1"
 	meetingPath := seedAttemptMeeting(t, workRoot, jobID, 1)
 
-	// Fake `cassini pack <meeting> --out <opus>`: assert it is invoked on this
+	// Fake `zirmeto-nc pack <meeting> --out <opus>`: assert it is invoked on this
 	// attempt's meeting and write the requested .opus so the success path is
 	// exercised end to end.
-	bin := writeFakeCassini(t, `
+	bin := writeFakeZirmeto(t, `
 if [ "$1" != "pack" ]; then echo "unexpected verb $1" >&2; exit 9; fi
 meeting="$2"
 if [ "$3" != "--out" ]; then echo "missing --out" >&2; exit 9; fi
@@ -99,7 +99,7 @@ func TestPackAttemptMeetingToOpusKeepsAttemptsApart(t *testing.T) {
 	jobID := "job1"
 	seedAttemptMeeting(t, workRoot, jobID, 1)
 	seedAttemptMeeting(t, workRoot, jobID, 2)
-	bin := writeFakeCassini(t, `printf '%s' "$2" > "$4"; exit 0`)
+	bin := writeFakeZirmeto(t, `printf '%s' "$2" > "$4"; exit 0`)
 
 	first, err := packAttemptMeetingToOpus(context.Background(), bin, attemptMeetingPath(workRoot, jobID, 1), attemptOpusPath(workRoot, jobID, 1), "", "", "", "", 0, nil)
 	if err != nil {
@@ -126,9 +126,9 @@ func TestPackAttemptMeetingToOpusPassesTitle(t *testing.T) {
 	jobID := "job1"
 	seedAttemptMeeting(t, workRoot, jobID, 1)
 
-	// A resolved Talk room name must reach `cassini pack` as --title so the
+	// A resolved Talk room name must reach `zirmeto-nc pack` as --title so the
 	// packed meeting carries the human-readable name (D-462).
-	bin := writeFakeCassini(t, `
+	bin := writeFakeZirmeto(t, `
 if [ "$5" != "--title" ]; then echo "missing --title, got $5" >&2; exit 9; fi
 if [ "$6" != "Daily Meeting" ]; then echo "wrong title: $6" >&2; exit 9; fi
 printf 'opus-bytes' > "$4"
@@ -145,7 +145,7 @@ func TestPackAttemptMeetingToOpusOmitsEmptyTitle(t *testing.T) {
 	jobID := "job1"
 	seedAttemptMeeting(t, workRoot, jobID, 1)
 
-	bin := writeFakeCassini(t, `
+	bin := writeFakeZirmeto(t, `
 if [ "$#" != "4" ]; then echo "unexpected extra args: $#" >&2; exit 9; fi
 printf 'opus-bytes' > "$4"
 exit 0
@@ -164,7 +164,7 @@ func TestPackAttemptMeetingToOpusPassesTheRoom(t *testing.T) {
 	// The room travels as its own flags alongside --title, so a consumer can
 	// group meetings by conversation instead of parsing a display string
 	// (D-622).
-	bin := writeFakeCassini(t, `
+	bin := writeFakeZirmeto(t, `
 out="$4"
 if [ "$5" != "--title" ] || [ "$6" != "Daily Meeting" ]; then echo "wrong title args: $5 $6" >&2; exit 9; fi
 if [ "$7" != "--room-token" ] || [ "$8" != "tok123" ]; then echo "wrong room token args: $7 $8" >&2; exit 9; fi
@@ -191,7 +191,7 @@ func TestPackAttemptMeetingToOpusPassesRoomTokenWithoutAName(t *testing.T) {
 	jobID := "job1"
 	seedAttemptMeeting(t, workRoot, jobID, 1)
 
-	bin := writeFakeCassini(t, `
+	bin := writeFakeZirmeto(t, `
 if [ "$#" != "6" ]; then echo "unexpected arg count $#: $*" >&2; exit 9; fi
 if [ "$5" != "--room-token" ] || [ "$6" != "tok123" ]; then echo "wrong room token args: $5 $6" >&2; exit 9; fi
 printf 'opus-bytes' > "$4"
@@ -215,7 +215,7 @@ func TestPackAttemptMeetingToOpusPassesTheJobAndAttempt(t *testing.T) {
 	jobID := "01K3Q7W8ZC9F0MJXQ2NB8V4RTD"
 	seedAttemptMeeting(t, workRoot, jobID, 3)
 
-	bin := writeFakeCassini(t, `
+	bin := writeFakeZirmeto(t, `
 out="$4"
 if [ "$#" != "8" ]; then echo "unexpected arg count $#: $*" >&2; exit 9; fi
 if [ "$5" != "--job-id" ] || [ "$6" != "01K3Q7W8ZC9F0MJXQ2NB8V4RTD" ]; then echo "wrong job args: $5 $6" >&2; exit 9; fi
@@ -239,7 +239,7 @@ func TestPackAttemptMeetingToOpusOmitsANonPositiveAttempt(t *testing.T) {
 	jobID := "job1"
 	seedAttemptMeeting(t, workRoot, jobID, 1)
 
-	bin := writeFakeCassini(t, `
+	bin := writeFakeZirmeto(t, `
 if [ "$#" != "6" ]; then echo "unexpected arg count $#: $*" >&2; exit 9; fi
 if [ "$5" != "--job-id" ] || [ "$6" != "job1" ]; then echo "wrong job args: $5 $6" >&2; exit 9; fi
 printf 'opus-bytes' > "$4"
@@ -256,7 +256,7 @@ exit 0
 
 func TestPackAttemptMeetingToOpusErrorsWhenMeetingMissing(t *testing.T) {
 	workRoot := t.TempDir()
-	bin := writeFakeCassini(t, "exit 0\n")
+	bin := writeFakeZirmeto(t, "exit 0\n")
 	if _, err := packAttemptMeetingToOpus(context.Background(), bin, attemptMeetingPath(workRoot, "missing", 1), attemptOpusPath(workRoot, "missing", 1), "", "", "", "", 0, nil); err == nil {
 		t.Fatal("expected error when the attempt meeting bundle is absent")
 	}
@@ -267,12 +267,12 @@ func TestPackAttemptMeetingToOpusErrorsWhenCommandFails(t *testing.T) {
 	jobID := "job1"
 	seedAttemptMeeting(t, workRoot, jobID, 1)
 
-	// Simulate a cassini binary that predates `cassini pack` (unknown verb,
+	// Simulate a zirmeto binary that predates `zirmeto-nc pack` (unknown verb,
 	// exit 2). This used to be survivable — `.meeting` was still the publish
 	// input — and is now a seal failure, because nothing falls back to it.
-	bin := writeFakeCassini(t, "echo 'unknown command \"pack\"' >&2\nexit 2\n")
+	bin := writeFakeZirmeto(t, "echo 'unknown command \"pack\"' >&2\nexit 2\n")
 	if _, err := packAttemptMeetingToOpus(context.Background(), bin, attemptMeetingPath(workRoot, jobID, 1), attemptOpusPath(workRoot, jobID, 1), "", "", "", "", 0, nil); err == nil {
-		t.Fatal("expected error when cassini pack fails")
+		t.Fatal("expected error when zirmeto-nc pack fails")
 	}
 	// No partial .opus should be left claiming success.
 	if _, err := os.Stat(attemptOpusPath(workRoot, jobID, 1)); err == nil {
@@ -285,9 +285,9 @@ func TestPackAttemptMeetingToOpusErrorsWhenOutputMissing(t *testing.T) {
 	jobID := "job1"
 	seedAttemptMeeting(t, workRoot, jobID, 1)
 
-	// A cassini that exits 0 but writes nothing must be treated as a failure
+	// A zirmeto that exits 0 but writes nothing must be treated as a failure
 	// so we never report a phantom sealed artifact.
-	bin := writeFakeCassini(t, "exit 0\n")
+	bin := writeFakeZirmeto(t, "exit 0\n")
 	_, err := packAttemptMeetingToOpus(context.Background(), bin, attemptMeetingPath(workRoot, jobID, 1), attemptOpusPath(workRoot, jobID, 1), "", "", "", "", 0, nil)
 	if err == nil || !strings.Contains(err.Error(), "pack output missing") {
 		t.Fatalf("expected pack output missing error, got %v", err)
@@ -301,7 +301,7 @@ func TestPackAttemptMeetingToOpusErrorsWhenOutputIsEmpty(t *testing.T) {
 	jobID := "job1"
 	seedAttemptMeeting(t, workRoot, jobID, 1)
 
-	bin := writeFakeCassini(t, ": > \"$4\"\nexit 0\n")
+	bin := writeFakeZirmeto(t, ": > \"$4\"\nexit 0\n")
 	_, err := packAttemptMeetingToOpus(context.Background(), bin, attemptMeetingPath(workRoot, jobID, 1), attemptOpusPath(workRoot, jobID, 1), "", "", "", "", 0, nil)
 	if err == nil || !strings.Contains(err.Error(), "pack output is empty") {
 		t.Fatalf("expected empty pack output error, got %v", err)
@@ -314,7 +314,7 @@ func TestPackAttemptMeetingToOpusErrorsWhenOutputIsEmpty(t *testing.T) {
 // coincidence.
 func TestPackAttemptMeetingToOpusErrorsWithoutAMeetingPath(t *testing.T) {
 	workRoot := t.TempDir()
-	bin := writeFakeCassini(t, "exit 0\n")
+	bin := writeFakeZirmeto(t, "exit 0\n")
 	_, err := packAttemptMeetingToOpus(context.Background(), bin, "   ", attemptOpusPath(workRoot, "job1", 1), "", "", "", "", 0, nil)
 	if err == nil || !strings.Contains(err.Error(), "no meeting bundle to seal") {
 		t.Fatalf("expected a missing-meeting-path error, got %v", err)
@@ -331,10 +331,10 @@ func TestPackAttemptMeetingToOpusPacksTheBundleItIsGiven(t *testing.T) {
 	if err := os.MkdirAll(elsewhere, 0o755); err != nil {
 		t.Fatalf("mkdir bundle: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(elsewhere, "cassini.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(elsewhere, "zirmeto.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
 		t.Fatalf("write bundle manifest: %v", err)
 	}
-	bin := writeFakeCassini(t, `printf '%s' "$2" > "$4"; exit 0`)
+	bin := writeFakeZirmeto(t, `printf '%s' "$2" > "$4"; exit 0`)
 
 	opusPath, err := packAttemptMeetingToOpus(context.Background(), bin, elsewhere, attemptOpusPath(workRoot, "job1", 1), "", "", "", "", 0, nil)
 	if err != nil {

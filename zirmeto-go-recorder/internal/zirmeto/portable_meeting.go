@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/meetingtime"
-	"gocassini/internal/portable"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/meetingtime"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/transcribe"
 )
 
 type portablePackOptions struct {
@@ -177,7 +177,7 @@ func preparePortableMeetingOutput(path string) (string, error) {
 }
 
 func createPortableWorkRoot(finalOutputPath string) (string, error) {
-	workParent := filepath.Join(filepath.Dir(finalOutputPath), ".cassini-work")
+	workParent := filepath.Join(filepath.Dir(finalOutputPath), ".zirmeto-work")
 	if err := os.MkdirAll(workParent, 0o755); err != nil {
 		return "", fmt.Errorf("create work root: %w", err)
 	}
@@ -530,7 +530,7 @@ func buildPortableMeetingManifest(source portableMeetingSource, audio portableAu
 		title = titleFromSourceName(source.Artifact.Source.Basename)
 	}
 	if title == "" {
-		title = "Cassini Meeting"
+		title = "Zirmeto Meeting"
 	}
 
 	createdAt := strings.TrimSpace(opts.CreatedAtUTC)
@@ -719,7 +719,7 @@ func writePortableMeetingFile(ctx context.Context, audioPath string, outPath str
 }
 
 func createPortableStagePath(outPath string) (string, error) {
-	file, err := os.CreateTemp(filepath.Dir(outPath), ".cassini-stage-*"+filepath.Ext(outPath))
+	file, err := os.CreateTemp(filepath.Dir(outPath), ".zirmeto-stage-*"+filepath.Ext(outPath))
 	if err != nil {
 		return "", fmt.Errorf("create staged portable meeting path: %w", err)
 	}

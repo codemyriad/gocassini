@@ -1,22 +1,22 @@
 ---
-name: cassini-meetings
-description: Read Cassini meeting recordings — list the rooms, list meetings (filtered by room and date), pull one meeting's transcript and summary as context, pull several meetings as one document, or download a portable .opus — using the `cassini meetings` CLI against a Nextcloud instance. Use when the user asks what was said or decided in a meeting, asks you to turn a recorded conversation into a plan, issues, notes or a summary, asks which rooms or conversations have recordings, asks for the meetings from a particular room or between two dates, or refers to "the recording", "the call", "last week's meeting", "the standup", or a meeting by name, room or date. Also finds where something was said across meetings (`meetings search`), lists and reads the tags and marks on meetings, narrows any of it to a tag, and — only when the user asks — marks a meeting or a stretch of one (`meetings annotate`). Use when the user asks to search their meetings, find the meetings tagged something, or tag, label or mark a meeting or part of one.
+name: zirmeto-nc-meetings
+description: Read Zirmeto meeting recordings — list the rooms, list meetings (filtered by room and date), pull one meeting's transcript and summary as context, pull several meetings as one document, or download a portable .opus — using the `zirmeto-nc meetings` CLI against a Nextcloud instance. Use when the user asks what was said or decided in a meeting, asks you to turn a recorded conversation into a plan, issues, notes or a summary, asks which rooms or conversations have recordings, asks for the meetings from a particular room or between two dates, or refers to "the recording", "the call", "last week's meeting", "the standup", or a meeting by name, room or date. Also finds where something was said across meetings (`meetings search`), lists and reads the tags and marks on meetings, narrows any of it to a tag, and — only when the user asks — marks a meeting or a stretch of one (`meetings annotate`). Use when the user asks to search their meetings, find the meetings tagged something, or tag, label or mark a meeting or part of one.
 ---
 
-# Read Cassini meeting recordings
+# Read Zirmeto meeting recordings
 
-Cassini records Nextcloud Talk meetings and publishes each one as a single
+Zirmeto records Nextcloud Talk meetings and publishes each one as a single
 self-contained file holding the audio, the transcript and (when configured) a
 generated summary. This skill reads them.
 
-Access is **Nextcloud's decision, not Cassini's**: every request is made as a
+Access is **Nextcloud's decision, not Zirmeto's**: every request is made as a
 Nextcloud user, and the account sees exactly the recordings Nextcloud says it may
 read. You cannot widen that from here, and you should not try.
 
-## If a `cassini` MCP server is connected, use it
+## If a `zirmeto` MCP server is connected, use it
 
 When the tools `rooms`, `list`, `search`, `context`, `tags` and `annotations`
-are available from a server named `cassini`, use them instead of the commands
+are available from a server named `zirmeto`, use them instead of the commands
 below: they are the same reads, return the same documents as `--json`, and need
 no CLI or environment. The workflow and the rules in this skill still apply —
 `search` gives references, `context` gives the words; cite the minute; a
@@ -45,7 +45,7 @@ export CASSINI_NC_APP_PASSWORD="<Settings -> Security -> Create new app password
 Never pass the credential as `--app-password` on a command line: it would land in
 shell history and in the process list. Never print its value.
 
-Use `./bin/cassini` from a Cassini checkout, or `cassini` if it is on `PATH`.
+Use `./bin/zirmeto-nc` from a Zirmeto checkout, or `zirmeto` if it is on `PATH`.
 
 ## Find the meeting
 
@@ -54,14 +54,14 @@ about "the standup" means one room, not the whole history. Two filters do almost
 all the work, and they combine:
 
 ```bash
-./bin/cassini meetings rooms                                  # what rooms are there?
-./bin/cassini meetings list --room <room> --from 2026-08-01   # that room, since a date
+./bin/zirmeto-nc meetings rooms                                  # what rooms are there?
+./bin/zirmeto-nc meetings list --room <room> --from 2026-08-01   # that room, since a date
 ```
 
 ### Which rooms are there
 
 ```bash
-./bin/cassini meetings rooms
+./bin/zirmeto-nc meetings rooms
 ```
 
 ```text
@@ -98,7 +98,7 @@ contains a space, so a naive split on `key=value` mis-reads a perfectly
 ordinary row.
 
 ```bash
-./bin/cassini meetings rooms --json | jq -r '.rooms[] | "\(.room)\t\(.meetings)\t\(.roomName)"'
+./bin/zirmeto-nc meetings rooms --json | jq -r '.rooms[] | "\(.room)\t\(.meetings)\t\(.roomName)"'
 ```
 
 Each room carries `room` (the selector), `roomId` and `roomName` (either may be
@@ -111,9 +111,9 @@ must check on `list`.
 ### Which meetings
 
 ```bash
-./bin/cassini meetings list
-./bin/cassini meetings list --room rm_9f2a1c3d4e5b6a70
-./bin/cassini meetings list --from 2026-08-01 --to 2026-08-31
+./bin/zirmeto-nc meetings list
+./bin/zirmeto-nc meetings list --room rm_9f2a1c3d4e5b6a70
+./bin/zirmeto-nc meetings list --from 2026-08-01 --to 2026-08-31
 ```
 
 Newest first, one line per meeting:
@@ -152,8 +152,8 @@ slice, and a user who asked an open question deserves to be told which slice.
 To pick programmatically, use `--json` (newest is first):
 
 ```bash
-./bin/cassini meetings list --json | jq -r '.meetings[0].id'
-./bin/cassini meetings list --room rm_9f2a1c3d4e5b6a70 --json | jq -r '.meetings[].id'
+./bin/zirmeto-nc meetings list --json | jq -r '.meetings[0].id'
+./bin/zirmeto-nc meetings list --room rm_9f2a1c3d4e5b6a70 --json | jq -r '.meetings[].id'
 ```
 
 Do not parse the text form. `title=` and `room=` are free text taken from the
@@ -179,7 +179,7 @@ read — say so instead of retrying.
 ## Read the meeting
 
 ```bash
-./bin/cassini meetings context <meeting-id>
+./bin/zirmeto-nc meetings context <meeting-id>
 ```
 
 Markdown on stdout: the meeting's identity, the room it came from, its duration,
@@ -192,10 +192,10 @@ For long meetings, write it to a file and read that instead of holding it all
 inline:
 
 ```bash
-./bin/cassini meetings context <meeting-id> --out /tmp/meeting.md
+./bin/zirmeto-nc meetings context <meeting-id> --out /tmp/meeting.md
 ```
 
-Add `--json` for the structured form (`cassini.meetings.context.v1`) when you
+Add `--json` for the structured form (`zirmeto.meetings.context.v1`) when you
 need the per-segment timings.
 
 ### Several meetings, one question
@@ -205,7 +205,7 @@ about X across the last three standups?" — name them all in one command rather
 than reading each and stitching the answers together:
 
 ```bash
-./bin/cassini meetings context <id-1> <id-2> <id-3> --out /tmp/meetings.md
+./bin/zirmeto-nc meetings context <id-1> <id-2> <id-3> --out /tmp/meetings.md
 ```
 
 One document, the meetings in the order you named them, separated by a `---`
@@ -225,7 +225,7 @@ four long meetings of transcript is already a lot of context for one question.
 ### Pointing at where something was said
 
 ```bash
-./bin/cassini meetings context <meeting-id> --timestamps
+./bin/zirmeto-nc meetings context <meeting-id> --timestamps
 ```
 
 Adds `[MM:SS]` (or `[H:MM:SS]` past an hour) beside each passage's speaker. Off
@@ -236,7 +236,7 @@ cheaper than reading `--json` segments to find a timing.
 ### Reading just a stretch
 
 ```bash
-./bin/cassini meetings context <meeting-id> --from 12:00 --to 15:00 --timestamps
+./bin/zirmeto-nc meetings context <meeting-id> --from 12:00 --to 15:00 --timestamps
 ```
 
 Only the passages overlapping that stretch (milliseconds, `MM:SS` or
@@ -248,7 +248,7 @@ concluding something was *not* said.
 ### Meeting files you already have
 
 ```bash
-./bin/cassini meetings context --local ./Meeting.opus
+./bin/zirmeto-nc meetings context --local ./Meeting.opus
 ```
 
 `--local` reads portable `.opus` files off disk instead of fetching ids, and
@@ -261,18 +261,18 @@ roomless. (`--catalog ./catalog.json` supplies it, if a catalog is at hand.)
 To keep the meeting file itself — to play the audio, or to inspect it:
 
 ```bash
-./bin/cassini meetings fetch <meeting-id> --out "./Meeting.opus"
-./bin/cassini inspect "./Meeting.opus"
+./bin/zirmeto-nc meetings fetch <meeting-id> --out "./Meeting.opus"
+./bin/zirmeto-nc inspect "./Meeting.opus"
 ```
 
 ## Find by what was said, or by tag
 
 ```bash
-./bin/cassini meetings search "offer letter"                 # where was this said?
-./bin/cassini meetings search "offer" --tag hiring           # ...only in meetings tagged hiring
-./bin/cassini meetings list --tag hiring --from 2026-08-01   # the meetings carrying a tag
-./bin/cassini meetings tags                                  # the tags on meetings I may read
-./bin/cassini meetings annotations <meeting-id>              # what is marked in one meeting, and by whom
+./bin/zirmeto-nc meetings search "offer letter"                 # where was this said?
+./bin/zirmeto-nc meetings search "offer" --tag hiring           # ...only in meetings tagged hiring
+./bin/zirmeto-nc meetings list --tag hiring --from 2026-08-01   # the meetings carrying a tag
+./bin/zirmeto-nc meetings tags                                  # the tags on meetings I may read
+./bin/zirmeto-nc meetings annotations <meeting-id>              # what is marked in one meeting, and by whom
 ```
 
 Search answers with **references** — a meeting and a time — never transcript
@@ -289,7 +289,7 @@ the meeting sees it — and it is written into the recording file itself, so it
 travels with every copy of the meeting.
 
 ```bash
-./bin/cassini meetings annotate <meeting-id> --ops ./ops.json --json
+./bin/zirmeto-nc meetings annotate <meeting-id> --ops ./ops.json --json
 ```
 
 The same rule covers renaming: only when the user asks. A rename shows for
@@ -298,8 +298,8 @@ everyone with access to the meeting and travels inside its portable file;
 a 1:1).
 
 ```bash
-./bin/cassini meetings rename <meeting-id> "Q4 hiring sync"
-./bin/cassini meetings rename <meeting-id> --clear
+./bin/zirmeto-nc meetings rename <meeting-id> "Q4 hiring sync"
+./bin/zirmeto-nc meetings rename <meeting-id> --clear
 ```
 
 ```json
@@ -370,17 +370,17 @@ shaped plan and tracked issues:
    open questions as open questions — put them to the user rather than resolving
    them yourself.
 5. Hand off. Creating tickets, writing the plan document and committing anything
-   is your job, not Cassini's; it only serves the context.
+   is your job, not Zirmeto's; it only serves the context.
 
 ## Reading failures correctly
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `meetings=0` + mis-provisioned note | The account may read nothing at all, or the recordings folder is not set up. The server cannot tell these apart, so neither can you. It means the **whole** catalog was empty, not that your filter matched nothing — a filter that removed something says so on its own line instead. | Report both possibilities. Suggest checking the same account in the Cassini viewer in a browser. Do not retry. |
+| `meetings=0` + mis-provisioned note | The account may read nothing at all, or the recordings folder is not set up. The server cannot tell these apart, so neither can you. It means the **whole** catalog was empty, not that your filter matched nothing — a filter that removed something says so on its own line instead. | Report both possibilities. Suggest checking the same account in the Zirmeto viewer in a browser. Do not retry. |
 | `meetings=0` + `your filter excluded all N` | Your filter matched nothing. The account **can** read N meetings. | Widen or drop the filter, or run `meetings rooms` for a value that exists. Never report this as a permissions or provisioning problem — it is neither. |
 | `note=N meeting(s) have a date this build cannot read` | Those entries have an unparseable `dateLabel`, so any `--from`/`--to` leaves them out in both directions. | If the answer might be among them, list again without the date filters. |
 | A room in `rooms` you cannot select | You mistyped the id. `--room` matches exactly and takes the `room=` value verbatim. | Copy the value from `meetings rooms`; there is no substring matching. |
-| Two rooms with the same `name=` | One conversation identified two ways — from its Talk conversation, and from its name for recordings this installation has no job history for. Cassini cannot prove they are the same. | Query both and say the archive is split. Repairing it is an administrator action. |
+| Two rooms with the same `name=` | One conversation identified two ways — from its Talk conversation, and from its name for recordings this installation has no job history for. Zirmeto cannot prove they are the same. | Query both and say the archive is split. Repairing it is an administrator action. |
 | `--room` returns nothing but the meeting is in `list` | The meeting records no room at all (`room=-`), which no `--room` value reaches. | List without `--room`. Say the meeting predates room metadata rather than that it is missing. |
 | `list configuration error: --from …` (exit 2) | The date is not one of the accepted forms, or the range runs backwards. | Rewrite it as `2026-08-11` (optionally with ` 14:30`), and do not add a timezone: the bounds are read in your local zone. |
 | `no recording you can read at that id` | Absent, **or** present and not readable by this account. Answered identically on purpose, so that a recording you cannot see never reveals it exists. | Run `meetings list`. Never tell the user the meeting "doesn't exist" or that they are "not allowed" — you cannot know which. |
@@ -398,7 +398,7 @@ retrying, since most of these are not worth retrying at all.
 
 ## Boundaries
 
-The Cassini app reads exactly the same documents through the operator's own
+The Zirmeto app reads exactly the same documents through the operator's own
 `published/meetings-context` route, which shells out to this CLI — so there is
 one implementation, and what you read is what the app shows. There is nothing
 for you to call there; it is named here so you do not build a second reader.
@@ -410,7 +410,7 @@ to start, stop, delete or re-run a recording, and there is no way to read a meet
 read. `meetings rooms` enumerates rooms, but only the ones this account already
 has readable recordings from — it is a view of the same permitted set, not a
 directory of the instance's conversations. If the user needs any of that, tell them it is an administrator action in
-Nextcloud or in the Cassini operator, and stop.
+Nextcloud or in the Zirmeto operator, and stop.
 
 Meeting transcripts are recordings of real people talking, often candidly. Treat
 them as confidential: do not copy them into anything the user did not ask you to

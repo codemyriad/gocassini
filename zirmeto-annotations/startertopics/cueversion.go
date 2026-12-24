@@ -43,7 +43,7 @@ var cueSamples = []string{
 // The recorder stores the bits with a meeting's passages and reads a meeting
 // again only when its embed key changes. Nothing in that key follows the
 // patterns by itself, so the recorder pins this value to its ChunkerVersion
-// (cassini-go-recorder/internal/topics, TestStoredPassageDataFollowsTheChunkerVersion):
+// (zirmeto-go-recorder/internal/topics, TestStoredPassageDataFollowsTheChunkerVersion):
 // after a change here that test fails until ChunkerVersion moves, and the new
 // chunker version makes every server read its checked meetings again.
 func CueVersion() string {

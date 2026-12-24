@@ -3,7 +3,7 @@
 // enabled optional transcription model being unavailable.
 
 import { get } from "svelte/store";
-import { dateFormat, LL, relativeNow, relativeTimeFormat } from "cassini-viewer/i18n";
+import { dateFormat, LL, relativeNow, relativeTimeFormat } from "zirmeto-viewer/i18n";
 import type { ReadinessParams } from "./doctorText";
 
 // The copy, read when it is needed so it follows the reader's language.
@@ -15,7 +15,7 @@ export type CheckState = "passed" | "warn" | "needs_action" | "not_verified";
 // so an administrator who just wants the button never reads a command line.
 // Where the operator can do the work, the row carries `repair` and the panel
 // renders a button instead (review 2026-09-25). `commands` is only for what
-// Cassini cannot read or run for itself, each labelled with where it applies.
+// Zirmeto cannot read or run for itself, each labelled with where it applies.
 //
 // `label` is the operator's English; `id` and `params` word it in the reader's
 // language (doctorText.ts stepLabel). Render through that, not `label`.
@@ -78,7 +78,7 @@ export interface ShareLimitedCount {
 
 // The commands that raise Nextcloud's share-creation limit, as verified on
 // Nextcloud 35. They apply to every account's share creation, not only
-// cassini's, which the sentence beside them says.
+// zirmeto's, which the sentence beside them says.
 export const shareLimitCommands = [
   "occ config:system:set ratelimit_overwrite files_sharing.shareapi.createshare user limit --value=1000 --type=integer",
   "occ config:system:set ratelimit_overwrite files_sharing.shareapi.createshare user period --value=600 --type=integer",
@@ -136,7 +136,7 @@ export interface RecordingReadiness {
   test_room_url: string;
   // Whether the test conversation is the reading administrator's, and so
   // whether Talk will let them start a recording in it. A room the connection
-  // check made belongs to Cassini's own account, and offering it invites an
+  // check made belongs to Zirmeto's own account, and offering it invites an
   // administrator into a call where the record button is not theirs to press.
   test_room_mine?: boolean;
   test: {
@@ -215,7 +215,7 @@ export function repairLabel(check: ReadinessCheck): string {
 export const checkLabels: Record<string, string> = {
   get configuration() { return copy().check.configuration(); },
   get storage() { return copy().check.storage(); },
-  // Whether Nextcloud's sharing settings let Cassini share recordings with the
+  // Whether Nextcloud's sharing settings let Zirmeto share recordings with the
   // people in a meeting (D-885). The same string the operator uses when a row
   // names this one as what it waits for.
   get "storage.sharing"() { return copy().check.storage_sharing(); },
@@ -340,7 +340,7 @@ export function rowActions(check: ReadinessCheck): { action: string; label: stri
   // action when there is no backend to authenticate to, and a panel that adds
   // the form back offers a reader a way to configure something that would
   // change nothing. Where the secret IS useful, that row carries the action.
-  // talk.discovery no longer keeps a "Test room" button: the room is Cassini's
+  // talk.discovery no longer keeps a "Test room" button: the room is Zirmeto's
   // to create, so there is no longer anything for a reader to choose.
   const persistent: Record<string,string> = { "talk.handoff":"connect_talk" };
   if (persistent[check.id] && check.code !== "recording_secret_missing" && !actions.includes(persistent[check.id])) actions.push(persistent[check.id]);

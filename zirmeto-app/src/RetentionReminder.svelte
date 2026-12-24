@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import type { RetentionSettings } from "./operator/retention";
   export let settings: RetentionSettings | null = null;
   export let error = "";

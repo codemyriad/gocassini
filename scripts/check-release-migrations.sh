@@ -17,7 +17,7 @@
 # Usage: check-release-migrations.sh <base-ref> [<head-ref>]
 set -euo pipefail
 
-MIGRATIONS_DIR="cassini-operator/internal/operator/migrations"
+MIGRATIONS_DIR="zirmeto-operator/internal/operator/migrations"
 
 base="${1:?usage: $0 <base-ref> [<head-ref>]}"
 head="${2:-HEAD}"

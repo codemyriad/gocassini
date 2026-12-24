@@ -13,7 +13,7 @@ func testExAppConfig(ncURL string) ExAppConfig {
 		PublishSink:  publishSinkNextcloudFiles,
 		sharePaths:   &recordingSharePathCache{},
 		AppSecret:    "sekret",
-		AppID:        "gocassini",
+		AppID:        "zirmeto",
 		AppVersion:   "1.2.3",
 		AAVersion:    "34.0.0",
 	}
@@ -57,7 +57,7 @@ func TestNCFilesProxyRelaysAndForwardsRange(t *testing.T) {
 	defer srv.Close()
 
 	cfg := testExAppConfig(srv.URL)
-	cfg.sharePaths.put("alice", map[string]string{"demo": "Cassini/Recordings/meetings/demo.opus"})
+	cfg.sharePaths.put("alice", map[string]string{"demo": "Zirmeto/Recordings/meetings/demo.opus"})
 	proxy := cfg.ncFilesProxy(nil, searchDeps{})
 	if proxy == nil {
 		t.Fatal("proxy nil with full ExApp config")
@@ -101,7 +101,7 @@ func TestNCFilesProxyMakesFilesMissAuthoritative(t *testing.T) {
 	defer srv.Close()
 
 	cfg := testExAppConfig(srv.URL)
-	cfg.sharePaths.put("alice", map[string]string{"nope": "Cassini/Recordings/meetings/nope.opus"})
+	cfg.sharePaths.put("alice", map[string]string{"nope": "Zirmeto/Recordings/meetings/nope.opus"})
 	proxy := cfg.ncFilesProxy(nil, searchDeps{})
 	rec := httptest.NewRecorder()
 	req := callerReq(http.MethodGet, "/published/meetings/nope.opus", "alice")
@@ -156,7 +156,7 @@ func TestNCFilesHooksNilWithoutExAppEnv(t *testing.T) {
 		t.Error("proxy should be nil without ExApp env")
 	}
 	// Secret present but NextcloudURL absent is still inactive.
-	cfg = ExAppConfig{AppSecret: "s", AppID: "gocassini"}
+	cfg = ExAppConfig{AppSecret: "s", AppID: "zirmeto"}
 	if cfg.ncFilesProxy(nil, searchDeps{}) != nil {
 		t.Error("proxy should be nil without NextcloudURL")
 	}
@@ -164,8 +164,8 @@ func TestNCFilesHooksNilWithoutExAppEnv(t *testing.T) {
 
 func TestDavFileURLEscapesSegments(t *testing.T) {
 	cfg := testExAppConfig("https://nc.example.com/")
-	got := cfg.davFileURL("admin", "Cassini/Recordings/catalog.json")
-	want := "https://nc.example.com/remote.php/dav/files/admin/Cassini/Recordings/catalog.json"
+	got := cfg.davFileURL("admin", "Zirmeto/Recordings/catalog.json")
+	want := "https://nc.example.com/remote.php/dav/files/admin/Zirmeto/Recordings/catalog.json"
 	if got != want {
 		t.Errorf("davFileURL = %q, want %q", got, want)
 	}

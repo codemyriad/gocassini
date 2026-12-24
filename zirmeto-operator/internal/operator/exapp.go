@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // ExApp wiring for the Nextcloud AppAPI build.
@@ -32,9 +32,9 @@ import (
 //   - Lifecycle handlers PUT /enabled and POST /init are mounted at the root
 //     (NOT under CASSINI_OPERATOR_BASE_PATH) because AppAPI calls them
 //     directly on the container.
-//   - Static asset prefixes serve the Cassini SPA (cassini-app's embedded +
+//   - Static asset prefixes serve the Zirmeto SPA (zirmeto-app's embedded +
 //     standalone build) and the published meeting archive from on-disk paths
-//     set via CASSINI_VIEWER_DIST (which points at cassini-app's dist — D-420)
+//     set via CASSINI_VIEWER_DIST (which points at zirmeto-app's dist — D-420)
 //     / the operator's SiteRoot.
 //   - When AppAPI's persistent volume is mounted (APP_PERSISTENT_STORAGE),
 //     data paths left unset or still at their baked image defaults are
@@ -45,10 +45,10 @@ import (
 //   ROOT mux (wrapped by AppAPI middleware when APP_SECRET set)
 //   ├── /enabled                       lifecycle (AppAPI direct call)
 //   ├── /init                          lifecycle (AppAPI direct call)
-//   ├── /viewer, /viewer/*                 Cassini SPA static (USER per manifest)
+//   ├── /viewer, /viewer/*                 Zirmeto SPA static (USER per manifest)
 //   ├── /published/*                       site archive       (USER per manifest)
 //   ├── /insights, /insights/*             insight runs       (USER per manifest)
-//   ├── /ui/viewer.js, /ui/viewer.css       embedded Cassini build (USER per manifest)
+//   ├── /ui/viewer.js, /ui/viewer.css       embedded Zirmeto build (USER per manifest)
 //   ├── /img/app.svg                        navigation icon    (USER per manifest)
 //   └── <BasePath>/jobs, /jobs/, /events   operator JSON API  (ADMIN per manifest)
 //
@@ -66,7 +66,7 @@ const (
 	envAppAPIRequired       = "CASSINI_APPAPI_REQUIRED"
 	envViewerDist           = "CASSINI_VIEWER_DIST"
 	envNextcloudURL         = "NEXTCLOUD_URL"
-	envCassiniBin           = "CASSINI_BIN"
+	envZirmetoBin           = "CASSINI_BIN"
 	defaultExAppBindHost    = "0.0.0.0"
 	defaultExAppBindPort    = "8080"
 	viewerURLPrefix         = "/viewer"
@@ -85,9 +85,9 @@ const (
 	ocsUIScriptPath  = "/ocs/v2.php/apps/app_api/api/v1/ui/script"
 	uiAssetURLPrefix = "/ui"
 	navIconURLPath   = "/img/app.svg"
-	// Filenames of cassini-app's embedded build (its vite.embedded.config.ts)
+	// Filenames of zirmeto-app's embedded build (its vite.embedded.config.ts)
 	// under <DIST>/embedded/, served at /ui/viewer.{js,css} from
-	// CASSINI_VIEWER_DIST (which points at cassini-app's dist — D-420).
+	// CASSINI_VIEWER_DIST (which points at zirmeto-app's dist — D-420).
 	embeddedSubdir    = "embedded"
 	embeddedJSFile    = "embedded.js"
 	embeddedJSMapFile = "viewer.js.map"
@@ -132,8 +132,8 @@ type uiScriptRegistration struct {
 
 // topMenuEntries declares the navigation entries uiRegistrar registers.
 // Each entry Name doubles as the URL prefix the entry's asset lives under.
-// D-420 collapsed the former two entries (viewer + the "Cassini Admin"
-// control-panel) into ONE "Cassini" entry: cassini-app mounts a single SPA
+// D-420 collapsed the former two entries (viewer + the "Zirmeto Admin"
+// control-panel) into ONE "Zirmeto" entry: zirmeto-app mounts a single SPA
 // directly on the AppAPI embedded page from a self-mounting IIFE + stylesheet
 // (/ui/viewer.{js,css}), NOT an iframe. Admin-only surfaces (the operator) are
 // gated INSIDE the app; the operator JSON API stays ADMIN in info.xml (the real
@@ -141,7 +141,7 @@ type uiScriptRegistration struct {
 var topMenuEntries = []uiTopMenuRegistration{
 	{
 		Name:          strings.TrimPrefix(viewerURLPrefix, "/"),
-		DisplayName:   "Cassini",
+		DisplayName:   "Zirmeto",
 		Icon:          strings.TrimPrefix(navIconURLPath, "/"),
 		AdminRequired: 0,
 	},
@@ -152,12 +152,12 @@ var topMenuEntries = []uiTopMenuRegistration{
 // explicitly configured" so it can redirect the path under the AppAPI
 // persistent volume. Keep in sync with the Dockerfiles.
 const (
-	imageDefaultDBPath   = "/var/lib/cassini-operator/jobs.sqlite3"
-	imageDefaultWorkRoot = "/var/lib/cassini-operator/jobs"
-	imageDefaultSiteRoot = "/srv/cassini-site/published"
+	imageDefaultDBPath   = "/var/lib/zirmeto-operator/jobs.sqlite3"
+	imageDefaultWorkRoot = "/var/lib/zirmeto-operator/jobs"
+	imageDefaultSiteRoot = "/srv/zirmeto-site/published"
 	// Keep downloaded models beside the operator state for standalone volume
 	// mounts. AppAPI redirects this default onto its own persistent volume.
-	imageDefaultCacheRoot = "/var/lib/cassini-operator/models"
+	imageDefaultCacheRoot = "/var/lib/zirmeto-operator/models"
 )
 
 // ExAppConfig holds the AppAPI-derived runtime values resolved from env vars.
@@ -177,13 +177,13 @@ type ExAppConfig struct {
 	// the nextcloud-files sink nothing is ever written to PublishedDir, so
 	// mounting a file server over it would only ever serve staleness.
 	PublishSink string
-	// CassiniBin is the Cassini CLI the published routes shell out to, for the
+	// ZirmetoBin is the Zirmeto CLI the published routes shell out to, for the
 	// one read surface that renders rather than relays: published/meetings-context
 	// (D-717). Seeded from CASSINI_BIN, which the ExApp images bake, and meant
-	// to be overwritten with the operator's own resolved --cassini-bin — this
+	// to be overwritten with the operator's own resolved --zirmeto-bin — this
 	// struct is loaded before that value exists. Empty means the route is not
 	// served at all rather than served by a binary that may not be there.
-	CassiniBin string
+	ZirmetoBin string
 	// sharePaths remembers only recipient DAV paths between range requests.
 	// It is never an authority: DAV checks every read as the caller.
 	sharePaths      *recordingSharePathCache
@@ -208,7 +208,7 @@ func LoadExAppConfig() (ExAppConfig, error) {
 		AppSecret:    os.Getenv(envAppSecret),
 		NextcloudURL: strings.TrimSpace(os.Getenv(envNextcloudURL)),
 		ViewerDist:   strings.TrimSpace(os.Getenv(envViewerDist)),
-		CassiniBin:   strings.TrimSpace(os.Getenv(envCassiniBin)),
+		ZirmetoBin:   strings.TrimSpace(os.Getenv(envZirmetoBin)),
 	}
 	cfg.Active = strings.TrimSpace(cfg.AppSecret) != ""
 	required, err := parseBoolEnv(envAppAPIRequired)
@@ -238,7 +238,7 @@ func LoadExAppConfig() (ExAppConfig, error) {
 
 // persistentStorageRoot returns the mount path of the volume AppAPI creates
 // for every docker-deployed ExApp (APP_PERSISTENT_STORAGE, e.g.
-// /nc_app_gocassini_data — see app_api's DockerActions::buildDefaultExAppVolume
+// /nc_app_zirmeto_data — see app_api's DockerActions::buildDefaultExAppVolume
 // and buildDeployEnvs). Empty outside an AppAPI docker deploy.
 func persistentStorageRoot() string {
 	return strings.TrimSpace(os.Getenv(envAppPersistentStorage))
@@ -330,7 +330,7 @@ func (c ExAppConfig) installRoutes(root *http.ServeMux, logger *log.Logger, sear
 
 // initProgressReporter returns a callback that PUTs `progress=100` to AppAPI's
 // OCS endpoint so the install command's `--wait-finish` poll can proceed. We
-// have no async setup work — Cassini doesn't pre-download models — so the
+// have no async setup work — Zirmeto doesn't pre-download models — so the
 // reporter fires once and signals completion immediately.
 //
 // Returns nil when NEXTCLOUD_URL or APP_SECRET is unset; in that mode /init
@@ -486,8 +486,8 @@ func (c ExAppConfig) uiRegistrar(logger *log.Logger) func() {
 
 // uiAssetHandler serves the ExApp UI assets AppAPI loads on the embedded page:
 //
-//   - /ui/viewer.js + /ui/viewer.css : cassini-app's embedded build (D-381/
-//     D-420), read from <ViewerDist>/embedded/ (ViewerDist points at cassini-app).
+//   - /ui/viewer.js + /ui/viewer.css : zirmeto-app's embedded build (D-381/
+//     D-420), read from <ViewerDist>/embedded/ (ViewerDist points at zirmeto-app).
 //
 // /ui/viewer.js.map serves the matching external source map for all UI users.
 //
@@ -673,7 +673,7 @@ func isPublishedArchivePath(relPath string) bool {
 
 // viewerHandler serves the standalone viewer SPA while preserving the static
 // export layout the viewer expects: catalog.json and meetings/* live next to the
-// SPA entry when Cassini is exported, but in an ExApp they are stored under the
+// SPA entry when Zirmeto is exported, but in an ExApp they are stored under the
 // operator's published site root. Serve those archive paths without SPA fallback
 // so JSON/audio fetches don't receive index.html.
 func viewerHandler(viewerDir, publishedDir, urlPrefix string, logger *log.Logger, ncProxy ncFilesProxyFunc) http.Handler {
@@ -742,7 +742,7 @@ func serveSPAIndex(w http.ResponseWriter, r *http.Request, indexPath string, log
 // it, in which case the path falls through and 404s like any other miss.
 func publishedHandler(dir, urlPrefix string, logger *log.Logger, ncProxy ncFilesProxyFunc, meetingsContext http.Handler) http.Handler {
 	// nil when no sink writes a local archive. Everything outside the archive
-	// paths — including the site manifest cassini.json, which carries meeting
+	// paths — including the site manifest zirmeto.json, which carries meeting
 	// counts and job ids — then 404s instead of being served off disk.
 	var fileServer http.Handler
 	if dir != "" {

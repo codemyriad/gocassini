@@ -25,7 +25,7 @@ func cpuOnly(t *testing.T) {
 }
 
 // setUltraInt8 rewrites the inventory with Ultra int8 installed and ready (or
-// not), as `cassini models list` reports it after (or before) the install.
+// not), as `zirmeto-nc models list` reports it after (or before) the install.
 func setUltraInt8(t *testing.T, rt *Runtime, installed, ready bool) {
 	t.Helper()
 	models := []modelInfo{

@@ -87,7 +87,7 @@ Expected output for the current VM:
 Start the installed ExApp harness inside the VM:
 
 ```bash
-multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && ./bin/cassini dev stack up --services full --cassini installed-exapp --recording-backend installed-exapp --build'
+multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && ./bin/zirmeto-nc dev stack up --services full --zirmeto installed-exapp --recording-backend installed-exapp --build'
 ```
 
 Expected setup evidence:
@@ -120,7 +120,7 @@ http://192.168.252.29:28080/index.php/apps/spreed/
 If the stack is already running and only the trusted domain is missing, either rerun the harness or add the VM IP manually inside the VM:
 
 ```bash
-multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && docker compose -p cassini-exapp-test -f harness/compose.yml exec -T -u www-data nextcloud php occ config:system:set trusted_domains 12 --value="192.168.252.29"'
+multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && docker compose -p zirmeto-exapp-test -f harness/compose.yml exec -T -u www-data nextcloud php occ config:system:set trusted_domains 12 --value="192.168.252.29"'
 ```
 
 After that, refresh the Mac browser at:
@@ -143,10 +143,10 @@ VM host detection returned `192.168.252.29`:
 multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && source harness/bin/common.sh && printf "%s\n" "$CASSINI_HARNESS_HOST"'
 ```
 
-The full installed-ExApp harness completed in `dev-vm` with Cassini registered and enabled:
+The full installed-ExApp harness completed in `dev-vm` with Zirmeto registered and enabled:
 
 ```bash
-multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && ./bin/cassini dev stack up --services full --cassini installed-exapp --recording-backend installed-exapp --build'
+multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && ./bin/zirmeto-nc dev stack up --services full --zirmeto installed-exapp --recording-backend installed-exapp --build'
 ```
 
 Playwright from the Mac host then reached:
@@ -167,7 +167,7 @@ Talk - Nextcloud
 After browser access was fixed, the standalone ExApp viewer still failed at:
 
 ```text
-http://192.168.252.29:28080/index.php/apps/app_api/proxy/gocassini/viewer/
+http://192.168.252.29:28080/index.php/apps/app_api/proxy/zirmeto/viewer/
 ```
 
 The UI showed:
@@ -179,14 +179,14 @@ Unexpected token '<', "<!doctype "... is not valid JSON
 Playwright showed the failing request:
 
 ```text
-GET /index.php/apps/app_api/proxy/gocassini/viewer/catalog.json -> 200 OK
+GET /index.php/apps/app_api/proxy/zirmeto/viewer/catalog.json -> 200 OK
 ```
 
 but the response body was the viewer `index.html`, not `catalog.json`.
 
 Root cause: the viewer SPA is served at `/viewer/`, and the standalone bundle resolves the catalog as `./catalog.json`. The operator's old `/viewer/*` handler used SPA fallback for unknown paths, so `/viewer/catalog.json` and `/viewer/meetings/*.opus` were handled as viewer routes instead of published archive files.
 
-Fix: `cassini-operator/internal/operator/exapp.go` now serves these standalone-viewer archive paths from the published site root before falling back to the SPA:
+Fix: `zirmeto-operator/internal/operator/exapp.go` now serves these standalone-viewer archive paths from the published site root before falling back to the SPA:
 
 ```text
 /viewer/catalog.json
@@ -205,7 +205,7 @@ Cannot read properties of undefined (reading 'digest')
 
 Root cause: `http://192.168.252.29:28080` is not a secure browser origin, so `crypto.subtle` is unavailable. The portable Opus transcript verifier used `crypto.subtle.digest` for SHA-256 verification.
 
-Fix: `cassini-viewer/src/viewer/portable.ts` now keeps SHA-256 verification but falls back to a small pure TypeScript SHA-256 implementation when WebCrypto is unavailable.
+Fix: `zirmeto-viewer/src/viewer/portable.ts` now keeps SHA-256 verification but falls back to a small pure TypeScript SHA-256 implementation when WebCrypto is unavailable.
 
 ## Validation Helper Fail-Early Fix
 
@@ -220,7 +220,7 @@ The helper also treats a published portable `.opus` catalog entry as visible eve
 Validated with a rebuilt installed ExApp in `dev-vm`:
 
 ```bash
-multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && ./bin/cassini dev stack up --services full --cassini installed-exapp --recording-backend installed-exapp --build'
+multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && ./bin/zirmeto-nc dev stack up --services full --zirmeto installed-exapp --recording-backend installed-exapp --build'
 multipass exec dev-vm -- bash -lc 'cd /home/ubuntu/dev/workspace && ./harness/bin/validate-installed-exapp-private-talk.sh --nextcloud-host 192.168.252.29 --duration 60 --job-timeout 900'
 ```
 

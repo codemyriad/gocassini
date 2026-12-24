@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bufio"
@@ -13,10 +13,10 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/inspect"
-	"gocassini/internal/modelstore"
-	"gocassini/internal/topics"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/topics"
+	"zirmeto-nc/internal/transcribe"
 )
 
 type topicsPassagesFile struct {
@@ -339,7 +339,7 @@ func TestTopicsEmbedBundleWithoutItsFilesIsNotRetried(t *testing.T) {
 				}
 			}
 			code, stdout, stderr := runTopicsEmbedCmd(context.Background(), root, "--input", bundle, "--out", filepath.Join(t.TempDir(), "p.jsonl"))
-			if code != topicsExitTranscript || !strings.HasPrefix(stderr, "cassini topics embed: "+tc.reason+": ") {
+			if code != topicsExitTranscript || !strings.HasPrefix(stderr, "zirmeto-nc topics embed: "+tc.reason+": ") {
 				t.Fatalf("code %d stdout %q stderr %q; want %d and %s", code, stdout, stderr, topicsExitTranscript, tc.reason)
 			}
 		})

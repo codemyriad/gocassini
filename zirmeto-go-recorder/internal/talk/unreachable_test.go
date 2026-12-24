@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"testing"
 
-	"gocassini/internal/nextcloud"
+	"zirmeto-nc/internal/nextcloud"
 )
 
 func requestFailed(cause error) error {

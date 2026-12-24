@@ -19,7 +19,7 @@ import (
 // the retired meeting's title.
 func TestATagJobThatCannotBeSavedLeavesTheRetiredTitleScrubbed(t *testing.T) {
 	store := newTestAnnotationStore(t)
-	s, _ := tagChangeService(t, untouchedUpstream(t).URL, fakeCassini(t, "exit 9"), store)
+	s, _ := tagChangeService(t, untouchedUpstream(t).URL, fakeZirmeto(t, "exit 9"), store)
 	ctx := context.Background()
 
 	previous := &tagJob{ID: "job_before", Kind: tagJobRename, TagID: "tag_hiring", Actor: "alice", State: tagJobFinished, Total: 1, Done: 1,
@@ -98,7 +98,7 @@ func TestATagJobSavedAfterARetentionScrubLeavesTheRetiredTitleOut(t *testing.T) 
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(down.Close)
-	s, _ := tagChangeService(t, down.URL, fakeCassini(t, "exit 9"), store)
+	s, _ := tagChangeService(t, down.URL, fakeZirmeto(t, "exit 9"), store)
 	// The ExApp here reads no meeting lifecycle, so a failure line falls back
 	// on the titles the running job carries instead of a retirement reason.
 	// That is what lets this test see those titles.

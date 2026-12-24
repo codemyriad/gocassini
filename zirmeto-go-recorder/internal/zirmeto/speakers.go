@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -16,12 +16,12 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/portable"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/transcribe"
 )
 
-// `cassini speakers` separates the voices of people who shared one device.
+// `zirmeto-nc speakers` separates the voices of people who shared one device.
 // diarize measures who spoke when on one participant's own track and stores
 // the turns; apply rewrites a built .meeting bundle from its original
 // transcript, an edits document and those stored turns. apply never runs a
@@ -30,7 +30,7 @@ import (
 //
 // The operator runs this binary rather than importing it, so the exit codes,
 // the stderr prefixes and the --json report are a contract with
-// cassini-operator. Change both sides together.
+// zirmeto-operator. Change both sides together.
 
 const (
 	speakersExitRuntime      = 1
@@ -130,16 +130,16 @@ func runSpeakers(ctx context.Context, args []string, stdout, stderr io.Writer) i
 
 func printSpeakersUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  cassini speakers diarize <x.run|x.mkv> --speaker <speakerId> --out <turns.json> [--model <path>]
-  cassini speakers apply   <dir.meeting> --edits <edits.json> --turns-dir <dir> [--recording <x.run|x.mkv>] [--json]
-  cassini speakers show    <x.meeting|x.opus> [--json]
+  zirmeto-nc speakers diarize <x.run|x.mkv> --speaker <speakerId> --out <turns.json> [--model <path>]
+  zirmeto-nc speakers apply   <dir.meeting> --edits <edits.json> --turns-dir <dir> [--recording <x.run|x.mkv>] [--json]
+  zirmeto-nc speakers show    <x.meeting|x.opus> [--json]
 
 Separate the voices of people who shared one device.
 
 diarize finds who spoke when on one participant's own audio and writes the
 turns (times and voice numbers only, no voice data). The model is --model,
 else $CASSINI_DIARIZATION_MODEL, else the speaker separation model installed
-in the model store (Settings, or cassini models install
+in the model store (Settings, or zirmeto-nc models install
 nemotron-3-diarization-int8). It runs on the CPU with
 $CASSINI_DIARIZATION_THREADS threads (default 2, at most 16).
 
@@ -160,14 +160,14 @@ found, 5 a split has no turns file.
 // ---------------------------------------------------------------- diarize
 
 func runSpeakersDiarize(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini speakers diarize", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc speakers diarize", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	speaker := fs.String("speaker", "", "participant id whose audio to diarize")
 	out := fs.String("out", "", "where to write the speaker turns (JSON)")
 	modelPath := fs.String("model", "", "Nemotron diarization ONNX model (default: $CASSINI_DIARIZATION_MODEL or the installed model)")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini speakers diarize ./runs/meeting.run --speaker spk_... --out ./turns/spk_....json [--model ./model.int8.onnx]
+  zirmeto-nc speakers diarize ./runs/meeting.run --speaker spk_... --out ./turns/spk_....json [--model ./model.int8.onnx]
 
 `)
 		fs.PrintDefaults()
@@ -177,12 +177,12 @@ func runSpeakersDiarize(ctx context.Context, args []string, stdout, stderr io.Wr
 		return code
 	}
 	if strings.TrimSpace(*speaker) == "" || strings.TrimSpace(*out) == "" {
-		fmt.Fprintln(stderr, "cassini speakers diarize: --speaker and --out are required")
+		fmt.Fprintln(stderr, "zirmeto-nc speakers diarize: --speaker and --out are required")
 		return speakersExitUsage
 	}
 	input, err := resolveBuildInput(files[0])
 	if err != nil {
-		fmt.Fprintf(stderr, "cassini speakers diarize: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers diarize: %v\n", err)
 		return speakersExitRuntime
 	}
 	var model transcribe.DiarizationModel
@@ -196,14 +196,14 @@ func runSpeakersDiarize(ctx context.Context, args []string, stdout, stderr io.Wr
 			fmt.Fprintf(stderr, "diarization-unavailable: %v\n", err)
 			return speakersExitUnavailable
 		}
-		fmt.Fprintf(stderr, "cassini speakers diarize: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers diarize: %v\n", err)
 		return speakersExitRuntime
 	}
 	// Diarizing is inference: it waits for a build or a model check using the
 	// same store to finish, and they wait for it, as they do for each other.
 	unlock, err := lockModelRuntimeFn(ctx, transcribe.DefaultCacheDir())
 	if err != nil {
-		fmt.Fprintf(stderr, "cassini speakers diarize: model runtime lock: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers diarize: model runtime lock: %v\n", err)
 		return speakersExitRuntime
 	}
 	defer unlock()
@@ -211,7 +211,7 @@ func runSpeakersDiarize(ctx context.Context, args []string, stdout, stderr io.Wr
 	// depends on them, and the turn set records how many ran.
 	threads, err := diarizationThreadsFn()
 	if err != nil {
-		fmt.Fprintf(stderr, "cassini speakers diarize: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers diarize: %v\n", err)
 	}
 	set, err := diarizeSpeakerFn(ctx, input.RecordingPath, *speaker, model, threads)
 	switch {
@@ -222,11 +222,11 @@ func runSpeakersDiarize(ctx context.Context, args []string, stdout, stderr io.Wr
 		fmt.Fprintf(stderr, "diarization-unavailable: %v\n", err)
 		return speakersExitUnavailable
 	case err != nil:
-		fmt.Fprintf(stderr, "cassini speakers diarize: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers diarize: %v\n", err)
 		return speakersExitRuntime
 	}
 	if err := transcribe.WriteSpeakerTurnSet(*out, set); err != nil {
-		fmt.Fprintf(stderr, "cassini speakers diarize: write turns: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers diarize: write turns: %v\n", err)
 		return speakersExitRuntime
 	}
 	voices := map[int]bool{}
@@ -343,7 +343,7 @@ type speakerDiarizationBase struct {
 }
 
 func runSpeakersApply(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini speakers apply", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc speakers apply", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	editsPath := fs.String("edits", "", "speaker edits document (cassini.speaker-edits.v1)")
 	turnsDir := fs.String("turns-dir", "", "directory holding <speakerId>.json turns for each split")
@@ -352,7 +352,7 @@ func runSpeakersApply(args []string, stdout, stderr io.Writer) int {
 	summaryMode := fs.String("summary", speakersSummaryKeep, "an existing summary: keep it, marked as written before these edits, or rewrite it for them (one summary-model call)")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini speakers apply ./meetings/meeting.meeting --edits ./edits.json --turns-dir ./turns [--recording ./runs/meeting.run] [--summary keep|rewrite] [--json]
+  zirmeto-nc speakers apply ./meetings/meeting.meeting --edits ./edits.json --turns-dir ./turns [--recording ./runs/meeting.run] [--summary keep|rewrite] [--json]
 
 A meeting's summary names its speakers. By default an apply never changes the
 summary, not even when it undoes every edit, and reports it "stale" when it was
@@ -368,27 +368,27 @@ own summary back for free.
 		return code
 	}
 	if *editsPath == "" || *turnsDir == "" {
-		fmt.Fprintln(stderr, "cassini speakers apply: --edits and --turns-dir are required")
+		fmt.Fprintln(stderr, "zirmeto-nc speakers apply: --edits and --turns-dir are required")
 		return speakersExitUsage
 	}
 	if *summaryMode != speakersSummaryKeep && *summaryMode != speakersSummaryRewrite {
-		fmt.Fprintf(stderr, "cassini speakers apply: --summary must be %s or %s, got %q\n", speakersSummaryKeep, speakersSummaryRewrite, *summaryMode)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers apply: --summary must be %s or %s, got %q\n", speakersSummaryKeep, speakersSummaryRewrite, *summaryMode)
 		return speakersExitUsage
 	}
 	editsRaw, err := os.ReadFile(*editsPath)
 	if err != nil {
-		fmt.Fprintf(stderr, "cassini speakers apply: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers apply: %v\n", err)
 		return speakersExitRuntime
 	}
 	recordingSHA256 := ""
 	if *recording != "" {
 		input, err := resolveBuildInput(*recording)
 		if err != nil {
-			fmt.Fprintf(stderr, "cassini speakers apply: %v\n", err)
+			fmt.Fprintf(stderr, "zirmeto-nc speakers apply: %v\n", err)
 			return speakersExitRuntime
 		}
 		if recordingSHA256, err = annotateFileSHA256(input.RecordingPath); err != nil {
-			fmt.Fprintf(stderr, "cassini speakers apply: hash recording: %v\n", err)
+			fmt.Fprintf(stderr, "zirmeto-nc speakers apply: hash recording: %v\n", err)
 			return speakersExitRuntime
 		}
 	}
@@ -401,7 +401,7 @@ own summary back for free.
 		encoder := json.NewEncoder(stdout)
 		encoder.SetIndent("", "  ")
 		if err := encoder.Encode(report); err != nil {
-			fmt.Fprintf(stderr, "cassini speakers apply: write report: %v\n", err)
+			fmt.Fprintf(stderr, "zirmeto-nc speakers apply: write report: %v\n", err)
 			return speakersExitRuntime
 		}
 		return 0
@@ -1170,7 +1170,7 @@ func planSpeakerSummary(root string, previous *speakerSummaryRecord, edited tran
 	if err != nil {
 		// The transcript is still right; only the prose lags behind it.
 		// No record for these edits, so applying them again retries.
-		fmt.Fprintf(stderr, "cassini speakers apply: summary not rewritten, it still credits the earlier speakers: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers apply: summary not rewritten, it still credits the earlier speakers: %v\n", err)
 		return speakerSummaryPlan{status: "stale", record: previous}, nil
 	}
 	body := written.Body
@@ -1368,13 +1368,13 @@ type speakersShowEntry struct {
 }
 
 func runSpeakersShow(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini speakers show", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc speakers show", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	emitJSON := fs.Bool("json", false, "print JSON")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini speakers show ./meetings/meeting.meeting [--json]
-  cassini speakers show ./Meeting.opus [--json]
+  zirmeto-nc speakers show ./meetings/meeting.meeting [--json]
+  zirmeto-nc speakers show ./Meeting.opus [--json]
 
 `)
 		fs.PrintDefaults()
@@ -1391,14 +1391,14 @@ func runSpeakersShow(args []string, stdout, stderr io.Writer) int {
 		result, err = showPortableSpeakers(files[0])
 	}
 	if err != nil {
-		fmt.Fprintf(stderr, "cassini speakers show: %v\n", err)
+		fmt.Fprintf(stderr, "zirmeto-nc speakers show: %v\n", err)
 		return speakersExitRuntime
 	}
 	if *emitJSON {
 		encoder := json.NewEncoder(stdout)
 		encoder.SetIndent("", "  ")
 		if err := encoder.Encode(result); err != nil {
-			fmt.Fprintf(stderr, "cassini speakers show: %v\n", err)
+			fmt.Fprintf(stderr, "zirmeto-nc speakers show: %v\n", err)
 			return speakersExitRuntime
 		}
 		return 0

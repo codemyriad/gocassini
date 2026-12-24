@@ -9,7 +9,7 @@ import (
 	"net"
 	"syscall"
 
-	"gocassini/internal/nextcloud"
+	"zirmeto-nc/internal/nextcloud"
 )
 
 type unreachableFinding struct {
@@ -20,13 +20,13 @@ type unreachableFinding struct {
 
 var nextcloudAddressStep = ConnectionStep{
 	ID:    "nextcloud_address",
-	Label: "Cassini reaches Nextcloud at `NEXTCLOUD_URL`, or at `CASSINI_TALK_BACKEND_URL` when that is set. The address has to work from inside Cassini's container, not only from your browser",
+	Label: "Zirmeto reaches Nextcloud at `NEXTCLOUD_URL`, or at `CASSINI_TALK_BACKEND_URL` when that is set. The address has to work from inside Zirmeto's container, not only from your browser",
 }
 
 var nextcloudTestStep = ConnectionStep{
 	ID:       "test_nextcloud_address",
 	Label:    "To test the address, run this on the Nextcloud host. It should print an HTTP status such as 200, not an error:",
-	Commands: []string{`docker exec nc_app_gocassini sh -lc 'curl -k -s -o /dev/null -w "%{http_code}\n" "${CASSINI_TALK_BACKEND_URL:-$NEXTCLOUD_URL}/status.php"'`},
+	Commands: []string{`docker exec nc_app_zirmeto sh -lc 'curl -k -s -o /dev/null -w "%{http_code}\n" "${CASSINI_TALK_BACKEND_URL:-$NEXTCLOUD_URL}/status.php"'`},
 }
 
 func classifyUnreachable(err error) unreachableFinding {
@@ -37,10 +37,10 @@ func classifyUnreachable(err error) unreachableFinding {
 	if errors.As(err, &certErr) || errors.As(err, &authorityErr) || errors.As(err, &hostnameErr) || errors.As(err, &invalidErr) {
 		return unreachableFinding{
 			code:    "nextcloud_tls_untrusted",
-			message: "Cassini reached Nextcloud but does not trust its certificate, so it did not read Talk's settings.",
+			message: "Zirmeto reached Nextcloud but does not trust its certificate, so it did not read Talk's settings.",
 			steps: []ConnectionStep{
-				{ID: "use_trusted_certificate", Label: "A self-signed or private certificate is not trusted from inside Cassini's container. Use a publicly trusted certificate on Nextcloud, or point `CASSINI_TALK_BACKEND_URL` at an address whose certificate Cassini trusts"},
-				{ID: "match_certificate_name", Label: "The address Cassini uses must also match the name the certificate was issued for"},
+				{ID: "use_trusted_certificate", Label: "A self-signed or private certificate is not trusted from inside Zirmeto's container. Use a publicly trusted certificate on Nextcloud, or point `CASSINI_TALK_BACKEND_URL` at an address whose certificate Zirmeto trusts"},
+				{ID: "match_certificate_name", Label: "The address Zirmeto uses must also match the name the certificate was issued for"},
 			},
 		}
 	}
@@ -49,7 +49,7 @@ func classifyUnreachable(err error) unreachableFinding {
 	if errors.As(err, &dnsErr) {
 		return unreachableFinding{
 			code:    "nextcloud_host_not_found",
-			message: "Cassini could not find Nextcloud at the address it was given: the name does not resolve from Cassini's container.",
+			message: "Zirmeto could not find Nextcloud at the address it was given: the name does not resolve from Zirmeto's container.",
 			steps:   []ConnectionStep{nextcloudAddressStep, nextcloudTestStep},
 		}
 	}
@@ -57,7 +57,7 @@ func classifyUnreachable(err error) unreachableFinding {
 	if errors.Is(err, syscall.ECONNREFUSED) {
 		return unreachableFinding{
 			code:    "nextcloud_connection_refused",
-			message: "Nothing answered at the Nextcloud address Cassini was given: the connection was refused.",
+			message: "Nothing answered at the Nextcloud address Zirmeto was given: the connection was refused.",
 			steps: []ConnectionStep{
 				{ID: "check_nextcloud_listening", Label: "Check that Nextcloud is running and listening on that address and port"},
 				nextcloudAddressStep,
@@ -70,10 +70,10 @@ func classifyUnreachable(err error) unreachableFinding {
 	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()) {
 		return unreachableFinding{
 			code:    "nextcloud_timeout",
-			message: "Nextcloud did not answer in time at the address Cassini was given.",
+			message: "Nextcloud did not answer in time at the address Zirmeto was given.",
 			steps: []ConnectionStep{
 				{ID: "check_nextcloud_running", Label: "Check that Nextcloud is running, and is not overloaded or part-way through a restart"},
-				{ID: "check_firewall", Label: "Check that no firewall between Cassini's container and Nextcloud drops the connection"},
+				{ID: "check_firewall", Label: "Check that no firewall between Zirmeto's container and Nextcloud drops the connection"},
 				nextcloudTestStep,
 			},
 		}
@@ -83,7 +83,7 @@ func classifyUnreachable(err error) unreachableFinding {
 	if errors.As(err, &ocsErr) && ocsErr.HTTPStatus >= 500 {
 		return unreachableFinding{
 			code:    "nextcloud_server_error",
-			message: "Nextcloud returned a server error while Cassini was reading Talk's settings.",
+			message: "Nextcloud returned a server error while Zirmeto was reading Talk's settings.",
 			steps: []ConnectionStep{
 				{ID: "read_nextcloud_log", Label: "Nextcloud's log says what failed: Administration settings → Logging, or nextcloud.log on the server"},
 			},

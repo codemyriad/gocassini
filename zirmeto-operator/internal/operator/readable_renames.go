@@ -12,7 +12,7 @@ import (
 )
 
 // Renaming files (#475, part 3). A meeting's file keeps the readable name its
-// title and day give: when someone renames the meeting in Cassini, its file
+// title and day give: when someone renames the meeting in Zirmeto, its file
 // in the owner's archive is moved to the new name once the rename has been
 // written into it; and files from before readable names, called <id>.<ext>,
 // are renamed by a pass at start. A move keeps the file's Nextcloud id, so
@@ -137,7 +137,7 @@ func withNameDay(entry json.RawMessage, day string) (json.RawMessage, error) {
 }
 
 // renameAfterSync renames a meeting's file once an annotation write has
-// landed in it: a rename in Cassini is written into the file first, and the
+// landed in it: a rename in Zirmeto is written into the file first, and the
 // name follows. Best effort; the next write, or the pass at start, retries.
 func (s *annotationService) renameAfterSync(ctx context.Context, meetingID string) {
 	if s.exapp.PublishSink != publishSinkNextcloudFiles || s.rt.store == nil {

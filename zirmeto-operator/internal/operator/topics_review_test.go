@@ -566,7 +566,7 @@ func mustWriteRequest(t *testing.T, raw []byte) annotateWriteRequest {
 
 func TestAShareRemovedMeanwhileServesAndWritesNothing(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_hiring", "hiring"})))
+	bin := fakeZirmeto(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_hiring", "hiring"})))
 	s, h := tagChangeService(t, nc.url, bin, seedTagChanges(t))
 	settings := s.rt.currentSettings()
 	settings.TopicSuggestions.Enabled = true

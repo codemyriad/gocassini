@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 func TestDirectShareProxyListsAndReadsAsCallerThenRevokes(t *testing.T) {
@@ -28,11 +28,11 @@ func TestDirectShareProxyListsAndReadsAsCallerThenRevokes(t *testing.T) {
 		switch {
 		case strings.Contains(r.URL.Path, "/files_sharing/api/v1/shares"):
 			if shared {
-				_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":100},"data":[{"id":1,"share_type":0,"uid_file_owner":"cassini","file_source":11,"permissions":1,"path":"/Shared/Renamed.opus","item_type":"file"}]}}`)
+				_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":100},"data":[{"id":1,"share_type":0,"uid_file_owner":"zirmeto","file_source":11,"permissions":1,"path":"/Shared/Renamed.opus","item_type":"file"}]}}`)
 			} else {
 				_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":100},"data":[]}}`)
 			}
-		case strings.HasPrefix(r.URL.Path, "/remote.php/dav/files/cassini/"):
+		case strings.HasPrefix(r.URL.Path, "/remote.php/dav/files/zirmeto/"):
 			ownerMediaReads++
 			http.Error(w, "owner read is forbidden in this test", 500)
 		case r.URL.Path == "/remote.php/dav/files/alice/Shared/Renamed.opus":
@@ -46,7 +46,7 @@ func TestDirectShareProxyListsAndReadsAsCallerThenRevokes(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret",
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret",
 		PublishSink: publishSinkNextcloudFiles, meetingMetadata: metadata, sharePaths: &recordingSharePathCache{}}
 	proxy := cfg.ncFilesProxy(nil, searchDeps{})
 	request := func(rel string) *httptest.ResponseRecorder {

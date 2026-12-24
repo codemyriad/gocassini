@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -38,7 +38,7 @@ func TestResolveServeRootForSiteBundle(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(siteDir, "index.html"), []byte("<html></html>"), 0o644); err != nil {
 		t.Fatalf("write index: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(siteDir, "cassini.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(siteDir, "zirmeto.json"), []byte(`{
   "kind": "site",
   "version": "cassini.site.v1",
   "source_path": "/tmp/meetings",

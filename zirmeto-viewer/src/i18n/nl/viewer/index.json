@@ -1,9 +1,9 @@
 {
   "browse": {
     "app": {
-      "document_title_meeting": "{title} | Cassini Viewer",
-      "document_title_list": "Cassini-vergaderingen",
-      "document_title_default": "Cassini Viewer",
+      "document_title_meeting": "{title} | Zirmeto Viewer",
+      "document_title_list": "Zirmeto-vergaderingen",
+      "document_title_default": "Zirmeto Viewer",
       "meta_description": "Statische audio- en transcriptieviewer voor vergaderingsbestanden in transcript.words.v1.",
       "meeting_not_found": "Vergadering niet gevonden in de catalogus: {id}",
       "no_context_bundle": "Deze build kan geen contextbundel samenstellen.",
@@ -77,7 +77,7 @@
       "retry_delete": "Opnieuw verwijderen",
       "empty_title": "Nog geen vergaderingen",
       "empty_body": "Opnames die je vanuit Talk publiceert, verschijnen hier.",
-      "empty_import_lead": "Overstappen vanaf een andere Cassini?",
+      "empty_import_lead": "Overstappen vanaf een andere Zirmeto?",
       "empty_import_link": "Vergaderingen importeren",
       "no_insights_title": "Nog geen inzichten",
       "no_insights_body": "Kies een paar vergaderingen, stel er één vraag over, en het antwoord wordt hier naast ze bewaard.",
@@ -200,7 +200,7 @@
       "current_saved_review": "Huidige opgeslagen naam: {name}. Controleer hem en sla opnieuw op.",
       "current_saved_draft_kept": "Huidige opgeslagen naam: {name}. Je concept is niet gewijzigd.",
       "checking": "Gegevens van de ruimte controleren…",
-      "scope": "Deze naam wordt gedeeld met iedereen die in Cassini toegang heeft tot deze ruimte.",
+      "scope": "Deze naam wordt gedeeld met iedereen die in Zirmeto toegang heeft tot deze ruimte.",
       "use_default": "Standaard gebruiken",
       "invalid_characters": "Gebruik een naam zonder stuurtekens.",
       "invalid_length": "Gebruik een naam van 1 tot {max:number|num} {{teken|tekens}}."
@@ -215,7 +215,7 @@
       "step_password_title": "Maak een appwachtwoord aan",
       "step_password_link": "Persoonlijke instellingen › Beveiliging",
       "step_add": "{title}. Voor Claude Code, met je appwachtwoord in plaats van {placeholder}:",
-      "step_add_title": "Voeg Cassini toe aan je agent",
+      "step_add_title": "Voeg Zirmeto toe aan je agent",
       "password_placeholder": "<appwachtwoord>",
       "step_ask": "{title}, bijvoorbeeld {example}",
       "step_ask_title": "Stel hem een vraag",
@@ -224,7 +224,7 @@
     },
     "support_panel": {
       "title": "Ontbreekt er een opname of werkt er iets niet?",
-      "intro": "Download een supportbundel en stuur die naar wie Cassini voor je beheert.",
+      "intro": "Download een supportbundel en stuur die naar wie Zirmeto voor je beheert.",
       "close": "Hulp sluiten"
     },
     "import": {
@@ -234,16 +234,16 @@
       "button_failed": "{count:number|num} {{import|imports}} mislukt",
       "title": "Vergaderingen importeren",
       "close": "Importeren sluiten",
-      "intro": "Voeg vergaderingen toe die je uit Cassini hebt gedownload, hier of op een andere Nextcloud: de opname (.opus), of alleen de transcriptie (.json). Of voeg een audio-opname toe die ergens anders is gemaakt, en Cassini maakt er een vergadering van.",
+      "intro": "Voeg vergaderingen toe die je uit Zirmeto hebt gedownload, hier of op een andere Nextcloud: de opname (.opus), of alleen de transcriptie (.json). Of voeg een audio-opname toe die ergens anders is gemaakt, en Zirmeto maakt er een vergadering van.",
       "drop_label": "Zet bestanden neer om te importeren",
       "drop_here": "Zet bestanden hier neer",
       "drop_more": "Zet meer bestanden neer",
       "choose_files": "Bestanden kiezen",
-      "note": "Sprekersnamen, tags en de samenvatting komen mee met een Cassini-bestand. Een audio-opname wordt hier getranscribeerd en samengevat, met één spreker voor de hele opname. Je kiest wie elke vergadering kan zien voordat ze wordt toegevoegd.",
+      "note": "Sprekersnamen, tags en de samenvatting komen mee met een Zirmeto-bestand. Een audio-opname wordt hier getranscribeerd en samengevat, met één spreker voor de hele opname. Je kiest wie elke vergadering kan zien voordat ze wordt toegevoegd.",
       "share_all_with": "Alles delen met",
       "share_all_placeholder": "Een persoon, groep of team",
       "files_label": "Te importeren bestanden",
-      "not_a_meeting": "Geen vergaderingsbestand van Cassini en geen audio-opname, dus overgeslagen.",
+      "not_a_meeting": "Geen vergaderingsbestand van Zirmeto en geen audio-opname, dus overgeslagen.",
       "audio_title_label": "Titel",
       "audio_start_label": "Begin",
       "audio_title_empty": "Geef de vergadering een titel.",
@@ -288,7 +288,7 @@
       "failed_disk_short": "Te groot om nu te importeren. Vraag het je beheerder.",
       "failed_stalled": "Het downloaden uit je Bestanden is gestopt. Probeer het opnieuw.",
       "failed_timed_out": "Het importeren duurde te lang. Probeer het opnieuw.",
-      "failed_invalid_file": "Geen geldig vergaderbestand van Cassini",
+      "failed_invalid_file": "Geen geldig vergaderbestand van Zirmeto",
       "failed_duplicate": "",
       "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Deze audio is niet bruikbaar: hij kan niet worden gelezen, of is langer dan 12 uur",
@@ -313,7 +313,7 @@
       "sharing_shared_with": "Gedeeld met {count:number|num} {{ontvanger|ontvangers}}",
       "sharing_not_yet": "Nog niet gedeeld",
       "sharing_waiting": "{count:number|num} wachtend",
-      "sharing_waiting_title": "Nextcloud laat Cassini maar 20 shares per 10 minuten maken. Cassini deelt deze vergadering met {names} zodra het kan; niemand hoeft iets te doen.",
+      "sharing_waiting_title": "Nextcloud laat Zirmeto maar 20 shares per 10 minuten maken. Zirmeto deelt deze vergadering met {names} zodra het kan; niemand hoeft iets te doen.",
       "sharing_not_shared": "{count:number|num} niet gedeeld",
       "sharing_not_shared_title": "Nextcloud weigerde het te delen met {names}.",
       "sharing_you": "jij",
@@ -328,8 +328,8 @@
       "file_empty": "Het bestand is leeg.",
       "file_too_large": "Dit bestand is groter dan {limit} en is daarom overgeslagen.",
       "file_unreadable": "Dit bestand kon niet worden gelezen en is daarom overgeslagen. Probeer het opnieuw toe te voegen.",
-      "file_damaged": "Dit bestand is beschadigd of onvolledig en is daarom overgeslagen. Als het van Cassini komt, download het dan opnieuw en probeer het nog eens.",
-      "file_newer": "Dit bestand is gemaakt met een nieuwere versie van Cassini en is daarom overgeslagen. Vraag je beheerder om Cassini bij te werken.",
+      "file_damaged": "Dit bestand is beschadigd of onvolledig en is daarom overgeslagen. Als het van Zirmeto komt, download het dan opnieuw en probeer het nog eens.",
+      "file_newer": "Dit bestand is gemaakt met een nieuwere versie van Zirmeto en is daarom overgeslagen. Vraag je beheerder om Zirmeto bij te werken.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
       "untitled": "Vergadering zonder titel",
@@ -627,17 +627,17 @@
     "speaker_edits": {
       "error_revision_conflict": "Iemand anders heeft de stemmen in deze vergadering gewijzigd. Die wijzigingen zie je nu; probeer het opnieuw.",
       "error_busy": "Deze opname wordt bijgewerkt. Probeer het opnieuw als dat klaar is.",
-      "error_invalid": "Cassini kon deze wijzigingen niet accepteren.",
-      "error_invalid_detail": "Cassini kon deze wijzigingen niet accepteren. {detail}",
+      "error_invalid": "Zirmeto kon deze wijzigingen niet accepteren.",
+      "error_invalid_detail": "Zirmeto kon deze wijzigingen niet accepteren. {detail}",
       "error_rate_limited": "Te veel wijzigingen in korte tijd. Probeer het later opnieuw.",
       "error_rate_limited_in": "Te veel wijzigingen in korte tijd. Probeer het over {minutes} min opnieuw.",
       "error_not_found": "Deze vergadering is niet meer voor je beschikbaar.",
       "error_unavailable": "De stemmen in deze opname kunnen niet meer worden gewijzigd.",
-      "reason_no_job": "Deze Cassini heeft niet de eigen audio van elke deelnemer voor deze opname: hij is geïmporteerd, of gemaakt voordat Cassini die bewaarde.",
+      "reason_no_job": "Deze Zirmeto heeft niet de eigen audio van elke deelnemer voor deze opname: hij is geïmporteerd, of gemaakt voordat Zirmeto die bewaarde.",
       "reason_no_source_audio": "De eigen audio van elke deelnemer is voor deze opname niet bewaard.",
       "reason_no_transcript": "Deze opname heeft geen transcriptie om te scheiden.",
-      "reason_diarization_unavailable": "Stemscheiding is niet geïnstalleerd op deze server. Een beheerder kan die downloaden in de instellingen van Cassini.",
-      "reason_unpublished_rebuild": "Deze opname is opnieuw verwerkt en de nieuwe versie is niet gepubliceerd. Een beheerder kan hem opnieuw uitvoeren vanuit Cassini-beheer.",
+      "reason_diarization_unavailable": "Stemscheiding is niet geïnstalleerd op deze server. Een beheerder kan die downloaden in de instellingen van Zirmeto.",
+      "reason_unpublished_rebuild": "Deze opname is opnieuw verwerkt en de nieuwe versie is niet gepubliceerd. Een beheerder kan hem opnieuw uitvoeren vanuit Zirmeto-beheer.",
       "label_too_long": "Namen mogen maximaal {max:number|num} {{teken|tekens}} lang zijn.",
       "label_control_characters": "Namen mogen geen stuurtekens bevatten.",
       "almost_done": "bijna klaar",
@@ -784,7 +784,7 @@
         "line": "Controleer het app-logboek."
       },
       "interrupted": {
-        "title": "Cassini is opnieuw gestart voordat dit inzicht klaar was",
+        "title": "Zirmeto is opnieuw gestart voordat dit inzicht klaar was",
         "line": "Probeer het opnieuw."
       },
       "unknown": {
@@ -841,7 +841,7 @@
       "confirm_button": "Inzicht verwijderen"
     },
     "export": {
-      "written_by": "Geschreven door Cassini op {date}",
+      "written_by": "Geschreven door Zirmeto op {date}",
       "template": "Sjabloon: {template}",
       "model": "Model: {model}",
       "sources": "Gebaseerd op deze vergaderingen:"
@@ -1256,7 +1256,7 @@
     }
   },
   "embed": {
-    "badge": "Opgenomen met Cassini"
+    "badge": "Opgenomen met Zirmeto"
   },
   "export": {
     "button": "Exporteren",

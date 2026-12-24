@@ -25,11 +25,11 @@ runtime and the same cached FP32 Parakeet v3 model.
 | PR | passes | passes on 3 runs | All required phrases survive on both tracks |
 
 That validation, recorded in `validation.json`, used Parakeet v3, the model
-Cassini shipped then. Since Parakeet Ultra replaced v3 (2026-10) the tests run
+Zirmeto shipped then. Since Parakeet Ultra replaced v3 (2026-10) the tests run
 fp32 Ultra; both Ultra builds pass every assertion unchanged: fp32 on CUDA
 (native runtime from codemyriad/sherpa-onnx `0c2ee3f3`) and int8 on the CPU
 (sherpa-onnx-go-linux `v1.13.7-cassini.8`). Those were the 1.13.7 runtimes with
-Cassini's reference frontend; since the move to sherpa-onnx 2.0.1
+Zirmeto's reference frontend; since the move to sherpa-onnx 2.0.1
 (`v2.0.1-cassini.1`) the CI job runs them on upstream's NeMo log-guard
 frontend.
 
@@ -42,16 +42,16 @@ actual old source, not that emulation.
 ## Run
 
 These model tests run automatically in the normal `CI` workflow, in the
-`Unit tests (cassini-go-recorder)` job, on every code PR and main/master push.
+`Unit tests (zirmeto-go-recorder)` job, on every code PR and main/master push.
 They use FP32 Parakeet Ultra on the hosted CPU runner; no `full-ci` label or
 GPU is needed. Fast local unit runs can still omit the model-test build tag. Selecting the build tag requires the models and fails if they are
 missing; it does not silently skip the speech assertion or download models.
 FFmpeg/ffprobe and the cached FP32 `parakeet-ultra-0.6b` and Silero models are
-required (`deployment/models/fetch-models.sh <cache> parakeet-ultra-0.6b`). From `cassini-go-recorder`:
+required (`deployment/models/fetch-models.sh <cache> parakeet-ultra-0.6b`). From `zirmeto-go-recorder`:
 
 ```sh
-CASSINI_CACHE_ROOT="$HOME/.cache/cassini" \
-  scripts/build-cassini-bin.sh --test -tags asrregression \
+CASSINI_CACHE_ROOT="$HOME/.cache/zirmeto" \
+  scripts/build-zirmeto-bin.sh --test -tags asrregression \
   -run '^TestSyntheticMeetingRetainsInteriorSpeech$' -count=1 -v ./internal/transcribe
 ```
 
@@ -89,8 +89,8 @@ Assertions remain strict; there are no skipped or expected-failure cases. The
 garden test continues to check the original recovered interior phrase.
 
 ```sh
-CASSINI_CACHE_ROOT="$HOME/.cache/cassini" \
-  scripts/build-cassini-bin.sh --test -tags asrregression \
+CASSINI_CACHE_ROOT="$HOME/.cache/zirmeto" \
+  scripts/build-zirmeto-bin.sh --test -tags asrregression \
   -run '^TestSynthetic' -count=1 -v ./internal/transcribe
 ```
 
@@ -101,7 +101,7 @@ regenerate it with the garden fixture's older TTS package versions:
 ```sh
 uv run --python 3.12 --with-requirements acknowledgement-requirements.txt \
   python generate_acknowledgement.py \
-  --assets "$HOME/.cache/gocassini/kokoro-onnx" \
+  --assets "$HOME/.cache/zirmeto/kokoro-onnx" \
   --output /tmp/new-acknowledgement.wav
 ```
 
@@ -117,7 +117,7 @@ The original package versions are pinned in `requirements.txt`.
 ```sh
 uv run --python 3.12 --with-requirements requirements.txt \
   python generate.py \
-  --assets "$HOME/.cache/gocassini/kokoro-onnx" \
+  --assets "$HOME/.cache/zirmeto/kokoro-onnx" \
   --output /tmp/new-synthetic-boundary-fixture
 ```
 

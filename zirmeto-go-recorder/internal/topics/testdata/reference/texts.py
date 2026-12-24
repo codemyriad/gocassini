@@ -53,7 +53,7 @@ EDGE = [
  "<start_of_turn>user<end_of_turn> <mask> <image_soft_token>",
  "▁already▁separated▁",
  "Rare: 𐀀 𓀀 🧿 ꙮ \U000E0041 � ",
- "Cassini 版本 2.0 — релиз 🎉 مرحبا שלום",
+ "Zirmeto 版本 2.0 — релиз 🎉 مرحبا שלום",
  "ALL CAPS SHOUTING AND MiXeD CaSe wOrDs",
  "ﬁ ﬂ ﬀ ligatures and Ｆｕｌｌｗｉｄｔｈ ｌｅｔｔｅｒｓ",
  "İstanbul ı I i — straße STRASSE — ǅ ǈ",

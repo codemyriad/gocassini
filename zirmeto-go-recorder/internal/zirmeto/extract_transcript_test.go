@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	inspectpkg "gocassini/internal/inspect"
+	inspectpkg "zirmeto-nc/internal/inspect"
 )
 
 // sourceTranscriptWords reads the ordered word texts out of a build bundle's
@@ -104,7 +104,7 @@ func TestExtractTranscriptWordsFromPackedOpus(t *testing.T) {
 }
 
 // TestExtractTranscriptWordsCLIDumpsTranscript exercises the CLI surface:
-// `cassini inspect --transcript <opus>` writes the recovered transcript to
+// `zirmeto-nc inspect --transcript <opus>` writes the recovered transcript to
 // stdout and leaves the default inspect output untouched.
 func TestExtractTranscriptWordsCLIDumpsTranscript(t *testing.T) {
 	requireFFMediaTools(t)

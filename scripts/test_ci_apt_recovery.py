@@ -61,7 +61,7 @@ exit 0
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.source.read_text(), self.original)
         self.assertEqual(len(self.calls()), 1)
-        config = (self.root / 'config/99-cassini-network-limits').read_text()
+        config = (self.root / 'config/99-zirmeto-network-limits').read_text()
         self.assertIn('Acquire::http::Timeout "30";', config)
         self.assertIn('Acquire::https::Timeout "30";', config)
         self.assertIn('Acquire::Retries "2";', config)

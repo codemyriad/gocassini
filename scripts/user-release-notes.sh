@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# user-release-notes.sh — the release notes people who run Cassini read.
+# user-release-notes.sh — the release notes people who run Zirmeto read.
 #
 # CHANGELOG.md is the developer record: every change, one line each, folded
 # from changelog.d/. The user-facing notes are curated once per release, by
 # following docs/release-notes.md, as entries of the public changelog
-# (cassini-microsite/src/content/changelog/*.md) whose frontmatter names the
+# (zirmeto-microsite/src/content/changelog/*.md) whose frontmatter names the
 # release in `version:`. This script reads them.
 #
 #   ./scripts/user-release-notes.sh --sources              # what the next notes must cover
@@ -32,8 +32,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib-release-version.sh
 source "$SCRIPT_DIR/lib-release-version.sh"
 
-NOTES_REL="cassini-microsite/src/content/changelog"
-DEV_CHANGELOG_URL="https://github.com/codemyriad/gocassini/blob/main/CHANGELOG.md"
+NOTES_REL="zirmeto-microsite/src/content/changelog"
+DEV_CHANGELOG_URL="https://github.com/codemyriad/zirmeto-nc/blob/main/CHANGELOG.md"
 
 usage() {
   cat >&2 <<'EOF'
@@ -168,7 +168,7 @@ render_changelog() {
   cat <<EOF
 # Changelog
 
-What changed in each Cassini release. The developer changelog, with every
+What changed in each Zirmeto release. The developer changelog, with every
 change, is at $DEV_CHANGELOG_URL.
 EOF
   local v d

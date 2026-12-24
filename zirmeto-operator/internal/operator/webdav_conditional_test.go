@@ -23,7 +23,7 @@ func TestConditionalPutAndLeafETag(t *testing.T) {
 	cfg := testExAppConfig(nc.server(t).URL)
 	client := &http.Client{}
 	ctx := context.Background()
-	rel := "Cassini/Recordings/meetings/m.opus"
+	rel := "Zirmeto/Recordings/meetings/m.opus"
 
 	// A conditional write to a file that is not there is refused: If-Match
 	// asserts a version exists.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check that Cassini's CUDA libraries resolve against the CUDA runtime of the
+# Check that Zirmeto's CUDA libraries resolve against the CUDA runtime of the
 # system they are installed on (run it inside the CUDA base image).
 #
 # ONNX Runtime's CUDA provider is loaded with dlopen only when a session asks

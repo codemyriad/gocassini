@@ -123,7 +123,7 @@ func TestDisposalJobPinnedToV3WithoutADownload(t *testing.T) {
 
 	rt.cfg.DisallowModelDownload = true
 	_, _, err := rt.admitTranscription(rt.ctx, snapshot, resourceLimitsFromEnv(), true)
-	if !transientResourceError(err) || !strings.Contains(err.Error(), "cassini models import") {
+	if !transientResourceError(err) || !strings.Contains(err.Error(), "zirmeto-nc models import") {
 		t.Fatalf("downloads disabled: %v", err)
 	}
 	if jobs, _ := rt.modelJobs(rt.ctx); len(jobs) != 0 {
@@ -187,7 +187,7 @@ func TestDisposalJobPinnedToAMissingModelWaitsAndKeepsItsMedia(t *testing.T) {
 		name, detail, jobState string
 		setup                  func(t *testing.T, rt *Runtime)
 	}{
-		{name: "downloads disabled", detail: "is not installed; downloads are disabled, so import it with cassini models import", setup: func(t *testing.T, rt *Runtime) {
+		{name: "downloads disabled", detail: "is not installed; downloads are disabled, so import it with zirmeto-nc models import", setup: func(t *testing.T, rt *Runtime) {
 			rt.cfg.DisallowModelDownload = true
 		}},
 		{name: "install failed", detail: "is not installed; its install ended failed (network down); retry it in Settings", jobState: "failed", setup: func(t *testing.T, rt *Runtime) {
@@ -327,7 +327,7 @@ func TestAdmissionRereadsTheInventoryWhenTheInstallJustFinished(t *testing.T) {
 			t.Fatal(err)
 		}
 		script := "#!/bin/sh\nset -eu\nr=\"$CASSINI_CACHE_ROOT\"\nif [ -e \"$r/listed\" ]; then cat \"$r/inventory-after.json\"; else : > \"$r/listed\"; cat \"$r/inventory.json\"; fi\n"
-		if err := os.WriteFile(rt.cfg.CassiniBin, []byte(script), 0o755); err != nil {
+		if err := os.WriteFile(rt.cfg.ZirmetoBin, []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		job, err := rt.enqueueModel(rt.ctx, modelInfo{ID: modelParakeetUltraInt8, Revision: ultraInt8Rev}, deviceCPU)

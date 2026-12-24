@@ -89,7 +89,7 @@ func TestSealFailureEndsTheJobAndQueuesNoPublish(t *testing.T) {
 	if err := rt.store.MarkSealQueued(context.Background(), "seal-fail", canonicalMeetingPath(rt.cfg.WorkRoot, "seal-fail"), attemptMeeting, nowUTCString()); err != nil {
 		t.Fatalf("MarkSealQueued() error = %v", err)
 	}
-	rt.cfg.CassiniBin = writeFakeCassini(t, "echo 'pack exploded' >&2\nexit 1\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "echo 'pack exploded' >&2\nexit 1\n")
 	rt.sealJobFn = rt.executeSealCLIWithTimeout
 	if err := os.MkdirAll(attemptMeeting, 0o755); err != nil {
 		t.Fatalf("seed attempt meeting: %v", err)
@@ -101,7 +101,7 @@ func TestSealFailureEndsTheJobAndQueuesNoPublish(t *testing.T) {
 	if job.Stage != "done" || job.State != "failed" {
 		t.Fatalf("job = %s/%s, want done/failed", job.Stage, job.State)
 	}
-	if job.Error == nil || !strings.Contains(*job.Error, "cassini pack") {
+	if job.Error == nil || !strings.Contains(*job.Error, "zirmeto-nc pack") {
 		t.Fatalf("unexpected error detail: %#v", job.Error)
 	}
 	if _, err := os.Stat(canonicalOpusPath(rt.cfg.WorkRoot, "seal-fail")); !os.IsNotExist(err) {
@@ -133,7 +133,7 @@ func TestSealTimeoutKillsHungPack(t *testing.T) {
 	if err := rt.store.MarkSealQueued(context.Background(), "seal-hang", canonicalMeetingPath(rt.cfg.WorkRoot, "seal-hang"), attemptMeeting, nowUTCString()); err != nil {
 		t.Fatalf("MarkSealQueued() error = %v", err)
 	}
-	rt.cfg.CassiniBin = writeFakeCassini(t, "if [ \"$1\" = pack ]; then sleep 30; fi\nexit 0\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "if [ \"$1\" = pack ]; then sleep 30; fi\nexit 0\n")
 	rt.sealJobTimeout = 200 * time.Millisecond
 	rt.sealJobFn = rt.executeSealCLIWithTimeout
 

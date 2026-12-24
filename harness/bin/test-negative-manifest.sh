@@ -77,7 +77,7 @@ done
 
 # It still passes the SAME required-fields check that publish-exapp-image.yml's
 # `prepare` job runs, so the manifest remains registrable.
-for field in '<id>gocassini</id>' '<external-app>' '<docker-install>' '<routes>'; do
+for field in '<id>zirmeto</id>' '<external-app>' '<docker-install>' '<routes>'; do
   grep -qF "$field" "$negative" \
     || fail "negative manifest missing required marker: $field"
 done

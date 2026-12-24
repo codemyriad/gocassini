@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render } from "svelte/server";
-import { useLocale } from "cassini-viewer/i18n";
+import { useLocale } from "zirmeto-viewer/i18n";
 
 import SpeechModelCellSource from "./SpeechModelCell.svelte?raw";
 import VoiceSeparationModel from "./VoiceSeparationModel.svelte";
@@ -81,7 +81,7 @@ describe("voice separation in the speech models", () => {
     expect(card({ model: diarizer, job: { ...job("failed"), error: "disk full" }, downloadsAllowed: true })).toContain(">Retry<");
 
     const unsupported = card({ model: { ...diarizer, installed: true, runtime_supported: false }, downloadsAllowed: true });
-    expect(unsupported).toContain("Not available in this server's Cassini build");
+    expect(unsupported).toContain("Not available in this server's Zirmeto build");
     expect(unsupported).not.toContain("<button");
 
     // Air-gapped: no download button until the files are imported.
@@ -142,7 +142,7 @@ describe("the topic suggestions model card", () => {
     expect(ready).toContain("Ready");
     expect(ready).not.toContain("<button");
     const unsupported = topicCard({ ...embedder, installed: true, runtime_supported: false });
-    expect(unsupported).toContain("Not available in this server's Cassini build");
+    expect(unsupported).toContain("Not available in this server's Zirmeto build");
     expect(unsupported).not.toContain("<button");
     expect(topicCard(embedder, [], false)).not.toContain("<button");
   });
@@ -161,7 +161,7 @@ describe("the two optional model cards", () => {
       [{ ...embedder }, [], ["Non installato", ">Scarica<"]],
       [{ ...embedder, installed: true }, [], ["Installato: serve un controllo di esecuzione", ">Controlla<"]],
       [{ ...embedder, installed: true, ready: true }, [], ["Pronto"]],
-      [{ ...embedder, runtime_supported: false }, [], ["Non disponibile nella build di Cassini di questo server"]],
+      [{ ...embedder, runtime_supported: false }, [], ["Non disponibile nella build di Zirmeto di questo server"]],
       [{ ...embedder }, [{ ...own, state: "cancelled" }], ["Download annullato. Riprova per riprenderlo.", ">Riprova<"]],
       [{ ...embedder }, [own], [">Annulla<"]],
     ];

@@ -77,7 +77,7 @@ assert_compose_call "up -d db nextcloud"
 # Installed-ExApp data is harness state too. Accept its retained volume even if
 # no Compose project volume survives (for example after manual Docker cleanup).
 TEST_PROJECT_VOLUMES=""
-TEST_EXAPP_VOLUMES="nc_app_gocassini_data"
+TEST_EXAPP_VOLUMES="nc_app_zirmeto_data"
 export CASSINI_HARNESS_CASSINI_MODE=installed-exapp
 harness_validate_resume_resources \
   || fail "retained installed-ExApp volume was rejected"

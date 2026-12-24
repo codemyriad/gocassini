@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // codemyriad/cassini-ux cb8422f96da0fe3aef73f1a3ac3976af9deaf954,

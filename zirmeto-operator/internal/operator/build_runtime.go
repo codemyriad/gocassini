@@ -201,7 +201,7 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 	// published room id is derived from (D-622). The job and attempt go on the
 	// same stamp (D-640), and unconditionally: a bundle always has a job, even
 	// when it has no room, and it is the only lineage a `.opus` published
-	// through `cassini publish <bundle>` would otherwise carry.
+	// through `zirmeto-nc publish <bundle>` would otherwise carry.
 	// Best-effort: a failed stamp costs the room, never the meeting.
 	roomToken, roomName := rt.talkRoomForJob(task.JobID)
 	// The title and the room name part ways for one-to-one rooms: Talk names
@@ -252,8 +252,8 @@ func (rt *Runtime) runBuildJob(task buildTask, workerIndex int) {
 
 // emitSummaryOutcomes emits the catalog event that matches the summary step of
 // a build that succeeded, from the bundle's step outcomes: a normal build's
-// summary is written inside `cassini build`, a summarize attempt's by
-// `cassini meetings summarize`, and both leave the same record. A speaker-edit
+// summary is written inside `zirmeto-nc build`, a summarize attempt's by
+// `zirmeto-nc meetings summarize`, and both leave the same record. A speaker-edit
 // attempt works on a copy of the published meeting, whose summary it rewrites
 // only when asked; the copy's record of an earlier attempt's summary is not a
 // new one.
@@ -443,7 +443,7 @@ func (rt *Runtime) admitTranscription(ctx context.Context, settings STTSettings,
 		retired, ok, waitErr := rt.admitStandIn(ctx, inventory, selected, device, limits)
 		if !ok {
 			// The selected model may have become ready since the inventory was
-			// read: a `cassini models import` or `install` run outside the
+			// read: a `zirmeto-nc models import` or `install` run outside the
 			// operator, without the lock this build holds, removes the
 			// stand-in's files once its check passes. That can happen before
 			// the stand-in's check (which then fails) or even between the two
@@ -552,7 +552,7 @@ func (rt *Runtime) notInstalledReason(ctx context.Context, m modelInfo, device s
 	case ok && modelJobRunning(job):
 		return standInReasonInstalling, "being installed (" + modelJobProgressText(job) + ")"
 	case rt.cfg.DisallowModelDownload:
-		return standInReasonDownloadsDisabled, "model downloads are disabled; it can be imported with cassini models import"
+		return standInReasonDownloadsDisabled, "model downloads are disabled; it can be imported with zirmeto-nc models import"
 	case ok && (job.State == "failed" || job.State == "cancelled"):
 		return standInReasonInstallFailed, "its install " + job.State + "; it can be retried in Settings"
 	}
@@ -675,7 +675,7 @@ func (rt *Runtime) awaitModelInstall(ctx context.Context, m modelInfo, device, r
 		if retired != "" {
 			why += " and is not installed"
 		}
-		wait.detail = fmt.Sprintf("%s; downloads are disabled, so import it with cassini models import", why)
+		wait.detail = fmt.Sprintf("%s; downloads are disabled, so import it with zirmeto-nc models import", why)
 	case err != nil:
 		wait.detail = fmt.Sprintf("%s; its install could not be queued: %v", why, err)
 	case modelJobRunning(job):
@@ -805,7 +805,7 @@ func (rt *Runtime) executeBuildCLI(ctx context.Context, task buildTask) (string,
 	if policy != "" {
 		buildArgs = append(buildArgs, "--audio-encode", policy)
 	}
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, buildArgs...)
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, buildArgs...)
 	// The last of the build's output, so a crash can say why without the log.
 	tail := newTailBuffer(8 << 10)
 	cmd.Stdout = io.MultiWriter(writerOrDiscard(rt.stdout), logFile, tail)
@@ -821,13 +821,13 @@ func (rt *Runtime) executeBuildCLI(ctx context.Context, task buildTask) (string,
 	cmd.Cancel = func() error { return killProcessGroup(cmd.Process) }
 	if err := cmd.Run(); err != nil {
 		if dispose {
-			return meetingPath, fmt.Errorf("cassini build: %w", err)
+			return meetingPath, fmt.Errorf("zirmeto-nc build: %w", err)
 		}
 		// A fatal native inference error can terminate the recorder. A checkpoint
 		// proves media preparation completed, so retry only the media path.
 		_, prepared := os.Stat(filepath.Join(meetingPath, ".transcription-started"))
 		if mode != "on" || ctx.Err() != nil || prepared != nil {
-			return meetingPath, fmt.Errorf("cassini build: %w", err)
+			return meetingPath, fmt.Errorf("zirmeto-nc build: %w", err)
 		}
 		// The crashed attempt left a partial bundle, and a meeting build only
 		// writes into an empty directory. The directory belongs to this attempt
@@ -840,7 +840,7 @@ func (rt *Runtime) executeBuildCLI(ctx context.Context, task buildTask) (string,
 		if detailErr := rt.store.SetAttemptTranscriptionDetail(context.Background(), task.JobID, task.AttemptNumber, crashDetail(tail.String(), err)); detailErr != nil {
 			rt.logger.Printf("transcription detail update failed id=%s attempt=%d: %v", task.JobID, task.AttemptNumber, detailErr)
 		}
-		fallback := exec.CommandContext(ctx, rt.cfg.CassiniBin, append(buildArgs, "--transcription", "off")...)
+		fallback := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, append(buildArgs, "--transcription", "off")...)
 		fallback.Stdout, fallback.Stderr = cmd.Stdout, cmd.Stderr
 		fallback.Env = setEnvKey(setEnvKey(buildEnv, "CASSINI_TRANSCRIPTION", "off"), "CASSINI_TRANSCRIPTION_REASON", transcriptionReasonFailed)
 		fallback.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -849,8 +849,8 @@ func (rt *Runtime) executeBuildCLI(ctx context.Context, task buildTask) (string,
 			return meetingPath, fmt.Errorf("preserve audio after transcription failure: %w", fallbackErr)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(meetingPath, "cassini.json")); err != nil {
-		return meetingPath, fmt.Errorf("build output missing cassini.json: %w", err)
+	if _, err := os.Stat(filepath.Join(meetingPath, "zirmeto.json")); err != nil {
+		return meetingPath, fmt.Errorf("build output missing zirmeto.json: %w", err)
 	}
 	// Protect already published words, including legacy builds that predate
 	// processing status. A previously audio-only meeting may stay audio-only.

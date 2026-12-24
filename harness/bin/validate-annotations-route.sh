@@ -2,7 +2,7 @@
 # Pin annotations/meetings/<id> through the real AppAPI proxy, and prove that
 # the real Nextcloud refuses a stale If-Match on the recordings tree (D-737).
 #
-# Runs against an ALREADY INSTALLED Cassini ExApp, the way
+# Runs against an ALREADY INSTALLED Zirmeto ExApp, the way
 # validate-installed-exapp-private-talk.sh does. It starts nothing, tears
 # nothing down, and is not wired into CI.
 #
@@ -29,7 +29,7 @@
 # What it does NOT cover:
 #   - the operator's own 412 retry loop. Racing two real writers is not
 #     deterministic, so that is unit-tested against a fake Nextcloud
-#     (the annotation tests in cassini-operator/internal/operator/);
+#     (the annotation tests in zirmeto-operator/internal/operator/);
 #   - the projection (annotations.sqlite3), annotations/tags, tag narrowing;
 #   - carrying marks through a republish;
 #   - If-Match against a real recording. If Nextcloud ignored the header, that
@@ -40,15 +40,15 @@ set -euo pipefail
 
 NEXTCLOUD_HOST="${CASSINI_HARNESS_HOST:-127.0.0.1}"
 MEETING_ID=""
-CONTAINER="${CASSINI_EXAPP_CONTAINER:-nc_app_gocassini}"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-annotations-route-$(date -u +%Y%m%dT%H%M%S)-$$}"
+CONTAINER="${CASSINI_EXAPP_CONTAINER:-nc_app_zirmeto}"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-annotations-route-$(date -u +%Y%m%dT%H%M%S)-$$}"
 ADMIN_USER="${ADMIN_USER:-admin}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
 # The standard viewer user the harness creates (harness_create_standard_viewer_user).
 OUTSIDER_USER="${OUTSIDER_USER:-alice}"
 OUTSIDER_PASSWORD="${OUTSIDER_PASSWORD:-Tn8mY3qVrJ2x!E2e}"
-# ncRecordingsOwner in cassini-operator/internal/operator/webdav_upload.go.
-SERVICE_ACCOUNT="cassini"
+# ncRecordingsOwner in zirmeto-operator/internal/operator/webdav_upload.go.
+SERVICE_ACCOUNT="zirmeto"
 # Well-formed (the operator accepts its shape) and in nobody's catalog.
 ABSENT_ID="HARNESS-D737-NO-SUCH-MEETING"
 
@@ -61,7 +61,7 @@ usage() {
 Usage: $0 [options]
 
 Pins annotations/meetings/<id> through the AppAPI proxy of an already
-installed Cassini ExApp, and proves the real Nextcloud refuses a stale
+installed Zirmeto ExApp, and proves the real Nextcloud refuses a stale
 If-Match on the recordings tree. Starts and stops nothing.
 
 Options:
@@ -69,7 +69,7 @@ Options:
   --meeting-id <id>               A published meeting ADMIN_USER can read and
                                   OUTSIDER_USER cannot. Without it the
                                   commit/read-back/outsider half is skipped.
-  --container <name>              The ExApp container. Default: nc_app_gocassini
+  --container <name>              The ExApp container. Default: nc_app_zirmeto
   --log-dir <path>                Retained evidence directory
 
 Environment: ADMIN_USER, ADMIN_PASSWORD, OUTSIDER_USER, OUTSIDER_PASSWORD.
@@ -97,7 +97,7 @@ normalize_base_url() {
 }
 
 BASE_URL="$(normalize_base_url "$NEXTCLOUD_HOST")"
-PROXY_URL="$BASE_URL/index.php/apps/app_api/proxy/gocassini"
+PROXY_URL="$BASE_URL/index.php/apps/app_api/proxy/zirmeto"
 ANNOTATIONS_URL="$PROXY_URL/annotations/meetings"
 SERVICE_DAV_URL="$BASE_URL/remote.php/dav/files/$SERVICE_ACCOUNT"
 AUTH=(-u "$ADMIN_USER:$ADMIN_PASSWORD")
@@ -224,11 +224,11 @@ SERVICE_AUTH=(
 )
 [[ -z "$aa_version" ]] || SERVICE_AUTH+=(-H "AA-VERSION: $aa_version")
 
-root="CassiniRecordings/meetings"
+root="ZirmetoRecordings/meetings"
 code="$(curl -sS -o /dev/null -w '%{http_code}' "${SERVICE_AUTH[@]}" -X PROPFIND -H 'Depth: 0' "$SERVICE_DAV_URL/$root")" || true
 [[ "$code" == 207 ]] \
   || fail "the service account cannot reach $root (HTTP $code)"
-PROBE_URL="$SERVICE_DAV_URL/$root/.cassini-ifmatch-probe-$$.txt"
+PROBE_URL="$SERVICE_DAV_URL/$root/.zirmeto-ifmatch-probe-$$.txt"
 
 # put_probe <content> [if-match] prints "<status> <etag>".
 put_probe() {
@@ -244,7 +244,7 @@ probe_content() {
   curl -sS "${SERVICE_AUTH[@]}" "$PROBE_URL"
 }
 
-read -r code _ <<<"$(put_probe v0 '"cassini-no-such-etag"')" || fail "cannot PUT the probe"
+read -r code _ <<<"$(put_probe v0 '"zirmeto-no-such-etag"')" || fail "cannot PUT the probe"
 [[ "$code" == 412 ]] || fail "If-Match on a file that does not exist returned HTTP $code, expected 412"
 
 read -r code etag_one <<<"$(put_probe v1)" || fail "cannot PUT the probe"

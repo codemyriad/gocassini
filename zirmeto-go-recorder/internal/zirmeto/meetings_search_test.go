@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const meetingsTestSearchPath = "/index.php/apps/app_api/proxy/gocassini/published/search"
+const meetingsTestSearchPath = "/index.php/apps/app_api/proxy/zirmeto/published/search"
 
 // serveSearch answers the search route with body; everything else 404s.
 func serveSearchRoute(body string) func(http.ResponseWriter, *http.Request) {
@@ -17,7 +17,7 @@ func serveSearchRoute(body string) func(http.ResponseWriter, *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 		fmt.Fprint(w, body)
 	}
 }
@@ -94,9 +94,9 @@ func TestMeetingsSearchReportsWidening(t *testing.T) {
 func TestMeetingsSearchExplainsAliasMatches(t *testing.T) {
 	fake := newMeetingsFakeNextcloud(t, serveSearchRoute(
 		`{"hits":[{"meetingId":"MEET-1","segmentId":"s1","startMs":0,"endMs":900,"matched":"alias"}],
-		  "searched":[["cassini","casini","casino"]],"coverage":{"visible":1,"searched":1}}`))
+		  "searched":[["zirmeto","casini","casino"]],"coverage":{"visible":1,"searched":1}}`))
 
-	_, stdout, _ := runMeetingsCLI(t, fake.server.URL, "search", "cassini")
+	_, stdout, _ := runMeetingsCLI(t, fake.server.URL, "search", "zirmeto")
 
 	if !strings.Contains(stdout, "casino") {
 		t.Errorf("stdout did not show the spellings searched:\n%s", stdout)

@@ -42,10 +42,10 @@ const sizeOf = (path: string) => {
 const recordingSize = sizeOf(recordingPath);
 const slidesSize = sizeOf(slidesPath);
 
-const title = "Cassini at Nextcloud Conference 2026";
+const title = "Zirmeto at Nextcloud Conference 2026";
 const description = showInsights
-  ? "The talk as a Cassini file — audio, transcript, summary and tags — plus what each way of running it costs."
-  : "The talk as a Cassini file — audio, transcript, summary and tags.";
+  ? "The talk as a Zirmeto file — audio, transcript, summary and tags — plus what each way of running it costs."
+  : "The talk as a Zirmeto file — audio, transcript, summary and tags.";
 ---
 
 <!DOCTYPE html>
@@ -68,7 +68,7 @@ const description = showInsights
     <header class="talk-hero">
       <h1>
         <span class="dim">Voice is context.</span>
-        How Cassini records your meetings into searchable memory.
+        How Zirmeto records your meetings into searchable memory.
       </h1>
       <p class="kicker">
         <span class="k-strong">20 Sept 2026</span>
@@ -76,7 +76,7 @@ const description = showInsights
       </p>
       <p class="lede">
         A five-minute lightning talk at the Nextcloud Community Conference in Berlin, on four design
-        decisions that have shaped Cassini, a recording backend for Nextcloud Talk.
+        decisions that have shaped Zirmeto, a recording backend for Nextcloud Talk.
       </p>
       <p class="lede lede-follow">
         Below is the talk transcript in the same viewer you'd find in the app: the summary, the transcript and
@@ -84,7 +84,7 @@ const description = showInsights
       </p>
     </header>
 
-    {/* ===================== The talk, as a Cassini file =====================
+    {/* ===================== The talk, as a Zirmeto file =====================
       The public embed (D-775) reading the recording this site serves. The summary and tags are the
       ones inside the file. Their colours are dealt by the embed until the file carries them (D-793).
       Marks bind to the audio digest, so a re-transcribed file over the same audio keeps them.
@@ -139,7 +139,7 @@ const description = showInsights
 
         <div class="own">
           <h3>The transcription model runs on CPU or GPU.</h3>
-          <p>Cassini picks the build that fits the hardware you give it.<br />Still yours, even if someone else runs the box.</p>
+          <p>Zirmeto picks the build that fits the hardware you give it.<br />Still yours, even if someone else runs the box.</p>
         </div>
 
         <div class="llm">
@@ -190,11 +190,11 @@ const description = showInsights
     </section>
     )}
 
-    {/* ===================== Get Cassini ===================== */}
+    {/* ===================== Get Zirmeto ===================== */}
     <section class="close" id="get">
       <h2>Harness voice, with full privacy</h2>
       <div class="actions">
-        <a class="btn-cta primary" href="https://apps.nextcloud.com/apps/gocassini" target="_blank" rel="noopener noreferrer">Install from the App Store</a>
+        <a class="btn-cta primary" href="https://apps.nextcloud.com/apps/zirmeto" target="_blank" rel="noopener noreferrer">Install from the App Store</a>
         <a class="btn-cta ghost" href="https://demo.gocassini.com/" target="_blank" rel="noopener noreferrer">Try a demo</a>
       </div>
     </section>
@@ -277,7 +277,7 @@ const description = showInsights
       background: var(--color-base-200);
       overflow: hidden;
     }
-    /* The embed sizes to its container and scrolls inside it (cassini-viewer/ATTRIBUTES.md).
+    /* The embed sizes to its container and scrolls inside it (zirmeto-viewer/ATTRIBUTES.md).
        Unbounded, the whole transcript and summary would push the rest of the page away. */
     cassini-meeting { display: block; height: min(44rem, 85svh); }
     /* File details: what the file is on the left, how to take it on the right. */

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // The preview route, driven through the router: it reads the caller's

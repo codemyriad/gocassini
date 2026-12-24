@@ -45,7 +45,7 @@ import "./app.css";
 export const ELEMENT_NAME = "cassini-meeting";
 
 // Where the badge points. An embed is the one artifact that travels to people
-// who have never heard of Cassini, on pages we do not control, so it says what
+// who have never heard of Zirmeto, on pages we do not control, so it says what
 // produced what they are reading.
 export const BADGE_HREF = "https://gocassini.com";
 // In the language the embed is showing (embedLanguages).
@@ -76,9 +76,9 @@ export const LIVE_ATTRIBUTES = ["theme"] as const;
 // tokens so the badge follows `theme` with everything else.
 export const EMBED_CSS = `
 :host { display: block; }
-.cassini-embed { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.cassini-embed-view { flex: 1 1 auto; min-height: 0; }
-.cassini-embed-badge {
+.zirmeto-embed { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.zirmeto-embed-view { flex: 1 1 auto; min-height: 0; }
+.zirmeto-embed-badge {
   flex: none;
   display: flex;
   align-items: center;
@@ -96,13 +96,13 @@ export const EMBED_CSS = `
   opacity: 0.6;
   transition: opacity 120ms ease;
 }
-.cassini-embed-badge:hover, .cassini-embed-badge:focus-visible { opacity: 1; text-decoration: underline; }
+.zirmeto-embed-badge:hover, .zirmeto-embed-badge:focus-visible { opacity: 1; text-decoration: underline; }
 
 /* Palette hooks (ATTRIBUTES.md, "Styling"). A page sets --cassini-color-* or
    --cassini-font-sans on the element, and they inherit into this shadow root.
    The theme's own value is first copied to a private property on the themed
    wrapper, so anything the page does not set keeps the theme's value. */
-.cassini-embed {
+.zirmeto-embed {
   --cassini-theme-base-100: var(--color-base-100);
   --cassini-theme-base-200: var(--color-base-200);
   --cassini-theme-base-300: var(--color-base-300);
@@ -111,7 +111,7 @@ export const EMBED_CSS = `
   --cassini-theme-primary-content: var(--color-primary-content);
   --cassini-theme-font-sans: var(--font-sans);
 }
-.cassini-embed-view, .cassini-embed-badge {
+.zirmeto-embed-view, .zirmeto-embed-badge {
   --color-base-100: var(--cassini-color-base-100, var(--cassini-theme-base-100));
   --color-base-200: var(--cassini-color-base-200, var(--cassini-theme-base-200));
   --color-base-300: var(--cassini-color-base-300, var(--cassini-theme-base-300));
@@ -122,7 +122,7 @@ export const EMBED_CSS = `
 }
 /* font-family is resolved once, at the host, so re-point it where the
    overridden --font-sans is in scope. */
-.cassini-embed-view { font-family: var(--font-sans); }
+.zirmeto-embed-view { font-family: var(--font-sans); }
 
 /* layout="inline": the page around the viewer already names the recording and
    shows its details, so the viewer keeps to the transcript and the player,
@@ -130,17 +130,17 @@ export const EMBED_CSS = `
    The mv-* classes are MeetingView's hooks for exactly this. Unlayered, so
    these rules beat Tailwind's layered utilities. The !important overrides
    the inline right: the player sets to clear the scrollbar. */
-.cassini-embed[data-layout="inline"] .mv-title,
-.cassini-embed[data-layout="inline"] .mv-meta { display: none; }
-.cassini-embed[data-layout="inline"] .mv-scroll { padding-bottom: 0; }
-.cassini-embed[data-layout="inline"] .mv-player {
+.zirmeto-embed[data-layout="inline"] .mv-title,
+.zirmeto-embed[data-layout="inline"] .mv-meta { display: none; }
+.zirmeto-embed[data-layout="inline"] .mv-scroll { padding-bottom: 0; }
+.zirmeto-embed[data-layout="inline"] .mv-player {
   position: relative;
   order: -1;
   right: auto !important;
   padding: 0;
   border-bottom: 1px solid var(--color-base-300);
 }
-.cassini-embed[data-layout="inline"] .mv-player > .card {
+.zirmeto-embed[data-layout="inline"] .mv-player > .card {
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -263,12 +263,12 @@ let scriptSrc = "";
 // `extends HTMLElement` is evaluated where it is written, and there is no
 // HTMLElement in node — which would make this module unimportable by a unit
 // test of its own pure helpers.
-export function defineCassiniMeeting(): void {
+export function defineZirmetoMeeting(): void {
   if (typeof customElements === "undefined" || customElements.get(ELEMENT_NAME)) {
     return;
   }
 
-  class CassiniMeetingElement extends HTMLElement {
+  class ZirmetoMeetingElement extends HTMLElement {
     static observedAttributes = [...LIVE_ATTRIBUTES];
 
     private app: Record<string, unknown> | null = null;
@@ -293,7 +293,7 @@ export function defineCassiniMeeting(): void {
       if (!src) {
         // Said once, plainly: an embed with no recording is a paste that went
         // wrong, and a silent empty box is the least useful way to report it.
-        console.error(`<${ELEMENT_NAME}> needs a src attribute: the URL of a Cassini .opus recording.`);
+        console.error(`<${ELEMENT_NAME}> needs a src attribute: the URL of a Zirmeto .opus recording.`);
         return;
       }
 
@@ -336,7 +336,7 @@ export function defineCassiniMeeting(): void {
       // data-theme sits on the wrapper rather than the mount, so the badge under
       // the viewer is themed with it rather than falling back to the default.
       const wrapper = document.createElement("div");
-      wrapper.className = "cassini-embed";
+      wrapper.className = "zirmeto-embed";
       // One language per page: the dictionaries are shared, so two embeds
       // asking for different languages end up in the last one's (ATTRIBUTES.md).
       wrapper.lang = useLocale([language]);
@@ -349,14 +349,14 @@ export function defineCassiniMeeting(): void {
       this.wrapper = wrapper;
 
       const root = document.createElement("div");
-      root.className = "cassini-root cassini-embed-view";
+      root.className = "zirmeto-root zirmeto-embed-view";
       wrapper.appendChild(root);
 
       // Shown unless the page asks otherwise. Built here rather than inside
       // MeetingView because it belongs to the embed, not to the meeting.
       if (!this.hasAttribute("hide-badge")) {
         const badge = document.createElement("a");
-        badge.className = "cassini-embed-badge";
+        badge.className = "zirmeto-embed-badge";
         badge.href = BADGE_HREF;
         badge.target = "_blank";
         badge.rel = "noopener noreferrer";
@@ -405,7 +405,7 @@ export function defineCassiniMeeting(): void {
     }
   }
 
-  customElements.define(ELEMENT_NAME, CassiniMeetingElement);
+  customElements.define(ELEMENT_NAME, ZirmetoMeetingElement);
 }
 
 // Capture the script URL at synchronous eval, while currentScript still answers,
@@ -414,5 +414,5 @@ export function defineCassiniMeeting(): void {
 // recording at any time.
 if (typeof document !== "undefined" && !import.meta.env?.VITEST) {
   scriptSrc = findEmbedScriptSrc(document);
-  defineCassiniMeeting();
+  defineZirmetoMeeting();
 }

@@ -1,7 +1,7 @@
 package mcpserver
 
 // The tools' inputs and results. Each result is the document the matching
-// `cassini meetings <verb> --json` prints, field for field — list excepted,
+// `zirmeto-nc meetings <verb> --json` prints, field for field — list excepted,
 // which answers a page of typed entries (see ListMeeting) — so an agent reads
 // the same contract whichever door it came through (docs/agent-meeting-access.md
 // is the spec). The JSON schemas the tools advertise are inferred from these
@@ -247,7 +247,7 @@ type ContextInput struct {
 	ToMS   *int64   `json:"toMs,omitempty" jsonschema:"read only up to this point, in milliseconds from the start"`
 }
 
-// ContextResult is cassini.meetings.context.v1 in its container form: every
+// ContextResult is zirmeto.meetings.context.v1 in its container form: every
 // element of Meetings is one complete meeting document. (The CLI prints a
 // single meeting as the bare document; a tool keeps one shape.)
 type ContextResult struct {

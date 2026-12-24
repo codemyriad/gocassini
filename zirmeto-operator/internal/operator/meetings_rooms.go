@@ -13,7 +13,7 @@ import (
 // `GET published/meetings-rooms` (D-813): the conversations a caller has
 // readable recordings from, one row per room.
 //
-// The grouping was the CLI's alone (`cassini meetings rooms`, which folds the
+// The grouping was the CLI's alone (`zirmeto-nc meetings rooms`, which folds the
 // list client-side). The MCP `rooms` tool needs the same answer and must not
 // carry a second copy of it, so it lives here and both read it; the CLI can
 // switch to this route as a follow-up. The document is the CLI's `--json`

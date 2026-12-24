@@ -24,7 +24,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     -h|--help)
       cat <<EOF
-Usage: cassini dev stack down [--suspend|--volumes|--full]
+Usage: zirmeto-nc dev stack down [--suspend|--volumes|--full]
 
   down (no flags) removes containers but keeps volumes (persistence).
   --suspend  Stop containers but keep them for 'up --resume'.

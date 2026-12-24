@@ -33,14 +33,14 @@ func TestDefaultMeetingTitleSnapshotsConversationMembers(t *testing.T) {
 					fmt.Fprint(w, `{"ocs":{"data":[
                         {"actorType":"users","actorId":"alice","displayName":"Alice","inCall":0},
                         {"actorType":"users","actorId":"admin","displayName":"admin","inCall":1},
-                        {"actorType":"guests","actorId":"recorder","displayName":"CassiniRecorder"}
+                        {"actorType":"guests","actorId":"recorder","displayName":"ZirmetoRecorder"}
                     ]}}`)
 				default:
 					http.NotFound(w, r)
 				}
 			}))
 			defer server.Close()
-			rt.fetchTalkRoomName = ExAppConfig{NextcloudURL: server.URL, AppSecret: "s3cret", AppID: "gocassini"}.talkRoomNameFetcher()
+			rt.fetchTalkRoomName = ExAppConfig{NextcloudURL: server.URL, AppSecret: "s3cret", AppID: "zirmeto"}.talkRoomNameFetcher()
 			rt.resolveTalkRoomName("job-pair", "admin", "tok123")
 			if got := rt.defaultMeetingTitle("job-pair", "Alice"); got != "admin & Alice" {
 				t.Fatalf("title = %q, want admin & Alice without any capture roster", got)

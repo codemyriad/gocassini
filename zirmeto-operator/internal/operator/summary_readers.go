@@ -75,7 +75,7 @@ func (p *summaryRewritePermissions) allowed(ctx context.Context, caller, jobID s
 }
 
 // Talk's participant types that moderate a room. A guest moderator (6) is not
-// a Nextcloud user and cannot reach Cassini, and Talk lets only logged-in
+// a Nextcloud user and cannot reach Zirmeto, and Talk lets only logged-in
 // moderators record.
 const (
 	talkParticipantOwner     = 1

@@ -27,7 +27,7 @@ import (
 
 // The topics worker (docs/proposals/automatic-tagging, "Per-meeting
 // pipeline"): one meeting at a time, it embeds the delivered transcript with
-// `cassini topics embed`, stores the vectors and scores them against the
+// `zirmeto-nc topics embed`, stores the vectors and scores them against the
 // library. It yields to recordings, waits for memory, and never counts a
 // wait as a failed attempt.
 
@@ -39,7 +39,7 @@ type topicSettings struct {
 }
 
 const (
-	// The cassini CLI's `topics` exit codes.
+	// The zirmeto CLI's `topics` exit codes.
 	topicsCLIExitUnavailable = 3
 	topicsCLIExitModelFault  = 4
 	topicsCLIExitTranscript  = 5
@@ -66,7 +66,7 @@ const (
 	// topicsVersionsTTL is how long the worker trusts the versions the CLI
 	// last reported.
 	topicsVersionsTTL = time.Minute
-	// topicsVersionsTimeout bounds `cassini topics versions`, as
+	// topicsVersionsTimeout bounds `zirmeto-nc topics versions`, as
 	// modelInventory bounds `models list`.
 	topicsVersionsTimeout = 15 * time.Second
 	maxTopicsCLIStderr    = 2048
@@ -126,7 +126,7 @@ type topicsService struct {
 	versionsMu sync.Mutex
 	versionsAt time.Time
 	versions   topicVersions
-	// versionsTimeout bounds one `cassini topics versions`.
+	// versionsTimeout bounds one `zirmeto-nc topics versions`.
 	versionsTimeout time.Duration
 	// seenVersions are the versions the worker last ran with.
 	seenVersions topicVersions
@@ -244,7 +244,7 @@ func newTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) *topic
 // and the error when the vectors file could not be opened.
 func openTopicsService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) (*topicsService, error) {
 	store := rt.annotationReads()
-	if store == nil || strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+	if store == nil || strings.TrimSpace(rt.cfg.ZirmetoBin) == "" {
 		return nil, nil
 	}
 	path := topicsVectorsPath(rt.cfg.DBPath)
@@ -1002,14 +1002,14 @@ func (t *topicsService) localCopy(row topicMeetingRow, digest, dir string) (stri
 	return dest, true, nil
 }
 
-// topicsCLIError is a `cassini topics` failure with its exit code.
+// topicsCLIError is a `zirmeto-nc topics` failure with its exit code.
 type topicsCLIError struct {
 	code   int
 	stderr string
 }
 
 func (e *topicsCLIError) Error() string {
-	return fmt.Sprintf("cassini topics exited %d: %s", e.code, e.stderr)
+	return fmt.Sprintf("zirmeto-nc topics exited %d: %s", e.code, e.stderr)
 }
 
 // draftFormat says whether an embed refused its input as a file in a format
@@ -1058,7 +1058,7 @@ func (t *topicsService) linkBundle(row topicMeetingRow, dir string) (string, boo
 }
 
 // reason is the stderr's reason word after the command prefix, as in
-// "cassini topics embed: transcript-integrity: ...".
+// "zirmeto-nc topics embed: transcript-integrity: ...".
 func (e *topicsCLIError) reason() string {
 	line := firstLine(e.stderr)
 	if _, rest, ok := strings.Cut(line, ": "); ok {
@@ -1072,7 +1072,7 @@ func (e *topicsCLIError) reason() string {
 	return "no-transcript"
 }
 
-// topicsEmbedRun is what one `cassini topics embed` reported.
+// topicsEmbedRun is what one `zirmeto-nc topics embed` reported.
 type topicsEmbedRun struct {
 	// unchanged: the transcript still has the known key, embedKey, and the
 	// stored vectors stand; speakers are its speaker terms now.
@@ -1085,7 +1085,7 @@ type topicsEmbedRun struct {
 	embedSeconds float64
 }
 
-// runEmbed runs `cassini topics embed`. The timeout starts once the CLI holds
+// runEmbed runs `zirmeto-nc topics embed`. The timeout starts once the CLI holds
 // the inference lock; a cancel before that is errTopicsLockWait.
 func (t *topicsService) runEmbed(ctx context.Context, input, out, knownKey string) (topicsEmbedRun, error) {
 	args := []string{"topics", "embed", "--input", input, "--out", out, "--cache-root", t.rt.cfg.ModelCacheRoot}
@@ -1127,7 +1127,7 @@ func (t *topicsService) runEmbed(ctx context.Context, input, out, knownKey strin
 	return run, nil
 }
 
-// runCLI runs `cassini <args>`, hands each stdout JSON line to onLine and arms
+// runCLI runs `zirmeto <args>`, hands each stdout JSON line to onLine and arms
 // topicsEmbedTimeout when the CLI reports {"locked":true}.
 func (t *topicsService) runCLI(ctx context.Context, args []string, onLine func(map[string]json.RawMessage)) error {
 	return t.runCLIEnv(ctx, args, nil, onLine)
@@ -1136,7 +1136,7 @@ func (t *topicsService) runCLI(ctx context.Context, args []string, onLine func(m
 func (t *topicsService) runCLIEnv(ctx context.Context, args, extraEnv []string, onLine func(map[string]json.RawMessage)) error {
 	runCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	cmd := exec.CommandContext(runCtx, t.rt.cfg.CassiniBin, args...)
+	cmd := exec.CommandContext(runCtx, t.rt.cfg.ZirmetoBin, args...)
 	cmd.Env = append(t.rt.modelEnv(), extraEnv...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -1189,7 +1189,7 @@ func (t *topicsService) runCLIEnv(ctx context.Context, args, extraEnv []string, 
 	if errors.As(err, &exitErr) {
 		return &topicsCLIError{code: exitErr.ExitCode(), stderr: msg}
 	}
-	return fmt.Errorf("cassini %s: %w: %s", args[1], err, msg)
+	return fmt.Errorf("zirmeto %s: %w: %s", args[1], err, msg)
 }
 
 // currentVersions asks the CLI which model, chunker and recipe it would use.
@@ -1202,7 +1202,7 @@ func (t *topicsService) currentVersions(ctx context.Context) (topicVersions, err
 	// Bounded: callers hold versionsMu, and a status request waits on it.
 	ctx, cancel := context.WithTimeout(ctx, t.versionsTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, t.rt.cfg.CassiniBin, "topics", "versions", "--cache-root", t.rt.cfg.ModelCacheRoot)
+	cmd := exec.CommandContext(ctx, t.rt.cfg.ZirmetoBin, "topics", "versions", "--cache-root", t.rt.cfg.ModelCacheRoot)
 	cmd.Env = t.rt.modelEnv()
 	cmd.WaitDelay = time.Second
 	raw, err := cmd.Output()
@@ -1210,11 +1210,11 @@ func (t *topicsService) currentVersions(ctx context.Context) (topicVersions, err
 		if ctx.Err() != nil {
 			err = ctx.Err()
 		}
-		return topicVersions{}, fmt.Errorf("cassini topics versions: %w", err)
+		return topicVersions{}, fmt.Errorf("zirmeto-nc topics versions: %w", err)
 	}
 	var v topicVersions
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return topicVersions{}, fmt.Errorf("cassini topics versions: %w", err)
+		return topicVersions{}, fmt.Errorf("zirmeto-nc topics versions: %w", err)
 	}
 	// No revision means no model yet: ask again next time, so the worker
 	// starts as soon as an install finishes.

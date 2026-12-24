@@ -116,8 +116,8 @@ describe("probeOperatorAvailable", () => {
 
   it("appends /status to the base, tolerating a trailing slash", async () => {
     let called = "";
-    await probeOperatorAvailable("/index.php/apps/app_api/proxy/gocassini/operator/", fetchWithStatus(200, (u) => (called = u)));
-    expect(called).toBe("/index.php/apps/app_api/proxy/gocassini/operator/status");
+    await probeOperatorAvailable("/index.php/apps/app_api/proxy/zirmeto/operator/", fetchWithStatus(200, (u) => (called = u)));
+    expect(called).toBe("/index.php/apps/app_api/proxy/zirmeto/operator/status");
   });
 });
 
@@ -146,7 +146,7 @@ describe("isLikelyAdminHint", () => {
   });
 });
 
-// A non-administrator opening Cassini used to send GET operator/status on
+// A non-administrator opening Zirmeto used to send GET operator/status on
 // every page load and get 404 from AppAPI. Nextcloud already says who is an
 // administrator, by the same group AppAPI checks: only they are asked.
 describe("probeOperatorFor", () => {

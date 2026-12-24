@@ -17,7 +17,7 @@ function withOperator(base: string | null) {
     return;
   }
   globalThis.window = {
-    location: { href: "https://nc.example/index.php/apps/app_api/embedded/gocassini/viewer" },
+    location: { href: "https://nc.example/index.php/apps/app_api/embedded/zirmeto/viewer" },
     __CASSINI_VIEWER_BASE__: base,
   } as unknown as Window & typeof globalThis;
 }
@@ -55,7 +55,7 @@ function hit(overrides: Partial<MeetingSearchHit> = {}): MeetingSearchHit {
 
 describe("searchMeetingTranscripts", () => {
   it("does not ask the server about a blank query", async () => {
-    withOperator("https://nc.example/apps/gocassini/");
+    withOperator("https://nc.example/apps/zirmeto/");
     const fetchMock = respondWith(200, {});
     vi.stubGlobal("fetch", fetchMock);
 
@@ -79,7 +79,7 @@ describe("searchMeetingTranscripts", () => {
     [502, "failed"],
     [500, "failed"],
   ])("maps HTTP %i to %s rather than an empty result", async (status, expected) => {
-    withOperator("https://nc.example/apps/gocassini/");
+    withOperator("https://nc.example/apps/zirmeto/");
     vi.stubGlobal("fetch", respondWith(status, { error: "upstream said no" }));
 
     const outcome = await searchMeetingTranscripts("roadmap");
@@ -91,7 +91,7 @@ describe("searchMeetingTranscripts", () => {
   });
 
   it("falls back to its own sentence when the body is not JSON", async () => {
-    withOperator("https://nc.example/apps/gocassini/");
+    withOperator("https://nc.example/apps/zirmeto/");
     vi.stubGlobal("fetch", respondWith(502, "<html>gateway</html>"));
 
     const outcome = await searchMeetingTranscripts("roadmap");
@@ -103,7 +103,7 @@ describe("searchMeetingTranscripts", () => {
   });
 
   it("reports an unreachable operator as failed, never as empty", async () => {
-    withOperator("https://nc.example/apps/gocassini/");
+    withOperator("https://nc.example/apps/zirmeto/");
     vi.stubGlobal("fetch", vi.fn(async () => {
       throw new TypeError("network down");
     }) as unknown as typeof fetch);
@@ -113,7 +113,7 @@ describe("searchMeetingTranscripts", () => {
   });
 
   it("sends the per-meeting cap and the query", async () => {
-    withOperator("https://nc.example/apps/gocassini/");
+    withOperator("https://nc.example/apps/zirmeto/");
     const fetchMock = respondWith(200, { hits: [], coverage: { visible: 3, searched: 3 } });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -221,7 +221,7 @@ describe("isMeetingSearchAvailable", () => {
   });
 
   it("is true once there is an operator base to resolve", () => {
-    withOperator("https://nc.example/apps/gocassini/");
+    withOperator("https://nc.example/apps/zirmeto/");
     expect(isMeetingSearchAvailable()).toBe(true);
   });
 });
@@ -232,7 +232,7 @@ describe("isMeetingSearchAvailable", () => {
 // matches sit below the cut.
 describe("narrowing reaches the server", () => {
   it("sends room and tag when they are set", async () => {
-    withOperator("https://nc.example/apps/gocassini/");
+    withOperator("https://nc.example/apps/zirmeto/");
     const fetchMock = respondWith(200, { hits: [], coverage: { visible: 2, searched: 2 } });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -244,7 +244,7 @@ describe("narrowing reaches the server", () => {
   });
 
   it("omits them when there is no narrowing, rather than sending blanks", async () => {
-    withOperator("https://nc.example/apps/gocassini/");
+    withOperator("https://nc.example/apps/zirmeto/");
     const fetchMock = respondWith(200, { hits: [], coverage: { visible: 2, searched: 2 } });
     vi.stubGlobal("fetch", fetchMock);
 

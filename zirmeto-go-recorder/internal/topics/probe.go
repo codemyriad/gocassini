@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"slices"
 
-	"gocassini/internal/modelstore"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // probe_golden.json holds four pinned public sentences in four languages, the
@@ -86,7 +86,7 @@ func Probe(ctx context.Context, e *Embedder, revision string) error {
 }
 
 // ProbeInstalled is the runtime check of an installed embedding model, the
-// one `cassini models install|probe` runs. Like every inference it holds the
+// one `zirmeto-nc models install|probe` runs. Like every inference it holds the
 // model store's inference lock, and it refuses to start without the memory
 // its probe floor asks for.
 //

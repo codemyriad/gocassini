@@ -19,11 +19,11 @@ if ($argc !== 2 || !is_file($argv[1])) {
 }
 
 $users = \OCP\Server::get(IUserManager::class);
-if ($users->get('admin') === null || $users->get('cassini') === null) {
-    throw new RuntimeException('admin and cassini users must exist before seeding');
+if ($users->get('admin') === null || $users->get('zirmeto') === null) {
+    throw new RuntimeException('admin and zirmeto users must exist before seeding');
 }
 $root = \OCP\Server::get(IRootFolder::class);
-$folder = $root->getUserFolder('cassini')->get('CassiniRecordings/meetings');
+$folder = $root->getUserFolder('zirmeto')->get('ZirmetoRecordings/meetings');
 $manager = \OCP\Server::get(IManager::class);
 $created = 0;
 $alreadyShared = 0;
@@ -34,7 +34,7 @@ foreach (file($argv[1], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $name)
     }
     $node = $folder->get($name);
     $found = false;
-    foreach ($manager->getSharesBy('cassini', IShare::TYPE_USER, $node, false, -1, 0) as $share) {
+    foreach ($manager->getSharesBy('zirmeto', IShare::TYPE_USER, $node, false, -1, 0) as $share) {
         if ($share->getSharedWith() === 'admin' && ($share->getPermissions() & Constants::PERMISSION_READ) !== 0) {
             $found = true;
             break;
@@ -47,8 +47,8 @@ foreach (file($argv[1], FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $name)
     $share = $manager->newShare();
     $share->setShareType(IShare::TYPE_USER);
     $share->setSharedWith('admin');
-    $share->setSharedBy('cassini');
-    $share->setShareOwner('cassini');
+    $share->setSharedBy('zirmeto');
+    $share->setShareOwner('zirmeto');
     $share->setNode($node);
     $share->setPermissions(Constants::PERMISSION_READ);
     $manager->createShare($share);

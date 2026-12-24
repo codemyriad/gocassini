@@ -13,7 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // The insight HTTP surface (D-700):
@@ -67,7 +67,7 @@ type insightCreateRequest struct {
 	// Workflow is optional: an absent one falls back to the configured insight
 	// template and then to the shipped default. The set of ids lives in the
 	// recorder, so the operator resolves this against what
-	// `cassini insight workflows --json` prints rather than a list of its own.
+	// `zirmeto-nc insight workflows --json` prints rather than a list of its own.
 	Workflow string `json:"workflow"`
 	// Question is the caller's own text, for a workflow that takes one. Refused
 	// both ways: given to a workflow with no slot for it, it would be silently
@@ -356,7 +356,7 @@ func decodeInsightCreateRequest(w http.ResponseWriter, r *http.Request) (insight
 
 	request.Workflow = strings.TrimSpace(request.Workflow)
 	if request.Workflow != "" && !llmTemplateIDPattern.MatchString(request.Workflow) {
-		// The id ends up on a `cassini insight run --workflow` command line, so
+		// The id ends up on a `zirmeto-nc insight run --workflow` command line, so
 		// its shape is checked before the set it belongs to is even read.
 		return request, errors.New("that is not a workflow id")
 	}
@@ -437,7 +437,7 @@ func (e *insightRegistryUnavailableError) Unwrap() error { return e.err }
 // configured insight template when it can run, else the built-in summary. The
 // registry lives in the recorder — the operator cannot import it and must not
 // keep a second copy of the set — so the candidate is resolved against what
-// `cassini insight workflows --json` prints, which is the same list the
+// `zirmeto-nc insight workflows --json` prints, which is the same list the
 // settings panel shows.
 //
 // The run row has to carry a concrete id, version and content hash — a
@@ -689,7 +689,7 @@ func (s *insightService) rename(w http.ResponseWriter, r *http.Request, caller, 
 //
 // A queued or running run is refused. Its attempt is about to deliver a file, and
 // deleting the row underneath it would leave that file in the caller's Files
-// with nothing in Cassini pointing at it.
+// with nothing in Zirmeto pointing at it.
 func (s *insightService) delete(w http.ResponseWriter, r *http.Request, caller, id string) {
 	run, ok := s.ownRun(w, r, caller, id)
 	if !ok {

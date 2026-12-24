@@ -20,7 +20,7 @@ import (
 const (
 	importSettingsFileName = "import-settings.json"
 	// maxConcurrentImportsLimit bounds the setting. Each running import holds
-	// a `cassini publish` process and up to twice its file on the work disk;
+	// a `zirmeto-nc publish` process and up to twice its file on the work disk;
 	// more than this many at once is never what a server wants.
 	maxConcurrentImportsLimit = 10
 	// maxImportFileMiBLimit is the largest file size an administrator can

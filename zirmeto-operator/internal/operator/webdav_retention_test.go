@@ -68,7 +68,7 @@ func TestRetentionDAVRefusesRedirects(t *testing.T) {
 
 func TestRetentionDAVLeaf(t *testing.T) {
 	rel := ncRecordingsRoot + "/meetings/test.opus"
-	href := "/remote.php/dav/files/cassini/" + rel
+	href := "/remote.php/dav/files/zirmeto/" + rel
 	propStatus := "HTTP/1.1 200 OK"
 	etag := "&quot;current&quot;"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

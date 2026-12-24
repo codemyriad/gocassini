@@ -13,11 +13,11 @@ import (
 	"syscall"
 )
 
-// The operator's side of `cassini annotate`'s contract (D-737): flags in, one
+// The operator's side of `zirmeto-nc annotate`'s contract (D-737): flags in, one
 // JSON document out, and an exit code that means something. The two are
 // separate modules, so the operator runs the CLI; change both sides together.
 
-const annotateResultFormat = "cassini.annotate.result.v1"
+const annotateResultFormat = "zirmeto.annotate.result.v1"
 
 // Anything else non-zero is a runtime failure.
 const (
@@ -30,7 +30,7 @@ const (
 
 const maxAnnotateStderr = 4 << 10
 
-// annotateResult is what every `cassini annotate … --json` prints.
+// annotateResult is what every `zirmeto-nc annotate … --json` prints.
 type annotateResult struct {
 	Replayed    bool                  `json:"-"`
 	Unsupported bool                  `json:"unsupported,omitempty"`
@@ -63,7 +63,7 @@ type annotateCLIError struct {
 }
 
 func (e *annotateCLIError) Error() string {
-	return fmt.Sprintf("cassini annotate exited %d: %s", e.Code, e.Message)
+	return fmt.Sprintf("zirmeto-nc annotate exited %d: %s", e.Code, e.Message)
 }
 
 // annotateExitCode is the CLI's exit code for err, or 0 when err is not one.
@@ -121,7 +121,7 @@ func runAnnotateCarry(ctx context.Context, bin, delivered, sealed, out string) (
 
 func runAnnotate(ctx context.Context, bin string, stdin []byte, args ...string) (annotateResult, error) {
 	if strings.TrimSpace(bin) == "" {
-		return annotateResult{}, errors.New("no cassini binary is configured")
+		return annotateResult{}, errors.New("no zirmeto binary is configured")
 	}
 	cmd := exec.CommandContext(ctx, bin, append([]string{"annotate"}, args...)...)
 	// Not os.Environ(): any logged-in caller can make the operator run this, and
@@ -146,14 +146,14 @@ func runAnnotate(ctx context.Context, bin string, stdin []byte, args ...string) 
 		return annotateResult{}, &annotateCLIError{Code: exitErr.ExitCode(), Message: msg}
 	}
 	if err != nil {
-		return annotateResult{}, fmt.Errorf("run cassini annotate: %w", err)
+		return annotateResult{}, fmt.Errorf("run zirmeto-nc annotate: %w", err)
 	}
 	var result annotateResult
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
-		return annotateResult{}, fmt.Errorf("read cassini annotate result: %w", err)
+		return annotateResult{}, fmt.Errorf("read zirmeto-nc annotate result: %w", err)
 	}
 	if result.Format != annotateResultFormat {
-		return annotateResult{}, fmt.Errorf("cassini annotate answered format %q, want %q", result.Format, annotateResultFormat)
+		return annotateResult{}, fmt.Errorf("zirmeto-nc annotate answered format %q, want %q", result.Format, annotateResultFormat)
 	}
 	return result, nil
 }

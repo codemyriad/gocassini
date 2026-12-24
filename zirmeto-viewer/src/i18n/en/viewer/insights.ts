@@ -46,7 +46,7 @@ const insights = {
       title: "The meetings could not be assembled into one document",
       line: "Check the app log.",
     },
-    interrupted: { title: "Cassini restarted before this insight finished", line: "Retry it." },
+    interrupted: { title: "Zirmeto restarted before this insight finished", line: "Retry it." },
     unknown: { title: "The insight failed", line: "Retry, or check the app log." },
   },
   // The name suggested for a new insight, e.g. "Summary · Design review, 3 Oct
@@ -136,7 +136,7 @@ const insights = {
   // these lines; no program parses them.
   export: {
     // {date} is a date and time with its time zone.
-    written_by: "Written by Cassini on {date}",
+    written_by: "Written by Zirmeto on {date}",
     // {template} is a template id and version, e.g. "summarise v3".
     template: "Template: {template}",
     model: "Model: {model}",

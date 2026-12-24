@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	testAppID      = "gocassini"
+	testAppID      = "zirmeto"
 	testAppSecret  = "s3cret-shared-with-appapi"
 	testAppVersion = "0.1.0"
 )

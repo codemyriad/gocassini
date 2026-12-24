@@ -7,8 +7,8 @@
 // onto the English source strings, where Weblate shows them beside every
 // translation, followed by the comment on the section the key sits in.
 //
-//   npm run i18n:explain -w cassini-viewer -- --dry-run   # print, send nothing
-//   npm run i18n:explain -w cassini-viewer                # update Weblate
+//   npm run i18n:explain -w zirmeto-viewer -- --dry-run   # print, send nothing
+//   npm run i18n:explain -w zirmeto-viewer                # update Weblate
 //
 // Needs a Weblate API token with access to the project: WEBLATE_TOKEN, or the
 // file ~/.config/weblate/codemyriad-token. WEBLATE_URL overrides the instance.
@@ -23,7 +23,7 @@ import ts from "typescript";
 const here = dirname(fileURLToPath(import.meta.url));
 const EN = join(here, "..", "src", "i18n", "en");
 const WEBLATE_URL = (process.env.WEBLATE_URL ?? "https://weblate.codemyriad.io").replace(/\/$/, "");
-const PROJECT = "cassini";
+const PROJECT = "zirmeto";
 // docs/translations.md › Weblate: one component per dictionary file.
 const COMPONENTS = [
   { slug: "nextcloud/nextcloud-common", file: join(EN, "index.ts"), skip: ["app", "viewer"] },

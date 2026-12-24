@@ -66,16 +66,16 @@ describe("parseImportPreview", () => {
   it.each<[string, File, ImportFileProblem, RegExp, RegExp | ""]>([
     ["an empty file", fileOf("a.opus", new Uint8Array()), "empty", /^This file is empty/, ""],
     ["a file the browser cannot read", unreadableFile("moved.opus"), "unreadable", /^This file couldn't be read/, /gone/],
-    ["a Cassini transcription cut short", fileOf("half.json", JSON.stringify({ kind: "cassini-transcription", version: 1, source: {} }).slice(0, 40)), "damaged", /damaged or incomplete/, ""],
+    ["a Zirmeto transcription cut short", fileOf("half.json", JSON.stringify({ kind: "cassini-transcription", version: 1, source: {} }).slice(0, 40)), "damaged", /damaged or incomplete/, ""],
     // Never read: a stand-in that would fail if it were.
     ["a file over 4 GiB", { name: "huge.opus", size: 4 * 2 ** 30 + 1, arrayBuffer: () => Promise.reject(new Error("read")) } as unknown as File, "too_large", /^This file is larger than 4 GiB/, ""],
-    ["neither Cassini nor audio", fileOf("notes.bin", "RIFF....WAVE"), "not_cassini", /^Not a meeting file from Cassini or an audio recording/, /neither an Ogg\/Opus/],
-    ["an Ogg recording without an audio name", fileOf("song.bin", oggOf({ TITLE: "A song" })), "not_cassini", /^Not a meeting file from Cassini/, /missing CASSINI_FORMAT/],
-    ["a newer portable format", fileOf("m.opus", oggOf({ CASSINI_FORMAT: "org.cassini.portable-meeting/2" })), "newer", /^This file was made by a newer version of Cassini/, /CASSINI_FORMAT=org.cassini.portable-meeting\/2/],
-    ["a Cassini file missing its other tags", fileOf("m.opus", oggOf({ CASSINI_FORMAT: "org.cassini.portable-meeting/1" })), "damaged", /^This file is damaged or incomplete/, /CASSINI_PROFILE/],
+    ["neither Zirmeto nor audio", fileOf("notes.bin", "RIFF....WAVE"), "not_zirmeto", /^Not a meeting file from Zirmeto or an audio recording/, /neither an Ogg\/Opus/],
+    ["an Ogg recording without an audio name", fileOf("song.bin", oggOf({ TITLE: "A song" })), "not_zirmeto", /^Not a meeting file from Zirmeto/, /missing CASSINI_FORMAT/],
+    ["a newer portable format", fileOf("m.opus", oggOf({ CASSINI_FORMAT: "org.cassini.portable-meeting/2" })), "newer", /^This file was made by a newer version of Zirmeto/, /CASSINI_FORMAT=org.cassini.portable-meeting\/2/],
+    ["a Zirmeto file missing its other tags", fileOf("m.opus", oggOf({ CASSINI_FORMAT: "org.cassini.portable-meeting/1" })), "damaged", /^This file is damaged or incomplete/, /CASSINI_PROFILE/],
     ["a truncated Ogg stream", fileOf("renamed.json", new TextEncoder().encode("OggS\u0000\u0002not-really-a-page")), "damaged", /damaged or incomplete/, ""],
-    ["another kind of JSON, under a BOM and an .opus name", fileOf("renamed.opus", "\ufeff" + JSON.stringify({ kind: "something-else", version: 1 })), "not_cassini", /^Not a meeting file from Cassini/, /unsupported transcription document/i],
-    ["a newer transcription document", fileOf("m.json", JSON.stringify({ kind: "cassini-transcription", version: 2 })), "newer", /newer version of Cassini/, /version 2/],
+    ["another kind of JSON, under a BOM and an .opus name", fileOf("renamed.opus", "\ufeff" + JSON.stringify({ kind: "something-else", version: 1 })), "not_zirmeto", /^Not a meeting file from Zirmeto/, /unsupported transcription document/i],
+    ["a newer transcription document", fileOf("m.json", JSON.stringify({ kind: "cassini-transcription", version: 2 })), "newer", /newer version of Zirmeto/, /version 2/],
     ["a transcription document with no meeting in it", fileOf("m.json", JSON.stringify({ kind: "cassini-transcription", version: 1 })), "damaged", /damaged or incomplete/, /unsupported transcription document/i],
   ])("refuses %s", async (_name, file, problem, message, detail) => {
     const error = await refusal(file);
@@ -93,7 +93,7 @@ function unreadableFile(name: string): File {
 
 // #505: audio from anywhere becomes a meeting. It is recognised by its type
 // or name without being read, and an ordinary Ogg/Opus recording counts; a
-// Cassini file that is damaged or newer is still refused as that.
+// Zirmeto file that is damaged or newer is still refused as that.
 describe("audio uploads", () => {
   it.each<[string, File]>([
     ["a WAV file", fileOf("Board call.wav", "RIFF....WAVE")],
@@ -114,7 +114,7 @@ describe("audio uploads", () => {
     expect(wholeReads).toBe(0);
   });
 
-  it("still refuses a newer Cassini file named .opus", async () => {
+  it("still refuses a newer Zirmeto file named .opus", async () => {
     const error = await refusal(fileOf("m.opus", oggOf({ CASSINI_FORMAT: "org.cassini.portable-meeting/2" })));
     expect(error.problem).toBe("newer");
   });
@@ -217,7 +217,7 @@ describe("describeImportSharing", () => {
     expect(got.line).toBe("Shared with 1 recipient · 2 waiting · 1 not shared");
     expect(got.title.split("\n")).toEqual([
       "you",
-      "Nextcloud lets Cassini create only 20 shares every 10 minutes. Cassini will share this meeting with Bob Lee, Design (group) as soon as it can; nobody needs to do anything.",
+      "Nextcloud lets Zirmeto create only 20 shares every 10 minutes. Zirmeto will share this meeting with Bob Lee, Design (group) as soon as it can; nobody needs to do anything.",
       "Nextcloud refused to share it with eve (Sharing is only allowed with group members).",
     ]);
   });
@@ -236,7 +236,7 @@ describe("describeImportSharing", () => {
   it("says a meeting nobody can open yet is not shared yet", () => {
     const got = describeImportSharing({ createdBy: "alice", sharing: { share: false, waiting: [{ type: "user", id: "alice" }] } });
     expect(got.line).toBe("Not shared yet · 1 waiting");
-    expect(got.title).toContain("Cassini will share this meeting with you as soon as it can");
+    expect(got.title).toContain("Zirmeto will share this meeting with you as soon as it can");
   });
   it("says so when the meeting is private", () => {
     expect(describeImportSharing({ sharing: { share: false } })).toEqual({ line: "Only you", title: "Only you can open this meeting." });

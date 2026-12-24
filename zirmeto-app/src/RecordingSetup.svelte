@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { dateFormat, LL } from "cassini-viewer/i18n";
+  import { dateFormat, LL } from "zirmeto-viewer/i18n";
   import { createEventDispatcher, onMount } from "svelte";
   import { BookOpen, Check, CircleAlert, CircleCheck, Clock, FileSearch, Headphones, Info, ListChecks, Play, RefreshCw, Settings, TextSearch, TriangleAlert, Video, X } from "@lucide/svelte";
   import type { OperatorClient } from "./operator/client";
-  import CommandBlock from "cassini-viewer/ui/CommandBlock.svelte";
+  import CommandBlock from "zirmeto-viewer/ui/CommandBlock.svelte";
   import { checkLabels, checkStateLabel, checkTone, describeRefreshFailure, formatAge, labelParts, readinessTitle, testFollowUp, readinessHealthKey, readinessRows, repairLabels, repairLabel, reportTone, rowActions, rowGuide, sharedCheckTime, talkRoomURL, talkSettingsURL as buildTalkSettingsURL, testInFlight, toneClasses, unsharedSummary, shareLimitedSummary, shareLimitCommands, type CheckTone, type RecordingReadiness, type RecordingSetupUpdate } from "./operator/readiness";
   import { checkMessage, operatorErrorText, stepLabel } from "./operator/doctorText";
   import { onSetupChanged, notifySetupChanged } from "./operator/setupSignal";
@@ -94,7 +94,7 @@
   // reader clicks has to be rebuilt against this page's own base.
   // Only a room the reader owns is worth linking to. Talk's Start recording
   // action belongs to a conversation's moderators, so a room the connection
-  // check made (it creates one as Cassini's own account, needing only a token
+  // check made (it creates one as Zirmeto's own account, needing only a token
   // to read recording settings with) or one a different administrator armed is
   // a call this reader cannot record in — and the steps beside the link tell
   // them to go and record. With no link the panel offers "Prepare a new test",
@@ -311,7 +311,7 @@
               <details class="group mt-1">
                 <summary class="tpl-toggle text-sm! group-open:text-base-content!"><span class="tpl-chev" aria-hidden="true"></span>{$LL.app.operator.doctor.raise_limit()}</summary>
                 <div class="mt-2 ml-px space-y-2 border-l-2 border-base-300 pl-3">
-                  <p class="text-sm text-base-content/70">{#each labelParts($LL.app.operator.doctor.raise_limit_body({ account: "`cassini`" })) as part}{#if part.code}<code class="rounded bg-base-200 px-1 py-0.5 font-mono text-[0.85em] text-base-content">{part.text}</code>{:else}{part.text}{/if}{/each}</p>
+                  <p class="text-sm text-base-content/70">{#each labelParts($LL.app.operator.doctor.raise_limit_body({ account: "`zirmeto`" })) as part}{#if part.code}<code class="rounded bg-base-200 px-1 py-0.5 font-mono text-[0.85em] text-base-content">{part.text}</code>{:else}{part.text}{/if}{/each}</p>
                   {#each shareLimitCommands as command}<CommandBlock {command} />{/each}
                 </div>
               </details>
@@ -405,7 +405,7 @@
         {:else if panel === "test_recording"}
           <h3 class="pr-10 font-semibold">{$LL.app.operator.doctor.test.title()}</h3>
           <!-- No configuration. This step used to begin "choose a dedicated test
-               room", which is the one thing Cassini can do for itself, and which
+               room", which is the one thing Zirmeto can do for itself, and which
                made the whole tool unreachable until somebody pasted a URL. -->
           <p class="my-2 text-sm">{$LL.app.operator.doctor.test.intro()}</p>
           <ol class="my-3 list-inside list-decimal space-y-2 text-sm">

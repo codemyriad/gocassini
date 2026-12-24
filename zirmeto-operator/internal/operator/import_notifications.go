@@ -15,11 +15,11 @@ import (
 
 // Import notifications (#523): the importer hears that an import finished or
 // failed even after closing the page. They are Nextcloud notifications sent
-// through AppAPI, one per import, and none while the person has Cassini open:
+// through AppAPI, one per import, and none while the person has Zirmeto open:
 // its Import panel asks for the list every few seconds while work is running,
 // so a recent ask means they are watching it happen.
 //
-// The text is English, like Cassini's other server-written text (the Talk
+// The text is English, like Zirmeto's other server-written text (the Talk
 // "ready" message, share notes); #476 covers translating it.
 
 // appAPINotificationPath is AppAPI's route for an ExApp's notification. The
@@ -88,7 +88,7 @@ func (c ExAppConfig) sendUserNotification(ctx context.Context, client *http.Clie
 	}
 	body, err := json.Marshal(map[string]any{"params": map[string]any{
 		"object":         "app_api",
-		"object_id":      fmt.Sprintf("cassini-import-%d", time.Now().UnixNano()),
+		"object_id":      fmt.Sprintf("zirmeto-import-%d", time.Now().UnixNano()),
 		"subject_type":   "app_api_ex_app",
 		"subject_params": subjectParams,
 	}})
@@ -115,9 +115,9 @@ func (c ExAppConfig) sendUserNotification(ctx context.Context, client *http.Clie
 	return nil
 }
 
-// cassiniViewerURL is Cassini's page in Nextcloud, opened on meetingID when
+// zirmetoViewerURL is Zirmeto's page in Nextcloud, opened on meetingID when
 // one is given. base is the public Nextcloud address.
-func cassiniViewerURL(base, appID, meetingID string) (string, error) {
+func zirmetoViewerURL(base, appID, meetingID string) (string, error) {
 	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(base), "/"))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || appID == "" || strings.ContainsAny(appID, "/?#") {
 		return "", fmt.Errorf("no public Nextcloud address to link to")
@@ -137,16 +137,16 @@ func importFailureAdvice(errText string, audio bool) string {
 	case importFailDiskShort:
 		return "It is too big to import right now. Ask your administrator."
 	case importFailStalled:
-		return "The download from your Files stopped. Try again from Cassini's Import."
+		return "The download from your Files stopped. Try again from Zirmeto's Import."
 	case importFailTimedOut:
-		return "It took too long. Try again from Cassini's Import."
+		return "It took too long. Try again from Zirmeto's Import."
 	case importFailInvalidFile:
 		if audio {
 			return "The audio could not be read, or is longer than 12 hours."
 		}
-		return "It is not a valid meeting file from Cassini."
+		return "It is not a valid meeting file from Zirmeto."
 	}
-	return "Open Cassini's Import to see why and try again."
+	return "Open Zirmeto's Import to see why and try again."
 }
 
 // notifySettled tells the importer that job finished (done) or failed with
@@ -181,11 +181,11 @@ func (s *importService) notifySettled(job ImportJob, done bool, errText string) 
 			// Built here from a recording, not brought in (#505).
 			subject = "{meeting} is ready"
 		}
-		link, _ = cassiniViewerURL(base, s.exapp.AppID, job.ID)
+		link, _ = zirmetoViewerURL(base, s.exapp.AppID, job.ID)
 	} else {
 		subject = "Import of {meeting} failed"
 		message = importFailureAdvice(errText, audio)
-		link, _ = cassiniViewerURL(base, s.exapp.AppID, "")
+		link, _ = zirmetoViewerURL(base, s.exapp.AppID, "")
 	}
 	params := map[string]any{"meeting": map[string]string{"type": "highlight", "id": job.ID, "name": notificationText(name, 80)}}
 	rt.workerWG.Add(1)

@@ -25,7 +25,7 @@ It gives you:
 
 ### Deployment bundle
 
-The deployment bundle is the packaged Cassini runtime.
+The deployment bundle is the packaged Zirmeto runtime.
 
 It gives you:
 
@@ -50,18 +50,18 @@ For local end-to-end testing, you normally run both.
 From the repo root:
 
 ```bash
-./bin/cassini dev stack up
-./bin/cassini dev stack status
-./bin/cassini dev stack down
+./bin/zirmeto-nc dev stack up
+./bin/zirmeto-nc dev stack status
+./bin/zirmeto-nc dev stack down
 ```
 
 Useful related commands:
 
 ```bash
-./bin/cassini dev room create --name "Local room"
-./bin/cassini dev smoke
-./bin/cassini dev fixture prepare-showcase
-./bin/cassini dev player showcase --call-url "$CALL_URL"
+./bin/zirmeto-nc dev room create --name "Local room"
+./bin/zirmeto-nc dev smoke
+./bin/zirmeto-nc dev fixture prepare-showcase
+./bin/zirmeto-nc dev player showcase --call-url "$CALL_URL"
 ```
 
 See more:
@@ -94,8 +94,8 @@ Use the `-v` form only when you intentionally want a clean slate.
 
 The bundle under `deployment/` starts two runtime services:
 
-- `cassini-operator`
-- `cassini-viewer`
+- `zirmeto-operator`
+- `zirmeto-viewer`
 
 The important storage boundary is the shared published-site volume:
 
@@ -109,13 +109,13 @@ This is what lets the operator publish a new site while the viewer remains a sim
 The shared storage is mounted at:
 
 ```text
-/srv/cassini-site
+/srv/zirmeto-site
 ```
 
 The live viewer root is:
 
 ```text
-/srv/cassini-site/published
+/srv/zirmeto-site/published
 ```
 
 That extra parent directory exists so the operator can:
@@ -145,12 +145,12 @@ See exact details here:
 
 ## Developing the Operator UI
 
-The Compose bundle has no separate control-panel container. Run `cassini-app`
+The Compose bundle has no separate control-panel container. Run `zirmeto-app`
 with Vite to work on its Operator section against the standalone backend:
 
 ```bash
 npm ci
-cd cassini-app
+cd zirmeto-app
 CASSINI_OPERATOR_URL=http://127.0.0.1:4000 npm run dev
 ```
 
@@ -162,8 +162,8 @@ features need the installed ExApp topology for end-to-end validation.
 
 By default the deployment bundle uses Docker named volumes:
 
-- `cassini_operator_state`
-- `cassini_published_site`
+- `zirmeto_operator_state`
+- `zirmeto_published_site`
 
 The operator state volume holds:
 
@@ -181,7 +181,7 @@ If you want host-visible storage, set bind-mount paths in `deployment/.env`.
 
 ## Downloading recordings for local work
 
-`cassini dev meetings pull` downloads the recordings your Nextcloud account can
+`zirmeto-nc dev meetings pull` downloads the recordings your Nextcloud account can
 read into a local static archive. The archive contains `catalog.json` and
 `meetings/<id>.opus`. Treat it as confidential: it can include audio, transcripts,
 and summaries. See [CLI reference](./cli.md) for filters and usage.

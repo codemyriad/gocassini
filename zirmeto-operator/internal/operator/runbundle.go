@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	runManifestVersion   = "cassini.run.v1"
+	runManifestVersion   = "zirmeto.run.v1"
 	bundleStatePreparing = "preparing"
 	bundleStateReady     = "ready"
 	bundleStateFailed    = "failed"
@@ -61,7 +61,7 @@ func PrepareRunBundle(outDir string, simulate bool) (RunBundle, error) {
 
 	bundle := RunBundle{
 		RootDir:       rootDir,
-		ManifestPath:  filepath.Join(rootDir, "cassini.json"),
+		ManifestPath:  filepath.Join(rootDir, "zirmeto.json"),
 		RecordingPath: filepath.Join(rootDir, recordingName),
 		Simulate:      simulate,
 	}

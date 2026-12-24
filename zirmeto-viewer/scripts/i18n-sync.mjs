@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Keeps the translation JSON in step with the English source (docs/translations.md).
 //
-//   npm run i18n:sync -w cassini-viewer            write the files
-//   npm run i18n:sync -w cassini-viewer -- --check exit 1 if a file would change (CI)
-//   npm run i18n:sync -w cassini-viewer -- --coverage   print how much of each language is translated
+//   npm run i18n:sync -w zirmeto-viewer            write the files
+//   npm run i18n:sync -w zirmeto-viewer -- --check exit 1 if a file would change (CI)
+//   npm run i18n:sync -w zirmeto-viewer -- --coverage   print how much of each language is translated
 //
 // English lives in src/i18n/en/**/index.ts and developers edit it. This script
 // writes en/**/index.json from it (Weblate's base file), then gives every other
@@ -115,7 +115,7 @@ if (coverage) {
 }
 
 if (stale.length > 0) {
-  console.error("Translation files are out of step with the English source. Run `npm run i18n:sync -w cassini-viewer` and commit:");
+  console.error("Translation files are out of step with the English source. Run `npm run i18n:sync -w zirmeto-viewer` and commit:");
   for (const file of stale) console.error(`  ${file}`);
   process.exit(1);
 }

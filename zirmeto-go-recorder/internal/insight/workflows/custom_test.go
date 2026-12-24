@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/insight"
+	"zirmeto-nc/internal/insight"
 )
 
 const goodTemplate = `---
@@ -285,7 +285,7 @@ func TestLoadDirListsABrokenFileWithItsText(t *testing.T) {
 	}
 }
 
-// The operator writes this exact shape from the panel (cassini-operator
+// The operator writes this exact shape from the panel (zirmeto-operator
 // settings_workflows_write.go, pinned there on the rendered bytes); it must
 // read back to the same values, Go-quoted escapes included.
 func TestParseCustomTemplateReadsWhatTheOperatorWrites(t *testing.T) {

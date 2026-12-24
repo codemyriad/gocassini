@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 #
-# Cassini App Store Dogfood Testbed
+# Zirmeto App Store Dogfood Testbed
 #
 # Stands up a pristine Nextcloud instance, a local Docker registry, and a
 # mock Nextcloud App Store catalog server. The mock catalog advertises
-# Cassini exactly as apps.nextcloud.com would after submission, pointing
-# AppAPI at a locally-built gocassini image hosted in the local registry.
+# Zirmeto exactly as apps.nextcloud.com would after submission, pointing
+# AppAPI at a locally-built zirmeto image hosted in the local registry.
 #
-# After this script finishes, Cassini is installed and enabled as a real
+# After this script finishes, Zirmeto is installed and enabled as a real
 # AppAPI ExApp. AppAPI pulls the locally tagged image, spawns the ExApp
 # container on the host Docker socket, wires up proxy routes, and Talk points
 # its recording backend at the AppAPI proxy path.
 #
 # This is the same flow that will run against the production App Store
-# once Cassini is submitted; only the catalog/install trigger changes.
+# once Zirmeto is submitted; only the catalog/install trigger changes.
 #
 # Usage:
 #   ./harness/bin/manual-test-setup.sh                # use existing image and install ExApp
@@ -25,7 +25,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HARNESS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-export PROJECT_NAME="cassini-exapp-test"
+export PROJECT_NAME="zirmeto-exapp-test"
 export CASSINI_HARNESS_CASSINI_MODE="${CASSINI_HARNESS_CASSINI_MODE:-installed-exapp}"
 export CASSINI_HARNESS_RECORDING_BACKEND="${CASSINI_HARNESS_RECORDING_BACKEND:-installed-exapp}"
 # SPREED_PROFILE controls which compose profiles get pulled in. Default
@@ -81,7 +81,7 @@ while [[ $# -gt 0 ]]; do
     --no-install) INSTALL_EXAPP=false; shift ;;
     -h|--help)
       echo "Usage: $0 [--build] [--no-install]"
-      echo "  --build       Force rebuilding the Cassini ExApp Docker image from source."
+      echo "  --build       Force rebuilding the Zirmeto ExApp Docker image from source."
       echo "  --no-install  Prepare Nextcloud/AppAPI/HaRP but leave ExApp registration to you."
       exit 0
       ;;
@@ -90,8 +90,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 log "1. Wiping previous state..."
-docker rm -f cassini-exapp nc_app_gocassini >/dev/null 2>&1 || true
-docker volume rm cassini-exapp-state cassini-exapp-site nc_app_gocassini_data >/dev/null 2>&1 || true
+docker rm -f zirmeto-exapp nc_app_zirmeto >/dev/null 2>&1 || true
+docker volume rm zirmeto-exapp-state zirmeto-exapp-site nc_app_zirmeto_data >/dev/null 2>&1 || true
 "${COMPOSE_FULL[@]}" down --volumes --remove-orphans
 
 if [[ "$FORCE_BUILD" == "true" ]]; then
@@ -100,7 +100,7 @@ else
   export CASSINI_HARNESS_EXAPP_IMAGE_MODE="${CASSINI_HARNESS_EXAPP_IMAGE_MODE:-reuse-local}"
 fi
 
-log "2. Preparing Cassini ExApp image..."
+log "2. Preparing Zirmeto ExApp image..."
 harness_prepare_exapp_image
 success "✓ ExApp image mode completed: $CASSINI_HARNESS_EXAPP_IMAGE_MODE"
 
@@ -133,14 +133,14 @@ for attempt in $(seq 1 240); do
 done
 
 log "4. Bootstrapping Nextcloud (trusted domains, Talk, admin)..."
-# Tell bootstrap.sh to wire Talk's recording_servers at Cassini's AppAPI
+# Tell bootstrap.sh to wire Talk's recording_servers at Zirmeto's AppAPI
 # proxy URL instead of the default gateway:4000 (which expects a
-# standalone cassini-operator bot on the host). The proxy URL routes
+# standalone zirmeto-operator bot on the host). The proxy URL routes
 # Talk's recording-protocol calls through reverse-proxy → AppAPI →
 # HaRP → ExApp container, exercising the same path a published-store
 # install would. The AppAPI route is declared PUBLIC in info.xml; Talk's
 # HMAC over secret+Talk-Recording-Random+body is independent of NC auth.
-export CASSINI_TALK_RECORDING_URL="http://reverse-proxy/index.php/apps/app_api/proxy/gocassini"
+export CASSINI_TALK_RECORDING_URL="http://reverse-proxy/index.php/apps/app_api/proxy/zirmeto"
 "$SCRIPT_DIR/bootstrap.sh"
 
 occ() {
@@ -152,11 +152,11 @@ harness_configure_appapi_phase
 
 PUBLIC_NEXTCLOUD_HOST="${CASSINI_HARNESS_PUBLIC_HOST:-${CASSINI_HARNESS_HOST:-127.0.0.1}}"
 PUBLIC_NEXTCLOUD_URL="${CASSINI_HARNESS_PUBLIC_URL:-http://${PUBLIC_NEXTCLOUD_HOST}:${NEXTCLOUD_HOST_PORT:-28080}}"
-PUBLIC_PROXY_URL="${PUBLIC_NEXTCLOUD_URL%/}/index.php/apps/app_api/proxy/gocassini"
+PUBLIC_PROXY_URL="${PUBLIC_NEXTCLOUD_URL%/}/index.php/apps/app_api/proxy/zirmeto"
 mkdir -p "$HARNESS_DIR/runtime"
 
 if [[ "$INSTALL_EXAPP" == "true" ]]; then
-  log "6. Installing and verifying Cassini as an installed ExApp..."
+  log "6. Installing and verifying Zirmeto as an installed ExApp..."
   harness_install_exapp_phase
   success "✓ ExApp registration and verification completed"
 else
@@ -166,11 +166,11 @@ fi
 cat <<EOF
 
 $(printf '\033[1;32m======================================================================\033[0m')
-$(printf '\033[1;32m   Cassini App Store dogfood testbed ready                            \033[0m')
+$(printf '\033[1;32m   Zirmeto App Store dogfood testbed ready                            \033[0m')
 $(printf '\033[1;32m======================================================================\033[0m')
 
 What admins actually do (post-publish):
-  Once Cassini is in the App Store, admins install it with one click
+  Once Zirmeto is in the App Store, admins install it with one click
   from the Apps page in the web UI, same as a regular PHP app. The
   "Install" button calls app_api:app:register under the hood; admins
   don't touch the CLI. The only one-time setup an admin has to do
@@ -179,16 +179,16 @@ What admins actually do (post-publish):
   real friction point — link to the HaRP quickstart from the README.
 
 What this script does during development (pre-publish):
-  Until Cassini is in the store, there is no store endpoint handing
+  Until Zirmeto is in the store, there is no store endpoint handing
   Nextcloud the info.xml on the admin's behalf. This script supplies the
-  local info.xml via occ and registers Cassini with --test-deploy-mode,
+  local info.xml via occ and registers Zirmeto with --test-deploy-mode,
   the same deploy path the store-published install uses.
 
   By default, registration is already done. The command shape is:
 
-      docker compose -p cassini-exapp-test exec -u www-data nextcloud \\
-          php occ app_api:app:register gocassini harp_local \\
-              --info-xml /tmp/gocassini-info.xml \\
+      docker compose -p zirmeto-exapp-test exec -u www-data nextcloud \\
+          php occ app_api:app:register zirmeto harp_local \\
+              --info-xml /tmp/zirmeto-info.xml \\
               --env CASSINI_TALK_RECORDING_SECRET=... \\
               --env CASSINI_TALK_SIGNALING_INTERNAL_SECRET=... \\
               --test-deploy-mode --wait-finish
@@ -208,20 +208,20 @@ Standard user (for /viewer access after deploy):
   alice / Tn8mY3qVrJ2x!E2e
 
 Post-deploy URLs (ExApp UIs proxied through AppAPI):
-  Cassini (all users): $PUBLIC_PROXY_URL/viewer/
+  Zirmeto (all users): $PUBLIC_PROXY_URL/viewer/
 
 Testing the Talk record button:
   bootstrap.sh wired Talk's recording_servers at the AppAPI proxy URL
-  for Cassini, and info.xml declares /api/v1/welcome + /api/v1/room/...
+  for Zirmeto, and info.xml declares /api/v1/welcome + /api/v1/room/...
   as PUBLIC routes. So when the admin clicks "Start recording" in a
   Talk call:
-    Talk → http://reverse-proxy/.../proxy/gocassini/api/v1/room/<token>
+    Talk → http://reverse-proxy/.../proxy/zirmeto/api/v1/room/<token>
          → AppAPI proxy
-         → HaRP → cassini-operator in the ExApp container
+         → HaRP → zirmeto-operator in the ExApp container
 
   The operator verifies Talk's HMAC, uses HPB-internal signaling auth,
   captures audio, and uploads via NEXTCLOUD_URL when the call ends. No
-  standalone cassini-operator process required.
+  standalone zirmeto-operator process required.
 
   To exercise real call recording you need signaling + TURN running too.
   Start setup with the 'full' profile:

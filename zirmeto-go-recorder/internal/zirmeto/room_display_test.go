@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/meetingcontext"
+	"zirmeto-nc/internal/meetingcontext"
 )
 
 func TestRoomDisplayContextPreservesOriginal(t *testing.T) {

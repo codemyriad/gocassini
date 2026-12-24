@@ -1,6 +1,6 @@
 # Topic suggestions
 
-Cassini can read each meeting's transcript and suggest which of your topics it
+Zirmeto can read each meeting's transcript and suggest which of your topics it
 was about. A person confirms or rejects every suggestion; only a confirm writes
 a tag into the recording. This page is for the administrator who runs it. The
 design is in [proposals/automatic-tagging](./proposals/automatic-tagging/README.md).
@@ -35,12 +35,12 @@ until someone unlocks them on a server, Settings shows no card and no model
 for them, the meeting page, **Needs review** and Manage tags show nothing, and
 no meeting is read. They are being tried on the maintainer's own server first,
 and nothing in the release notes, the docs index, the privacy page, the app's
-deploy options or `cassini-operator --help` mentions them.
+deploy options or `zirmeto-operator --help` mentions them.
 
 To unlock them, from a shell on the Docker host:
 
 ```bash
-docker exec nc_app_gocassini cassini-operator topics-preview on
+docker exec nc_app_zirmeto zirmeto-operator topics-preview on
 ```
 
 Then, in **Settings**, download the **Topic suggestions** model and switch
@@ -50,15 +50,15 @@ operator notices the change at its next request; no restart is needed.
 To lock them again:
 
 ```bash
-docker exec nc_app_gocassini cassini-operator topics-preview off
+docker exec nc_app_zirmeto zirmeto-operator topics-preview off
 ```
 
 Locked, they behave as if switched off: nothing is read, queued or suggested,
 and Settings hides them. Everything they stored is kept, and so is the
 Settings switch, so `topics-preview on` brings them back as they were. The
-one exception is the topic data of a meeting deleted meanwhile: Cassini
+one exception is the topic data of a meeting deleted meanwhile: Zirmeto
 removes it within the hour, as when suggestions are on.
-`cassini-operator topics-preview status` says whether they are locked and
+`zirmeto-operator topics-preview status` says whether they are locked and
 whether the Settings switch is on. `backfill-topics` refuses while they are
 locked. A locked install still has an empty `topics.sqlite3` beside the
 operator database, and an idle worker that reads the lock every 30 seconds.
@@ -69,7 +69,7 @@ deleted meetings.
 ## Words used on this page
 
 - **Topic**: a tag with a written definition, described by the people who tag
-  meetings, or installed by Cassini as a starter.
+  meetings, or installed by Zirmeto as a starter.
 - **Passage**: a stretch of 25 to 120 words of one transcript, cut at sentence
   ends, pauses and speaker changes. Each passage gets one vector.
 - **Vector** (embedding): 768 numbers that place a text by meaning, so similar
@@ -106,7 +106,7 @@ you read; opening or deciding one checks your access to that recording again.
 
 ## Starter topics
 
-When suggestions are unlocked and switched on in Settings, Cassini adds nine
+When suggestions are unlocked and switched on in Settings, Zirmeto adds nine
 editable topics to the library. Servers already trying the preview get them
 too: a server that has the first six receives the three newer ones. They
 install once the first build of the tag index ends, within about 30 seconds.
@@ -148,13 +148,13 @@ starter takes that tag (the one on the most recordings) instead of making a
 second one. You can retire a starter or edit its definition. An edited
 definition uses the regular topic scorer. Restarting or switching the preview
 back on preserves those choices. In **Manage tags → Topics** a starter still on
-Cassini's wording carries a **Built-in** badge, and its editor says where in
+Zirmeto's wording carries a **Built-in** badge, and its editor says where in
 the meeting it looks. Changing the definition shows a warning before you save:
 the topic then loses its cues and is matched like a topic you described. The
 topic's **History** can bring the built-in wording back.
 
-A starter nobody edited follows Cassini's wording: when an update rewords it,
-the history shows that revision as "reworded by Cassini". This also applies
+A starter nobody edited follows Zirmeto's wording: when an update rewords it,
+the history shows that revision as "reworded by Zirmeto". This also applies
 to a retired starter, which stays retired. New cues apply after each meeting
 is read again, which the update starts by itself.
 
@@ -170,7 +170,7 @@ manual or suggested tag to a recording requires read access to that recording.
 - **Passage preview**, below **Save** and **Cancel**, checks the definition
   you type against up to your 60 most recent checked meetings. It shows the
   number of matching passages, up to three matching excerpts, and up to three
-  **Possible missed matches**. Cassini picks these last examples from the
+  **Possible missed matches**. Zirmeto picks these last examples from the
   passages it would skip, choosing the ones most similar in meaning to your
   definition. Choose **Browse all matches** to see all matching passages in
   pages of 20, ordered by match strength. Each passage reads "Title · 30 Nov
@@ -180,7 +180,7 @@ manual or suggested tag to a recording requires read access to that recording.
   includes previously reviewed passages. It saves no topics, suggestions or
   tags.
 - A new definition needs the model once. While a meeting is recorded or
-  transcribed, or while Cassini prepares the topics, the preview says so and
+  transcribed, or while Zirmeto prepares the topics, the preview says so and
   starts by itself when it can. Each person can have about 30 new
   definitions compared in a row, then one more every 5 seconds. After too
   many, the preview says so and starts again by itself once the server's
@@ -201,26 +201,26 @@ manual or suggested tag to a recording requires read access to that recording.
   meeting again, from the stored vectors, without reading the meetings again.
 - **Retire** stops suggestions for the topic; its tags stay on meetings, and
   **Restore** brings it back. When you create a topic under a retired topic's
-  name, Cassini offers to restore it or to make a separate topic with a new
+  name, Zirmeto offers to restore it or to make a separate topic with a new
   id.
 - **History** shows the newest 100 revisions, newest first; **Show earlier
   revisions** reads the rest. Whoever wrote a revision, or an administrator,
   can remove it from the history (for text that should never have been
-  saved). Cassini asks first, because this cannot be undone. The current
+  saved). Zirmeto asks first, because this cannot be undone. The current
   revision cannot be removed.
 
 Limits: at most 200 active topics. Each person can make at most 30 new
 topics, definition changes, restores or retirements per hour, because each one
 is compared with the whole archive, and at most 120 library changes of any
 kind per hour (a new name or colour included, also from the Tags tab).
-Starters that Cassini installs do not count. Counts on the tab ("On 4 meetings
+Starters that Zirmeto installs do not count. Counts on the tab ("On 4 meetings
 · 2 to review") are over the meetings you can read. Each topic row can carry
 badges; select one to see what it means:
 
 - **Very common**: the topic is suggested or confirmed on most of the meetings
   you can read, so its definition is probably too general.
-- **Built-in**: a starter still on Cassini's wording.
-- **Preparing**: Cassini has not read the definition yet. The topic is
+- **Built-in**: a starter still on Zirmeto's wording.
+- **Preparing**: Zirmeto has not read the definition yet. The topic is
   suggested once it has.
 - **Too long**: the definition is longer than the model can read (512
   tokens), so the topic is not suggested until it is shortened. Its editor
@@ -239,7 +239,7 @@ the target, as yours. A retired topic's tag merges as a plain tag.
 ## Reviewing suggestions
 
 On a meeting's page, after its tags, a **Suggested** group shows the topics
-Cassini suggests for it, with a dashed outline. After ten, the rest are behind
+Zirmeto suggests for it, with a dashed outline. After ten, the rest are behind
 **Show N more**. Opening one shows:
 
 - the topic's definition, cut to four lines with **Show the whole definition**
@@ -278,7 +278,7 @@ suggestion that comes back after Undo or Reopen is scored again: if the
 definition or the transcript changed in between, it may not come back.
 
 To tag specific moments, turn on **Choose passages to tag**. All passages start
-selected. Uncheck any exceptions, then choose **Tag N passages**. Cassini saves
+selected. Uncheck any exceptions, then choose **Tag N passages**. Zirmeto saves
 one time-range mark for each selected passage. The selection survives opening
 a timestamp and returning to that topic. **Undo** takes back the whole group.
 
@@ -354,8 +354,8 @@ left with fewer than three meetings is dropped, and deleted after 90 days.
 Unlock them first: see [Unannounced preview](#unannounced-preview).
 
 1. In **Settings**, download the **Topic suggestions** model (289 MB, 319 MB on
-   disk, Apache 2.0). Cassini checks it on this server's CPU after the
-   download. Offline hosts can use `cassini models pack` and `cassini models
+   disk, Apache 2.0). Zirmeto checks it on this server's CPU after the
+   download. Offline hosts can use `zirmeto-nc models pack` and `zirmeto-nc models
    import`.
 2. Turn on **Suggest topics after each meeting**. The switch stays disabled
    until the model's check passes. The preview line above it says what to
@@ -388,7 +388,7 @@ as past meetings when suggestions come back.
 - **The inference lock.** Transcription, model checks and voice separation take
   the same lock. A reading waits for it as long as it takes; that wait is not
   a failure. Once it holds the lock, a reading has 10 minutes.
-- **Threads.** Up to 4, within the CPU Cassini leaves free for Nextcloud and
+- **Threads.** Up to 4, within the CPU Zirmeto leaves free for Nextcloud and
   Talk. `CASSINI_TOPICS_THREADS` or the `threads` setting choose 1 to 16; it
   changes only the speed.
 - **When Nextcloud or the model does not answer.** If the archive does not
@@ -400,7 +400,7 @@ as past meetings when suggestions come back.
 
 A meeting that fails is tried again after 1 minute, doubling up to 6 hours. After
 5 failures it is **blocked**, and Settings lists it with the error and a
-**Retry** button. Cassini also tries a blocked meeting again by itself, at
+**Retry** button. Zirmeto also tries a blocked meeting again by itself, at
 the first hourly check a day after it was blocked. A meeting blocked because
 the model gave a faulty result is tried again once the model is replaced.
 A meeting is recorded as **could not be checked**, with the
@@ -412,7 +412,7 @@ recording published in one of the format drafts before version 1 is read from
 its job's own bundle, as search does; when retention has removed the bundle,
 it is recorded as **published in an older file format**.
 
-`cassini-operator backfill-topics [--since YYYY-MM-DD] [--limit N]` queues past
+`zirmeto-operator backfill-topics [--since YYYY-MM-DD] [--limit N]` queues past
 meetings from a shell, the most recent first. Without `--limit` it queues all
 of them; the Settings button defaults to 10. It only queues; the running
 operator does the work. It refuses, and queues nothing, while suggestions are
@@ -429,7 +429,7 @@ definitions use their speech cues and fixed thresholds.
 
 Every confirm and reject is kept with the scores that led to the suggestion.
 Once a topic has at least 20 reviewed suggestions on its current definition, 5
-of them rejected, Cassini tries a stricter bar for that topic alone.
+of them rejected, Zirmeto tries a stricter bar for that topic alone.
 Tags people added by hand do not count: they say nothing about the meetings
 nobody tagged. It keeps the new bar only if, with each meeting left out of its
 own fit, it decides those meetings clearly better than the shared bar, than
@@ -441,17 +441,17 @@ rescores the topic from stored vectors, without reading any meeting again.
 Editing the definition drops the fitted bar until the new definition has its
 own 20 decisions.
 
-`cassini-operator topics-export [--out FILE]` writes every decision with its
+`zirmeto-operator topics-export [--out FILE]` writes every decision with its
 scores, as JSON lines, for analysis on the server: meeting file names, topic
 ids, scores and detected languages, but no transcript text, topic names,
-definitions or user ids, and nothing from deleted meetings. No page in Cassini
+definitions or user ids, and nothing from deleted meetings. No page in Zirmeto
 shows these numbers, for the reason in [What Settings shows](#what-settings-shows).
 
 ## What is stored
 
 | Where | What | Disposable? |
 |---|---|---|
-| `topics.sqlite3`, beside the operator database | For each checked meeting: passage times, word counts, starter cue flags and vectors, the detected language, and a keyed hash (HMAC-SHA256) of each word of the speakers' names. No text, titles, rooms or user ids. About 280 KiB per meeting. | Yes. If it is deleted, Cassini reads every meeting again. |
+| `topics.sqlite3`, beside the operator database | For each checked meeting: passage times, word counts, starter cue flags and vectors, the detected language, and a keyed hash (HMAC-SHA256) of each word of the speakers' names. No text, titles, rooms or user ids. About 280 KiB per meeting. | Yes. If it is deleted, Zirmeto reads every meeting again. |
 | `annotations.sqlite3` | The topic library: names, definitions, colours and every revision with who made it. | No. |
 | `annotations.sqlite3` | Review decisions: which topic was confirmed or rejected on which meeting, by whom and when, with the scores behind the suggestion. The answers to review requests, kept 7 days so that a repeated request gets the same answer. | No. |
 | `annotations.sqlite3` | Suggestions: which topic was suggested on which meeting, by which rule, with the number of supporting words, the scores and the time ranges of its passages. A suggestion stays, marked decided or withdrawn, after it is decided or no longer holds; its passage times are replaced when the meeting is scored again. | No. |
@@ -470,9 +470,9 @@ records no suggestion or decision counts. A definition too long for the model
 is logged with its topic's name.
 
 **Upgrading to this version is one-way.** It moves the annotations database to
-schema 9 on every install, locked or not. An older Cassini refuses to open it,
-and then tagging, deleting a meeting from Cassini and retention expiry all
-stop. Cassini 0.4.x does not start at all after this upgrade, because the job
+schema 9 on every install, locked or not. An older Zirmeto refuses to open it,
+and then tagging, deleting a meeting from Zirmeto and retention expiry all
+stop. Zirmeto 0.4.x does not start at all after this upgrade, because the job
 database moves forward too. Back up `annotations.sqlite3` before upgrading;
 the release notes give the commands. This version also cuts transcripts with a new rule (starter cue
 flags), so on a server that already tried the preview, every checked meeting
@@ -497,15 +497,15 @@ read.
   meeting takes at 4 threads (see [Switching it on](#switching-it-on)).
   Longer meetings take more.
 - **Paused** when the model is missing, when its check failed, or when this
-  server's Cassini build cannot run the model. In the last case the card
+  server's Zirmeto build cannot run the model. In the last case the card
   offers no download and says that only the amd64 build can run it. A check
   that fails takes readiness away; a check that only waited for memory or the
-  lock leaves it as it was. Cassini checks the model again after every restart
+  lock leaves it as it was. Zirmeto checks the model again after every restart
   while suggestions are on, once memory and the build queue are free; until
   then it tries every 5 minutes, and the model stays Ready.
 - **Paused** also while the whole worker waits because Nextcloud does not
   answer for the recordings folder, or the model cannot read the topic
-  definitions. The card says that Cassini tries again by itself within 15
+  definitions. The card says that Zirmeto tries again by itself within 15
   minutes and that no meeting counts as failed meanwhile.
 - The problems the worker reports while it goes on checking meetings: a
   failing bar fit, a failing rescore, and definitions too long for the
@@ -518,16 +518,16 @@ their authors' user ids. The card does not show them.
 ## Changing models
 
 A new model, or a change to how transcripts are cut or embedded, makes the
-stored vectors stale. Cassini queues every checked meeting to be read again,
+stored vectors stale. Zirmeto queues every checked meeting to be read again,
 after new recordings, and never compares vectors from two models.
 
 ## When a meeting is deleted
 
-Deleting a meeting in Cassini, and retention, delete its vectors and every
+Deleting a meeting in Zirmeto, and retention, delete its vectors and every
 topic row and request answer derived from it, in both databases. A recording
-deleted in Nextcloud Files, outside Cassini, is removed the same way, the last
+deleted in Nextcloud Files, outside Zirmeto, is removed the same way, the last
 recording included, once two checks agree that it is gone. Each listing of
-the meetings folder (`CassiniRecordings/meetings`) records, for every meeting
+the meetings folder (`ZirmetoRecordings/meetings`) records, for every meeting
 it names, the folder's file id. A meeting is looked up only when it is missing
 from a listing of the same folder it was last listed in. The listing can be up
 to five minutes old, so after the lookups the folder is read again, and a "not
@@ -540,8 +540,8 @@ wrong owner, unmounted storage, a renamed folder) keeps the topic data of the
 meetings last listed in it. A meeting no listing has named since it was
 checked (one deleted in Files before any listing, or every meeting after
 `topics.sqlite3` is rebuilt) keeps its topic data until a listing names it or
-it is deleted in Cassini; the operator logs how many there are when the number
-changes. The data of meetings Cassini itself deleted still goes. That check also
+it is deleted in Zirmeto; the operator logs how many there are when the number
+changes. The data of meetings Zirmeto itself deleted still goes. That check also
 runs while suggestions are switched off or locked, so the data of a deleted
 meeting does not wait for them to come back.
 
@@ -549,7 +549,7 @@ meeting does not wait for them to come back.
 
 | Variable | Meaning |
 |---|---|
-| `CASSINI_TOPICS_THREADS` | CPU threads the topic suggestions model uses, clamped to 1–16; changes only the speed, never a vector. Read by the `cassini` command the operator runs. Without it, and without the `threads` setting, the operator asks for `min(4, its CPU budget)`, the host's cores minus the reserve for Nextcloud and Talk. |
+| `CASSINI_TOPICS_THREADS` | CPU threads the topic suggestions model uses, clamped to 1–16; changes only the speed, never a vector. Read by the `zirmeto` command the operator runs. Without it, and without the `threads` setting, the operator asks for `min(4, its CPU budget)`, the host's cores minus the reserve for Nextcloud and Talk. |
 
 It is not declared in the app's deploy options while topic suggestions are an
 unannounced preview, so AppAPI does not pass it to the container; it applies
@@ -619,7 +619,7 @@ definition over the model's 512-token limit, it also carries
 `definitionTooLong: true`, and the topic is not suggested until the
 definition is shortened; a client shows the too-long state in place of
 preparing. The user id equal to the starter library's author name
-("Cassini starter library") is refused every write under `library` and
+("Zirmeto starter library") is refused every write under `library` and
 `proposals` (403 `not-allowed`), proposal decisions included, and Tag
 manager renames, restyles and merges of a tag that is a library topic. It
 can still read the library and review suggestions. Refusals carry an `error` code:

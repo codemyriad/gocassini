@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/pkg/core/depacket"
-	"gocassini/pkg/core/session"
+	"zirmeto-nc/pkg/core/depacket"
+	"zirmeto-nc/pkg/core/session"
 )
 
 type BuildOptions struct {
@@ -185,7 +185,7 @@ func prepareWorkDir(configured string, keep bool) (string, func(), error) {
 		return configured, func() {}, nil
 	}
 
-	tempDir, err := os.MkdirTemp("", "gocassini-remux-*")
+	tempDir, err := os.MkdirTemp("", "zirmeto-nc-remux-*")
 	if err != nil {
 		return "", nil, fmt.Errorf("create temp work dir: %w", err)
 	}
@@ -393,7 +393,7 @@ func mergeSegments(
 
 	title := titleOverride
 	if strings.TrimSpace(title) == "" {
-		title = "Cassini Artifact Remux " + sess.SessionID
+		title = "Zirmeto Artifact Remux " + sess.SessionID
 	}
 
 	reportPath, err := writeEmbeddedReportFile(workDir, sess, streamPlans, skipped)

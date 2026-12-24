@@ -10,7 +10,7 @@ import (
 //
 // The operator and the recorder are separate Go modules, so the tier -> model
 // mapping below is a deliberate copy of transcribe.ModelForQuality
-// (cassini-go-recorder/internal/transcribe/policy.go). Keep the two in step:
+// (zirmeto-go-recorder/internal/transcribe/policy.go). Keep the two in step:
 // the operator uses it to size a build's RAM floor and to report the model an
 // admitted build will actually load, while the recorder remains the code that
 // selects it.
@@ -26,7 +26,7 @@ const (
 	// onnxruntime CUDA EP runs without fragmenting back to CPU.
 	modelParakeetUltraFp32 = "parakeet-ultra-0.6b"
 	// modelParakeetUltraInt8 is its conv-fp32 int8 quantization (v2, D-924;
-	// codemyriad/systems cassini-dist D86), the balanced CPU tier.
+	// codemyriad/systems zirmeto-dist D86), the balanced CPU tier.
 	modelParakeetUltraInt8 = "parakeet-ultra-0.6b-int8-v2"
 	// modelParakeetUltraInt8V1 is the initial int8 quantization of Parakeet
 	// Ultra, which v2 replaced (D-924). Retired: an install that still has its
@@ -124,7 +124,7 @@ func modelNeedsRuntimeMarkers(model string) bool {
 }
 
 // runtimeRunsModel reports whether a native runtime version string, or a
-// cassini-native-buildinfo.txt document carrying one, has the 2.0.1 C API and
+// zirmeto-native-buildinfo.txt document carrying one, has the 2.0.1 C API and
 // every marker this model needs. A model with no markers needs only the base,
 // as the recorder's CheckNativeRuntime does; an unknown model is never run.
 func runtimeRunsModel(model, info string) bool {
@@ -215,13 +215,13 @@ func modelForQuality(quality, device string) string {
 //	parakeet-tdt-0.6b-v3-int8      1740 MiB   0.09x realtime
 //	parakeet-tdt-0.6b-v3 (fp32)    3446 MiB   1.41x realtime
 //
-// Parakeet Ultra replaced v3 in 2026-10. Over 19 real `cassini build` runs
+// Parakeet Ultra replaced v3 in 2026-10. Over 19 real `zirmeto-nc build` runs
 // (6 threads) `parakeet-ultra-0.6b-int8` (v1) peaked at 1,893 MiB decoding
 // greedily (1,933 in an earlier batch), against v3 int8's 1,807; it was
 // charged 2048. `parakeet-ultra-0.6b-int8-v2` (2026-11-10, D-924) keeps its 24
 // depthwise and 5 `/pre_encode/` subsampling convolutions in fp32 (+1.0 MiB
 // unpacked, 640.5 vs 639.5 MiB, with unchanged RAM and ~10% faster CPU time on
-// the 28-minute FLEURS `en_us` check under Cassini GNOME's runtime) and keeps
+// the 28-minute FLEURS `en_us` check under Zirmeto GNOME's runtime) and keeps
 // the same 2048 charge. Ultra fp32's host RSS in CUDA builds was within 2% of
 // v3 fp32's (2,105 vs 2,146 MiB); its CPU build was not measured, so it is
 // charged v3 fp32's CPU figure above, rounded up to 3584. Retired v1 and v3

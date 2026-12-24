@@ -65,6 +65,6 @@ Each packet record:
 - `pkg/core/validate` provides deterministic log checks used by inspect tooling:
   - monotonic `recvMonoNS` enforcement
   - RTP payload type consistency against stream header snapshots
-- `gocassini-inspect` surfaces these as per-stream `issues=<N>` plus top issue samples.
-- `cmd/gocassini-remux` consumes the same logs and reconstructs Opus +
+- `zirmeto-nc-inspect` surfaces these as per-stream `issues=<N>` plus top issue samples.
+- `cmd/zirmeto-nc-remux` consumes the same logs and reconstructs Opus +
   VP8/VP9/H264/AV1 elementary files + MKV outputs for offline replay.

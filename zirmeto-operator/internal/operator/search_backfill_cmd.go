@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// `cassini-operator backfill-search`: index meetings published before the
+// `zirmeto-operator backfill-search`: index meetings published before the
 // search index existed (D-623).
 //
 // A hand-run admin command. It scans the owner archive without turning a
@@ -45,7 +45,7 @@ const (
 )
 
 func runBackfillSearch(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini-operator "+backfillSearchCommand, flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-operator "+backfillSearchCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	strict := fs.Bool("strict", false, "fail on unreadable recordings or indexing failures (empty transcripts are reported)")
 	dryRun := fs.Bool("dry-run", false,
@@ -65,7 +65,7 @@ Safe to re-run and safe to interrupt. Normal publishing indexes new meetings
 on its own and needs nothing from this command.
 
 Usage:
-  cassini-operator `+backfillSearchCommand+` [--dry-run]
+  zirmeto-operator `+backfillSearchCommand+` [--dry-run]
 
 Flags:
 `)
@@ -155,7 +155,7 @@ Flags:
 	// operator has no local copy of, which after a volume rebuild can be most
 	// of them.
 	delivered := exapp.archiveDeliveredState()
-	archive := exapp.archiveOpusReader(cfg.CassiniBin, cfg.WorkRoot)
+	archive := exapp.archiveOpusReader(cfg.ZirmetoBin, cfg.WorkRoot)
 	report, err := rt.backfillSearchIndex(runCtx, targets, delivered, archive)
 	if err != nil {
 		fmt.Fprintf(stderr, "backfill failed: %v\n", err)

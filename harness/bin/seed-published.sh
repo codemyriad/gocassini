@@ -67,22 +67,22 @@ for entry in data['meetings']:
 PY
 
 harness_stack_init
-occ user:info cassini >/dev/null || die "cassini recordings owner is missing"
+occ user:info zirmeto >/dev/null || die "zirmeto recordings owner is missing"
 occ user:info admin >/dev/null || die "admin is missing"
 container_id="$(compose ps -q nextcloud)"
 [[ -n "$container_id" ]] || die "Nextcloud container is not running"
-docker exec "$container_id" test -r /cassini-published-seed/catalog.json \
+docker exec "$container_id" test -r /zirmeto-published-seed/catalog.json \
   || die "seed pack is not mounted read-only in Nextcloud; start the stack with --seed-published"
 
 data_dir="$(occ config:system:get datadirectory | tr -d '\r')"
 [[ -n "$data_dir" ]] || die "Nextcloud has no data directory"
-recordings_dir="$data_dir/cassini/files/CassiniRecordings/meetings"
+recordings_dir="$data_dir/zirmeto/files/ZirmetoRecordings/meetings"
 docker exec "$container_id" mkdir -p -- "$recordings_dir"
-docker exec "$container_id" chown www-data:www-data -- "$data_dir/cassini/files/CassiniRecordings" "$recordings_dir"
+docker exec "$container_id" chown www-data:www-data -- "$data_dir/zirmeto/files/ZirmetoRecordings" "$recordings_dir"
 
 copied=0
 while IFS= read -r name; do
-  source="/cassini-published-seed/meetings/$name"
+  source="/zirmeto-published-seed/meetings/$name"
   target="$recordings_dir/$name"
   docker exec "$container_id" test -f "$source" || die "mounted seed is missing $name"
   if docker exec "$container_id" test -e "$target"; then
@@ -100,17 +100,17 @@ done < "$names_file"
 
 # Direct filesystem copies need a Files scan before the share manager can find
 # the nodes and before the installed app can resolve their file IDs.
-occ files:scan --path="cassini/files/CassiniRecordings" >/dev/null
-container_manifest="/tmp/cassini-published-seed-$$.txt"
+occ files:scan --path="zirmeto/files/ZirmetoRecordings" >/dev/null
+container_manifest="/tmp/zirmeto-published-seed-$$.txt"
 docker exec -i "$container_id" sh -c 'cat > "$1"' seed "$container_manifest" < "$names_file"
 docker exec "$container_id" chmod 644 "$container_manifest"
-compose exec -T -u www-data nextcloud php /usr/local/bin/cassini-seed-published-shares.php "$container_manifest"
+compose exec -T -u www-data nextcloud php /usr/local/bin/zirmeto-seed-published-shares.php "$container_manifest"
 
 # Maintenance commands require the same work-root lock as the server. Run
 # them with the ExApp stopped; restarting also clears its owner-inventory cache.
 exapp_container="${CASSINI_HARNESS_EXAPP_CONTAINER:-}"
 if [[ -z "$exapp_container" ]]; then
-  for candidate in nc_app_gocassini cassini-exapp; do
+  for candidate in nc_app_zirmeto zirmeto-exapp; do
     if docker inspect "$candidate" >/dev/null 2>&1; then
       exapp_container="$candidate"
       break
@@ -122,7 +122,7 @@ python3 "$SCRIPT_DIR/seed-published-maintenance.py" \
   --container "$exapp_container" --catalog "$PACK_DIR/catalog.json"
 
 expected_count="$(wc -l < "$names_file" | tr -d ' ')"
-proxy_url="http://127.0.0.1:${NEXTCLOUD_HOST_PORT:-28080}/index.php/apps/app_api/proxy/gocassini"
+proxy_url="http://127.0.0.1:${NEXTCLOUD_HOST_PORT:-28080}/index.php/apps/app_api/proxy/zirmeto"
 meetings_json="$(harness_http_body_with_retry "seeded meetings list" -u "$ADMIN_USER:$ADMIN_PASSWORD" "$proxy_url/published/meetings-list")"
 actual_count="$(jq '.meetings | length' <<<"$meetings_json")"
 [[ "$actual_count" == "$expected_count" ]] \

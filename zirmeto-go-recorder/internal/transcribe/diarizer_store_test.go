@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/modelstore"
+	"zirmeto-nc/internal/modelstore"
 )
 
 // fakeInstallShipped publishes a shipped catalogue model the way the store
@@ -52,7 +52,7 @@ func fakeInstallShipped(t *testing.T, root, id string) modelstore.Model {
 		files[f.Path] = stamp{st.Size(), st.ModTime().UnixNano()}
 	}
 	receipt, _ := json.Marshal(map[string]any{"model": m.ID, "revision": m.Revision, "files": files})
-	if err := os.WriteFile(filepath.Join(dir, ".cassini-model.json"), receipt, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".zirmeto-model.json"), receipt, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Installed(m); err != nil {
@@ -64,7 +64,7 @@ func fakeInstallShipped(t *testing.T, root, id string) modelstore.Model {
 func TestInstalledDiarizerReadsTheModelStore(t *testing.T) {
 	root := t.TempDir()
 	_, err := InstalledDiarizer(root, DefaultDiarizationModelID, "")
-	if !errors.Is(err, ErrDiarizationUnavailable) || !strings.Contains(err.Error(), "Settings") || !strings.Contains(err.Error(), "cassini models install "+DefaultDiarizationModelID) {
+	if !errors.Is(err, ErrDiarizationUnavailable) || !strings.Contains(err.Error(), "Settings") || !strings.Contains(err.Error(), "zirmeto-nc models install "+DefaultDiarizationModelID) {
 		t.Fatalf("nothing installed: err = %v, want unavailable with how to install it", err)
 	}
 	if _, err := InstalledDiarizer(root, string(ModelParakeet110M), ""); err == nil || errors.Is(err, ErrDiarizationUnavailable) {

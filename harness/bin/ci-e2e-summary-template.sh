@@ -16,7 +16,7 @@
 #       GET operator/settings/workflows lists for it
 #   (b) the fake endpoint was sent the marker sentence, as the system prompt
 #       whose SHA-256 is that listed hash
-#   (c) the published summary.md, read back with `cassini meetings context
+#   (c) the published summary.md, read back with `zirmeto-nc meetings context
 #       --local`, is the fake's canned reply for that prompt
 #
 # Phases:
@@ -62,7 +62,7 @@ harness_e2e_local_stack_env full legacy none
 # roundtrip's (the shared stale-run sweep reaps both families: on one runner
 # any match is debris), and the fake's profile on every compose call so its
 # logs and teardown ride with the rest of the stack.
-TALK_RT_PREFIX="${TALK_RT_PREFIX:-cassini-summary-tpl-e2e}"
+TALK_RT_PREFIX="${TALK_RT_PREFIX:-zirmeto-summary-tpl-e2e}"
 TALK_RT_LOG_TAG="${TALK_RT_LOG_TAG:-summary-tpl-e2e}"
 TALK_RT_COMPOSE_PROFILES="fake-llm"
 # shellcheck source=./lib/talk-roundtrip.sh
@@ -188,7 +188,7 @@ phase 8 "Published manifest's summary block names $TEMPLATE_ID"
 # The manifest travels in the .opus's CASSINI_PAYLOAD_* stream tags
 # (base64url + gzip JSON, checksummed by CASSINI_PAYLOAD_SHA256), decoded here
 # with validate-seeds.py's own reader for a published pack. ffprobe runs in the
-# ExApp container, which already needs it for `cassini inspect`.
+# ExApp container, which already needs it for `zirmeto-nc inspect`.
 PROBE_JSON="$LOG_DIR/published-probe.json"
 docker exec "$CONTAINER_NAME" ffprobe -v error -show_entries format_tags:stream_tags -of json \
   "$PUBLISHED_OPUS" >"$PROBE_JSON" 2>"$LOG_DIR/published-probe.err" \
@@ -255,9 +255,9 @@ phase 10 "Published summary.md is the fake endpoint's canned reply"
 
 # The product's own reader for a published file's summary attachment.
 CONTEXT_JSON="$LOG_DIR/published-context.json"
-docker exec "$CONTAINER_NAME" cassini meetings context --local --json "$PUBLISHED_OPUS" \
+docker exec "$CONTAINER_NAME" zirmeto-nc meetings context --local --json "$PUBLISHED_OPUS" \
   >"$CONTEXT_JSON" 2>"$LOG_DIR/published-context.err" \
-  || { cat "$LOG_DIR/published-context.err"; fail "cassini meetings context --local could not read $PUBLISHED_OPUS"; }
+  || { cat "$LOG_DIR/published-context.err"; fail "zirmeto-nc meetings context --local could not read $PUBLISHED_OPUS"; }
 python3 - "$CONTEXT_JSON" "$HARNESS_DIR/fake-llm" "$LISTED_SHA256" <<'PY' || fail "the published summary.md is not the fake endpoint's reply (see $CONTEXT_JSON)"
 import json, sys
 
@@ -266,7 +266,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, fake_dir)
 import fake_llm  # noqa: E402  the canned sentence comes from the fake itself
 
-# One meeting prints as a single cassini.meetings.context.v1 document; several
+# One meeting prints as a single zirmeto.meetings.context.v1 document; several
 # as {"meetings": [...]}.
 document = json.load(open(context_path))
 meetings = document["meetings"] if "meetings" in document else [document]

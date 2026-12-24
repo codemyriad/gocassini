@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 import panelSource from "./RecordingSetup.svelte?raw";
 
@@ -60,7 +60,7 @@ describe("the panel never checks on its own", () => {
 // Whose room the link points at.
 //
 // Talk's Start recording action belongs to a conversation's moderators, and the
-// connection check creates this room as Cassini's own provisioning user — it
+// connection check creates this room as Zirmeto's own provisioning user — it
 // only needs a token to read Talk's recording settings with. Linking to it sent
 // an administrator into a call where the record button was not theirs to press,
 // directly under steps telling them to press it. Reported from staging.

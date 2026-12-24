@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"gocassini/internal/modelstore"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/transcribe"
 )
 
 const (
@@ -59,7 +59,7 @@ type DoctorCheck struct {
 type doctorCheck = DoctorCheck
 
 func runDoctor(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini doctor", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc doctor", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	target := "all"
 	asJSON := false
@@ -67,11 +67,11 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&asJSON, "json", false, "emit the checks as a JSON array instead of text")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini doctor
-  cassini doctor --target record
-  cassini doctor --target build
-  cassini doctor --target media
-  cassini doctor --json
+  zirmeto-nc doctor
+  zirmeto-nc doctor --target record
+  zirmeto-nc doctor --target build
+  zirmeto-nc doctor --target media
+  zirmeto-nc doctor --json
 
 `+"\n")
 		fs.PrintDefaults()
@@ -89,7 +89,7 @@ func runDoctor(args []string, stdout, stderr io.Writer) int {
 
 	checks := collectDoctorChecks(target)
 	// The JSON document is for a caller; the text is for a person, and it is a
-	// shipped contract (standalone `cassini doctor` must keep its text format).
+	// shipped contract (standalone `zirmeto-nc doctor` must keep its text format).
 	// So --json REPLACES the text rather than
 	// decorating it, and the exit code is identical either way.
 	if asJSON {
@@ -240,7 +240,7 @@ func writableDirCheck(id string, path string, label string) doctorCheck {
 			Params:  map[string]any{"variant": "not_a_directory", "path": path},
 		}
 	}
-	probePath := filepath.Join(path, ".cassini-doctor-write-test")
+	probePath := filepath.Join(path, ".zirmeto-doctor-write-test")
 	if err := os.WriteFile(probePath, []byte("ok\n"), 0o644); err != nil {
 		return doctorCheck{
 			ID:      id,
@@ -264,7 +264,7 @@ func freeSpaceCheck(id string, path string, label string, warnBytes int64, failB
 	summary := fmt.Sprintf("%s free space: %s available at %s", label, formatBytes(freeBytes), path)
 	switch {
 	case freeBytes < failBytes:
-		return doctorCheck{ID: id, Status: doctorFail, Summary: summary, Advice: fmt.Sprintf("free space in %s before running Cassini again", path)}
+		return doctorCheck{ID: id, Status: doctorFail, Summary: summary, Advice: fmt.Sprintf("free space in %s before running Zirmeto again", path)}
 	case freeBytes < warnBytes:
 		return doctorCheck{ID: id, Status: doctorWarn, Summary: summary, Advice: fmt.Sprintf("consider freeing space in %s to avoid mid-run failures", path)}
 	default:
@@ -300,7 +300,7 @@ func sttModelCacheChecks() []doctorCheck {
 	checks := []doctorCheck{
 		{ID: "model.id", Status: doctorOK, Summary: idSummary},
 		{ID: "model.device", Status: doctorOK, Summary: fmt.Sprintf("STT device: %s (quality=%s)", device, transcribe.NormalizeQuality(os.Getenv("CASSINI_STT_QUALITY")))},
-		parentWritableCheck("cache.root", cacheRoot, "cassini cache root"),
+		parentWritableCheck("cache.root", cacheRoot, "zirmeto cache root"),
 	}
 
 	s := modelstore.New(cacheRoot)
@@ -313,14 +313,14 @@ func sttModelCacheChecks() []doctorCheck {
 			ID:      "model.ready",
 			Status:  doctorWarn,
 			Summary: fmt.Sprintf("Transcription unavailable: %v; meetings retain audio", err),
-			Advice:  "Install a model in Settings or use cassini models import; builds never download models",
+			Advice:  "Install a model in Settings or use zirmeto-nc models import; builds never download models",
 		})
 	} else if !s.Ready(m, device, transcribe.ModelRuntimeFingerprint(m, device)) {
 		checks = append(checks, doctorCheck{
 			ID:      "model.ready",
 			Status:  doctorWarn,
 			Summary: "Model installed; runtime check needed",
-			Advice:  "Run cassini models probe " + m.ID + " --device " + device,
+			Advice:  "Run zirmeto-nc models probe " + m.ID + " --device " + device,
 		})
 	} else {
 		checks = append(checks, doctorCheck{
@@ -364,10 +364,10 @@ func parentWritableCheck(id string, path string, label string) doctorCheck {
 func writableDirAdvice(label string, path string) string {
 	switch label {
 	case "working directory":
-		return "change into a writable working directory or fix directory permissions before running Cassini"
+		return "change into a writable working directory or fix directory permissions before running Zirmeto"
 	case "temporary directory":
 		return "free space or permissions in the system temp directory, or run with TMPDIR set to a writable location"
-	case "cassini cache root", "STT model cache", "STT model cache parent":
+	case "zirmeto cache root", "STT model cache", "STT model cache parent":
 		return fmt.Sprintf("make %s writable or set CASSINI_CACHE_ROOT to a writable cache directory", path)
 	default:
 		return fmt.Sprintf("make %s writable or choose a different writable path", path)

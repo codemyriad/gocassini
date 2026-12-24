@@ -19,21 +19,21 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // Nextcloud-native delivery stores each published .opus in the dedicated
 // account's private Files directory. The publish sink creates direct Files
 // shares; the read proxy resolves the caller's current shares and relays DAV
 // reads as that caller. There is no remote catalog or automatic archive mirror.
-// Talk receives status callbacks; Cassini does not use Talk's /store endpoint.
+// Talk receives status callbacks; Zirmeto does not use Talk's /store endpoint.
 const (
 	// The stable non-human account owns recordings and creates their shares.
-	ncRecordingsOwner = "cassini"
+	ncRecordingsOwner = "zirmeto"
 
 	ncFilesUploadTimeout   = 120 * time.Second
 	ncFilesProxyHeadersTTL = 30 * time.Second
-	ncFilesSourceHeader    = "X-Cassini-Meeting-Source"
+	ncFilesSourceHeader    = "X-Zirmeto-Meeting-Source"
 	ncFilesSourceValue     = "nextcloud-files"
 )
 
@@ -337,7 +337,7 @@ func (c ExAppConfig) ncFilesProxy(logger *log.Logger, search searchDeps) ncFiles
 			switch relPath {
 			case "catalog.json", meetingsListPath, meetingsRoomsPath, searchURLPath:
 				writeJSONError(w, http.StatusBadGateway,
-					"your Nextcloud identity did not reach Cassini; this is not an empty result")
+					"your Nextcloud identity did not reach Zirmeto; this is not an empty result")
 			default:
 				http.NotFound(w, r)
 			}

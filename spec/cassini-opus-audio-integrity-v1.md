@@ -1,4 +1,4 @@
-# Cassini compressed Opus audio integrity v1
+# Zirmeto compressed Opus audio integrity v1
 
 Portable meeting manifest v1 identifies its recording with
 `integrity.matchPolicy = "exact-opus-audio-v1"` and a lowercase hexadecimal
@@ -55,7 +55,7 @@ derive from this digest for the same reason.
 
 ## Three digests, three jobs
 
-Three SHA-256 digests describe a Cassini recording. They answer different
+Three SHA-256 digests describe a Zirmeto recording. They answer different
 questions, and none stands in for another.
 
 | Digest | Covers | Changes when | Used for |
@@ -77,5 +77,5 @@ that:
   proof of sameness, never necessary proof.
 - The seal digest is checked against the sealed file and nothing else. A
   republish delivers the sealed audio with the delivered copy's annotations
-  carried into a copy of it (`cassini annotate carry`): the seal check proves
+  carried into a copy of it (`zirmeto-nc annotate carry`): the seal check proves
   the audio half, carry's own verification the annotations half.

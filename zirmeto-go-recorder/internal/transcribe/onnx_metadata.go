@@ -8,13 +8,13 @@ import (
 	"io"
 	"os"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // EncoderProvenance is what the encoder's own ONNX metadata says it is. The
-// model id names what Cassini asked for; these name the export that actually
+// model id names what Zirmeto asked for; these name the export that actually
 // loaded, which is what sherpa keys its frontend selection on (url) and where
-// a Cassini export records its weights and toolchain (comment). It is the
+// a Zirmeto export records its weights and toolchain (comment). It is the
 // portable type so the packer carries it into the published file.
 type EncoderProvenance = portable.EncoderProvenance
 

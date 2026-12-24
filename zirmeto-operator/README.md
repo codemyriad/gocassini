@@ -1,17 +1,17 @@
-# Cassini Operator
+# Zirmeto Operator
 
-`cassini-operator` is the long-running control-plane binary for Cassini's operator-backed meeting pipeline.
+`zirmeto-operator` is the long-running control-plane binary for Zirmeto's operator-backed meeting pipeline.
 
-It is intentionally an orchestration and persistence wrapper around the existing Cassini CLI.
+It is intentionally an orchestration and persistence wrapper around the existing Zirmeto CLI.
 The operator does **not** implement live recording, build, or publish logic itself. Instead, it:
 - accepts and persists jobs
 - applies stage-specific concurrency rules
-- runs `cassini doctor --target record`
-- invokes `cassini record`, `cassini build`, and `cassini publish`
+- runs `zirmeto-nc doctor --target record`
+- invokes `zirmeto-nc record`, `zirmeto-nc build`, and `zirmeto-nc publish`
 - persists logical job summaries, attempt history, and stop metadata
 - reads downstream bundle manifests back on failure for lightweight error reporting
 
-That boundary is deliberate. It keeps the operator focused on admission, lifecycle control, queueing, persistence, and observability while reusing the recorder/build/publish behavior already implemented in Cassini.
+That boundary is deliberate. It keeps the operator focused on admission, lifecycle control, queueing, persistence, and observability while reusing the recorder/build/publish behavior already implemented in Zirmeto.
 
 ## Current scope (V5 runtime)
 
@@ -25,9 +25,9 @@ The current operator runtime supports:
 - `GET /jobs` for logical-job summaries
 - `GET /jobs/:id` for logical-job summary plus attempt history
 - `GET /events` for tagged SSE job/attempt state-change events emitted from successful persisted operator writes
-- real live record via `cassini doctor --target record` then `cassini record`
-- queued build via `cassini build`
-- queued publish via `cassini publish`
+- real live record via `zirmeto-nc doctor --target record` then `zirmeto-nc record`
+- queued build via `zirmeto-nc build`
+- queued publish via `zirmeto-nc publish`
 - versioned SQLite schema migrations tracked in `schema_migrations`
 - persisted stop metadata on both the current attempt summary and attempt history
 - startup interruption marking for any non-terminal persisted job and attempt
@@ -44,7 +44,7 @@ flowchart TD
   RT --> DB[("SQLite jobs + job_attempts DB")]
   RT --> MIG["migration runner\nembedded SQL\nschema_migrations"]
 
-  RT --> REC["record runtime\nlive cassini record\nfixed slots"]
+  RT --> REC["record runtime\nlive zirmeto-nc record\nfixed slots"]
   REC --> REG["live record registry\nprocess handle + stop state"]
   REC --> RUN["per-attempt .run bundle\n<work-root>/<job-id>--attempt-XXX.run"]
   REC --> BQ["build queue"]
@@ -57,12 +57,12 @@ flowchart TD
   PUB --> PSITE["per-attempt site bundle\n<work-root>/<job-id>--attempt-XXX.site"]
   PSITE --> SITE["live published site\n<site-root>"]
 
-  REC --> CLI["Cassini CLI\ndoctor / record / build / publish"]
+  REC --> CLI["Zirmeto CLI\ndoctor / record / build / publish"]
   BUILD --> CLI
   PUB --> CLI
 
-  BUILD --> MAN1["failure extractor\nmeeting cassini.json"]
-  PUB --> MAN2["failure extractor\nsite cassini.json"]
+  BUILD --> MAN1["failure extractor\nmeeting zirmeto.json"]
+  PUB --> MAN2["failure extractor\nsite zirmeto.json"]
   MAN1 --> DB
   MAN2 --> DB
   DB --> HTTP
@@ -132,10 +132,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["record worker starts"] --> B["cassini doctor --target record"]
+  A["record worker starts"] --> B["zirmeto-nc doctor --target record"]
   B --> C{"doctor succeeded?"}
   C -->|no| D["mark job done/failed"]
-  C -->|yes| E["run cassini record --call ... --out <job>.run"]
+  C -->|yes| E["run zirmeto-nc record --call ... --out <job>.run"]
   E --> F{"usable .run finalized?"}
   F -->|no| G["mark job done/failed"]
   F -->|yes| H["persist artifact_run_path\nrecord_finished_at\nstop metadata"]
@@ -154,7 +154,7 @@ flowchart TD
   B -->|yes| C{"stop already in progress?"}
   C -->|yes| D["202 accepted"]
   C -->|no| E["persist stop_requested_at\nstop_signal_sent_at"]
-  E --> F["send SIGTERM to cassini record"]
+  E --> F["send SIGTERM to zirmeto-nc record"]
   F --> G{"process exits within grace?"}
   G -->|yes| H["classify operator_requested if .run finalized"]
   G -->|no| I["hard kill fallback"]
@@ -166,16 +166,16 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["build worker starts"] --> B["run cassini build <job>.run --out <job>.meeting"]
+  A["build worker starts"] --> B["run zirmeto-nc build <job>.run --out <job>.meeting"]
   B --> C{"build succeeded?"}
-  C -->|no| D["read partial meeting cassini.json when present\npersist lightweight error\nstate=failed"]
+  C -->|no| D["read partial meeting zirmeto.json when present\npersist lightweight error\nstate=failed"]
   C -->|yes| E["persist artifact_meeting_path\nbuild_finished_at"]
   E --> F["set stage=publish state=queued\nset publish_queued_at"]
   F --> G["single publish worker picks task"]
-  G --> H["run cassini publish <work-root>/current/<job-id>.meeting --out <job>--attempt-XXX.site"]
+  G --> H["run zirmeto-nc publish <work-root>/current/<job-id>.meeting --out <job>--attempt-XXX.site"]
   H --> I{"publish succeeded?"}
-  I -->|no| J["read retained partial attempt site cassini.json\npersist lightweight error\nstate=failed"]
-  I -->|yes| K["publish sink upserts the meeting into <site-root>\nwrite lineage in live cassini.json\npersist artifact_site_path\npublish_finished_at\ncompleted_at\nstate=succeeded"]
+  I -->|no| J["read retained partial attempt site zirmeto.json\npersist lightweight error\nstate=failed"]
+  I -->|yes| K["publish sink upserts the meeting into <site-root>\nwrite lineage in live zirmeto.json\npersist artifact_site_path\npublish_finished_at\ncompleted_at\nstate=succeeded"]
 ```
 
 ## Current implementation
@@ -188,11 +188,11 @@ The current record stage:
 - validates and normalizes the V2 trigger body
 - defaults `talkAuthMode` to `hpb-internal`
 - keeps `guest-participant` as an explicit fallback mode only
-- defaults `guestName` to `CassiniRecorder`
+- defaults `guestName` to `ZirmetoRecorder`
 - defaults `stopWhenRoomEmpty` to `true`
 - defaults `roomEmptyGrace` to `30`
-- runs `cassini doctor --target record`
-- runs `cassini record --talk-auth-mode <mode> --call <url> --out <job>--attempt-XXX.run --name <guestName>`
+- runs `zirmeto-nc doctor --target record`
+- runs `zirmeto-nc record --talk-auth-mode <mode> --call <url> --out <job>--attempt-XXX.run --name <guestName>`
 - forwards explicit `baseURL` / `roomToken` as the native Talk target when present
 - forwards `--duration`, `--stop-when-room-empty`, and `--room-empty-grace` only when explicitly requested
 - keeps one canonical `.run` bundle per attempt under `<work-root>`
@@ -232,10 +232,10 @@ The persisted stop model currently distinguishes:
 
 ### Build stage
 
-Build still uses the Cassini CLI directly:
+Build still uses the Zirmeto CLI directly:
 
 ```bash
-cassini build <work-root>/<job-id>--attempt-XXX.run --out <work-root>/<job-id>--attempt-XXX.meeting
+zirmeto-nc build <work-root>/<job-id>--attempt-XXX.run --out <work-root>/<job-id>--attempt-XXX.meeting
 ```
 
 That produces a meeting bundle at:
@@ -248,10 +248,10 @@ The operator persists that directory in the active attempt row and mirrors the c
 
 ### Publish stage
 
-Publish still uses the Cassini CLI directly, but now targets an attempt-scoped retained site bundle first:
+Publish still uses the Zirmeto CLI directly, but now targets an attempt-scoped retained site bundle first:
 
 ```bash
-cassini publish <work-root>/current/<job-id>.meeting --out <work-root>/runs/<job-id>--attempt-XXX.site
+zirmeto-nc publish <work-root>/current/<job-id>.meeting --out <work-root>/runs/<job-id>--attempt-XXX.site
 ```
 
 On success, the operator promotes a copy of that retained attempt site into the live shared site root:
@@ -265,24 +265,24 @@ Important details:
 - every attempt keeps its own `.site` bundle for inspection
 - failed publishes leave the current live `<site-root>` untouched
 - successful publishes update the live `<site-root>` from the retained attempt-local `.site` bundle
-- the live `cassini.json` gets optional lineage fields:
+- the live `zirmeto.json` gets optional lineage fields:
   - `published_by_job_id`
   - `published_by_attempt_number`
   - `published_at_utc`
 
 The operator persists the retained attempt-local `.site` path on the attempt row and mirrors the live shared site path onto `jobs.artifact_site_path`.
 
-## Why the operator shells out to Cassini CLI
+## Why the operator shells out to Zirmeto CLI
 
 The operator is intentionally an orchestration wrapper, not a second implementation of recorder/build/publish behavior.
 
 That gives a few benefits:
-- reuse existing Cassini orchestration as-is
+- reuse existing Zirmeto orchestration as-is
 - preserve current doctor/record/build/publish behavior
 - avoid pulling recorder internals across the sibling-module boundary
 - keep the operator focused on admission, queueing, persistence, and state transitions
 
-This also works well on failure because the CLI already writes bundle manifests such as `cassini.json`.
+This also works well on failure because the CLI already writes bundle manifests such as `zirmeto.json`.
 The operator reads those manifests back from known output paths and uses them for lightweight failure reporting.
 
 Examples:
@@ -294,10 +294,10 @@ Examples:
 By default the operator resolves `CASSINI_BIN` to:
 
 ```text
-<reporoot>/bin/cassini
+<reporoot>/bin/zirmeto-nc
 ```
 
-That wrapper script currently builds a fresh temporary Cassini binary on each call before executing it.
+That wrapper script currently builds a fresh temporary Zirmeto binary on each call before executing it.
 In development this is helpful because:
 - it simulates real stage latency
 - it exercises the same shell boundary the operator will use in practice
@@ -306,19 +306,19 @@ In development this is helpful because:
 For production-style use, point `CASSINI_BIN` at a prebuilt executable:
 
 ```bash
-export CASSINI_BIN=/abs/path/to/prebuilt/cassini
+export CASSINI_BIN=/abs/path/to/prebuilt/zirmeto
 ```
 
 The same idea applies to launching the operator itself. The convenience path:
 
 ```bash
-./bin/cassini operator start
+./bin/zirmeto-nc operator start
 ```
 
-ultimately resolves to `bin/cassini-operator`, which also builds a temporary binary when used from the repo checkout. That is fine for development. For a fixed binary path, set:
+ultimately resolves to `bin/zirmeto-operator`, which also builds a temporary binary when used from the repo checkout. That is fine for development. For a fixed binary path, set:
 
 ```bash
-export CASSINI_OPERATOR_BIN=/abs/path/to/prebuilt/cassini-operator
+export CASSINI_OPERATOR_BIN=/abs/path/to/prebuilt/zirmeto-operator
 ```
 
 ## HTTP API
@@ -336,7 +336,7 @@ Content-Type: application/json
   "platform": "nextcloud-talk",
   "url": "https://example.test/call",
   "talkAuthMode": "hpb-internal",
-  "guestName": "CassiniRecorder",
+  "guestName": "ZirmetoRecorder",
   "duration": 120,
   "stopWhenRoomEmpty": true,
   "roomEmptyGrace": 30
@@ -348,7 +348,7 @@ Behavior:
 - requires `platform="nextcloud-talk"`
 - requires `url` or `baseURL + roomToken`
 - supports optional `talkAuthMode`, `talkConnectURL`, `guestName`, `duration`, `stopWhenRoomEmpty`, and `roomEmptyGrace`
-- normalizes defaults to `talkAuthMode=hpb-internal`, `guestName=CassiniRecorder`, `stopWhenRoomEmpty=true`, `roomEmptyGrace=30`
+- normalizes defaults to `talkAuthMode=hpb-internal`, `guestName=ZirmetoRecorder`, `stopWhenRoomEmpty=true`, `roomEmptyGrace=30`
 - `talkAuthMode=guest-participant` remains available as the explicit fallback
 - returns `202` with a ULID job id
 - returns `503` with no job row when record capacity is full
@@ -363,7 +363,7 @@ Behavior:
 - returns `404` for unknown jobs
 - returns `409` when the job is not in `record/running`
 - returns `202` when stop is accepted or already in progress
-- sends `SIGTERM` to the live `cassini record` subprocess
+- sends `SIGTERM` to the live `zirmeto-nc record` subprocess
 - continues to build/publish when the run finalizes cleanly
 
 ### Rerun a failed job
@@ -391,7 +391,7 @@ GET  /summaries/missing
 
 A `summarize` attempt writes a summary into the job's published meeting
 without transcribing it again: it copies the published bundle, runs
-`cassini meetings summarize --force` with the LLM settings, and the ordinary
+`zirmeto-nc meetings summarize --force` with the LLM settings, and the ordinary
 seal and publish deliver it (marks and shares kept, as for a speaker-edit
 `refine`). The summary goes into the bundle so later speaker edits keep it.
 
@@ -473,14 +473,14 @@ Current v1 event model:
 By default the operator keeps its runtime-owned state under:
 
 ```text
-<reporoot>/cassini-operator/runtime/
+<reporoot>/zirmeto-operator/runtime/
 ```
 
 | Path | Default |
 |---|---|
-| SQLite DB | `cassini-operator/runtime/jobs.sqlite3` |
-| Work root | `cassini-operator/runtime/jobs` |
-| Published site root | `cassini-operator/runtime/site` |
+| SQLite DB | `zirmeto-operator/runtime/jobs.sqlite3` |
+| Work root | `zirmeto-operator/runtime/jobs` |
+| Published site root | `zirmeto-operator/runtime/site` |
 
 ## Config surface
 
@@ -489,7 +489,7 @@ Flags:
 - `--db`
 - `--work-root`
 - `--site-root`
-- `--cassini-bin`
+- `--zirmeto-bin`
 - `--max-record-workers`
 - `--max-build-workers`
 
@@ -509,29 +509,29 @@ Environment:
 From repo root:
 
 ```bash
-./bin/cassini dev stack up
+./bin/zirmeto-nc dev stack up
 ```
 
 Create a room:
 
 ```bash
-CALL_URL="$(./bin/cassini dev room create --name "Operator V2 validation" | tail -n1)"
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "Operator V2 validation" | tail -n1)"
 echo "$CALL_URL"
 ```
 
 ### Start the operator
 
 ```bash
-rm -rf cassini-operator/runtime
-mkdir -p cassini-operator/runtime
-./bin/cassini operator start --bind 127.0.0.1:19080
+rm -rf zirmeto-operator/runtime
+mkdir -p zirmeto-operator/runtime
+./bin/zirmeto-nc operator start --bind 127.0.0.1:19080
 ```
 
 Startup logs should print lines like:
 - `db -> ...`
 - `work_root -> ...`
 - `site_root -> ...`
-- `cassini_bin -> ...`
+- `zirmeto_bin -> ...`
 - `max_record_workers -> ...`
 - `max_build_workers -> ...`
 
@@ -573,14 +573,14 @@ Watch for transitions such as:
 Inspect produced artifacts:
 
 ```bash
-find cassini-operator/runtime/jobs -maxdepth 2 | sort
-find cassini-operator/runtime/site -maxdepth 3 | sort
+find zirmeto-operator/runtime/jobs -maxdepth 2 | sort
+find zirmeto-operator/runtime/site -maxdepth 3 | sort
 ```
 
 Serve the published site if you want to inspect the output:
 
 ```bash
-./bin/cassini serve ./cassini-operator/runtime/site
+./bin/zirmeto-nc serve ./zirmeto-operator/runtime/site
 ```
 
 ## Schema migrations
@@ -673,8 +673,8 @@ An attempt row stores:
 
 - capped by `max-record-workers`
 - overflow returns busy and inserts no job row
-- runs `cassini doctor --target record`
-- runs `cassini record --talk-auth-mode <mode> --call <url> --out <job>--attempt-XXX.run --name <guestName>`
+- runs `zirmeto-nc doctor --target record`
+- runs `zirmeto-nc record --talk-auth-mode <mode> --call <url> --out <job>--attempt-XXX.run --name <guestName>`
 - forwards optional native Talk target fields `baseURL` / `roomToken` when present
 - forwards optional `duration`, `stopWhenRoomEmpty`, and `roomEmptyGrace` only when explicitly requested
 - keeps one canonical per-attempt `.run` bundle for downstream build
@@ -683,13 +683,13 @@ An attempt row stores:
 
 - queue-backed
 - configurable worker count
-- runs `cassini build <job>--attempt-XXX.run --out <job>--attempt-XXX.meeting`
+- runs `zirmeto-nc build <job>--attempt-XXX.run --out <job>--attempt-XXX.meeting`
 
 ### Publish stage
 
 - queue-backed
 - always processed by one publish worker
-- runs `cassini publish <work-root>/current/<job-id>.meeting --out <work-root>/runs/<job-id>--attempt-XXX.site` (one meeting, not the library)
+- runs `zirmeto-nc publish <work-root>/current/<job-id>.meeting --out <work-root>/runs/<job-id>--attempt-XXX.site` (one meeting, not the library)
 - on success, promotes a copy of that retained attempt site into `<site-root>`
 
 ## Failure reporting
@@ -697,8 +697,8 @@ An attempt row stores:
 The operator keeps logging on stdout/stderr.
 
 For build/publish failures it also tries to recover lightweight failure detail from partial bundle manifests:
-- build reads partial meeting `cassini.json`
-- publish reads partial site `cassini.json`
+- build reads partial meeting `zirmeto.json`
+- publish reads partial site `zirmeto.json`
 - stored error shape prefers manifest `stage` + manifest `error`
 
 For record-stage observability, the operator persists stop metadata and subprocess exit metadata on the job row.
@@ -719,12 +719,12 @@ This is intentionally honest rather than resumptive. Automatic retry/resume is s
 Repo-local automated checks:
 
 ```bash
-cd cassini-operator
+cd zirmeto-operator
 go test ./...
 go build ./...
 
-cd ../cassini-go-recorder
-go test ./internal/cassini/...
+cd ../zirmeto-go-recorder
+go test ./internal/zirmeto/...
 ```
 
 CI also runs operator unit tests through `.github/workflows/ci.yml`.

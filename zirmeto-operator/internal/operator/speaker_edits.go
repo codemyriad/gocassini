@@ -302,7 +302,7 @@ FROM job_attempts WHERE job_id = ? AND attempt_number = ?`, jobID, attemptNumber
 // What a speaker-edit attempt does with the meeting's summary: keep it (the
 // default, no model call) or rewrite it for the edited speakers, which only
 // an administrator or a moderator of the room may ask for (D-814). The value
-// is passed to `cassini speakers apply --summary`.
+// is passed to `zirmeto-nc speakers apply --summary`.
 const (
 	speakerSummaryKeep    = "keep"
 	speakerSummaryRewrite = "rewrite"

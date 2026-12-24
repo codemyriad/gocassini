@@ -78,7 +78,7 @@
   // with no Nextcloud. Sharing is Nextcloud's: its share sidebar is there, and
   // a second share dialog here would be a second answer to who can see it.
   export let filesUrl = "";
-  // Where a source opens in this Cassini, for the links in the offline copy.
+  // Where a source opens in this Zirmeto, for the links in the offline copy.
   export let meetingUrl: (source: MeetingCatalogEntry) => string = () => "";
 
   const dispatch = createEventDispatcher<{
@@ -381,7 +381,7 @@
       <p class="ins-rename-error" role="status">{deleteError}</p>
     {/if}
     <!-- The run's facts on the left and, on the same row, the ways out of
-         Cassini (D-792): a markdown copy under one Export control, as the
+         Zirmeto (D-792): a markdown copy under one Export control, as the
          meeting sheet has, and the file itself in Files, where Nextcloud
          shares it. Where the sheet is narrow the facts stack on the left and
          the controls stack on the right, still side by side. -->

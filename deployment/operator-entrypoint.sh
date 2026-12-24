@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export CASSINI_LIB_DIR="${CASSINI_LIB_DIR:-/opt/cassini/lib}"
+export CASSINI_LIB_DIR="${CASSINI_LIB_DIR:-/opt/zirmeto/lib}"
 export LD_LIBRARY_PATH="${CASSINI_LIB_DIR}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-SITE_ROOT="${CASSINI_OPERATOR_SITE_ROOT:-/srv/cassini-site/published}"
+SITE_ROOT="${CASSINI_OPERATOR_SITE_ROOT:-/srv/zirmeto-site/published}"
 SITE_PARENT="$(dirname "$SITE_ROOT")"
 SITE_NAME="$(basename "$SITE_ROOT")"
 
 mkdir -p \
-  /var/lib/cassini-operator \
-  /var/lib/cassini-operator/jobs \
-  /var/lib/cassini-operator/cache \
-  /var/lib/cassini-operator/tmp \
+  /var/lib/zirmeto-operator \
+  /var/lib/zirmeto-operator/jobs \
+  /var/lib/zirmeto-operator/cache \
+  /var/lib/zirmeto-operator/tmp \
   "$SITE_ROOT"
 
 # Seeded-site sentinel is catalog.json, not index.html (D-531): a lightweight
@@ -34,15 +34,15 @@ fi
 
 if [[ ! -f "$SITE_ROOT/catalog.json" ]]; then
   rm -rf "${SITE_ROOT:?}"/*
-  cp /opt/cassini/cassini-viewer/dist/index.html "$SITE_ROOT/index.html"
-  cp -R /opt/cassini/cassini-viewer/dist/assets "$SITE_ROOT/assets"
+  cp /opt/zirmeto/zirmeto-viewer/dist/index.html "$SITE_ROOT/index.html"
+  cp -R /opt/zirmeto/zirmeto-viewer/dist/assets "$SITE_ROOT/assets"
   cat > "$SITE_ROOT/catalog.json" <<'EOF'
 {
   "version": "cassini.viewer.catalog.v1",
   "meetings": []
 }
 EOF
-  cat > "$SITE_ROOT/cassini.json" <<EOF
+  cat > "$SITE_ROOT/zirmeto.json" <<EOF
 {
   "kind": "site",
   "version": "cassini.site.v1",
@@ -54,4 +54,4 @@ EOF
 EOF
 fi
 
-exec /usr/local/bin/cassini-operator "$@"
+exec /usr/local/bin/zirmeto-operator "$@"

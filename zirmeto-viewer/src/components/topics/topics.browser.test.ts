@@ -365,7 +365,7 @@ describe("the Topics tab", () => {
     expect(history.getByRole("button", { name: "Show earlier revisions" }).query()).toBeNull();
   });
 
-  it("marks a topic whose definition is too long for Cassini, in the list and in its editor", async () => {
+  it("marks a topic whose definition is too long for Zirmeto, in the list and in its editor", async () => {
     library = { enabled: true, ready: true, library: [topic({ definitionTooLong: true, preparing: true }), topic({ tagId: "tag_ok", label: "hiring", definition: "Recruiting." })] };
     open();
     await page.getByRole("tab", { name: "Topics" }).click();
@@ -409,8 +409,8 @@ describe("the Topics tab", () => {
     library = { enabled: true, ready: true, library: [topic({}), topic({ tagId: "tag_wrap", label: "Wrapping up", definition: wording, revision: 2, starter: { position: "closing" } })] };
     const p = provider();
     p.loadTopicHistory = vi.fn(async () => ({ revisions: [
-      { revision: 1, kind: "create", label: "Wrapping up", definition: "An earlier wording.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: false, byCassini: true },
-      { revision: 2, kind: "definition", label: "Wrapping up", definition: wording, at: "2026-12-02T10:00:00Z", redacted: false, canRedact: false, byCassini: true },
+      { revision: 1, kind: "create", label: "Wrapping up", definition: "An earlier wording.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: false, byZirmeto: true },
+      { revision: 2, kind: "definition", label: "Wrapping up", definition: wording, at: "2026-12-02T10:00:00Z", redacted: false, canRedact: false, byZirmeto: true },
     ] }));
     open(p);
     await page.getByRole("tab", { name: "Topics" }).click();
@@ -418,10 +418,10 @@ describe("the Topics tab", () => {
     expect(page.getByText("Built-in", { exact: true }).elements()).toHaveLength(1);
     await page.getByRole("button", { name: "History of Wrapping up" }).click();
     const history = page.getByRole("region", { name: "History of Wrapping up" });
-    await expect.element(history.getByText(/Revision 2 · .* · reworded by Cassini/)).toBeVisible();
-    await expect.element(history.getByText(/Revision 1 · .* · added by Cassini/)).toBeVisible();
+    await expect.element(history.getByText(/Revision 2 · .* · reworded by Zirmeto/)).toBeVisible();
+    await expect.element(history.getByText(/Revision 1 · .* · added by Zirmeto/)).toBeVisible();
     await page.getByRole("button", { name: "Edit Wrapping up" }).click();
-    await expect.element(page.getByText(/Built-in topic\. Cassini looks for typical English phrases near the end of the meeting/)).toBeVisible();
+    await expect.element(page.getByText(/Built-in topic\. Zirmeto looks for typical English phrases near the end of the meeting/)).toBeVisible();
     expect(page.getByText(STARTER_EDIT_WARNING).query()).toBeNull();
     await page.getByLabelText("What is this topic about?").fill("How we end our calls.");
     await expect.element(page.getByText(STARTER_EDIT_WARNING)).toBeVisible();
@@ -433,7 +433,7 @@ describe("the Topics tab", () => {
     library = { enabled: true, ready: true, library: [topic({ preparing: true, broad: true, starter: { position: "anywhere" } })] };
     open();
     await page.getByRole("tab", { name: "Topics" }).click();
-    for (const [badge, says] of [["Preparing", "Cassini has not read this definition yet"], ["Very common", "The definition may be too general"], ["Built-in", "Built-in topic. Cassini looks for typical English phrases"]]) {
+    for (const [badge, says] of [["Preparing", "Zirmeto has not read this definition yet"], ["Very common", "The definition may be too general"], ["Built-in", "Built-in topic. Zirmeto looks for typical English phrases"]]) {
       const button = page.getByRole("button", { name: badge, exact: true });
       await button.click();
       await expect.element(button).toHaveAttribute("aria-expanded", "true");

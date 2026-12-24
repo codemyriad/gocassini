@@ -3,7 +3,7 @@
   // run it from a meeting's participant list, so it is not a step of what
   // happens after each meeting (docs/speaker-separation.md). The card, and
   // how its model downloads, is the one topic suggestions uses.
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModelInventory } from "./operator/types";
   import OptionalModelCard from "./OptionalModelCard.svelte";

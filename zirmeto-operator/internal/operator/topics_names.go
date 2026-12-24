@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"cassini-annotations/topicterms"
+	"zirmeto-annotations/topicterms"
 )
 
 // Draft names for recurring-topic proposals (docs/proposals/automatic-

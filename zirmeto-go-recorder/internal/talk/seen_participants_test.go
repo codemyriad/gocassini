@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gocassini/internal/config"
+	"zirmeto-nc/internal/config"
 )
 
 func TestSeenParticipantsIncludesLateJoinerAndSkipsGuests(t *testing.T) {

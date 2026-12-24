@@ -49,9 +49,9 @@ func (u searchUpstream) handler() http.HandlerFunc {
 			}
 			var b strings.Builder
 			b.WriteString(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">`)
-			b.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/</d:href></d:response>`)
+			b.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/</d:href></d:response>`)
 			for _, name := range u.visible {
-				b.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/` + name + `</d:href></d:response>`)
+				b.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/` + name + `</d:href></d:response>`)
 			}
 			b.WriteString(`</d:multistatus>`)
 			w.WriteHeader(http.StatusMultiStatus)

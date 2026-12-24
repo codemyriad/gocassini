@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// fakeTopicsCLI is a `cassini` stand-in for the topics worker. It keeps its
+// fakeTopicsCLI is a `zirmeto` stand-in for the topics worker. It keeps its
 // state in files under dir: the model revision, the passages an embed
 // writes, the calls it received, and optional failure switches.
 const fakeTopicsCLIScript = `#!/bin/sh
@@ -44,7 +44,7 @@ rev=$(cat "$D/revision")
 if [ "$cmd" = embed ]; then
   echo "$input" >> "$D/inputs"
   if [ -f "$D/draft" ] && [ -f "$input" ]; then
-    echo "cassini topics embed: unsupported-format: unsupported CASSINI_FORMAT=org.cassini.portable-meeting/2" >&2; exit 5
+    echo "zirmeto-nc topics embed: unsupported-format: unsupported CASSINI_FORMAT=org.cassini.portable-meeting/2" >&2; exit 5
   fi
   if [ -d "$input" ]; then
     payload=$(sha256sum "$input/transcript.words.v1.json" | cut -d' ' -f1)
@@ -68,7 +68,7 @@ if [ "$cmd" = embed ]; then
   exit 0
 fi
 if [ "$cmd" = embed-texts ]; then
-  if [ -f "$D/texts-exit" ]; then echo "cassini topics embed-texts: failed" >&2; exit "$(cat "$D/texts-exit")"; fi
+  if [ -f "$D/texts-exit" ]; then echo "zirmeto-nc topics embed-texts: failed" >&2; exit "$(cat "$D/texts-exit")"; fi
   # hold-texts keeps the command running until the test removes the file.
   if [ -f "$D/hold-texts" ]; then touch "$D/texts-held"; while [ -f "$D/hold-texts" ]; do sleep 0.02; done; fi
   # A text holding the marker in too-long is over the token cap.
@@ -162,11 +162,11 @@ func newTopicsTestRuntime(t *testing.T) (*Runtime, fakeTopicsCLI) {
 	t.Cleanup(cleanup)
 	cli := fakeTopicsCLI{t: t, dir: t.TempDir()}
 	t.Setenv("FAKE_TOPICS_DIR", cli.dir)
-	script := filepath.Join(t.TempDir(), "cassini")
+	script := filepath.Join(t.TempDir(), "zirmeto")
 	if err := os.WriteFile(script, []byte(fakeTopicsCLIScript), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	rt.cfg.CassiniBin = script
+	rt.cfg.ZirmetoBin = script
 	rt.cfg.ModelCacheRoot = t.TempDir()
 	cli.write("revision", "embeddinggemma-2-text-int8@rev1")
 	cli.write("passages", topicTestPassageLines(4))
@@ -424,7 +424,7 @@ func TestTopicsFailuresBackOffThenBlockAndRetryRequeues(t *testing.T) {
 	embedTopicTestControls(t, s)
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	cli.write("exit", "1")
-	cli.write("stderr", "cassini topics embed: onnx runtime crashed")
+	cli.write("stderr", "zirmeto-nc topics embed: onnx runtime crashed")
 	for i := 1; i <= topicMaxAttempts; i++ {
 		if _, err := s.store.db.Exec(`UPDATE topic_meeting SET retry_at=0 WHERE meeting_id=?`, name); err != nil {
 			t.Fatal(err)
@@ -455,14 +455,14 @@ func TestTopicsTranscriptReasonsAndModelFaults(t *testing.T) {
 	embedTopicTestControls(t, s)
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	cli.write("exit", "5")
-	cli.write("stderr", "cassini topics embed: transcript-has-no-words: the default transcript has no words")
+	cli.write("stderr", "zirmeto-nc topics embed: transcript-has-no-words: the default transcript has no words")
 	s.runOnce(ctx)
 	if row := topicRow(t, s, name); row.State != topicStateUnavailable || row.Reason != "transcript-has-no-words" {
 		t.Fatalf("no words: %+v", row)
 	}
 	other := publishTopicTestMeeting(t, s, "job-b", "transcript B", 1)
 	cli.write("exit", "4")
-	cli.write("stderr", "cassini topics embed: model fault: NaN")
+	cli.write("stderr", "zirmeto-nc topics embed: model fault: NaN")
 	s.runOnce(ctx)
 	if row := topicRow(t, s, other); row.State != topicStateBlocked || row.Reason != topicReasonModelFault {
 		t.Fatalf("model fault: %+v", row)
@@ -771,7 +771,7 @@ func TestTopicsANewDeliveryUnblocksAndAModelFaultKeepsAPendingPublish(t *testing
 		t.Fatalf("a publish during the faulty run wins: %+v", got)
 	}
 	cli.write("exit", "4")
-	cli.write("stderr", "cassini topics embed: model fault")
+	cli.write("stderr", "zirmeto-nc topics embed: model fault")
 	s.runOnce(ctx)
 	if got := topicRow(t, s, name); got.State != topicStateBlocked {
 		t.Fatalf("blocked: %+v", got)
@@ -1350,7 +1350,7 @@ func TestTopicsATooLongNoticeNamesOnlyTheDefinitionsStillTooLong(t *testing.T) {
 	}
 }
 
-// A `cassini topics versions` that does not answer (a stalled model cache)
+// A `zirmeto-nc topics versions` that does not answer (a stalled model cache)
 // ends at the timeout instead of holding versionsMu for good.
 func TestTopicsVersionsCallIsBounded(t *testing.T) {
 	s, cli := newTopicsTestService(t)

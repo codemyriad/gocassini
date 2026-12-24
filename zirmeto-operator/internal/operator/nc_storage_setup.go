@@ -16,7 +16,7 @@ func storageSetupPlan(probe ncStorageProbe) []storageSetupStep {
 		return nil
 	}
 	return []storageSetupStep{{
-		ID: "account", Action: "create_user", Title: "Create the Cassini recordings account",
+		ID: "account", Action: "create_user", Title: "Create the Zirmeto recordings account",
 		Args:    map[string]string{"user": ncRecordingsOwner, "display_name": ncRecordingsOwnerDisplayName},
 		Browser: true, Occ: "occ user:add " + ncRecordingsOwner,
 	}}

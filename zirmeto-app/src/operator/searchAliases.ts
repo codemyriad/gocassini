@@ -2,7 +2,7 @@
  * The spellings transcription produces for a name, as an administrator types
  * them: one name per line, its spellings separated by commas.
  *
- *     Cassini, casino, casini
+ *     Zirmeto, casino, casini
  *     Eisbuk, ice book
  *
  * A line is a group of equivalent terms — searching for any of them finds all

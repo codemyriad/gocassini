@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 import settingsPanelSource from "./SettingsPanel.svelte?raw";
 
@@ -85,7 +85,7 @@ describe("SettingsPanel summarisation step", () => {
     expect(settingsPanelSource).toContain("{t.field_template()}");
     expect(t.field_template()).toBe("Insight template");
     expect(settingsPanelSource).toContain("bind:value={summary.template}");
-    expect(settingsPanelSource).not.toContain('placeholder="summarise (the one Cassini ships)"');
+    expect(settingsPanelSource).not.toContain('placeholder="summarise (the one Zirmeto ships)"');
   });
 
   it("keeps a template this build has never heard of selectable", () => {
@@ -193,9 +193,9 @@ describe("SettingsPanel layout", () => {
 
 describe("SettingsPanel template picker", () => {
   it("opens on the shipped summary template, not a synthetic default", () => {
-    // "Default (the one Cassini ships)" named no template and disclosed no
+    // "Default (the one Zirmeto ships)" named no template and disclosed no
     // question, and the template it stood for is one of the options below it.
-    expect(settingsPanelSource).not.toContain("Default (the one Cassini ships)");
+    expect(settingsPanelSource).not.toContain("Default (the one Zirmeto ships)");
     expect(settingsPanelSource).toContain('const SHIPPED_SUMMARY_TEMPLATE = "summarise";');
     expect(settingsPanelSource).toContain("function resolveSummaryTemplate()");
     // Called from both fetches, not from whichever is written second: they are

@@ -17,7 +17,7 @@ import (
 type flakyNextcloud struct {
 	mu           sync.Mutex
 	userBody     string
-	userStatus   int    // GET /cloud/users/cassini (0 = the account exists)
+	userStatus   int    // GET /cloud/users/zirmeto (0 = the account exists)
 	createStatus int    // POST /cloud/users (0 = "already exists")
 	shareStatus  int    // GET shares (0 = ok)
 	shareBody    string // body when shareStatus != 0
@@ -40,16 +40,16 @@ func (f *flakyNextcloud) handler() http.Handler {
 		f.mu.Unlock()
 		switch {
 		case r.URL.Path == "/ocs/v2.php/apps/app_api/api/v1/users":
-			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":["admin","cassini"]}}`)
+			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":["admin","zirmeto"]}}`)
 		case r.URL.Path == "/ocs/v2.php/cloud/groups/admin":
 			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":{"users":["admin"]}}}`)
-		case r.URL.Path == "/ocs/v2.php/cloud/users/cassini" && r.Method == http.MethodGet:
+		case r.URL.Path == "/ocs/v2.php/cloud/users/zirmeto" && r.Method == http.MethodGet:
 			if userStatus != 0 {
 				w.WriteHeader(userStatus)
 				_, _ = io.WriteString(w, userBody)
 				return
 			}
-			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":{"id":"cassini"}}}`)
+			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":{"id":"zirmeto"}}}`)
 		case r.URL.Path == "/ocs/v2.php/cloud/users" && r.Method == http.MethodPost:
 			if createStatus != 0 {
 				w.WriteHeader(createStatus)
@@ -65,7 +65,7 @@ func (f *flakyNextcloud) handler() http.Handler {
 			w.WriteHeader(http.StatusCreated)
 		case r.Method == "PROPFIND":
 			w.WriteHeader(http.StatusMultiStatus)
-			_, _ = io.WriteString(w, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/</d:href><d:propstat><d:prop><oc:owner-id>cassini</oc:owner-id><nc:mount-type></nc:mount-type></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`)
+			_, _ = io.WriteString(w, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/</d:href><d:propstat><d:prop><oc:owner-id>zirmeto</oc:owner-id><nc:mount-type></nc:mount-type></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`)
 		case r.URL.Path == "/ocs/v2.php/apps/files_sharing/api/v1/shares":
 			if shareDelay > 0 {
 				select {
@@ -157,7 +157,7 @@ func TestStorageCheckRefusesRecordingOnlyForADefiniteAnswer(t *testing.T) {
 	})
 }
 
-// After a server reboot Cassini often starts before Nextcloud answers, and
+// After a server reboot Zirmeto often starts before Nextcloud answers, and
 // the one boot check leaves storage "degraded" with a notice telling everyone
 // new recordings can't be saved. The storage-usage tick looks again, but only
 // in that state: a healthy install costs no request, and a real fault is not

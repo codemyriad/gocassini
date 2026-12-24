@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/pkg/core/depacket"
-	"gocassini/pkg/core/store"
+	"zirmeto-nc/pkg/core/depacket"
+	"zirmeto-nc/pkg/core/store"
 
 	"github.com/pion/rtp"
 )

@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	ann "cassini-annotations"
+	ann "zirmeto-annotations"
 )
 
 // The POST body of annotations/meetings/<id> (D-737, design doc §3). It is

@@ -23,25 +23,25 @@ it("distinguishes pending, answered and failed searches and ignores superseded a
   };
   const answer: MeetingSearchOutcome = { status: "ok", coverage: { visible: 2, searched: 2 }, widened: false,
     hits: [{ meetingId: "m1", title: "Weekly meeting", dateLabel: "2026-09-28", roomId: "", roomName: "",
-      segmentId: "s1", startMs: 0, endMs: 1000, speakerId: "s1", matched: "exact", snippet: "Discuss cassini today" }] };
+      segmentId: "s1", startMs: 0, endMs: 1000, speakerId: "s1", matched: "exact", snippet: "Discuss zirmeto today" }] };
   const host = document.createElement("div"); document.body.append(host);
   const app = mount(App, { target: host, props: { dataProvider: provider } });
   const list = () => host.querySelector('[aria-label="Meeting list"]')!.textContent!;
   const search = page.getByRole("searchbox");
   try {
     await expect.poll(list).toContain("2 meetings");
-    await search.fill("cassini");
+    await search.fill("zirmeto");
     await expect.poll(list).toContain("Searching meetings…");
     expect(list()).not.toContain("Nothing matches");
     expect(list()).not.toContain("0 of 2 meetings");
     await expect.poll(() => requests.length).toBe(1);
     requests[0].resolve(answer);
     await expect.poll(list).toContain("1 of 2 meetings");
-    expect(list()).toContain("Discuss cassini today");
+    expect(list()).toContain("Discuss zirmeto today");
 
     await search.fill("no-match");
     await expect.poll(list).toContain("Searching meetings…");
-    expect(list()).not.toContain("Discuss cassini today");
+    expect(list()).not.toContain("Discuss zirmeto today");
     expect(list()).not.toContain("Weekly meeting");
     expect(list()).not.toContain("1 of 2 meetings");
     await expect.poll(() => requests.length).toBe(2);
@@ -54,7 +54,7 @@ it("distinguishes pending, answered and failed searches and ignores superseded a
     expect(requests[2].signal?.aborted).toBe(true);
     requests[2].resolve(answer);
     await new Promise(resolve => setTimeout(resolve, 30));
-    expect(list()).not.toContain("Discuss cassini today");
+    expect(list()).not.toContain("Discuss zirmeto today");
     expect(list()).toContain("Finding matching meetings…");
     await expect.poll(() => requests.length).toBe(4);
     requests[3].resolve({ status: "failed", message: "Search unavailable" });
@@ -67,7 +67,7 @@ it("distinguishes pending, answered and failed searches and ignores superseded a
     requests[4].resolve(answer);
     await expect.poll(list).toContain("2 meetings");
     expect(list()).not.toContain("Searching…");
-    expect(list()).not.toContain("Discuss cassini today");
+    expect(list()).not.toContain("Discuss zirmeto today");
   } finally {
     await unmount(app); host.remove();
     window.__CASSINI_VIEWER_BASE__ = previousBase;
@@ -120,7 +120,7 @@ it("does not promise a transcript search where none is offered", async () => {
   const { requests, list, cleanup } = searchHarness(undefined);
   try {
     await expect.poll(list).toContain("2 meetings");
-    await page.getByRole("searchbox").fill("cassini");
+    await page.getByRole("searchbox").fill("zirmeto");
     await expect.poll(list).toContain("Nothing matches");
     expect(list()).not.toContain("Searching meetings…");
     expect(list()).not.toContain("Finding matching meetings…");

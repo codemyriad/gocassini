@@ -49,7 +49,7 @@ func TestPrepareRegistersAnAudioUpload(t *testing.T) {
 	s := importHandlerService(t)
 	s.rt.settings.TranscriptStyle = "verbatim"
 	w := importDo(t, s, http.MethodPost, importsURLPath, "alice",
-		`{"prepare":true,"files":[{"stagedPath":".CassiniImports/call.mp3","sourceName":"call.mp3","expectedBytes":10,"kind":"audio","title":"Board call","recordedAt":"2026-03-11T09:30:00Z"}]}`)
+		`{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/call.mp3","sourceName":"call.mp3","expectedBytes":10,"kind":"audio","title":"Board call","recordedAt":"2026-03-11T09:30:00Z"}]}`)
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("prepare: %d %s", w.Code, w.Body.String())
 	}
@@ -62,10 +62,10 @@ func TestPrepareRegistersAnAudioUpload(t *testing.T) {
 		t.Fatalf("job: %+v", j)
 	}
 	for _, body := range []string{
-		`{"files":[{"stagedPath":".CassiniImports/call.mp3","kind":"audio"}]}`,
-		`{"files":[{"stagedPath":".CassiniImports/call.mp3","title":"Other"}]}`,
-		`{"prepare":true,"files":[{"stagedPath":".CassiniImports/b.mp3","expectedBytes":10,"kind":"audio"}]}`,
-		`{"prepare":true,"files":[{"stagedPath":".CassiniImports/c.opus","expectedBytes":10,"title":"Retro"}]}`,
+		`{"files":[{"stagedPath":".ZirmetoImports/call.mp3","kind":"audio"}]}`,
+		`{"files":[{"stagedPath":".ZirmetoImports/call.mp3","title":"Other"}]}`,
+		`{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/b.mp3","expectedBytes":10,"kind":"audio"}]}`,
+		`{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/c.opus","expectedBytes":10,"title":"Retro"}]}`,
 	} {
 		if w := importDo(t, s, http.MethodPost, importsURLPath, "alice", body); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", body, w.Code, w.Body.String())
@@ -206,11 +206,11 @@ func audioBuildRuntime(t *testing.T) *Runtime {
 	}
 }
 
-// fakeBuild stands in for `cassini build`: it records its arguments and
+// fakeBuild stands in for `zirmeto-nc build`: it records its arguments and
 // environment, and writes the meeting named by --out. body runs first.
 func fakeBuild(t *testing.T, body string) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "cassini")
+	bin := filepath.Join(t.TempDir(), "zirmeto")
 	script := `#!/bin/sh
 printf '%s\n' "$@" > "$0.args"
 env > "$0.env"
@@ -247,13 +247,13 @@ func (p *phaseLog) has(phase string) bool {
 	return false
 }
 
-// The build is the ordinary `cassini build`, given the title and start the
+// The build is the ordinary `zirmeto-nc build`, given the title and start the
 // person entered, and none of the operator's own credentials.
 func TestAudioBuildCarriesTheTitleAndNoOperatorSecrets(t *testing.T) {
 	t.Setenv(envAppSecret, "operator-secret")
 	rt := audioBuildRuntime(t)
 	bin := fakeBuild(t, "")
-	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
+	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{zirmetoBin: bin, rt: rt}}
 	dir := t.TempDir()
 	var phases phaseLog
 	out := filepath.Join(dir, "meeting.opus")
@@ -278,7 +278,7 @@ func TestAudioBuildCarriesTheTitleAndNoOperatorSecrets(t *testing.T) {
 func TestAudioBuildWaitsForARecordingAndCanBeCanceled(t *testing.T) {
 	rt := audioBuildRuntime(t)
 	bin := fakeBuild(t, "")
-	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
+	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{zirmetoBin: bin, rt: rt}}
 	if !rt.reserveRecordSlot() {
 		t.Fatal("reserve")
 	}
@@ -313,7 +313,7 @@ func TestAudioBuildYieldsToARecordingAndStartsAgain(t *testing.T) {
 	rt := audioBuildRuntime(t)
 	// The first run waits to be stopped; the second finishes.
 	bin := fakeBuild(t, `if [ ! -f "$0.ran" ]; then touch "$0.ran"; sleep 30; exit 1; fi`)
-	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
+	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{zirmetoBin: bin, rt: rt}}
 	dir := t.TempDir()
 	done := make(chan error, 1)
 	go func() {
@@ -390,7 +390,7 @@ func TestAnUploadStopsWaitingForTranscriptionInTheEnd(t *testing.T) {
 	rt := audioBuildRuntime(t)
 	rt.maxBuildResourceDeferrals = 1
 	bin := fakeBuild(t, "")
-	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
+	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{zirmetoBin: bin, rt: rt}}
 	dir := t.TempDir()
 	if err := imp.buildAudioMeetingOnce(context.Background(), rt, filepath.Join(dir, "audio.mkv"), filepath.Join(dir, "meeting.opus"), "Board call", "", "clean", time.Minute, true, nil); err != nil {
 		t.Fatal(err)
@@ -408,7 +408,7 @@ func TestAnUploadStopsWaitingForTranscriptionInTheEnd(t *testing.T) {
 func TestAnUploadGivesItsImportSlotBackWhileItsBuildWaits(t *testing.T) {
 	rt := audioBuildRuntime(t)
 	bin := fakeBuild(t, "")
-	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: rt}}
+	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{zirmetoBin: bin, rt: rt}}
 	pool := newImportSlotPool(1)
 	release, err := pool.acquire(context.Background())
 	if err != nil {

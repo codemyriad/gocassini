@@ -3,7 +3,7 @@
 Administrators configure **Published meetings in Nextcloud** in Operator >
 Storage. The default is **Keep forever**. A finite policy deletes the published
 `.opus` or transcription-only `.json`, including all its transcript and meeting notes, and removes the meeting
-from active Files, Cassini lists, search and annotations. Container retention
+from active Files, Zirmeto lists, search and annotations. Container retention
 remains independent; see [container retention](container-retention.md).
 
 Settings version 4 adds `nextcloud: { "meetings": { "forever": true } }`.
@@ -88,10 +88,10 @@ receipts and tag-job outcomes say `deleted` rather than `expired`; previews and
 operation listings present it as `deleted`, never as the policy's doing; and it
 additionally reclaims the job's whole local working footprint (capture, build
 workspace, seals, logs), keeping only the job and attempt rows as the log.
-Deletion is final from Cassini's side: the file lands in the service account's
+Deletion is final from Zirmeto's side: the file lands in the service account's
 own trash bin, which no regular user can see or restore, the bin empties on
 Nextcloud's schedule, and a file an administrator restores from it stays
-tombstoned and invisible to Cassini.
+tombstoned and invisible to Zirmeto.
 
 For a user-deleted meeting with a local job, recording the local disposal
 obligation and completing the remote deletion journal happen in one database

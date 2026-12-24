@@ -1,18 +1,18 @@
 ---
-title: Help translate Cassini
-description: Cassini's buttons, menus and messages come in eleven languages, translated by the people who use them. How to fix a word, finish a language, or ask for a new one.
+title: Help translate Zirmeto
+description: Zirmeto's buttons, menus and messages come in eleven languages, translated by the people who use them. How to fix a word, finish a language, or ask for a new one.
 source: docs/translations.md
 copied: "2026-11-11"
 ---
 
-Cassini's own words (its buttons, menus, headings and messages) are translated
+Zirmeto's own words (its buttons, menus, headings and messages) are translated
 on [Weblate](https://weblate.codemyriad.io/projects/cassini/), a website for
 translating software together. You don't need to know how to code, and you can
 fix a single word.
 
 ## What you can translate
 
-Everything Cassini itself says, inside Nextcloud and in a recording shared on
+Everything Zirmeto itself says, inside Nextcloud and in a recording shared on
 another website.
 
 What you can't translate there:
@@ -32,17 +32,17 @@ The two Germans match Nextcloud's: **Deutsch (Persönlich: Du)** gets the
 informal one, **Deutsch (Förmlich: Sie)** the formal one. A string not yet
 translated into formal German shows the informal German until it is.
 
-Cassini uses the language set in your Nextcloud account (**Personal settings ›
+Zirmeto uses the language set in your Nextcloud account (**Personal settings ›
 Personal info › Language**). If yours isn't on the list, you see English.
 
 New languages start with a machine translation, marked in Weblate as needing
-editing. People already see it in Cassini, so until someone has checked a
+editing. People already see it in Zirmeto, so until someone has checked a
 string it may read oddly in the app, and that is the most useful thing to fix.
 
 ## Fix or finish a translation
 
 1. Create an account at [weblate.codemyriad.io](https://weblate.codemyriad.io/accounts/register/).
-2. Open the [Cassini project](https://weblate.codemyriad.io/projects/cassini/)
+2. Open the [Zirmeto project](https://weblate.codemyriad.io/projects/cassini/)
    and choose your language.
 3. Pick a part: **nextcloud-app** is the Nextcloud app around the recordings,
    **nextcloud-viewer** is a meeting and its transcript, **nextcloud-common**
@@ -58,7 +58,7 @@ A few things that help:
   wherever your language needs it. The same goes for `{count:number|num}`,
   which becomes a number. Weblate warns you if one goes missing.
 - **Check the glossary.** It's in the panel beside each string and gives the
-  agreed translation of Cassini's terms (meeting, room, insight, tag). Using
+  agreed translation of Zirmeto's terms (meeting, room, insight, tag). Using
   the same word everywhere matters more than finding the perfect one.
 - **Say what you weren't sure about.** Use a string's comments to ask, or to
   explain a choice.
@@ -93,19 +93,19 @@ empty: Polish has no form for two, and 0 takes the "many" form.
 
 ## When you'll see it
 
-Translations are reviewed, then go into the next Cassini release. Once your
+Translations are reviewed, then go into the next Zirmeto release. Once your
 administrator updates the app, you'll see them in Nextcloud.
 
 ## Add your language
 
 If your language isn't on the list, you can ask for it from Weblate itself:
 
-1. Sign in to Weblate and open the [Cassini project](https://weblate.codemyriad.io/projects/cassini/).
+1. Sign in to Weblate and open the [Zirmeto project](https://weblate.codemyriad.io/projects/cassini/).
 2. Open any of the three parts (**nextcloud-app**, **nextcloud-viewer** or
    **nextcloud-common**) and choose **Start new translation**.
 3. Pick your language and send the request. Weblate lets us know.
 
-Weblate can't start the language on its own: Cassini has to be told that a
+Weblate can't start the language on its own: Zirmeto has to be told that a
 new language exists, which takes a small change to the app. We make that
 change, fill the language with a machine translation marked as needing
 editing, and let you know when it's in Weblate. From then on it works like any
@@ -113,13 +113,13 @@ other language:
 
 - Start with the strings people see most: **nextcloud-common**, then
   **nextcloud-viewer**.
-- Agree on your words for Cassini's terms (meeting, room, insight, tag) in the
+- Agree on your words for Zirmeto's terms (meeting, room, insight, tag) in the
   glossary early, so everyone translating your language uses the same ones.
 - If your language has more than two plural forms, check those strings first
   (see Numbers and plurals). Machine translation gets them wrong most often.
 
-The language goes into the next Cassini release. Any string not translated yet
+The language goes into the next Zirmeto release. Any string not translated yet
 shows in English until it is.
 
-You can also ask on GitHub, in an [issue](https://github.com/codemyriad/gocassini/issues/new)
+You can also ask on GitHub, in an [issue](https://github.com/codemyriad/zirmeto-nc/issues/new)
 named after your language, such as "Translation: Swedish".

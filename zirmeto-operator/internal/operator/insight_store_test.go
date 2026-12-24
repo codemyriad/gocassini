@@ -274,7 +274,7 @@ func TestInsightStoreRetryIsAnotherAttemptOnTheSameRun(t *testing.T) {
 		Status:       insightStatusSucceeded,
 		Provider:     "local",
 		Model:        "qwen3",
-		DocumentPath: "Cassini/insights/ins_0123456789abcdef.md",
+		DocumentPath: "Zirmeto/insights/ins_0123456789abcdef.md",
 	}); err != nil {
 		t.Fatalf("FinishAttempt(succeeded) error = %v", err)
 	}
@@ -368,7 +368,7 @@ func TestInsightStoreBeginAttemptRefusesARunThatIsNotQueuedOrFailed(t *testing.T
 
 	if err := store.FinishAttempt(ctx, "ins_0123456789abcdef", InsightOutcome{
 		Status:       insightStatusSucceeded,
-		DocumentPath: "Cassini/insights/ins_0123456789abcdef.md",
+		DocumentPath: "Zirmeto/insights/ins_0123456789abcdef.md",
 	}); err != nil {
 		t.Fatalf("FinishAttempt() error = %v", err)
 	}
@@ -490,7 +490,7 @@ func TestInsightStoreFinishAttemptRefusesARunThatIsNotRunning(t *testing.T) {
 	store := newInsightTestStore(t)
 	seedInsightRun(t, store, "ins_0123456789abcdef", "alice")
 
-	outcome := InsightOutcome{Status: insightStatusSucceeded, DocumentPath: "Cassini/insights/x.md"}
+	outcome := InsightOutcome{Status: insightStatusSucceeded, DocumentPath: "Zirmeto/insights/x.md"}
 	if err := store.FinishAttempt(ctx, "ins_0123456789abcdef", outcome); !errors.Is(err, errInsightRunNotRunning) {
 		t.Fatalf("FinishAttempt(queued) error = %v, want errInsightRunNotRunning", err)
 	}
@@ -513,7 +513,7 @@ func TestInsightStoreFailsRunsAnOperatorRestartStranded(t *testing.T) {
 	}
 	if err := store.FinishAttempt(ctx, "ins_00000000000000a3", InsightOutcome{
 		Status:       insightStatusSucceeded,
-		DocumentPath: "Cassini/insights/ins_00000000000000a3.md",
+		DocumentPath: "Zirmeto/insights/ins_00000000000000a3.md",
 	}); err != nil {
 		t.Fatalf("FinishAttempt() error = %v", err)
 	}

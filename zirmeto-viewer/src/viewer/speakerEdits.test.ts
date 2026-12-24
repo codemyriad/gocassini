@@ -82,14 +82,14 @@ describe("speaker edits documents", () => {
     expect(describeSpeakerEditsError(new SpeakerEditsError(400, "invalid", { detail: "label too long" }))).toMatch(/label too long$/);
     expect(describeSpeakerEditsError(new SpeakerEditsError(500, ""))).toBe("HTTP 500");
     // Missing voice separation says who can fix it, and where.
-    expect(describeSpeakerEditsError(new SpeakerEditsError(503, "diarization-unavailable"))).toMatch(/administrator can download it in Cassini's Settings/);
+    expect(describeSpeakerEditsError(new SpeakerEditsError(503, "diarization-unavailable"))).toMatch(/administrator can download it in Zirmeto's Settings/);
     // The operator's refusal for a meeting whose participant audio has gone.
     expect(describeSpeakerEditsError(new SpeakerEditsError(409, "unavailable", { reason: "no-source-audio" }))).toBe(
       get(LL).viewer.meeting.speaker_edits.reason_no_source_audio(),
     );
     // A rerun that was never published: who can fix it, and where.
     expect(describeSpeakerEditsError(new SpeakerEditsError(409, "unavailable", { reason: "unpublished-rebuild" }))).toMatch(
-      /not published\. An administrator can run it again from Cassini Admin\.$/,
+      /not published\. An administrator can run it again from Zirmeto Admin\.$/,
     );
     expect(describeSpeakerEditsError(new SpeakerEditsError(409, "unavailable", { reason: "later" }))).toMatch(/cannot be changed/);
     // Too many saves: when to try again, in whole minutes, never "0 min".

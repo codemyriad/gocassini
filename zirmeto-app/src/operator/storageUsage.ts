@@ -1,4 +1,4 @@
-import { numberFormat } from "cassini-viewer/i18n";
+import { numberFormat } from "zirmeto-viewer/i18n";
 import type { StorageUsageSource } from "./types";
 
 export interface StorageLoadSample {

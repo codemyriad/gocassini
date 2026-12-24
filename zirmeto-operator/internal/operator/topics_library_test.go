@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	ann "cassini-annotations"
-	"cassini-operator/internal/operator/appapi"
+	ann "zirmeto-annotations"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // topicLibraryService is the annotation routes with topic suggestions on,
@@ -22,7 +22,7 @@ import (
 func topicLibraryService(t *testing.T, visible ...string) (*annotationService, http.Handler, *topicsService) {
 	t.Helper()
 	nc := newAnnotationsNextcloud(t, visible...)
-	bin := fakeCassini(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_hiring", "hiring"})))
+	bin := fakeZirmeto(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_hiring", "hiring"})))
 	s, h := tagChangeService(t, nc.url, bin, seedTagChanges(t))
 	settings := s.rt.currentSettings()
 	settings.TopicSuggestions.Enabled = true
@@ -908,7 +908,7 @@ func TestLibraryAppearanceKeepsTheColourPickedForANewTag(t *testing.T) {
 
 // The starter library's author name is a valid user id. A person of that id
 // can read the library, but cannot write revisions that would pass for
-// Cassini's, nor redact the starter revisions as their author.
+// Zirmeto's, nor redact the starter revisions as their author.
 func TestTheStarterAuthorsUserIDCannotWriteTheLibrary(t *testing.T) {
 	_, h, topics := topicLibraryService(t, "MEETING1")
 	topic := decodeTopic(t, topicCall(h, http.MethodPost, "/library", "alice", createTopicBody("c1", "Roadmap", "What we plan to build.")))

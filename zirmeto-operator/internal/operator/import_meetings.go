@@ -58,7 +58,7 @@ type meetingImportRequest struct {
 	CreatedBy       string
 	LocalPath       string
 	Audience        []sharePrincipal
-	// Uploaded marks a meeting Cassini built here from an uploaded recording
+	// Uploaded marks a meeting Zirmeto built here from an uploaded recording
 	// (#505): it is filed under Uploaded meetings and stamped "uploaded"
 	// rather than "imported", since it came from no other archive.
 	Uploaded bool
@@ -102,7 +102,7 @@ func newMeetingImporter(cfg Config, exapp ExAppConfig, rt *Runtime, logger *log.
 		// import runs under its own size-scaled time limit (importTimeLimit).
 		// It keeps the default transport's proxy, as the client it replaced did.
 		cfg: exapp, logger: logger, client: &http.Client{Transport: importTransport(ncFilesUploadTimeout, true)},
-		cassiniBin: cfg.CassiniBin, rt: rt,
+		zirmetoBin: cfg.ZirmetoBin, rt: rt,
 	}}
 }
 
@@ -121,7 +121,7 @@ func importTransport(headerTimeout time.Duration, withProxy bool) *http.Transpor
 	return t
 }
 
-// importCLITimeout bounds each cassini subprocess the engine runs. Validation
+// importCLITimeout bounds each zirmeto subprocess the engine runs. Validation
 // re-reads the whole file, so long meetings take real time, but never hours.
 const importCLITimeout = 10 * time.Minute
 
@@ -166,10 +166,10 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		}
 	}
 	siteDir := filepath.Join(staging, "site")
-	// `cassini publish` re-checks the embedded integrity fail-closed (format
+	// `zirmeto-nc publish` re-checks the embedded integrity fail-closed (format
 	// tag, manifest digests, audio identity) and emits the one-entry catalog.
-	if err := imp.runCassini(ctx, []string{"publish", staged, "--out", siteDir}); err != nil {
-		if ctx.Err() == nil && cassiniRefusedTheFile(err) {
+	if err := imp.runZirmeto(ctx, []string{"publish", staged, "--out", siteDir}); err != nil {
+		if ctx.Err() == nil && zirmetoRefusedTheFile(err) {
 			return result, fmt.Errorf("%s: %w", importInvalidPrefix, err)
 		}
 		return result, fmt.Errorf("validate: %w", err)
@@ -207,7 +207,7 @@ func (imp *meetingImporter) run(ctx context.Context, req meetingImportRequest, r
 		return result, fmt.Errorf("the meeting carries no createdAtUtc timestamp, so retention could never establish its age; it cannot be imported")
 	}
 	result.CreatedAtUTC, result.RecordedAtLocal, result.RecordedAtUTC = times.CreatedAtUTC, times.RecordedAtLocal, times.RecordedAtUTC
-	if shown, err := runAnnotateShow(ctx, s.cassiniBin, staged); err == nil {
+	if shown, err := runAnnotateShow(ctx, s.zirmetoBin, staged); err == nil {
 		if digest := strings.TrimSpace(shown.AudioOpusSHA256); digest != "" {
 			result.ContentID = "mtg_" + strings.ToLower(digest)
 		}
@@ -436,7 +436,7 @@ func (imp *meetingImporter) ingestSearchRows(ctx context.Context, name, local, c
 	if rt == nil || rt.searchStore == nil {
 		return false
 	}
-	words, err := transcriptWordsFromOpus(ctx, imp.sink.cassiniBin, local)
+	words, err := transcriptWordsFromOpus(ctx, imp.sink.zirmetoBin, local)
 	if err != nil {
 		imp.logf("import search ingest: %s: %v", name, err)
 		if err := rt.searchStore.MarkUnavailable(ctx, name, searchIngestReasonUnreadable); err != nil {
@@ -466,12 +466,12 @@ func (imp *meetingImporter) logf(format string, args ...any) {
 	}
 }
 
-// inspectMeetingTimes runs `cassini inspect --meeting-times`: the same reader
+// inspectMeetingTimes runs `zirmeto-nc inspect --meeting-times`: the same reader
 // retention uses to establish a delivered meeting's age.
 func (imp *meetingImporter) inspectMeetingTimes(ctx context.Context, file string) (meetingTimes, error) {
 	ctx, cancel := context.WithTimeout(ctx, importCLITimeout)
 	defer cancel()
-	cmd := cassiniCommand(ctx, imp.sink.cassiniBin, "inspect", "--meeting-times", file)
+	cmd := zirmetoCommand(ctx, imp.sink.zirmetoBin, "inspect", "--meeting-times", file)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -485,25 +485,25 @@ func (imp *meetingImporter) inspectMeetingTimes(ctx context.Context, file string
 	return times, nil
 }
 
-func (imp *meetingImporter) runCassini(ctx context.Context, args []string) error {
+func (imp *meetingImporter) runZirmeto(ctx context.Context, args []string) error {
 	ctx, cancel := context.WithTimeout(ctx, importCLITimeout)
 	defer cancel()
-	cmd := cassiniCommand(ctx, imp.sink.cassiniBin, args...)
+	cmd := zirmetoCommand(ctx, imp.sink.zirmetoBin, args...)
 	var output bytes.Buffer
 	cmd.Stdout = &output
 	cmd.Stderr = &output
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("cassini %s: %w: %s", args[0], err, tailOfOutput(output.String()))
+		return fmt.Errorf("zirmeto %s: %w: %s", args[0], err, tailOfOutput(output.String()))
 	}
 	return nil
 }
 
-// cassiniRefusedTheFile tells a CLI run that refused the file from one that
+// zirmetoRefusedTheFile tells a CLI run that refused the file from one that
 // could not do its work. The CLI exits 1 either way, so only an exit with a
 // code counts (not a process killed by a time limit, nor a binary that would
 // not start), and not one whose output says the disk is full. Read as an
 // invalid file, it is shown as one (#510); anything else is a plain failure.
-func cassiniRefusedTheFile(err error) bool {
+func zirmetoRefusedTheFile(err error) bool {
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() <= 0 {
 		return false
@@ -511,13 +511,13 @@ func cassiniRefusedTheFile(err error) bool {
 	return !strings.Contains(strings.ToLower(err.Error()), "no space left on device")
 }
 
-// cassiniCommand prepares one run of the cassini CLI on a file a caller
+// zirmetoCommand prepares one run of the zirmeto CLI on a file a caller
 // supplied. Two things every such run needs: its own process group with a
 // cancel that kills the group, so a canceled import does not leave an ffmpeg
 // grandchild reading the file to the end (`inspect` and `annotate` spawn one
 // for Opus input); and an environment without the operator's own credentials,
 // since any logged-in caller can make the operator run this (D-700).
-func cassiniCommand(ctx context.Context, bin string, args ...string) *exec.Cmd {
+func zirmetoCommand(ctx context.Context, bin string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = contextChildEnv(os.Environ())
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

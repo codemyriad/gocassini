@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/portable"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // buildArtifactFn is the function used to transcribe an MKV into a bundle
@@ -33,7 +33,7 @@ type buildOptions struct {
 	// was built with, so its audio, and the marks bound to it, stay the same.
 	audioEncode string
 	// title and recordedAt describe a meeting the input cannot: an uploaded
-	// audio file has no Cassini report, so the operator passes what the
+	// audio file has no Zirmeto report, so the operator passes what the
 	// person entered. Empty keeps the defaults (the --out name; no time).
 	title      string
 	recordedAt string
@@ -42,7 +42,7 @@ type buildOptions struct {
 func runBuild(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	opts := buildOptions{device: "auto", transcription: transcribe.DefaultBuildConfig().TranscriptionMode}
 
-	fs := flag.NewFlagSet("cassini build", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc build", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&opts.transcription, "transcription", opts.transcription, "transcription: off or on (installed model required)")
 	fs.StringVar(&opts.outDir, "out", "", "output .meeting bundle directory or portable .opus file")
@@ -54,10 +54,10 @@ func runBuild(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	fs.StringVar(&opts.audioEncode, "audio-encode", "", "meeting audio encode policy: "+transcribe.AudioEncodeMatchSource+" (default, sized from the sources) or "+transcribe.AudioEncodeFixed64k+" (to rebuild a meeting first built with it, before D-850)")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini build ./runs/meeting.run --out "./2026-03-11 Weekly Sync.opus"
-  cassini build /path/to/meeting.mkv --out "./2026-03-11 Weekly Sync.opus"
-  cassini build ./runs/meeting.run --out ./meetings/meeting.meeting
-  cassini build /path/to/meeting.mkv --out ./meetings/meeting.meeting
+  zirmeto-nc build ./runs/meeting.run --out "./2026-03-11 Weekly Sync.opus"
+  zirmeto-nc build /path/to/meeting.mkv --out "./2026-03-11 Weekly Sync.opus"
+  zirmeto-nc build ./runs/meeting.run --out ./meetings/meeting.meeting
+  zirmeto-nc build /path/to/meeting.mkv --out ./meetings/meeting.meeting
 
 `+"\n")
 		fs.PrintDefaults()
@@ -242,7 +242,7 @@ func resolveBuildInput(inputPath string) (buildInput, error) {
 				RecordingPath: recordingPath,
 			}, nil
 		case "csr":
-			return buildInput{}, fmt.Errorf("run bundle contains %s, but cassini build currently requires an MKV recording", bundle.Manifest.Recording.Format)
+			return buildInput{}, fmt.Errorf("run bundle contains %s, but zirmeto-nc build currently requires an MKV recording", bundle.Manifest.Recording.Format)
 		default:
 			return buildInput{}, fmt.Errorf("unsupported run bundle recording format %q", bundle.Manifest.Recording.Format)
 		}

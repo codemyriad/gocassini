@@ -17,7 +17,7 @@ while IFS= read -r path || [[ -n "$path" ]]; do
     continue
   fi
   case "$path" in
-    cassini-app/*|cassini-viewer/*|cassini-operator/*|cassini-microsite/*) ;;
+    zirmeto-app/*|zirmeto-viewer/*|zirmeto-operator/*|zirmeto-microsite/*) ;;
     *) relevant=true ;;
   esac
 done

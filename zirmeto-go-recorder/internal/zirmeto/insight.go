@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -10,13 +10,13 @@ import (
 	"os"
 	"strings"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/insight/workflows"
-	"gocassini/internal/meetingcontext"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/insight/workflows"
+	"zirmeto-nc/internal/meetingcontext"
+	"zirmeto-nc/internal/transcribe"
 )
 
-// `cassini insight run` asks one question of several meetings and keeps the
+// `zirmeto-nc insight run` asks one question of several meetings and keeps the
 // answer.
 //
 // It is the pipeline summary turned inside out. The summary is a step that runs
@@ -27,7 +27,7 @@ import (
 // from outside the pipeline, and it never exits 0 without producing something.
 //
 // It reads context bundles off disk rather than fetching them, which keeps the
-// two credentials apart: `cassini meetings context --json` fetches meetings as
+// two credentials apart: `zirmeto-nc meetings context --json` fetches meetings as
 // the user, and this reads what that wrote. That also makes the command usable
 // against a bundle a colleague sent you, and testable with no Nextcloud at all.
 
@@ -154,10 +154,10 @@ func printInsightUsage(w io.Writer) {
 	fmt.Fprint(w, `Ask one question of several meetings and keep the answer.
 
 Usage:
-  cassini insight run --context ./ctx.json
-  cassini insight run --context ./a.json --context ./b.json --out ./Insight.md
-  cassini insight run --context ./ctx.json --record ./insight.json
-  cassini insight workflows
+  zirmeto-nc insight run --context ./ctx.json
+  zirmeto-nc insight run --context ./a.json --context ./b.json --out ./Insight.md
+  zirmeto-nc insight run --context ./ctx.json --record ./insight.json
+  zirmeto-nc insight workflows
 
 Commands:
   run        Run one workflow over one or more context bundles
@@ -170,17 +170,17 @@ Commands:
 // It exists so that "which prompts will this deployment actually send?" has an
 // answer that does not involve reading the source of the binary you happen to
 // have. The operator's GET operator/settings/workflows is this command with
-// --json: cassini-operator is a separate Go module and cannot import the
+// --json: zirmeto-operator is a separate Go module and cannot import the
 // registry, so the CLI is the only bridge, and one implementation behind both
 // is what keeps the panel and the runner from describing different sets.
 func runInsightWorkflows(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini insight workflows", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc insight workflows", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "emit the registry as JSON, including each workflow's full instruction")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini insight workflows
-  cassini insight workflows --json
+  zirmeto-nc insight workflows
+  zirmeto-nc insight workflows --json
 
 List the workflows this deployment can run, each identified by id, version
 and the SHA-256 of the exact bytes it sends — which is what an insight
@@ -190,7 +190,7 @@ assumed to match.
 --json adds each workflow's instruction verbatim: the system prompt with its
 template already spliced in, byte for byte as the model receives it.
 
-Naming one on `+"`cassini insight run --workflow <id>`"+` runs it.
+Naming one on `+"`zirmeto-nc insight run --workflow <id>`"+` runs it.
 
 Custom templates are read from the directory `+workflows.TemplatesDirEnv+`
 names, one <id>.md file each (front matter: name, description, version; the body
@@ -255,33 +255,33 @@ template someone added never disappears without a reason.
 
 func runInsightRun(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var contexts repeatedPath
-	fs := flag.NewFlagSet("cassini insight run", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc insight run", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.Var(&contexts, "context", "path to a cassini.meetings.context.v1 JSON bundle; repeat for several")
-	workflowID := fs.String("workflow", workflows.SummariseID, "workflow to run; `cassini insight workflows` lists them")
+	fs.Var(&contexts, "context", "path to a zirmeto.meetings.context.v1 JSON bundle; repeat for several")
+	workflowID := fs.String("workflow", workflows.SummariseID, "workflow to run; `zirmeto-nc insight workflows` lists them")
 	// Only a workflow carrying insight.QuestionPlaceholder has anywhere to put
 	// this, and insight.Run refuses it both ways — a question given to a
 	// workflow with no slot for it would be dropped without being asked, and one
 	// withheld from a workflow that needs it would send the placeholder to the
 	// model. So the flag exists but decides nothing: the workflow's own bytes do.
-	question := fs.String("question", "", "the question to ask, for a workflow that takes one; `cassini insight workflows` shows which do")
-	wantSHA := fs.String("workflow-sha256", "", "refuse to run (exit 6) unless the workflow's content hash is this one, as `cassini insight workflows` printed it")
+	question := fs.String("question", "", "the question to ask, for a workflow that takes one; `zirmeto-nc insight workflows` shows which do")
+	wantSHA := fs.String("workflow-sha256", "", "refuse to run (exit 6) unless the workflow's content hash is this one, as `zirmeto-nc insight workflows` printed it")
 	model := fs.String("model", "", "override the model the configured endpoint is asked for")
 	outPath := fs.String("out", "", "write the insight to this .md file instead of stdout")
 	recordPath := fs.String("record", "", "also write the run record to this .json file")
 	timestamps := fs.Bool("timestamps", false, "show each passage's start time in the context the model reads, so it can cite where a claim was made")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini insight run --context ./ctx.json
-  cassini insight run --context ./a.json --context ./b.json --out ./Insight.md
-  cassini insight run --context ./ctx.json --record ./insight.json
+  zirmeto-nc insight run --context ./ctx.json
+  zirmeto-nc insight run --context ./a.json --context ./b.json --out ./Insight.md
+  zirmeto-nc insight run --context ./ctx.json --record ./insight.json
 
 Run one workflow over the meetings in one or more context bundles and write the
-answer. A bundle is what `+"`cassini meetings context <ids...> --json --out`"+` writes;
+answer. A bundle is what `+"`zirmeto-nc meetings context <ids...> --json --out`"+` writes;
 each --context adds one, and they reach the model in the order you name them.
 
 Most workflows ask their own question and take none of yours. A workflow that
-does take one says so in `+"`cassini insight workflows`"+`, and then --question is
+does take one says so in `+"`zirmeto-nc insight workflows`"+`, and then --question is
 required: a question given to a workflow with no room for it would be dropped
 without being asked, so both mistakes are refused rather than guessed at.
 
@@ -290,7 +290,7 @@ it was produced from, which workflow version and content hash, which endpoint
 and model answered, and when. --record writes the same record as JSON beside it,
 so a grading harness reads one pair rather than parsing the document.
 
-The endpoint comes from the same environment as `+"`cassini build`"+`, resolved in
+The endpoint comes from the same environment as `+"`zirmeto-nc build`"+`, resolved in
 layers: LLM_BASE_URL (or OPENROUTER_API_KEY for OpenRouter), then SUMMARY_BASE_URL
 / SUMMARY_MODEL, then INSIGHT_BASE_URL / INSIGHT_MODEL. An insight therefore runs
 on the summary endpoint unless it is given one of its own, which is how a
@@ -325,7 +325,7 @@ is not a warning:
 	}
 	if len(contexts) == 0 {
 		fmt.Fprintln(stderr, "insight run needs at least one --context bundle to read")
-		fmt.Fprintln(stderr, "hint=write one with `cassini meetings context <meeting-id>... --json --out ./ctx.json`")
+		fmt.Fprintln(stderr, "hint=write one with `zirmeto-nc meetings context <meeting-id>... --json --out ./ctx.json`")
 		return 2
 	}
 
@@ -363,7 +363,7 @@ is not a warning:
 		return 2
 	}
 
-	// The same environment `cassini build` reads, resolved the same way, so a
+	// The same environment `zirmeto-nc build` reads, resolved the same way, so a
 	// host that publishes summaries can run insights without a second thing to
 	// configure — and then INSIGHT_* on top, so a deployment that wants a larger
 	// model for an ad-hoc question can say so without moving the summary step
@@ -391,7 +391,7 @@ is not a warning:
 	// Where the "wrote this file" lines go. Naming a file on stdout is only safe
 	// while stdout is not itself the document: with no --out the frontmatter has
 	// to start at byte 0 or it is not frontmatter, and a line printed ahead of it
-	// silently makes the provenance block inert. `cassini meetings context`
+	// silently makes the provenance block inert. `zirmeto-nc meetings context`
 	// guards its own line for the same reason.
 	notes := stdout
 	if strings.TrimSpace(*outPath) == "" {
@@ -477,7 +477,7 @@ func insightExitCode(reason insight.Reason) int {
 
 // readContextBundles decodes every named bundle, in the order given.
 //
-// One unreadable bundle fails the whole run, matching `cassini meetings
+// One unreadable bundle fails the whole run, matching `zirmeto-nc meetings
 // context`: an answer assembled from the bundles that happened to load is an
 // answer to a different question than the one that was asked, and it looks
 // right.

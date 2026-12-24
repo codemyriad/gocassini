@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -9,11 +9,11 @@ import (
 	"io"
 	"strings"
 
-	"gocassini/internal/inspect"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
 )
 
-// `cassini meetings rename`: the agent's side of the meeting rename (D-862).
+// `zirmeto-nc meetings rename`: the agent's side of the meeting rename (D-862).
 // A thin wrapper over the annotate route — the title is one set-title op, so
 // it lands in the meeting file through the same durable path as a mark, and
 // everyone with access to the meeting sees it. Access to the meeting is the
@@ -21,7 +21,7 @@ import (
 
 func runMeetingsRename(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings rename", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings rename", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	clearTitle := fs.Bool("clear", false, "restore the default title (the room name, or both participants of a 1:1) instead of setting one")
@@ -30,13 +30,13 @@ func runMeetingsRename(ctx context.Context, args []string, stdout, stderr io.Wri
 	asJSON := fs.Bool("json", false, "emit the app's answer as JSON")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings rename <meeting-id> <title> [--actor-kind agent|person] [--json]
-  cassini meetings rename <meeting-id> --clear
+  zirmeto-nc meetings rename <meeting-id> <title> [--actor-kind agent|person] [--json]
+  zirmeto-nc meetings rename <meeting-id> --clear
 
 Rename one meeting. The new title shows for everyone with access to the
 meeting and travels inside its portable file. --clear removes the custom
 title, so the meeting falls back to its recorded default. Use
-`+"`cassini meetings list`"+` to find the id.
+`+"`zirmeto-nc meetings list`"+` to find the id.
 
 `)
 		fs.PrintDefaults()
@@ -86,7 +86,7 @@ title, so the meeting falls back to its recorded default. Use
 	}
 	meetingID := strings.TrimSpace(positionals[0])
 	if meetingID == "" || meetingID == "." || meetingID == ".." {
-		fmt.Fprintf(stderr, "rename configuration error: %q is not a meeting id; run `cassini meetings list` to find one\n", meetingID)
+		fmt.Fprintf(stderr, "rename configuration error: %q is not a meeting id; run `zirmeto-nc meetings list` to find one\n", meetingID)
 		return 2
 	}
 	title := ""
@@ -134,7 +134,7 @@ title, so the meeting falls back to its recorded default. Use
 	id := inspect.Token(firstNonBlank(answer.MeetingID, meetingID))
 	if *clearTitle {
 		fmt.Fprintf(stdout, "cleared=%s revision=%d caller=%s\n", id, answer.Revision, cfg.user)
-		fmt.Fprintln(stdout, "note=the meeting shows its default title again; `cassini meetings list` prints the effective one")
+		fmt.Fprintln(stdout, "note=the meeting shows its default title again; `zirmeto-nc meetings list` prints the effective one")
 		return 0
 	}
 	// The title is free text, so it goes last.

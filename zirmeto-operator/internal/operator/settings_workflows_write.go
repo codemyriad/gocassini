@@ -83,8 +83,8 @@ func (rt *Runtime) templatesRoot() (string, error) {
 	if dir == "" {
 		return "", errors.New("no templates directory is configured")
 	}
-	if strings.TrimSpace(rt.cfg.CassiniBin) == "" {
-		return "", errors.New("no cassini binary is configured, so a template cannot be checked")
+	if strings.TrimSpace(rt.cfg.ZirmetoBin) == "" {
+		return "", errors.New("no zirmeto binary is configured, so a template cannot be checked")
 	}
 	return dir, nil
 }
@@ -223,7 +223,7 @@ func (rt *Runtime) checkTemplateFile(r *http.Request, dir, id string, data []byt
 	if err := os.WriteFile(filepath.Join(staging, id+".md"), data, 0o644); err != nil {
 		return workflowView{}, fmt.Errorf("write the candidate template: %w", err)
 	}
-	entries, warning, err := readWorkflowRegistry(r.Context(), strings.TrimSpace(rt.cfg.CassiniBin), staging)
+	entries, warning, err := readWorkflowRegistry(r.Context(), strings.TrimSpace(rt.cfg.ZirmetoBin), staging)
 	if err != nil {
 		return workflowView{}, err
 	}

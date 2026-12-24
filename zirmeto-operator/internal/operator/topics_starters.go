@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
-	ann "cassini-annotations"
-	"cassini-annotations/startertopics"
+	ann "zirmeto-annotations"
+	"zirmeto-annotations/startertopics"
 )
 
 const starterOrigin = "starter:"
@@ -23,8 +23,8 @@ type starterScoringPolicy struct {
 
 var starterPolicy = starterScoringPolicy{MinWords: 4, Similarity: 0.61, Margin: 0.015, OpeningMS: 300000, ClosingMS: 120000}
 
-// starterAuthor is the actor recorded for library changes Cassini makes.
-const starterAuthor = "Cassini starter library"
+// starterAuthor is the actor recorded for library changes Zirmeto makes.
+const starterAuthor = "Zirmeto starter library"
 
 // installStarters brings the library up to the catalogue, one library
 // version at a time and each version once: on opt-in, and on a server already
@@ -114,7 +114,7 @@ func addStarters(ctx context.Context, tx *sql.Tx, version int, now int64) error 
 // tagInUseByLabel is the tag the indexed recordings use for label, whoever
 // may read them: the one on the most recordings, then the one spelled exactly
 // so, then the smallest id. A tag that is a library topic already is
-// not offered. Only a starter asks: its name is Cassini's own, so taking the
+// not offered. Only a starter asks: its name is Zirmeto's own, so taking the
 // id tells nobody that a meeting they cannot read carries the word.
 func tagInUseByLabel(ctx context.Context, tx *sql.Tx, label string) (string, bool, error) {
 	var id string
@@ -129,7 +129,7 @@ func tagInUseByLabel(ctx context.Context, tx *sql.Tx, label string) (string, boo
 	return id, err == nil, err
 }
 
-// rewordStarters moves starters still on a definition Cassini shipped earlier
+// rewordStarters moves starters still on a definition Zirmeto shipped earlier
 // to the current one, as a recorded edit. An edited definition has another
 // hash and is left alone.
 func rewordStarters(ctx context.Context, tx *sql.Tx, now int64) error {
@@ -180,7 +180,7 @@ func rewordStarters(ctx context.Context, tx *sql.Tx, now int64) error {
 }
 
 // currentStarter is the starter a library topic still is: it came from the
-// catalogue and holds a definition Cassini wrote. An earlier wording keeps the
+// catalogue and holds a definition Zirmeto wrote. An earlier wording keeps the
 // cue rules until installStarters replaces it.
 func currentStarter(origin, definitionSHA string) *startertopics.Starter {
 	for i := range startertopics.Catalog {

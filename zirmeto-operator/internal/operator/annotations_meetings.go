@@ -113,7 +113,7 @@ func (s *annotationService) meetingAnnotations(ctx context.Context, caller, meet
 
 // showMeeting reads the recording as the caller and reports what it carries.
 func (s *annotationService) showMeeting(ctx context.Context, caller, meetingID, relPath string) (annotateResult, error) {
-	staging, err := os.MkdirTemp("", "cassini-annotations-*")
+	staging, err := os.MkdirTemp("", "zirmeto-annotations-*")
 	if err != nil {
 		return annotateResult{}, &annotateFailure{status: http.StatusInternalServerError, public: "annotations unavailable", cause: err}
 	}
@@ -134,7 +134,7 @@ func (s *annotationService) showMeeting(ctx context.Context, caller, meetingID, 
 		return annotateResult{}, &annotateFailure{
 			status: http.StatusBadGateway,
 			public: "the recording's annotations could not be read",
-			cause:  fmt.Errorf("cassini annotate show meeting=%s: %w", meetingID, err),
+			cause:  fmt.Errorf("zirmeto-nc annotate show meeting=%s: %w", meetingID, err),
 		}
 	}
 	return result, nil

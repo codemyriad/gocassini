@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"gocassini/internal/insight"
+	"zirmeto-nc/internal/insight"
 )
 
 // Custom templates (D-819).
@@ -74,7 +74,7 @@ const maxCustomTemplateBytes = 256 << 10
 const maxCustomIDRunes = 200
 
 // customIDPattern is the operator's llmTemplateIDPattern: the id ends up on a
-// `cassini insight run --workflow` command line and in a settings field, and a
+// `zirmeto-nc insight run --workflow` command line and in a settings field, and a
 // file whose stem could not be named there could never be chosen.
 var customIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 

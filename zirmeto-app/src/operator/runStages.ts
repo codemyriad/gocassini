@@ -5,7 +5,7 @@
 // is live.
 import { buildTimeWithoutSummary, processesCapture, spanMs, stageTimes, stepTime, summaryTime } from "./processingSpeed";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import type { Job, JobAttempt, JobDetailResponse } from "./types";
 
 const copy = () => get(LL).app.operator.run_stages;

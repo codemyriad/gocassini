@@ -86,7 +86,7 @@ type readinessCheck struct {
 // ID is stable, so the app can word the step in its reader's language (D-921),
 // with Params for the values Label embeds; Label stays the English. Every ID
 // the operator and the recorder can send is listed in
-// cassini-app/src/operator/doctorCatalog.json (doctor_catalog_test.go).
+// zirmeto-app/src/operator/doctorCatalog.json (doctor_catalog_test.go).
 type readinessStep struct {
 	ID       string          `json:"id,omitempty"`
 	Label    string          `json:"label"`
@@ -247,7 +247,7 @@ func testRoomToken(raw string) string {
 }
 
 // appAPIProxyPath is how AppAPI addresses an ExApp through Nextcloud. A URL
-// containing it points at Cassini, never at Talk.
+// containing it points at Zirmeto, never at Talk.
 const appAPIProxyPath = "/apps/app_api/proxy/"
 
 // talkBackendMisconfigured reports why the configured Talk backend URL cannot
@@ -255,10 +255,10 @@ const appAPIProxyPath = "/apps/app_api/proxy/"
 //
 // CASSINI_TALK_BACKEND_URL is the base the operator calls Talk on. Talk's OWN
 // recording configuration needs the opposite direction — the AppAPI proxy URL
-// where Talk reaches Cassini — and the two are easy to swap, because both are
+// where Talk reaches Zirmeto — and the two are easy to swap, because both are
 // "the Talk backend URL" in conversation.
 //
-// Swapped, every Talk request goes through the proxy to Cassini itself,
+// Swapped, every Talk request goes through the proxy to Zirmeto itself,
 // Nextcloud answers with an HTML 404, nothing parses as OCS, and the probe
 // reports "Could not read Talk settings. Check Nextcloud connectivity and TLS"
 // — a true sentence whose remedy is a dead end, because connectivity and TLS
@@ -280,10 +280,10 @@ func (rt *Runtime) talkBackendURLProblem() (params readinessParams, message stri
 		return nil, ""
 	}
 	if u, err := url.Parse(raw); err == nil && strings.Contains(u.Path, appAPIProxyPath) {
-		return readinessParams{"variant": "app_api_proxy"}, "Cassini's configured Talk backend URL addresses Cassini's own AppAPI proxy, so requests for Talk's settings never reach Talk. Clear CASSINI_TALK_BACKEND_URL unless a deployment genuinely needs an override; Talk sends the correct backend URL with each recording request."
+		return readinessParams{"variant": "app_api_proxy"}, "Zirmeto's configured Talk backend URL addresses Zirmeto's own AppAPI proxy, so requests for Talk's settings never reach Talk. Clear CASSINI_TALK_BACKEND_URL unless a deployment genuinely needs an override; Talk sends the correct backend URL with each recording request."
 	}
 	if rt.readinessBackendURL() == "" {
-		return readinessParams{"variant": "not_a_base_url"}, "Cassini's configured Talk backend URL is not a usable base URL. It must be a plain http(s) URL with no query or fragment. Clear CASSINI_TALK_BACKEND_URL unless a deployment genuinely needs an override."
+		return readinessParams{"variant": "not_a_base_url"}, "Zirmeto's configured Talk backend URL is not a usable base URL. It must be a plain http(s) URL with no query or fragment. Clear CASSINI_TALK_BACKEND_URL unless a deployment genuinely needs an override."
 	}
 	return nil, ""
 }
@@ -305,7 +305,7 @@ func (rt *Runtime) runConnectionProbe(ctx context.Context, room string) ([]readi
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, args...)
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, args...)
 	cmd.Env = rt.recordChildEnv()
 	// Probe output is a small JSON document; upstream protocol logs stay out of
 	// both responses and operator logs because they may contain private details.
@@ -350,7 +350,7 @@ func (rt *Runtime) runConnectionProbe(ctx context.Context, room string) ([]readi
 // This target checks the media host needed for recording and publication.
 // Optional speech-model readiness has its own processing row.
 func (rt *Runtime) runDoctorProbe(ctx context.Context) ([]readinessCheck, error) {
-	bin := strings.TrimSpace(rt.cfg.CassiniBin)
+	bin := strings.TrimSpace(rt.cfg.ZirmetoBin)
 	if bin == "" {
 		return nil, errors.New("no recorder binary configured")
 	}
@@ -438,7 +438,7 @@ func (rt *Runtime) runDoctorProbe(ctx context.Context) ([]readinessCheck, error)
 // raise something, it should raise a row that says what to do about it — not
 // ffprobe's presence, reported to somebody who has never heard of ffprobe.
 //
-// workdir and workdir.writable are one fact to a reader: whether Cassini can
+// workdir and workdir.writable are one fact to a reader: whether Zirmeto can
 // use its recording volume. They are reported separately because they fail for
 // different reasons, which matters to doctor and not to this list, so they
 // collapse into one row carrying the worse of the two.
@@ -555,7 +555,7 @@ func (rt *Runtime) runReadinessProbesLocked(ctx context.Context, scope readiness
 		if hostErr != nil {
 			host = []readinessCheck{{
 				ID: "host", State: "warn", Code: "host_checks_unavailable",
-				Message: "Cassini could not check disk space and ffmpeg on the recording volume.",
+				Message: "Zirmeto could not check disk space and ffmpeg on the recording volume.",
 				Action:  "recheck",
 				Steps:   []readinessStep{{ID: "check_media_host", Label: "Check the recorder's media tools and its recording volume, then run the checks again"}},
 			}}
@@ -574,13 +574,13 @@ func (rt *Runtime) runReadinessProbesLocked(ctx context.Context, scope readiness
 		if strings.TrimSpace(rt.cfg.TalkSharedSecret) != "" && rt.talkBackendMisconfigured() == "" && !rt.validTestRoom(room) {
 			// The connection check needs a room token. It used to refuse until
 			// somebody pasted a room URL into a form, which is the one piece of
-			// configuration Cassini can do for itself. Created once and kept,
+			// configuration Zirmeto can do for itself. Created once and kept,
 			// so the test recording below reuses the same conversation.
 			if created, createdOwner, err := rt.ensureTestRoom(ctx, room, s.state.TestRoomOwner, ""); err == nil {
 				s.mu.Lock()
 				next := s.state
 				next.TestRoomURL = created
-				// Cassini's own provisioning user, when the check made this
+				// Zirmeto's own provisioning user, when the check made this
 				// room itself. Recorded rather than blanked: it is the truth,
 				// it still does not match the administrator reading the panel,
 				// and it is what lets the room's continued existence be
@@ -599,7 +599,7 @@ func (rt *Runtime) runReadinessProbesLocked(ctx context.Context, scope readiness
 		if roomErr != nil {
 			checks = append(checks, readinessCheck{
 				ID: "talk.discovery", State: "needs_action", Code: "test_room_unavailable",
-				Message: "Cassini could not create the conversation it checks the connection with. Check that Talk is installed and that Cassini's account may create conversations.",
+				Message: "Zirmeto could not create the conversation it checks the connection with. Check that Talk is installed and that Zirmeto's account may create conversations.",
 				Steps:   []readinessStep{{ID: "enable_talk", Label: "Confirm the Talk app is enabled, then run this check again"}},
 			})
 		} else if strings.TrimSpace(rt.cfg.TalkSharedSecret) != "" && rt.validTestRoom(room) && rt.talkBackendMisconfigured() == "" {
@@ -626,7 +626,7 @@ func (rt *Runtime) runReadinessProbesLocked(ctx context.Context, scope readiness
 				checks = append(checks, *hpb)
 			}
 		}
-		// A room Cassini made can be deleted — by an administrator tidying up,
+		// A room Zirmeto made can be deleted — by an administrator tidying up,
 		// or with the whole Talk database. Nothing about the stored URL changes
 		// when that happens: it still parses, so validTestRoom still accepts
 		// it, and every future check fails against a conversation that is gone
@@ -713,10 +713,10 @@ func (rt *Runtime) readinessWithOptional(ctx context.Context, includeOptional bo
 	}
 	if failed {
 		addWithSteps("configuration", "needs_action", "setup_store_unreadable",
-			"Cassini could not read its saved recording setup, so its Talk credentials cannot be confirmed.",
+			"Zirmeto could not read its saved recording setup, so its Talk credentials cannot be confirmed.",
 			"repair_configuration",
-			readinessStep{ID: "restore_setup_store", Label: "Check that Cassini's persistent volume is mounted and writable, then restore recording-setup.json from a backup if it is missing"},
-			readinessStep{ID: "reenable_app", Label: "Disable and re-enable Cassini in Nextcloud, which re-runs its setup"})
+			readinessStep{ID: "restore_setup_store", Label: "Check that Zirmeto's persistent volume is mounted and writable, then restore recording-setup.json from a backup if it is missing"},
+			readinessStep{ID: "reenable_app", Label: "Disable and re-enable Zirmeto in Nextcloud, which re-runs its setup"})
 	}
 	access := ncAccessSubstrate.snapshot(rt.resolvedPublishSinkName())
 	// Parsed only to tell "a check has run" from "none has". How OLD it is rides
@@ -732,7 +732,7 @@ func (rt *Runtime) readinessWithOptional(ctx context.Context, includeOptional bo
 	} else if !access.Applicable {
 		add("storage", "not_verified", "storage_not_probed", "The Nextcloud storage check does not apply to this publish destination. Verify storage with a test recording.", "test_recording")
 	} else if ncAccessSubstrate.recordingRefusal() != "" {
-		add("storage", "needs_action", "storage_admission_blocked", "Cassini currently blocks recording on its stored storage status. Review the storage details below and check again after repairing them.", "setup_storage")
+		add("storage", "needs_action", "storage_admission_blocked", "Zirmeto currently blocks recording on its stored storage status. Review the storage details below and check again after repairing them.", "setup_storage")
 	} else if storageTimeErr != nil {
 		// No parseable timestamp means no storage check has ever run here — an
 		// absence, not a verdict (D-798). Age is a separate matter: the branches
@@ -758,11 +758,11 @@ func (rt *Runtime) readinessWithOptional(ctx context.Context, includeOptional bo
 		// playback" either. That sentence was this row apologising for what it
 		// could not establish, back when no test recording could be run at all.
 		// The Test recording row says it now, where a reader can act on it.
-		resp.Checks = append(resp.Checks, readinessCheck{ID: "storage", State: "passed", Code: "storage_ready", Message: "Cassini can store recordings in Nextcloud: its own account exists, its recordings folder is writable, and Nextcloud's sharing API answers. Whether its shares are accepted is the Recording sharing check.", CheckedAt: access.CheckedAt})
+		resp.Checks = append(resp.Checks, readinessCheck{ID: "storage", State: "passed", Code: "storage_ready", Message: "Zirmeto can store recordings in Nextcloud: its own account exists, its recordings folder is writable, and Nextcloud's sharing API answers. Whether its shares are accepted is the Recording sharing check.", CheckedAt: access.CheckedAt})
 	} else {
 		// Not "below": the button leaves this panel for the Storage section, so
 		// a reader told to look down the page looks in the wrong place.
-		resp.Checks = append(resp.Checks, readinessCheck{ID: "storage", State: "needs_action", Code: "storage_incomplete", Message: "Cassini cannot store or share recordings in Nextcloud yet. The storage details name the step that failed.", Action: "setup_storage", CheckedAt: access.CheckedAt})
+		resp.Checks = append(resp.Checks, readinessCheck{ID: "storage", State: "needs_action", Code: "storage_incomplete", Message: "Zirmeto cannot store or share recordings in Nextcloud yet. The storage details name the step that failed.", Action: "setup_storage", CheckedAt: access.CheckedAt})
 	}
 	if access.Applicable {
 		// Whether Nextcloud's sharing settings let those shares be made at all
@@ -774,10 +774,10 @@ func (rt *Runtime) readinessWithOptional(ctx context.Context, includeOptional bo
 	}
 	if strings.TrimSpace(rt.cfg.TalkSharedSecret) == "" {
 		addWithSteps("talk.handoff", "needs_action", "recording_secret_missing",
-			"Cassini has no recording secret. It creates one when it starts and keeps it on its data volume, and that did not succeed.", "",
-			readinessStep{ID: "check_data_volume_secret", Label: "Check that Cassini's data volume is mounted and writable: the secret is saved next to its database"},
-			readinessStep{ID: "restart_app_new_secret", Label: "Then restart Cassini by disabling and re-enabling it in Nextcloud's apps, which creates the secret again"},
-			readinessStep{ID: "set_recording_secret", Label: "Or set one yourself in `CASSINI_TALK_RECORDING_SECRET`, in Cassini's deploy options. A secret set there always wins"})
+			"Zirmeto has no recording secret. It creates one when it starts and keeps it on its data volume, and that did not succeed.", "",
+			readinessStep{ID: "check_data_volume_secret", Label: "Check that Zirmeto's data volume is mounted and writable: the secret is saved next to its database"},
+			readinessStep{ID: "restart_app_new_secret", Label: "Then restart Zirmeto by disabling and re-enabling it in Nextcloud's apps, which creates the secret again"},
+			readinessStep{ID: "set_recording_secret", Label: "Or set one yourself in `CASSINI_TALK_RECORDING_SECRET`, in Zirmeto's deploy options. A secret set there always wins"})
 	}
 	if params, refusal := rt.talkBackendURLProblem(); refusal != "" {
 		// Ahead of the room check: no room can make this work, and "choose a
@@ -816,7 +816,7 @@ func (rt *Runtime) readinessWithOptional(ctx context.Context, includeOptional bo
 	// there to wait for.
 	if !hasReadinessRow(resp.Checks, "talk.hpb") {
 		add("talk.hpb", "not_verified", "hpb_not_checked",
-			"Whether Talk has a High Performance Backend has not been established yet, and Cassini can only record through one.",
+			"Whether Talk has a High Performance Backend has not been established yet, and Zirmeto can only record through one.",
 			"recheck")
 	}
 	// The credential belongs to that same row. It used to have one of its own,
@@ -1138,10 +1138,10 @@ func (rt *Runtime) recordingSetupHandler(w http.ResponseWriter, r *http.Request)
 	}
 	if body.Action == "arm_test" {
 		// Make one rather than demanding one. The room is the only thing this
-		// test ever needed configured, and Cassini can create it — in the name
+		// test ever needed configured, and Zirmeto can create it — in the name
 		// of whoever pressed the button, because Talk's Start recording action
 		// belongs to a conversation's moderators and a room created by
-		// Cassini's own account leaves an administrator unable to record in it.
+		// Zirmeto's own account leaves an administrator unable to record in it.
 		//
 		// Unless this request named a room. A caller who supplies one has
 		// chosen it deliberately — the installed-ExApp e2e arms the test
@@ -1155,7 +1155,7 @@ func (rt *Runtime) recordingSetupHandler(w http.ResponseWriter, r *http.Request)
 			if err != nil {
 				s.mu.Unlock()
 				rt.logger.Printf("ERROR: could not prepare a test room: %v", err)
-				writeCodedJSONError(w, 502, "test_room_create_failed", "Cassini could not create a test room in Talk. Check that Talk is installed and reachable, then try again.")
+				writeCodedJSONError(w, 502, "test_room_create_failed", "Zirmeto could not create a test room in Talk. Check that Talk is installed and reachable, then try again.")
 				return
 			}
 			next.TestRoomURL = created
@@ -1213,13 +1213,13 @@ func (rt *Runtime) recordingConfigurationRefusal(req TriggerRequest) string {
 	unreadable := rt.recordingSetup.loadFailed
 	rt.recordingSetup.mu.Unlock()
 	if unreadable && secret == "" {
-		return "Cassini could not read its saved recording setup. Ask an administrator to restore recording-setup.json and restart Cassini."
+		return "Zirmeto could not read its saved recording setup. Ask an administrator to restore recording-setup.json and restart Zirmeto."
 	}
 	if secret == "" {
-		return "Talk recording needs its signaling internal secret. Open Cassini → Operator → Doctor to configure it."
+		return "Talk recording needs its signaling internal secret. Open Zirmeto → Operator → Doctor to configure it."
 	}
 	if strings.TrimSpace(rt.cfg.TalkSharedSecret) == "" {
-		return "Talk recording credentials are unavailable. Open Cassini → Operator → Doctor."
+		return "Talk recording credentials are unavailable. Open Zirmeto → Operator → Doctor."
 	}
 	// Diagnostic results are advisory: the administrator may have repaired
 	// Nextcloud or HPB since the probe. The recorder validates the live path.

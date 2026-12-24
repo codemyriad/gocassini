@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Connect an agent" (D-813): the address of Cassini's MCP server and the
+  // "Connect an agent" (D-813): the address of Zirmeto's MCP server and the
   // three steps that connect an agent to it, for every user — the person who
   // can read the meetings is the person who connects the agent, so this is not
   // an administrator's setting.
@@ -31,9 +31,9 @@
   // Other clients' configuration and the CLI live in the guide, so the panel
   // stays three steps long.
   const DOCS_URL =
-    "https://github.com/codemyriad/gocassini/blob/main/docs/agent-meeting-access.md#7-connect-an-agent-over-mcp";
+    "https://github.com/codemyriad/zirmeto-nc/blob/main/docs/agent-meeting-access.md#7-connect-an-agent-over-mcp";
 
-  $: claudeCommand = `claude mcp add --transport http cassini ${connection.endpoint} --header "Authorization: Bearer ${passwordPlaceholder}"`;
+  $: claudeCommand = `claude mcp add --transport http zirmeto ${connection.endpoint} --header "Authorization: Bearer ${passwordPlaceholder}"`;
 </script>
 
 <aside class="agent-panel" aria-labelledby="agent-panel-title">

@@ -2,7 +2,7 @@
 // imports API, and Nextcloud's sharee search.
 //
 // Staging deliberately does NOT go through the operator. The browser PUTs the
-// file over Nextcloud's own WebDAV into `.CassiniImports/` in the caller's
+// file over Nextcloud's own WebDAV into `.ZirmetoImports/` in the caller's
 // Files — same origin, session cookie plus requesttoken, the transport the
 // Files app itself uses — so the operator API keeps its small-JSON-only
 // invariant and the large transfer rides infrastructure already sized for it.
@@ -10,14 +10,14 @@
 // a successful import.
 
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
-import { resolvePublishedUrl } from "cassini-viewer/dataProvider";
-import type { ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/imports";
-import { formatImportFileLimit, maxImportFileBytes } from "cassini-viewer/imports";
+import { LL } from "zirmeto-viewer/i18n";
+import { resolvePublishedUrl } from "zirmeto-viewer/dataProvider";
+import type { ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "zirmeto-viewer/imports";
+import { formatImportFileLimit, maxImportFileBytes } from "zirmeto-viewer/imports";
 
 // The staging folder inside the caller's Files. Must match the operator's
 // importStagingDir — it refuses staged paths anywhere else.
-const STAGING_DIR = ".CassiniImports";
+const STAGING_DIR = ".ZirmetoImports";
 
 interface NextcloudWindowGlobals {
   requestToken?: string;
@@ -118,7 +118,7 @@ export async function stageImportUpload(
   const name = stagedName(file.name);
   const stagedPath = `${STAGING_DIR}/${name}`;
   // An audio file is registered as such, with the meeting's title and start
-  // (#505); a Cassini file says both itself.
+  // (#505); a Zirmeto file says both itself.
   const kind = audio ? { kind: "audio", title: audio.title, ...(audio.recordedAt ? { recordedAt: audio.recordedAt } : {}) } : {};
   const prepared = await importsRequest<{ imports: ImportJobRecord[] }>(
     "",

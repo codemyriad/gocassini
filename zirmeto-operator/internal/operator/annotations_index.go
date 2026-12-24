@@ -6,7 +6,7 @@ import "context"
 // durable store also owns desired documents and pending archive synchronization.
 // Imports must preserve unconfirmed edits. Nil means writes are unavailable.
 type annotationIndex interface {
-	// Record replaces what is known about opusName with what `cassini annotate`
+	// Record replaces what is known about opusName with what `zirmeto-nc annotate`
 	// reported for its file.
 	Record(ctx context.Context, opusName string, result annotateResult) error
 	MarkUnavailable(ctx context.Context, opusName, reason string) error

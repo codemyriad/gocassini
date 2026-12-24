@@ -19,15 +19,15 @@ import (
 	"syscall"
 	"time"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
-// GET published/meetings-context?id=…&id=… — one cassini.meetings.context.v1
+// GET published/meetings-context?id=…&id=… — one zirmeto.meetings.context.v1
 // document for a set of meetings the caller may read (D-717).
 //
-// The document must be byte-identical to what `cassini meetings context` prints
+// The document must be byte-identical to what `zirmeto-nc meetings context` prints
 // for the same meetings, and "identical" is only true by construction if there
-// is one implementation. cassini-operator and gocassini are separate Go modules
+// is one implementation. zirmeto-operator and zirmeto are separate Go modules
 // with no dependency between them, so the operator cannot import the contract
 // package the CLI renders from — it invokes the CLI, exactly as the build, seal
 // and publish stages already do, and streams what it printed.
@@ -108,9 +108,9 @@ func (c ExAppConfig) meetingsContextHandler(logger *log.Logger) http.Handler {
 	if !c.appAPIActive() || c.PublishSink != publishSinkNextcloudFiles {
 		return nil
 	}
-	if strings.TrimSpace(c.CassiniBin) == "" {
+	if strings.TrimSpace(c.ZirmetoBin) == "" {
 		if logger != nil {
-			logger.Printf("meetings context: no cassini binary configured — published/%s is not served", meetingsContextPath)
+			logger.Printf("meetings context: no zirmeto binary configured — published/%s is not served", meetingsContextPath)
 		}
 		return nil
 	}
@@ -191,7 +191,7 @@ func (d *contextDocument) Close() error {
 	return err
 }
 
-// meetingsContextDocument renders one cassini.meetings.context.v1 document for
+// meetingsContextDocument renders one zirmeto.meetings.context.v1 document for
 // the meetings request names, read as caller. An id the caller may not read
 // fails the whole bundle with a 404 — the same answer as an absent id. Every
 // failure is a *readFailure.
@@ -207,7 +207,7 @@ func (c ExAppConfig) meetingsContextDocument(ctx context.Context, client *http.C
 		return nil, readFail(http.StatusNotFound, "")
 	}
 
-	staging, err := os.MkdirTemp("", "cassini-meetings-context-*")
+	staging, err := os.MkdirTemp("", "zirmeto-meetings-context-*")
 	if err != nil {
 		if logger != nil {
 			logger.Printf("meetings context: create staging directory: %v", err)
@@ -294,7 +294,7 @@ func parseMeetingsContextRequest(query url.Values) (meetingsContextRequest, erro
 	//
 	// A repeated `id` is still accepted, because a caller reaching the operator
 	// directly (the CLI, a test, a standalone deploy) is not behind that proxy
-	// and the golden test compares against `cassini meetings context A B C`.
+	// and the golden test compares against `zirmeto-nc meetings context A B C`.
 	// Only the app's wire format changed.
 	raw := query["id"]
 	if joined := strings.TrimSpace(query.Get("ids")); joined != "" {
@@ -568,7 +568,7 @@ func (c ExAppConfig) renderMeetingsContext(ctx context.Context, staging, catalog
 	var stderr truncatingBuffer
 	stderr.remaining = 8 << 10
 
-	cmd := exec.CommandContext(ctx, c.CassiniBin, args...)
+	cmd := exec.CommandContext(ctx, c.ZirmetoBin, args...)
 	cmd.Stdout = newCappedWriter(out, "context bundle", maxContextDocumentBytes)
 	cmd.Stderr = &stderr
 	// Not os.Environ(): this child reads three staged files and prints a
@@ -591,7 +591,7 @@ func (c ExAppConfig) renderMeetingsContext(ctx context.Context, staging, catalog
 	}
 	if runErr != nil {
 		if logger != nil {
-			logger.Printf("meetings context: cassini meetings context failed: %v: %s", runErr, strings.TrimSpace(stderr.buf.String()))
+			logger.Printf("meetings context: zirmeto-nc meetings context failed: %v: %s", runErr, strings.TrimSpace(stderr.buf.String()))
 		}
 		return nil, 0, runErr
 	}
@@ -610,7 +610,7 @@ func (c ExAppConfig) renderMeetingsContext(ctx context.Context, staging, catalog
 		// meetings say nothing", which is a claim no failure is allowed to make.
 		document.Close()
 		if logger != nil {
-			logger.Printf("meetings context: cassini printed no document: %s", strings.TrimSpace(stderr.buf.String()))
+			logger.Printf("meetings context: zirmeto printed no document: %s", strings.TrimSpace(stderr.buf.String()))
 		}
 		return nil, 0, errors.New("the context bundle is empty")
 	}

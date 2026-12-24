@@ -334,10 +334,10 @@ func TestListJobsOrdersNewestFirst(t *testing.T) {
 	}
 }
 
-func TestLoadConfigRejectsMissingCassiniBin(t *testing.T) {
+func TestLoadConfigRejectsMissingZirmetoBin(t *testing.T) {
 	repoRoot := makeFakeOperatorRepoRoot(t)
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
-	t.Setenv("CASSINI_BIN", filepath.Join(repoRoot, "bin", "missing-cassini"))
+	t.Setenv("CASSINI_BIN", filepath.Join(repoRoot, "bin", "missing-zirmeto"))
 
 	_, exitCode, err := loadConfig(nil, ioDiscard{})
 	if err == nil {
@@ -346,7 +346,7 @@ func TestLoadConfigRejectsMissingCassiniBin(t *testing.T) {
 	if exitCode != 2 {
 		t.Fatalf("exitCode = %d, want 2 err=%v", exitCode, err)
 	}
-	if !strings.Contains(err.Error(), "cassini binary") {
+	if !strings.Contains(err.Error(), "zirmeto binary") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -358,7 +358,7 @@ func TestRunStartupReportsResolvedExAppPublishSink(t *testing.T) {
 	repoRoot := makeFakeOperatorRepoRoot(t)
 	dataRoot := t.TempDir()
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
-	t.Setenv(envAppID, "gocassini")
+	t.Setenv(envAppID, "zirmeto")
 	t.Setenv(envAppVersion, "test")
 	t.Setenv(envAppSecret, "test-app-secret")
 	t.Setenv(envNextcloudURL, "https://cloud.example.test")
@@ -377,7 +377,7 @@ func TestRunStartupReportsResolvedExAppPublishSink(t *testing.T) {
 		"--db", filepath.Join(dataRoot, "jobs.sqlite3"),
 		"--work-root", filepath.Join(dataRoot, "jobs"),
 		"--site-root", filepath.Join(dataRoot, "site"),
-		"--cassini-bin", filepath.Join(repoRoot, "bin", "cassini"),
+		"--zirmeto-bin", filepath.Join(repoRoot, "bin", "zirmeto"),
 	}
 	cfg, exitCode, err := loadConfig(args, ioDiscard{})
 	if err != nil || exitCode != 0 {
@@ -407,18 +407,18 @@ func TestRunStartupReportsResolvedExAppPublishSink(t *testing.T) {
 }
 
 // The published read surface shells out to the CLI, and ExAppConfig is loaded
-// before --cassini-bin is resolved, so the binary reaches it by assignment in
+// before --zirmeto-bin is resolved, so the binary reaches it by assignment in
 // Run. Without that assignment a deployment configured only by flag serves no
 // published/meetings-context at all — and does so quietly, since the route is
 // simply not mounted rather than mounted and broken (D-717).
-func TestRunMountsMeetingsContextWithTheFlagResolvedCassiniBin(t *testing.T) {
+func TestRunMountsMeetingsContextWithTheFlagResolvedZirmetoBin(t *testing.T) {
 	ncAccessSubstrate.reset()
 	t.Cleanup(ncAccessSubstrate.reset)
 
 	repoRoot := makeFakeOperatorRepoRoot(t)
 	dataRoot := t.TempDir()
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
-	t.Setenv(envAppID, "gocassini")
+	t.Setenv(envAppID, "zirmeto")
 	t.Setenv(envAppVersion, "test")
 	t.Setenv(envAppSecret, "test-app-secret")
 	t.Setenv(envNextcloudURL, "https://cloud.example.test")
@@ -433,15 +433,15 @@ func TestRunMountsMeetingsContextWithTheFlagResolvedCassiniBin(t *testing.T) {
 	t.Setenv(envTalkSignalingInternalSecret, "test-signaling-secret")
 	// The point of the test: the image env the ExApp images bake is absent, so
 	// the flag is the only source of the path.
-	t.Setenv(envCassiniBin, "")
+	t.Setenv(envZirmetoBin, "")
 
-	cassiniBin := filepath.Join(repoRoot, "bin", "cassini")
+	zirmetoBin := filepath.Join(repoRoot, "bin", "zirmeto")
 	args := []string{
 		"--bind", "127.0.0.1:0",
 		"--db", filepath.Join(dataRoot, "jobs.sqlite3"),
 		"--work-root", filepath.Join(dataRoot, "jobs"),
 		"--site-root", filepath.Join(dataRoot, "site"),
-		"--cassini-bin", cassiniBin,
+		"--zirmeto-bin", zirmetoBin,
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -450,12 +450,12 @@ func TestRunMountsMeetingsContextWithTheFlagResolvedCassiniBin(t *testing.T) {
 	if code := Run(ctx, args, &stdout, &stderr); code != 0 {
 		t.Fatalf("Run() = %d, want 0\nstdout:\n%s\nstderr:\n%s", code, stdout.String(), stderr.String())
 	}
-	if logs := stderr.String(); strings.Contains(logs, "no cassini binary configured") {
-		t.Fatalf("published/meetings-context was not mounted even though --cassini-bin was given\nlogs:\n%s", logs)
+	if logs := stderr.String(); strings.Contains(logs, "no zirmeto binary configured") {
+		t.Fatalf("published/meetings-context was not mounted even though --zirmeto-bin was given\nlogs:\n%s", logs)
 	}
 }
 
-func TestLoadConfigUsesCassiniPrefixedWorkerEnvAndBasePath(t *testing.T) {
+func TestLoadConfigUsesZirmetoPrefixedWorkerEnvAndBasePath(t *testing.T) {
 	repoRoot := makeFakeOperatorRepoRoot(t)
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
 	t.Setenv("CASSINI_MAX_RECORD_WORKERS", "2")
@@ -496,11 +496,11 @@ func TestLoadConfigAllowsExplicitPathsOutsideRepo(t *testing.T) {
 		_ = os.Chdir(cwd)
 	}()
 
-	cassiniBin := filepath.Join(tmp, "cassini")
-	if err := os.WriteFile(cassiniBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatalf("write cassini bin: %v", err)
+	zirmetoBin := filepath.Join(tmp, "zirmeto")
+	if err := os.WriteFile(zirmetoBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatalf("write zirmeto bin: %v", err)
 	}
-	t.Setenv("CASSINI_BIN", cassiniBin)
+	t.Setenv("CASSINI_BIN", zirmetoBin)
 	t.Setenv("CASSINI_OPERATOR_DB_PATH", filepath.Join(tmp, "runtime", "jobs.sqlite3"))
 	t.Setenv("CASSINI_OPERATOR_WORK_ROOT", filepath.Join(tmp, "runtime", "jobs"))
 	t.Setenv("CASSINI_OPERATOR_SITE_ROOT", filepath.Join(tmp, "runtime", "site"))
@@ -515,8 +515,8 @@ func TestLoadConfigAllowsExplicitPathsOutsideRepo(t *testing.T) {
 	if cfg.RepoRoot != "" {
 		t.Fatalf("repoRoot = %q, want empty outside repo", cfg.RepoRoot)
 	}
-	if cfg.CassiniBin != cassiniBin {
-		t.Fatalf("cassiniBin = %q, want %q", cfg.CassiniBin, cassiniBin)
+	if cfg.ZirmetoBin != zirmetoBin {
+		t.Fatalf("zirmetoBin = %q, want %q", cfg.ZirmetoBin, zirmetoBin)
 	}
 	if cfg.DBPath != filepath.Join(tmp, "runtime", "jobs.sqlite3") {
 		t.Fatalf("dbPath = %q", cfg.DBPath)
@@ -529,11 +529,11 @@ func TestLoadConfigRedirectsBakedDefaultsUnderPersistentStorage(t *testing.T) {
 	// All four roots must redirect under APP_PERSISTENT_STORAGE.
 	repoRoot := makeFakeOperatorRepoRoot(t)
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
-	t.Setenv("APP_PERSISTENT_STORAGE", "/nc_app_gocassini_data")
-	t.Setenv("CASSINI_OPERATOR_DB_PATH", "/var/lib/cassini-operator/jobs.sqlite3")
-	t.Setenv("CASSINI_OPERATOR_WORK_ROOT", "/var/lib/cassini-operator/jobs")
-	t.Setenv("CASSINI_OPERATOR_SITE_ROOT", "/srv/cassini-site/published")
-	t.Setenv("CASSINI_CACHE_ROOT", "/var/lib/cassini-operator/models")
+	t.Setenv("APP_PERSISTENT_STORAGE", "/nc_app_zirmeto_data")
+	t.Setenv("CASSINI_OPERATOR_DB_PATH", "/var/lib/zirmeto-operator/jobs.sqlite3")
+	t.Setenv("CASSINI_OPERATOR_WORK_ROOT", "/var/lib/zirmeto-operator/jobs")
+	t.Setenv("CASSINI_OPERATOR_SITE_ROOT", "/srv/zirmeto-site/published")
+	t.Setenv("CASSINI_CACHE_ROOT", "/var/lib/zirmeto-operator/models")
 
 	cfg, exitCode, err := loadConfig(nil, ioDiscard{})
 	if err != nil {
@@ -542,16 +542,16 @@ func TestLoadConfigRedirectsBakedDefaultsUnderPersistentStorage(t *testing.T) {
 	if exitCode != 0 {
 		t.Fatalf("exitCode = %d, want 0", exitCode)
 	}
-	if cfg.DBPath != "/nc_app_gocassini_data/operator/jobs.sqlite3" {
+	if cfg.DBPath != "/nc_app_zirmeto_data/operator/jobs.sqlite3" {
 		t.Fatalf("dbPath = %q, want under APP_PERSISTENT_STORAGE", cfg.DBPath)
 	}
-	if cfg.WorkRoot != "/nc_app_gocassini_data/operator/jobs" {
+	if cfg.WorkRoot != "/nc_app_zirmeto_data/operator/jobs" {
 		t.Fatalf("workRoot = %q, want under APP_PERSISTENT_STORAGE", cfg.WorkRoot)
 	}
-	if cfg.SiteRoot != "/nc_app_gocassini_data/site/published" {
+	if cfg.SiteRoot != "/nc_app_zirmeto_data/site/published" {
 		t.Fatalf("siteRoot = %q, want under APP_PERSISTENT_STORAGE", cfg.SiteRoot)
 	}
-	if cfg.ModelCacheRoot != "/nc_app_gocassini_data/operator/models" {
+	if cfg.ModelCacheRoot != "/nc_app_zirmeto_data/operator/models" {
 		t.Fatalf("modelCacheRoot = %q, want under APP_PERSISTENT_STORAGE", cfg.ModelCacheRoot)
 	}
 }
@@ -561,7 +561,7 @@ func TestLoadConfigKeepsExplicitPathsDespitePersistentStorage(t *testing.T) {
 	// defaults stay untouched even when APP_PERSISTENT_STORAGE is mounted.
 	repoRoot := makeFakeOperatorRepoRoot(t)
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
-	t.Setenv("APP_PERSISTENT_STORAGE", "/nc_app_gocassini_data")
+	t.Setenv("APP_PERSISTENT_STORAGE", "/nc_app_zirmeto_data")
 	t.Setenv("CASSINI_OPERATOR_DB_PATH", "/mnt/big-disk/jobs.sqlite3")
 	t.Setenv("CASSINI_OPERATOR_WORK_ROOT", "/mnt/big-disk/jobs")
 	t.Setenv("CASSINI_OPERATOR_SITE_ROOT", "/mnt/big-disk/site/published")
@@ -591,12 +591,12 @@ func TestLoadConfigKeepsExplicitPathsDespitePersistentStorage(t *testing.T) {
 func TestLoadConfigKeepsStandaloneModelsOnStateVolume(t *testing.T) {
 	t.Setenv("CASSINI_REPO_ROOT", makeFakeOperatorRepoRoot(t))
 	t.Setenv("APP_PERSISTENT_STORAGE", "")
-	t.Setenv("CASSINI_CACHE_ROOT", "/var/lib/cassini-operator/models")
+	t.Setenv("CASSINI_CACHE_ROOT", "/var/lib/zirmeto-operator/models")
 	cfg, code, err := loadConfig(nil, ioDiscard{})
 	if err != nil || code != 0 {
 		t.Fatalf("loadConfig: code=%d err=%v", code, err)
 	}
-	if cfg.ModelCacheRoot != "/var/lib/cassini-operator/models" {
+	if cfg.ModelCacheRoot != "/var/lib/zirmeto-operator/models" {
 		t.Fatalf("modelCacheRoot = %q, want inside standalone state volume", cfg.ModelCacheRoot)
 	}
 }
@@ -845,7 +845,7 @@ func TestJobDetailHandlerIncludesAttemptHistoryAfterRerun(t *testing.T) {
   "stage": "build",
   "error": "transcriber exploded"
 }`
-			if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(manifest), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
 				return meetingPath, err
 			}
 			return meetingPath, errors.New("exit status 1")
@@ -941,7 +941,7 @@ func TestCreateJobRunsDoctorAndRecordWithNormalizedDefaults(t *testing.T) {
 	}
 	job := waitForJobState(t, rt.store, resp.ID, "succeeded")
 
-	if !strings.Contains(job.RequestJSON, `"guestName":"CassiniRecorder"`) {
+	if !strings.Contains(job.RequestJSON, `"guestName":"ZirmetoRecorder"`) {
 		t.Fatalf("expected normalized guestName in request_json, got %s", job.RequestJSON)
 	}
 	if !strings.Contains(job.RequestJSON, `"stopWhenRoomEmpty":true`) {
@@ -960,7 +960,7 @@ func TestCreateJobRunsDoctorAndRecordWithNormalizedDefaults(t *testing.T) {
 	if !strings.Contains(logText, "--call https://example.test/live") {
 		t.Fatalf("expected record invocation, got %s", logText)
 	}
-	if !strings.Contains(logText, "--name CassiniRecorder") {
+	if !strings.Contains(logText, "--name ZirmetoRecorder") {
 		t.Fatalf("expected default guest name flag, got %s", logText)
 	}
 	if !strings.Contains(logText, "--talk-auth-mode hpb-internal") {
@@ -1473,7 +1473,7 @@ func TestRerunFailedJobCreatesSecondAttemptAndPreservesFirst(t *testing.T) {
   "stage": "build",
   "error": "transcriber exploded"
 }`
-			if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(manifest), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
 				return meetingPath, err
 			}
 			return meetingPath, errors.New("exit status 1")
@@ -1673,7 +1673,7 @@ func TestRerunFromPublishFailureRebuildsInsteadOfPublishOnly(t *testing.T) {
   "stage": "publish",
   "error": "exporter exploded"
 }`
-			if err := os.WriteFile(filepath.Join(sitePath, "cassini.json"), []byte(manifest), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(sitePath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
 				return sitePath, err
 			}
 			return sitePath, errors.New("exit status 1")
@@ -1935,7 +1935,7 @@ func TestFailedRerunPreservesPreviouslyDeployedSite(t *testing.T) {
   "stage": "publish",
   "error": "exporter exploded"
 }`
-		if err := os.WriteFile(filepath.Join(sitePath, "cassini.json"), []byte(manifest), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(sitePath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
 			return sitePath, err
 		}
 		return sitePath, errors.New("exit status 1")
@@ -2184,7 +2184,7 @@ func TestRerunRejectsFailedRecordWithoutCanonicalRun(t *testing.T) {
 		if err := os.MkdirAll(runPath, 0o755); err != nil {
 			return recordResult{}, err
 		}
-		return recordResult{ArtifactRunPath: runPath, ExitCode: intPtr(1), StopDetail: "recorder exploded"}, errors.New("cassini record: exit status 1")
+		return recordResult{ArtifactRunPath: runPath, ExitCode: intPtr(1), StopDetail: "recorder exploded"}, errors.New("zirmeto-nc record: exit status 1")
 	}
 
 	createReq := httptest.NewRequest(http.MethodPost, "/jobs?provider=nextcloud-talk", strings.NewReader(`{"platform":"nextcloud-talk","url":"https://example.test/no-canonical-run"}`))
@@ -2345,7 +2345,7 @@ func TestRecordWithoutAudioFailsWithDescriptiveReason(t *testing.T) {
 	// A call whose participants were all muted captures zero audio. The
 	// recorder exits 4 for it; the operator must keep the run failed, map the
 	// exit code to no_audio_captured, and store a reason a person can read —
-	// not "cassini record: exit status 4" and not a false success with no
+	// not "zirmeto-nc record: exit status 4" and not a false success with no
 	// build or publish.
 	rt, cleanup, _, _ := newCLITestRuntime(t)
 	defer cleanup()
@@ -2496,7 +2496,7 @@ func TestBuildFailurePersistsLightweightErrorDetail(t *testing.T) {
   "stage": "build",
   "error": "transcriber exploded"
 }`
-		if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(manifest), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
 			return meetingPath, err
 		}
 		return meetingPath, errors.New("exit status 1")
@@ -2551,7 +2551,7 @@ func TestPublishFailurePersistsLightweightErrorDetail(t *testing.T) {
   "stage": "publish",
   "error": "exporter exploded"
 }`
-		if err := os.WriteFile(filepath.Join(sitePath, "cassini.json"), []byte(manifest), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(sitePath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
 			return sitePath, err
 		}
 		return sitePath, errors.New("exit status 1")
@@ -2703,12 +2703,12 @@ func newCLITestRuntimeWithContext(t *testing.T, ctx context.Context) (*Runtime, 
 	t.Setenv(envSTTCUDACapable, "1")
 
 	tmp := t.TempDir()
-	logPath := filepath.Join(tmp, "cassini.log")
+	logPath := filepath.Join(tmp, "zirmeto.log")
 	startedPath := filepath.Join(tmp, "record.started")
 	t.Setenv("FAKE_CASSINI_LOG", logPath)
 	t.Setenv("FAKE_RECORD_STARTED_FILE", startedPath)
-	cassiniBin := filepath.Join(tmp, "fake-cassini.sh")
-	if err := os.WriteFile(cassiniBin, []byte(`#!/bin/sh
+	zirmetoBin := filepath.Join(tmp, "fake-zirmeto.sh")
+	if err := os.WriteFile(zirmetoBin, []byte(`#!/bin/sh
 set -eu
 LOG_FILE="${FAKE_CASSINI_LOG:-}"
 if [ -n "$LOG_FILE" ]; then
@@ -2729,15 +2729,15 @@ write_run() {
   out="$1"
   mkdir -p "$out"
   printf 'recording' > "$out/recording.mkv"
-  cat > "$out/cassini.json" <<'EOF'
-{"kind":"run","version":"cassini.run.v1","state":"ready","stage":"ready","source_mode":"talk","recording":{"path":"recording.mkv","format":"mkv"}}
+  cat > "$out/zirmeto.json" <<'EOF'
+{"kind":"run","version":"zirmeto.run.v1","state":"ready","stage":"ready","source_mode":"talk","recording":{"path":"recording.mkv","format":"mkv"}}
 EOF
 }
 write_failed_run() {
   out="$1"
   mkdir -p "$out"
-  cat > "$out/cassini.json" <<'EOF'
-{"kind":"run","version":"cassini.run.v1","state":"failed","stage":"record","source_mode":"talk","error":"no audio captured: every participant was muted or silent","recording":{"path":"","format":""}}
+  cat > "$out/zirmeto.json" <<'EOF'
+{"kind":"run","version":"zirmeto.run.v1","state":"failed","stage":"record","source_mode":"talk","error":"no audio captured: every participant was muted or silent","recording":{"path":"","format":""}}
 EOF
 }
 finalize_run() {
@@ -2798,7 +2798,7 @@ case "$cmd" in
     ;;
   pack)
     # The seal stage (D-583) packs every built meeting before publish is
-    # queued, so a fake cassini without this case stops the whole pipeline
+    # queued, so a fake zirmeto without this case stops the whole pipeline
     # there. Deterministic bytes keep the sealed digest reproducible.
     out=""
     prev=""
@@ -2824,7 +2824,7 @@ case "$cmd" in
     ;;
 esac
 `), 0o755); err != nil {
-		t.Fatalf("write fake cassini bin: %v", err)
+		t.Fatalf("write fake zirmeto bin: %v", err)
 	}
 	store, err := openTestStore(t, filepath.Join(tmp, "jobs.sqlite3"))
 	if err != nil {
@@ -2837,7 +2837,7 @@ esac
 		DBPath:           filepath.Join(tmp, "jobs.sqlite3"),
 		WorkRoot:         filepath.Join(tmp, "jobs"),
 		SiteRoot:         filepath.Join(tmp, "site"),
-		CassiniBin:       cassiniBin,
+		ZirmetoBin:       zirmetoBin,
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
@@ -2889,7 +2889,7 @@ func newTestRuntimeWithLogger(t *testing.T, logger *log.Logger) (*Runtime, func(
 		DBPath:           filepath.Join(tmp, "jobs.sqlite3"),
 		WorkRoot:         filepath.Join(tmp, "jobs"),
 		SiteRoot:         filepath.Join(tmp, "site"),
-		CassiniBin:       filepath.Join(repoRoot, "bin", "cassini"),
+		ZirmetoBin:       filepath.Join(repoRoot, "bin", "zirmeto"),
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
@@ -2944,9 +2944,9 @@ func cleanupTestRuntime(t *testing.T, rt *Runtime, store *Store) {
 	}
 }
 
-// writeSealedOpusFixture stands in for `cassini pack`: it writes the attempt's
+// writeSealedOpusFixture stands in for `zirmeto-nc pack`: it writes the attempt's
 // sealed `.opus` without an ffmpeg subprocess, the same way buildJobFn and
-// publishJobFn stand in for `cassini build` and `cassini publish`. The bytes
+// publishJobFn stand in for `zirmeto-nc build` and `zirmeto-nc publish`. The bytes
 // vary per attempt so a test can tell two seals apart.
 func writeSealedOpusFixture(rt *Runtime) func(context.Context, sealTask) (string, error) {
 	return func(ctx context.Context, task sealTask) (string, error) {
@@ -3171,17 +3171,17 @@ func (ioDiscard) Write(p []byte) (int, error) { return len(p), nil }
 func makeFakeOperatorRepoRoot(t *testing.T) string {
 	t.Helper()
 	repoRoot := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(repoRoot, "cassini-go-recorder"), 0o755); err != nil {
-		t.Fatalf("mkdir fake cassini-go-recorder: %v", err)
+	if err := os.MkdirAll(filepath.Join(repoRoot, "zirmeto-go-recorder"), 0o755); err != nil {
+		t.Fatalf("mkdir fake zirmeto-go-recorder: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(repoRoot, "cassini-go-recorder", "go.mod"), []byte("module fake\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repoRoot, "zirmeto-go-recorder", "go.mod"), []byte("module fake\n"), 0o644); err != nil {
 		t.Fatalf("write fake go.mod: %v", err)
 	}
 	if err := os.MkdirAll(filepath.Join(repoRoot, "bin"), 0o755); err != nil {
 		t.Fatalf("mkdir fake bin: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(repoRoot, "bin", "cassini"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
-		t.Fatalf("write fake bin/cassini: %v", err)
+	if err := os.WriteFile(filepath.Join(repoRoot, "bin", "zirmeto"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatalf("write fake bin/zirmeto-nc: %v", err)
 	}
 	return repoRoot
 }
@@ -3213,7 +3213,7 @@ func writeReadyMeetingBundleFixture(meetingDir string, sourcePath string) error 
     "artifact_manifest": "manifest.json"
   }
 }`
-	return os.WriteFile(filepath.Join(meetingDir, "cassini.json"), []byte(manifest), 0o644)
+	return os.WriteFile(filepath.Join(meetingDir, "zirmeto.json"), []byte(manifest), 0o644)
 }
 
 func writeReadySiteBundleFixture(siteDir string, sourcePath string) error {
@@ -3238,7 +3238,7 @@ func writeReadySiteBundleFixture(siteDir string, sourcePath string) error {
   "catalog_path": "catalog.json",
   "meeting_count": 1
 }`
-	return os.WriteFile(filepath.Join(siteDir, "cassini.json"), []byte(manifest), 0o644)
+	return os.WriteFile(filepath.Join(siteDir, "zirmeto.json"), []byte(manifest), 0o644)
 }
 
 type seededJobRow struct {

@@ -20,18 +20,18 @@ KEEP_UP="${KEEP_UP:-0}"
 STACK_TOPOLOGY=(
   --public-mode local-http
   --services full
-  --cassini none
+  --zirmeto none
   --recording-backend legacy
 )
 
 if [[ "$KEEP_UP" != "1" ]]; then
   cleanup() {
-    "$REPO_ROOT/bin/cassini" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
+    "$REPO_ROOT/bin/zirmeto-nc" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
   }
   trap cleanup EXIT
 fi
 
-"$REPO_ROOT/bin/cassini" dev stack up "${STACK_TOPOLOGY[@]}"
+"$REPO_ROOT/bin/zirmeto-nc" dev stack up "${STACK_TOPOLOGY[@]}"
 CALL_URL="$("$SCRIPT_DIR/create-room.sh" --name "Smoke room $(date -u +%H%M%S)" | tail -n1)"
 "$SCRIPT_DIR/stream-video.sh" --call-url "$CALL_URL" --users "$USERS" --duration "$DURATION"
 

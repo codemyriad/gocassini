@@ -56,14 +56,14 @@ func ValidTalkAuthMode(value string) bool {
 }
 
 func FromFlags(args []string) (Config, error) {
-	fs := flag.NewFlagSet("gocassini", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc-recorder", flag.ContinueOnError)
 
 	var cfg Config
 	var durationSeconds int
 	var roomEmptyGraceSeconds float64
 	var requestOfferIntervalSeconds float64
 	fs.StringVar(&cfg.Mode, "mode", "simulate", "simulate or talk")
-	fs.StringVar(&cfg.OutputPath, "output", "/tmp/gocassini.csr", "output path; in talk mode this can be the final .mkv directly, while simulate mode still writes a legacy .csr archive")
+	fs.StringVar(&cfg.OutputPath, "output", "/tmp/zirmeto.csr", "output path; in talk mode this can be the final .mkv directly, while simulate mode still writes a legacy .csr archive")
 	fs.StringVar(&cfg.FinalOutputPath, "final-output", "", "optional final multi-track MKV output path override (default: derived from --output)")
 	fs.StringVar(&cfg.SegmentsDir, "segments-dir", "", "directory for intermediate per-session files (default: unique mktemp dir next to --final-output)")
 	fs.BoolVar(&cfg.RetainVideo, "retain-video", false, "also capture camera video (default: audio only)")
@@ -78,7 +78,7 @@ func FromFlags(args []string) (Config, error) {
 	fs.StringVar(&cfg.TalkRoomToken, "talk-room-token", "", "Nextcloud Talk room token for the Talk room target")
 	fs.StringVar(&cfg.TalkAuthMode, "talk-auth-mode", TalkAuthModeHPBInternal, "Talk bootstrap/auth mode: guest-participant or hpb-internal")
 	fs.StringVar(&cfg.ConnectBaseURL, "connect-url", "", "optional Nextcloud base URL used for HTTP/OCS requests when different from the Talk room target")
-	fs.StringVar(&cfg.GuestName, "name", "GocassiniObserver", "display name for the observer guest")
+	fs.StringVar(&cfg.GuestName, "name", "ZirmetoObserver", "display name for the observer guest")
 	fs.IntVar(&cfg.JoinFlags, "join-flags", 1, "call join flags (must include bit 1)")
 	fs.BoolVar(&cfg.Insecure, "insecure", false, "disable TLS certificate verification (testing only)")
 	fs.BoolVar(&cfg.DebugSignaling, "debug-signaling", false, "log signaling events and peer messages")

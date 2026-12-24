@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// A meeting in the archive is identified by its id, minted by Cassini: the
+// A meeting in the archive is identified by its id, minted by Zirmeto: the
 // job id of a recording, or the import id of an imported meeting. Its file
 // has a format, a portable Opus recording or a portable JSON transcript.
 //
@@ -101,7 +101,7 @@ func meetingIDFromFileName(name string) string {
 func (r meetingRef) fileName() string { return r.ID + r.Format.extension() }
 
 // legacyArchivePath is where the owner's archive has kept a meeting's file,
-// CassiniRecordings/meetings/<id>.<ext>. Once files get readable names (#475)
+// ZirmetoRecordings/meetings/<id>.<ext>. Once files get readable names (#475)
 // the path is looked up through the file's Nextcloud id instead, and every
 // caller of this goes.
 func (r meetingRef) legacyArchivePath() string {
@@ -135,7 +135,7 @@ func checkMeetingID(id string) error {
 }
 
 // validMeetingID reports whether id can be a meeting id: one path segment,
-// as every id Cassini mints is, and not a file name.
+// as every id Zirmeto mints is, and not a file name.
 func validMeetingID(id string) bool {
 	return id != "" && id != "." && id != ".." && path.Base(id) == id && !strings.ContainsAny(id, "\\\x00") && !isMeetingFile(id)
 }

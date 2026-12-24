@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -24,13 +24,13 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		addr: "127.0.0.1:8765",
 	}
 
-	fs := flag.NewFlagSet("cassini serve", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc serve", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&opts.addr, "addr", "127.0.0.1:8765", "listen address")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini serve ./site
-  cassini serve ./site --addr 127.0.0.1:8765
+  zirmeto-nc serve ./site
+  zirmeto-nc serve ./site --addr 127.0.0.1:8765
 
 `+"\n")
 		fs.PrintDefaults()

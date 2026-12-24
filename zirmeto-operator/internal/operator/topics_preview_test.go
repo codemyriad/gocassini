@@ -33,26 +33,26 @@ func lockTopicsPreview(t *testing.T, s *topicsService) {
 	}
 }
 
-// topicsPreviewCLI runs `cassini-operator topics-preview` against rt's own
+// topicsPreviewCLI runs `zirmeto-operator topics-preview` against rt's own
 // databases, as a shell in the container would beside the serving operator.
 func topicsPreviewCLI(t *testing.T, rt *Runtime, args ...string) (int, string, string) {
 	t.Helper()
 	t.Setenv(envAppPersistentStorage, "")
 	t.Setenv("CASSINI_OPERATOR_DB_PATH", rt.cfg.DBPath)
-	t.Setenv("CASSINI_BIN", topicsPreviewCassiniBin(t, rt))
+	t.Setenv("CASSINI_BIN", topicsPreviewZirmetoBin(t, rt))
 	var stdout, stderr bytes.Buffer
 	code := runTopicsPreview(context.Background(), args, &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }
 
-// topicsPreviewCassiniBin is rt's CLI, or a stand-in: the commands load the
+// topicsPreviewZirmetoBin is rt's CLI, or a stand-in: the commands load the
 // operator's config, which wants one, and never run it.
-func topicsPreviewCassiniBin(t *testing.T, rt *Runtime) string {
+func topicsPreviewZirmetoBin(t *testing.T, rt *Runtime) string {
 	t.Helper()
-	if rt.cfg.CassiniBin != "" {
-		return rt.cfg.CassiniBin
+	if rt.cfg.ZirmetoBin != "" {
+		return rt.cfg.ZirmetoBin
 	}
-	bin := filepath.Join(t.TempDir(), "cassini")
+	bin := filepath.Join(t.TempDir(), "zirmeto")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -347,10 +347,10 @@ func TestBackfillTopicsRefusesWhileLocked(t *testing.T) {
 	rt := &Runtime{cfg: Config{DBPath: filepath.Join(t.TempDir(), "jobs.sqlite3")}}
 	t.Setenv(envNextcloudURL, "http://127.0.0.1:9")
 	t.Setenv(envAppSecret, "secret")
-	t.Setenv(envAppID, "gocassini")
+	t.Setenv(envAppID, "zirmeto")
 	t.Setenv(envAppPersistentStorage, "")
 	t.Setenv("CASSINI_OPERATOR_DB_PATH", rt.cfg.DBPath)
-	t.Setenv("CASSINI_BIN", topicsPreviewCassiniBin(t, rt))
+	t.Setenv("CASSINI_BIN", topicsPreviewZirmetoBin(t, rt))
 	var stdout, stderr bytes.Buffer
 	if code := runBackfillTopics(context.Background(), nil, &stdout, &stderr); code != 3 || !strings.Contains(stderr.String(), "topics-preview on") || !strings.Contains(stderr.String(), "nothing was queued") {
 		t.Fatalf("backfill while locked: %d %q", code, stderr.String())

@@ -2,7 +2,7 @@
 // them: the speech model and where it ran, and the summary model. Empty for
 // steps that did not run and for attempts built before this was recorded.
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import type { JobAttempt } from "./types";
 
 const copy = () => get(LL).app.operator.attempt_models;

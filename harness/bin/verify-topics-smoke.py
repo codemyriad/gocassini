@@ -10,7 +10,7 @@ import json
 import math
 import sys
 
-# Bits of the agenda and action items starters (cassini-annotations/startertopics).
+# Bits of the agenda and action items starters (zirmeto-annotations/startertopics).
 AGENDA, ACTION_ITEMS = 1, 16
 DIMENSIONS = 768
 # A passage must be nearer to its own topic's definition than to the control

@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"gocassini/internal/insight"
-	"gocassini/internal/modelstore"
-	"gocassini/internal/portable"
 	"io"
 	"io/fs"
 	"os"
@@ -17,6 +14,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/portable"
 )
 
 // BuildConfig holds runtime options for the transcription pipeline.
@@ -40,7 +40,7 @@ type BuildConfig struct {
 	// the model is not a retired one that model replaced; the log says so.
 	StandInIgnored   ModelID    `json:"-"`
 	AdditionalModels []ModelID  // run extra transcription passes; each becomes a sibling transcript file referenced from manifest.files.transcripts
-	CacheDir         string     // root cache directory, e.g. ~/.cache/cassini
+	CacheDir         string     // root cache directory, e.g. ~/.cache/zirmeto
 	SummaryLLM       LLMConfig  // optional; if not configured, skip summary generation
 	NumThreads       int        // 0 = derive from device (CUDA=1; CPU=core count, capped)
 	managedThreads   bool       // operator ceiling, not a standalone CLI override
@@ -1236,13 +1236,13 @@ func writeSummaryArtifact(outputDir string, streams []AudioStream, segments []Se
 
 // imageDefaultCacheRoot is the CASSINI_CACHE_ROOT the operator images bake.
 // It names a directory in the image layer, not on the AppAPI volume.
-const imageDefaultCacheRoot = "/var/lib/cassini-operator/models"
+const imageDefaultCacheRoot = "/var/lib/zirmeto-operator/models"
 
 // DefaultCacheDir is the model root a CLI command uses when it is given none.
 // Under an AppAPI deploy (APP_PERSISTENT_STORAGE set) with CASSINI_CACHE_ROOT
 // unset or still at the image default, it is the operator's own root on the
-// volume, so a `docker exec … cassini models …` reads and writes what the
-// operator uses. Otherwise CASSINI_CACHE_ROOT, then ~/.cache/cassini. The
+// volume, so a `docker exec … zirmeto-nc models …` reads and writes what the
+// operator uses. Otherwise CASSINI_CACHE_ROOT, then ~/.cache/zirmeto. The
 // operator always hands its children an explicit root.
 func DefaultCacheDir() string {
 	env := strings.TrimSpace(os.Getenv("CASSINI_CACHE_ROOT"))
@@ -1253,12 +1253,12 @@ func DefaultCacheDir() string {
 		return env
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".cache", "cassini")
+		return filepath.Join(home, ".cache", "zirmeto")
 	}
 	if u, err := user.Current(); err == nil && u.HomeDir != "" {
-		return filepath.Join(u.HomeDir, ".cache", "cassini")
+		return filepath.Join(u.HomeDir, ".cache", "zirmeto")
 	}
-	return filepath.Join(".", ".cache", "cassini")
+	return filepath.Join(".", ".cache", "zirmeto")
 }
 
 func envBool(name string) bool {

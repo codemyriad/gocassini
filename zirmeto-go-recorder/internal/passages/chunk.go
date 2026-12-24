@@ -5,8 +5,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"gocassini/internal/portable"
-	"gocassini/internal/topics"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/topics"
 )
 
 const asciiSpace = " \t\r\n\v\f"

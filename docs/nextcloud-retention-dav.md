@@ -1,9 +1,9 @@
 # Whole-meeting eviction validation
 
-Run operator tests with `cd cassini-operator && go test ./...`, retention UI tests
-with `npm test --workspace=cassini-app -- src/RetentionPanel.browser.test.ts
+Run operator tests with `cd zirmeto-operator && go test ./...`, retention UI tests
+with `npm test --workspace=zirmeto-app -- src/RetentionPanel.browser.test.ts
 src/operator/retention.test.ts`, and both app builds with
-`npm run build:all --workspace=cassini-app`.
+`npm run build:all --workspace=zirmeto-app`.
 
 The deletion tests cover original job/attempt dates, immutable ages, conditional
 DELETE, identity/path/ETag conflicts, lost responses, missing files before intent,
@@ -21,7 +21,7 @@ completion date. Do not use an existing user's seed corpus. For each installatio
 4. Preview through the deployed route. Verify the original-date deadline,
    retire action, file count/bytes and unchanged active Files content.
 5. Run the deployed sweep route and inspect its operation status. Confirm owner
-   and recipient Files no longer expose the meeting, Cassini reads fail, and
+   and recipient Files no longer expose the meeting, Zirmeto reads fail, and
    lists/search/annotations no longer return its content.
 6. Restart the operator and verify the tombstone remains. Restore the original
    managed file identity in the disposable installation, sweep again and verify

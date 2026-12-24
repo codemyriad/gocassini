@@ -2,8 +2,8 @@ package main
 
 import (
 	"fmt"
-	"gocassini/internal/inspect"
 	"os"
+	"zirmeto-nc/internal/inspect"
 )
 
 func main() {

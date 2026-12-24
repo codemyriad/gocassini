@@ -590,8 +590,8 @@ func TestMigrateDownImportStagingPreservesHistory(t *testing.T) {
 	defer store.Close()
 	ctx := context.Background()
 	jobs := []ImportJob{
-		{ID: "upload", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".CassiniImports/a.opus", State: importStateUploading, ExpectedBytes: 10, StagingState: "pending"},
-		{ID: "success", BatchID: "b", CreatedBy: "alice", SourceName: "b.opus", StagedPath: ".CassiniImports/b.opus"},
+		{ID: "upload", BatchID: "b", CreatedBy: "alice", SourceName: "a.opus", StagedPath: ".ZirmetoImports/a.opus", State: importStateUploading, ExpectedBytes: 10, StagingState: "pending"},
+		{ID: "success", BatchID: "b", CreatedBy: "alice", SourceName: "b.opus", StagedPath: ".ZirmetoImports/b.opus"},
 	}
 	if err := store.CreateImportJobs(ctx, jobs); err != nil {
 		t.Fatal(err)
@@ -814,7 +814,7 @@ func TestMigrateDownForgetsImportKinds(t *testing.T) {
 	}
 	defer store.Close()
 	ctx := context.Background()
-	job := ImportJob{ID: "AUDIO1", BatchID: "B", CreatedBy: "alice", SourceName: "call.mp3", StagedPath: ".CassiniImports/call.mp3", Kind: importKindAudio, AudioTitle: "Board call", AudioRecordedAtUTC: "2026-03-11T09:30:00Z"}
+	job := ImportJob{ID: "AUDIO1", BatchID: "B", CreatedBy: "alice", SourceName: "call.mp3", StagedPath: ".ZirmetoImports/call.mp3", Kind: importKindAudio, AudioTitle: "Board call", AudioRecordedAtUTC: "2026-03-11T09:30:00Z"}
 	if err := store.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
 		t.Fatalf("CreateImportJobs() error = %v", err)
 	}

@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // TestPackedPortableMeetingCarriesEncoderProvenance builds the artifact
@@ -64,7 +64,7 @@ func TestPackedPortableMeetingCarriesEncoderProvenance(t *testing.T) {
 				t.Fatalf("no provenance.speechToText for the default transcript %q: %s", primary, rawJSON)
 			}
 			encoder, _ := step["encoder"].(map[string]any)
-			if encoder["url"] != encoderTestURL || encoder["comment"] != "cassini export" {
+			if encoder["url"] != encoderTestURL || encoder["comment"] != "zirmeto export" {
 				t.Errorf("speechToText[%s].encoder = %v, want the encoder's url and comment", primary, step["encoder"])
 			}
 			if step["nativeFrontend"] != transcribe.NativeFrontendNeMoLogGuard {
@@ -97,7 +97,7 @@ func packEncoderProvenanceFixture(t *testing.T, extra []transcribe.AdditionalTra
 		STTModelID:       "parakeet-ultra-0.6b-int8-v2",
 		STTDevice:        "cpu",
 		NativeFrontend:   transcribe.NativeFrontendNeMoLogGuard,
-		Encoder:          &transcribe.EncoderProvenance{URL: encoderTestURL, Comment: "cassini export"},
+		Encoder:          &transcribe.EncoderProvenance{URL: encoderTestURL, Comment: "zirmeto export"},
 		Additional:       extra,
 	}); err != nil {
 		t.Fatalf("write manifest: %v", err)

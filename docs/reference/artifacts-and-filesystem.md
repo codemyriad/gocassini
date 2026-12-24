@@ -1,6 +1,6 @@
 # Artifacts and filesystem
 
-This page describes Cassini’s main artifact types and the operator’s runtime layout.
+This page describes Zirmeto’s main artifact types and the operator’s runtime layout.
 
 Transcription-only publication uses portable `.json` instead of `.opus`, including
 the corresponding current, sealed and published paths described below. The
@@ -22,14 +22,14 @@ See [source disposal](../proposals/source-media-disposal/implementation.md).
 | portable `.opus` | build/packaging flow; the operator's **seal** stage | the one canonical user-facing meeting format and only durable published contract |
 
 The `.opus` portable file is the single user-facing deliverable. The `.meeting`
-bundle and its manifests (`cassini.json` = `cassini.meeting.v1`, `manifest.json`
+bundle and its manifests (`zirmeto.json` = `cassini.meeting.v1`, `manifest.json`
 = `cassini.meeting-artifact.v1`) are internal build scratch, not a published
 contract, and are scheduled for retirement once build/publish stop depending on
 them.
 
 ## Common bundle manifest idea
 
-Cassini bundles use `cassini.json` as the top-level bundle manifest.
+Zirmeto bundles use `zirmeto.json` as the top-level bundle manifest.
 
 Across bundle types, these fields answer the same questions:
 
@@ -49,7 +49,7 @@ That shared model is what makes stage boundaries inspectable and rerunnable.
 
 Typical contents:
 
-- `cassini.json`
+- `zirmeto.json`
 - `recording.mkv`
 - optional `session/` directory
 
@@ -78,7 +78,7 @@ is deleted.
 
 Typical contents:
 
-- `cassini.json`
+- `zirmeto.json`
 - `meeting.webm`
 - `transcript.words.v1.json`
 - `manifest.json`
@@ -108,11 +108,11 @@ The default, `match-source`, sizes the encode from the recording's tracks:
 
 `manifest.json` records the choice as `audioEncode`. A bundle without that
 record was built with the earlier encode, policy `fixed-64k` (64 kb/s whatever
-the sources carried). `cassini build --audio-encode <policy>` rebuilds with a
+the sources carried). `zirmeto-nc build --audio-encode <policy>` rebuilds with a
 named policy.
 
 The `.meeting` bundle is transient build scratch, not a published format. Its
-`cassini.json` and `manifest.json` are internal staging manifests, not a
+`zirmeto.json` and `manifest.json` are internal staging manifests, not a
 consumer contract, and are scheduled for retirement. Prefer the portable `.opus`
 as the durable, user-facing meeting artifact.
 
@@ -122,7 +122,7 @@ Typical contents (lightweight by default — D-531):
 
 - `catalog.json`
 - `meetings/<meeting-id>/...`
-- site-level `cassini.json`
+- site-level `zirmeto.json`
 - `index.html` + `assets/...` — **only** when published with `--rebuild-viewer`;
   by default the viewer shell is served from the Docker image, not the site
 
@@ -135,10 +135,10 @@ Use `.site` when you need something the viewer can serve directly.
 
 ## Portable `.opus`
 
-A portable Cassini `.opus` file is:
+A portable Zirmeto `.opus` file is:
 
 - an ordinary Ogg Opus audio file
-- with Cassini metadata embedded inside it
+- with Zirmeto metadata embedded inside it
 - loadable by the viewer in portable mode
 
 Conceptually:
@@ -163,8 +163,8 @@ The canonical user-facing meeting artifact is the portable `.opus` file.
 
 Assume these roots:
 
-- `work-root = /var/lib/cassini-operator/jobs`
-- `site-root = /srv/cassini-site/published`
+- `work-root = /var/lib/zirmeto-operator/jobs`
+- `site-root = /srv/zirmeto-site/published`
 
 ### Canonical reusable artifacts
 
@@ -226,25 +226,25 @@ written once, digested, and never rewritten.
 In deployment packaging, the shared parent mount is:
 
 ```text
-/srv/cassini-site
+/srv/zirmeto-site
 ```
 
 and the live site itself is:
 
 ```text
-/srv/cassini-site/published
+/srv/zirmeto-site/published
 ```
 
 > **The site root is only used by the `local` publish sink.** Under
 > `--sink nextcloud-files` (the default for an installed ExApp) recordings are
-> written into the `cassini` service account's Files and nothing is written
+> written into the `zirmeto` service account's Files and nothing is written
 > here, so the operator does not serve this directory at all — archive requests
 > go to Nextcloud or 404. The per-attempt `runs/<job>--attempt-NNN.site`
 > directory is staging either way, and is removed once the sink accepts the
 > meeting. See `docs/reference/configuration.md` for `--sink`.
 
 Nextcloud Files holds installed ExApp recordings at
-`cassini/CassiniRecordings/meetings/<job-id>.opus`. This private owner directory
+`zirmeto/ZirmetoRecordings/meetings/<job-id>.opus`. This private owner directory
 has no remote `catalog.json`. The app shares each file through Nextcloud's core
 sharing API and reads it as the caller. `/status` reports the owner root as
 `recordings_access.root`. See
@@ -252,7 +252,7 @@ sharing API and reads it as the caller. `/status` reports the owner root as
 
 ## Why both `current/` and `runs/` exist
 
-The split exists so Cassini can do both of these well:
+The split exists so Zirmeto can do both of these well:
 
 - preserve attempt history
 - keep one canonical current artifact set per logical job

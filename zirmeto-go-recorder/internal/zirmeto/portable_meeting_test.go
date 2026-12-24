@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/base64"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 func TestPackLegacyBuildArtifactIgnoresWordOrigins(t *testing.T) {
@@ -257,7 +257,7 @@ func TestPortableManifestEmbedsSummaryWhenPresent(t *testing.T) {
 	}
 }
 
-// An uploaded recording has no Cassini report; the title and start time the
+// An uploaded recording has no Zirmeto report; the title and start time the
 // person entered are passed in and win over what the build worked out.
 func TestPortableManifestTakesTheGivenTitleAndStart(t *testing.T) {
 	root := t.TempDir()
@@ -399,7 +399,7 @@ func TestCommitPortableMeetingOutputKeepsThePreviousFileWhenTheStageIsMissing(t 
 func TestCommitPortableMeetingOutputReplacesTheExistingFile(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "meeting.opus")
-	stagePath := filepath.Join(dir, ".cassini-stage.opus")
+	stagePath := filepath.Join(dir, ".zirmeto-stage.opus")
 	if err := os.WriteFile(outPath, []byte("previous-opus"), 0o644); err != nil {
 		t.Fatalf("write previous output: %v", err)
 	}

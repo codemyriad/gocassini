@@ -10,7 +10,7 @@ import (
 )
 
 // fakeAnnotationArchive stands in for the delivered recordings: what each
-// leaf's PROPFIND reports, and what `cassini annotate show` reads out of it.
+// leaf's PROPFIND reports, and what `zirmeto-nc annotate show` reads out of it.
 type fakeAnnotationArchive struct {
 	checksums map[string]string // OC-Checksum per leaf; "" = delivered before checksums
 	stateErr  map[string]error
@@ -138,7 +138,7 @@ func TestAnnotationBackfillRecordsFailuresAndCarriesOn(t *testing.T) {
 	archive.readErr["JOB1"] = errors.New("connection reset")
 	// JOB2 was fetched and the CLI refused it.
 	archive.put("JOB2", "c2", annotateResult{})
-	archive.readErr["JOB2"] = &annotationsUnreadableError{err: errors.New("cassini annotate exited 4")}
+	archive.readErr["JOB2"] = &annotationsUnreadableError{err: errors.New("zirmeto-nc annotate exited 4")}
 	// JOB3's PROPFIND fails.
 	archive.stateErr["JOB3"] = errors.New("PROPFIND -> 503")
 	// JOB4 is fine.

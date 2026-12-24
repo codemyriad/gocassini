@@ -35,16 +35,16 @@ func TestEvaluateSharingPolicyVerdicts(t *testing.T) {
 		{name: "defaults pass with no groups at all", groups: nil, state: "passed", code: "sharing_permitted"},
 		{name: "share API off refuses everything", edit: func(s *sharingPolicySettings) { s.APIEnabled = false },
 			state: "needs_action", code: "sharing_api_disabled", mentions: []string{"Allow apps to use the Share API"}},
-		{name: "excluded group blocks cassini", edit: func(s *sharingPolicySettings) {
+		{name: "excluded group blocks zirmeto", edit: func(s *sharingPolicySettings) {
 			s.ExcludeGroupsMode, s.ExcludeGroupsList = excludeGroupsBlocklist, []string{"robots", "guests"}
 		}, groups: []string{"staff", "robots"}, state: "needs_action", code: "sharing_disabled_for_account", mentions: []string{"`robots`"}},
-		{name: "excluded groups cassini is not in do not matter", edit: func(s *sharingPolicySettings) {
+		{name: "excluded groups zirmeto is not in do not matter", edit: func(s *sharingPolicySettings) {
 			s.ExcludeGroupsMode, s.ExcludeGroupsList = excludeGroupsBlocklist, []string{"guests"}
 		}, groups: []string{"staff"}, state: "passed", code: "sharing_permitted"},
-		{name: "allowlist containing a cassini group passes", edit: func(s *sharingPolicySettings) {
+		{name: "allowlist containing a zirmeto group passes", edit: func(s *sharingPolicySettings) {
 			s.ExcludeGroupsMode, s.ExcludeGroupsList = excludeGroupsAllowlist, []string{"sharers"}
 		}, groups: []string{"sharers"}, state: "passed", code: "sharing_permitted"},
-		{name: "allowlist without a cassini group blocks it", edit: func(s *sharingPolicySettings) {
+		{name: "allowlist without a zirmeto group blocks it", edit: func(s *sharingPolicySettings) {
 			s.ExcludeGroupsMode, s.ExcludeGroupsList = excludeGroupsAllowlist, []string{"sharers"}
 		}, groups: []string{"staff"}, state: "needs_action", code: "sharing_disabled_for_account", mentions: []string{"`sharers`"}},
 		{name: "allowlist naming nobody blocks everyone", edit: func(s *sharingPolicySettings) {
@@ -60,7 +60,7 @@ func TestEvaluateSharingPolicyVerdicts(t *testing.T) {
 			s.OnlyGroupMembers, s.IgnoredGroups = true, []string{"everyone"}
 		}, groups: []string{"staff", "everyone", "engineering"}, state: "warn", code: "sharing_limited_to_groups",
 			shareable: []string{"staff", "engineering"}, mentions: []string{"“staff”, “engineering”"}},
-		{name: "the customer's configuration: cassini only in admin", edit: func(s *sharingPolicySettings) {
+		{name: "the customer's configuration: zirmeto only in admin", edit: func(s *sharingPolicySettings) {
 			s.OnlyGroupMembers = true
 		}, groups: []string{"admin"}, state: "warn", code: "sharing_limited_to_groups",
 			shareable: []string{"admin"}, mentions: []string{"Only administrators can receive recordings", "the administrators' group", "does not need to be an administrator"}},
@@ -99,7 +99,7 @@ func TestEvaluateSharingPolicyVerdicts(t *testing.T) {
 			if len(got.Steps) == 0 {
 				t.Fatal("a finding that wants attention says nothing about what to do")
 			}
-			// Remedies are instructions for Nextcloud's own settings: Cassini
+			// Remedies are instructions for Nextcloud's own settings: Zirmeto
 			// never changes sharing permissions or group memberships itself.
 			// Each is a full sentence.
 			for _, step := range got.Steps {
@@ -107,7 +107,7 @@ func TestEvaluateSharingPolicyVerdicts(t *testing.T) {
 					t.Errorf("step is not a full sentence: %q", step.Label)
 				}
 				if !strings.Contains(step.Label, "Administration settings › Sharing") && !strings.Contains(step.Label, "Users page") &&
-					!strings.Contains(step.Label, "“Ignore the following groups") && !strings.Contains(step.Label, "add `cassini` to") {
+					!strings.Contains(step.Label, "“Ignore the following groups") && !strings.Contains(step.Label, "add `zirmeto` to") {
 					t.Errorf("step does not send the reader to Nextcloud's settings: %q", step.Label)
 				}
 			}
@@ -173,13 +173,13 @@ func TestDecodeIgnoredGroupsListIgnoresNothingThatIsNotJSON(t *testing.T) {
 // The verdicts those forms lead to, end to end through the settings.
 func TestSharingPolicyReadsTheListsNextcloudActuallyEnforces(t *testing.T) {
 	// A blocklist Nextcloud rewrote as an object after "guests" was deleted
-	// still excludes cassini.
+	// still excludes zirmeto.
 	excluded := evaluateSharingPolicy(sharingPolicySettings{APIEnabled: true, AllowGroupSharing: true,
 		ExcludeGroupsMode: excludeGroupsBlocklist, ExcludeGroupsList: decodeExcludeGroupsList(`{"1":"robots"}`)}, []string{"robots"})
 	if excluded.State != "needs_action" || excluded.Code != "sharing_disabled_for_account" {
 		t.Fatalf("object-form blocklist = %s/%s", excluded.State, excluded.Code)
 	}
-	// An ignore list set by hand as plain text ignores nothing, so cassini can
+	// An ignore list set by hand as plain text ignores nothing, so zirmeto can
 	// still share through its own group.
 	restricted := evaluateSharingPolicy(sharingPolicySettings{APIEnabled: true, AllowGroupSharing: true,
 		OnlyGroupMembers: true, IgnoredGroups: decodeIgnoredGroupsList("staff")}, []string{"staff"})
@@ -231,7 +231,7 @@ func (s *sharingPolicyServer) callerSnapshot() map[string]string {
 func (s *sharingPolicyServer) serve(w http.ResponseWriter, r *http.Request) bool {
 	const configPrefix = "/ocs/v2.php/apps/provisioning_api/api/v1/config/apps/core/"
 	isConfig := strings.HasPrefix(r.URL.Path, configPrefix)
-	isGroups := r.URL.Path == "/ocs/v2.php/cloud/users/cassini/groups"
+	isGroups := r.URL.Path == "/ocs/v2.php/cloud/users/zirmeto/groups"
 	if !isConfig && !isGroups {
 		return false
 	}
@@ -313,7 +313,7 @@ func TestReadSharingPolicyReadsAsTheResolvedAdministratorAndAppliesDefaults(t *t
 func TestSharingPolicyThatCannotBeReadIsNotVerified(t *testing.T) {
 	for name, refuse := range map[string]map[string]int{
 		"a setting":        {ncExcludeGroupsKey: http.StatusForbidden},
-		"cassini's groups": {"/cassini/groups": http.StatusNotFound},
+		"zirmeto's groups": {"/zirmeto/groups": http.StatusNotFound},
 	} {
 		t.Run(name, func(t *testing.T) {
 			resetDirectSubstrate(t)
@@ -347,16 +347,16 @@ func directPreflightServer(t *testing.T, policy *sharingPolicyServer) *httptest.
 		}
 		switch {
 		case r.URL.Path == "/ocs/v2.php/apps/app_api/api/v1/users":
-			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":["admin","cassini"]}}`)
+			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":["admin","zirmeto"]}}`)
 		case r.URL.Path == "/ocs/v2.php/cloud/groups/admin":
 			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":{"users":["admin"]}}}`)
-		case r.URL.Path == "/ocs/v2.php/cloud/users/cassini":
-			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":{"id":"cassini"}}}`)
+		case r.URL.Path == "/ocs/v2.php/cloud/users/zirmeto":
+			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":{"id":"zirmeto"}}}`)
 		case r.Method == "MKCOL":
 			w.WriteHeader(http.StatusCreated)
 		case r.Method == "PROPFIND":
 			w.WriteHeader(http.StatusMultiStatus)
-			_, _ = io.WriteString(w, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/</d:href><d:propstat><d:prop><oc:owner-id>cassini</oc:owner-id><nc:mount-type></nc:mount-type></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`)
+			_, _ = io.WriteString(w, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/</d:href><d:propstat><d:prop><oc:owner-id>zirmeto</oc:owner-id><nc:mount-type></nc:mount-type></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`)
 		case r.URL.Path == "/ocs/v2.php/apps/files_sharing/api/v1/shares":
 			policy.mu.Lock()
 			off := policy.values[ncShareAPIEnabledKey] == `"no"`
@@ -377,7 +377,7 @@ func directPreflightServer(t *testing.T, policy *sharingPolicyServer) *httptest.
 }
 
 // The customer's report, end to end: sharing restricted to group members and
-// `cassini` in no group. Storage itself is fine — the account exists and its
+// `zirmeto` in no group. Storage itself is fine — the account exists and its
 // folder is writable — so storage stays usable and recording stays admitted,
 // while the new row fails and names the setting.
 func TestPreflightReportsSharingPolicyWithoutGatingStorage(t *testing.T) {
@@ -605,8 +605,8 @@ func TestSharingPolicyReadThatTimesOutSaysSo(t *testing.T) {
 func TestSharingPolicyWordingIsExact(t *testing.T) {
 	const (
 		lift    = "Turn off “Restrict users to only share with users in their groups” under Administration settings › Sharing."
-		joinOne = "Or add `cassini` to a group everyone who records is in. It does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group."
-		joinAll = "Or add `cassini` to every group whose members should receive recordings. A group everyone is in covers everybody; `cassini` does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group."
+		joinOne = "Or add `zirmeto` to a group everyone who records is in. It does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group."
+		joinAll = "Or add `zirmeto` to every group whose members should receive recordings. A group everyone is in covers everybody; `zirmeto` does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group."
 	)
 	for name, tc := range map[string]struct {
 		edit    func(*sharingPolicySettings)
@@ -615,43 +615,43 @@ func TestSharingPolicyWordingIsExact(t *testing.T) {
 		steps   []string
 	}{
 		"share API off": {edit: func(s *sharingPolicySettings) { s.APIEnabled = false },
-			message: "Nobody can receive recordings. Nextcloud's “Allow apps to use the Share API” is off, so every share Cassini makes is refused and no new meetings can be published.",
+			message: "Nobody can receive recordings. Nextcloud's “Allow apps to use the Share API” is off, so every share Zirmeto makes is refused and no new meetings can be published.",
 			steps:   []string{"Turn on “Allow apps to use the Share API” under Administration settings › Sharing."}},
 		"excluded group": {edit: func(s *sharingPolicySettings) {
 			s.ExcludeGroupsMode, s.ExcludeGroupsList = excludeGroupsBlocklist, []string{"robots"}
 		}, groups: []string{"robots"},
-			message: "Nobody can receive recordings. Nextcloud's “Exclude some groups from sharing” lists “robots”, and Cassini shares from its cassini account, which is in that group. Every share is refused, so no new meetings can be published.",
-			steps:   []string{"Remove `robots` from the excluded groups under Administration settings › Sharing.", "Or take `cassini` out of `robots` on Nextcloud's Users page."}},
+			message: "Nobody can receive recordings. Nextcloud's “Exclude some groups from sharing” lists “robots”, and Zirmeto shares from its zirmeto account, which is in that group. Every share is refused, so no new meetings can be published.",
+			steps:   []string{"Remove `robots` from the excluded groups under Administration settings › Sharing.", "Or take `zirmeto` out of `robots` on Nextcloud's Users page."}},
 		"several excluded groups": {edit: func(s *sharingPolicySettings) {
 			s.ExcludeGroupsMode, s.ExcludeGroupsList = excludeGroupsBlocklist, []string{"robots", "guests"}
 		}, groups: []string{"robots", "guests"},
-			message: "Nobody can receive recordings. Nextcloud's “Exclude some groups from sharing” lists “robots”, “guests”, and Cassini shares from its cassini account, which is in those groups. Every share is refused, so no new meetings can be published.",
-			steps:   []string{"Remove `robots`, `guests` from the excluded groups under Administration settings › Sharing.", "Or take `cassini` out of `robots`, `guests` on Nextcloud's Users page."}},
-		"allow list without cassini": {edit: func(s *sharingPolicySettings) {
+			message: "Nobody can receive recordings. Nextcloud's “Exclude some groups from sharing” lists “robots”, “guests”, and Zirmeto shares from its zirmeto account, which is in those groups. Every share is refused, so no new meetings can be published.",
+			steps:   []string{"Remove `robots`, `guests` from the excluded groups under Administration settings › Sharing.", "Or take `zirmeto` out of `robots`, `guests` on Nextcloud's Users page."}},
+		"allow list without zirmeto": {edit: func(s *sharingPolicySettings) {
 			s.ExcludeGroupsMode, s.ExcludeGroupsList = excludeGroupsAllowlist, []string{"sharers", "staff"}
 		}, groups: []string{"robots"},
-			message: "Nobody can receive recordings. Nextcloud's “Limit sharing to some groups” allows only “sharers”, “staff”, and Cassini shares from its cassini account, which is in none of them. Every share is refused, so no new meetings can be published.",
-			steps:   []string{"Add `cassini` to one of `sharers`, `staff` on Nextcloud's Users page.", "Or allow sharing for everyone under Administration settings › Sharing."}},
+			message: "Nobody can receive recordings. Nextcloud's “Limit sharing to some groups” allows only “sharers”, “staff”, and Zirmeto shares from its zirmeto account, which is in none of them. Every share is refused, so no new meetings can be published.",
+			steps:   []string{"Add `zirmeto` to one of `sharers`, `staff` on Nextcloud's Users page.", "Or allow sharing for everyone under Administration settings › Sharing."}},
 		"empty allow list": {edit: func(s *sharingPolicySettings) { s.ExcludeGroupsMode = excludeGroupsAllowlist }, groups: []string{"staff"},
 			message: "Nobody can receive recordings. Nextcloud's “Limit sharing to some groups” allows no group at all, so no account may share. Every share is refused, so no new meetings can be published.",
-			steps:   []string{"Choose the groups allowed to share under Administration settings › Sharing, including one `cassini` is in."}},
-		"restricted, cassini in no group": {edit: func(s *sharingPolicySettings) { s.OnlyGroupMembers = true },
-			message: "Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its cassini account, which is in no group. Every share is refused, so no new meetings can be published.",
+			steps:   []string{"Choose the groups allowed to share under Administration settings › Sharing, including one `zirmeto` is in."}},
+		"restricted, zirmeto in no group": {edit: func(s *sharingPolicySettings) { s.OnlyGroupMembers = true },
+			message: "Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its zirmeto account, which is in no group. Every share is refused, so no new meetings can be published.",
 			steps:   []string{lift, joinOne}},
 		"restricted, every group ignored": {edit: func(s *sharingPolicySettings) { s.OnlyGroupMembers, s.IgnoredGroups = true, []string{"everyone"} }, groups: []string{"everyone"},
-			message: "Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and every group the cassini account is in (“everyone”) is ignored when Nextcloud checks membership. Every share is refused, so no new meetings can be published.",
+			message: "Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and every group the zirmeto account is in (“everyone”) is ignored when Nextcloud checks membership. Every share is refused, so no new meetings can be published.",
 			steps:   []string{lift, joinOne, "Or stop ignoring `everyone` under “Ignore the following groups when checking group membership”."}},
 		"restricted to some groups": {edit: func(s *sharingPolicySettings) { s.OnlyGroupMembers = true }, groups: []string{"staff", "engineering"},
-			message: "Only members of “staff”, “engineering” can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its cassini account, which is only in “staff”, “engineering”. Anyone outside these groups cannot open the recordings of their meetings, and a recording they start is not published at all.",
+			message: "Only members of “staff”, “engineering” can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its zirmeto account, which is only in “staff”, “engineering”. Anyone outside these groups cannot open the recordings of their meetings, and a recording they start is not published at all.",
 			steps:   []string{lift, joinAll}},
 		"restricted to administrators": {edit: func(s *sharingPolicySettings) { s.OnlyGroupMembers = true }, groups: []string{"admin"},
-			message: "Only administrators can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its cassini account, which is only in “admin”, the administrators' group. Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all.",
+			message: "Only administrators can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its zirmeto account, which is only in “admin”, the administrators' group. Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all.",
 			steps:   []string{lift, joinAll}},
 		"group sharing off": {edit: func(s *sharingPolicySettings) { s.AllowGroupSharing = false },
 			message: "Groups in a room do not receive recordings. Nextcloud's “Allow sharing with groups” is off, so a meeting whose room includes a group is published without access for that group's members, unless they are in the room themselves.",
 			steps:   []string{"Turn on “Allow sharing with groups” under Administration settings › Sharing."}},
 		"passed": {
-			message: "Nextcloud's sharing settings let Cassini share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse."},
+			message: "Nextcloud's sharing settings let Zirmeto share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			settings := defaultSharingPolicy()
@@ -728,7 +728,7 @@ func TestRecordingSharingRowCountsWhatIsUnshared(t *testing.T) {
 // and the groups and account they name. Steps carry ids and their own params.
 func TestSharingPolicyParamsNameEverySentence(t *testing.T) {
 	finding := evaluateSharingPolicy(sharingPolicySettings{APIEnabled: true, OnlyGroupMembers: true, AllowGroupSharing: false}, []string{"staff", "robots"})
-	want := readinessParams{"issues": []string{"only_groups", "group_sharing_off"}, "account": "cassini", "shareable_groups": []string{"staff", "robots"}}
+	want := readinessParams{"issues": []string{"only_groups", "group_sharing_off"}, "account": "zirmeto", "shareable_groups": []string{"staff", "robots"}}
 	if !reflect.DeepEqual(finding.Params, want) {
 		t.Fatalf("params = %#v", finding.Params)
 	}

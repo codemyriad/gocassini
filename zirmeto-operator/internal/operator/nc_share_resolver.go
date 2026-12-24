@@ -128,7 +128,7 @@ func (c ExAppConfig) directShareSnapshot(ctx context.Context, client *http.Clien
 		} else {
 			// The owner's current archive says which meeting the file holds,
 			// even if the recipient renamed their share mount. It also keeps
-			// unrelated files owned by the service account out of Cassini.
+			// unrelated files owned by the service account out of Zirmeto.
 			ref, ok := ownerRefs[share.FileSource]
 			if !ok {
 				continue

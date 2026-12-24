@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/config"
-	coreremux "gocassini/pkg/core/remux"
+	"zirmeto-nc/internal/config"
+	coreremux "zirmeto-nc/pkg/core/remux"
 )
 
 func TestBuildArtifactRemuxReportNil(t *testing.T) {

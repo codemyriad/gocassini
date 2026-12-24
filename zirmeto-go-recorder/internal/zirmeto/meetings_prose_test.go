@@ -1,10 +1,10 @@
-package cassini
+package zirmeto
 
 import (
 	"strings"
 	"testing"
 
-	inspectpkg "gocassini/internal/inspect"
+	inspectpkg "zirmeto-nc/internal/inspect"
 )
 
 // wordsAt builds a word run for one speaker starting at startMS, spacing words

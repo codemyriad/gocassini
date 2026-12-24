@@ -796,7 +796,7 @@ func TestPutLLMSettingsStoresTheInsightStepAndItsTemplate(t *testing.T) {
 func TestNormalizeLLMSettingsRejectsUnusableTemplate(t *testing.T) {
 	local := LLMProvider{ID: "local", BaseURL: "http://qwen.internal:8000/v1"}
 	cases := map[string]LLMSettings{
-		// The id ends up on a `cassini insight run --workflow` command line.
+		// The id ends up on a `zirmeto-nc insight run --workflow` command line.
 		"template with a space": {Providers: []LLMProvider{local}, Summary: LLMStep{Template: "two words"}},
 		"template with a slash": {Providers: []LLMProvider{local}, Insight: LLMStep{Template: "../etc/passwd"}},
 		"template as a flag":    {Providers: []LLMProvider{local}, Insight: LLMStep{Template: "--out"}},

@@ -3,10 +3,10 @@
   // optional model, the switch that runs it after each meeting, checking past
   // meetings, and what is waiting or could not be checked. Counts are work
   // counts only; what was suggested is never shown here. Until the preview is
-  // unlocked on the server (`cassini-operator topics-preview on`) the operator
+  // unlocked on the server (`zirmeto-operator topics-preview on`) the operator
   // lists no model and answers 404 here, and there is no card at all.
   import { onDestroy } from "svelte";
-  import { dateFormat, LL } from "cassini-viewer/i18n";
+  import { dateFormat, LL } from "zirmeto-viewer/i18n";
   import { OperatorHttpError } from "./operator/client";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
@@ -40,7 +40,7 @@
   let loads = 0;
 
   $: model = topicSuggestionsModel(inventory);
-  // This server's Cassini build cannot run the model: nothing to download.
+  // This server's Zirmeto build cannot run the model: nothing to download.
   $: unsupported = model?.runtime_supported === false;
   $: watch(client, !!model, !!model?.ready);
 

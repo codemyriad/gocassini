@@ -38,8 +38,8 @@
       "point_moderators": "Each recording is shared only with the Talk room's owner and moderators, whether they were on the call or not.",
       "point_mixed": "Recordings here are not all shared with the same people: some with the whole Talk room, some with fewer people.",
       "point_guests": "Guests without a Nextcloud account can't open it.",
-      "point_no_reshare": "Cassini never creates a public link, and the people who receive a recording cannot reshare the file.",
-      "point_public_links": "Cassini never creates a public link. In public rooms, people can reshare the file if this Nextcloud allows it."
+      "point_no_reshare": "Zirmeto never creates a public link, and the people who receive a recording cannot reshare the file.",
+      "point_public_links": "Zirmeto never creates a public link. In public rooms, people can reshare the file if this Nextcloud allows it."
     },
     "place": {
       "operator": "Operator",

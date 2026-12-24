@@ -17,7 +17,7 @@ import (
 // The Doctor's words are the operator's English, and the app words them again
 // in its reader's language by code, step id and reason code (D-921). Whatever
 // this source can emit is listed in doctorCatalog.json, which the app's own
-// test (cassini-app/src/operator/doctorText.test.ts) holds against its
+// test (zirmeto-app/src/operator/doctorText.test.ts) holds against its
 // dictionary. So a code added here without a wording there fails one test or
 // the other instead of silently staying English.
 //
@@ -27,8 +27,8 @@ import (
 //
 //	CASSINI_UPDATE_DOCTOR_CATALOG=1 go test ./internal/operator -run TestDoctorCatalog
 //
-// and give it English in cassini-viewer/src/i18n/en/app/doctor_checks.ts.
-const doctorCatalogPath = "../../../cassini-app/src/operator/doctorCatalog.json"
+// and give it English in zirmeto-viewer/src/i18n/en/app/doctor_checks.ts.
+const doctorCatalogPath = "../../../zirmeto-app/src/operator/doctorCatalog.json"
 
 // The files that build the Doctor's rows. A row type built anywhere else
 // fails the test, so this list cannot quietly fall behind.
@@ -38,8 +38,8 @@ var doctorCatalogSources = map[string][]string{
 		"talk_signaling_mode.go", "readiness_prerequisites.go", "recording_test_tool.go",
 		"recorded_at_files.go", "recorded_at_migration.go",
 	},
-	"../../../cassini-go-recorder/internal/talk":    {"readiness.go", "unreachable.go"},
-	"../../../cassini-go-recorder/internal/cassini": {"doctor.go"},
+	"../../../zirmeto-go-recorder/internal/talk":    {"readiness.go", "unreachable.go"},
+	"../../../zirmeto-go-recorder/internal/zirmeto": {"doctor.go"},
 }
 
 // Composite types whose Code (or code) is a check's message code.

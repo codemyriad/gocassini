@@ -12,6 +12,6 @@ export function onRetentionChanged(listener: (settings: RetentionSettings) => vo
 export function notifyRetentionChanged(settings: RetentionSettings): void {
   for (const listener of [...listeners]) {
     try { listener(settings); }
-    catch (error) { console.error("Cassini: retention listener failed.", error); }
+    catch (error) { console.error("Zirmeto: retention listener failed.", error); }
   }
 }

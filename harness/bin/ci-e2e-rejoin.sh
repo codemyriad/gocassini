@@ -9,7 +9,7 @@ harness_e2e_local_stack_env full legacy none
 source "$SCRIPT_DIR/common.sh"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-export PROJECT_NAME="${PROJECT_NAME:-gocassini-ci-rejoin}"
+export PROJECT_NAME="${PROJECT_NAME:-zirmeto-ci-rejoin}"
 export SPREED_PROFILE="${SPREED_PROFILE:-full}"
 export NEXTCLOUD_URL="${NEXTCLOUD_URL:-http://127.0.0.1:28080}"
 export NEXTCLOUD_STATUS_URL="${NEXTCLOUD_STATUS_URL:-$NEXTCLOUD_URL/status.php}"
@@ -25,33 +25,33 @@ export SIGNALING_SHARED_SECRET="${SIGNALING_SHARED_SECRET:-7f4dca67263621ba7f9f9
 export TURN_SERVER="${TURN_SERVER:-127.0.0.1:13479}"
 export TURN_SHARED_SECRET="${TURN_SHARED_SECRET:-3c04d2fc2f7fe39d48eb4dc77f652c8c778a4ea178b0e486529b284afca7b648}"
 
-export CALL_NAME="${CALL_NAME:-CI Gocassini rejoin room}"
+export CALL_NAME="${CALL_NAME:-CI Zirmeto rejoin room}"
 export REC_DURATION="${REC_DURATION:-40}"
 export PHASE_ONE_DURATION="${PHASE_ONE_DURATION:-10}"
 export PHASE_TWO_DURATION="${PHASE_TWO_DURATION:-12}"
 export PHASE_GAP_SECONDS="${PHASE_GAP_SECONDS:-2}"
 export START_DELAY="${START_DELAY:-6}"
-export NAME_PREFIX="${NAME_PREFIX:-CassiniGoRejoin}"
+export NAME_PREFIX="${NAME_PREFIX:-ZirmetoGoRejoin}"
 export PHASE_TWO_PARTICIPANT="${PHASE_TWO_PARTICIPANT:-${NAME_PREFIX}1}"
 
-RECORDER_DIR="$REPO_ROOT/cassini-go-recorder"
-CI_OUTPUT_BASE="/tmp/gocassini-ci-rejoin-$(date -u +%Y%m%dT%H%M%S)-$$"
+RECORDER_DIR="$REPO_ROOT/zirmeto-go-recorder"
+CI_OUTPUT_BASE="/tmp/zirmeto-ci-rejoin-$(date -u +%Y%m%dT%H%M%S)-$$"
 OUTPUT="${OUTPUT:-$CI_OUTPUT_BASE.mkv}"
 FINAL_OUTPUT="${FINAL_OUTPUT:-$OUTPUT}"
-REC_LOG="${REC_LOG:-/tmp/gocassini-ci-rejoin-recorder.log}"
-PHASE1_LOG="${PHASE1_LOG:-/tmp/gocassini-ci-rejoin-phase1.log}"
-PHASE2_LOG="${PHASE2_LOG:-/tmp/gocassini-ci-rejoin-phase2.log}"
+REC_LOG="${REC_LOG:-/tmp/zirmeto-ci-rejoin-recorder.log}"
+PHASE1_LOG="${PHASE1_LOG:-/tmp/zirmeto-ci-rejoin-phase1.log}"
+PHASE2_LOG="${PHASE2_LOG:-/tmp/zirmeto-ci-rejoin-phase2.log}"
 
 # Explicit stack topology for this e2e leg: local HTTP, full media services
 # (nats/janus/signaling/coturn), no installed ExApp, legacy recording backend.
 STACK_TOPOLOGY=(
   --public-mode local-http
   --services full
-  --cassini none
+  --zirmeto none
   --recording-backend legacy
 )
 
-REJOIN_DIR="$(mktemp -d /tmp/cassini-rejoin.XXXXXXXX)"
+REJOIN_DIR="$(mktemp -d /tmp/zirmeto-rejoin.XXXXXXXX)"
 cleanup() {
   if [[ -n "${JANUS_MONITOR_PID:-}" ]] && kill -0 "$JANUS_MONITOR_PID" 2>/dev/null; then
     kill "$JANUS_MONITOR_PID"
@@ -59,7 +59,7 @@ cleanup() {
   fi
   rm -rf "$REJOIN_DIR"
   log "Cleaning up local test stack"
-  "$REPO_ROOT/bin/cassini" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
+  "$REPO_ROOT/bin/zirmeto-nc" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
 }
 
 trap cleanup EXIT INT TERM
@@ -67,13 +67,13 @@ trap cleanup EXIT INT TERM
 log "Starting local Nextcloud Talk stack for CI (leave/rejoin)"
 # --reset: e2e wants a deterministic fresh stack; a leaked project from an
 # earlier aborted run must not fail the bring-up guard.
-"$REPO_ROOT/bin/cassini" dev stack up "${STACK_TOPOLOGY[@]}" --reset
+"$REPO_ROOT/bin/zirmeto-nc" dev stack up "${STACK_TOPOLOGY[@]}" --reset
 
 # Neither compilation nor rendering the first publisher's video belongs
 # in the recorder's fixed capture window. Prepare both publishers before
 # starting the clock, including on a runner with empty Go and media caches.
 log "Building recorder and publisher before capture"
-go build -C "$RECORDER_DIR" -buildvcs=false -o "$REJOIN_DIR/recorder" ./cmd/gocassini
+go build -C "$RECORDER_DIR" -buildvcs=false -o "$REJOIN_DIR/recorder" ./cmd/zirmeto-nc-recorder
 export GO_ROTATOR_BIN="$REJOIN_DIR/publisher"
 go build -C "${GO_ROTATOR_DIR:-$TEST_DIR/go-talk-rotator}" -buildvcs=false -o "$GO_ROTATOR_BIN" .
 if [[ -z "${MEDIA_PREFIX:-}" && -z "${MEDIA_PREFIXES:-}" && "${PREPARE:-1}" == "1" ]]; then
@@ -224,8 +224,8 @@ fi
   --min-elapsed 15 \
   --require-pairs 0
 
-EVENTS_PATH="$(cassini_events_log_from_mkv "$FINAL_OUTPUT" || true)"
-STREAMS_DIR="$(cassini_streams_dir_from_mkv "$FINAL_OUTPUT" || true)"
+EVENTS_PATH="$(zirmeto_events_log_from_mkv "$FINAL_OUTPUT" || true)"
+STREAMS_DIR="$(zirmeto_streams_dir_from_mkv "$FINAL_OUTPUT" || true)"
 if [[ -z "$EVENTS_PATH" || ! -f "$EVENTS_PATH" ]]; then
   log "[FAIL] could not derive session artifact events log from MKV metadata"
   exit 1
@@ -237,7 +237,7 @@ fi
 BOUNDARY_KIND="any"
 if [[ "${RETAIN_VIDEO:-true}" == "false" ]]; then
   BOUNDARY_KIND="audio"
-  SESSION_JSON="$(cassini_session_json_from_mkv "$FINAL_OUTPUT")"
+  SESSION_JSON="$(zirmeto_session_json_from_mkv "$FINAL_OUTPUT")"
   python3 "$SCRIPT_DIR/verify-audio-only-rejoin.py" \
     --input "$FINAL_OUTPUT" --session "$SESSION_JSON" \
     --janus "$JANUS_EVIDENCE" --boundary-ns "$PHASE_TWO_BOUNDARY_NS"

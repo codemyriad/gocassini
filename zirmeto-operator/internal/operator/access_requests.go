@@ -13,7 +13,7 @@ import (
 
 // Asking for access (#475). An import refused because someone else's meeting
 // already holds the recording tells the importer nothing about that meeting.
-// They can ask for it instead: Cassini sends a Nextcloud notification to the
+// They can ask for it instead: Zirmeto sends a Nextcloud notification to the
 // person who has the meeting (who started the recording, or imported it), and
 // that person decides whether to share. The importer still learns nothing:
 // not the title, not who was asked.
@@ -24,7 +24,7 @@ const (
 	accessAlreadyAsked = "already_asked" // the same person asked for this meeting this week
 	accessVisible      = "visible"       // the requester can read the meeting now
 	accessGone         = "gone"          // no meeting holds the recording any more
-	accessNoOne        = "no_one"        // Cassini cannot tell whom to ask
+	accessNoOne        = "no_one"        // Zirmeto cannot tell whom to ask
 	accessLimited      = "limited"       // too many requests today
 	accessUnavailable  = "unavailable"   // notifications cannot be sent here
 )
@@ -194,7 +194,7 @@ func (s *importService) notifyAccessRequest(ctx context.Context, requester, hold
 	if title == "" {
 		title = "a meeting"
 	}
-	link, _ := cassiniViewerURL(s.rt.readinessBackendURL(), s.exapp.AppID, meetingID)
+	link, _ := zirmetoViewerURL(s.rt.readinessBackendURL(), s.exapp.AppID, meetingID)
 	params := map[string]any{
 		"user":    map[string]string{"type": "user", "id": requester, "name": requester},
 		"meeting": map[string]string{"type": "highlight", "id": meetingID, "name": notificationText(title, 80)},
@@ -203,6 +203,6 @@ func (s *importService) notifyAccessRequest(ctx context.Context, requester, hold
 	defer cancel()
 	return s.exapp.sendUserNotification(sendCtx, s.client, holder,
 		"{user} asked for access to {meeting}", params,
-		"They tried to import the same recording into Cassini. If they should have it, share the meeting with them.",
+		"They tried to import the same recording into Zirmeto. If they should have it, share the meeting with them.",
 		link)
 }

@@ -33,14 +33,14 @@ afterEach(() => {
 
 describe("mergePublishedSites", () => {
   it("merges catalogs and referenced meeting artifacts", () => {
-    const primaryDir = makeTempDir("cassini-merge-primary-");
-    const secondaryDir = makeTempDir("cassini-merge-secondary-");
-    const outputDir = makeTempDir("cassini-merge-output-");
+    const primaryDir = makeTempDir("zirmeto-merge-primary-");
+    const secondaryDir = makeTempDir("zirmeto-merge-secondary-");
+    const outputDir = makeTempDir("zirmeto-merge-output-");
 
     writeFileSync(join(primaryDir, "index.html"), "<html>primary</html>\n", "utf8");
     mkdirSync(join(primaryDir, "assets"), { recursive: true });
     writeFileSync(join(primaryDir, "assets", "primary.js"), "console.log('primary');\n", "utf8");
-    writeJson(join(primaryDir, "cassini.json"), {
+    writeJson(join(primaryDir, "zirmeto.json"), {
       kind: "site",
       version: "cassini.site.v1",
       source_path: "/tmp/primary",
@@ -110,7 +110,7 @@ describe("mergePublishedSites", () => {
     expect(existsSync(join(outputDir, "meetings", "meeting-b", "stale.txt"))).toBe(false);
     expect(readFileSync(join(outputDir, "meetings", "meeting-c.opus"), "utf8")).toBe("portable-audio");
 
-    const mergedManifest = JSON.parse(readFileSync(join(outputDir, "cassini.json"), "utf8"));
+    const mergedManifest = JSON.parse(readFileSync(join(outputDir, "zirmeto.json"), "utf8"));
     expect(mergedManifest.meeting_count).toBe(3);
     expect(mergedManifest.catalog_path).toBe("catalog.json");
     expect(mergedManifest.source_path).toContain(primaryDir);
@@ -148,7 +148,7 @@ describe("mergePublishedSites", () => {
   });
 
   it("rejects asset paths that escape the site root", () => {
-    const siteDir = makeTempDir("cassini-merge-site-");
+    const siteDir = makeTempDir("zirmeto-merge-site-");
     expect(normalizeSiteAssetPath("./meetings/demo")).toBe("meetings/demo");
     expect(() => resolveSiteAssetPath(siteDir, "../outside.json")).toThrow(/escapes site root/i);
   });

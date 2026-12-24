@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// fakeTemplateRecorder stands in for `cassini insight workflows --json` over a
+// fakeTemplateRecorder stands in for `zirmeto-nc insight workflows --json` over a
 // templates directory: one built-in, then one row per <id>.md file. A file
 // carrying BROKEN is listed with an error, the way the recorder lists a file
 // it cannot run; the version is read off the file's own front matter.
@@ -39,7 +39,7 @@ func templateWriteRuntime(t *testing.T) (*Runtime, string) {
 	rt, cleanup := newTestRuntime(t)
 	t.Cleanup(cleanup)
 	rt.cfg.TemplatesRoot = filepath.Join(t.TempDir(), "templates")
-	rt.cfg.CassiniBin = writeFakeCassini(t, fakeTemplateRecorder)
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, fakeTemplateRecorder)
 	return rt, rt.cfg.TemplatesRoot
 }
 
@@ -303,7 +303,7 @@ func TestInsightWorkflowsSaysWhichTakeAQuestion(t *testing.T) {
 	defer cleanup()
 	custom := `,{"id":"resumen","version":"v1","sha256":"cccc","name":"Resumen","description":"En español.","origin":"Custom","instruction":"Resume la reunión."}]`
 	listing := strings.TrimSuffix(insightRegistryJSON, "]") + custom
-	rt.cfg.CassiniBin = writeFakeCassini(t, `printf '%s' '`+listing+`'`)
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, `printf '%s' '`+listing+`'`)
 	rec := httptest.NewRecorder()
 	rt.insightWorkflowsHandler(rec, httptest.NewRequest(http.MethodGet, "/insights/workflows", nil))
 	var choices workflowChoices
@@ -362,7 +362,7 @@ func countingTemplateRuntime(t *testing.T) (*Runtime, string, func() int) {
 	t.Helper()
 	rt, dir := templateWriteRuntime(t)
 	count := filepath.Join(t.TempDir(), "spawns")
-	rt.cfg.CassiniBin = writeFakeCassini(t, "echo x >> '"+count+"'\n"+fakeTemplateRecorder)
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "echo x >> '"+count+"'\n"+fakeTemplateRecorder)
 	return rt, dir, func() int {
 		raw, err := os.ReadFile(count)
 		if os.IsNotExist(err) {
@@ -545,7 +545,7 @@ func TestWorkflowListingRefreshesWhenTheBinaryChanges(t *testing.T) {
 	rt, _, spawns := countingTemplateRuntime(t)
 	getTemplateChoices(t, rt)
 	later := time.Now().Add(time.Minute)
-	if err := os.Chtimes(rt.cfg.CassiniBin, later, later); err != nil {
+	if err := os.Chtimes(rt.cfg.ZirmetoBin, later, later); err != nil {
 		t.Fatal(err)
 	}
 	getTemplateChoices(t, rt)
@@ -562,7 +562,7 @@ func TestPutWorkflowChecksTheCandidateBeforeItIsLive(t *testing.T) {
 	listed := filepath.Join(t.TempDir(), "listed")
 	// Log the directory each listing was asked for, and whether the live
 	// root held the candidate at that moment.
-	rt.cfg.CassiniBin = writeFakeCassini(t, `echo "$CASSINI_TEMPLATES_DIR $(cat '`+dir+`/resumen.md' 2>/dev/null | grep -c BROKEN)" >> '`+listed+`'
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, `echo "$CASSINI_TEMPLATES_DIR $(cat '`+dir+`/resumen.md' 2>/dev/null | grep -c BROKEN)" >> '`+listed+`'
 `+fakeTemplateRecorder)
 	broken := `{"name":"Resumen","instruction":"BROKEN"}`
 	if rec := doTemplateRequest(rt, http.MethodPut, "resumen", broken); rec.Code != http.StatusBadRequest {

@@ -6,14 +6,14 @@ import (
 	"os"
 	"strings"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/insight/workflows"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/insight/workflows"
 )
 
 // The summary step's template (D-819).
 //
 // The publish pipeline's summary is an insight like any other, so it runs a
-// template from the same registry `cassini insight run` reads: the built-ins
+// template from the same registry `zirmeto-nc insight run` reads: the built-ins
 // plus the custom files in workflows.TemplatesDirEnv. Which one is named by
 // SummaryTemplateEnv, which the operator sets from the summary step's
 // template setting; unset means the built-in summarise.

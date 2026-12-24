@@ -7,10 +7,10 @@
   // ("refresh"), so the row moves before the next poll. The default slot says
   // what the model is for.
   import { createEventDispatcher } from "svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import type { OperatorClient } from "./operator/client";
   import type { SpeechModel, SpeechModelInventory } from "./operator/types";
-  import PreviewBadge from "cassini-viewer/ui/PreviewBadge.svelte";
+  import PreviewBadge from "zirmeto-viewer/ui/PreviewBadge.svelte";
   import ModelStatusRow from "./ModelStatusRow.svelte";
   import { jobRunning, jobStepText, mebibytes, modelJob } from "./speechModels";
   export let client: OperatorClient | null = null;

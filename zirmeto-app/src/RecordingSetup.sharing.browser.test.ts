@@ -6,10 +6,10 @@ import { createPreviewClient } from "./preview/doctorScenarios";
 import "./app.css";
 
 // Doctor's Recording sharing row (D-885): what an administrator sees when
-// Nextcloud's sharing settings stop Cassini sharing recordings.
+// Nextcloud's sharing settings stop Zirmeto sharing recordings.
 
 const SHOTS = "../node_modules/.cache/vitest-screenshots/doctor-sharing";
-const provisioningBase = "https://preview.invalid/index.php/apps/app_api/proxy/gocassini/operator/";
+const provisioningBase = "https://preview.invalid/index.php/apps/app_api/proxy/zirmeto/operator/";
 
 let app: ReturnType<typeof mount> | undefined;
 let host: HTMLDivElement;
@@ -31,13 +31,13 @@ function sharingRow(): HTMLElement {
   return row;
 }
 
-it("names the setting and the way out when Cassini can share with nobody", async () => {
+it("names the setting and the way out when Zirmeto can share with nobody", async () => {
   app = mount(RecordingSetup, { target: host, props: { operatorClient: createPreviewClient("sharing-blocked"), provisioningBase } });
   await expect.element(page.getByText(/^Recording sharing/)).toBeVisible();
   const row = sharingRow();
   expect(row.textContent).toContain("Needs action");
   // Verdict, the setting by its Nextcloud name, the account, the consequence.
-  expect(row.textContent).toContain("Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its cassini account, which is in no group. Every share is refused, so no new meetings can be published.");
+  expect(row.textContent).toContain("Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its zirmeto account, which is in no group. Every share is refused, so no new meetings can be published.");
   // Re-checked by the storage probe, like the row above it.
   expect([...row.querySelectorAll("button")].some(button => button.textContent?.trim() === "Check")).toBe(true);
   await userEvent.click(page.getByText("What to do about it").first());

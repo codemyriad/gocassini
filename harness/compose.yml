@@ -72,7 +72,7 @@ services:
   # AppAPI HaRP deploy daemon: the Nextcloud-recommended ExApp orchestrator
   # for NC 32+. Pulls images, spawns containers, and proxies traffic to
   # them via FRP tunnels. HaRP injects HP_FRP_ADDRESS/PORT/SHARED_KEY at
-  # deploy; the Cassini entrypoint starts its frpc tunnel when those are
+  # deploy; the Zirmeto entrypoint starts its frpc tunnel when those are
   # present and runs tunnel-less otherwise.
   #
   # `:release` floats on purpose: it is what admins install (our docs and

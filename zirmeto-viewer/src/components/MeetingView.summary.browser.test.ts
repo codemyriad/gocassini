@@ -20,7 +20,7 @@ let root: HTMLDivElement;
 
 beforeEach(() => {
   root = document.createElement("div");
-  root.className = "cassini-root";
+  root.className = "zirmeto-root";
   root.dataset.theme = "saturn-light";
   root.style.height = "100vh";
   document.body.append(root);

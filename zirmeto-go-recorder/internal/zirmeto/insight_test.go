@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/meetingcontext"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/meetingcontext"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // stubInsightProvider answers without a network, because there is no model
@@ -46,7 +46,7 @@ func useInsightProvider(t *testing.T, provider insight.Provider) {
 	t.Cleanup(func() { insightProviderFor = original })
 }
 
-// writeContextBundle writes what `cassini meetings context --json --out` writes.
+// writeContextBundle writes what `zirmeto-nc meetings context --json --out` writes.
 func writeContextBundle(t *testing.T, path string, meetings ...meetingcontext.BuildInput) string {
 	t.Helper()
 	bundle := meetingcontext.Bundle{}
@@ -170,7 +170,7 @@ func TestInsightRunWritesTheAnswerAndItsProvenance(t *testing.T) {
 }
 
 // With no --out the document goes to stdout, the way every other read-only
-// cassini verb behaves.
+// zirmeto verb behaves.
 func TestInsightRunPrintsToStdoutWithoutOut(t *testing.T) {
 	dir := t.TempDir()
 	bundle := writeContextBundle(t, filepath.Join(dir, "a.json"), insightMeeting("mtg_a", "Monday", "", ""))
@@ -438,7 +438,7 @@ func TestInsightRunAgainstAStubEndpoint(t *testing.T) {
 
 // With no --out the document IS stdout, and YAML frontmatter is only
 // frontmatter at byte 0. Anything this run wants to say about the files it
-// wrote therefore goes to stderr — the same guard `cassini meetings context`
+// wrote therefore goes to stderr — the same guard `zirmeto-nc meetings context`
 // puts on its own line, which is one of the three usages this command prints.
 func TestInsightRunKeepsStdoutTheDocumentAlone(t *testing.T) {
 	dir := t.TempDir()
@@ -682,7 +682,7 @@ func TestInsightRunNamesTheWorkflowItWasAskedFor(t *testing.T) {
 // --question exists and reaches the seam that decides what to do with it.
 //
 // The operator's insight run path emits `--question <text>` for a run that
-// carries one (cassini-operator/internal/operator/insight_runtime.go), so a CLI
+// carries one (zirmeto-operator/internal/operator/insight_runtime.go), so a CLI
 // without the flag would exit 2 on "flag provided but not defined" — a bad
 // request nobody made, blamed on the caller. Nothing this image ships takes a
 // question yet, so what is asserted here is the pair that has to hold: the flag

@@ -20,7 +20,7 @@ class SeedMaintenanceTests(unittest.TestCase):
         info = {
             'State': {'Running': True}, 'Image': 'sha256:deployed',
             'Config': {'Env': ['APP_SECRET=private', 'NEXTCLOUD_URL=http://nextcloud'],
-                       'User': '1000', 'WorkingDir': '/opt/cassini'},
+                       'User': '1000', 'WorkingDir': '/opt/zirmeto'},
             'NetworkSettings': {'Networks': {'archive': {}, 'appapi': {}}},
         }
 
@@ -61,7 +61,7 @@ class SeedMaintenanceTests(unittest.TestCase):
         self.assertEqual(create[create.index('--network') + 1], 'archive')
         self.assertIn(('network', 'connect', 'appapi', 'helper'), calls)
         self.assertEqual(create[create.index('--user') + 1], '1000')
-        self.assertEqual(create[create.index('--workdir') + 1], '/opt/cassini')
+        self.assertEqual(create[create.index('--workdir') + 1], '/opt/zirmeto')
         self.assertTrue(create[create.index('--mount') + 1].endswith(',readonly'))
         self.assertNotIn('APP_SECRET=private', repr(calls))
         self.assertIn('APP_SECRET=private', captured['env'])
@@ -93,7 +93,7 @@ class SeedMaintenanceTests(unittest.TestCase):
             operator = root / 'operator'
             operator.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$SEED_TEST_LOG"\n[ "$1" != "$SEED_TEST_FAIL" ]\n')
             operator.chmod(0o700)
-            script = maintenance.MAINTENANCE.replace('/usr/local/bin/cassini-operator', str(operator))
+            script = maintenance.MAINTENANCE.replace('/usr/local/bin/zirmeto-operator', str(operator))
             for i, failed in enumerate(commands):
                 log = root / failed
                 result = subprocess.run(['sh', '-c', script], env={**os.environ, 'SEED_TEST_LOG': str(log), 'SEED_TEST_FAIL': failed})

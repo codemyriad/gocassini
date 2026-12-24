@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"gocassini/internal/modelstore"
+	"zirmeto-nc/internal/modelstore"
 )
 
 // ModelID identifies a sherpa-onnx model bundle.
@@ -27,14 +27,14 @@ const (
 
 	// ModelParakeetUltra is Moondream's Parakeet Ultra in fp32: parakeet-tdt-
 	// 0.6b-v3 post-trained by Moondream (same architecture, tokenizer and
-	// feature dim), exported by Cassini with the Moondream URL in its encoder
+	// feature dim), exported by Zirmeto with the Moondream URL in its encoder
 	// metadata. Every CUDA tier and the CPU "best" tier run it. fp32 is the
 	// only precision the onnxruntime CUDA EP runs without fragmenting
 	// dynamic-int8 ops back to the CPU.
 	ModelParakeetUltra ModelID = "parakeet-ultra-0.6b"
 
-	// ModelParakeetUltraInt8 is Cassini's conv-fp32 dynamic int8 quantization
-	// (v2, D-924; codemyriad/systems cassini-dist D86) of the same export: the
+	// ModelParakeetUltraInt8 is Zirmeto's conv-fp32 dynamic int8 quantization
+	// (v2, D-924; codemyriad/systems zirmeto-dist D86) of the same export: the
 	// balanced CPU tier and the default. It keeps depthwise and subsampling
 	// convolutions in fp32 and is published without bpe.vocab, so it decodes
 	// greedily.
@@ -63,8 +63,8 @@ const (
 
 type modelSpec struct {
 	// URL is the bundle archive EnsureModel downloads. It is empty for a model
-	// with no archive: install it with Settings, `cassini models`, or
-	// deployment/models/fetch-models.sh, which use dist.gocassini.com.
+	// with no archive: install it with Settings, `zirmeto-nc models`, or
+	// deployment/models/fetch-models.sh, which use dist.zirmeto.talk.
 	URL string
 
 	// CTC models: single model file.
@@ -288,7 +288,7 @@ func bundledModelDeclared(id ModelID) bool {
 
 // EnsureModel downloads and extracts the model if not already cached,
 // returning the resolved file paths. cacheDir is the writable cache root
-// (e.g. ~/.cache/cassini). Files baked into the image are found first, under
+// (e.g. ~/.cache/zirmeto). Files baked into the image are found first, under
 // CASSINI_BUNDLED_MODEL_ROOT, and are never written to.
 func EnsureModel(cacheDir string, id ModelID, progress io.Writer) (ModelPaths, error) {
 	spec, ok := knownModels[id]
@@ -346,7 +346,7 @@ func EnsureModel(cacheDir string, id ModelID, progress io.Writer) (ModelPaths, e
 
 	if spec.URL == "" {
 		return ModelPaths{}, fmt.Errorf(
-			"model %s has no archive download; install it with cassini models "+
+			"model %s has no archive download; install it with zirmeto-nc models "+
 				"or deployment/models/fetch-models.sh", id)
 	}
 
@@ -620,7 +620,7 @@ const diskReserveBytes = 1 << 30
 // validation. Its presence is the only proof a directory is usable: a truncated
 // file from an interrupted download still "exists", and the cache now lives on
 // a persistent volume where such a directory would survive forever (D-704).
-const completionMarker = ".cassini-model-complete"
+const completionMarker = ".zirmeto-model-complete"
 
 // modelDirComplete reports whether a model directory holds a finished download.
 func modelDirComplete(dir string) bool {

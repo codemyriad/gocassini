@@ -146,7 +146,7 @@ func PackIdentity(src string) (PackManifest, error) {
 		return PackManifest{}, err
 	}
 	if h.Name != "manifest.json" || h.Typeflag != tar.TypeReg || h.Size > 64<<10 {
-		return PackManifest{}, fmt.Errorf("not a Cassini model pack")
+		return PackManifest{}, fmt.Errorf("not a Zirmeto model pack")
 	}
 	var p PackManifest
 	if err := json.NewDecoder(io.LimitReader(tr, 64<<10)).Decode(&p); err != nil {

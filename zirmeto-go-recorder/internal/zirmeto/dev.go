@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -64,7 +64,7 @@ func runDevStack(ctx context.Context, repoRoot string, args []string, stdout, st
 	}
 
 	if command == "stop" {
-		fmt.Fprintln(stderr, "dev stack stop was removed; use 'cassini dev stack down' (see 'down --suspend' to keep containers for resume)")
+		fmt.Fprintln(stderr, "dev stack stop was removed; use 'zirmeto-nc dev stack down' (see 'down --suspend' to keep containers for resume)")
 		printDevStackUsage(stderr)
 		return 2
 	}
@@ -127,10 +127,10 @@ func printDevStackCommandWarnings(w io.Writer, command string, warnings []string
 
 func printDevStackUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  cassini dev stack plan [options]
-  cassini dev stack up [options]
-  cassini dev stack status [options]
-  cassini dev stack down [options]
+  zirmeto-nc dev stack plan [options]
+  zirmeto-nc dev stack up [options]
+  zirmeto-nc dev stack status [options]
+  zirmeto-nc dev stack down [options]
 
 Common options:
   --public-mode local-http|lan-http|remote-https
@@ -139,7 +139,7 @@ Common options:
   --media-host HOST_OR_IP
   --signaling-public-url URL
   --services legacy-default|core|appapi|full|full-remote
-  --cassini none|installed-exapp
+  --zirmeto none|installed-exapp
   --recording-backend legacy|direct-operator|installed-exapp|none
   --exapp-image-mode build|reuse-local|pull
   --build
@@ -148,9 +148,9 @@ Common options:
              compatibility setting for existing harness commands; installed
              ExApps use private Files shares for recording access
   --debug-skip-storage-scaffold
-             build no recordings storage at all: no cassini service account,
+             build no recordings storage at all: no zirmeto service account,
              The state a real Nextcloud is
-             in before anybody has set Cassini up, for exercising the app's own
+             in before anybody has set Zirmeto up, for exercising the app's own
              setup flow.
 
 up options:
@@ -158,7 +158,7 @@ up options:
   --reset    remove and recreate containers and volumes
   --seed-published DIR
              import a static meeting pack and share each meeting read-only
-             with admin; requires --cassini installed-exapp
+             with admin; requires --zirmeto installed-exapp
   --seed-operator DIR
              copy an AppAPI persistent-volume root containing operator/jobs/
              into a fresh installed ExApp volume after deployment
@@ -178,7 +178,7 @@ without the explicit flag they still fail loud outside remote-https mode.
 
 func runDevRoom(ctx context.Context, repoRoot string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, "usage: cassini dev room create [args]\n")
+		fmt.Fprint(stderr, "usage: zirmeto-nc dev room create [args]\n")
 		return 2
 	}
 	switch args[0] {
@@ -192,7 +192,7 @@ func runDevRoom(ctx context.Context, repoRoot string, args []string, stdout, std
 
 func runDevFixture(ctx context.Context, repoRoot string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, "usage: cassini dev fixture <prepare-showcase|stream-showcase> [args]\n")
+		fmt.Fprint(stderr, "usage: zirmeto-nc dev fixture <prepare-showcase|stream-showcase> [args]\n")
 		return 2
 	}
 
@@ -213,7 +213,7 @@ func runDevFixture(ctx context.Context, repoRoot string, args []string, stdout, 
 
 func runDevPlayer(ctx context.Context, repoRoot string, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, "usage: cassini dev player <video|showcase|three-songs> [args]\n")
+		fmt.Fprint(stderr, "usage: zirmeto-nc dev player <video|showcase|three-songs> [args]\n")
 		return 2
 	}
 	switch args[0] {
@@ -262,17 +262,17 @@ func devScriptEnvironment(baseEnv, extraEnv []string) []string {
 }
 
 func printDevUsage(w io.Writer) {
-	fmt.Fprint(w, `Cassini dev commands expose the local harness without making it the product boundary.
+	fmt.Fprint(w, `Zirmeto dev commands expose the local harness without making it the product boundary.
 
 Usage:
-  cassini dev stack <plan|up|status|down>
-  cassini dev room create
-  cassini dev smoke
-  cassini dev ci-e2e
-  cassini dev fixture <prepare-showcase|stream-showcase>
-  cassini dev meetings pull --out <dir>
-  cassini dev play --room <name> [--nextcloud-host <host-or-url>] [--mode single|full] [--duration <seconds>]
-  cassini dev play-private --scaffold-only [--nextcloud-host <host-or-url>]
-  cassini dev player <video|showcase|three-songs>
+  zirmeto-nc dev stack <plan|up|status|down>
+  zirmeto-nc dev room create
+  zirmeto-nc dev smoke
+  zirmeto-nc dev ci-e2e
+  zirmeto-nc dev fixture <prepare-showcase|stream-showcase>
+  zirmeto-nc dev meetings pull --out <dir>
+  zirmeto-nc dev play --room <name> [--nextcloud-host <host-or-url>] [--mode single|full] [--duration <seconds>]
+  zirmeto-nc dev play-private --scaffold-only [--nextcloud-host <host-or-url>]
+  zirmeto-nc dev player <video|showcase|three-songs>
 `+"\n")
 }

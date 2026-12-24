@@ -5,42 +5,42 @@ source: docs/exapp-install.md
 copied: "2026-09-17"
 ---
 
-Cassini ships as a Nextcloud AppAPI external app. One container exposes the
+Zirmeto ships as a Nextcloud AppAPI external app. One container exposes the
 admin operator surface, the meeting archive, the viewer and the Talk recording
 backend over a single HTTP port, and Nextcloud's AppAPI proxy fronts it with
 per-route access enforcement.
 
 The flow is deliberately two-phase and reversible. First you install and verify
-the app, with Talk untouched. Then you hand Talk's recording over to Cassini,
+the app, with Talk untouched. Then you hand Talk's recording over to Zirmeto,
 having backed up what was there before.
 
 ## Requirements
 
 - Nextcloud 33.0.9 to 35 with AppAPI and a HaRP deploy daemon.
-- Talk with the High-performance backend (standalone signalling). Cassini joins
+- Talk with the High-performance backend (standalone signalling). Zirmeto joins
   calls as an internal signalling client, so it needs the signalling server's
   `internalsecret`. This is the one value you have to supply by hand.
-- Nextcloud Files sharing enabled. Cassini shares each recording with the
+- Nextcloud Files sharing enabled. Zirmeto shares each recording with the
   people, groups and Teams in its Talk room. No Team folders or Everyone Group
   app is needed.
 - _Optional_: an NVIDIA GPU with the Container Toolkit (x86_64) for faster
   transcription. CPU is the default and runs on amd64 and arm64.
 
-Cassini's manifest declares Nextcloud 33.0.9 as its minimum and 35 as its
+Zirmeto's manifest declares Nextcloud 33.0.9 as its minimum and 35 as its
 maximum, and CI tests it against Nextcloud 33, 34 and 35.
 
 ## The five steps
 
-1. **Install Cassini from the
-   [App Store](https://apps.nextcloud.com/apps/gocassini).** In the deploy
+1. **Install Zirmeto from the
+   [App Store](https://apps.nextcloud.com/apps/zirmeto).** In the deploy
    options, paste your signalling server's `internalsecret`. Every other option
    can stay empty.
-2. **Open Cassini as an administrator.** It creates the `cassini` service
+2. **Open Zirmeto as an administrator.** It creates the `zirmeto` service
    account that owns the meeting archive.
 3. **Check recording sharing**, under Operator › Settings › Publish pipeline.
-4. **Point Talk at Cassini.** Back up Talk's current `recording_servers` value,
-   then apply the one Cassini generates for you.
-5. **Record a test call** in a private room and watch it arrive in Cassini.
+4. **Point Talk at Zirmeto.** Back up Talk's current `recording_servers` value,
+   then apply the one Zirmeto generates for you.
+5. **Record a test call** in a private room and watch it arrive in Zirmeto.
 
 Each step is below in full, with its commands and its checks.
 
@@ -48,9 +48,9 @@ All `occ …` commands are shorthand for however your deployment invokes occ (fo
 example `sudo -u www-data php occ …` or
 `docker exec -u www-data <nc-container> php occ …`).
 
-## Step 1 — Install Cassini from the App Store
+## Step 1 — Install Zirmeto from the App Store
 
-Install **Cassini** from Nextcloud's app store, on a deploy daemon (below). In
+Install **Zirmeto** from Nextcloud's app store, on a deploy daemon (below). In
 the deploy options, paste your signalling server's `internalsecret` as
 `CASSINI_TALK_SIGNALING_INTERNAL_SECRET`. Every other option can stay empty:
 the Talk recording secret is generated on first start and read back in Step 4,
@@ -119,7 +119,7 @@ HaRP routes on `/exapps/<appid>/…`. The nginx equivalent is
 element, so the prefix survives.
 
 The failure is indirect and easy to misdiagnose: the app reports `[enabled]` in
-`occ app_api:app:list` but its **navigation icon never appears**, because Cassini
+`occ app_api:app:list` but its **navigation icon never appears**, because Zirmeto
 registers its navigation entries only after receiving `PUT /enabled?enabled=1` —
 a callback that never arrives.
 
@@ -130,7 +130,7 @@ and by looking for `PUT /enabled` in the container log.
 ### Finding the signalling internal secret
 
 `CASSINI_TALK_SIGNALING_INTERNAL_SECRET` must equal your Talk signalling / HPB
-server's `[clients] internalsecret`. It is the one value Cassini cannot
+server's `[clients] internalsecret`. It is the one value Zirmeto cannot
 self-provision: the invisible HPB-internal recorder authenticates to the
 signalling server with this shared secret, and no API exposes it, so you supply
 it once.
@@ -146,16 +146,16 @@ If it is missing, the operator logs
 `GET /operator/status` returns `"signaling_internal_secret_configured": false`
 with a hint. Recording stays disabled until it is set.
 
-This is not the same as the Talk **recording** secret, which Cassini generates
+This is not the same as the Talk **recording** secret, which Zirmeto generates
 and persists for itself. `CASSINI_TALK_RECORDING_SECRET` authenticates Talk's
-recording-backend HTTP protocol; the signalling secret authenticates Cassini as
+recording-backend HTTP protocol; the signalling secret authenticates Zirmeto as
 an internal signalling client for call capture. Supply a recording secret
 explicitly only when you want to manage it out of band; an explicit value always
 wins.
 
 ### Which image AppAPI pulls
 
-CI publishes to `ghcr.io/codemyriad/gocassini`:
+CI publishes to `ghcr.io/codemyriad/zirmeto-nc`:
 
 | Tag | What it is |
 |---|---|
@@ -171,7 +171,7 @@ version was cut from, instead of whatever `latest` points at that day.
 
 You do not select the `-cuda` tag by hand. When the deploy daemon's compute
 device is CUDA, AppAPI tries `<image-tag>-cuda` first and falls back to the plain
-tag. Cassini detects that fallback: the plain image remains available for
+tag. Zirmeto detects that fallback: the plain image remains available for
 capture, the status endpoint reports CUDA unavailable, and build jobs enter
 `build/blocked` with instructions to install the matching `-cuda` image, instead
 of decoding on the CPU.
@@ -189,7 +189,7 @@ UI (Deploy Options) or with `--env` on the command line.
 | `CASSINI_TALK_SIGNALING_INTERNAL_SECRET` | Yes | Internal client secret for standalone Talk signalling / HPB; must match `[clients] internalsecret`. Required for private, group and one-to-one recording |
 | `CASSINI_TALK_RECORDING_SECRET` | No (auto-generated) | Shared secret for Talk's recording backend protocol; must match the `secret` in `spreed`'s `recording_servers` (Step 4). If omitted the operator generates and persists one. An explicit value wins and is treated as externally managed |
 | `CASSINI_TALK_BACKEND_URL` | No | Override for operator→Talk callbacks. Leave empty to use the backend URL Talk sends with each request |
-| `CASSINI_NC_ADMIN_USER` | On instances where no discovered account is an administrator | The account Cassini acts as when it checks how the instance is set up. That check creates nothing. Recordings are still owned, written and managed by `cassini` |
+| `CASSINI_NC_ADMIN_USER` | On instances where no discovered account is an administrator | The account Zirmeto acts as when it checks how the instance is set up. That check creates nothing. Recordings are still owned, written and managed by `zirmeto` |
 | `CASSINI_PUBLISH_SINK` | No | Where published recordings are stored. `nextcloud-files` (the default for an installed app) puts them in Nextcloud Files; `local` keeps them on the app's own volume. Set `local` only deliberately |
 | `CASSINI_STT_BACKEND` | No | Which speech-to-text engine transcription uses; empty selects the default (`sherpa-onnx`). An unknown value fails the build loudly before any audio is decoded |
 | `CASSINI_DISALLOW_MODEL_DOWNLOAD` | No | Set `1` on a host with no outbound network access. Each image bundles the model of its default quality tier; another tier downloads once into the model cache on the persistent volume. With this set, a build whose tier needs that download is blocked with a message naming the missing model |
@@ -199,9 +199,9 @@ UI (Deploy Options) or with `--env` on the command line.
 
 The full set, including the attribution and retention knobs and everything AppAPI
 injects on its own, is in
-[`docs/exapp-install.md`](https://github.com/codemyriad/gocassini/blob/main/docs/exapp-install.md)
+[`docs/exapp-install.md`](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/exapp-install.md)
 and
-[`docs/exapp-talk-env-vars.md`](https://github.com/codemyriad/gocassini/blob/main/docs/exapp-talk-env-vars.md).
+[`docs/exapp-talk-env-vars.md`](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/exapp-talk-env-vars.md).
 
 ### Installing from the command line instead
 
@@ -211,22 +211,22 @@ path or a raw URL; pin a tag or commit SHA, not a moving branch.
 ```bash
 SIGNALING_INTERNAL_SECRET="<the value found above>"
 
-curl -fsSL "https://raw.githubusercontent.com/codemyriad/gocassini/<tag-or-sha>/appinfo/info.xml" \
-    -o /tmp/gocassini-info.xml
+curl -fsSL "https://raw.githubusercontent.com/codemyriad/zirmeto-nc/<tag-or-sha>/appinfo/info.xml" \
+    -o /tmp/zirmeto-info.xml
 
-occ app_api:app:register gocassini <daemon-name> \
-    --info-xml /tmp/gocassini-info.xml \
+occ app_api:app:register zirmeto <daemon-name> \
+    --info-xml /tmp/zirmeto-info.xml \
     --env CASSINI_TALK_SIGNALING_INTERNAL_SECRET="${SIGNALING_INTERNAL_SECRET}" \
     --wait-finish
 ```
 
 If `occ` runs inside a container, copy the manifest in first
-(`docker cp /tmp/gocassini-info.xml <nc-container>:/tmp/`) or pass the raw URL
+(`docker cp /tmp/zirmeto-info.xml <nc-container>:/tmp/`) or pass the raw URL
 straight to `--info-xml`.
 
 `<daemon-name>` is the `Name` column of `occ app_api:daemon:list`. AppAPI pulls
 the image, creates the persistent volume, starts the container
-(`nc_app_gocassini`), and enables the app once the container answers its
+(`nc_app_zirmeto`), and enables the app once the container answers its
 heartbeat and reports init completion.
 
 To install a build other than the pinned release, download `appinfo/info.xml`,
@@ -248,26 +248,26 @@ Because deploy environment is creation-time only, **a release that adds a new
 *required* environment variable cannot be delivered by the admin UI's Update
 button** — it is a breaking change that needs a redeploy.
 
-## Step 2 — Open Cassini as an administrator
+## Step 2 — Open Zirmeto as an administrator
 
-Open **Cassini** from the Nextcloud app menu, signed in as an administrator. It
-creates the `cassini` service account that owns the meeting archive: every
+Open **Zirmeto** from the Nextcloud app menu, signed in as an administrator. It
+creates the `zirmeto` service account that owns the meeting archive: every
 recording is written as that account and shared from it.
 
-Cassini tries to create the account and its `cassini` group itself when the app
+Zirmeto tries to create the account and its `zirmeto` group itself when the app
 is enabled, which works on releases that let an external app write to user
-administration. Nextcloud 34.0.2 and later refuse that request, and then Cassini
+administration. Nextcloud 34.0.2 and later refuse that request, and then Zirmeto
 creates it from your browser instead: press **Create the account and start**, and
 it makes the account as you, after Nextcloud's own password prompt. By hand
 instead:
 
 ```bash
-occ group:add cassini
-occ user:add --group=cassini cassini
+occ group:add zirmeto
+occ user:add --group=zirmeto zirmeto
 ```
 
 To check how the instance is set up — which apps are enabled, whether the
-`cassini` account exists — Cassini also acts as
+`zirmeto` account exists — Zirmeto also acts as
 an administrator account it discovers. That check is read-only, and the archive
 itself is never touched as an administrator. In almost every case this needs no
 configuration; set `CASSINI_NC_ADMIN_USER` only when discovery cannot find an
@@ -275,35 +275,35 @@ administrator or picks the wrong account.
 
 ## Step 3 — Check recording sharing
 
-Open **Operator › Settings › Publish pipeline › Who can see recordings**. Once the `cassini`
+Open **Operator › Settings › Publish pipeline › Who can see recordings**. Once the `zirmeto`
 account exists and Nextcloud file sharing works, the section has nothing to
 report. Otherwise it says what is missing, and offers **Create recordings
 account** or **Check again**.
 
-There is nothing to choose. Every recording is kept in the `cassini` account's
-private `CassiniRecordings/meetings` folder and shared with the people, groups
+There is nothing to choose. Every recording is kept in the `zirmeto` account's
+private `ZirmetoRecordings/meetings` folder and shared with the people, groups
 and Teams in its Talk room, including invited people who did not join. Guests
-without an account get no share, and Cassini never creates a public link. Full
+without an account get no share, and Zirmeto never creates a public link. Full
 detail is in [Who can see a recording](/docs/guides/who-can-see-a-recording).
 
-## Step 4 — Point Talk at Cassini
+## Step 4 — Point Talk at Zirmeto
 
 ### Check the install first
 
 All of these must pass before the handoff.
 
 1. `occ app_api:daemon:list` shows the daemon and its **Test deploy** passes.
-2. `occ app_api:app:list` shows `gocassini` enabled.
-3. The Nextcloud app menu shows a **Cassini** entry for every logged-in user. If
+2. `occ app_api:app:list` shows `zirmeto` enabled.
+3. The Nextcloud app menu shows a **Zirmeto** entry for every logged-in user. If
    it is missing, check the container log for `exapp ui:` errors, then disable
    and re-enable the app to retry the registration.
 4. The container runs the intended image:
-   `docker inspect nc_app_gocassini --format '{{.Config.Image}}'`.
+   `docker inspect nc_app_zirmeto --format '{{.Config.Image}}'`.
 5. The Talk welcome endpoint answers through the AppAPI proxy (a PUBLIC route,
    so plain curl works):
 
    ```bash
-   curl -fsS https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/api/v1/welcome
+   curl -fsS https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/api/v1/welcome
    # → {"version":1}
    ```
 
@@ -312,7 +312,7 @@ All of these must pass before the handoff.
 
    ```bash
    curl -fsS -u admin:<app-password> \
-     https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/operator/status
+     https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/operator/status
    ```
 
    It reports the app version, the transcription device (`cpu`/`cuda`) and
@@ -327,7 +327,7 @@ All of these must pass before the handoff.
        "signaling_internal_secret_configured": true,
        "backend_url_override_configured": false,
        "secret_source": "generated",
-       "recording_backend_url": "https://cloud.example.com/index.php/apps/app_api/proxy/gocassini"
+       "recording_backend_url": "https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto"
      }
    }
    ```
@@ -338,7 +338,7 @@ All of these must pass before the handoff.
    provisioning endpoint.
 
 7. CUDA installs only: the image tag ends in `-cuda` and the container can see
-   the GPU (`docker exec nc_app_gocassini nvidia-smi`). The status endpoint must
+   the GPU (`docker exec nc_app_zirmeto nvidia-smi`). The status endpoint must
    show `"device": "cuda"` with `"device_usable": true`.
 
 ### The handoff
@@ -359,9 +359,9 @@ including the self-generated secret.
 # 0. Back up (empty output = no recording backend configured)
 occ config:app:get spreed recording_servers | tee /root/recording_servers.backup
 
-# 1. Pull the ready-to-apply value from Cassini and register it in one step.
+# 1. Pull the ready-to-apply value from Zirmeto and register it in one step.
 RS="$(curl -fsS -u admin:<app-password> \
-  https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/operator/talk/provisioning \
+  https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/operator/talk/provisioning \
   | jq -c '.recording_servers')"
 occ config:app:set spreed recording_servers --value="$RS"
 occ config:app:set spreed call_recording --value=yes
@@ -377,12 +377,12 @@ On Nextcloud All-in-One, set `NEXTCLOUD_KEEP_DISABLED_APPS=true` and turn off
 AIO's Talk Recording-server; otherwise AIO's current startup script resets
 Talk's recording backend, and can disable AppAPI, on every start. The full steps
 are in
-[`docs/recording-readiness.md`](https://github.com/codemyriad/gocassini/blob/main/docs/recording-readiness.md#aio-restart-persistence).
+[`docs/recording-readiness.md`](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/recording-readiness.md#aio-restart-persistence).
 
 ### Rollback
 
 Restore the saved value and Talk records through the previous backend again; the
-Cassini app can stay installed.
+Zirmeto app can stay installed.
 
 ```bash
 occ config:app:set spreed recording_servers --value="$(cat /root/recording_servers.backup)"
@@ -400,12 +400,12 @@ Keep the previous backend running until your test recording passes.
 Rotate secrets as a coordinated operation; do not change only one side.
 
 For the Talk recording secret: pause recordings, update
-`spreed.recording_servers.secret`, redeploy Cassini with the same value as
+`spreed.recording_servers.secret`, redeploy Zirmeto with the same value as
 `CASSINI_TALK_RECORDING_SECRET`, confirm `/operator/status` reports
 `secret_configured: true`, and run a controlled recording.
 
 For the signalling internal secret: update the signalling server's
-`[clients] internalsecret` and restart it, redeploy Cassini with the same value
+`[clients] internalsecret` and restart it, redeploy Zirmeto with the same value
 as `CASSINI_TALK_SIGNALING_INTERNAL_SECRET`, confirm `/operator/status` reports
 `signaling_internal_secret_configured: true`, and run a private, group or
 one-to-one recording.
@@ -417,7 +417,7 @@ signalling-internal path is exercised.
 
 1. Pick a test conversation with at least one speaking participant.
 2. Start recording from Talk's **Record** button.
-3. Confirm a Cassini job appears in the app's Operator surface.
+3. Confirm a Zirmeto job appears in the app's Operator surface.
 4. Speak for a minute, then stop the recording or leave the call.
 5. Watch the job progress through record → build → seal → publish. Talk receives
    started and stopped status per its recording-backend protocol and nothing
@@ -448,8 +448,8 @@ Choosing between the two, and what changes in the transcript, is in
 
 ## Persistent storage
 
-AppAPI's docker deploy creates a named volume (`nc_app_gocassini_data`), mounts
-it at `/nc_app_gocassini_data`, and exposes that path as
+AppAPI's docker deploy creates a named volume (`nc_app_zirmeto_data`), mounts
+it at `/nc_app_zirmeto_data`, and exposes that path as
 `APP_PERSISTENT_STORAGE`. No manual volume mounts are required.
 
 The whole AppAPI volume (`nc_app_<appid>_data`) is one unit: job database,
@@ -457,8 +457,8 @@ settings, AI provider keys, the Talk recording secret, models and recordings.
 
 **Backup and restore.** Back up and restore the whole volume together.
 Restoring only `jobs.sqlite3` brings back job history but not settings, and
-Cassini then generates a new Talk recording secret: press **Connect Talk**
-again. Stop the Cassini container, or shut the server down, when nothing is
+Zirmeto then generates a new Talk recording secret: press **Connect Talk**
+again. Stop the Zirmeto container, or shut the server down, when nothing is
 recording or processing. The backup holds credentials; protect it. Check
 whether your backup tool includes the AppAPI volume. Talk's `recording_servers`
 is stored in Nextcloud, not on this volume. `talk-provisioning.json` exists only
@@ -475,10 +475,10 @@ recreate. The container logs a warning at startup when a data path sits on
 such a filesystem.
 
 **Settings files.** `settings.json` is created by the first save in Settings;
-until then Cassini runs on defaults detected from the host. Cassini reads
+until then Zirmeto runs on defaults detected from the host. Zirmeto reads
 `settings.json` and `llm-settings.json` once, at start, so a hand edit of either
 file needs a restart. A `*.rejected-N` file beside them is a copy of a file
-Cassini could not load: move it back over the original and restart. Delete the
+Zirmeto could not load: move it back over the original and restart. Delete the
 `llm-settings.json` copy when you are done: it holds API keys.
 
 Outside AppAPI, back up the directory that holds `jobs.sqlite3`, plus any work,
@@ -490,8 +490,8 @@ Restore Talk's previous recording backend first (the rollback command in Step 4)
 then:
 
 ```bash
-occ app_api:app:unregister gocassini            # keeps the data volume
-occ app_api:app:unregister gocassini --rm-data  # also deletes recordings + job history
+occ app_api:app:unregister zirmeto            # keeps the data volume
+occ app_api:app:unregister zirmeto --rm-data  # also deletes recordings + job history
 ```
 
 Recordings already published into Nextcloud Files are unaffected either way; they

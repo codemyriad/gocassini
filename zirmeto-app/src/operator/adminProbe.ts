@@ -1,4 +1,4 @@
-// Admin-surface detection for the Cassini shell (D-420 V3).
+// Admin-surface detection for the Zirmeto shell (D-420 V3).
 //
 // The operator JSON API is the REAL boundary: info.xml marks the whole
 // operator/* API ADMIN (the one exception, operator/setup, is USER precisely

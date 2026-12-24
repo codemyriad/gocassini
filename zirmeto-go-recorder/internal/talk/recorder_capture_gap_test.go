@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/config"
+	"zirmeto-nc/internal/config"
 )
 
 func gapBySID(gaps []captureGap, sid string) (captureGap, bool) {

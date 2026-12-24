@@ -123,7 +123,7 @@ var llmProviderIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 // does not know the registry — it lives in the recorder, and duplicating the
 // set here would make adding a workflow a two-repo change — so it validates the
 // shape and nothing else. The shape still matters: the id ends up on a
-// `cassini insight run --workflow` command line (D-719).
+// `zirmeto-nc insight run --workflow` command line (D-719).
 var llmTemplateIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
 // llmStepEnv names every variable the recorder reads for one step. The request
@@ -194,7 +194,7 @@ func llmProviderDefaultName(position int) string {
 //
 // The insight step is deliberately seeded empty rather than pointed at the same
 // provider. Empty means "inherit the summary endpoint", which is exactly what a
-// hand-run `cassini insight run` would have read from this same environment; a
+// hand-run `zirmeto-nc insight run` would have read from this same environment; a
 // copy would instead freeze today's endpoint and silently stop tracking the
 // summary one (D-719).
 func SeedLLMSettings(getenv func(string) string) LLMSettings {
@@ -1070,7 +1070,7 @@ func (rt *Runtime) checkStepTemplates(r *http.Request, before, after LLMSettings
 			changed = append(changed, next)
 		}
 	}
-	if len(changed) == 0 || strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+	if len(changed) == 0 || strings.TrimSpace(rt.cfg.ZirmetoBin) == "" {
 		return 0, nil
 	}
 	entries, err := rt.readWorkflowRegistry(r.Context())

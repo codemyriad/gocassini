@@ -1,9 +1,9 @@
 {
-  "name": "cassini-app",
+  "name": "zirmeto-app",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "//": "The in-Nextcloud shell (D-420). Hosts cassini-viewer's browse surface, insights, and administrator operator/settings surfaces. Consumes cassini-viewer as a workspace layer.",
+  "//": "The in-Nextcloud shell (D-420). Hosts zirmeto-viewer's browse surface, insights, and administrator operator/settings surfaces. Consumes zirmeto-viewer as a workspace layer.",
   "scripts": {
     "dev": "vite",
     "design": "VITE_CASSINI_DOCTOR_PREVIEWS=true vite --port 5199 --open /#doctor-preview=",
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@melt-ui/svelte": "^0.86.6",
-    "cassini-viewer": "*"
+    "zirmeto-viewer": "*"
   },
   "devDependencies": {
     "@lucide/svelte": "^1.11.0",

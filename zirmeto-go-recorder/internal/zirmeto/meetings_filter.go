@@ -1,14 +1,14 @@
-package cassini
+package zirmeto
 
 import (
 	"fmt"
 	"strings"
 	"time"
 
-	"gocassini/internal/inspect"
+	"zirmeto-nc/internal/inspect"
 )
 
-// meetingsFilter is the optional narrowing `cassini meetings list` applies to a
+// meetingsFilter is the optional narrowing `zirmeto-nc meetings list` applies to a
 // fetched catalog. A zero value matches everything.
 //
 // It is applied client-side, over the catalog the caller already fetched. There

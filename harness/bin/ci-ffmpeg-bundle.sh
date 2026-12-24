@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${IMAGE_REF:?IMAGE_REF must name the Cassini image to test}"
+: "${IMAGE_REF:?IMAGE_REF must name the Zirmeto image to test}"
 
 printf '[ffmpeg-bundle] checking %s\n' "$IMAGE_REF"
 docker run --rm --entrypoint /bin/sh "$IMAGE_REF" -ceu '
@@ -12,13 +12,13 @@ docker run --rm --entrypoint /bin/sh "$IMAGE_REF" -ceu '
 
   ffmpeg_path=$(command -v ffmpeg)
   ffprobe_path=$(command -v ffprobe)
-  test "$ffmpeg_path" = /opt/cassini/ffmpeg/bin/ffmpeg || fail "ffmpeg resolved to $ffmpeg_path"
-  test "$ffprobe_path" = /opt/cassini/ffmpeg/bin/ffprobe || fail "ffprobe resolved to $ffprobe_path"
+  test "$ffmpeg_path" = /opt/zirmeto/ffmpeg/bin/ffmpeg || fail "ffmpeg resolved to $ffmpeg_path"
+  test "$ffprobe_path" = /opt/zirmeto/ffmpeg/bin/ffprobe || fail "ffprobe resolved to $ffprobe_path"
   test ! -e /usr/bin/ffmpeg || fail "distro /usr/bin/ffmpeg is still installed"
-  test -r /opt/cassini/ffmpeg/BUILDINFO || fail "BUILDINFO is missing"
+  test -r /opt/zirmeto/ffmpeg/BUILDINFO || fail "BUILDINFO is missing"
 
-  resolved=$(sed -n "s/^resolved_version=//p" /opt/cassini/ffmpeg/BUILDINFO | head -n 1)
-  requested=$(sed -n "s/^requested_version=//p" /opt/cassini/ffmpeg/BUILDINFO | head -n 1)
+  resolved=$(sed -n "s/^resolved_version=//p" /opt/zirmeto/ffmpeg/BUILDINFO | head -n 1)
+  requested=$(sed -n "s/^requested_version=//p" /opt/zirmeto/ffmpeg/BUILDINFO | head -n 1)
   case "$resolved" in
     ""|*[!0-9.]*|.*|*..*|*.) fail "invalid resolved version in BUILDINFO: $resolved" ;;
   esac
@@ -64,7 +64,7 @@ docker run --rm --entrypoint /bin/sh "$IMAGE_REF" -ceu '
     -af "aresample=async=1:first_pts=0,aformat=sample_fmts=s16:sample_rates=16000:channel_layouts=mono" \
     -f s16le -acodec pcm_s16le -y /dev/null
 
-  # Cassini capture and transcription consume Matroska/WebM as well as Ogg.
+  # Zirmeto capture and transcription consume Matroska/WebM as well as Ogg.
   # Exercise an actual mux/probe/decode rather than trusting component lists,
   # whose flag formatting has changed between FFmpeg major releases.
   ffmpeg -hide_banner -loglevel error \
@@ -80,7 +80,7 @@ docker run --rm --entrypoint /bin/sh "$IMAGE_REF" -ceu '
   # Exercise the exact portable-pack lifecycle, not only an FFmpeg retag. The
   # multi-track mix filters produce an end-trim-sensitive WebM: FFmpeg 9.0.1
   # normalizes its final Ogg granule by 24 samples on the first metadata remux.
-  # Cassini must converge on that normalized compressed identity, build the
+  # Zirmeto must converge on that normalized compressed identity, build the
   # published manifest, and verify the tagged output.
   bundle="$tmp/mixed.meeting"
   mkdir -p "$bundle"
@@ -90,7 +90,7 @@ docker run --rm --entrypoint /bin/sh "$IMAGE_REF" -ceu '
     -filter_complex "[0:a][1:a]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95[out]" \
     -map "[out]" -ac 1 -ar 48000 -c:a libopus -b:a 64k -vbr on \
     -compression_level 10 -application voip "$bundle/meeting.webm"
-  cat >"$bundle/cassini.json" <<EOF
+  cat >"$bundle/zirmeto.json" <<EOF
 {"kind":"meeting","version":"cassini.meeting.v1","created_at_utc":"2026-08-29T00:00:00Z","state":"ready","stage":"ready","source_kind":"mkv","source_path":"smoke.mkv"}
 EOF
   cat >"$bundle/manifest.json" <<EOF
@@ -99,15 +99,15 @@ EOF
   cat >"$bundle/transcript.words.v1.json" <<EOF
 {"version":"transcript.words.v1","media":{"src":"meeting.webm","durationMs":1000},"speakers":[{"id":"spk_1","label":"Speaker 1"}],"segments":[{"speaker":"spk_1","startMs":0,"endMs":100,"text":"hello","words":[{"text":"hello","startMs":0,"endMs":100}]}]}
 EOF
-  if ! pack_output=$(cassini pack "$bundle" --out "$tmp/mixed.opus" 2>&1); then
+  if ! pack_output=$(zirmeto-nc pack "$bundle" --out "$tmp/mixed.opus" 2>&1); then
     printf "%s\n" "$pack_output" >&2
     fail "portable mixed-WebM pack failed"
   fi
-  if ! inspect_output=$(cassini inspect "$tmp/mixed.opus" 2>&1); then
+  if ! inspect_output=$(zirmeto-nc inspect "$tmp/mixed.opus" 2>&1); then
     printf "%s\n" "$inspect_output" >&2
     fail "portable mixed-WebM inspect failed"
   fi
-  printf "%s\n" "$inspect_output" | grep -q "cassini=ok" \
+  printf "%s\n" "$inspect_output" | grep -q "zirmeto=ok" \
     || fail "portable mixed-WebM integrity was not verified"
 
   echo "[ffmpeg-bundle] OK FFmpeg $resolved"

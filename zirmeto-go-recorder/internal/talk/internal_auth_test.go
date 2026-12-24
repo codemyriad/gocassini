@@ -3,7 +3,7 @@ package talk
 import (
 	"testing"
 
-	"gocassini/internal/config"
+	"zirmeto-nc/internal/config"
 )
 
 func TestBuildInternalHelloAuthParams(t *testing.T) {

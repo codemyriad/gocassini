@@ -4,7 +4,7 @@ import type { StorageSetupStep, StorageStatus } from "./types";
 
 const create: StorageSetupStep = {
   id: "owner", action: "create_user", title: "Create recordings account",
-  args: { user: "cassini", display_name: "Cassini" }, browser: true, occ: "occ user:add cassini",
+  args: { user: "zirmeto", display_name: "Zirmeto" }, browser: true, occ: "occ user:add zirmeto",
 };
 function response(statuscode = 100, message = "OK"): Response {
   return new Response(JSON.stringify({ ocs: { meta: { statuscode, message } } }), {
@@ -39,7 +39,7 @@ describe("browser account setup", () => {
   it("only runs the account creation step", () => {
     const other = { ...create, id: "old", action: "create_team_folder" };
     const status: StorageStatus = {
-      service_account: { user: "cassini", known: true, exists: false, reset_occ: "" },
+      service_account: { user: "zirmeto", known: true, exists: false, reset_occ: "" },
       ok: false, state: "unavailable", step: "owner_account", detail: "", checked_at: "", setup: [other, create],
     };
     expect(accountSteps(status)).toEqual([create]);
@@ -48,13 +48,13 @@ describe("browser account setup", () => {
   it("creates only the owner account using Nextcloud's session and returns its credential", async () => {
     const fetchImpl = vi.fn(async () => response()) as unknown as typeof fetch;
     const outcome = await runSetupPlan([create], { fetchImpl });
-    expect(outcome.createdAccount).toBe("cassini");
+    expect(outcome.createdAccount).toBe("zirmeto");
     expect(outcome.password.length).toBeGreaterThan(32);
     const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/nextcloud/ocs/v2.php/cloud/users?format=json");
     expect(init.credentials).toBe("same-origin");
     const body = new URLSearchParams(String(init.body));
-    expect(body.get("userid")).toBe("cassini");
+    expect(body.get("userid")).toBe("zirmeto");
     expect(body.get("password")).toBe(outcome.password);
     expect(body.has("groups[]")).toBe(false);
   });

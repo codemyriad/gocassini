@@ -10,14 +10,14 @@ import (
 	"os"
 )
 
-// `cassini-operator topics-preview on|off|status`: unlock or lock the
+// `zirmeto-operator topics-preview on|off|status`: unlock or lock the
 // unannounced topic suggestions preview on this install (topics_preview.go).
 // It writes one row of the annotations database, so it is safe to run while
 // the operator serves, which notices at its next request.
 const topicsPreviewCommand = "topics-preview"
 
 func runTopicsPreview(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini-operator "+topicsPreviewCommand, flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-operator "+topicsPreviewCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Unlock or lock the topic suggestions preview on this server.
@@ -28,7 +28,7 @@ model and switches them on in Settings. Locking again keeps everything they
 stored and the Settings switch; unlocking brings them back as they were.
 
 Usage:
-  cassini-operator `+topicsPreviewCommand+` on|off|status
+  zirmeto-operator `+topicsPreviewCommand+` on|off|status
 `)
 	}
 	if err := fs.Parse(args); err != nil {

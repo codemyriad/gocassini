@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // importHandlerService builds the HTTP surface over a real jobs database with
@@ -53,19 +53,19 @@ func TestCreateImportRefusesABadRequest(t *testing.T) {
 		want       int
 	}{
 		{"no files", `{"files":[]}`, 400},
-		{"unknown field", `{"files":[{"stagedPath":".CassiniImports/a.opus"}],"mode":"x"}`, 400},
+		{"unknown field", `{"files":[{"stagedPath":".ZirmetoImports/a.opus"}],"mode":"x"}`, 400},
 		{"path outside staging", `{"files":[{"stagedPath":"Documents/a.opus"}]}`, 400},
-		{"path escaping staging", `{"files":[{"stagedPath":".CassiniImports/../../x"}]}`, 400},
-		{"nested path", `{"files":[{"stagedPath":".CassiniImports/deep/a.opus"}]}`, 400},
-		{"bad principal type", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/a.opus","expectedBytes":3,"share":true,"audience":[{"type":"team","id":"x"}]}]}`, 400},
-		{"empty principal id", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/a.opus","expectedBytes":3,"share":true,"audience":[{"type":"user","id":" "}]}]}`, 400},
-		{"no size on prepare", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/a.opus"}]}`, 400},
+		{"path escaping staging", `{"files":[{"stagedPath":".ZirmetoImports/../../x"}]}`, 400},
+		{"nested path", `{"files":[{"stagedPath":".ZirmetoImports/deep/a.opus"}]}`, 400},
+		{"bad principal type", `{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/a.opus","expectedBytes":3,"share":true,"audience":[{"type":"team","id":"x"}]}]}`, 400},
+		{"empty principal id", `{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/a.opus","expectedBytes":3,"share":true,"audience":[{"type":"user","id":" "}]}]}`, 400},
+		{"no size on prepare", `{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/a.opus"}]}`, 400},
 		// Sharing is decided at prepare; a submit that carries any is refused
 		// outright rather than having it silently ignored.
-		{"sharing on submit", `{"files":[{"stagedPath":".CassiniImports/a.opus","share":true,"audience":[{"type":"user","id":"bob"}]}]}`, 400},
-		{"source name on submit", `{"files":[{"stagedPath":".CassiniImports/a.opus","sourceName":"a.opus"}]}`, 400},
-		{"submit of an unregistered path", `{"files":[{"stagedPath":".CassiniImports/never-prepared.opus"}]}`, 409},
-		{"over 4 GiB", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/big.opus","expectedBytes":4294967297}]}`, 400},
+		{"sharing on submit", `{"files":[{"stagedPath":".ZirmetoImports/a.opus","share":true,"audience":[{"type":"user","id":"bob"}]}]}`, 400},
+		{"source name on submit", `{"files":[{"stagedPath":".ZirmetoImports/a.opus","sourceName":"a.opus"}]}`, 400},
+		{"submit of an unregistered path", `{"files":[{"stagedPath":".ZirmetoImports/never-prepared.opus"}]}`, 409},
+		{"over 4 GiB", `{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/big.opus","expectedBytes":4294967297}]}`, 400},
 	}
 	// #510: the refusals a person can meet carry a code the sheet words in
 	// the reader's language.
@@ -96,11 +96,11 @@ func TestCreateImportRefusesABadRequest(t *testing.T) {
 func TestCreateImportRefusesAFileOverTheSizeSetting(t *testing.T) {
 	s := importHandlerService(t)
 	s.rt.importMaxFileMiB.Store(1)
-	w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/big.opus","sourceName":"big.opus","expectedBytes":1048577}]}`)
+	w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/big.opus","sourceName":"big.opus","expectedBytes":1048577}]}`)
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"error_code":"import_too_large"`) || !strings.Contains(w.Body.String(), `"max_file_bytes":1048576`) {
 		t.Fatalf("over 1 MiB: %d %s", w.Code, w.Body.String())
 	}
-	if w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"prepare":true,"files":[{"stagedPath":".CassiniImports/ok.opus","sourceName":"ok.opus","expectedBytes":1048576}]}`); w.Code != http.StatusAccepted {
+	if w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/ok.opus","sourceName":"ok.opus","expectedBytes":1048576}]}`); w.Code != http.StatusAccepted {
 		t.Fatalf("at 1 MiB: %d %s", w.Code, w.Body.String())
 	}
 	list := importDo(t, s, http.MethodGet, importsURLPath, "alice", "")
@@ -114,8 +114,8 @@ func TestImportLifecycleOverHTTP(t *testing.T) {
 	ctx := context.Background()
 	// Prepare registers the uploads and fixes their sharing, labels included.
 	body := `{"prepare":true,"files":[
-	  {"stagedPath":"/.CassiniImports/abc-retro.opus","sourceName":"retro.opus","expectedBytes":10,"share":true,"audience":[{"type":"user","id":"mina","label":"Mina Park"},{"type":"group","id":"growth","label":"Growth"}]},
-	  {"stagedPath":".CassiniImports/def-standup.json","expectedBytes":4,"share":false}
+	  {"stagedPath":"/.ZirmetoImports/abc-retro.opus","sourceName":"retro.opus","expectedBytes":10,"share":true,"audience":[{"type":"user","id":"mina","label":"Mina Park"},{"type":"group","id":"growth","label":"Growth"}]},
+	  {"stagedPath":".ZirmetoImports/def-standup.json","expectedBytes":4,"share":false}
 	]}`
 	w := importDo(t, s, http.MethodPost, importsURLPath, "alice", body)
 	if w.Code != http.StatusAccepted {
@@ -138,7 +138,7 @@ func TestImportLifecycleOverHTTP(t *testing.T) {
 		}
 	}
 	// Submit names only the paths and queues both with the sharing from prepare.
-	w = importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":"/.CassiniImports/abc-retro.opus"},{"stagedPath":".CassiniImports/def-standup.json"}]}`)
+	w = importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":"/.ZirmetoImports/abc-retro.opus"},{"stagedPath":".ZirmetoImports/def-standup.json"}]}`)
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("submit: %d %s", w.Code, w.Body.String())
 	}
@@ -159,7 +159,7 @@ func TestImportLifecycleOverHTTP(t *testing.T) {
 		t.Fatalf("second file: %+v", created.Imports[1])
 	}
 	// A repeated submit is answered with the rows as they are, not re-queued twice.
-	if w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":".CassiniImports/abc-retro.opus"}]}`); w.Code != http.StatusAccepted {
+	if w := importDo(t, s, http.MethodPost, importsURLPath, "alice", `{"files":[{"stagedPath":".ZirmetoImports/abc-retro.opus"}]}`); w.Code != http.StatusAccepted {
 		t.Fatalf("repeat submit: %d %s", w.Code, w.Body.String())
 	}
 	if jobs, _ := s.rt.store.ImportJobsFor(ctx, "alice"); len(jobs) != 2 {
@@ -199,13 +199,13 @@ func TestImportLifecycleOverHTTP(t *testing.T) {
 }
 
 func TestSanitizeStagedImportPath(t *testing.T) {
-	good := []string{".CassiniImports/a.opus", "/.CassiniImports/b c.json"}
+	good := []string{".ZirmetoImports/a.opus", "/.ZirmetoImports/b c.json"}
 	for _, raw := range good {
 		if got, err := sanitizeStagedImportPath(raw); err != nil || !strings.HasPrefix(got, importStagingDir+"/") {
 			t.Fatalf("%q: %q %v", raw, got, err)
 		}
 	}
-	bad := []string{"", "a.opus", "Documents/a.opus", ".CassiniImports/", ".CassiniImports/..", ".CassiniImports/x/y", "CassiniImports/a.opus"}
+	bad := []string{"", "a.opus", "Documents/a.opus", ".ZirmetoImports/", ".ZirmetoImports/..", ".ZirmetoImports/x/y", "ZirmetoImports/a.opus"}
 	for _, raw := range bad {
 		if got, err := sanitizeStagedImportPath(raw); err == nil {
 			t.Fatalf("%q accepted as %q", raw, got)

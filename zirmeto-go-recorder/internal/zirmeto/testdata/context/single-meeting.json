@@ -1,5 +1,5 @@
 {
-  "version": "cassini.meetings.context.v1",
+  "version": "zirmeto.meetings.context.v1",
   "meeting": {
     "id": "MEETING-GOLDEN-1",
     "title": "Daily Standup",

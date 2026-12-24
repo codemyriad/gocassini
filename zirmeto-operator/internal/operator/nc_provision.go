@@ -169,8 +169,8 @@ func (c ExAppConfig) apiPostForm(ctx context.Context, client *http.Client, rawUR
 }
 
 // apiPostFormAs attributes the call to a named Nextcloud user. An empty actAs
-// keeps Cassini's own provisioning user, which is the default for everything
-// Cassini does on its own behalf.
+// keeps Zirmeto's own provisioning user, which is the default for everything
+// Zirmeto does on its own behalf.
 func (c ExAppConfig) apiPostFormAs(ctx context.Context, client *http.Client, actAs string, rawURL string, form url.Values) (int, []byte, error) {
 	body := form.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, withFormatJSON(rawURL), strings.NewReader(body))

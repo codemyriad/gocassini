@@ -1,8 +1,8 @@
-# Runbook: prove Cassini survives an AIO restart
+# Runbook: prove Zirmeto survives an AIO restart
 
 **Ticket:** [D-763](https://linear.app/code-myriad/issue/D-763) — the last
 blocking item on PR #305.
-**Question this answers:** after Nextcloud All-in-One restarts, does Cassini
+**Question this answers:** after Nextcloud All-in-One restarts, does Zirmeto
 still record — or does AIO quietly take its recording backend away?
 
 This is a live test on a real AIO installation. It cannot be done from a pull
@@ -15,7 +15,7 @@ Budget about 40 minutes, most of it waiting for containers.
 
 ## 1. Why this needs testing at all
 
-AIO manages Talk's recording settings independently of Cassini, from its
+AIO manages Talk's recording settings independently of Zirmeto, from its
 [startup script](https://github.com/nextcloud/all-in-one/blob/main/Containers/nextcloud/entrypoint.sh):
 
 | AIO state | What its startup does to `spreed recording_servers` |
@@ -29,13 +29,13 @@ Only the third row is safe, and reaching it is a mastercontainer change — see
 for the configuration itself. **This runbook does not repeat that; it proves it.**
 
 There is a second case, newer and not covered by the branch's own handling:
-**AppAPI itself can end up disabled** across a restart. If that happens Cassini
+**AppAPI itself can end up disabled** across a restart. If that happens Zirmeto
 is not merely misconfigured, it is unreachable — and every readiness check will
-fail in a way that looks like a Cassini fault rather than an AIO one.
+fail in a way that looks like a Zirmeto fault rather than an AIO one.
 
 ## 2. Before you start
 
-**Do not run `sandbox/wire-cassini.sh` at any point during this procedure.**
+**Do not run `sandbox/wire-zirmeto.sh` at any point during this procedure.**
 It sets `spreed recording_servers` in `handoff_talk_recording`, which is precisely the value
 under test. Running it after the restart repairs the damage and reports success,
 which is the one outcome that teaches us nothing. If the test fails, that script
@@ -43,7 +43,7 @@ is the *remedy* — run it afterwards, deliberately, once the result is recorded
 
 You need:
 
-- an AIO installation you may restart, with Cassini installed and recording
+- an AIO installation you may restart, with Zirmeto installed and recording
 - shell access to the Docker host
 - a Talk room you can start a call in, and a second participant or a second
   browser session — a call with one person may not produce a recording worth
@@ -77,7 +77,7 @@ docker exec -u www-data nextcloud-aio-nextcloud \
 docker exec -u www-data nextcloud-aio-nextcloud \
   php occ app:list | grep -A1 -i app_api
 
-# 3. Cassini registered and enabled as an ExApp
+# 3. Zirmeto registered and enabled as an ExApp
 docker exec -u www-data nextcloud-aio-nextcloud \
   php occ app_api:app:list
 
@@ -86,7 +86,7 @@ docker exec -u www-data nextcloud-aio-nextcloud \
   php occ config:app:get spreed signaling_servers > /dev/null \
   && echo "signaling configured"
 
-# 5. Cassini's own view, which is the one a person sees
+# 5. Zirmeto's own view, which is the one a person sees
 #    Operator › Publish pipeline › recording checks → all passed
 ```
 
@@ -110,14 +110,14 @@ checking them out of order invites the wrong diagnosis.
 
 | # | Check | Command | A failure here means |
 |---|---|---|---|
-| 1 | AppAPI still enabled | `occ app:list \| grep -A1 -i app_api` | Cassini is unreachable; every later check fails for this reason, not its own |
-| 2 | Cassini still registered | `occ app_api:app:list` | the ExApp registration did not survive; readiness routes will 404 |
-| 3 | Backend still Cassini | `occ config:app:get spreed recording_servers` | **the failure this runbook exists to find** — compare against the baseline |
+| 1 | AppAPI still enabled | `occ app:list \| grep -A1 -i app_api` | Zirmeto is unreachable; every later check fails for this reason, not its own |
+| 2 | Zirmeto still registered | `occ app_api:app:list` | the ExApp registration did not survive; readiness routes will 404 |
+| 3 | Backend still Zirmeto | `occ config:app:get spreed recording_servers` | **the failure this runbook exists to find** — compare against the baseline |
 | 4 | Signaling still configured | `occ config:app:get spreed signaling_servers` | Talk cannot reach the HPB; recording starts and never connects |
-| 5 | Cassini agrees | Operator › Publish pipeline → **Check again** | the checks and reality disagree; note which, that is its own bug |
+| 5 | Zirmeto agrees | Operator › Publish pipeline → **Check again** | the checks and reality disagree; note which, that is its own bug |
 
 Container health is **not** one of these. Every container can be healthy while
-the recording backend has been deleted out from under Cassini — that is the
+the recording backend has been deleted out from under Zirmeto — that is the
 normal shape of this failure, and it is why "the stack came up fine" is not an
 answer.
 
@@ -159,7 +159,7 @@ docker exec -u www-data nextcloud-aio-nextcloud \
   php occ config:app:set spreed recording_servers --value="$previous"
 ```
 
-or, on the sandbox, re-run `sandbox/wire-cassini.sh` — now that the result is
+or, on the sandbox, re-run `sandbox/wire-zirmeto.sh` — now that the result is
 recorded and the script can no longer hide it.
 
 ## 8. What this does not cover

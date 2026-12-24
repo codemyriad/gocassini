@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 import appSource from "./App.svelte?raw";
 
@@ -185,25 +185,25 @@ describe("the setup notice in the shell", () => {
     // the whole app) whenever the check failed, which hid every published
     // recording behind a message about future ones.
     expect(appSource).not.toContain("blocking");
-    expect(appSource).not.toContain("cassini-setup-surface");
+    expect(appSource).not.toContain("zirmeto-setup-surface");
     // The setup notice and the recording warning, both strips above the one
     // viewer.
     expect(markup.match(/<SetupNotice\b/g)).toHaveLength(2);
     // The nearest banner before the notice must be its own, not another
     // strip's (the retention reminder also sits above the list).
     const notice = markup.indexOf("<SetupNotice\n");
-    const banner = markup.lastIndexOf("cassini-shell-banner", notice);
+    const banner = markup.lastIndexOf("zirmeto-shell-banner", notice);
     expect(banner).toBeGreaterThan(-1);
     expect(markup.slice(banner, notice)).not.toContain("{/if}");
     expect(notice).toBeLessThan(markup.indexOf("<ViewerApp"));
   });
 
   it("keeps the recording warning inside the shell, in a banner of its own (#500)", () => {
-    // Drawn above .cassini-shell, it pushed the viewer past the clipped frame
+    // Drawn above .zirmeto-shell, it pushed the viewer past the clipped frame
     // and cut off the bottom of the list (App.layout.browser.test.ts).
-    expect(markup).toMatch(/<div class="cassini-app-content">\s*(<!--[\s\S]*?-->\s*)?<div class="cassini-shell">/);
+    expect(markup).toMatch(/<div class="zirmeto-app-content">\s*(<!--[\s\S]*?-->\s*)?<div class="zirmeto-shell">/);
     const warning = markup.indexOf("<SetupNotice notice={recordingNotice}");
-    const banner = markup.lastIndexOf("cassini-shell-banner", warning);
+    const banner = markup.lastIndexOf("zirmeto-shell-banner", warning);
     expect(banner).toBeGreaterThan(-1);
     expect(markup.slice(banner, warning)).not.toContain("{/if}");
     expect(warning).toBeLessThan(markup.indexOf("<ViewerApp"));
@@ -212,7 +212,7 @@ describe("the setup notice in the shell", () => {
   it("keeps the strip from squeezing the meeting list out of view", () => {
     // Expanded administrator details on a phone used to leave the viewer a
     // few pixels tall. The strip scrolls itself instead.
-    const rule = appSource.match(/\.cassini-shell-banner \{[^}]*\}/)?.[0] ?? "";
+    const rule = appSource.match(/\.zirmeto-shell-banner \{[^}]*\}/)?.[0] ?? "";
     expect(rule).toContain("max-height: 40%;");
     expect(rule).toContain("overflow-y: auto;");
   });

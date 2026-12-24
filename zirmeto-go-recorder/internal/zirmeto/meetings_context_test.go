@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -18,9 +18,9 @@ import (
 	"time"
 	_ "time/tzdata" // the zone tests must not depend on the host's zoneinfo
 
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/meetingcontext"
-	"gocassini/internal/portable"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/meetingcontext"
+	"zirmeto-nc/internal/portable"
 )
 
 // extractedMeetingFixture builds an ExtractedMeeting in memory, so the bundle
@@ -384,7 +384,7 @@ func TestMeetingsContextEndToEndAgainstAPackedOpus(t *testing.T) {
 }
 
 // Staging the download must not leave temp files behind — a leak here would
-// accumulate whole meetings, and cassini has leaked temp state before.
+// accumulate whole meetings, and zirmeto has leaked temp state before.
 func TestMeetingsContextLeavesNoTempFiles(t *testing.T) {
 	requireFFMediaTools(t)
 	tmp := t.TempDir()
@@ -498,10 +498,10 @@ func TestBuildMeetingContextMatchesSpeakerLabelsDespiteWhitespace(t *testing.T) 
 // updateContextGolden rewrites the fixtures under testdata/context instead of
 // comparing against them. Regenerate with:
 //
-//	go test ./internal/cassini -run Golden -update-golden
+//	go test ./internal/zirmeto -run Golden -update-golden
 //
 // A diff in those files is the review signal that the published
-// cassini.meetings.context.v1 bytes changed — the version string is what
+// zirmeto.meetings.context.v1 bytes changed — the version string is what
 // consumers pin, and until these fixtures existed nothing made a change to the
 // shape visible.
 var updateContextGolden = flag.Bool("update-golden", false, "rewrite the context golden fixtures from the current output")
@@ -570,7 +570,7 @@ func assertContextGolden(t *testing.T, name string, got []byte) {
 	}
 	want, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("read %s: %v\nregenerate with `go test ./internal/cassini -run Golden -update-golden`", path, err)
+		t.Fatalf("read %s: %v\nregenerate with `go test ./internal/zirmeto -run Golden -update-golden`", path, err)
 	}
 	if !bytes.Equal(got, want) {
 		t.Errorf("%s no longer matches the published bytes.\n--- pinned ---\n%s\n--- produced ---\n%s", path, want, got)
@@ -768,16 +768,16 @@ const bundlableMeetingCatalog = `{
 // stay distinguishable because the bundle takes each meeting's id from the
 // catalog rather than from the file.
 func serveTwoMeetings(opusBody []byte) func(w http.ResponseWriter, r *http.Request) {
-	const assetPrefix = "/index.php/apps/app_api/proxy/gocassini/published/meetings/"
+	const assetPrefix = "/index.php/apps/app_api/proxy/zirmeto/published/meetings/"
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case meetingsTestCatalogPath:
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, bundlableMeetingCatalog)
 		case assetPrefix + "MEETING1.opus", assetPrefix + "MEETING2.opus":
 			w.Header().Set("Content-Type", "audio/ogg")
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			_, _ = w.Write(opusBody)
 		default:
 			http.NotFound(w, r)
@@ -952,16 +952,16 @@ const roomedMeetingCatalog = `{
 // distinguishable because a bundle takes each meeting's id from the caller,
 // never from the file.
 func serveMeetingsCatalogAndOpus(catalog string, opusBody []byte) func(w http.ResponseWriter, r *http.Request) {
-	const assetPrefix = "/index.php/apps/app_api/proxy/gocassini/published/meetings/"
+	const assetPrefix = "/index.php/apps/app_api/proxy/zirmeto/published/meetings/"
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == meetingsTestCatalogPath:
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, catalog)
 		case strings.HasPrefix(r.URL.Path, assetPrefix) && strings.HasSuffix(r.URL.Path, ".opus"):
 			w.Header().Set("Content-Type", "audio/ogg")
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			_, _ = w.Write(opusBody)
 		default:
 			http.NotFound(w, r)
@@ -987,7 +987,7 @@ func stageLocalMeetingFiles(t *testing.T, dir string, published []byte, ids ...s
 
 // The load-bearing claim of --local (D-717): the operator serves a bundle by
 // downloading each meeting as the caller and rendering the files, so the
-// document it serves must be the document `cassini meetings context <ids>`
+// document it serves must be the document `zirmeto-nc meetings context <ids>`
 // produces. Not "equivalent" — the same bytes.
 func TestMeetingsContextLocalFilesMatchTheIDRunByteForByte(t *testing.T) {
 	requireFFMediaTools(t)

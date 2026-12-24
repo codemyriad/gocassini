@@ -22,12 +22,12 @@ func TestTopicsArchiveListingCarriesTheFolderItWasListedFrom(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusMultiStatus)
 		_, _ = io.WriteString(w, `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">`+
-			`<d:response><d:href>/remote.php/dav/files/cassini/CassiniRecordings/meetings/</d:href><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:fileid>`+folder+`</oc:fileid><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>`+
-			`<d:response><d:href>/remote.php/dav/files/cassini/CassiniRecordings/meetings/01JOBA.opus</d:href><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:fileid>11</oc:fileid><d:resourcetype/></d:prop></d:propstat></d:response>`+
+			`<d:response><d:href>/remote.php/dav/files/zirmeto/ZirmetoRecordings/meetings/</d:href><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:fileid>`+folder+`</oc:fileid><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>`+
+			`<d:response><d:href>/remote.php/dav/files/zirmeto/ZirmetoRecordings/meetings/01JOBA.opus</d:href><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:fileid>11</oc:fileid><d:resourcetype/></d:prop></d:propstat></d:response>`+
 			`</d:multistatus>`)
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret", sharePaths: &recordingSharePathCache{}}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret", sharePaths: &recordingSharePathCache{}}
 	listing, err := cfg.topicsArchiveListing(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func TestTopicsArchiveListingOfAMissingFolderNamesNoFolder(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	listing, err := cfg.topicsArchiveListing(context.Background())
 	if err != nil || listing.folderID != 0 || len(listing.targets) != 0 {
 		t.Fatalf("listing = %+v, %v", listing, err)

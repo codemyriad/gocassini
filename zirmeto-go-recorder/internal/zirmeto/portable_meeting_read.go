@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -14,12 +14,12 @@ import (
 	"strconv"
 	"strings"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // Reading a portable meeting file back.
 //
-// `cassini pack` writes one; `cassini inspect` prints one; `cassini retag`
+// `zirmeto-nc pack` writes one; `zirmeto-nc inspect` prints one; `zirmeto-nc retag`
 // edits one. All three need the same two steps — pull the OpusTags off the
 // container, then turn the CASSINI_PAYLOAD_* chunk set back into the manifest —
 // and this is the one implementation of them on the recorder side.
@@ -37,7 +37,7 @@ import (
 //
 // Ogg carries its comments on the stream and other muxers on the format, so
 // both are read and merged. Format tags win a collision, matching the ordering
-// `cassini inspect` already uses.
+// `zirmeto-nc inspect` already uses.
 func portableMeetingTags(path string) (map[string]string, error) {
 	if strings.EqualFold(filepath.Ext(path), ".json") || portable.IsTranscriptionFile(path) {
 		return portable.ReadTranscriptionTags(path)

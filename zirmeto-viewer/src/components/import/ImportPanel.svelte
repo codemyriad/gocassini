@@ -87,8 +87,8 @@
   // "Clear finished" hides done/canceled rows in THIS browser only, and the
   // failures already seen stop alerting. Plain per-viewer conveniences: absent
   // or blocked storage simply shows them again.
-  const CLEARED_KEY = "cassini.imports.cleared.v1";
-  const SEEN_KEY = "cassini.imports.seenFailures.v1";
+  const CLEARED_KEY = "zirmeto.imports.cleared.v1";
+  const SEEN_KEY = "zirmeto.imports.seenFailures.v1";
   let cleared: Set<string> = readSet(CLEARED_KEY);
   let seenFailures: Set<string> = readSet(SEEN_KEY);
 
@@ -267,7 +267,7 @@
   async function parseOne(item: PendingItem) {
     try {
       const preview = await parseImportPreview(item.file, maxFileBytes);
-      // A recording Cassini already holds is not uploaded only to be refused
+      // A recording Zirmeto already holds is not uploaded only to be refused
       // (#475). The row stays "reading" until the check answers.
       const duplicate = await duplicateProblem(preview.contentId);
       if (duplicate) {
@@ -290,7 +290,7 @@
     }
   }
 
-  // duplicateProblem says whether Cassini already holds this recording: in a
+  // duplicateProblem says whether Zirmeto already holds this recording: in a
   // meeting this person can open (the catalog lists it, or the server says
   // so), or in one they cannot. A check that fails lets the file through: the
   // import checks again before it adds anything.
@@ -303,7 +303,7 @@
       if (!found) return undefined;
       return found.visible ? "duplicate" : "duplicate_hidden";
     } catch (error) {
-      console.warn("import: could not check whether Cassini already has this recording; the import will check", error);
+      console.warn("import: could not check whether Zirmeto already has this recording; the import will check", error);
       return undefined;
     }
   }
@@ -401,7 +401,7 @@
     empty: text.file_empty,
     too_large: (limitBytes = maxFileBytes) => text.file_too_large({ limit: formatImportFileLimit(limitBytes) }),
     unreadable: text.file_unreadable,
-    not_cassini: text.not_a_meeting,
+    not_zirmeto: text.not_a_meeting,
     newer: text.file_newer,
     damaged: text.file_damaged,
     duplicate: text.file_duplicate,
@@ -605,7 +605,7 @@
   const canRemove = (job: ImportJobRecord) =>
     !!dataProvider.removeImport &&
     (job.state === "upload_failed" || job.state === "failed" || job.state === "canceled" || job.state === "staged") &&
-    job.stagedPath.startsWith(".CassiniImports/");
+    job.stagedPath.startsWith(".ZirmetoImports/");
   // A settled row with nothing to do on it (a server-side import, or one whose
   // upload was swept) can only be dismissed, which hides it in this browser.
   const dismissable = (job: ImportJobRecord) =>

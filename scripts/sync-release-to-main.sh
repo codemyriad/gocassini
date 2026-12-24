@@ -159,7 +159,7 @@ main() {
 
   # Release notes: the tagged entries for this version replace main's.
   # Without tagged entries, main's own (a draft that missed the release) stay.
-  local notes_rel="cassini-microsite/src/content/changelog" entry tagged=() mine=()
+  local notes_rel="zirmeto-microsite/src/content/changelog" entry tagged=() mine=()
   while IFS= read -r entry; do
     [[ "$entry" == *.md ]] || continue
     if [[ "$(git -C "$root" show "$tag:$entry" | notes_version)" == "$version" ]]; then

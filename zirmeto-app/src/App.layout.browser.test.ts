@@ -2,7 +2,7 @@ import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { get } from "svelte/store";
-import { LL, operatorPlace } from "cassini-viewer/i18n";
+import { LL, operatorPlace } from "zirmeto-viewer/i18n";
 import App from "./App.svelte";
 import "./app.css";
 
@@ -102,7 +102,7 @@ for (const scenario of [
     expect(dock.height).toBeGreaterThan(0);
     expect(dock.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
     // The browse surface as a whole, not only the bar: nothing of it is clipped.
-    const root = dockElement.closest<HTMLElement>(".cassini-root")!.getBoundingClientRect();
+    const root = dockElement.closest<HTMLElement>(".zirmeto-root")!.getBoundingClientRect();
     expect(root.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
 
     // The warning is themed: it paints an opaque surface, not Nextcloud's
@@ -121,10 +121,10 @@ for (const scenario of [
     // An administrator's route still lands on the operator surface, and the
     // warning stays above it.
     await openSetup.click();
-    await expect.poll(() => host.querySelector(".cassini-shell-scroll")).not.toBeNull();
-    expect(dockElement.closest(".cassini-shell-hidden")).not.toBeNull();
+    await expect.poll(() => host.querySelector(".zirmeto-shell-scroll")).not.toBeNull();
+    expect(dockElement.closest(".zirmeto-shell-hidden")).not.toBeNull();
     await expect.element(recordingWarning()).toBeVisible();
-    const operator = host.querySelector<HTMLElement>(".cassini-shell-scroll")!.getBoundingClientRect();
+    const operator = host.querySelector<HTMLElement>(".zirmeto-shell-scroll")!.getBoundingClientRect();
     expect(operator.height).toBeGreaterThan(0);
     expect(operator.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
   });

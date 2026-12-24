@@ -253,7 +253,7 @@ func (rt *Runtime) storeTalkRoomInfo(jobID string, info talkRoomInfo) {
 // lookup from also costing the token — the case that decides whether a meeting
 // can be grouped with the rest of its room at all (D-622).
 //
-// The token is handed on as a token and derived exactly once, by `cassini pack`,
+// The token is handed on as a token and derived exactly once, by `zirmeto-nc pack`,
 // into the one-way id the artifact carries. Nothing here withholds it for a
 // public conversation any more: that carve-out existed because the published
 // value WAS the join link, and a derivation is not one.

@@ -1,8 +1,8 @@
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import type { StorageSetupStep, StorageStatus } from "./types";
 
-// Performing Cassini's setup from the administrator's browser (D-671).
+// Performing Zirmeto's setup from the administrator's browser (D-671).
 //
 // The operator cannot do this. On every currently-shipping Nextcloud, an
 // ExApp's act-as-user request has a PHP session but no login token, so
@@ -16,7 +16,7 @@ import type { StorageSetupStep, StorageStatus } from "./types";
 //	  browser ─session─▶ Nextcloud    200, after NC's own confirm dialog
 //
 // So this runs in the page, on the Nextcloud origin, using Nextcloud's own
-// confirmation component. Cassini never sees, holds, or transmits a password:
+// confirmation component. Zirmeto never sees, holds, or transmits a password:
 // `OC.PasswordConfirmation` opens Nextcloud's dialog, the password goes
 // straight to `POST /login/confirm`, and what comes back to us is a session
 // that Nextcloud considers confirmed for the next 30 minutes.
@@ -25,7 +25,7 @@ import type { StorageSetupStep, StorageStatus } from "./types";
 // `PasswordConfirmationRequired(strict: true)`, and strict means the password
 // must be ON THE REQUEST — no session, however recently confirmed, satisfies
 // it. Nextcloud's own Apps page meets that by attaching the password as HTTP
-// Basic; Cassini declines to, which is why `enable_app` steps are marked
+// Basic; Zirmeto declines to, which is why `enable_app` steps are marked
 // `browser: false` by the operator and handled elsewhere.
 
 // The slice of Nextcloud's page globals this needs. Declared structurally
@@ -79,7 +79,7 @@ export class NcSetupError extends Error {
 }
 
 // isSetupAvailable reports whether this page can perform the setup at all.
-// False on the standalone build, which is served from Cassini's own origin and
+// False on the standalone build, which is served from Zirmeto's own origin and
 // has neither Nextcloud's scripts nor its session.
 export function isSetupAvailable(): boolean {
   const oc = nextcloud();
@@ -89,7 +89,7 @@ export function isSetupAvailable(): boolean {
 // nextcloudUrl builds an absolute path on the Nextcloud origin.
 //
 // It cannot use the operator base path: the SPA is served THROUGH the AppAPI
-// proxy (`/index.php/apps/app_api/proxy/gocassini/…`), so a relative URL would
+// proxy (`/index.php/apps/app_api/proxy/zirmeto/…`), so a relative URL would
 // address the proxy and reach the ExApp instead of Nextcloud. `OC.getRootPath()`
 // is the web root of the Nextcloud install itself, which is what these routes
 // hang off.
@@ -112,7 +112,7 @@ export function nextcloudRootPath(): string | null {
 // counts, so in practice the dialog appears only after about half an hour of
 // idling. That is Nextcloud's policy, not ours, and overriding it would mean
 // collecting the password ourselves and posting it to `/login/confirm`: two
-// lines of code, and the moment Cassini becomes something that handles
+// lines of code, and the moment Zirmeto becomes something that handles
 // credentials. It stays Nextcloud's business.
 export function confirmPassword(): Promise<void> {
   const confirmation = nextcloud()?.PasswordConfirmation;
@@ -236,7 +236,7 @@ async function ncRequest(
 // the platform's own CSPRNG.
 //
 // It is generated HERE and nowhere else, and that is the whole design of the
-// password flow (D-708). Cassini's operator authenticates as this account
+// password flow (D-708). Zirmeto's operator authenticates as this account
 // through AppAPI's act-as-user header, signed with the app secret, so it needs
 // no password of its own — and a password reaching the operator would be a
 // credential at rest, on its volume, for an account nothing authenticates as.
@@ -282,7 +282,7 @@ interface RunOptions {
 }
 
 // accountSteps picks the one setup action the browser still performs: creating
-// the `cassini` owner account. Anything else the operator lists is for occ.
+// the `zirmeto` owner account. Anything else the operator lists is for occ.
 export function accountSteps(status: StorageStatus | null): StorageSetupStep[] {
   return status?.setup.filter((step) => step.browser && step.action === "create_user") ?? [];
 }

@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { dateFormat, formatCount, LL } from "cassini-viewer/i18n";
+import { dateFormat, formatCount, LL } from "zirmeto-viewer/i18n";
 import type { StorageUsageCategory } from "./types";
 import { retentionDayPresets, type RetentionPolicy, type RetentionSettings } from "./retention";
 

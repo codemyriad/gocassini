@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real-entrypoint test for the Cassini ExApp image.
+# Real-entrypoint test for the Zirmeto ExApp image.
 #
 # Every other container CI script overrides --entrypoint and hand-injects
 # CASSINI_OPERATOR_BASE_PATH, so the entrypoint (exapp-start.sh), the image's
@@ -29,12 +29,12 @@ source "$SCRIPT_DIR/lib-exapp-manifest.sh"
 
 : "${IMAGE_REF:?IMAGE_REF must be set}"
 PORT="${PORT:-18090}"
-CONTAINER_NAME="cassini-exapp-entrypoint-e2e-$$"
+CONTAINER_NAME="zirmeto-exapp-entrypoint-e2e-$$"
 APP_SECRET="${APP_SECRET:-ci-secret-$(head -c 8 /dev/urandom | base64 | tr -d '/+=' | head -c 16)}"
 APP_ID="${APP_ID:-$(exapp_app_id "$INFO_XML")}"
 APP_VERSION="${APP_VERSION:-$(exapp_app_version "$INFO_XML")}"
 AA_VERSION="${AA_VERSION:-5.0.0}"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-entrypoint-e2e-$$}"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-entrypoint-e2e-$$}"
 mkdir -p "${LOG_DIR}"
 
 log() {

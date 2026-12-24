@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // Changing a tag (D-746), against the fake Nextcloud of the meetings tests:
@@ -38,7 +38,7 @@ func tagChangeService(t *testing.T, ncURL, bin string, store *annotationStore) (
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	rt := &Runtime{ctx: ctx}
-	rt.cfg.CassiniBin = bin
+	rt.cfg.ZirmetoBin = bin
 	rt.cfg.DBPath = filepath.Join(t.TempDir(), "jobs.sqlite3")
 	if store != nil {
 		rt.annotations = store
@@ -148,7 +148,7 @@ func decodeStartedJob(t *testing.T, rec *httptest.ResponseRecorder) *tagJob {
 
 func TestTagRenameRewritesOnlyTheCallersRecordings(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_hiring", "Recruiting"})))
+	bin := fakeZirmeto(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_hiring", "Recruiting"})))
 	s, h := tagChangeService(t, nc.url, bin, seedTagChanges(t))
 
 	rec := tagCall(h, http.MethodPost, "/tag_hiring", "alice", `{"label":" Recruiting ","color":"teal"}`)
@@ -183,7 +183,7 @@ func TestTagRenameRewritesOnlyTheCallersRecordings(t *testing.T) {
 
 func TestTagRestyleRewritesOnlyTheCallersRecordings(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(tagChangeResultWithStyle(t, "red", "flag", testTag{"tag_hiring", "hiring"})))
+	bin := fakeZirmeto(t, annTestCLIPrints(tagChangeResultWithStyle(t, "red", "flag", testTag{"tag_hiring", "hiring"})))
 	s, h := tagChangeService(t, nc.url, bin, seedTagChanges(t))
 
 	tag, started := decodeTagEdit(t, tagCall(h, http.MethodPost, "/tag_hiring", "alice", `{"color":"red","icon":"flag"}`))
@@ -237,7 +237,7 @@ func TestTagRenameAgainFindsTheRecordingItMissed(t *testing.T) {
 
 func TestTagMergeRewritesOnlyTheCallersRecordings(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_hiring", "hiring"})))
+	bin := fakeZirmeto(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_hiring", "hiring"})))
 	s, h := tagChangeService(t, nc.url, bin, seedTagChanges(t))
 	started := decodeStartedJob(t, tagCall(h, http.MethodPost, "/tag_budget/merge", "alice", `{"into":"tag_hiring"}`))
 	if started.Kind != tagJobMerge || started.Into != "tag_hiring" || started.Total != 1 {
@@ -254,7 +254,7 @@ func TestTagMergeRewritesOnlyTheCallersRecordings(t *testing.T) {
 
 func TestTagDeleteDoesNotRewriteAnotherCallersRecording(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_budget", "budget"})))
+	bin := fakeZirmeto(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_budget", "budget"})))
 	s, h := tagChangeService(t, nc.url, bin, seedTagChanges(t))
 	// Delete takes no fields, so no body at all is fine.
 	if started := decodeStartedJob(t, tagCall(h, http.MethodPost, "/tag_hiring/delete", "alice", "")); started.Total != 1 {
@@ -274,7 +274,7 @@ func TestTagDeleteDoesNotRewriteAnotherCallersRecording(t *testing.T) {
 
 func TestTagChangesAnswerAHiddenTagAsUnknown(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_budget", "Layoffs"})))
+	bin := fakeZirmeto(t, annTestCLIPrints(tagChangeResult(t, testTag{"tag_budget", "Layoffs"})))
 	s, h := tagChangeService(t, nc.url, bin, seedTagChanges(t))
 
 	unknown := tagCall(h, http.MethodPost, "/tag_nosuch", "alice", `{"color":"red"}`)
@@ -333,7 +333,7 @@ func TestTagChangeFailuresAreNamedAndTheJobGoesOn(t *testing.T) {
 }
 
 func TestTagChangeRefusals(t *testing.T) {
-	_, h := tagChangeService(t, untouchedUpstream(t).URL, fakeCassini(t, "exit 9"), newTestAnnotationStore(t))
+	_, h := tagChangeService(t, untouchedUpstream(t).URL, fakeZirmeto(t, "exit 9"), newTestAnnotationStore(t))
 	for _, tc := range []struct {
 		name, method, path, body string
 		want                     int
@@ -371,7 +371,7 @@ func TestTagChangeRefusals(t *testing.T) {
 	if rec := tagCall(h, http.MethodPost, "/tag_x", "", `{}`); rec.Code != http.StatusBadGateway {
 		t.Errorf("no caller: code = %d, want 502", rec.Code)
 	}
-	_, noIndex := tagChangeService(t, untouchedUpstream(t).URL, fakeCassini(t, "exit 9"), nil)
+	_, noIndex := tagChangeService(t, untouchedUpstream(t).URL, fakeZirmeto(t, "exit 9"), nil)
 	if rec := tagCall(noIndex, http.MethodPost, "/tag_x", "alice", `{}`); rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("no index: code = %d, want 503", rec.Code)
 	}
@@ -379,7 +379,7 @@ func TestTagChangeRefusals(t *testing.T) {
 
 func TestAnnotationsMeetingPOSTAcceptsStylesOnlyForTagsItCreates(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(annTestApplied))
+	bin := fakeZirmeto(t, annTestCLIPrints(annTestApplied))
 	store := newTestAnnotationStore(t)
 	recordMarks(t, store, "MEETING1", annotateResult{Format: annotateResultFormat, AudioOpusSHA256: testAudioDigest, DurationMS: 60000})
 	_, h := tagChangeService(t, nc.url, bin, store)
@@ -416,7 +416,7 @@ func TestAnnotationsMeetingPOSTAcceptsStylesOnlyForTagsItCreates(t *testing.T) {
 // vocabulary with its colour, and so say that meetings she cannot read carry it.
 func TestAnnotationsMeetingPOSTResolvesAHiddenTagIDByLabel(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	bin := fakeCassini(t, annTestCLIPrints(annTestApplied))
+	bin := fakeZirmeto(t, annTestCLIPrints(annTestApplied))
 	_, h := tagChangeService(t, nc.url, bin, seedTagChanges(t))
 
 	rec := annTestCall(h, http.MethodPost, "MEETING1", "alice", `{"ops":[

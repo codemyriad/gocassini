@@ -92,7 +92,7 @@ func (c Catalogue) Model(id, revision string) (Model, error) {
 			return m, nil
 		}
 	}
-	return Model{}, fmt.Errorf("unsupported model/revision %q/%q; use a matching Cassini catalogue", id, revision)
+	return Model{}, fmt.Errorf("unsupported model/revision %q/%q; use a matching Zirmeto catalogue", id, revision)
 }
 
 // RetiredModel returns a retired model the catalogue still describes, for a
@@ -116,7 +116,7 @@ func (c Catalogue) Lookup(id, revision string) (m Model, retired bool, err error
 	if m, err := c.RetiredModel(id, revision); err == nil {
 		return m, true, nil
 	}
-	return Model{}, false, fmt.Errorf("unsupported model/revision %q/%q; use a matching Cassini catalogue", id, revision)
+	return Model{}, false, fmt.Errorf("unsupported model/revision %q/%q; use a matching Zirmeto catalogue", id, revision)
 }
 
 // Replacement returns the catalogue model that supersedes a retired id.
@@ -244,7 +244,7 @@ func (c Catalogue) validateModel(m Model) error {
 		if !safeName(f.Path) || paths[f.Path] || a.Size <= 0 || a.UncompressedSize <= 0 || !digest(a.SHA256) || !digest(a.UncompressedSHA256) || a.Encoding != "zstd-seekable" {
 			return fmt.Errorf("invalid catalogue file %s/%s", m.ID, f.Path)
 		}
-		if !strings.HasPrefix(a.URL, "https://dist.gocassini.com/models/files/"+a.SHA256+"/") {
+		if !strings.HasPrefix(a.URL, "https://dist.zirmeto.talk/models/files/"+a.SHA256+"/") {
 			return fmt.Errorf("unexpected catalogue origin for %s", f.Path)
 		}
 		paths[f.Path] = true

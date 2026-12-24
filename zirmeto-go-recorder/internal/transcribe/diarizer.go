@@ -53,7 +53,7 @@ func DiarizationThreads() (int, error) {
 const DiarizationModelEnv = "CASSINI_DIARIZATION_MODEL"
 
 // DefaultDiarizationModelID is the catalogue diarizer Settings offers and
-// Cassini for Android runs. The fp32 export is used only when it is the one
+// Zirmeto for Android runs. The fp32 export is used only when it is the one
 // installed.
 const DefaultDiarizationModelID = "nemotron-3-diarization-int8"
 
@@ -61,7 +61,7 @@ var diarizationModelIDs = []string{DefaultDiarizationModelID, "nemotron-3-diariz
 
 // DiarizationInstallHint says how an administrator gets the model. It ends
 // every "not installed" error, and the operator shows it as is.
-const DiarizationInstallHint = "an administrator can download it in Cassini's Settings (Voice separation), or run `cassini models install " + DefaultDiarizationModelID + "` (offline: `cassini models import`)"
+const DiarizationInstallHint = "an administrator can download it in Zirmeto's Settings (Voice separation), or run `zirmeto-nc models install " + DefaultDiarizationModelID + "` (offline: `zirmeto-nc models import`)"
 
 // ErrDiarizationUnavailable means the stage cannot run here: no model, or a
 // native runtime without Nemotron. Callers skip the split; they never fail a

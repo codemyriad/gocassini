@@ -162,7 +162,7 @@ func newDirectPublishFixture(t *testing.T, audience []sharePrincipal, refuse ...
 		_, _ = w.Write(body)
 	}))
 	t.Cleanup(server.Close)
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret", PublishSink: publishSinkNextcloudFiles}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret", PublishSink: publishSinkNextcloudFiles}
 	f.sink = &directSharesPublishSink{&nextcloudFilesPublishSink{cfg: cfg, client: server.Client(), logger: log.New(io.Discard, "", 0), rt: rt}}
 	ncAccessSubstrate.reset()
 	ncAccessSubstrate.markApplicable()
@@ -524,7 +524,7 @@ func TestADeletedMeetingCarriesNoShareOutcome(t *testing.T) {
 func TestCapturedAudienceCountIsThePublishedList(t *testing.T) {
 	binding := `{"backend_url":"https://talk.example","room_token":"room1","owner":"alice","room_public":false}`
 	at := nowUTCString()
-	audience := `[{"type":"user","id":"alice"},{"type":"user","id":"bob"},{"type":"group","id":"staff"},{"type":"user","id":"cassini"},{"type":"user","id":"bob"}]`
+	audience := `[{"type":"user","id":"alice"},{"type":"user","id":"bob"},{"type":"group","id":"staff"},{"type":"user","id":"zirmeto"},{"type":"user","id":"bob"}]`
 	if got := capturedAudienceCount(Job{TalkBinding: &binding, RoomAudience: &audience, RoomAudienceAt: &at}); got != 3 {
 		t.Fatalf("count = %d, want alice, bob and staff", got)
 	}

@@ -15,10 +15,10 @@ import (
 	"time"
 )
 
-// Nextcloud sharing policies that can refuse Cassini's recording shares (D-885).
+// Nextcloud sharing policies that can refuse Zirmeto's recording shares (D-885).
 //
 // Every recording reaches its audience through ordinary shares made by the
-// `cassini` account, so an instance's sharing policy applies to it exactly as
+// `zirmeto` account, so an instance's sharing policy applies to it exactly as
 // it would to a person. Some of those settings veto the shares outright, and
 // none of them is visible in capabilities: the storage preflight's share-API
 // GET answers regardless. They used to surface only at publication — as a
@@ -26,7 +26,7 @@ import (
 // silently missing for everyone else.
 //
 // So they are read here, as the administrator the preflight already resolved,
-// and judged against `cassini`'s own groups. The semantics are Nextcloud
+// and judged against `zirmeto`'s own groups. The semantics are Nextcloud
 // server's own (verified against its source, NC 34):
 //
 //   - shareapi_enabled != "yes": the Share API refuses every share.
@@ -68,7 +68,7 @@ type sharingPolicySettings struct {
 }
 
 // sharingPolicyFinding is what the Recording sharing row reports. Steps are
-// instructions for Nextcloud's own settings: Cassini never changes sharing
+// instructions for Nextcloud's own settings: Zirmeto never changes sharing
 // permissions or group memberships itself.
 type sharingPolicyFinding struct {
 	State   string
@@ -79,7 +79,7 @@ type sharingPolicyFinding struct {
 	// and the account they name.
 	Params readinessParams
 	Steps  []readinessStep
-	// ShareableGroups are the groups Cassini can share through while
+	// ShareableGroups are the groups Zirmeto can share through while
 	// Nextcloud restricts sharing to group members; empty when unrestricted.
 	ShareableGroups []string
 	CheckedAt       string
@@ -333,13 +333,13 @@ type sharingPolicyIssue struct {
 	steps                     []readinessStep
 }
 
-// evaluateSharingPolicy judges the settings against `cassini`'s groups. It
+// evaluateSharingPolicy judges the settings against `zirmeto`'s groups. It
 // fails only where the settings prove that no share can be made; where shares
 // work for part of an audience it warns, naming what it knows, because whether
 // a set of groups covers every participant is not something it can establish.
 //
 // Every message reads the same way: the VERDICT (who can receive recordings),
-// then the CAUSE (the setting by its Nextcloud name, and that Cassini shares
+// then the CAUSE (the setting by its Nextcloud name, and that Zirmeto shares
 // from its own account), then the CONSEQUENCE. Steps are the ways out, one
 // full sentence each. The app's Doctor preview and its browser tests pin
 // these texts too.
@@ -367,7 +367,7 @@ func evaluateSharingPolicy(s sharingPolicySettings, groups []string) sharingPoli
 	if !s.APIEnabled {
 		issues = append(issues, sharingPolicyIssue{
 			state: "needs_action", code: "sharing_api_disabled", id: "share_api_off",
-			sentence: nobody + "Nextcloud's “Allow apps to use the Share API” is off, so every share Cassini makes is refused and no new meetings can be published.",
+			sentence: nobody + "Nextcloud's “Allow apps to use the Share API” is off, so every share Zirmeto makes is refused and no new meetings can be published.",
 			steps:    []readinessStep{{ID: "enable_share_api", Label: "Turn on “Allow apps to use the Share API” under " + sharingSettings + "."}},
 		})
 	}
@@ -381,7 +381,7 @@ func evaluateSharingPolicy(s sharingPolicySettings, groups []string) sharingPoli
 			}
 			issues = append(issues, sharingPolicyIssue{
 				state: "needs_action", code: "sharing_disabled_for_account", id: "excluded_groups",
-				sentence: fmt.Sprintf("%sNextcloud's “Exclude some groups from sharing” lists %s, and Cassini shares from its %s account, which is in %s.%s", nobody, namedGroups(hit), ncRecordingsOwner, membership, refusedAll),
+				sentence: fmt.Sprintf("%sNextcloud's “Exclude some groups from sharing” lists %s, and Zirmeto shares from its %s account, which is in %s.%s", nobody, namedGroups(hit), ncRecordingsOwner, membership, refusedAll),
 				params:   readinessParams{"excluded_groups": hit},
 				steps: []readinessStep{
 					{ID: "unexclude_groups", Label: fmt.Sprintf("Remove %s from the excluded groups under %s.", quotedGroups(hit), sharingSettings), Params: readinessParams{"groups": hit}},
@@ -398,7 +398,7 @@ func evaluateSharingPolicy(s sharingPolicySettings, groups []string) sharingPoli
 			}
 			if len(s.ExcludeGroupsList) > 0 {
 				issue.id = "not_in_allowed_groups"
-				issue.sentence = fmt.Sprintf("%sNextcloud's “Limit sharing to some groups” allows only %s, and Cassini shares from its %s account, which is in none of them.%s", nobody, namedGroups(s.ExcludeGroupsList), ncRecordingsOwner, refusedAll)
+				issue.sentence = fmt.Sprintf("%sNextcloud's “Limit sharing to some groups” allows only %s, and Zirmeto shares from its %s account, which is in none of them.%s", nobody, namedGroups(s.ExcludeGroupsList), ncRecordingsOwner, refusedAll)
 				issue.params = readinessParams{"allowed_groups": s.ExcludeGroupsList}
 				issue.steps = []readinessStep{
 					{ID: "join_allowed_group", Label: fmt.Sprintf("Add `%s` to one of %s on Nextcloud's Users page.", ncRecordingsOwner, quotedGroups(s.ExcludeGroupsList)), Params: readinessParams{"account": ncRecordingsOwner, "groups": s.ExcludeGroupsList}},
@@ -417,7 +417,7 @@ func evaluateSharingPolicy(s sharingPolicySettings, groups []string) sharingPoli
 		case len(shareable) == 0 && len(groups) == 0:
 			issues = append(issues, sharingPolicyIssue{
 				state: "needs_action", code: "sharing_no_common_group", id: "in_no_group",
-				sentence: fmt.Sprintf("%sNextcloud's %s is on, and Cassini shares from its %s account, which is in no group.%s", nobody, restrictSetting, ncRecordingsOwner, refusedAll),
+				sentence: fmt.Sprintf("%sNextcloud's %s is on, and Zirmeto shares from its %s account, which is in no group.%s", nobody, restrictSetting, ncRecordingsOwner, refusedAll),
 				steps:    []readinessStep{lift, joinOne},
 			})
 		case len(shareable) == 0:
@@ -441,7 +441,7 @@ func evaluateSharingPolicy(s sharingPolicySettings, groups []string) sharingPoli
 				membership += ", the administrators' group"
 				consequence = "Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all."
 			}
-			sentence := fmt.Sprintf("%s Nextcloud's %s is on, and Cassini shares from its %s account, %s. %s", verdict, restrictSetting, ncRecordingsOwner, membership, consequence)
+			sentence := fmt.Sprintf("%s Nextcloud's %s is on, and Zirmeto shares from its %s account, %s. %s", verdict, restrictSetting, ncRecordingsOwner, membership, consequence)
 			joinAll := readinessStep{ID: "join_every_group", Params: account, Label: fmt.Sprintf("Or add `%s` to every group whose members should receive recordings. A group everyone is in covers everybody; `%s` does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group.", ncRecordingsOwner, ncRecordingsOwner)}
 			issue.sentence, issue.steps = sentence, []readinessStep{lift, joinAll}
 			issues = append(issues, issue)
@@ -458,7 +458,7 @@ func evaluateSharingPolicy(s sharingPolicySettings, groups []string) sharingPoli
 
 	if len(issues) == 0 {
 		finding := sharingPolicyFinding{State: "passed", Code: "sharing_permitted",
-			Message: "Nextcloud's sharing settings let Cassini share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse."}
+			Message: "Nextcloud's sharing settings let Zirmeto share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse."}
 		if s.OnlyGroupMembers {
 			finding.ShareableGroups = shareable
 		}
@@ -504,22 +504,22 @@ func unreadableSharingPolicy(err error) sharingPolicyFinding {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return sharingPolicyFinding{
 			State: "not_verified", Code: "sharing_policy_check_timed_out",
-			Message: "Nextcloud did not answer in time when Cassini read its sharing settings, so whether they let it share recordings is not known.",
+			Message: "Nextcloud did not answer in time when Zirmeto read its sharing settings, so whether they let it share recordings is not known.",
 			Steps:   []readinessStep{{ID: "recheck_slow_nextcloud", Label: "Check again. If it keeps running out of time, Nextcloud is answering slowly: the Recording storage check above uses the same connection"}},
 		}
 	}
 	return sharingPolicyFinding{
 		State: "not_verified", Code: "sharing_policy_unreadable",
-		Message: "Cassini could not read Nextcloud's sharing settings, so whether they let it share recordings is not known.",
+		Message: "Zirmeto could not read Nextcloud's sharing settings, so whether they let it share recordings is not known.",
 		Steps: []readinessStep{
-			{ID: "check_admin_account", Label: "Cassini reads them as the Nextcloud administrator it acts as. Check that Nextcloud is reachable and that account is still an administrator, then check again"},
+			{ID: "check_admin_account", Label: "Zirmeto reads them as the Nextcloud administrator it acts as. Check that Nextcloud is reachable and that account is still an administrator, then check again"},
 		},
 	}
 }
 
 // checkSharingPolicy records the Recording sharing finding. Never fatal to the
 // storage preflight it runs in: a policy that limits sharing does not stop
-// Cassini storing recordings, and admission is not this check's to decide.
+// Zirmeto storing recordings, and admission is not this check's to decide.
 func (c ExAppConfig) checkSharingPolicy(ctx context.Context, client *http.Client, admin string, logger *log.Logger) {
 	settings, groups, err := c.readSharingPolicy(ctx, client, admin)
 	if err != nil {

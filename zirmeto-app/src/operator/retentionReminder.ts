@@ -1,5 +1,5 @@
 import { get, writable } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import { OperatorHttpError, type OperatorClient } from "./client";
 import type { RetentionSettings } from "./retention";
 

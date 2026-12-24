@@ -8,8 +8,8 @@ recordings shared with you.
 Administrators download the installation bundle, with logs and job history,
 from **Operator › Help**. The meeting browser's Help links there for them.
 
-Cassini downloads a ZIP named
-`cassini-support-<original|scrubbed>-<UTC time>-<id>.zip`. Review it before
+Zirmeto downloads a ZIP named
+`zirmeto-support-<original|scrubbed>-<UTC time>-<id>.zip`. Review it before
 attaching it to your support request. Nothing is uploaded automatically.
 
 A reader's bundle holds their Nextcloud user ID, details about their browser and
@@ -23,7 +23,7 @@ messages and diagnostic identifiers, which can contain names, URLs, credentials
 or meeting text. You can send the ZIP as downloaded, or extract it, edit/remove
 sensitive information and create a new ZIP yourself.
 
-There, select **Scrub sensitive information** before downloading if you want Cassini to
+There, select **Scrub sensitive information** before downloading if you want Zirmeto to
 produce a filtered bundle instead. This replaces original logs and error messages
 with diagnostic categories/status codes and pseudonymizes job identifiers. It
 can remove information needed to diagnose an unfamiliar failure. You can download
@@ -55,7 +55,7 @@ pseudonyms consistent within one ZIP. In original mode, log tails are copied as
 captured and job/error diagnostics retain their identifiers and text. Archive
 entry names use generated references in both modes.
 
-Cassini does not collect media, transcript/summary documents, questions, tags,
+Zirmeto does not collect media, transcript/summary documents, questions, tags,
 speaker-edit files, raw configuration or database files. Sensitive information
 from those sources can still appear in original logs and error messages.
 
@@ -72,7 +72,7 @@ export is in progress; at most two exports run at once.
 
 ## Diagnostic storage and retention
 
-Starting with this feature, Cassini keeps a private structured diagnostic journal
+Starting with this feature, Zirmeto keeps a private structured diagnostic journal
 in `<work-root>/diagnostics/`, as two streams. `events.jsonl` holds job state,
 delivery and share events. `operator.jsonl` holds operator log text, without the
 per-request access lines, which still go to the container log. Each stream keeps an

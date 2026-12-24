@@ -1,7 +1,6 @@
 package operator
 
 import (
-	ann "cassini-annotations"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -16,10 +15,11 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+	ann "zirmeto-annotations"
 )
 
 // The topic library (docs/proposals/automatic-tagging, "Topic library"): the
-// tags people describe so Cassini can suggest them. Anyone who can read a
+// tags people describe so Zirmeto can suggest them. Anyone who can read a
 // meeting may edit it, so every route answers over the caller's visible set
 // and serves no user ids.
 
@@ -78,8 +78,8 @@ type topicView struct {
 	Preparing  bool       `json:"preparing"`
 	Broad      bool       `json:"broad"`
 	Usage      topicUsage `json:"usage"`
-	// Starter is set while the topic is one Cassini installed and still on
-	// Cassini's wording: it is found by spoken cues, not by the scorer for
+	// Starter is set while the topic is one Zirmeto installed and still on
+	// Zirmeto's wording: it is found by spoken cues, not by the scorer for
 	// described topics.
 	Starter *topicStarterView `json:"starter,omitempty"`
 	// DefinitionTooLong: the worker last found this definition over the
@@ -179,7 +179,7 @@ func (s *annotationService) routeTopics(w http.ResponseWriter, r *http.Request, 
 	}
 	// The starter library writes its revisions under starterAuthor, which
 	// is also a valid Nextcloud user id. A library revision of that person's
-	// would be shown as Cassini's and would make the starter revisions theirs
+	// would be shown as Zirmeto's and would make the starter revisions theirs
 	// to redact, so every write here is refused to them, proposal decisions
 	// included; they may still read the library and review suggestions. The
 	// Tag manager's renames and merges, which the library follows, are
@@ -577,7 +577,7 @@ type libraryInsert struct {
 // topic under a retired one's name unless it is meant as a separate topic. It
 // queues the topic's rescore in the same transaction.
 func insertLibraryTopic(ctx context.Context, tx *sql.Tx, caller string, now int64, in libraryInsert) error {
-	// The limit is a person's. Cassini installs a whole library version
+	// The limit is a person's. Zirmeto installs a whole library version
 	// at once, and a refusal there would stop the reconciler.
 	if !strings.HasPrefix(in.Origin, starterOrigin) {
 		if edits, err := topicEditsThisHour(ctx, tx, caller, now); err != nil {
@@ -962,9 +962,9 @@ type topicRevisionView struct {
 	At         string  `json:"at"`
 	Redacted   bool    `json:"redacted"`
 	CanRedact  bool    `json:"canRedact"`
-	// ByCassini marks a revision the starter library made: installing the
+	// ByZirmeto marks a revision the starter library made: installing the
 	// topic, or moving an unedited starter to a newer wording.
-	ByCassini bool `json:"byCassini,omitempty"`
+	ByZirmeto bool `json:"byZirmeto,omitempty"`
 }
 
 type topicEventRow struct {
@@ -1038,7 +1038,7 @@ func (s *annotationService) serveTopicHistory(w http.ResponseWriter, r *http.Req
 	adminKnown := false
 	out := []topicRevisionView{}
 	for _, e := range events {
-		v := topicRevisionView{Revision: e.revision, Kind: e.change.Kind, At: time.Unix(e.at, 0).UTC().Format(time.RFC3339), Redacted: e.redacted, ByCassini: e.actor == starterAuthor}
+		v := topicRevisionView{Revision: e.revision, Kind: e.change.Kind, At: time.Unix(e.at, 0).UTC().Format(time.RFC3339), Redacted: e.redacted, ByZirmeto: e.actor == starterAuthor}
 		if !e.redacted {
 			label, definition := e.change.Label, e.change.Definition
 			v.Label, v.Definition = &label, &definition
@@ -1419,7 +1419,7 @@ func (t *topicsService) libraryFollowMerge(ctx context.Context, from, into, into
 			} else if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			// A starter still on Cassini's wording stays one under its new
+			// A starter still on Zirmeto's wording stays one under its new
 			// tag: the cue rules follow the origin.
 			origin := "tag"
 			if currentStarter(source.Origin, source.DefinitionSHA) != nil {

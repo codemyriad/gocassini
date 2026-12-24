@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/portable"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // The bundles here are written by the transcribe package's own writers, so
@@ -153,7 +153,7 @@ func writeSpeakersBundle(t *testing.T, dir string, opts speakersBundleOptions) s
 			}
 		}
 	}
-	if err := FinalizeMeetingBundle(MeetingBundle{RootDir: bundle, ManifestPath: filepath.Join(bundle, "cassini.json")},
+	if err := FinalizeMeetingBundle(MeetingBundle{RootDir: bundle, ManifestPath: filepath.Join(bundle, "zirmeto.json")},
 		MeetingBundleManifest{SourceKind: "mkv", SourcePath: "/tmp/source.mkv"}); err != nil {
 		t.Fatal(err)
 	}
@@ -1868,7 +1868,7 @@ func TestSpeakersApplyMovesBetweenARenameAndASplit(t *testing.T) {
 		other := speakersWithoutDisplay(t, dir, speakersBundleOptions{additional: true})
 		speakersApplyOK(t, other, edits, turnsDir)
 		snapshot := snapshotDir(t, other)
-		delete(snapshot, "cassini.json") // names the bundle's own path
+		delete(snapshot, "zirmeto.json") // names the bundle's own path
 		withoutApplyTime(t, snapshot)
 		return snapshot
 	}
@@ -1880,7 +1880,7 @@ func TestSpeakersApplyMovesBetweenARenameAndASplit(t *testing.T) {
 	}{{rename, wantRenamed}, {split, wantSplit}, {rename, wantRenamed}} {
 		speakersApplyOK(t, bundle, step.edits, turnsDir)
 		got := snapshotDir(t, bundle)
-		delete(got, "cassini.json")
+		delete(got, "zirmeto.json")
 		withoutApplyTime(t, got)
 		if diffs := diffSnapshots(step.want, got); len(diffs) != 0 {
 			t.Errorf("step %d (%s): differs from a fresh apply: %v", i+1, filepath.Base(step.edits), diffs)

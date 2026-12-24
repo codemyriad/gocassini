@@ -168,7 +168,7 @@ func TestRetentionCanonicalArchivesIndependentAndRerunDenied(t *testing.T) {
 			s := &rt.retention.settings
 			// Whole-bundle expiry includes arbitrary media, report attachments and raw
 			// packets without probing or rewriting them.
-			for _, name := range []string{"video.mkv", "cassini-report.v1.json", "capture.rtplog", "capture.idx"} {
+			for _, name := range []string{"video.mkv", "zirmeto-report.v1.json", "capture.rtplog", "capture.idx"} {
 				if err = os.WriteFile(filepath.Join(source, name), []byte("retained payload"), 0600); err != nil {
 					t.Fatal(err)
 				}

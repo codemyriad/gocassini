@@ -26,7 +26,7 @@ func modelTestRuntime(t *testing.T) *Runtime {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	rt := &Runtime{ctx: ctx, cancel: cancel, store: store, logger: log.New(io.Discard, "", 0), settingsPath: filepath.Join(root, "settings.json"), cfg: Config{ModelCacheRoot: root, CassiniBin: filepath.Join(root, "cassini"), DBPath: filepath.Join(root, "jobs.sqlite3")}}
+	rt := &Runtime{ctx: ctx, cancel: cancel, store: store, logger: log.New(io.Discard, "", 0), settingsPath: filepath.Join(root, "settings.json"), cfg: Config{ModelCacheRoot: root, ZirmetoBin: filepath.Join(root, "zirmeto"), DBPath: filepath.Join(root, "jobs.sqlite3")}}
 	rt.setSettings(STTSettings{Quality: sttQualityFast, DeviceOverride: "cpu"})
 	script := `#!/bin/sh
 set -eu
@@ -44,7 +44,7 @@ case "$2" in
  *) exit 2 ;;
 esac
 `
-	if err := os.WriteFile(rt.cfg.CassiniBin, []byte(script), 0755); err != nil {
+	if err := os.WriteFile(rt.cfg.ZirmetoBin, []byte(script), 0755); err != nil {
 		t.Fatal(err)
 	}
 	writeModelInventory(t, rt, false, false)

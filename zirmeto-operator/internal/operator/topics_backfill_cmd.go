@@ -8,7 +8,7 @@ import (
 	"io"
 )
 
-// `cassini-operator backfill-topics`: queue past meetings for topic
+// `zirmeto-operator backfill-topics`: queue past meetings for topic
 // suggestions, like "Check past meetings" in Settings. It only queues: the
 // running operator's worker does the work, at backfill priority. It is meant
 // to run while the operator serves, and writes the annotations database in a
@@ -17,7 +17,7 @@ import (
 const backfillTopicsCommand = "backfill-topics"
 
 func runBackfillTopics(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini-operator "+backfillTopicsCommand, flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-operator "+backfillTopicsCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	since := fs.String("since", "", "only meetings recorded on or after this date (YYYY-MM-DD)")
 	limit := fs.Int("limit", 0, "queue at most this many meetings, the most recent first (0: all)")
@@ -31,7 +31,7 @@ suggestions must be unlocked and switched on in Settings. Safe to re-run: a
 queued or checked meeting is not queued twice.
 
 Usage:
-  cassini-operator `+backfillTopicsCommand+` [--since YYYY-MM-DD] [--limit N]
+  zirmeto-operator `+backfillTopicsCommand+` [--since YYYY-MM-DD] [--limit N]
 
 Flags:
 `)
@@ -84,7 +84,7 @@ Flags:
 		fmt.Fprintf(stderr, "read the topic suggestions lock: %v\nnothing was queued\n", err)
 		return 3
 	} else if !unlocked {
-		fmt.Fprintf(stderr, "topic suggestions are locked on this server; run cassini-operator %s on first\nnothing was queued\n", topicsPreviewCommand)
+		fmt.Fprintf(stderr, "topic suggestions are locked on this server; run zirmeto-operator %s on first\nnothing was queued\n", topicsPreviewCommand)
 		return 3
 	}
 	// As the Settings button: switched off, nothing would check the queued

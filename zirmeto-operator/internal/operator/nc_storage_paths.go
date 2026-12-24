@@ -4,7 +4,7 @@ import "strings"
 
 // A new owner-private root prevents an older release from serving directly
 // shared recordings through its broad, mode-selected read path after rollback.
-const ncRecordingsRoot = "CassiniRecordings"
+const ncRecordingsRoot = "ZirmetoRecordings"
 
 func recordingsTreeDirs(root string) []string {
 	parts := strings.Split(strings.Trim(root, "/"), "/")

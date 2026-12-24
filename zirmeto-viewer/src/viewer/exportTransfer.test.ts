@@ -62,10 +62,10 @@ describe("meeting file download", () => {
 
 describe("browser-handled download (#568)", () => {
   const id = "01M9G0VJMM3EXNX2B71Z06FHCT";
-  const entry = { id, title: "Weekly standup", dateLabel: "2026-12-10", audioPath: `/apps/app_api/proxy/gocassini/published/meetings/${id}.opus` };
+  const entry = { id, title: "Weekly standup", dateLabel: "2026-12-10", audioPath: `/apps/app_api/proxy/zirmeto/published/meetings/${id}.opus` };
   const name = "2026-12-10 Weekly standup (06FHCT).opus";
 
-  function page(href = "https://cloud.example.com/apps/gocassini/") {
+  function page(href = "https://cloud.example.com/apps/zirmeto/") {
     const clicked: { href: string; download: string }[] = [];
     vi.stubGlobal("window", { location: new URL(href) });
     vi.stubGlobal("document", {

@@ -49,7 +49,7 @@ func TestReadinessScopeMapsRowsToTheProbeBehindThem(t *testing.T) {
 func TestScopedCheckRunsOnlyTheProbesItNames(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = ""
+	rt.cfg.ZirmetoBin = ""
 
 	rt.checkRecordingReadinessScoped(context.Background(), readinessScope{archive: true})
 	rt.recordingSetup.mu.Lock()
@@ -137,7 +137,7 @@ func TestScopedCheckRefusesARequestWithNoProbeBehindIt(t *testing.T) {
 func TestConnectionProbeAcceptsWarnFromTheRecorder(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeDoctorBin(t,
+	rt.cfg.ZirmetoBin = writeFakeDoctorBin(t,
 		`[{"id":"talk.discovery","state":"warn","code":"nextcloud_unreachable","message":"Could not read Talk settings."}]`)
 
 	checks, err := rt.runConnectionProbe(context.Background(), "https://nc.test/call/room")
@@ -150,14 +150,14 @@ func TestConnectionProbeAcceptsWarnFromTheRecorder(t *testing.T) {
 
 	// A state the ladder does not know is still refused: an operator that does
 	// not understand the answer must not treat it as healthy.
-	rt.cfg.CassiniBin = writeFakeDoctorBin(t,
+	rt.cfg.ZirmetoBin = writeFakeDoctorBin(t,
 		`[{"id":"talk.discovery","state":"probably-fine","code":"x","message":"y"}]`)
 	if _, err := rt.runConnectionProbe(context.Background(), "https://nc.test/call/room"); err == nil {
 		t.Fatal("an unknown probe state was accepted")
 	}
 }
 
-// A Talk backend URL pointing at Cassini's own AppAPI proxy must say so.
+// A Talk backend URL pointing at Zirmeto's own AppAPI proxy must say so.
 //
 // It produced "Could not read Talk settings. Check Nextcloud connectivity and
 // TLS" — true, and a dead end: the request was sent to the wrong service, and
@@ -176,7 +176,7 @@ func TestMisconfiguredTalkBackendURLNamesItselfRatherThanBlamingTheNetwork(t *te
 		return readinessCheck{}
 	}
 
-	rt.cfg.TalkBackendURL = "https://nc.test/index.php/apps/app_api/proxy/gocassini"
+	rt.cfg.TalkBackendURL = "https://nc.test/index.php/apps/app_api/proxy/zirmeto"
 	c := row()
 	if c.State != "needs_action" || c.Code != "talk_backend_url_invalid" {
 		t.Fatalf("proxy-shaped backend URL = %+v; want an actionable configuration fault", c)
@@ -406,7 +406,7 @@ func TestUncheckedHostRowsAreTheRowsACheckProduces(t *testing.T) {
 	}
 
 	before := hostIDs()
-	rt.cfg.CassiniBin = writeFakeDoctorBin(t, `[
+	rt.cfg.ZirmetoBin = writeFakeDoctorBin(t, `[
 		{"id":"workdir","status":"ok","summary":"working directory /work"},
 		{"id":"workdir.writable","status":"ok","summary":"writable"},
 		{"id":"tmpdir.writable","status":"ok","summary":"writable"}
@@ -427,7 +427,7 @@ func TestUncheckedHostRowsAreTheRowsACheckProduces(t *testing.T) {
 // The backend comes before the connection it carries.
 //
 // The talk rows are a dependency chain and should read as one: a backend has to
-// exist before Cassini can authenticate to it, and only then can the connection
+// exist before Zirmeto can authenticate to it, and only then can the connection
 // be verified. Assembled order once put them the other way round, so a reader
 // met the consequence above its cause.
 func TestBackendRowComesBeforeTheConnectionItCarries(t *testing.T) {
@@ -503,7 +503,7 @@ func TestOneMissingPrerequisiteProducesOneActionableRow(t *testing.T) {
 }
 
 // A fault a row owns regardless of its prerequisites must survive. Nobody else
-// reports a Talk backend URL pointing at Cassini's own proxy, and it is wrong
+// reports a Talk backend URL pointing at Zirmeto's own proxy, and it is wrong
 // whether or not a backend exists.
 func TestAnIndependentFaultIsNotSuppressed(t *testing.T) {
 	checks := []readinessCheck{
@@ -610,7 +610,7 @@ func TestASavedCredentialStaysEditableOnTheBackendRow(t *testing.T) {
 
 // The test recording tool, which shipped unreachable: it refused to run until a
 // test room was chosen, and the row offering that form sat behind checks that
-// needed the room themselves. The room is Cassini's to create now, and the row
+// needed the room themselves. The room is Zirmeto's to create now, and the row
 // appears only where a test could actually succeed.
 func TestTestRecordingRowWaitsForTheChainItExercises(t *testing.T) {
 	checks := []readinessCheck{
@@ -700,7 +700,7 @@ func TestBlockerNamesMatchTheRowsAPanelShows(t *testing.T) {
 	}
 }
 
-// A conversation Cassini created can be deleted. Nothing about the stored URL
+// A conversation Zirmeto created can be deleted. Nothing about the stored URL
 // changes when it is: it still parses, so without this the connection check
 // fails forever against a room that is gone, with nothing a reader can do.
 func TestAMissingRoomIsForgottenSoTheNextCheckRemakesIt(t *testing.T) {
@@ -823,7 +823,7 @@ func TestTheTestWaitsForEvidenceNotJustForTheAbsenceOfFailure(t *testing.T) {
 }
 
 // Talk's Start recording action belongs to a conversation's moderators, and the
-// creator of a conversation is its owner. A room created by Cassini's own
+// creator of a conversation is its owner. A room created by Zirmeto's own
 // account therefore leaves the administrator who opens it an ordinary
 // participant, unable to start the recording they were just told to start.
 // Reported from staging: "I pressed Prepare test and opened the room, but I
@@ -839,7 +839,7 @@ func TestArmingATestMakesTheRoomBelongToWhoeverArmedIt(t *testing.T) {
 		remake   bool
 	}{
 		{"no room yet", "", "", "admin", true},
-		{"somebody else's room", "https://nc.test/call/abc12345", "cassini", "admin", true},
+		{"somebody else's room", "https://nc.test/call/abc12345", "zirmeto", "admin", true},
 		{"already theirs", "https://nc.test/call/abc12345", "admin", "admin", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -998,12 +998,12 @@ func TestATestBehindFailedStorageStillNamesStorage(t *testing.T) {
 	}
 }
 
-func TestAMissingRecordingSecretIsOneRowToFixOnCassinisSide(t *testing.T) {
+func TestAMissingRecordingSecretIsOneRowToFixOnZirmetosSide(t *testing.T) {
 	checks := []readinessCheck{
 		{ID: "talk.hpb", State: "not_verified", Code: "hpb_declared_unverified", Action: "configure_talk"},
 		{ID: "talk.discovery", State: "needs_action", Code: "recording_secret_missing", Action: "connect_talk"},
 		{ID: "talk.handoff", State: "needs_action", Code: "recording_secret_missing",
-			Steps: []readinessStep{{Label: "Check that Cassini's data volume is mounted and writable"}}},
+			Steps: []readinessStep{{Label: "Check that Zirmeto's data volume is mounted and writable"}}},
 	}
 	sortReadinessRows(checks)
 	suppressBlockedRows(checks)
@@ -1035,7 +1035,7 @@ func TestATestNamesTheFailedCheckBeforeAnUnconfirmedOne(t *testing.T) {
 			continue
 		}
 		if !strings.Contains(c.Message, "Talk connection, which needs attention first") {
-			t.Fatalf("test = %q; running every check cannot confirm the backend while Talk refuses Cassini, so the refusal is what to name", c.Message)
+			t.Fatalf("test = %q; running every check cannot confirm the backend while Talk refuses Zirmeto, so the refusal is what to name", c.Message)
 		}
 	}
 }
@@ -1045,7 +1045,7 @@ func TestABackendThatTheProbeNeverReachedWaitsOnWhatStoppedIt(t *testing.T) {
 		name, discoveryCode, discoveryState, wantRoot, wantRootCode string
 		withHandoff                                                 bool
 	}{
-		{"talk refused cassini", "recording_auth_rejected", "needs_action", "Talk connection", "recording_auth_rejected", false},
+		{"talk refused zirmeto", "recording_auth_rejected", "needs_action", "Talk connection", "recording_auth_rejected", false},
 		{"talk or the room unavailable", "talk_or_room_unavailable", "needs_action", "Talk connection", "talk_or_room_unavailable", false},
 		{"nextcloud unreachable", "nextcloud_timeout", "warn", "Talk connection", "nextcloud_timeout", false},
 		{"no recording secret", "recording_secret_missing", "needs_action", "Recording credential", "", true},
@@ -1099,7 +1099,7 @@ func TestAConfirmedOrMissingBackendIsNotTreatedAsUnreached(t *testing.T) {
 
 // Whose room the panel is looking at, answered per request.
 //
-// The connection check creates this conversation as Cassini's own provisioning
+// The connection check creates this conversation as Zirmeto's own provisioning
 // user, because it only needs a token to read Talk's recording settings with.
 // Talk's Start recording action belongs to a conversation's moderators, so an
 // administrator sent into that room finds no way to start the recording the
@@ -1162,9 +1162,9 @@ func TestTestRoomMissingOnlyForgetsARoomTalkSaysIsGone(t *testing.T) {
 		// Talk being broken is not a reason to throw it away.
 		{name: "Talk erroring says nothing about the room", status: http.StatusBadGateway, owner: "admin", wantErr: true, asked: true},
 		// Talk answers 404 both for a conversation that is gone and for a
-		// private one the asker cannot see, so a room whose owner Cassini does
+		// private one the asker cannot see, so a room whose owner Zirmeto does
 		// not know is never judged. The installed-ExApp e2e arms one.
-		{name: "a room Cassini cannot speak for is left alone", status: http.StatusNotFound, owner: "", asked: false},
+		{name: "a room Zirmeto cannot speak for is left alone", status: http.StatusNotFound, owner: "", asked: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var gotPath, gotAuth string
@@ -1176,7 +1176,7 @@ func TestTestRoomMissingOnlyForgetsARoomTalkSaysIsGone(t *testing.T) {
 			}))
 			defer srv.Close()
 			t.Setenv("APP_SECRET", "shh")
-			t.Setenv("APP_ID", "gocassini")
+			t.Setenv("APP_ID", "zirmeto")
 			t.Setenv("APP_VERSION", "0.1.0")
 			t.Setenv("NEXTCLOUD_URL", srv.URL)
 
@@ -1223,7 +1223,7 @@ func TestTheTestRoomIsCreatedPrivate(t *testing.T) {
 	}))
 	defer srv.Close()
 	t.Setenv("APP_SECRET", "shh")
-	t.Setenv("APP_ID", "gocassini")
+	t.Setenv("APP_ID", "zirmeto")
 	t.Setenv("APP_VERSION", "0.1.0")
 	t.Setenv("NEXTCLOUD_URL", srv.URL)
 

@@ -31,14 +31,14 @@ typedef struct {
     const void *device;
     bool     no_mmap;
     bool     metadata_only;
-} cassini_transcribe_model_load_params;
+} zirmeto_transcribe_model_load_params;
 
 typedef struct {
     uint64_t struct_size;
     int      n_threads;
     int      kv_type;
     int32_t  n_ctx;
-} cassini_transcribe_session_params;
+} zirmeto_transcribe_session_params;
 
 typedef struct {
     uint64_t    struct_size;
@@ -57,7 +57,7 @@ typedef struct {
     const char *prompt;
     const char *prefix;
     int         transcript_style;
-} cassini_transcribe_run_params;
+} zirmeto_transcribe_run_params;
 
 typedef struct {
     uint64_t    struct_size;
@@ -67,25 +67,25 @@ typedef struct {
     int         first_token;
     int         n_tokens;
     const char *text;
-} cassini_transcribe_word;
+} zirmeto_transcribe_word;
 
 typedef const char* (*fn_transcribe_version)(void);
 typedef const char* (*fn_transcribe_status_string)(int);
 typedef size_t      (*fn_transcribe_abi_struct_size)(int);
 typedef int         (*fn_transcribe_init_backends_default)(void);
-typedef void        (*fn_transcribe_model_load_params_init)(cassini_transcribe_model_load_params*);
-typedef int         (*fn_transcribe_model_load_file)(const char*, const cassini_transcribe_model_load_params*, void**);
+typedef void        (*fn_transcribe_model_load_params_init)(zirmeto_transcribe_model_load_params*);
+typedef int         (*fn_transcribe_model_load_file)(const char*, const zirmeto_transcribe_model_load_params*, void**);
 typedef void        (*fn_transcribe_model_free)(void*);
-typedef void        (*fn_transcribe_session_params_init)(cassini_transcribe_session_params*);
-typedef int         (*fn_transcribe_session_init)(void*, const cassini_transcribe_session_params*, void**);
+typedef void        (*fn_transcribe_session_params_init)(zirmeto_transcribe_session_params*);
+typedef int         (*fn_transcribe_session_init)(void*, const zirmeto_transcribe_session_params*, void**);
 typedef void        (*fn_transcribe_session_free)(void*);
-typedef void        (*fn_transcribe_run_params_init)(cassini_transcribe_run_params*);
-typedef int         (*fn_transcribe_run)(void*, const float*, int, const cassini_transcribe_run_params*);
+typedef void        (*fn_transcribe_run_params_init)(zirmeto_transcribe_run_params*);
+typedef int         (*fn_transcribe_run)(void*, const float*, int, const zirmeto_transcribe_run_params*);
 typedef const char* (*fn_transcribe_full_text)(void*);
 typedef const char* (*fn_transcribe_detected_language)(void*);
 typedef int         (*fn_transcribe_n_words)(void*);
-typedef void        (*fn_transcribe_word_init)(cassini_transcribe_word*);
-typedef int         (*fn_transcribe_get_word)(void*, int, cassini_transcribe_word*);
+typedef void        (*fn_transcribe_word_init)(zirmeto_transcribe_word*);
+typedef int         (*fn_transcribe_get_word)(void*, int, zirmeto_transcribe_word*);
 
 typedef struct {
     void *handle;
@@ -109,9 +109,9 @@ typedef struct {
     // Per-session observation at the native call boundary. This loader is
     // private to the bridge, never passed to the library as an ABI struct.
     int last_run_style;
-} cassini_transcribe_api;
+} zirmeto_transcribe_api;
 
-static const char* cassini_transcribe_open(const char *path, cassini_transcribe_api *api) {
+static const char* zirmeto_transcribe_open(const char *path, zirmeto_transcribe_api *api) {
     // RTLD_LOCAL avoids ggml symbol clashes with ONNX Runtime / sherpa-onnx.
     void *h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!h) {
@@ -145,13 +145,13 @@ static const char* cassini_transcribe_open(const char *path, cassini_transcribe_
     if (api->abi_struct_size) {
         size_t s;
         s = api->abi_struct_size(CASSINI_TRANSCRIBE_ABI_MODEL_LOAD_PARAMS);
-        if (s > 0 && s != sizeof(cassini_transcribe_model_load_params)) { dlclose(h); api->handle = NULL; return "ABI mismatch: model_load_params"; }
+        if (s > 0 && s != sizeof(zirmeto_transcribe_model_load_params)) { dlclose(h); api->handle = NULL; return "ABI mismatch: model_load_params"; }
         s = api->abi_struct_size(CASSINI_TRANSCRIBE_ABI_SESSION_PARAMS);
-        if (s > 0 && s != sizeof(cassini_transcribe_session_params)) { dlclose(h); api->handle = NULL; return "ABI mismatch: session_params"; }
+        if (s > 0 && s != sizeof(zirmeto_transcribe_session_params)) { dlclose(h); api->handle = NULL; return "ABI mismatch: session_params"; }
         s = api->abi_struct_size(CASSINI_TRANSCRIBE_ABI_RUN_PARAMS);
-        if (s > 0 && s != sizeof(cassini_transcribe_run_params)) { dlclose(h); api->handle = NULL; return "ABI mismatch: run_params"; }
+        if (s > 0 && s != sizeof(zirmeto_transcribe_run_params)) { dlclose(h); api->handle = NULL; return "ABI mismatch: run_params"; }
         s = api->abi_struct_size(CASSINI_TRANSCRIBE_ABI_WORD);
-        if (s > 0 && s != sizeof(cassini_transcribe_word)) { dlclose(h); api->handle = NULL; return "ABI mismatch: word"; }
+        if (s > 0 && s != sizeof(zirmeto_transcribe_word)) { dlclose(h); api->handle = NULL; return "ABI mismatch: word"; }
     }
     if (api->init_backends_default) {
         int bst = api->init_backends_default();
@@ -165,45 +165,45 @@ static const char* cassini_transcribe_open(const char *path, cassini_transcribe_
     return NULL;
 }
 
-static void cassini_transcribe_close(cassini_transcribe_api *api) {
+static void zirmeto_transcribe_close(zirmeto_transcribe_api *api) {
     if (api && api->handle) {
         dlclose(api->handle);
         api->handle = NULL;
     }
 }
 
-static const char* cassini_transcribe_version_str(cassini_transcribe_api *api) {
+static const char* zirmeto_transcribe_version_str(zirmeto_transcribe_api *api) {
     return api->version();
 }
 
-static const char* cassini_transcribe_status_str(cassini_transcribe_api *api, int st) {
+static const char* zirmeto_transcribe_status_str(zirmeto_transcribe_api *api, int st) {
     return api->status_string(st);
 }
 
-static int cassini_transcribe_load_model(cassini_transcribe_api *api, const char *gguf_path, int backend, void **out_model) {
-    cassini_transcribe_model_load_params params;
+static int zirmeto_transcribe_load_model(zirmeto_transcribe_api *api, const char *gguf_path, int backend, void **out_model) {
+    zirmeto_transcribe_model_load_params params;
     api->model_load_params_init(&params);
     params.backend = backend;
     return api->model_load_file(gguf_path, &params, out_model);
 }
 
-static void cassini_transcribe_free_model(cassini_transcribe_api *api, void *model) {
+static void zirmeto_transcribe_free_model(zirmeto_transcribe_api *api, void *model) {
     if (model) api->model_free(model);
 }
 
-static int cassini_transcribe_init_session(cassini_transcribe_api *api, void *model, int n_threads, void **out_session) {
-    cassini_transcribe_session_params params;
+static int zirmeto_transcribe_init_session(zirmeto_transcribe_api *api, void *model, int n_threads, void **out_session) {
+    zirmeto_transcribe_session_params params;
     api->session_params_init(&params);
     params.n_threads = n_threads;
     return api->session_init(model, &params, out_session);
 }
 
-static void cassini_transcribe_free_session(cassini_transcribe_api *api, void *session) {
+static void zirmeto_transcribe_free_session(zirmeto_transcribe_api *api, void *session) {
     if (session) api->session_free(session);
 }
 
-static cassini_transcribe_run_params cassini_run_params(cassini_transcribe_api *api, bool verbatim) {
-    cassini_transcribe_run_params params = {0};
+static zirmeto_transcribe_run_params zirmeto_run_params(zirmeto_transcribe_api *api, bool verbatim) {
+    zirmeto_transcribe_run_params params = {0};
     if (api) api->run_params_init(&params);
     params.timestamps = CASSINI_TRANSCRIBE_TIMESTAMPS_WORD;
     params.language = NULL;
@@ -211,27 +211,27 @@ static cassini_transcribe_run_params cassini_run_params(cassini_transcribe_api *
     return params;
 }
 
-static int cassini_transcribe_run(cassini_transcribe_api *api, void *session, const float *samples, int n_samples, bool verbatim) {
-    cassini_transcribe_run_params params = cassini_run_params(api, verbatim);
+static int zirmeto_transcribe_run(zirmeto_transcribe_api *api, void *session, const float *samples, int n_samples, bool verbatim) {
+    zirmeto_transcribe_run_params params = zirmeto_run_params(api, verbatim);
     api->last_run_style = params.transcript_style;
     return api->run(session, samples, n_samples, &params);
 }
 
-static const char* cassini_transcribe_get_full_text(cassini_transcribe_api *api, void *session) {
+static const char* zirmeto_transcribe_get_full_text(zirmeto_transcribe_api *api, void *session) {
     return api->full_text(session);
 }
 
-static const char* cassini_transcribe_get_detected_language(cassini_transcribe_api *api, void *session) {
+static const char* zirmeto_transcribe_get_detected_language(zirmeto_transcribe_api *api, void *session) {
     if (!api->detected_language) return NULL;
     return api->detected_language(session);
 }
 
-static int cassini_transcribe_get_n_words(cassini_transcribe_api *api, void *session) {
+static int zirmeto_transcribe_get_n_words(zirmeto_transcribe_api *api, void *session) {
     return api->n_words(session);
 }
 
-static int cassini_transcribe_read_word(cassini_transcribe_api *api, void *session, int index, int64_t *t0, int64_t *t1, const char **text) {
-    cassini_transcribe_word row;
+static int zirmeto_transcribe_read_word(zirmeto_transcribe_api *api, void *session, int index, int64_t *t0, int64_t *t1, const char **text) {
+    zirmeto_transcribe_word row;
     api->word_init(&row);
     int st = api->get_word(session, index, &row);
     if (st != CASSINI_TRANSCRIBE_OK) return st;
@@ -299,7 +299,7 @@ func ResolveTranscribeLibraryPath(device string) string {
 // TranscribeCppEngine drives Cohere Transcribe 2 Nano Q4_K_M via libtranscribe.so.
 type TranscribeCppEngine struct {
 	mu              sync.Mutex
-	api             C.cassini_transcribe_api
+	api             C.zirmeto_transcribe_api
 	model           unsafe.Pointer
 	session         unsafe.Pointer
 	modelIdentity   string
@@ -354,27 +354,27 @@ func NewTranscribeCppEngine(ggufPath, libPath, device string, numThreads int) (*
 
 	cLibPath := C.CString(libPath)
 	defer C.free(unsafe.Pointer(cLibPath))
-	if cErr := C.cassini_transcribe_open(cLibPath, &eng.api); cErr != nil {
+	if cErr := C.zirmeto_transcribe_open(cLibPath, &eng.api); cErr != nil {
 		return nil, fmt.Errorf("load %s: %s", libPath, C.GoString(cErr))
 	}
 
-	if v := C.cassini_transcribe_version_str(&eng.api); v != nil {
+	if v := C.zirmeto_transcribe_version_str(&eng.api); v != nil {
 		eng.version = C.GoString(v)
 	}
 
 	cModelPath := C.CString(ggufPath)
 	defer C.free(unsafe.Pointer(cModelPath))
-	if st := C.cassini_transcribe_load_model(&eng.api, cModelPath, backend, &eng.model); st != C.CASSINI_TRANSCRIBE_OK || eng.model == nil {
-		msg := C.GoString(C.cassini_transcribe_status_str(&eng.api, st))
-		C.cassini_transcribe_close(&eng.api)
+	if st := C.zirmeto_transcribe_load_model(&eng.api, cModelPath, backend, &eng.model); st != C.CASSINI_TRANSCRIBE_OK || eng.model == nil {
+		msg := C.GoString(C.zirmeto_transcribe_status_str(&eng.api, st))
+		C.zirmeto_transcribe_close(&eng.api)
 		return nil, fmt.Errorf("load Cohere model %s on %s: %s", ggufPath, device, msg)
 	}
 
-	if st := C.cassini_transcribe_init_session(&eng.api, eng.model, C.int(numThreads), &eng.session); st != C.CASSINI_TRANSCRIBE_OK || eng.session == nil {
-		msg := C.GoString(C.cassini_transcribe_status_str(&eng.api, st))
-		C.cassini_transcribe_free_model(&eng.api, eng.model)
+	if st := C.zirmeto_transcribe_init_session(&eng.api, eng.model, C.int(numThreads), &eng.session); st != C.CASSINI_TRANSCRIBE_OK || eng.session == nil {
+		msg := C.GoString(C.zirmeto_transcribe_status_str(&eng.api, st))
+		C.zirmeto_transcribe_free_model(&eng.api, eng.model)
 		eng.model = nil
-		C.cassini_transcribe_close(&eng.api)
+		C.zirmeto_transcribe_close(&eng.api)
 		return nil, fmt.Errorf("init Cohere session: %s", msg)
 	}
 	return eng, nil
@@ -397,8 +397,8 @@ func (e *TranscribeCppEngine) Version() string {
 
 // nativeRunParams exposes the style-dependent ABI fields for offline tests.
 // The live call initializes the full parameter block on the C stack.
-func nativeRunParams(style string) C.cassini_transcribe_run_params {
-	return C.cassini_run_params(nil, C.bool(style == "verbatim"))
+func nativeRunParams(style string) C.zirmeto_transcribe_run_params {
+	return C.zirmeto_run_params(nil, C.bool(style == "verbatim"))
 }
 
 // TranscribeRaw decodes once with word timestamps and a NULL language hint.
@@ -418,26 +418,26 @@ func (e *TranscribeCppEngine) TranscribeRaw(samples []float32, style string) (Ra
 		return RawCohereResult{}, fmt.Errorf("Cohere Transcribe session is closed")
 	}
 
-	st := C.cassini_transcribe_run(&e.api, e.session, (*C.float)(unsafe.Pointer(&samples[0])), C.int(len(samples)), C.bool(style == "verbatim"))
+	st := C.zirmeto_transcribe_run(&e.api, e.session, (*C.float)(unsafe.Pointer(&samples[0])), C.int(len(samples)), C.bool(style == "verbatim"))
 	if st != C.CASSINI_TRANSCRIBE_OK &&
 		st != C.CASSINI_TRANSCRIBE_ERR_OUTPUT_TRUNCATED &&
 		st != C.CASSINI_TRANSCRIBE_ERR_OUTPUT_REPETITION {
-		msg := C.GoString(C.cassini_transcribe_status_str(&e.api, st))
+		msg := C.GoString(C.zirmeto_transcribe_status_str(&e.api, st))
 		return RawCohereResult{}, fmt.Errorf("Cohere Transcribe failed: %s", msg)
 	}
 
 	var fullText string
-	if raw := C.cassini_transcribe_get_full_text(&e.api, e.session); raw != nil {
+	if raw := C.zirmeto_transcribe_get_full_text(&e.api, e.session); raw != nil {
 		fullText = strings.TrimSpace(C.GoString(raw))
 	}
 	lang := "und"
-	if rawLang := C.cassini_transcribe_get_detected_language(&e.api, e.session); rawLang != nil {
+	if rawLang := C.zirmeto_transcribe_get_detected_language(&e.api, e.session); rawLang != nil {
 		if s := strings.TrimSpace(C.GoString(rawLang)); s != "" {
 			lang = s
 		}
 	}
 
-	nWords := int(C.cassini_transcribe_get_n_words(&e.api, e.session))
+	nWords := int(C.zirmeto_transcribe_get_n_words(&e.api, e.session))
 	if nWords < 0 || nWords > 1_000_000 {
 		return RawCohereResult{}, fmt.Errorf("Cohere Transcribe returned invalid word count: %d", nWords)
 	}
@@ -446,9 +446,9 @@ func (e *TranscribeCppEngine) TranscribeRaw(samples []float32, style string) (Ra
 	for i := 0; i < nWords; i++ {
 		var t0, t1 C.int64_t
 		var cText *C.char
-		wst := C.cassini_transcribe_read_word(&e.api, e.session, C.int(i), &t0, &t1, &cText)
+		wst := C.zirmeto_transcribe_read_word(&e.api, e.session, C.int(i), &t0, &t1, &cText)
 		if wst != C.CASSINI_TRANSCRIBE_OK {
-			msg := C.GoString(C.cassini_transcribe_status_str(&e.api, wst))
+			msg := C.GoString(C.zirmeto_transcribe_status_str(&e.api, wst))
 			return RawCohereResult{}, fmt.Errorf("Cohere Transcribe failed reading word %d: %s", i, msg)
 		}
 		if cText == nil {
@@ -489,12 +489,12 @@ func (e *TranscribeCppEngine) Close() {
 	}
 	e.closed = true
 	if e.session != nil {
-		C.cassini_transcribe_free_session(&e.api, e.session)
+		C.zirmeto_transcribe_free_session(&e.api, e.session)
 		e.session = nil
 	}
 	if e.model != nil {
-		C.cassini_transcribe_free_model(&e.api, e.model)
+		C.zirmeto_transcribe_free_model(&e.api, e.model)
 		e.model = nil
 	}
-	C.cassini_transcribe_close(&e.api)
+	C.zirmeto_transcribe_close(&e.api)
 }

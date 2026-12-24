@@ -22,7 +22,7 @@ import (
 // published, without transcribing again (D-814, D-712).
 //
 // It is a sibling of the refine attempt: it copies the published meeting
-// bundle, runs `cassini meetings summarize` on the copy, and the ordinary seal
+// bundle, runs `zirmeto-nc meetings summarize` on the copy, and the ordinary seal
 // and publish carry the result into the delivered file, marks and shares
 // included. The summary has to go into the bundle, not only the .opus: speaker
 // edits and republishes seal again from the bundle. Nothing reads the
@@ -61,7 +61,7 @@ const (
 	summaryUnavailableBusy         = "busy"
 )
 
-// summarizeCLIReport is one entry of `cassini meetings summarize --json`.
+// summarizeCLIReport is one entry of `zirmeto-nc meetings summarize --json`.
 type summarizeCLIReport struct {
 	Path                 string `json:"path"`
 	Status               string `json:"status"`
@@ -94,7 +94,7 @@ func (rt *Runtime) summaryPlanFor(ctx context.Context, job Job) (summaryPlan, er
 	if err != nil {
 		return plan, err
 	}
-	if _, err := os.Stat(filepath.Join(source, "cassini.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(source, "zirmeto.json")); err != nil {
 		// Published, but the operator's own copy of the meeting, which the
 		// summary is written into, is gone with the recording's media.
 		plan.Reason = summaryUnavailableNotPublished
@@ -269,7 +269,7 @@ func (rt *Runtime) executeSummarizeCLI(ctx context.Context, task buildTask) (str
 	if err != nil {
 		return meetingPath, err
 	}
-	if _, err := os.Stat(filepath.Join(source, "cassini.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(source, "zirmeto.json")); err != nil {
 		return meetingPath, fmt.Errorf("a summary is written into the job's published meeting, and there is none: %w", err)
 	}
 	if unpublished, err := rt.speakerBuildUnpublished(ctx, task.JobID, readSpeakerMeeting(source).builtBy); err != nil {
@@ -309,10 +309,10 @@ func summarizeResult(ctx context.Context, builtPath string, err error) (string, 
 	return "", err
 }
 
-// runMeetingsCLI runs `cassini meetings <args>` in its own process group and
+// runMeetingsCLI runs `zirmeto-nc meetings <args>` in its own process group and
 // returns its stdout; a failure carries the tail of its stderr.
 func (rt *Runtime) runMeetingsCLI(ctx context.Context, env []string, logFile io.Writer, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, append([]string{"meetings"}, args...)...)
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, append([]string{"meetings"}, args...)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = io.MultiWriter(&stdout, logFile)
 	cmd.Stderr = io.MultiWriter(&stderr, writerOrDiscard(rt.stderr), logFile)
@@ -329,7 +329,7 @@ func (rt *Runtime) runMeetingsCLI(ctx context.Context, env []string, logFile io.
 		if len(msg) > maxSpeakersCLIStderr {
 			msg = msg[len(msg)-maxSpeakersCLIStderr:]
 		}
-		return nil, fmt.Errorf("cassini meetings %s: %w: %s", args[0], err, msg)
+		return nil, fmt.Errorf("zirmeto-nc meetings %s: %w: %s", args[0], err, msg)
 	}
 	return stdout.Bytes(), nil
 }

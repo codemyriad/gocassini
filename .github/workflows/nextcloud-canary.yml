@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/compatibility-tools
       - uses: docker/setup-buildx-action@v4
-      - name: Load frozen Cassini artifact
+      - name: Load frozen Zirmeto artifact
         uses: ./.github/actions/load-exapp-image
         with:
           image-ref-list: ${{ needs.select.outputs.image }}
@@ -60,7 +60,7 @@ jobs:
           jq -r '"Resolved Nextcloud \(.nextcloud_version)", (.apps | to_entries[] | "- \(.key): \(.value.version)")' \
             "$RUNNER_TEMP/canary/candidate.json" >> "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/canary/candidate.changes.md" >> "$GITHUB_STEP_SUMMARY"
-      - name: Run upstream candidate against frozen Cassini image
+      - name: Run upstream candidate against frozen Zirmeto image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IMAGE_REF: ${{ needs.select.outputs.image }}
@@ -77,10 +77,10 @@ jobs:
         run: |
           report="$RUNNER_TEMP/canary/result/compatibility.json"
           if [[ -f "$report" ]]; then
-            jq -r '"Result: **\(.result)**. Frozen Cassini: `\(.observed.cassini.config_id // "not observed")`", "", (.checks | to_entries[] | "- \(.key): \(.value)")' "$report" >> "$GITHUB_STEP_SUMMARY"
+            jq -r '"Result: **\(.result)**. Frozen Zirmeto: `\(.observed.zirmeto.config_id // "not observed")`", "", (.checks | to_entries[] | "- \(.key): \(.value)")' "$report" >> "$GITHUB_STEP_SUMMARY"
           fi
           python3 scripts/ci_phase_timings.py summary "${report%/*}/phase-timings.jsonl" >> "$GITHUB_STEP_SUMMARY"
-          echo 'Replay using the downloaded candidate.json as COMPAT_STACK, info.xml as D453_MANIFEST_PATH, and the Cassini ref recorded in compatibility.json as IMAGE_REF; COMPAT_MODE=canary.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Replay using the downloaded candidate.json as COMPAT_STACK, info.xml as D453_MANIFEST_PATH, and the Zirmeto ref recorded in compatibility.json as IMAGE_REF; COMPAT_MODE=canary.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
