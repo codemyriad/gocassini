@@ -23,8 +23,8 @@ import (
 // its hash beside this one.
 var pinnedSHA256 = map[string]string{
 	SummariseID: "eba6bd6674d35522dddbd774d3fc6a1fbcdab025aa30a5993d49216d0c13f59f",
-	TodosID:     "08b57fcab6894ab355d329c3a852bddda45e22ba11e93c1f3e0165c6d7c3c12f",
-	AskID:       "a0ff18109e752c2539dc99f3577349c7f81f251521d87c92beaf05be6366d1e3",
+	TodosID:     "547c950f23d1bb641cae98c1bd0878c424763e5071776ab5e02628b173da30c6",
+	AskID:       "a15bff35c90decfe025ed394f4db3a040062ff3d70497f51a85efef992fb43ec",
 }
 
 func TestShippedPromptBytesAreThePinnedOnes(t *testing.T) {

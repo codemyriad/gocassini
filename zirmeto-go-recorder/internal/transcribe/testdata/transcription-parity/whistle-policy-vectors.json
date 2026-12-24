@@ -1,10 +1,10 @@
 {
-  "schema": "zirmeto.transcription-parity.whistle.v1",
+  "schema": "cassini.transcription-parity.whistle.v1",
   "model": "whistle@b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
   "cases": [
     {
       "id": "whistle-cold-vs-warm-partial-cache",
-      "description": "Partial zirmeto.recognition-cache.v2 hit produces identical placed words to cold decode.",
+      "description": "Partial cassini.recognition-cache.v2 hit produces identical placed words to cold decode.",
       "modelIdentity": "whistle@b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
       "offsetMs": 500,
       "speaker": "me",
@@ -43,7 +43,7 @@
         }
       ],
       "rawCache": {
-        "format": "zirmeto.recognition-cache.v2",
+        "format": "cassini.recognition-cache.v2",
         "model": "whistle@b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
         "segments": {
           "30f77dd8d49095527ea0cb457d7a6e962ddda01dcacb1a85634b4861c62d9942": {
@@ -112,7 +112,7 @@
     },
     {
       "id": "whistle-stale-cache-ignored",
-      "description": "Legacy zirmeto.recognition-cache.v1 cache is ignored and recomputed cleanly.",
+      "description": "Legacy cassini.recognition-cache.v1 cache is ignored and recomputed cleanly.",
       "modelIdentity": "whistle@b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
       "offsetMs": 0,
       "speaker": "me",
@@ -139,7 +139,7 @@
         }
       ],
       "rawCache": {
-        "format": "zirmeto.recognition-cache.v1",
+        "format": "cassini.recognition-cache.v1",
         "model": "whistle@b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
         "segments": {
           "30f77dd8d49095527ea0cb457d7a6e962ddda01dcacb1a85634b4861c62d9942": {
@@ -234,7 +234,7 @@
         }
       ],
       "rawCache": {
-        "format": "zirmeto.recognition-cache.v2",
+        "format": "cassini.recognition-cache.v2",
         "model": "whistle@b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
         "segments": {
           "30f77dd8d49095527ea0cb457d7a6e962ddda01dcacb1a85634b4861c62d9942": {
@@ -309,7 +309,7 @@
         }
       ],
       "rawCache": {
-        "format": "zirmeto.recognition-cache.v2",
+        "format": "cassini.recognition-cache.v2",
         "model": "whistle@b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
         "segments": {
           "30f77dd8d49095527ea0cb457d7a6e962ddda01dcacb1a85634b4861c62d9942": {
@@ -391,7 +391,7 @@
         }
       ],
       "rawCache": {
-        "format": "zirmeto.recognition-cache.v2",
+        "format": "cassini.recognition-cache.v2",
         "model": "whistle@b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
         "segments": {
           "30f77dd8d49095527ea0cb457d7a6e962ddda01dcacb1a85634b4861c62d9942": {

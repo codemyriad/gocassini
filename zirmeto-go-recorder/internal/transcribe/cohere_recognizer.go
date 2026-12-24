@@ -33,7 +33,7 @@ type CohereRawCacheKey struct {
 
 // Runtime identity namespaces the D127 segment key separately.
 func (key CohereRawCacheKey) segmentKey() string {
-	preimage := fmt.Sprintf("zirmeto.recognition-cache.v2\n%s\n%s\n%d\n%s", key.ModelIdentity, key.PCMSHA256, key.SampleCount, key.TranscriptStyle)
+	preimage := fmt.Sprintf("cassini.recognition-cache.v2\n%s\n%s\n%d\n%s", key.ModelIdentity, key.PCMSHA256, key.SampleCount, key.TranscriptStyle)
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(preimage)))
 }
 

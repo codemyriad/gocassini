@@ -1,5 +1,5 @@
 {
-  "schema": "zirmeto.transcription-parity.cohere.v1",
+  "schema": "cassini.transcription-parity.cohere.v1",
   "model": "cohere-transcribe-2-nano-q4km-v1@96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81",
   "promotedFixtureDir": "cohere-final-v1",
   "profileSelectionCases": [

@@ -1,5 +1,5 @@
 {
-  "schema": "zirmeto.transcription-parity.vad-and-silence.v1",
+  "schema": "cassini.transcription-parity.vad-and-silence.v1",
   "speechGateCases": [
     {
       "id": "speechgate-2of3-onset-and-silence-19-frames",
