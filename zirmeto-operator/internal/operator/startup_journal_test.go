@@ -42,7 +42,7 @@ func startupTestBoot(t *testing.T, repoRoot, dataRoot string) (int, string) {
 		"--db", filepath.Join(dataRoot, "jobs.sqlite3"),
 		"--work-root", filepath.Join(dataRoot, "jobs"),
 		"--site-root", filepath.Join(dataRoot, "site"),
-		"--zirmeto-bin", filepath.Join(repoRoot, "bin", "zirmeto"),
+		"--zirmeto-bin", filepath.Join(repoRoot, "bin", "zirmeto-nc"),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

@@ -29,7 +29,7 @@ func startRuntimeIn(t *testing.T, dir string, logger *log.Logger) *Runtime {
 		DBPath:           filepath.Join(dir, "jobs.sqlite3"),
 		WorkRoot:         filepath.Join(dir, "jobs"),
 		SiteRoot:         filepath.Join(dir, "site"),
-		ZirmetoBin:       filepath.Join(repoRoot, "bin", "zirmeto"),
+		ZirmetoBin:       filepath.Join(repoRoot, "bin", "zirmeto-nc"),
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
