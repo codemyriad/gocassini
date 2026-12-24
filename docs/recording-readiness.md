@@ -1,6 +1,6 @@
 # Get from installation to a verified recording
 
-Cassini → Operator → Publish pipeline checks recording storage, the media host,
+Zirmeto → Operator → Publish pipeline checks recording storage, the media host,
 Talk connectivity, HPB authentication, and the recording handoff. It reports
 optional transcription and archive search coverage separately. Existing
 recordings remain available when the recording connection needs attention.
@@ -51,7 +51,7 @@ Follow the [HaRP proxy examples](https://github.com/nextcloud/HaRP#configuring-y
 and the [installation routing section](exapp-install.md#step-1b--route-exapps-to-harp-at-your-reverse-proxy).
 AIO cannot modify an independently managed external proxy's configuration.
 
-If deployment fails or Cassini's navigation entry never appears, inspect the
+If deployment fails or Zirmeto's navigation entry never appears, inspect the
 AppAPI deployment/initialization/enablement results and the corresponding proxy
 and app logs. A 502 on the enable callback warrants checking the route and
 upstream availability. A missing icon alone does not identify the cause: app
@@ -60,24 +60,24 @@ checking. Do not change proxy routing solely because an icon is absent.
 
 ## Complete the recording checks
 
-1. Review **Who can see recordings** below the checks. Cassini resolves storage
+1. Review **Who can see recordings** below the checks. Zirmeto resolves storage
    automatically; no mode choice is required to start recording. A fresh install
    makes recordings visible to every account on the instance. To restrict them to
    meeting participants, use that section to enable the required apps and change
    the audience. Complete any service-account repair it requests.
 2. Open **High Performance Backend**. Supply the signaling server's `[clients] internalsecret`. An AIO host administrator retrieves it with
    `docker exec nextcloud-aio-talk printenv INTERNAL_SECRET`. This is different
-   from the recording-backend secret, which Cassini generates itself. The
+   from the recording-backend secret, which Zirmeto generates itself. The
    credential lives on this row because this is the server it authenticates to,
    and this check is what accepts or rejects it; the form stays reachable once
    it passes, so the secret can be rotated.
-3. Cassini keeps its own test conversation. The room is stored so it can recheck
+3. Zirmeto keeps its own test conversation. The room is stored so it can recheck
    after restarting, and is recreated if deleted. Public links and `/index.php/call/` links
-   are supported even when AppAPI uses an internal hostname. Cassini extracts
+   are supported even when AppAPI uses an internal hostname. Zirmeto extracts
    the room token and always probes its deployment-configured Talk backend
    (`CASSINI_TALK_BACKEND_URL`, falling back to `NEXTCLOUD_URL`); the pasted
    hostname is retained as the public identity in the HPB handshake, but is never
-   dialed by Cassini. Use a room from this instance.
+   dialed by Zirmeto. Use a room from this instance.
    The connection check authenticates using that public identity but never joins
    the call or records media. Talk supplies its own backend identity when starting
    a recording; only a real test verifies that path.
@@ -98,8 +98,8 @@ replaced. Include this file in your normal volume backup.
 
 ## Test the full path
 
-Press **Prepare test**. Cassini creates a public conversation named
-"Cassini recording test" as its own provisioning user, or reuses the one it made
+Press **Prepare test**. Zirmeto creates a public conversation named
+"Zirmeto recording test" as its own provisioning user, or reuses the one it made
 before; there is nothing to configure and no room URL to supply. Open that room,
 join the call and use **Talk's** Start recording action. Speak for about 20
 seconds and stop recording. The recording checks follow the first matching
@@ -134,22 +134,22 @@ verdict and show when they were checked, even after five minutes. An older pass
 shows what worked at that time, not proof of the current connection. **Check
 again** refreshes these checks. One storage result also refreshes itself: when
 the storage check ended degraded because Nextcloud did not answer (for example,
-Cassini started before Nextcloud after a server reboot), Cassini repeats it
+Zirmeto started before Nextcloud after a server reboot), Zirmeto repeats it
 every five minutes until Nextcloud answers. Outbound Talk results live in memory and are
 re-checked once when the ExApp starts. A local storage admission block is reported separately and stays
 actionable until cleared. A destination not covered by the Nextcloud preflight
 is reported as unverified. Speech processing checks establish prerequisites,
 not a successful transcription.
 
-**Check again** cannot verify that Talk can still call Cassini. A real incoming
+**Check again** cannot verify that Talk can still call Zirmeto. A real incoming
 recording request verifies that handoff for five minutes; afterward the handoff
 is **Not verified** and offers **Test a recording**. The last test's playback
 confirmation remains visible as historical evidence while its published job
-remains in Cassini. Removing that job removes the confirmation from the report.
+remains in Zirmeto. Removing that job removes the confirmation from the report.
 
 ## AIO restart persistence
 
-AIO manages Talk's recording settings independently of Cassini. Its startup
+AIO manages Talk's recording settings independently of Zirmeto. Its startup
 script sets `spreed recording_servers` to the AIO recorder when
 `TALK_RECORDING_ENABLED=yes`. With the recorder disabled, it deletes the setting
 when `REMOVE_DISABLED_APPS=yes`. See the upstream
@@ -186,14 +186,14 @@ are accepted by the check above.
 
 After the first successful test, restart using AIO's normal controls, re-open
 the recording checks, run **Check again**, and prepare a new test through Talk.
-This checks both saved Cassini configuration and AIO's ownership of the Talk
-setting. Cassini never automatically replaces a recorder that an administrator
+This checks both saved Zirmeto configuration and AIO's ownership of the Talk
+setting. Zirmeto never automatically replaces a recorder that an administrator
 may have selected.
 
 The steps above are the configuration. Proving it on a real installation is
-[Runbook: prove Cassini survives an AIO restart](runbooks/validate-aio-restart-persistence.md),
+[Runbook: prove Zirmeto survives an AIO restart](runbooks/validate-aio-restart-persistence.md),
 which also covers the case this section does not: AppAPI itself ending up
-disabled, which makes Cassini unreachable rather than merely misconfigured.
+disabled, which makes Zirmeto unreachable rather than merely misconfigured.
 AIO's startup script disables AppAPI only when `REMOVE_DISABLED_APPS=yes` and
 neither AIO's HaRP nor its Docker Socket Proxy is on. Setting
 `NEXTCLOUD_KEEP_DISABLED_APPS=true` prevents it. A deploy daemon that works
@@ -210,7 +210,7 @@ To undo the handoff, follow the **Rollback** block in the
   includes optional processing and archive coverage.
   It returns 200 even when setup needs action, with `Cache-Control: no-store`.
 - `POST /operator/health/check`: bounded, coalesced checks, using the recorder's
-  `cassini talk-check` and `cassini doctor --target media --json` commands.
+  `zirmeto-nc talk-check` and `zirmeto-nc doctor --target media --json` commands.
   The former shares discovery and hello/auth protocol implementations with
   live recording and produces redacted JSON.
 - `PUT /operator/talk/setup`: save an internal secret, prepare a test — creating
@@ -251,7 +251,7 @@ restart; validate the AIO-specific persistence settings on your deployment too.
 ## Eligibility and network findings
 
 The [pre-install guide](before-installing.md) explains eligibility
-before Cassini can run, including actual AppAPI test deployment, recorder-target
+before Zirmeto can run, including actual AppAPI test deployment, recorder-target
 architecture, HPB and provider involvement.
 
 Diagnostic network findings are advisory and do not reject new recordings: an

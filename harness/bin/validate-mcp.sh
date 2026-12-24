@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pin the MCP server (D-813) through the real AppAPI proxy.
 #
-# Runs against an ALREADY INSTALLED Cassini ExApp, the way
+# Runs against an ALREADY INSTALLED Zirmeto ExApp, the way
 # validate-annotations-route.sh does. It starts nothing and is not wired into
 # CI. It creates one app password per user it signs in as, and deletes them on
 # exit.
@@ -9,7 +9,7 @@
 # What it covers:
 #   1. An app password works as a bearer credential through the proxy, and over
 #      Basic, which is what the CLI sends. Without a credential the request
-#      never reaches Cassini.
+#      never reaches Zirmeto.
 #   2. The server is stateless JSON: a POST is answered with one JSON body, and
 #      GET is refused.
 #   3. tools/list offers exactly the read tools, each marked read-only.
@@ -32,7 +32,7 @@ set -euo pipefail
 NEXTCLOUD_HOST="${CASSINI_HARNESS_HOST:-127.0.0.1}"
 NEXTCLOUD_URL="${NEXTCLOUD_URL:-http://${NEXTCLOUD_HOST}:28080}"
 NEXTCLOUD_CONTAINER="${NEXTCLOUD_CONTAINER:-spreedtest-nextcloud-1}"
-ENDPOINT="${NEXTCLOUD_URL}/index.php/apps/app_api/proxy/gocassini/mcp"
+ENDPOINT="${NEXTCLOUD_URL}/index.php/apps/app_api/proxy/zirmeto/mcp"
 USER_A="${USER_A:-alice}"
 USER_A_PASSWORD="${USER_A_PASSWORD:-Tn8mY3qVrJ2x!E2e}"
 USER_B="${USER_B:-admin}"
@@ -61,7 +61,7 @@ TOKENS=()
 app_password() {
   local user="$1" password="$2" token
   token="$(docker exec -e NC_PASS="$password" -u www-data "$NEXTCLOUD_CONTAINER" \
-    php occ user:auth-tokens:add --password-from-env --name "cassini-mcp-validate" "$user" 2>/dev/null \
+    php occ user:auth-tokens:add --password-from-env --name "zirmeto-mcp-validate" "$user" 2>/dev/null \
     | grep -oE '[A-Za-z0-9]{72}' | head -1)"
   [ -n "$token" ] || fail "could not create an app password for $user"
   TOKENS+=("$user")
@@ -70,7 +70,7 @@ app_password() {
 cleanup() {
   for user in "${TOKENS[@]}"; do
     docker exec -u www-data "$NEXTCLOUD_CONTAINER" php occ user:auth-tokens:list --output=json "$user" 2>/dev/null \
-      | jq -r '.[] | select(.name == "cassini-mcp-validate") | .id' \
+      | jq -r '.[] | select(.name == "zirmeto-mcp-validate") | .id' \
       | while read -r id; do
           docker exec -u www-data "$NEXTCLOUD_CONTAINER" php occ user:auth-tokens:delete "$user" "$id" >/dev/null 2>&1 || true
         done
@@ -106,7 +106,7 @@ BEARER_B=(-H "Authorization: Bearer $TOKEN_B")
 log "1. Credentials through the proxy"
 status="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$ENDPOINT" -H 'Content-Type: application/json' --data '{}')"
 [ "$status" != "200" ] || fail "an anonymous POST was answered 200"
-success "no credential: $status, never reaches Cassini"
+success "no credential: $status, never reaches Zirmeto"
 rpc "${BEARER_A[@]}" -- tools/list '{}' | jq -e '.result.tools | length > 0' >/dev/null || fail "bearer app password refused"
 success "bearer app password: accepted"
 rpc -u "$USER_A:$TOKEN_A" -- tools/list '{}' | jq -e '.result.tools | length > 0' >/dev/null || fail "basic app password refused"
@@ -162,7 +162,7 @@ newest="$(jq -r '.structuredContent.meetings[0].id // empty' <<<"$list_a")"
 if [ -n "$newest" ]; then
   log "6. context for $newest"
   whole="$(rpc "${BEARER_A[@]}" -- tools/call "$(jq -cn --arg id "$newest" '{name: "context", arguments: {ids: [$id]}}')")"
-  jq -e '.result.isError != true and .result.structuredContent.version == "cassini.meetings.context.v1"' <<<"$whole" >/dev/null \
+  jq -e '.result.isError != true and .result.structuredContent.version == "zirmeto.meetings.context.v1"' <<<"$whole" >/dev/null \
     || fail "context failed: $(head -c 400 <<<"$whole")"
   success "whole: $(wc -c <<<"$whole") bytes, $(jq '.result.structuredContent.meetings[0].segments | length' <<<"$whole") passages"
   windowed="$(call "${BEARER_A[@]}" -- context "$(jq -cn --arg id "$newest" '{ids: [$id], fromMs: 0, toMs: 60000}')")"

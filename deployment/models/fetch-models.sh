@@ -2,8 +2,8 @@
 # Download and unpack the sherpa-onnx model bundles an image ships with.
 # The 110M model comes from its sherpa-onnx release archive. Parakeet Ultra
 # (fp32 and int8) has no upstream archive: it comes file by file from the
-# seekable Zstandard objects on dist.gocassini.com, pinned in
-# cassini-go-recorder/internal/modelstore/catalogue.json.
+# seekable Zstandard objects on dist.zirmeto.talk, pinned in
+# zirmeto-go-recorder/internal/modelstore/catalogue.json.
 #
 #   fetch-models.sh <out-dir> <model-id>...
 #
@@ -14,7 +14,7 @@
 # whose model is missing fails the build rather than dialling out.
 #
 # The catalog below mirrors knownModels in
-# cassini-go-recorder/internal/transcribe/models.go — ids, URLs and file names
+# zirmeto-go-recorder/internal/transcribe/models.go — ids, URLs and file names
 # must stay in step with it.
 
 set -eu
@@ -39,15 +39,15 @@ model_url() {
     parakeet-tdt-ctc-110m-en-int8)
       echo "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8.tar.bz2" ;;
     parakeet-ultra-0.6b|parakeet-ultra-0.6b-int8-v2)
-      echo "https://dist.gocassini.com/manifest.json" ;;
+      echo "https://dist.zirmeto.talk/manifest.json" ;;
     *) return 1 ;;
   esac
 }
 
-dist_base="https://dist.gocassini.com"
+dist_base="https://dist.zirmeto.talk"
 
 # "<file> <artifact key> <uncompressed sha256>" for the models served by
-# dist.gocassini.com. Each key starts with the compressed sha256, so both
+# dist.zirmeto.talk. Each key starts with the compressed sha256, so both
 # digests are checked. Keep in step with catalogue.json.
 dist_artifacts() {
   case "$1" in
@@ -105,8 +105,8 @@ model_files() {
 model_title() {
   case "$1" in
     parakeet-tdt-ctc-110m-en-int8) echo "NeMo Parakeet TDT CTC 110M en int8 (sherpa-onnx repack)" ;;
-    parakeet-ultra-0.6b)           echo "Moondream Parakeet Ultra 0.6B fp32 (Cassini ONNX export)" ;;
-    parakeet-ultra-0.6b-int8-v2)   echo "Moondream Parakeet Ultra 0.6B int8 v2 (Cassini ONNX export, dynamic int8 quantization with fp32 convolutions)" ;;
+    parakeet-ultra-0.6b)           echo "Moondream Parakeet Ultra 0.6B fp32 (Zirmeto ONNX export)" ;;
+    parakeet-ultra-0.6b-int8-v2)   echo "Moondream Parakeet Ultra 0.6B int8 v2 (Zirmeto ONNX export, dynamic int8 quantization with fp32 convolutions)" ;;
     *) return 1 ;;
   esac
 }
@@ -141,7 +141,7 @@ for id in "$@"; do
       "$title" \
       "Source: $url (seekable Zstandard files, decompressed)" \
       "$(model_license "$id")" \
-      "Bundled in: ghcr.io/codemyriad/gocassini" \
+      "Bundled in: ghcr.io/codemyriad/zirmeto-nc" \
       > "$model_dir/NOTICE"
     ls -la "$model_dir/"
     continue
@@ -170,7 +170,7 @@ for id in "$@"; do
     "$title" \
     "Source: $url" \
     "$(model_license "$id")" \
-    "Bundled in: ghcr.io/codemyriad/gocassini" \
+    "Bundled in: ghcr.io/codemyriad/zirmeto-nc" \
     > "$model_dir/NOTICE"
 
   rm -rf /tmp/model.tar.bz2 /tmp/extract

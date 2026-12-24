@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+MODULE_DIR="$REPO_ROOT/zirmeto-operator"
+export CASSINI_REPO_ROOT="$REPO_ROOT"
+
+TMP_DIR="$(mktemp -d)"
+cleanup() {
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
+
+go -C "$MODULE_DIR" build -o "$TMP_DIR/zirmeto-operator" ./cmd/zirmeto-operator
+exec "$TMP_DIR/zirmeto-operator" "$@"

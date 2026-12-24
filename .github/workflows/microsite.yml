@@ -1,7 +1,7 @@
 name: Microsite
 
 # Build + lint gate for the Astro microsite, and its deploy: a push to main
-# that passes the gate is deployed to the `gocassini` Worker (gocassini.com)
+# that passes the gate is deployed to the `zirmeto` Worker (gocassini.com)
 # with the exact `dist` the build job produced.
 #
 # Deliberately a separate workflow rather than a job in ci.yml: ci.yml's
@@ -17,12 +17,12 @@ on:
   push:
     branches: [main]
     paths:
-      - 'cassini-microsite/**'
+      - 'zirmeto-microsite/**'
       - '.github/workflows/microsite.yml'
   pull_request:
     paths:
-      - 'cassini-microsite/**'
-      - 'cassini-viewer/**'
+      - 'zirmeto-microsite/**'
+      - 'zirmeto-viewer/**'
       - '.github/workflows/microsite.yml'
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-26.04
     defaults:
       run:
-        working-directory: cassini-microsite
+        working-directory: zirmeto-microsite
     steps:
       - uses: actions/checkout@v7
 
@@ -45,9 +45,9 @@ jobs:
         uses: actions/setup-node@v7
         with:
           # Single source of truth for the local and CI build Node version.
-          node-version-file: cassini-microsite/.nvmrc
+          node-version-file: zirmeto-microsite/.nvmrc
           cache: npm
-          cache-dependency-path: cassini-microsite/package-lock.json
+          cache-dependency-path: zirmeto-microsite/package-lock.json
 
       - name: Install (fails if manifest/lockfile are missing or out of sync)
         run: npm ci
@@ -63,7 +63,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: microsite-dist
-          path: cassini-microsite/dist
+          path: zirmeto-microsite/dist
           retention-days: 1
           if-no-files-found: error
 
@@ -75,7 +75,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version-file: cassini-microsite/.nvmrc
+          node-version-file: zirmeto-microsite/.nvmrc
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -83,7 +83,7 @@ jobs:
         run: npm ci
 
       - name: Pack and verify the release embed
-        run: npm run pack:embed -w cassini-viewer -- --version ci --out "$RUNNER_TEMP/embed"
+        run: npm run pack:embed -w zirmeto-viewer -- --version ci --out "$RUNNER_TEMP/embed"
 
   # Deploy what the build job tested. `wrangler deploy` reads wrangler.jsonc
   # (Worker name, account, custom domains) and uploads ./dist as static assets.
@@ -102,11 +102,11 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: microsite-dist
-          path: cassini-microsite/dist
+          path: zirmeto-microsite/dist
 
-      - name: Deploy to the gocassini Worker
+      - name: Deploy to the zirmeto Worker
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          workingDirectory: cassini-microsite
+          workingDirectory: zirmeto-microsite
           command: deploy

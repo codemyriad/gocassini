@@ -4,7 +4,7 @@ Date: 2026-10-14 · Status: the plan the branch was built from; the [README](REA
 
 Each slice can merge on its own. Each ships switched off: no user sees anything new until an admin installs the model and switches the feature on, and until the slice that adds a surface has landed. "Switched off" does not mean "can be reverted": S3's schema step runs whether or not the feature is on, and after it an older image cannot open the annotations database (see S3). Each slice carries its own `changelog.d/` fragment and the docs it changes. A slice that changes `appinfo/info.xml` needs a versioned app upgrade, because an image swap keeps the old route allowlist.
 
-All paths are relative to the repository root. `op/` means `cassini-operator/internal/operator/`. `rec/` means `cassini-go-recorder/internal/`.
+All paths are relative to the repository root. `op/` means `zirmeto-operator/internal/operator/`. `rec/` means `zirmeto-go-recorder/internal/`.
 
 | # | Slice | Depends on | First visible to |
 |---|---|---|---|
@@ -27,23 +27,23 @@ S6 and S7 are independent of each other.
 
 **Files touched**
 
-- `cassini-go-recorder/go.mod`: add `github.com/yalue/onnxruntime_go v1.31.0` and `github.com/eliben/go-sentencepiece`.
+- `zirmeto-go-recorder/go.mod`: add `github.com/yalue/onnxruntime_go v1.31.0` and `github.com/eliben/go-sentencepiece`.
 - `rec/topics/tokenizer.go`, `rec/topics/embed.go`, `rec/topics/recipe.go` (`EmbedRecipeVersion`) (new).
-- `rec/cassini/topics_source.go` (new, package `cassini`, next to the pack code): the `.opus` read and the bundle-to-body rebuild. It must sit in `cassini` because `assembleTranscriptInputs` (`portable_meeting_tags.go:31`), `flattenPortableTranscriptItems` (`portable_meeting.go:588`) and `portableMeetingSource` are unexported there, and `rec/topics` cannot import `cassini` without an import cycle. It hands `rec/topics` a plain word list.
-- `rec/cassini/topics.go` (new) and the CLI dispatch: `cassini topics embed-texts --in <jsonl> --out <file>`. `cassini topics embed` lands in S2, with the chunker.
-- `rec/cassini/models.go`: an embedding branch next to the diarizer one. `listModelView` (`:43-52`) reports Ready from installed files, a runtime check and a probe receipt that is not bound to the boot or the image; the CLI refuses a non-CPU device (`:167`) and dispatches the probe to the embedder probe, not `probeInstalledModelFn` (`:206-210`).
+- `rec/zirmeto/topics_source.go` (new, package `zirmeto`, next to the pack code): the `.opus` read and the bundle-to-body rebuild. It must sit in `zirmeto` because `assembleTranscriptInputs` (`portable_meeting_tags.go:31`), `flattenPortableTranscriptItems` (`portable_meeting.go:588`) and `portableMeetingSource` are unexported there, and `rec/topics` cannot import `zirmeto` without an import cycle. It hands `rec/topics` a plain word list.
+- `rec/zirmeto/topics.go` (new) and the CLI dispatch: `zirmeto-nc topics embed-texts --in <jsonl> --out <file>`. `zirmeto-nc topics embed` lands in S2, with the chunker.
+- `rec/zirmeto/models.go`: an embedding branch next to the diarizer one. `listModelView` (`:43-52`) reports Ready from installed files, a runtime check and a probe receipt that is not bound to the boot or the image; the CLI refuses a non-CPU device (`:167`) and dispatches the probe to the embedder probe, not `probeInstalledModelFn` (`:206-210`).
 - `rec/modelstore/catalogue.go`, `catalogue.json`: `KindEmbedding`, `Validate` rules for the three files, the entry `embeddinggemma-2-text-int8`.
 - `rec/modelstore` or `rec/transcribe/model_store.go`: `InstalledEmbedder` for several files.
 - `rec/transcribe/model_admission.go:51`: probe floor 1536 MiB; probe embeds 4 pinned strings and compares with committed golden vectors.
 - `op/models.go:30-35,235`: list the kind as optional, refuse non-CPU.
 - `op/device.go:85-101` `modelBuildPeakMB`: a case for the embedding model (1536 MiB), so its probe does not wait for the 3584 MiB default.
-- `cassini-app/src/operator/types.ts:290`: add `"embedding"` to `kind`. `cassini-app/src/operator/pipelineStatus.ts:59-61`: `runningDownload` excludes the embedding kind as it excludes diarization.
-- `cassini-app/src/TopicSuggestionsModel.svelte` (new): install and probe state only. As built, the topic card and the voice separation card share `OptionalModelCard.svelte`.
+- `zirmeto-app/src/operator/types.ts:290`: add `"embedding"` to `kind`. `zirmeto-app/src/operator/pipelineStatus.ts:59-61`: `runningDownload` excludes the embedding kind as it excludes diarization.
+- `zirmeto-app/src/TopicSuggestionsModel.svelte` (new): install and probe state only. As built, the topic card and the voice separation card share `OptionalModelCard.svelte`.
 - `NOTICE.txt` section; `docs/reference/configuration.md` for `CASSINI_TOPICS_THREADS`; `appinfo/info.xml` variable declaration.
 
 **Acceptance criteria**
 
-- The model installs through Settings and through `cassini models install|pack|import`, probes Ready on the amd64 CPU image, and survives an app upgrade without a new download. It is still Ready, with no new probe, after an app upgrade and after a reboot (a changed `boot_id`).
+- The model installs through Settings and through `zirmeto-nc models install|pack|import`, probes Ready on the amd64 CPU image, and survives an app upgrade without a new download. It is still Ready, with no new probe, after an app upgrade and after a reboot (a changed `boot_id`).
 - The embedding model's download is not shown as a transcription model download in Settings, and its probe is admitted at 1536 MiB, not 3584 MiB.
 - `topics_source.go` on a fixture `.opus` and on its source bundle gives the same payload sha256, equal to the file's `payloadRef.sha256`.
 - `embed-texts` output vectors are finite, 768-dimensional and unit-norm; otherwise the CLI exits with the model-fault code.
@@ -71,16 +71,16 @@ S6 and S7 are independent of each other.
 **Files touched**
 
 - `rec/topics/chunk.go` (new): `natural-1` with the 512-token split rule, `ChunkerVersion` (`natural-3` as built, with starter cue bits).
-- `rec/topics/language.go` (new): text language identification (`github.com/abadojack/whatlanggo` v1.0.1, MIT, added to `cassini-go-recorder/go.mod`): a per-passage vote weighted by words, floor 0.6; `DetectorVersion`.
-- `rec/cassini/topics_embed.go` (new): `cassini topics embed --input <bundle|file.opus> [--known-key K] [--threads N] --out <file>`, and `--words <file>` instead of `--input` for evaluation. It chunks and embeds a whole meeting, detects its language, and prints `{"locked":true}` once it holds `.inference.lock`.
+- `rec/topics/language.go` (new): text language identification (`github.com/abadojack/whatlanggo` v1.0.1, MIT, added to `zirmeto-go-recorder/go.mod`): a per-passage vote weighted by words, floor 0.6; `DetectorVersion`.
+- `rec/zirmeto/topics_embed.go` (new): `zirmeto-nc topics embed --input <bundle|file.opus> [--known-key K] [--threads N] --out <file>`, and `--words <file>` instead of `--input` for evaluation. It chunks and embeds a whole meeting, detects its language, and prints `{"locked":true}` once it holds `.inference.lock`.
 - `op/topics_score.go` (new): support gate, spans, meeting rule, controls, `ScorerVersion = 1`, validated-language list.
-- `op/topics_eval_cmd.go` (new): `cassini-operator topics-eval --vectors <dir> --definitions <file> [--reference <file>] [--sweep] [--out <file>]` (`--labels` comes with S8).
+- `op/topics_eval_cmd.go` (new): `zirmeto-operator topics-eval --vectors <dir> --definitions <file> [--reference <file>] [--sweep] [--out <file>]` (`--labels` comes with S8).
 - `docs/proposals/automatic-tagging/evaluation.md` (new): aggregate numbers only.
 
 **Acceptance criteria**
 
 - On synthetic fixtures, Go passages equal the Python passages exactly.
-- `cassini topics embed` on a fixture `.opus` and on its source bundle reports the same `payloadSha256` and `embedKey`; `embedKey = sha256(payload ‖ model_revision ‖ ChunkerVersion ‖ EmbedRecipeVersion)`.
+- `zirmeto-nc topics embed` on a fixture `.opus` and on its source bundle reports the same `payloadSha256` and `embedKey`; `embedKey = sha256(payload ‖ model_revision ‖ ChunkerVersion ‖ EmbedRecipeVersion)`.
 - With `--known-key` equal to the computed key, the CLI exits with `{"unchanged":true}` and never takes `.inference.lock`.
 - Per-passage output is finite, 768-dimensional and unit-norm; otherwise the CLI exits with the model-fault code.
 - The header carries a detected language, its confidence and `detectorVersion`; text below the floor gives `unknown`.
@@ -105,7 +105,7 @@ S6 and S7 are independent of each other.
 
 - `op/annotations_documents.go`: `version < 8` step that creates every `topic_*` table (including `topic_receipt_target` and `topic_text_vector`); `annotationsSchemaVersion = 8`. **This is a one-way step.** It runs whether or not the feature is on, and after it an older image refuses the database (`annotations_documents.go:37-39`), which takes all tagging down. The release notes state the rollback limit, and the upgrade procedure backs up `annotations.sqlite3` first. If a release that can be held is wanted, the empty-table migration can land alone first, before any behaviour depends on it.
 - `op/topics_store.go`, `op/topics_vectors.go`, `op/topics_worker.go`, `op/topics_reconcile.go`, `op/topics_settings.go` (new). USER coverage went into `op/topics_review.go` and the ADMIN status into `op/topics_settings.go`.
-- `op/topics_backfill_cmd.go` (new) and the dispatch in `op/run.go`: `cassini-operator backfill-topics [--since] [--limit]`.
+- `op/topics_backfill_cmd.go` (new) and the dispatch in `op/run.go`: `zirmeto-operator backfill-topics [--since] [--limit]`.
 - `op/run.go:969-977` `operatorAPIRoutes`: register `/settings/topics` and `/settings/topics/` before the `/settings/` prefix, which otherwise sends them to `llmSettingsHandler`.
 - `op/publish_runtime.go`: next to `indexPublishedMeeting` (`:154`), before the site is removed at `:170`, resolve `deliveredOpusName` and upsert a `queued` row with `opus_name`, delivered digest and attempt; wake the worker after `promotePublishedPair` succeeds. Non-fatal.
 - `op/models.go:343-355`: at startup, when the feature is on, queue a background golden-vector probe of the installed embedding model.
@@ -114,7 +114,7 @@ S6 and S7 are independent of each other.
 - Topic writers (worker, rescorer, publish hook): `meetingProjectionLocks` plus `meetingNotRetired` for sidecar writes; `meetingNotRetired` inside every annotations transaction; finish by `claim`; the `requeue` flag; the bundle copied under `artifactGate.RLock` and `lockArtifacts(job)`.
 - `op/settings.go`: `topic_suggestions {enabled, threads}`.
 - `appinfo/info.xml`: new ADMIN entry `^operator\/settings\/topics\/(backfill|retry)$` POST.
-- `cassini-app/src/TopicSuggestionsSettings.svelte` (new), `SettingsPanel.svelte` "After each meeting" row, `operator/client.ts` methods.
+- `zirmeto-app/src/TopicSuggestionsSettings.svelte` (new), `SettingsPanel.svelte` "After each meeting" row, `operator/client.ts` methods.
 - Storage usage panel: list `topics.sqlite3`.
 - `docs/topic-suggestions.md` (new, operator part), `docs/privacy.md` first row, `docs/reference/api.md` ADMIN routes.
 
@@ -139,7 +139,7 @@ S6 and S7 are independent of each other.
 
 - Migration 7 → 9 and 8 → 9, including a database that already holds marks and receipts.
 - Worker state machine table test; crash recovery of `running` rows; backoff and `blocked` after 5 attempts.
-- Fake `cassini` script that emits deterministic vectors and counts calls.
+- Fake `zirmeto` script that emits deterministic vectors and counts calls.
 - Publish hook: `opus_name` read from the attempt catalog before the site is removed; a promotion failure leaves a `queued` row.
 - A publish during a running embed sets `requeue`; the finishing worker writes by `claim` and requeues.
 - Retire scrub test across both stores, including `topic_receipt` and `topic_receipt_target`.
@@ -161,8 +161,8 @@ S6 and S7 are independent of each other.
 - `op/annotations_meetings_request.go` `resolveVocabulary`, and `prepareInitialTagAppearance`: library-aware.
 - `op/annotations_tag_changes.go`: rename and restyle update the library row; merge retires A, copies A's definition and rejections to B, withdraws A's pending rows; delete keeps the row.
 - `appinfo/info.xml`: USER entry `^annotations\/topics(\/.*)?$` GET,POST.
-- `cassini-viewer/src/viewer/dataProvider.ts`: library methods; `cassini-app/src/appDataProvider.ts` implementations with `cache:'no-store'`.
-- `cassini-viewer/src/components/tags/TagManager.svelte`: Topics tab; `components/topics/TopicEditor.svelte` (new); retire option in the delete and merge dialogs.
+- `zirmeto-viewer/src/viewer/dataProvider.ts`: library methods; `zirmeto-app/src/appDataProvider.ts` implementations with `cache:'no-store'`.
+- `zirmeto-viewer/src/components/tags/TagManager.svelte`: Topics tab; `components/topics/TopicEditor.svelte` (new); retire option in the delete and merge dialogs.
 - `docs/topic-suggestions.md` (library part), `docs/reference/api.md`, `docs/privacy.md` library row.
 
 **Acceptance criteria**
@@ -195,7 +195,7 @@ S6 and S7 are independent of each other.
 
 - `op/topics_review.go` (new): `GET annotations/topics/meetings/<id>`, `POST …/<tagId>`, `GET annotations/topics/coverage`.
 - `op/annotations_mutations.go`: trusted `Namespace` and `InTx` fields on `annotateWriteRequest`; `commitDocument` uses them when set.
-- `cassini-viewer/src/components/marking/MeetingTags.svelte`; `components/tags/TagChip.svelte` (`suggested` variant); `components/topics/SuggestionPopover.svelte`, `CoverageNote.svelte` (new); evidence style in `TranscriptFrame.svelte`, `MarkingRail.svelte`, `SectionsNav.svelte`.
+- `zirmeto-viewer/src/components/marking/MeetingTags.svelte`; `components/tags/TagChip.svelte` (`suggested` variant); `components/topics/SuggestionPopover.svelte`, `CoverageNote.svelte` (new); evidence style in `TranscriptFrame.svelte`, `MarkingRail.svelte`, `SectionsNav.svelte`.
 - `dataProvider.ts` and `appDataProvider.ts`: suggestion methods.
 - `docs/topic-suggestions.md` (user part with screenshots), privacy decisions row.
 
@@ -231,7 +231,7 @@ S6 and S7 are independent of each other.
 **Files touched**
 
 - `op/topics_review.go`: `GET annotations/topics/review`, `POST annotations/topics/review/batch`.
-- `cassini-viewer/src/components/topics/NeedsReview.svelte` (new); `RoomsRail.svelte` "Needs review (n)"; `MeetingList.svelte` row badge; `App.svelte` filter wiring.
+- `zirmeto-viewer/src/components/topics/NeedsReview.svelte` (new); `RoomsRail.svelte` "Needs review (n)"; `MeetingList.svelte` row badge; `App.svelte` filter wiring.
 - `dataProvider.ts` and `appDataProvider.ts`: queue and batch methods.
 
 **Acceptance criteria**
@@ -259,7 +259,7 @@ S6 and S7 are independent of each other.
 - `GET annotations/topics/proposals`, `POST annotations/topics/proposals/<id>`.
 - Retention: inside the annotations retire transaction, set every affected proposal to `recompute` and clear its draft name, hints and centroid; the background recompute is the only way out of `recompute`.
 - `topic_proposal` stores `model_revision`, `recipe_version` and `chunker_version`; centroids are never compared across revisions.
-- `cassini-viewer/src/components/topics/TopicInbox.svelte` (new), New topics tab in `TagManager.svelte`.
+- `zirmeto-viewer/src/components/topics/TopicInbox.svelte` (new), New topics tab in `TagManager.svelte`.
 - `docs/topic-suggestions.md` (inbox part), privacy proposals row.
 
 **Acceptance criteria**
@@ -290,7 +290,7 @@ S6 and S7 are independent of each other.
 
 **Files touched**
 
-- `op/topics_eval_cmd.go`: `--labels` support and `cassini-operator topics-export`.
+- `op/topics_eval_cmd.go`: `--labels` support and `zirmeto-operator topics-export`.
 - `op/topics_score.go`: validated languages from the report; per-topic `T` and `M` once a topic has ≥ 20 verdicts with ≥ 5 rejections.
 - `docs/proposals/automatic-tagging/evaluation.md`: Gate 2 aggregates.
 

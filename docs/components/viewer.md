@@ -1,6 +1,6 @@
 # Viewer
 
-The viewer is Cassini’s browser-facing meeting-reading UI.
+The viewer is Zirmeto’s browser-facing meeting-reading UI.
 
 It is responsible for:
 
@@ -16,7 +16,7 @@ It is intentionally static-site-friendly.
 ## Boundary
 
 The viewer is the meeting-reading layer. Standalone static exports read files
-produced upstream. Inside `cassini-app`, a data provider also supplies server-side
+produced upstream. Inside `zirmeto-app`, a data provider also supplies server-side
 meeting search, context and shared tag/mark editing through authenticated APIs.
 Those annotations are persisted into published meeting files. Job creation,
 stopping and reruns belong to the app’s Operator section.
@@ -27,7 +27,7 @@ In the full system:
 
 - the **operator** produces or promotes published output
 - the **viewer** serves and reads that output
-- the **control panel** is the Operator section of the same `cassini-app` shell;
+- the **control panel** is the Operator section of the same `zirmeto-app` shell;
   the viewer can also run independently as a static reader
 
 See:
@@ -88,12 +88,12 @@ Runtime behavior:
 
 ### 2. Portable `.opus` mode
 
-In this mode, the viewer opens one portable Cassini meeting file directly.
+In this mode, the viewer opens one portable Zirmeto meeting file directly.
 
 Runtime behavior:
 
 1. fetch the `.opus`
-2. read embedded Cassini metadata
+2. read embedded Zirmeto metadata
 3. reconstruct transcript and metadata views in the browser
 4. play the same `.opus` file as audio
 
@@ -159,18 +159,18 @@ The viewer is optimized for:
 ## Local development
 
 ```bash
-cd cassini-viewer
+cd zirmeto-viewer
 npm install
 npm run dev
 ```
 
-See [Development in the viewer README](../../cassini-viewer/README.md#development) for the meetings the
+See [Development in the viewer README](../../zirmeto-viewer/README.md#development) for the meetings the
 viewer dev server reads and how to fill it.
 
 Build validation:
 
 ```bash
-cd cassini-viewer
+cd zirmeto-viewer
 npm test
 npm run build
 ```
@@ -183,7 +183,7 @@ The viewer is built once as a static app shell. Publish then places runtime data
 - `meetings/...`
 - or portable `.opus` files referenced by `audioPath`
 
-That split is what allows Cassini to add or replace published meetings without necessarily rebuilding the viewer JavaScript bundle each time.
+That split is what allows Zirmeto to add or replace published meetings without necessarily rebuilding the viewer JavaScript bundle each time.
 
 ## See also
 

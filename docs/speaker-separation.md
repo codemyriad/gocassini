@@ -1,10 +1,10 @@
 # Separating voices on a shared device
 
-Cassini labels speakers by device: each Talk participant records on their own
+Zirmeto labels speakers by device: each Talk participant records on their own
 audio track, and every word on that track is theirs. When several people sit
 around one laptop, all of them come out as that laptop's participant. Someone
 who can read the meeting can choose **Separate voices** ("Several people used
-this device") in that participant's menu; it starts at once. Cassini then
+this device") in that participant's menu; it starts at once. Zirmeto then
 finds the different voices on that participant's own track and splits its words
 between them, as "Meeting room laptop · Speaker 1", "… · Speaker 2" and so on.
 People can name the voices, say that two of them are the same person, or undo
@@ -28,7 +28,7 @@ a person: the voices are anonymous until someone types a name.
   fewer than two voices with words is **inconclusive** and changes nothing.
 - **Bundle**: the `.meeting` directory a build writes on the server
   (`current/<job>.meeting`): audio, transcript, captions, summary and
-  `manifest.json`. `cassini pack` turns it into the published `.opus` file.
+  `manifest.json`. `zirmeto-nc pack` turns it into the published `.opus` file.
 - **Original transcript**: the transcript as speech recognition and the build
   wrote it, before anyone edited the speakers. Its transcript id is `raw-asr`
   ("automatic speech recognition, unedited"), the id the build already gives
@@ -39,14 +39,14 @@ a person: the voices are anonymous until someone types a name.
 
 ## What happens
 
-1. **Diarize one track.** `cassini speakers diarize` decodes the chosen
+1. **Diarize one track.** `zirmeto-nc speakers diarize` decodes the chosen
    participant's own audio from the recording (`current/<job>.run`) and runs
    the diarizer locally on the CPU. The standalone command uses two threads
    by default. The operator sets `CASSINI_DIARIZATION_THREADS` from the server's
    CPU budget. It reuses the words already written. The result is the
    list of turns. It is computed once per participant and kept, so the voice
    numbers never move after someone has named them.
-2. **Apply the edits.** `cassini speakers apply` rewrites the bundle from its
+2. **Apply the edits.** `zirmeto-nc speakers apply` rewrites the bundle from its
    original transcript, the people's edits and the stored turns. It runs no
    model and never touches the audio.
 3. **Republish.** The bundle goes through the usual seal and publish. The audio
@@ -94,12 +94,12 @@ left out of the speaker list.
 ### Short replies
 
 When someone says a quick “yes” from a shared microphone, the nearest long
-turn may belong to somebody else. For new splits, Cassini keeps replies
+turn may belong to somebody else. For new splits, Zirmeto keeps replies
 longer than 150 ms from a voice that has at least one turn longer than 300 ms
 in the recording. It finds both lengths in a single pass. A short sound on
 its own cannot add a voice.
 
-A reply can come before the first longer turn. Cassini only keeps such a
+A reply can come before the first longer turn. Zirmeto only keeps such a
 reply if the voices ahead of it in the original order have already appeared.
 This keeps the same speaker numbers. Saved turns stay as they are when
 someone edits a name, undoes a split or runs speech recognition again. If a
@@ -129,7 +129,7 @@ never overwritten; undoing every edit puts it back.
 | File | Content |
 | ---- | ------- |
 | `transcript.words.v1.json` | The same transcript with `speakers[].label` changed for the renamed speakers. Words, segments and the order of the speakers are untouched. |
-| `transcript.raw-asr.words.v1.json` | The original transcript, kept for undo. It is **not** listed in `files.transcripts`, so `cassini pack` does not put it in the published file. |
+| `transcript.raw-asr.words.v1.json` | The original transcript, kept for undo. It is **not** listed in `files.transcripts`, so `zirmeto-nc pack` does not put it in the published file. |
 | `speaker-edits.json` | The edits document as applied. |
 | `captions.vtt` | Regenerated with the new names. |
 | `summary.md`, `summary.raw-asr.md` | As for a split, below. |
@@ -248,7 +248,7 @@ and says so (`"summary":"restored"`).
 
 ## In the portable `.opus`
 
-`cassini pack` needs no special handling. After a **rename** the file has one
+`zirmeto-nc pack` needs no special handling. After a **rename** the file has one
 words transcript, `raw-asr`, with the new names in the speaker list and
 `x-speakerEdits` on its speech-to-text step. The original transcript is not in
 the file.
@@ -285,7 +285,7 @@ the participant as one more speaker: a count one higher, and the device's
 name listed beside its voices. That is all an older reader loses. Every reader
 in this repository knows the hint and counts and lists people, never the
 participant on top of its voices: the viewer (counts, the People panel, the
-meeting facts), `cassini inspect`, `cassini meetings context`, `cassini
+meeting facts), `zirmeto-nc inspect`, `zirmeto-nc meetings context`, `zirmeto
 speakers show`, and the `CASSINI_SPEAKER_COUNT` tag. The summary prompt and
 search look speakers up by id only, so the extra entry changes nothing there.
 A transcript in the viewer lists the participant only where its own words
@@ -296,7 +296,7 @@ voice naming it) keeps counts right in old readers but breaks their
 "Original" outright. Separate speaker lists per transcript do not exist in the
 format, so every reader would have to change.
 
-Cassini for Android reads `speakers[]` from the same files. It already keeps
+Zirmeto for Android reads `speakers[]` from the same files. It already keeps
 the speaker list as the union of every transcript's speakers (its own
 diarized variants add their speakers and keep the old ones), it shows a
 speaker id it does not find instead of failing, and it ignores members it does
@@ -307,15 +307,15 @@ participant as one more speaker until it learns the hint.
 
 ```bash
 # Which speakers a meeting has, which transcript is the default, which edits revision is applied.
-cassini speakers show ./meetings/weekly.meeting
-cassini speakers show "./Weekly Sync.opus" --json
+zirmeto-nc speakers show ./meetings/weekly.meeting
+zirmeto-nc speakers show "./Weekly Sync.opus" --json
 
 # Diarize one participant's track. Exit 3 when no model or runtime is available
 # (stderr "diarization-unavailable: …"), 4 when the recording has no stream for
 # that participant ("speaker-not-found: …"). CASSINI_DIARIZATION_THREADS sets the
 # CPU threads: an integer, 2 when unset (as on Android), kept between 1 and 16;
 # anything else runs with 2 and warns on stderr. The turn set records the threads.
-CASSINI_DIARIZATION_THREADS=4 cassini speakers diarize ./runs/weekly.run --speaker spk_… --out ./turns/spk_….json
+CASSINI_DIARIZATION_THREADS=4 zirmeto-nc speakers diarize ./runs/weekly.run --speaker spk_… --out ./turns/spk_….json
 
 # Apply the edits in place. Turns are read from <turns-dir>/<speakerId>.json.
 # With --recording, turns measured on any other recording are refused
@@ -327,7 +327,7 @@ CASSINI_DIARIZATION_THREADS=4 cassini speakers diarize ./runs/weekly.run --speak
 # summarySha256 names the summary the meeting now has (x-speakerEdits'
 # summary.sha256, "" for the build's own), whatever this apply did to it: the
 # viewer reads the recording again whenever it differs from the one on screen.
-cassini speakers apply ./meetings/weekly.meeting --edits ./edits.json --turns-dir ./turns --recording ./runs/weekly.run --json
+zirmeto-nc speakers apply ./meetings/weekly.meeting --edits ./edits.json --turns-dir ./turns --recording ./runs/weekly.run --json
 ```
 
 The turns file (`cassini.speaker-turns.v1`) holds the participant id, the
@@ -419,7 +419,7 @@ window would show, and edit, a meeting readers no longer have.
   client that does not send it: the summary stays as it was and the report
   says `stale`) or `"rewrite"`, which answers 403
   `{"error":"forbidden","reason":"summary-rewrite"}` unless `canRewriteSummary`;
-  the choice is kept on the attempt and passed to `cassini speakers apply
+  the choice is kept on the attempt and passed to `zirmeto-nc speakers apply
   --summary`. A rerun's replay of the edits always rewrites: its build has
   just written, and paid for, a summary of the unedited transcript. It is admitted the way a rerun is: under the
   job's artifact lock, which every build, seal, publish and expiry of the job
@@ -461,7 +461,7 @@ resolved under the job's artifact lock so nothing moves while it copies
 (refusing one built by a rerun that was never published), diarizes each newly
 split participant once from `current/<job>.run` (the turns are stored
 write-once in the operator database and reused forever), runs
-`cassini speakers apply --recording current/<job>.run`, then seals and
+`zirmeto-nc speakers apply --recording current/<job>.run`, then seals and
 publishes like any build.
 
 The operator keeps CPU capacity free for Nextcloud and Talk. It subtracts
@@ -482,10 +482,10 @@ a transcription. Before it starts, the operator waits until
 the host has free the model's working set (about 384 MiB), the decoded track
 (64 bytes per audio millisecond, about 230 MiB an hour) and the usual CPU
 headroom; when that does not come it goes back to the queue rather than fail.
-`cassini speakers diarize` takes the model store's inference lock, so it never
+`zirmeto-nc speakers diarize` takes the model store's inference lock, so it never
 runs beside a build or a model check of the same store.
 `applied_revision` moves in the same transaction that records the publish.
-A normal rerun replays the last applied edits after `cassini build`.
+A normal rerun replays the last applied edits after `zirmeto-nc build`.
 
 Marks: a refine re-seals the same `meeting.webm`, so the carried marks must
 resolve against the new file. If they do not, the publish fails and the
@@ -502,10 +502,10 @@ Nothing is installed by default, and nothing downloads it on its own.
   (optional)**: Nemotron 3 Diarization int8, a 61.9 MiB download, 99.2 MiB
   installed. **Download voice separation** installs it, verifies it and loads
   it once over a second of silence. It never becomes the transcription model.
-- **Terminal.** `cassini models install nemotron-3-diarization-int8 --cache-root
-  <store>`. `cassini models list` shows it with kind `diarization`.
-- **Air-gapped.** `cassini models pack nemotron-3-diarization-int8 --out
-  diarizer.tar` on a connected machine, then `cassini models import --from
+- **Terminal.** `zirmeto-nc models install nemotron-3-diarization-int8 --cache-root
+  <store>`. `zirmeto-nc models list` shows it with kind `diarization`.
+- **Air-gapped.** `zirmeto-nc models pack nemotron-3-diarization-int8 --out
+  diarizer.tar` on a connected machine, then `zirmeto-nc models import --from
   diarizer.tar` on the server. `import` also takes the one model file itself,
   `model.int8.onnx` or the CDN's `model.int8.onnx.zst` (under any name: it is
   told compressed by its content), with `--model` and `--revision`.
@@ -516,22 +516,22 @@ under the store root. The catalogue also carries the fp32 export,
 `nemotron-3-diarization` (163 MiB download); Settings does not offer it, and
 diarize uses it only when the int8 export is not installed.
 
-Diarization also needs the Cassini sherpa-onnx runtime with Nemotron support:
+Diarization also needs the Zirmeto sherpa-onnx runtime with Nemotron support:
 `v2.0.1-cassini.1` or later, whose version string contains
 `.nemotron-diarization-v2` on a 2.0.1 base. The model goes through the
-Sortformer segmentation member of k2-fsa/sherpa-onnx#4032 (the 1.13.7 Cassini
+Sortformer segmentation member of k2-fsa/sherpa-onnx#4032 (the 1.13.7 Zirmeto
 runtimes took it in the Pyannote slot). Linux amd64/arm64, macOS (arm64,
 x86_64) and Windows builds have it; the stock Linux arm32 library does not. There `models list` reports
 `"runtime_supported": false`, Settings says the runtime cannot run it, and
 diarize exits 3.
 
-`cassini speakers diarize` takes the model from, in this order:
+`zirmeto-nc speakers diarize` takes the model from, in this order:
 
 1. `--model <path>`;
 2. `CASSINI_DIARIZATION_MODEL=<path>`, a development override;
 3. the installed catalogue diarizer in the model store (in an AppAPI container
    the operator's `$APP_PERSISTENT_STORAGE/operator/models`, else
-   `CASSINI_CACHE_ROOT`, else `~/.cache/cassini`): the int8 export, else the
+   `CASSINI_CACHE_ROOT`, else `~/.cache/zirmeto`): the int8 export, else the
    fp32 one.
 
 The loose `models/nemotron-3-diarization-int8/model.int8.onnx` of the proof of
@@ -541,34 +541,34 @@ were installed. The SHA-256 is recorded with every turn set and in
 `x-speakerDiarization`.
 
 The operator decides whether a new split can run the same way Settings does,
-from `cassini models list --json`: a diarizer that is installed and that the
+from `zirmeto-nc models list --json`: a diarizer that is installed and that the
 runtime supports. When none is, it answers `diarization-unavailable` with a
 `reasonDetail` (GET) or `detail` (503) that says why and how an administrator
 installs it.
 
-## Differences from Cassini for Android
+## Differences from Zirmeto for Android
 
 Both use the same model and assign words by the largest overlap with a
 speaker's turns. Words in gaps go to the nearest turn. The activity
 threshold is 0.5 and turns of a single speaker can bridge gaps up to 0.5 s.
 The input and filtering can differ, so a word can still go to a different
-speaker. Cassini runs with the operator's thread budget, or two threads
+speaker. Zirmeto runs with the operator's thread budget, or two threads
 when run directly without an override.
 
 - **Input.** Android diarizes a whole mixed recording, because a phone has one
-  microphone. Cassini diarizes one participant's own track, chosen by a
+  microphone. Zirmeto diarizes one participant's own track, chosen by a
   person, because every other participant is already separated by device.
 - **Ids.** Android numbers anonymous speakers `spk_1`, `spk_2`, … by first
-  spoken word. Cassini names voices `<participant>~n` by first diarizer turn,
+  spoken word. Zirmeto names voices `<participant>~n` by first diarizer turn,
   so the id stays with the voice across reruns of speech recognition.
 - **Variants.** Android appends a new words variant for every pass and keeps
-  every earlier one. Cassini keeps exactly two: the original (`raw-asr`) and
+  every earlier one. Zirmeto keeps exactly two: the original (`raw-asr`) and
   the current separated transcript, rebuilt from the original on every apply.
 - **Provenance.** Both write `x-speakerDiarization` on the speech-to-text
   provenance of the separated transcript; the members differ (Android records
-  elapsed time and threshold, Cassini records the splits, and the edits
+  elapsed time and threshold, Zirmeto records the splits, and the edits
   revision separately in `x-speakerEdits`).
-- **Names.** On Android, names belong to the document on the phone. In Cassini
+- **Names.** On Android, names belong to the document on the phone. In Zirmeto
   they are saved into the published recording's speaker list, visible to
   everyone who can open it.
 

@@ -1,7 +1,7 @@
-# Cassini native speech runtime
+# Zirmeto native speech runtime
 
 The recorder links sherpa-onnx 2.0.1 through `github.com/k2-fsa/sherpa-onnx-go/v2`
-v2.0.1, with its platform modules replaced by Cassini's prebuilt libraries:
+v2.0.1, with its platform modules replaced by Zirmeto's prebuilt libraries:
 [codemyriad/sherpa-onnx-go-linux](https://github.com/codemyriad/sherpa-onnx-go-linux)
 (amd64, arm64),
 [codemyriad/sherpa-onnx-go-macos](https://github.com/codemyriad/sherpa-onnx-go-macos)
@@ -20,7 +20,7 @@ a runner and, before release, checks the version string, transcribes a quiet
 sample with Parakeet v3 and the production Parakeet Ultra bundle, and runs
 Nemotron diarization through Sortformer. The macOS arm64 library is cross-built on an Intel runner. For
 `v2.0.1-cassini.3` it has also passed the full probe on Apple silicon (see the
-fork's CASSINI.md). Standard `go build`, `go run` and
+fork's ZIRMETO.md). Standard `go build`, `go run` and
 `go test` work without compiling sherpa-onnx. Linux arm32 uses the stock 2.0.1
 library: it has upstream's quiet-audio fix, but cannot load Parakeet Ultra or
 diarize, so there only the fast tier's 110M model transcribes.
@@ -31,16 +31,16 @@ of codemyriad/sherpa-onnx (commit `deede178`). It is four patches on upstream
 master `935e5ded`, which is v2.0.1 plus 16 commits. Upstream has made no
 release since, so the version keeps saying 2.0.1. Those commits include #4084
 (a NeMo TDT `modified_beam_search` fix), #4123 (`--length-reward` parsing) and
-#4130 (clang-tidy fixes); greedy decoding, Cassini's default, gives the same
+#4130 (clang-tidy fixes); greedy decoding, Zirmeto's default, gives the same
 transcripts as on `v2.0.1-cassini-1` (`c810dfcf`, upstream v2.0.1 itself). The
 patches:
 
 1. **Nemotron-3-Diarization (Sortformer)**, the net diff of upstream PR
    k2-fsa/sherpa-onnx#4032 (still open upstream). The model goes in
    `Segmentation.Sortformer.Model`; no embedding model or clustering is needed.
-   The [distribution manifest](https://dist.gocassini.com/manifest.json)
+   The [distribution manifest](https://dist.zirmeto.talk/manifest.json)
    selects interface-version-2 exports, which this runtime accepts unchanged.
-   "Separate voices" (0.2.0) uses it through `cassini speakers diarize`.
+   "Separate voices" (0.2.0) uses it through `zirmeto-nc speakers diarize`.
 2. **NeMo TDT joiner detection from the joiner's output size.** Upstream
    selects TDT only when the encoder url contains `tdt`; Moondream Parakeet
    Ultra exports keep `https://huggingface.co/moondream/parakeet-ultra` and
@@ -68,7 +68,7 @@ patches:
 
 The feature frontend is upstream's: since v2.0.1 (k2-fsa/sherpa-onnx#3999) NeMo
 models skip the log floor and use an additive `FLT_EPSILON/2` guard, which is
-what makes quiet audio decode. It replaces Cassini's Parakeet reference
+what makes quiet audio decode. It replaces Zirmeto's Parakeet reference
 frontend (`+cassini-parakeet-v3-reference-v1`, 1.13.7 runtimes up to
 `v1.13.7-cassini.8`). On `parakeet-ultra-0.6b-int8` (v1, CPU) the two measured
 the same (MAI WER 9.18 vs 9.24, not significant); on Ultra fp32 (CUDA) 7.31 vs
@@ -91,22 +91,22 @@ What the recorder reads from the version string:
 CUDA still requires native compilation. `build.sh` downloads the immutable
 commit recorded in that script from the source fork and verifies its SHA-256.
 It applies no local patches, checks that the built library reports the
-expected version, and records it in `cassini-native-buildinfo.txt`. ONNX
+expected version, and records it in `zirmeto-native-buildinfo.txt`. ONNX
 Runtime archives are pinned by that release's CMake files: 1.28.2 (CUDA:
 `onnxruntime-linux-x64-gpu_cuda12-1.28.2-patched.zip`). No model weights
 change.
 
 ```sh
 # CPU: Go and a C compiler
-cassini-go-recorder/scripts/build-cassini-bin.sh
-cassini-go-recorder/scripts/build-cassini-bin.sh --test ./internal/transcribe
+zirmeto-go-recorder/scripts/build-zirmeto-bin.sh
+zirmeto-go-recorder/scripts/build-zirmeto-bin.sh --test ./internal/transcribe
 # CUDA: Linux x86_64, C++17 compiler, CMake >=3.15, curl, tar, unzip,
 # plus matching CUDA/cuDNN runtime libraries
-cassini-go-recorder/scripts/build-cassini-bin-gpu.sh
+zirmeto-go-recorder/scripts/build-zirmeto-bin-gpu.sh
 ```
 
 The CUDA wrapper isolates native builds and replacement Go bindings in
-`cassini-go-recorder/.build-cache`, without modifying go.mod or the module cache.
+`zirmeto-go-recorder/.build-cache`, without modifying go.mod or the module cache.
 It emits the executable and shared libraries in `dist`. Its preparation lock
 serializes builds; tests and recording run after releasing it. Libraries and
 workspaces are published atomically. Native cross-compilation is unsupported.

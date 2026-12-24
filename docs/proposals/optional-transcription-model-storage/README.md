@@ -4,9 +4,9 @@ shaping: true
 
 # Optional transcription and persistent models — Shaping
 
-**Recommendation: a model-free application image, an explicit transcription switch, and one persistent model installer with Settings downloads and a terminal pack/import workflow.** Use recorder-side installation commands and existing AppAPI storage support. Keep model revisions independent of app versions. Connected installations acquire pinned, individually compressed files through `dist.gocassini.com`; air-gapped installations import a manually transferred model pack or copied files into the same store. A general blob cache is unnecessary for this scope.
+**Recommendation: a model-free application image, an explicit transcription switch, and one persistent model installer with Settings downloads and a terminal pack/import workflow.** Use recorder-side installation commands and existing AppAPI storage support. Keep model revisions independent of app versions. Connected installations acquire pinned, individually compressed files through `dist.zirmeto.talk`; air-gapped installations import a manually transferred model pack or copied files into the same store. A general blob cache is unnecessary for this scope.
 
-Status: implemented in [PR #323](https://github.com/codemyriad/gocassini/pull/323) for [D-797](https://linear.app/code-myriad/issue/D-797/make-transcription-optional-and-persist-models-with-downloads-and), 2026-09-21. Shape B remains selected, adapted to the now-live per-file CDN while retaining a simple revision store. Silvio ruled out first-upgrade migration, asked for simplicity, specified the CDN, requires air-gapped provisioning, and suggested pack/import. See the [operator guide and validation record](implementation.md) for commands, evidence, and remaining deployment checks.
+Status: implemented in [PR #323](https://github.com/codemyriad/zirmeto-nc/pull/323) for [D-797](https://linear.app/code-myriad/issue/D-797/make-transcription-optional-and-persist-models-with-downloads-and), 2026-09-21. Shape B remains selected, adapted to the now-live per-file CDN while retaining a simple revision store. Silvio ruled out first-upgrade migration, asked for simplicity, specified the CDN, requires air-gapped provisioning, and suggested pack/import. See the [operator guide and validation record](implementation.md) for commands, evidence, and remaining deployment checks.
 
 - [Frame and original request](frame.md)
 - [Repository evidence, source links, HTTP probes, and release gates](spike-current-system.md)
@@ -20,13 +20,13 @@ Status: implemented in [PR #323](https://github.com/codemyriad/gocassini/pull/32
 |---|---|---|
 | R0 | An installation can record, publish, and play meetings with transcription disabled and no speech-model files. | Core goal |
 | R1 | An administrator can acquire a selected model during configuration and monitor progress before processing a meeting. | Must-have |
-| R2 | Upgrading gocassini with the same configured model revision does not download that model again. | Must-have |
+| R2 | Upgrading zirmeto with the same configured model revision does not download that model again. | Must-have |
 | R3 | Missing, downloading, or failed model installation does not prevent app initialization, recording, or access to playable meetings. | Leaning yes |
 | R4 | A download remains observable after page reload and process restart, and interrupted transfers can recover without discarding reusable completed work. | Leaning yes |
 | R5 | Only complete, validated models become selectable for transcription; configuration changes do not invalidate running builds. | Leaning yes |
 | R6 | Portable meetings remain playable, and users can distinguish skipped transcription from a silent meeting or a transcription failure. | Leaning yes |
 | R7 | 🟡 Administrators can provision complete, verified models both from the CDN and from manually copied files without internet access. | Must-have |
-| R7.1 | 🟡 Downloads use dist.gocassini.com, respect supported CPU/CUDA choices and an administrator's no-download policy, and report actionable failures. | Must-have |
+| R7.1 | 🟡 Downloads use dist.zirmeto.talk, respect supported CPU/CUDA choices and an administrator's no-download policy, and report actionable failures. | Must-have |
 | R7.2 | 🟡 An air-gapped installation can import manually copied model files and dependencies, verify them locally, and enable transcription without internet access. | Must-have |
 | R7.3 | 🟡 A connected machine can prepare a single transferable package containing a supported model and its dependencies for offline import. | Leaning yes |
 | R8 | Favor a small extension of the existing operator and downloader; do not support migration of bundled models for existing users. | Must-have |
@@ -35,9 +35,9 @@ Status: implemented in [PR #323](https://github.com/codemyriad/gocassini/pull/32
 
 | Part | Mechanism |
 |---|---|
-| CURRENT1 | CPU images bundle v3 int8; the CUDA base bundles v3 fp32. Both include Silero VAD under `/opt/cassini/cache`. |
+| CURRENT1 | CPU images bundle v3 int8; the CUDA base bundles v3 fp32. Both include Silero VAD under `/opt/zirmeto/cache`. |
 | CURRENT2 | Persist quality/device settings and derive hardware-based defaults. There is no transcription-enabled setting. |
-| CURRENT3 | `executeBuildCLI` admits a model/device and starts `cassini build`; `BuildMeetingArtifact` mixes audio, calls `EnsureModel`/`EnsureVAD`, transcribes, packs, and publishes. |
+| CURRENT3 | `executeBuildCLI` admits a model/device and starts `zirmeto-nc build`; `BuildMeetingArtifact` mixes audio, calls `EnsureModel`/`EnsureVAD`, transcribes, packs, and publishes. |
 | CURRENT4 | Additional models download into the existing persistent cache with locking, staging, and completion markers. Downloads stream through archive extraction and report filenames in build logs. |
 | CURRENT5 | Portable v1, static export, and the viewer require a transcript entry/index. Zero-word content is permitted, but skipped transcription is not represented. |
 
@@ -49,7 +49,7 @@ The supplied research is directionally right. Two corrections matter: persistent
 |---|---|:---:|
 | A1 | Add an enabled switch and the audio-only output path described in B1/B2. | |
 | A2 | Stabilize CPU and CUDA model layers and continue distributing a default model in each image. | |
-| A3 | Keep first-build acquisition for models outside the image's default set, changing catalogue URLs to dist.gocassini.com. | |
+| A3 | Keep first-build acquisition for models outside the image's default set, changing catalogue URLs to dist.zirmeto.talk. | |
 
 This reduces some repeated image transfers, but does not provide configure-time acquisition or remove the default model download for installations that do not use transcription.
 
@@ -61,10 +61,10 @@ This reduces some repeated image transfers, but does not provide configure-time 
 | B2 | Split media preparation/finalization from STT. When skipped, emit playable audio, participant metadata, explicit processing status, and a zero-word v1 compatibility payload; update viewer and text features. | |
 | B3 | Extend Settings with installed/available model state, explicit Download, progress, Retry/Cancel, and enable/use actions that require a prepared model. | |
 | B4 | Add one SQLite-backed installation queue, separate from meeting build workers. A recorder-side model-store command emits structured progress; the operator persists status and recovers jobs. | |
-| B5 | 🟡 Ship a recorder catalogue pinning dist.gocassini.com URLs, source-revision plus compressed/decompressed per-file digests/sizes, required files, VAD dependency, and source/license metadata. Store validated revisions under the existing persistent cache root. | |
+| B5 | 🟡 Ship a recorder catalogue pinning dist.zirmeto.talk URLs, source-revision plus compressed/decompressed per-file digests/sizes, required files, VAD dependency, and source/license metadata. Store validated revisions under the existing persistent cache root. | |
 | B6 | 🟡 Use one verifier/publisher for downloaded and locally imported models: validate hashes and required files in staging, atomically publish, and probe under resource limits. The network path additionally retains partial compressed files and resumes safely. | |
 | B7 | Remove weights and VAD from CPU/CUDA images, retain native runtimes, and update image tests, AppAPI ADMIN routes, health/doctor reporting, and deployment docs. | |
-| B8 | 🟡 Add `cassini models pack` to acquire/verify files and VAD on a connected host and write one transferable package without an inference probe. Add local-only `models import` for that package, a supported archive, or extracted files, reusing B5/B6 and probing on the target. Settings discovers the receipt and activates normally. | |
+| B8 | 🟡 Add `zirmeto-nc models pack` to acquire/verify files and VAD on a connected host and write one transferable package without an inference probe. Add local-only `models import` for that package, a supported archive, or extracted files, reusing B5/B6 and probing on the target. Settings discovers the receipt and activates normally. | |
 
 ## C: General content-addressed blob store
 
@@ -84,13 +84,13 @@ This is design coverage, not a claim that code or release tests already pass. Al
 |---|---|---|:---:|:---:|:---:|
 | R0 | An installation can record, publish, and play meetings with transcription disabled and no speech-model files. | Core goal | ✅ | ✅ | ✅ |
 | R1 | An administrator can acquire a selected model during configuration and monitor progress before processing a meeting. | Must-have | ❌ | ✅ | ✅ |
-| R2 | Upgrading gocassini with the same configured model revision does not download that model again. | Must-have | ❌ | ✅ | ✅ |
+| R2 | Upgrading zirmeto with the same configured model revision does not download that model again. | Must-have | ❌ | ✅ | ✅ |
 | R3 | Missing, downloading, or failed model installation does not prevent app initialization, recording, or access to playable meetings. | Leaning yes | ❌ | ✅ | ✅ |
 | R4 | A download remains observable after page reload and process restart, and interrupted transfers can recover without discarding reusable completed work. | Leaning yes | ❌ | ✅ | ✅ |
 | R5 | Only complete, validated models become selectable for transcription; configuration changes do not invalidate running builds. | Leaning yes | ❌ | ✅ | ✅ |
 | R6 | Portable meetings remain playable, and users can distinguish skipped transcription from a silent meeting or a transcription failure. | Leaning yes | ✅ | ✅ | ✅ |
 | R7 | 🟡 Administrators can provision complete, verified models both from the CDN and from manually copied files without internet access. | Must-have | ❌ | ✅ | ✅ |
-| R7.1 | 🟡 Downloads use dist.gocassini.com, respect supported CPU/CUDA choices and an administrator's no-download policy, and report actionable failures. | Must-have | ✅ | ✅ | ✅ |
+| R7.1 | 🟡 Downloads use dist.zirmeto.talk, respect supported CPU/CUDA choices and an administrator's no-download policy, and report actionable failures. | Must-have | ✅ | ✅ | ✅ |
 | R7.2 | 🟡 An air-gapped installation can import manually copied model files and dependencies, verify them locally, and enable transcription without internet access. | Must-have | ❌ | ✅ | ✅ |
 | R7.3 | 🟡 A connected machine can prepare a single transferable package containing a supported model and its dependencies for offline import. | Leaning yes | ❌ | ✅ | ✅ |
 | R8 | Favor a small extension of the existing operator and downloader; do not support migration of bundled models for existing users. | Must-have | ✅ | ✅ | ❌ |
@@ -133,7 +133,7 @@ No automatic backfill is included. Installing or enabling transcription affects 
 
 Add `transcription_enabled` with a default of `false` to `STTSettings`, plus the active immutable model reference. The team's first deployment can configure once; do not implement old-image or old-cache migration. Preserve unrelated stored vocabulary, aliases, and LLM settings. Do not infer enablement from a model directory or from hardware auto-detection.
 
-Add an explicit recorder build mode, for example `cassini build --transcription=off|on`, and a corresponding `BuildConfig` field. Resolve mode before backend validation and doctor STT checks. The operator passes a mode and installed revision explicitly and always disallows model acquisition in meeting-build subprocesses. Keep direct CLI model acquisition explicit through `cassini models install`; update legacy first-build-download instructions.
+Add an explicit recorder build mode, for example `zirmeto-nc build --transcription=off|on`, and a corresponding `BuildConfig` field. Resolve mode before backend validation and doctor STT checks. The operator passes a mode and installed revision explicitly and always disallows model acquisition in meeting-build subprocesses. Keep direct CLI model acquisition explicit through `zirmeto-nc models install`; update legacy first-build-download instructions.
 
 Extract the media-only branch around existing probe, mixdown, audio hash, duration, metadata, and finalization functions. Keep native sherpa/ONNX libraries in the image because the binary links them; “no model needed” does not require removing native library dependencies.
 
@@ -151,7 +151,7 @@ Search keeps the meeting's metadata/library entry but has no transcript text to 
 
 ## Detail B4–B6: One durable installer
 
-Use the operator's existing SQLite database for a separate `model_install_jobs` table and one installation worker. Reuse the recorder's model knowledge through proposed structured commands, e.g. `cassini models list --json` and `cassini models install --progress-json`. The recorder and operator are separate Go modules; a subprocess boundary avoids duplicating model catalogues or importing recorder-internal packages.
+Use the operator's existing SQLite database for a separate `model_install_jobs` table and one installation worker. Reuse the recorder's model knowledge through proposed structured commands, e.g. `zirmeto-nc models list --json` and `zirmeto-nc models install --progress-json`. The recorder and operator are separate Go modules; a subprocess boundary avoids duplicating model catalogues or importing recorder-internal packages.
 
 The helper emits versioned JSON events. The operator owns job IDs, durable phase/error state, and process lifetime. Request handlers return promptly. Browser polling neither owns nor extends a transfer. On shutdown, stop/checkpoint the worker; on startup, reconcile nonterminal jobs against the files on disk and resume. Cancellation is terminal until an explicit retry, retains valid partial data, and never deletes an installed model.
 
@@ -184,7 +184,7 @@ Use the existing cache root unchanged:
   .inference.lock                              # serialize inference and target probes
 ```
 
-The recorder embeds the live schema-v2 catalogue from `dist.gocassini.com/manifest.json`, with each model's VAD revision pinned explicitly. It contains source archive identity, immutable compressed-file URLs, both compressed and decompressed SHA-256/size, required files, source, and license metadata. The int8 revision has no `bpe.vocab`; fp32 includes it and `encoder.weights`. All listed files are installed. Runtime operations never fetch the remote manifest. App version and native-runtime fingerprint are excluded from weight paths. Retain old catalogue entries when adding new revisions so active pins remain resolvable.
+The recorder embeds the live schema-v2 catalogue from `dist.zirmeto.talk/manifest.json`, with each model's VAD revision pinned explicitly. It contains source archive identity, immutable compressed-file URLs, both compressed and decompressed SHA-256/size, required files, source, and license metadata. The int8 revision has no `bpe.vocab`; fp32 includes it and `encoder.weights`. All listed files are installed. Runtime operations never fetch the remote manifest. App version and native-runtime fingerprint are excluded from weight paths. Retain old catalogue entries when adding new revisions so active pins remain resolvable.
 
 ### Download/install transaction
 
@@ -198,12 +198,12 @@ Persist progress at a bounded cadence and poll every two seconds. Phases disting
 
 `CASSINI_DISALLOW_MODEL_DOWNLOAD` is checked before every new or resumed network transfer, including recovered jobs. Local import, validation, probe, and activation remain permitted. No model operation uploads recordings.
 
-### Distribution contract: dist.gocassini.com
+### Distribution contract: dist.zirmeto.talk
 
 Silvio's CDN is live. Its actual immutable path is:
 
 ```text
-https://dist.gocassini.com/models/files/<compressed-sha256>/<filename>.zst
+https://dist.zirmeto.talk/models/files/<compressed-sha256>/<filename>.zst
 ```
 
 The same origin includes VAD. Keep immutable bytes and old pinned objects. Serve identity HTTP content encoding, accurate lengths, stable strong ETags, and correct nonzero-offset 206 responses; SHA-256 remains the integrity authority. All 12 unique shipped objects passed that bounded range/ETag check on 2026-09-21. Full Fast and Balanced downloads, decompression, hashing, and CPU probes also passed locally. Existing-origin probes in the historical spike are not evidence about this CDN.
@@ -212,29 +212,29 @@ The backend downloads from these fixed URLs; browser CORS is not required. No dy
 
 ## Detail B8: Air-gapped model provisioning
 
-Support installation with **no internet egress from the Cassini server from the start**, not only disconnecting a previously configured server. Local Nextcloud, browser, and deployment connectivity remain as required by the normal installation. Model provisioning must perform no DNS, HTTP, CDN metadata, catalogue-update, or missing-dependency request.
+Support installation with **no internet egress from the Zirmeto server from the start**, not only disconnecting a previously configured server. Local Nextcloud, browser, and deployment connectivity remain as required by the normal installation. Model provisioning must perform no DNS, HTTP, CDN metadata, catalogue-update, or missing-dependency request.
 
 The following CLI is implemented; see the [operator guide](implementation.md) for the validated contract. Use the existing catalogue, acquisition, and validation code rather than another model-management service. The recommended handoff is **pack on a connected host → copy one file → import offline → enable locally**:
 
-1. On a connected machine, use `cassini models list --json` from the target app version (or a compatible catalogue) to identify the supported revision. Run `cassini models pack` for that revision. It reuses verified local model/VAD files when available, otherwise downloads the required pinned assets from `dist.gocassini.com`, verifies them, and prepares one complete package. The preparation host does not need the target GPU; packing validates bytes and does not run inference or change its active transcription settings.
+1. On a connected machine, use `zirmeto-nc models list --json` from the target app version (or a compatible catalogue) to identify the supported revision. Run `zirmeto-nc models pack` for that revision. It reuses verified local model/VAD files when available, otherwise downloads the required pinned assets from `dist.zirmeto.talk`, verifies them, and prepares one complete package. The preparation host does not need the target GPU; packing validates bytes and does not run inference or change its active transcription settings.
 2. Copy the package via removable media or another approved transfer mechanism into a directory readable inside the target container, such as `/mnt/model-import`. Use `docker cp` or a read-only bind mount as appropriate. Transfer the correct application image/native runtime separately using the normal offline container-install process; neither model command bundles/pulls an application image or installs libraries on the target.
-3. Run `cassini models import --from <package>` **inside the target runtime**, as the service user or with ownership that leaves the destination readable by the service. The package supplies the model identity; validate that identity against the target's shipped catalogue. Pass the operator's actual resolved cache root, including any override. In the default AppAPI case that is `$APP_PERSISTENT_STORAGE/operator/models`; use the mounted operator cache root for Compose/manual installations.
+3. Run `zirmeto-nc models import --from <package>` **inside the target runtime**, as the service user or with ownership that leaves the destination readable by the service. The package supplies the model identity; validate that identity against the target's shipped catalogue. Pass the operator's actual resolved cache root, including any override. In the default AppAPI case that is `$APP_PERSISTENT_STORAGE/operator/models`; use the mounted operator cache root for Compose/manual installations.
 4. Import checks the local catalogue, validates/copies only the expected files into staging, verifies VAD, publishes atomically, and probes on the target CPU/CUDA runtime under the same resource limits. It prints phases and a final revision/readiness result, and returns a nonzero exit code with the exact missing/mismatched file if import fails. Keep source media untouched. No directory becomes Ready just because files or a copied completion marker exist.
 5. Open the local Settings page and choose **Enable transcription** / **Use this model**. An imported model has the same active-revision and upgrade behavior as a downloaded one. Import itself does not change the saved transcription policy.
 
 Example on the connected preparation machine; substitute the target catalogue's actual revision:
 
 ```sh
-cassini models pack parakeet-tdt-0.6b-v3-int8 \
+zirmeto-nc models pack parakeet-tdt-0.6b-v3-int8 \
   --revision '<archive-sha256-from-the-target-catalogue>' \
-  --out /media/transfer/parakeet.cassini-model.tar
+  --out /media/transfer/parakeet.zirmeto-model.tar
 ```
 
 After manually copying that file, run inside the offline AppAPI container using the default cache root:
 
 ```sh
-cassini models import \
-  --from /mnt/model-import/parakeet.cassini-model.tar \
+zirmeto-nc models import \
+  --from /mnt/model-import/parakeet.zirmeto-model.tar \
   --cache-root "$APP_PERSISTENT_STORAGE/operator/models" \
   --device cpu
 ```
@@ -252,7 +252,7 @@ Pack checks space for downloaded compressed files, decompression, and the output
 Keep direct import as a supported alternative for administrators who already have the official archive or exact extracted model files and VAD. For example:
 
 ```sh
-cassini models import \
+zirmeto-nc models import \
   --model parakeet-tdt-0.6b-v3-int8 \
   --revision '<archive-sha256-from-the-shipped-catalogue>' \
   --from /mnt/model-import/parakeet.tar.bz2 \
@@ -402,6 +402,6 @@ flowchart LR
 
 Do not add Ollama/LocalAI as services, a model marketplace, multiple download workers, automatic model updates, automatic historical backfill, file-level deduplication, or model deletion/garbage-collection UI. Turning transcription off does not erase models or old transcripts. Host administrators can manage storage; automatic cleanup is separate work.
 
-Before release, obtain the missing catalogue hashes/footprints, verify public download/resume behavior on `dist.gocassini.com`, and prove the audio-only portable round trip. Measure zero model network requests across a new-model-store installation's application upgrade. Also demonstrate connected pack → manual transfer → offline import on a never-connected target, plus direct import of copied files and their dependencies. These are [G1–G5 in the spike](spike-current-system.md#remaining-evidence-before-release), with concrete scenarios in [slices.md](slices.md).
+Before release, obtain the missing catalogue hashes/footprints, verify public download/resume behavior on `dist.zirmeto.talk`, and prove the audio-only portable round trip. Measure zero model network requests across a new-model-store installation's application upgrade. Also demonstrate connected pack → manual transfer → offline import on a never-connected target, plus direct import of copied files and their dependencies. These are [G1–G5 in the spike](spike-current-system.md#remaining-evidence-before-release), with concrete scenarios in [slices.md](slices.md).
 
 The main product choices left for review are defaults and behavior: fresh installs Off; explicit enable after download/import; publish audio with a visible warning if an enabled model becomes unavailable; no automatic backfill. They are fully specified here so implementation can proceed once this shape is adopted, without treating silence as user agreement.

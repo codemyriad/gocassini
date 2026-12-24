@@ -307,15 +307,15 @@ harness_install_app() {
 
 harness_require_docker() {
   if ! command -v docker >/dev/null 2>&1; then
-    echo "Docker is required for the Cassini dev stack" >&2
+    echo "Docker is required for the Zirmeto dev stack" >&2
     return 1
   fi
   if ! docker compose version >/dev/null 2>&1; then
-    echo "Docker Compose v2 is required for the Cassini dev stack" >&2
+    echo "Docker Compose v2 is required for the Zirmeto dev stack" >&2
     return 1
   fi
   if ! docker info >/dev/null 2>&1; then
-    echo "Docker daemon is not available for the Cassini dev stack" >&2
+    echo "Docker daemon is not available for the Zirmeto dev stack" >&2
     return 1
   fi
 }
@@ -379,13 +379,13 @@ harness_project_resources() {
 
 harness_installed_exapp_volumes() {
   docker volume ls --format '{{.Name}}' 2>/dev/null \
-    | grep -E '^(cassini-exapp-state|cassini-exapp-site|nc_app_gocassini_data)$' \
+    | grep -E '^(zirmeto-exapp-state|zirmeto-exapp-site|nc_app_zirmeto_data)$' \
     | sort -u || true
 }
 
 harness_installed_exapp_resources() {
   docker ps -a --format '{{.Names}}' 2>/dev/null \
-    | grep -E '^(cassini-exapp|nc_app_gocassini)$' \
+    | grep -E '^(zirmeto-exapp|nc_app_zirmeto)$' \
     | sort -u \
     | sed 's/^/container:/' || true
   harness_installed_exapp_volumes | sed 's/^/volume:/'
@@ -402,12 +402,12 @@ harness_remove_installed_exapp_containers() {
   # ExApp containers are AppAPI-spawned, not compose services, so `compose
   # down` never touches them; they also attach to the compose network and
   # block its removal. Ephemeral compute: removed on any teardown.
-  docker rm -f cassini-exapp nc_app_gocassini >/dev/null 2>&1 || true
+  docker rm -f zirmeto-exapp nc_app_zirmeto >/dev/null 2>&1 || true
 }
 
 harness_remove_installed_exapp_resources() {
   harness_remove_installed_exapp_containers
-  docker volume rm cassini-exapp-state cassini-exapp-site nc_app_gocassini_data >/dev/null 2>&1 || true
+  docker volume rm zirmeto-exapp-state zirmeto-exapp-site nc_app_zirmeto_data >/dev/null 2>&1 || true
 }
 
 harness_resource_list_nonempty() {
@@ -500,13 +500,13 @@ harness_validate_resume_resources() {
       return 0
     fi
     echo "No stopped compose containers or retained data volumes found for project '$PROJECT_NAME'; cannot --resume." >&2
-    echo "Use 'cassini dev stack up' to create a fresh stack." >&2
+    echo "Use 'zirmeto-nc dev stack up' to create a fresh stack." >&2
     return 1
   fi
   if harness_resource_list_nonempty "$running"; then
     echo "Cannot --resume because these services are already running:" >&2
     printf '%s\n' "$running" | sed 's/^/  - /' >&2
-    echo "Use 'cassini dev stack status' or 'cassini dev stack down --suspend' first." >&2
+    echo "Use 'zirmeto-nc dev stack status' or 'zirmeto-nc dev stack down --suspend' first." >&2
     return 1
   fi
 
@@ -522,7 +522,7 @@ harness_validate_resume_resources() {
       echo "Extra services:" >&2
       printf '%s\n' "$extra" | sed 's/^/  - /' >&2
     fi
-    echo "Use 'cassini dev stack up --reset' to recreate resources for the resolved config." >&2
+    echo "Use 'zirmeto-nc dev stack up --reset' to recreate resources for the resolved config." >&2
     return 1
   fi
 }
@@ -548,13 +548,13 @@ harness_check_existing_resources_for_up() {
   case "$mode" in
     fail)
       if harness_resource_list_nonempty "$resources"; then
-        echo "Cassini harness resources already exist for project '$PROJECT_NAME'." >&2
+        echo "Zirmeto harness resources already exist for project '$PROJECT_NAME'." >&2
         harness_existing_resource_report "$resources"
         echo "Default stack startup is non-destructive." >&2
         echo "Use one of:" >&2
-        echo "  cassini dev stack up --resume   # reuse stopped containers or retained volumes" >&2
-        echo "  cassini dev stack up --reset    # remove and recreate resolved resources" >&2
-        echo "  cassini dev stack down --full   # remove all harness-owned resources" >&2
+        echo "  zirmeto-nc dev stack up --resume   # reuse stopped containers or retained volumes" >&2
+        echo "  zirmeto-nc dev stack up --reset    # remove and recreate resolved resources" >&2
+        echo "  zirmeto-nc dev stack down --full   # remove all harness-owned resources" >&2
         return 1
       fi
       ;;
@@ -621,7 +621,7 @@ harness_grant_nextcloud_docker_socket() {
 
 harness_configure_appapi_phase() {
   if [[ "${CASSINI_HARNESS_CASSINI_MODE:-none}" != "installed-exapp" ]]; then
-    log "AppAPI phase: skipping because Cassini mode is '${CASSINI_HARNESS_CASSINI_MODE:-none}'"
+    log "AppAPI phase: skipping because Zirmeto mode is '${CASSINI_HARNESS_CASSINI_MODE:-none}'"
     return 0
   fi
 
@@ -693,18 +693,18 @@ harness_exapp_info_xml_path() {
 
 harness_prepare_exapp_image() {
   if [[ "${CASSINI_HARNESS_CASSINI_MODE:-none}" != "installed-exapp" ]]; then
-    log "ExApp image phase: skipping because Cassini mode is '${CASSINI_HARNESS_CASSINI_MODE:-none}'"
+    log "ExApp image phase: skipping because Zirmeto mode is '${CASSINI_HARNESS_CASSINI_MODE:-none}'"
     return 0
   fi
 
   local image_mode="${CASSINI_HARNESS_EXAPP_IMAGE_MODE:-reuse-local}"
-  local image_local="cassini-exapp:e2e-v3-cpu-gpu"
+  local image_local="zirmeto-exapp:e2e-v3-cpu-gpu"
   local info_xml image_tag image_as_production ffmpeg_version
   # shellcheck source=../lib-exapp-image.sh disable=SC1091 # path built from TEST_DIR at runtime
   source "$TEST_DIR/bin/lib-exapp-image.sh"
   info_xml="$(harness_exapp_info_xml_path)"
   image_tag="$(exapp_image_tag "$info_xml")"
-  image_as_production="ghcr.io/codemyriad/gocassini:${image_tag}"
+  image_as_production="ghcr.io/codemyriad/zirmeto-nc:${image_tag}"
 
   case "$image_mode" in
     build)
@@ -755,8 +755,8 @@ harness_copy_exapp_info_xml() {
   local info_xml
   info_xml="$(harness_exapp_info_xml_path)"
   log "ExApp install phase: copying info.xml into Nextcloud ($info_xml)"
-  compose cp "$info_xml" nextcloud:/tmp/gocassini-info.xml
-  compose exec -T -u root nextcloud chown www-data:www-data /tmp/gocassini-info.xml
+  compose cp "$info_xml" nextcloud:/tmp/zirmeto-info.xml
+  compose exec -T -u root nextcloud chown www-data:www-data /tmp/zirmeto-info.xml
 }
 
 harness_create_standard_viewer_user() {
@@ -848,7 +848,7 @@ harness_operator_status_with_retry() {
 
 # harness_skip_storage_scaffold reports whether this stack was asked to build no
 # recordings storage at all. A debugging shape: it is how you get the state a
-# real Nextcloud is in before anybody has set Cassini up, which is exactly what
+# real Nextcloud is in before anybody has set Zirmeto up, which is exactly what
 # the app's own setup flow needs to be exercised against.
 harness_skip_storage_scaffold() {
   [[ "${CASSINI_HARNESS_SKIP_STORAGE_SCAFFOLD:-0}" == "1" ]]
@@ -860,9 +860,9 @@ harness_register_exapp() {
 
   local register_log="$RUNTIME_DIR/manual-test-register.log"
   local -a register_args=(
-    --app-id gocassini
+    --app-id zirmeto
     --daemon harp_local
-    --info-xml /tmp/gocassini-info.xml
+    --info-xml /tmp/zirmeto-info.xml
     --env "CASSINI_TALK_RECORDING_SECRET=$CASSINI_TALK_RECORDING_SECRET"
     --env "CASSINI_TALK_SIGNALING_INTERNAL_SECRET=$CASSINI_TALK_SIGNALING_INTERNAL_SECRET"
     --env "CASSINI_PUBLISH_SINK=${CASSINI_PUBLISH_SINK:-nextcloud-files}"
@@ -880,15 +880,15 @@ harness_register_exapp() {
     fi
   done
 
-  log "ExApp install phase: registering and enabling Cassini"
+  log "ExApp install phase: registering and enabling Zirmeto"
   exapp_register_app "${register_args[@]}"
 }
 
 harness_verify_exapp_routes() {
   log "ExApp install phase: verifying routes"
-  occ app_api:app:list | grep -q 'gocassini' || { echo "gocassini missing from app_api:app:list" >&2; return 1; }
+  occ app_api:app:list | grep -q 'zirmeto' || { echo "zirmeto missing from app_api:app:list" >&2; return 1; }
 
-  local proxy_url="http://127.0.0.1:${NEXTCLOUD_HOST_PORT:-28080}/index.php/apps/app_api/proxy/gocassini"
+  local proxy_url="http://127.0.0.1:${NEXTCLOUD_HOST_PORT:-28080}/index.php/apps/app_api/proxy/zirmeto"
   local welcome_json status_json
   welcome_json="$(harness_http_body_with_retry "welcome route" "$proxy_url/api/v1/welcome")"
   echo "$welcome_json" | grep -q '"version":1' || { echo "unexpected welcome response: $welcome_json" >&2; return 1; }
@@ -899,14 +899,14 @@ harness_verify_exapp_routes() {
   jq -e '.talk.signaling_internal_secret_configured == true' <<<"$status_json" >/dev/null \
     || { echo "signaling internal secret missing from status: $status_json" >&2; return 1; }
 
-  # D-420: one unified "Cassini" entry — the separate admin control-panel route
+  # D-420: one unified "Zirmeto" entry — the separate admin control-panel route
   # is gone; the operator surface lives inside the single app (admin-gated in V3).
   harness_http_ok_with_retry "viewer route" -u alice:Tn8mY3qVrJ2x!E2e -o /dev/null "$proxy_url/viewer/"
 }
 
 harness_install_exapp_phase() {
   if [[ "${CASSINI_HARNESS_CASSINI_MODE:-none}" != "installed-exapp" ]]; then
-    log "ExApp install phase: skipping because Cassini mode is '${CASSINI_HARNESS_CASSINI_MODE:-none}'"
+    log "ExApp install phase: skipping because Zirmeto mode is '${CASSINI_HARNESS_CASSINI_MODE:-none}'"
     return 0
   fi
   harness_copy_exapp_info_xml
@@ -951,7 +951,7 @@ harness_start_compose_stack() {
 
 harness_full_down() {
   harness_require_docker
-  local -a projects=("$PROJECT_NAME" spreedtest cassini-exapp-test)
+  local -a projects=("$PROJECT_NAME" spreedtest zirmeto-exapp-test)
   local project seen current_project
   local -a unique_projects=()
   for project in "${projects[@]}"; do

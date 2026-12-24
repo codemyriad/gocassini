@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export OUTPUT="${OUTPUT:-/tmp/gocassini-ci-resume-$(date -u +%Y%m%dT%H%M%S)-$$.mkv}"
-export REC_LOG="${REC_LOG:-/tmp/gocassini-ci-resume-recorder.log}"
-export PUB_LOG="${PUB_LOG:-/tmp/gocassini-ci-resume-publisher.log}"
+export OUTPUT="${OUTPUT:-/tmp/zirmeto-ci-resume-$(date -u +%Y%m%dT%H%M%S)-$$.mkv}"
+export REC_LOG="${REC_LOG:-/tmp/zirmeto-ci-resume-recorder.log}"
+export PUB_LOG="${PUB_LOG:-/tmp/zirmeto-ci-resume-publisher.log}"
 PROXY_PORT="${SIGNALING_PROXY_PORT:-28482}"
 PROXY_EVIDENCE="${OUTPUT%.mkv}-resume.json"
 PROXY_HOST="${SIGNALING_PROXY_HOST:-$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++)if($i=="src"){print $(i+1);exit}}')}"
 [[ -n "$PROXY_HOST" ]] || { echo "Cannot find a host address reachable from Docker" >&2; exit 1; }
 # Publishing the proxy through Docker also works on hosts whose firewall
 # permits published container ports but blocks arbitrary host listeners.
-PROXY_DATA="$(mktemp -d /tmp/cassini-resume-proxy-XXXXXX)"
-PROXY_CONTAINER="${PROJECT_NAME:-gocassini-ci}-resume-proxy-$$"
+PROXY_DATA="$(mktemp -d /tmp/zirmeto-resume-proxy-XXXXXX)"
+PROXY_CONTAINER="${PROJECT_NAME:-zirmeto-ci}-resume-proxy-$$"
 PROXY_IMAGE="python@sha256:4c47124a8391cb7a9f571164147d154777cf012a4ece5f86097130d7a4478111"
 cleanup() {
   docker rm -f "$PROXY_CONTAINER" >/dev/null 2>&1 || true

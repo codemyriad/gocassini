@@ -54,7 +54,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE: ${{ github.repository_owner }}/gocassini
+  IMAGE: ${{ github.repository_owner }}/zirmeto
 
 jobs:
   validate:
@@ -176,13 +176,13 @@ jobs:
           sudo ./scripts/ci-apt-update.sh
           sudo apt-get install -y --no-install-recommends xsltproc libxml2-utils
           ./scripts/build-appstore-tarball.sh --version "$VERSION"
-          ./scripts/validate-appstore-tarball.sh --version "$VERSION" --tarball build/artifacts/appstore/gocassini.tar.gz
+          ./scripts/validate-appstore-tarball.sh --version "$VERSION" --tarball build/artifacts/appstore/zirmeto.tar.gz
           python3 scripts/verify-compatibility-package.py \
-            build/artifacts/appstore/gocassini.tar.gz qualified/release-evidence.json \
+            build/artifacts/appstore/zirmeto.tar.gz qualified/release-evidence.json \
             > qualified/candidate-package.json
       - uses: actions/setup-node@v7
         with:
-          node-version-file: cassini-microsite/.nvmrc
+          node-version-file: zirmeto-microsite/.nvmrc
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Pack the public viewer from the same commit before release approval
@@ -190,7 +190,7 @@ jobs:
           VERSION: ${{ needs.validate.outputs.version }}
         run: |
           npm ci
-          npm run pack:embed -w cassini-viewer -- --version "$VERSION" --out "$GITHUB_WORKSPACE/qualified/embed"
+          npm run pack:embed -w zirmeto-viewer -- --version "$VERSION" --out "$GITHUB_WORKSPACE/qualified/embed"
       - uses: actions/upload-artifact@v7
         with:
           name: verified-release-evidence-${{ github.run_attempt }}
@@ -252,10 +252,10 @@ jobs:
             ./scripts/build-appstore-tarball.sh --version "$VERSION" --sign-app
           ./scripts/validate-appstore-tarball.sh \
             --version "$VERSION" \
-            --tarball build/artifacts/appstore/gocassini.tar.gz --signed
-          ( cd build/artifacts/appstore && sha256sum gocassini.tar.gz > gocassini.tar.gz.sha256 )
+            --tarball build/artifacts/appstore/zirmeto.tar.gz --signed
+          ( cd build/artifacts/appstore && sha256sum zirmeto.tar.gz > zirmeto.tar.gz.sha256 )
           python3 scripts/verify-compatibility-package.py \
-            build/artifacts/appstore/gocassini.tar.gz qualified/release-evidence.json \
+            build/artifacts/appstore/zirmeto.tar.gz qualified/release-evidence.json \
             > qualified/release-package.json
 
       - name: Create or update the GitHub release and attach the asset
@@ -283,8 +283,8 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --draft "${args[@]}"
           fi
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            build/artifacts/appstore/gocassini.tar.gz build/artifacts/appstore/gocassini.tar.gz.sha256 \
-            "qualified/embed/cassini-embed-${VERSION}.tar.gz" "qualified/embed/cassini-embed-${VERSION}.tar.gz.sha256" \
+            build/artifacts/appstore/zirmeto.tar.gz build/artifacts/appstore/zirmeto.tar.gz.sha256 \
+            "qualified/embed/zirmeto-embed-${VERSION}.tar.gz" "qualified/embed/zirmeto-embed-${VERSION}.tar.gz.sha256" \
             qualified/release-evidence.json qualified/release-evidence.md qualified/release-package.json
           if [[ "$PUBLISH" == "true" ]]; then
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
@@ -297,12 +297,12 @@ jobs:
           APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
         run: |
           set -euo pipefail
-          download_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/gocassini.tar.gz"
+          download_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/zirmeto.tar.gz"
           KEYDIR="$(mktemp -d)"
           trap 'rm -rf "$KEYDIR"' EXIT
-          printf '%s' "$APP_PRIVATE_KEY" > "$KEYDIR/gocassini.key"
-          signature="$(openssl dgst -sha512 -sign "$KEYDIR/gocassini.key" \
-            build/artifacts/appstore/gocassini.tar.gz | openssl base64 -A)"
+          printf '%s' "$APP_PRIVATE_KEY" > "$KEYDIR/zirmeto.key"
+          signature="$(openssl dgst -sha512 -sign "$KEYDIR/zirmeto.key" \
+            build/artifacts/appstore/zirmeto.tar.gz | openssl base64 -A)"
           # nightly hardcoded false: semver suffixes already mark alpha/beta/rc
           # as App Store pre-releases.
           http_code="$(curl -sS -o response.json -w '%{http_code}' \

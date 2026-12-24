@@ -9,13 +9,13 @@ For a deeper media-focused glossary, see:
 ## Product and runtime terms
 
 ### Talk room
-A Nextcloud Talk meeting URL that Cassini can join and record.
+A Nextcloud Talk meeting URL that Zirmeto can join and record.
 
 ### Harness
 The local development and test lab for Nextcloud Talk. It lets you bring up a local Talk stack, create rooms, and run smoke or fixture flows.
 
 ### Operator
-Cassini’s long-running control-plane service. It persists jobs and attempts and runs record/build/seal/publish through CLI subprocesses.
+Zirmeto’s long-running control-plane service. It persists jobs and attempts and runs record/build/seal/publish through CLI subprocesses.
 
 ### Control panel
 The browser UI used to start, stop, rerun, and inspect operator-managed jobs.
@@ -52,16 +52,16 @@ Create a new attempt for an existing job. In the current operator model, reruns 
 The durable output of the record stage.
 
 ### `.meeting`
-Transient build scratch: an intermediate bundle directory the build stage stages before packing into a portable `.opus`. It is **not** a user-facing deliverable, and its internal manifests (`cassini.json`, `manifest.json`) are not a published contract. Scheduled for retirement.
+Transient build scratch: an intermediate bundle directory the build stage stages before packing into a portable `.opus`. It is **not** a user-facing deliverable, and its internal manifests (`zirmeto.json`, `manifest.json`) are not a published contract. Scheduled for retirement.
 
 ### `.site`
 The durable output of the publish stage: a static site ready for the viewer.
 
 ### Portable `.opus`
-The one canonical, user-facing Cassini meeting format and the only durable, published contract. A single file containing playable Opus audio plus the embedded `org.cassini.portable-meeting/1` manifest, published at <https://format.gocassini.com/>.
+The one canonical, user-facing Zirmeto meeting format and the only durable, published contract. A single file containing playable Opus audio plus the embedded `org.cassini.portable-meeting/1` manifest, published at <https://format.gocassini.com/>.
 
-### `cassini.json`
-The top-level manifest of an internal `.run`/`.meeting`/`.site` bundle directory. An implementation detail of the build/publish plumbing, not a user-facing or published format. The `.meeting` bundle's `cassini.json` (and its sibling `manifest.json`) are transient scratch scheduled for retirement.
+### `zirmeto.json`
+The top-level manifest of an internal `.run`/`.meeting`/`.site` bundle directory. An implementation detail of the build/publish plumbing, not a user-facing or published format. The `.meeting` bundle's `zirmeto.json` (and its sibling `manifest.json`) are transient scratch scheduled for retirement.
 
 ### `catalog.json`
 The top-level site file that tells the viewer which meetings are available.
@@ -86,19 +86,19 @@ Timed subtitle-like output, usually written as `captions.vtt`.
 ## Light media terminology
 
 ### Container
-A file format that wraps media streams and metadata together. Examples in Cassini include MKV and WebM.
+A file format that wraps media streams and metadata together. Examples in Zirmeto include MKV and WebM.
 
 ### Codec
-The encoding used for the media itself. Cassini commonly works with Opus audio.
+The encoding used for the media itself. Zirmeto commonly works with Opus audio.
 
 ### MKV
-Matroska container format. Cassini uses it for captured multitrack recording output.
+Matroska container format. Zirmeto uses it for captured multitrack recording output.
 
 ### WebM
-A browser-friendly container format. Cassini uses it for built meeting audio such as `meeting.webm`.
+A browser-friendly container format. Zirmeto uses it for built meeting audio such as `meeting.webm`.
 
 ### Opus
-A modern audio codec used widely in real-time communication and in Cassini’s portable `.opus` output.
+A modern audio codec used widely in real-time communication and in Zirmeto’s portable `.opus` output.
 
 ## When to go deeper
 
@@ -106,7 +106,7 @@ If you find yourself asking questions like:
 
 - what is RTP?
 - what is the difference between container and codec?
-- how does Cassini verify the embedded Opus audio?
+- how does Zirmeto verify the embedded Opus audio?
 
 then go to the full media glossary:
 

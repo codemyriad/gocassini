@@ -10,7 +10,7 @@ source "$SCRIPT_DIR/common.sh"
 
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-export PROJECT_NAME="${PROJECT_NAME:-gocassini-ci}"
+export PROJECT_NAME="${PROJECT_NAME:-zirmeto-ci}"
 export SPREED_PROFILE="${SPREED_PROFILE:-full}"
 export NEXTCLOUD_URL="${NEXTCLOUD_URL:-http://127.0.0.1:28080}"
 export NEXTCLOUD_STATUS_URL="${NEXTCLOUD_STATUS_URL:-$NEXTCLOUD_URL/status.php}"
@@ -29,7 +29,7 @@ export TURN_SHARED_SECRET="${TURN_SHARED_SECRET:-3c04d2fc2f7fe39d48eb4dc77f652c8
 export REC_DURATION="${REC_DURATION:-22}"
 export PUB_DURATION="${PUB_DURATION:-18}"
 export PUB_USERS="${PUB_USERS:-1}"
-export CALL_NAME="${CALL_NAME:-CI Gocassini room}"
+export CALL_NAME="${CALL_NAME:-CI Zirmeto room}"
 
 # The drift check below requires an A/V pair with >= 15s of measured overlap
 # (--min-elapsed 15). Publishing is bounded by BOTH knobs: the bot stops at
@@ -58,18 +58,18 @@ if [[ -z "${MEDIA_PREFIX:-}" && -z "${MEDIA_PREFIXES:-}" ]]; then
   PREPARE_E2E_MEDIA=1
 fi
 
-CI_OUTPUT_BASE="/tmp/gocassini-ci-$(date -u +%Y%m%dT%H%M%S)-$$"
+CI_OUTPUT_BASE="/tmp/zirmeto-ci-$(date -u +%Y%m%dT%H%M%S)-$$"
 export OUTPUT="${OUTPUT:-$CI_OUTPUT_BASE.mkv}"
 export FINAL_OUTPUT="${FINAL_OUTPUT:-$OUTPUT}"
-export REC_LOG="${REC_LOG:-/tmp/gocassini-ci-recorder.log}"
-export PUB_LOG="${PUB_LOG:-/tmp/gocassini-ci-publisher.log}"
+export REC_LOG="${REC_LOG:-/tmp/zirmeto-ci-recorder.log}"
+export PUB_LOG="${PUB_LOG:-/tmp/zirmeto-ci-publisher.log}"
 
 # Explicit stack topology for this e2e leg: local HTTP, full media services
 # (nats/janus/signaling/coturn), no installed ExApp, legacy recording backend.
 STACK_TOPOLOGY=(
   --public-mode local-http
   --services full
-  --cassini none
+  --zirmeto none
   --recording-backend legacy
 )
 
@@ -80,7 +80,7 @@ cleanup() {
   fi
   if [[ -n "${TONE_MEDIA_DIR:-}" ]]; then rm -rf "$TONE_MEDIA_DIR"; fi
   log "Cleaning up local test stack"
-  "$REPO_ROOT/bin/cassini" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
+  "$REPO_ROOT/bin/zirmeto-nc" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
 }
 
 trap cleanup EXIT INT TERM
@@ -97,7 +97,7 @@ fi
 log "Starting local Nextcloud Talk stack for CI"
 # --reset: e2e wants a deterministic fresh stack; a leaked project from an
 # earlier aborted run must not fail the bring-up guard.
-"$REPO_ROOT/bin/cassini" dev stack up "${STACK_TOPOLOGY[@]}" --reset
+"$REPO_ROOT/bin/zirmeto-nc" dev stack up "${STACK_TOPOLOGY[@]}" --reset
 
 log "Creating temporary room for CI capture"
 CALL_URL="$(create_room_with_retry "$CALL_NAME")"
@@ -106,7 +106,7 @@ export CALL_URL
 
 log "Running recorder + publisher end-to-end"
 (
-  cd "$REPO_ROOT/cassini-go-recorder"
+  cd "$REPO_ROOT/zirmeto-go-recorder"
   RETAIN_VIDEO=true ./e2e_with_publisher.sh
 )
 
@@ -125,7 +125,7 @@ log "Running recorder + publisher end-to-end"
 log "Checking default audio-only capture with camera publishers"
 # Distinct frequencies identify each speaker through the mute rotations. Keep
 # their cameras live and run long enough to compare early and late turns.
-TONE_MEDIA_DIR="$(mktemp -d /tmp/cassini-capture-tones-XXXXXX)"
+TONE_MEDIA_DIR="$(mktemp -d /tmp/zirmeto-capture-tones-XXXXXX)"
 TONE_MEDIA_PREFIXES=""
 for frequency in 440 880; do
   prefix="$TONE_MEDIA_DIR/$frequency"
@@ -154,7 +154,7 @@ for ((i=0; i<40; i++)); do
 done
 [[ -f "$JANUS_READY" ]] || { echo "Janus monitor not ready" >&2; exit 1; }
 (
-  cd "$REPO_ROOT/cassini-go-recorder"
+  cd "$REPO_ROOT/zirmeto-go-recorder"
   RETAIN_VIDEO=false OUTPUT="$AUDIO_OUTPUT" FINAL_OUTPUT="$AUDIO_OUTPUT" \
     REC_LOG="${REC_LOG%.log}-audio-only.log" PUB_LOG="${PUB_LOG%.log}-audio-only.log" \
     REC_DURATION=160 PUB_DURATION=145 PUB_USERS=2 JOIN_DELAYS=0,6 \
@@ -186,7 +186,7 @@ print("PASS: audio-only source and final MKV retain separate audio tracks, zero 
 PY_AUDIO
 # Exercise the real portable build with transcription disabled and no models.
 CASSINI_CACHE_ROOT="$TONE_MEDIA_DIR/empty-cache" CASSINI_DISALLOW_MODEL_DOWNLOAD=1 \
-  "$REPO_ROOT/bin/cassini" build "$AUDIO_OUTPUT" --transcription off \
+  "$REPO_ROOT/bin/zirmeto-nc" build "$AUDIO_OUTPUT" --transcription off \
   --out "${AUDIO_OUTPUT%.mkv}.opus"
 python3 "$SCRIPT_DIR/verify-capture-tone-timing.py" --source "$AUDIO_OUTPUT" \
   --published "${AUDIO_OUTPUT%.mkv}.opus" --publisher-log "${PUB_LOG%.log}-audio-only.log" \

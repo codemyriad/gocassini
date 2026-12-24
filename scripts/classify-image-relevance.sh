@@ -65,7 +65,7 @@ NOT_SUITE_GLOBS=(
   '.github/FUNDING.yml'
   '.github/actionlint.yaml'
   '.claude/*'              # agent skills and settings
-  'cassini-microsite/*'    # the website: not an npm workspace, never COPYed
+  'zirmeto-microsite/*'    # the website: not an npm workspace, never COPYed
 )
 
 # The same, for the image gate. ci.yml is here but not above: it runs its own

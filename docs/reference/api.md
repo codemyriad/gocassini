@@ -26,7 +26,7 @@ Content-Type: application/json
 {
   "platform": "nextcloud-talk",
   "url": "https://...",
-  "guestName": "CassiniRecorder",
+  "guestName": "ZirmetoRecorder",
   "duration": 120,
   "stopWhenRoomEmpty": true,
   "roomEmptyGrace": 30
@@ -146,7 +146,7 @@ Behavior:
 - returns `404` for unknown jobs
 - returns `409` when the job is not stoppable
 - returns `202` when stop is accepted or already in progress
-- sends `SIGTERM` to the live `cassini record` subprocess first
+- sends `SIGTERM` to the live `zirmeto-nc record` subprocess first
 - may escalate if the subprocess does not exit in time
 
 Important meaning:
@@ -309,7 +309,7 @@ Behavior:
   when that can run, else to `summarise`: the same `default` that
   `GET /operator/insights/workflows` advertises. A configured template that
   cannot run is logged, not refused. A `workflow` that is named and cannot run
-  is a `400`. `cassini insight workflows --json` lists the registry
+  is a `400`. `zirmeto-nc insight workflows --json` lists the registry
 - `question` belongs only to a workflow that has somewhere to put one, and is
   refused **both ways**: sent to a workflow that takes none it would be dropped
   without being asked, and withheld from one that needs it the prompt would go
@@ -376,7 +376,7 @@ create body's `provider` and `model`); `provider` and `model` are what the lates
 attempt actually reached, and are empty until an attempt has resolved them.
 
 `status` is `queued`, `running`, `succeeded` or `failed` — the same four words
-the `cassini insight` CLI uses, deliberately not the job pipeline's five.
+the `zirmeto-nc insight` CLI uses, deliberately not the job pipeline's five.
 
 `reason` says why a `failed` run failed, as one token; it is `""` on any other
 status. The operator stores only the token — the sentence a reader sees for it
@@ -386,7 +386,7 @@ never on the run.
 
 | `reason` | Meaning |
 |---|---|
-| `bad-request` | `cassini insight run` refused the request (exit 2) |
+| `bad-request` | `zirmeto-nc insight run` refused the request (exit 2) |
 | `no-provider` | no AI endpoint is configured (exit 3) |
 | `provider-refused` | the endpoint refused the call: key, quota, model name (exit 4) |
 | `model-failed` | the model did not answer (exit 5) |
@@ -398,7 +398,7 @@ never on the run.
 | `catalog-failed` | the caller's meeting list could not be read, or was empty |
 | `meeting-unavailable` | a picked meeting is not readable by the caller (401/403/404) |
 | `download-failed` | a recording could not be fetched from Nextcloud |
-| `assemble-failed` | `cassini meetings context` could not build the bundle |
+| `assemble-failed` | `zirmeto-nc meetings context` could not build the bundle |
 | `interrupted` | the operator shut down or restarted, or the attempt stopped, before the run finished |
 | `unknown` | an exit code the contract does not name |
 
@@ -445,7 +445,7 @@ DELETE /operator/settings/workflows/<id>         (ADMIN)
   it can run, else `summarise`; the Generate card opens on it. It is sent
   `Cache-Control: no-store`
 
-- `GET` mirrors `cassini insight workflows --json`: `id`, `version`, `sha256`,
+- `GET` mirrors `zirmeto-nc insight workflows --json`: `id`, `version`, `sha256`,
   `name`, `description`, `origin` (`Built in` or `Custom`) and the
   `instruction` the model receives. A custom file that cannot run is listed
   with an `error` and no `sha256`, and a run that names it is a `400` carrying

@@ -10,35 +10,35 @@ Give an agent what it needs to reason about your meetings:
 
 | Command | What it answers |
 |---------|-----------------|
-| `cassini meetings rooms` | Which conversations does this account have recordings from? |
-| `cassini meetings search "<words>"` | Where was this said, across the meetings I may read? |
-| `cassini meetings list` | Which meetings may this account read — optionally only a room's, a date range's, or a tag's? |
-| `cassini meetings fetch <id>` | Give me that meeting's single portable file. |
-| `cassini meetings context <id> [<id> ...]` | Give me those meetings as one document I can read. |
-| `cassini meetings tags` | Which tags are on the meetings I may read? |
-| `cassini meetings annotations <id>` | What is marked in that meeting, and by whom? |
-| `cassini meetings annotate <id> --ops <file>` | Mark that meeting, or remove marks, in one batch. |
-| `cassini meetings rename <id> <title>` | Rename that meeting for everyone with access (`--clear` restores the default). |
+| `zirmeto-nc meetings rooms` | Which conversations does this account have recordings from? |
+| `zirmeto-nc meetings search "<words>"` | Where was this said, across the meetings I may read? |
+| `zirmeto-nc meetings list` | Which meetings may this account read — optionally only a room's, a date range's, or a tag's? |
+| `zirmeto-nc meetings fetch <id>` | Give me that meeting's single portable file. |
+| `zirmeto-nc meetings context <id> [<id> ...]` | Give me those meetings as one document I can read. |
+| `zirmeto-nc meetings tags` | Which tags are on the meetings I may read? |
+| `zirmeto-nc meetings annotations <id>` | What is marked in that meeting, and by whom? |
+| `zirmeto-nc meetings annotate <id> --ops <file>` | Mark that meeting, or remove marks, in one batch. |
+| `zirmeto-nc meetings rename <id> <title>` | Rename that meeting for everyone with access (`--clear` restores the default). |
 
 An agent that speaks MCP can read the same meetings without the CLI: see
-[Connect an agent over MCP](#7-connect-an-agent-over-mcp). In the Cassini app,
+[Connect an agent over MCP](#7-connect-an-agent-over-mcp). In the Zirmeto app,
 **Connect an agent** at the foot of the rooms list shows the address and the
 steps.
 
 ## How it works
 
-The Cassini app serves a read surface. A command authenticates to Nextcloud
-with the account's app password. Cassini asks Nextcloud for that caller's
+The Zirmeto app serves a read surface. A command authenticates to Nextcloud
+with the account's app password. Zirmeto asks Nextcloud for that caller's
 current Files shares and uses its local SQLite index for meeting metadata.
 Every recording read is made as the caller through Nextcloud WebDAV.
 
 ```text
-cassini meetings list -> Nextcloud authenticates caller
-                      -> Cassini gets caller's current shares
+zirmeto-nc meetings list -> Nextcloud authenticates caller
+                      -> Zirmeto gets caller's current shares
                       -> local metadata provides titles and dates
                       -> filters narrow the visible meetings
 
-cassini meetings fetch <id> -> Cassini resolves the current share
+zirmeto-nc meetings fetch <id> -> Zirmeto resolves the current share
                             -> Nextcloud WebDAV reads as caller
 ```
 
@@ -86,12 +86,12 @@ Three consequences worth internalising before you build on this:
 
 You need:
 
-1. **The `cassini` CLI.** From a checkout, `./bin/cassini`. It needs `ffprobe` on
+1. **The `zirmeto` CLI.** From a checkout, `./bin/zirmeto-nc`. It needs `ffprobe` on
    `PATH` for `meetings context`, which reads the downloaded meeting's metadata.
-   `cassini doctor` checks for it.
-2. **A Nextcloud account** on an instance running the Cassini app, which can read
+   `zirmeto-nc doctor` checks for it.
+2. **A Nextcloud account** on an instance running the Zirmeto app, which can read
    at least one recording. Verify in the browser first: if the account cannot see
-   a meeting in the Cassini viewer, the CLI will not see it either. That is the
+   a meeting in the Zirmeto viewer, the CLI will not see it either. That is the
    whole point.
 3. **A Nextcloud app password** for that account — not the login password.
 
@@ -101,7 +101,7 @@ There is no CLI recipe for this; create it in the Nextcloud web UI.
 
 1. Log in as the account the agent will act as.
 2. Go to **Settings → Security → Devices & sessions**.
-3. Under *Create new app password*, name it (for example `cassini-agent`) and
+3. Under *Create new app password*, name it (for example `zirmeto-agent`) and
    confirm.
 4. Copy the generated password immediately — Nextcloud shows it once.
 
@@ -127,7 +127,7 @@ export CASSINI_NC_APP_PASSWORD="xxxxx-xxxxx-xxxxx-xxxxx-xxxxx"
 | `CASSINI_NC_URL` | `--nextcloud-url` | *required* |
 | `CASSINI_NC_USER` | `--user` | *required* |
 | `CASSINI_NC_APP_PASSWORD` | `--app-password` | *required* |
-| `CASSINI_NC_APP_ID` | `--app-id` | `gocassini` |
+| `CASSINI_NC_APP_ID` | `--app-id` | `zirmeto` |
 
 A flag always wins over the environment. A bare host becomes `https://`, never
 `http://`, so a typo cannot put the app password on the wire in clear text. Add
@@ -136,7 +136,7 @@ A flag always wins over the environment. A bare host becomes `https://`, never
 ## 2. List what the account may read
 
 ```bash
-./bin/cassini meetings list
+./bin/zirmeto-nc meetings list
 ```
 
 Expected:
@@ -167,7 +167,7 @@ For a machine-readable list, add `--json`. Entries are re-emitted exactly as the
 server sent them, so the server's payload stays the single contract:
 
 ```bash
-./bin/cassini meetings list --json | jq -r '.meetings[0].id'
+./bin/zirmeto-nc meetings list --json | jq -r '.meetings[0].id'
 ```
 
 The document also carries `skipped`: the number of catalog entries that had no id
@@ -181,9 +181,9 @@ Three optional filters, which combine — a meeting must satisfy all of the ones
 you pass:
 
 ```bash
-./bin/cassini meetings list --room rm_9f2a1c3d4e5b6a70
-./bin/cassini meetings list --from 2026-08-01 --to 2026-08-31
-./bin/cassini meetings list --room rm_9f2a1c3d4e5b6a70 --from 2026-08-01 --json
+./bin/zirmeto-nc meetings list --room rm_9f2a1c3d4e5b6a70
+./bin/zirmeto-nc meetings list --from 2026-08-01 --to 2026-08-31
+./bin/zirmeto-nc meetings list --room rm_9f2a1c3d4e5b6a70 --from 2026-08-01 --json
 ```
 
 `--from` and `--to` take `2026-08-11`, `2026-08-11 14:30`, or
@@ -197,7 +197,7 @@ August. A range whose ends are backwards is rejected (exit `2`) rather than
 returning an empty list that would be indistinguishable from having no
 recordings at all.
 
-`--room` takes the `room=` value printed by `cassini meetings rooms` — see
+`--room` takes the `room=` value printed by `zirmeto-nc meetings rooms` — see
 below. Matching is exact; there is no substring search.
 
 When any filter is in effect the output gains a line naming it and counting what
@@ -224,7 +224,7 @@ range you typed.
 ## 2b. List the rooms
 
 ```bash
-./bin/cassini meetings rooms
+./bin/zirmeto-nc meetings rooms
 ```
 
 ```text
@@ -256,14 +256,14 @@ share a display name, so the CLI keeps distinct ids separate.
 ## 3. Read meetings as context
 
 ```bash
-./bin/cassini meetings context 01JZ8K3M4N5P6Q7R8S9T0VWXYZ
-./bin/cassini meetings context 01JZ8K3M… 01K2R4N7… 01K5T9P2…
+./bin/zirmeto-nc meetings context 01JZ8K3M4N5P6Q7R8S9T0VWXYZ
+./bin/zirmeto-nc meetings context 01JZ8K3M… 01K2R4N7… 01K5T9P2…
 ```
 
 Expected: a markdown document on stdout — for each meeting, its identity and
 duration, the summary if one was generated, and the transcript as
 speaker-attributed paragraphs. Use `--out FILE` to write it to a file instead,
-or `--json` for the structured form (`cassini.meetings.context.v1`).
+or `--json` for the structured form (`zirmeto.meetings.context.v1`).
 
 **Several ids produce one document**, holding the meetings in the order you
 named them and separated by a `---` rule. In `--json` they arrive as a
@@ -288,7 +288,7 @@ the whole meeting, and the document says which stretch it holds (a `- Window:`
 line, or `window` in the JSON).
 
 ```bash
-./bin/cassini meetings context 01JZ8K3M… --from 12:00 --to 15:00
+./bin/zirmeto-nc meetings context 01JZ8K3M… --from 12:00 --to 15:00
 ```
 
 **Read this before quoting the transcript.** The transcript is *assembled from
@@ -308,8 +308,8 @@ because one file cannot hold them. So is the same id given twice.
 ### Reading meeting files you already have
 
 ```bash
-./bin/cassini meetings context --local ./meetings/01JZ8K3M….opus
-./bin/cassini meetings context --local --catalog ./catalog.json ./meetings/*.opus
+./bin/zirmeto-nc meetings context --local ./meetings/01JZ8K3M….opus
+./bin/zirmeto-nc meetings context --local --catalog ./catalog.json ./meetings/*.opus
 ```
 
 `--local` reads portable `.opus` files off disk instead of fetching ids from
@@ -331,7 +331,7 @@ Two things follow from that, and both matter if you want the two paths to agree:
   name. A `--catalog` that does not list a named meeting is refused rather than
   quietly rendering it roomless.
 
-## 4. The same document, served to the Cassini app
+## 4. The same document, served to the Zirmeto app
 
 ```text
 GET published/meetings-context?ids=<id>,<id>[&format=json][&timestamps=true][&fromMs=<ms>][&toMs=<ms>]
@@ -341,7 +341,7 @@ The app needs the same bundle the CLI prints, and "the same" is only true by
 construction if there is one implementation. So the operator does not assemble
 one: it resolves what you may read exactly as it resolves `catalog.json`,
 fetches each recording from Nextcloud Files **as you**, and runs
-`cassini meetings context --local` over the files — the CLI's own bytes, relayed.
+`zirmeto-nc meetings context --local` over the files — the CLI's own bytes, relayed.
 
 It is a sibling of `catalog.json` under the same USER-level `published/` route,
 so it is `GET`/`HEAD` only and needs no new server route.
@@ -359,16 +359,16 @@ download and an uncapped set is a way to make the operator pull the archive.
 ## 5. Download the meeting file itself
 
 ```bash
-./bin/cassini meetings fetch 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --out "./Daily Standup.opus"
+./bin/zirmeto-nc meetings fetch 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --out "./Daily Standup.opus"
 ```
 
 Expected: `portable_meeting -> ./Daily Standup.opus bytes=…`, and a file that is
 byte-identical to the published one. It is a single self-contained meeting —
 audio plus the embedded transcript and summary — playable in any Opus player and
-readable by `cassini inspect`:
+readable by `zirmeto-nc inspect`:
 
 ```bash
-./bin/cassini inspect "./Daily Standup.opus"
+./bin/zirmeto-nc inspect "./Daily Standup.opus"
 ```
 
 An interrupted download never lands at the destination: the transfer is staged
@@ -390,7 +390,7 @@ them.
 ### See what is tagged
 
 ```bash
-./bin/cassini meetings tags
+./bin/zirmeto-nc meetings tags
 ```
 
 ```text
@@ -404,7 +404,7 @@ number of meetings you can read, a note says so: the app's tag index has not
 read those meetings yet, so these counts, and `--tag`, do not cover them.
 
 ```bash
-./bin/cassini meetings annotations 01JZ8K3M4N5P6Q7R8S9T0VWXYZ
+./bin/zirmeto-nc meetings annotations 01JZ8K3M4N5P6Q7R8S9T0VWXYZ
 ```
 
 ```text
@@ -436,8 +436,8 @@ Write the batch as an `{"ops": [...]}` document:
 ```
 
 ```bash
-./bin/cassini meetings annotate 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --ops ./ops.json
-./bin/cassini meetings annotate 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --ops - < ./ops.json
+./bin/zirmeto-nc meetings annotate 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --ops ./ops.json
+./bin/zirmeto-nc meetings annotate 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --ops - < ./ops.json
 ```
 
 ```text
@@ -452,8 +452,8 @@ command. The title shows for everyone with access and travels inside the
 meeting's portable file; `--clear` restores the recorded default.
 
 ```bash
-./bin/cassini meetings rename 01JZ8K3M4N5P6Q7R8S9T0VWXYZ "Q4 hiring sync"
-./bin/cassini meetings rename 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --clear
+./bin/zirmeto-nc meetings rename 01JZ8K3M4N5P6Q7R8S9T0VWXYZ "Q4 hiring sync"
+./bin/zirmeto-nc meetings rename 01JZ8K3M4N5P6Q7R8S9T0VWXYZ --clear
 ```
 
 ```text
@@ -498,8 +498,8 @@ validates the ops themselves, and says what is wrong (exit `4`).
 ### Narrow a search or a list to a tag
 
 ```bash
-./bin/cassini meetings search "offer" --tag hiring
-./bin/cassini meetings list --tag hiring --from 2026-08-01
+./bin/zirmeto-nc meetings search "offer" --tag hiring
+./bin/zirmeto-nc meetings list --tag hiring --from 2026-08-01
 ```
 
 `--tag` takes a label or a `tag=` id. The app keeps only the meetings with a
@@ -516,24 +516,24 @@ stderr as `warning=` lines.
 
 ## 7. Connect an agent over MCP
 
-Cassini serves the same reads as an [MCP](https://modelcontextprotocol.io)
+Zirmeto serves the same reads as an [MCP](https://modelcontextprotocol.io)
 server, so an agent can use them as tools without the CLI installed. In the
-Cassini app, **Connect an agent** at the foot of the rooms list opens a panel
+Zirmeto app, **Connect an agent** at the foot of the rooms list opens a panel
 with this instance's address and the three steps below.
 
 ```text
-https://<your-nextcloud>/index.php/apps/app_api/proxy/gocassini/mcp
+https://<your-nextcloud>/index.php/apps/app_api/proxy/zirmeto/mcp
 ```
 
 It authenticates exactly as the CLI does, with the account's
 [app password](#create-the-app-password), sent as a bearer token:
 `Authorization: Bearer <app password>`. Nextcloud checks it and names the account
-to Cassini, so the agent reads as that account and sees what it sees — no more.
+to Zirmeto, so the agent reads as that account and sees what it sees — no more.
 For Claude Code:
 
 ```bash
-claude mcp add --transport http cassini \
-  https://<your-nextcloud>/index.php/apps/app_api/proxy/gocassini/mcp \
+claude mcp add --transport http zirmeto \
+  https://<your-nextcloud>/index.php/apps/app_api/proxy/zirmeto/mcp \
   --header "Authorization: Bearer <app password>"
 ```
 
@@ -542,9 +542,9 @@ Other clients take the same address and header, usually as:
 ```json
 {
   "mcpServers": {
-    "cassini": {
+    "zirmeto": {
       "type": "http",
-      "url": "https://<your-nextcloud>/index.php/apps/app_api/proxy/gocassini/mcp",
+      "url": "https://<your-nextcloud>/index.php/apps/app_api/proxy/zirmeto/mcp",
       "headers": { "Authorization": "Bearer <app password>" }
     }
   }
@@ -559,7 +559,7 @@ disconnects the agent.
 | `rooms` | Which conversations does this account have recordings from? | `meetings rooms --json` |
 | `list` | Which meetings may this account read, optionally a room's (`room`), a date range's (`from`, `to`) or a tag's (`tag`)? A page at a time: `limit` (default 25, max 100) and `offset`, newest first | A page of `meetings list --json`: `total` counts every match, and each entry is the typed subset an agent acts on (`id`, `title`, `dateLabel`, `recordedAtUtc`, `roomId`, `roomName`, `roomDisplayName`, `speakerCount`, `segmentCount`, `durationMs`, `fetchable`), never the archive's storage paths |
 | `search` | Where was this said? (`query`, optional `speaker`, `room`, `tag`, `limit`) | `meetings search --json`: references only |
-| `context` | Give me those meetings to read. (`ids`, optional `fromMs`, `toMs`) | `cassini.meetings.context.v1`, always as the `meetings` container |
+| `context` | Give me those meetings to read. (`ids`, optional `fromMs`, `toMs`) | `zirmeto.meetings.context.v1`, always as the `meetings` container |
 | `tags` | Which tags are on the meetings I may read? | `meetings tags --json` |
 | `annotations` | What is marked in that meeting, and by whom? (`id`) | `meetings annotations --json` |
 
@@ -580,7 +580,7 @@ CLI-only for now. The rules are the CLI's:
 
 The server is stateless and answers each `POST` with one JSON body (no event
 stream, no session), which is what passes through Nextcloud's AppAPI proxy
-unchanged. It exists only where Cassini runs as a Nextcloud app; a standalone
+unchanged. It exists only where Zirmeto runs as a Nextcloud app; a standalone
 operator, which cannot tell who is calling, does not serve it. Every call is
 logged with the calling account, never with its arguments.
 
@@ -595,7 +595,7 @@ logged with the calling account, never with its arguments.
 | `4` | `annotate` only: the app refused the ops, or the batch is malformed or too large |
 | `5` | `annotate` only: the meeting's marks were made against different audio, so none can be added |
 
-Codes `3` to `5` mean the same as they do for `cassini annotate`, which works on
+Codes `3` to `5` mean the same as they do for `zirmeto-nc annotate`, which works on
 a local file.
 
 ## Troubleshooting
@@ -607,12 +607,12 @@ names where the credential was read from (`env CASSINI_NC_APP_PASSWORD` or
 
 **`meetings=0` with the mis-provisioned note** — either the account genuinely has
 no readable recordings, or the recordings folder is not set up. Check the same
-account in the Cassini viewer in a browser: if it sees nothing there either, this
+account in the Zirmeto viewer in a browser: if it sees nothing there either, this
 is a provisioning question, not a CLI one.
 
 **`your filter excluded all N readable meeting(s)`** — not a permissions or
 provisioning problem: the account can read N meetings and your filter matched
-none of them. Widen it, or run `cassini meetings rooms` for a `room=` value that
+none of them. Widen it, or run `zirmeto-nc meetings rooms` for a `room=` value that
 exists. `--room` matches exactly and takes the printed value verbatim.
 
 **A meeting shows `room=-`** — its published metadata contains no room id.
@@ -638,8 +638,8 @@ your app password. If it is not an attack it is a misconfigured export, and it i
 worth reporting.
 
 **`read the downloaded meeting: … not a portable meeting`** — the fetched file is
-not a Cassini portable `.opus`. Keep it with `--keep-opus FILE` and run
-`cassini inspect` on it to see what arrived.
+not a Zirmeto portable `.opus`. Keep it with `--keep-opus FILE` and run
+`zirmeto-nc inspect` on it to see what arrived.
 
 **`ffprobe … executable file not found`** — `meetings context` needs `ffprobe` on
 `PATH` to read the meeting's metadata, on both the id path and `--local`.
@@ -651,7 +651,7 @@ inspect elsewhere.
 or it belongs to someone else; these are answered identically on purpose. Drop
 it, or run `meetings list` to see what this account can read.
 
-**`this Cassini app does not offer tags and marks`** — the app is older than
+**`this Zirmeto app does not offer tags and marks`** — the app is older than
 tags, or it runs where a mark cannot be attributed to a Nextcloud user
 (outside AppAPI, or publishing to a local folder). `--tag` fails for the same
 reason instead of returning every meeting. Ask an administrator to update the

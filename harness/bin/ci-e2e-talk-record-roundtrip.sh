@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Full Talk-driven recording roundtrip: trigger via Talk's recording-backend
-# HTTP protocol → gocassini joins the call → captures audio → transcribes →
+# HTTP protocol → zirmeto joins the call → captures audio → transcribes →
 # publishes → Levenshtein-check the transcript against the scenario's
 # expected text.
 #
@@ -9,35 +9,35 @@
 #   - portable transcript production and extraction
 #   - PR #30 (ExApp install handshake)
 #   - D-797 (explicit model installation and activation)
-# The ci-transcribe-smoke-exapp.sh smoke verifies cassini build, installed
+# The ci-transcribe-smoke-exapp.sh smoke verifies zirmeto-nc build, installed
 # models and transcript quality; this script also exercises the Talk recording-backend
 # trigger path that PR #22 introduces.
 #
 # Phases:
 #   1. Bring up Nextcloud + Talk + signaling (compose full profile)
 #   2. Install + enable Talk (spreed app)
-#   3. Run cassini-exapp container with TALK_RECORDING_SECRET set
-#   4. Configure Talk's recording_servers to point at gocassini-operator
+#   3. Run zirmeto-exapp container with TALK_RECORDING_SECRET set
+#   4. Configure Talk's recording_servers to point at zirmeto-operator
 #      (verify via /api/v1/welcome that Talk can reach the backend)
 #   5. Create a Talk call; spawn audio bot(s) playing a known scenario
 #   6. Trigger Talk's start-recording via OCS; wait for the lifecycle to
 #      complete (Talk → HMAC POST /api/v1/room/{token} → operator's
 #      record job → recorder joins call → captures → stop → build →
 #      publish; Talk receives status callbacks only, never an upload)
-#   7. Wait for the published artifact in the gocassini container
-#      (/srv/cassini-site/published/meetings/<id>.opus)
+#   7. Wait for the published artifact in the zirmeto container
+#      (/srv/zirmeto-site/published/meetings/<id>.opus)
 #   7b. Assert the published catalog carries the room it was recorded in
-#   7c. Assert Cassini uploaded NOTHING to Talk's recording store: the room
+#   7c. Assert Zirmeto uploaded NOTHING to Talk's recording store: the room
 #      owner's <attachment folder>/Recording/<room token>/ is absent or
 #      holds no files (D-551 — the .opus archive is the only path)
 #   7d. Decode the transcript back OUT of the published .opus (via
-#      `cassini inspect --transcript`) and Levenshtein-check it against the
+#      `zirmeto-nc inspect --transcript`) and Levenshtein-check it against the
 #      scenario's expected text — proving the .opus embeds the transcript
 #
 # This is the manual-install known-content quality roundtrip. All phases
 # are implemented and gated; AppAPI is real, but the test starts the ExApp and
 # injects its environment itself. It then registers that running container so
-# AppAPI knows the same identity and secret Cassini uses for room lookups.
+# AppAPI knows the same identity and secret Zirmeto uses for room lookups.
 
 set -euo pipefail
 
@@ -71,4 +71,4 @@ talk_rt_phase7b_catalog_room
 talk_rt_phase7c_no_talk_upload
 talk_rt_phase7d_transcript
 
-log "FULL TALK-DRIVEN E2E PASSED — Talk record-button → gocassini → transcript"
+log "FULL TALK-DRIVEN E2E PASSED — Talk record-button → zirmeto → transcript"

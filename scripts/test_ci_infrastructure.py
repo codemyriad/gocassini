@@ -18,7 +18,7 @@ def version(identifier, digest, tags, created="2020-01-01T00:00:00Z"):
 
 class InfrastructureTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="cassini-ci-tests-")
+        temporary = tempfile.TemporaryDirectory(prefix="zirmeto-ci-tests-")
         self.addCleanup(temporary.cleanup)
         self.directory = Path(temporary.name)
         self.env = dict(os.environ, RUNNER_TEMP=str(self.directory), OWNER="test-owner",
@@ -165,8 +165,8 @@ exit 0
         script = "scripts/prune-container-images.sh"
         result = self.run_script(script, "images")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("DRY RUN: would delete gocassini version 5", result.stdout)
-        self.assertIn("DRY RUN: would delete gocassini version 6", result.stdout)
+        self.assertIn("DRY RUN: would delete zirmeto version 5", result.stdout)
+        self.assertIn("DRY RUN: would delete zirmeto version 6", result.stdout)
         self.assertFalse((self.directory / "deleted").exists())
         result = self.run_script(script, "images", DRY_RUN="false")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -199,7 +199,7 @@ exit 0
         release_tags.write_text("latest\n")
         result = self.run_script(script, "cuda-base", KEEP="2")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("DRY RUN: would delete gocassini-cuda-base version 5", result.stdout)
+        self.assertIn("DRY RUN: would delete zirmeto-nc-cuda-base version 5", result.stdout)
         self.assertFalse((self.directory / "deleted").exists())
         result = self.run_script(script, "cuda-base", KEEP="2", DRY_RUN="false")
         self.assertEqual(result.returncode, 0, result.stderr)

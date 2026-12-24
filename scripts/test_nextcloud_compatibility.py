@@ -30,7 +30,7 @@ class PolicyTests(unittest.TestCase):
                    lambda p: p['previews'].append({'major': 35, 'image': 'nextcloud:35'}),
                    lambda p: p['baselines'][0]['images'].update(nextcloud='nextcloud:33'),
                    lambda p: p['baselines'][0]['apps'].pop('app_api'),
-                   lambda p: p.update(canary_image='ghcr.io/codemyriad/gocassini:latest')]
+                   lambda p: p.update(canary_image='ghcr.io/codemyriad/zirmeto-nc:latest')]
         for change in changes:
             p = copy.deepcopy(self.policy)
             change(p)
@@ -48,7 +48,7 @@ class PolicyTests(unittest.TestCase):
         all_ids = {s['id'] for s in self.policy['baselines']}
         self.assertEqual({s['id'] for s in policy.select(self.policy, 'all')}, all_ids)
         self.assertEqual({s['id'] for s in policy.select(self.policy, 'pr', ['ci/nextcloud-compatibility.json'])}, all_ids)
-        ordinary = policy.select(self.policy, 'pr', ['cassini-viewer/src/viewer/timing.ts'])
+        ordinary = policy.select(self.policy, 'pr', ['zirmeto-viewer/src/viewer/timing.ts'])
         self.assertEqual(len(ordinary), 2)
         self.assertIn(self.policy['minimum'], [s['nextcloud_version'] for s in ordinary])
         self.assertIn(self.policy['reference'], [s['id'] for s in ordinary])
@@ -100,8 +100,8 @@ class PolicyTests(unittest.TestCase):
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.policy = policy.read_json(policy.INVENTORY)
-        self.src = {'repository': 'codemyriad/gocassini', 'sha': 'a' * 40, 'ref': 'refs/tags/v1.2.3',
-                    'event': 'push', 'workflow': 'codemyriad/gocassini/' + evidence.WORKFLOW,
+        self.src = {'repository': 'codemyriad/zirmeto-nc', 'sha': 'a' * 40, 'ref': 'refs/tags/v1.2.3',
+                    'event': 'push', 'workflow': 'codemyriad/zirmeto-nc/' + evidence.WORKFLOW,
                     'run_id': '12', 'attempt': '1'}
         self.policy_hash, self.manifest_hash = 'b' * 64, 'c' * 64
         self.config = 'sha256:' + 'd' * 64
@@ -110,21 +110,21 @@ class ReleaseTests(unittest.TestCase):
             platforms = {'linux/amd64': {'manifest_digest': 'sha256:' + 'f' * 64, 'config_digest': self.config}}
             if name == 'cpu':
                 platforms['linux/arm64'] = {'manifest_digest': 'sha256:' + '1' * 64, 'config_digest': 'sha256:' + '2' * 64}
-            self.images[name] = {'ref': f'ghcr.io/codemyriad/gocassini:1.2.3{("-cuda" if name == "cuda" else "")}',
+            self.images[name] = {'ref': f'ghcr.io/codemyriad/zirmeto-nc:1.2.3{("-cuda" if name == "cuda" else "")}',
                                  'digest': 'sha256:' + ('e' if name == 'cpu' else '3') * 64, 'platforms': platforms}
         self.jobs = {j: {'result': 'success'} for j in evidence.REQUIRED_JOBS}
         for name, job in [('cpu', 'build-image'), ('cuda', 'build-image-cuda')]:
             self.jobs[job]['outputs'] = {'digest': self.images[name]['digest']}
         self.records = []
         for stack in self.policy['baselines']:
-            self.records.append({'schema': 'cassini.compatibility.v1', 'scenario': evidence.SCENARIO, 'source': copy.deepcopy(self.src),
+            self.records.append({'schema': 'zirmeto.compatibility.v1', 'scenario': evidence.SCENARIO, 'source': copy.deepcopy(self.src),
                 'mode': 'baseline', 'policy_sha256': self.policy_hash, 'manifest_sha256': self.manifest_hash,
                 'stack': copy.deepcopy(stack), 'result': 'passed', 'exit_code': 0, 'cleanup': 'passed',
                 'checks': dict.fromkeys(evidence.REQUIRED_CHECKS, True), 'observed': {
                     'nextcloud_version': stack['nextcloud_version'],
                     'apps': {a: l['version'] for a, l in stack['apps'].items()},
                     'images': {s: {'ref': ref, 'config_id': self.config} for s, ref in stack['images'].items()},
-                    'cassini': {'config_id': self.config}}})
+                    'zirmeto': {'config_id': self.config}}})
         self.run = {'status': 'completed', 'conclusion': 'success', 'event': 'push', 'path': evidence.WORKFLOW,
                     'head_sha': self.src['sha'], 'head_branch': 'v1.2.3', 'head_repository': {'full_name': self.src['repository']},
                     'id': 12, 'run_attempt': 1}
@@ -175,7 +175,7 @@ class ReleaseTests(unittest.TestCase):
             lambda r: r['checks'].pop('embedded_browser'), lambda r: r['checks'].update(outsider_denied=False),
             lambda r: r['checks'].update(recording=1), lambda r: r['observed'].update(nextcloud_version='32.0.0'),
             lambda r: r['observed']['apps'].update(app_api='1.0.0'), lambda r: r['observed']['images'].pop('appapi-harp'),
-            lambda r: r['observed']['cassini'].update(config_id='sha256:' + '9' * 64)]
+            lambda r: r['observed']['zirmeto'].update(config_id='sha256:' + '9' * 64)]
         original = copy.deepcopy(self.records)
         for change in changes:
             self.records = copy.deepcopy(original)
@@ -187,10 +187,10 @@ class ReleaseTests(unittest.TestCase):
         # The containerd image store reports the pulled digest instead of the config digest.
         for pulled in (self.images['cpu']['digest'], self.images['cpu']['platforms']['linux/amd64']['manifest_digest']):
             for record in self.records:
-                record['observed']['cassini']['config_id'] = pulled
+                record['observed']['zirmeto']['config_id'] = pulled
             with self.subTest(pulled=pulled):
                 self.verify(self.build())
-        self.records[0]['observed']['cassini']['config_id'] = self.images['cpu']['platforms']['linux/arm64']['manifest_digest']
+        self.records[0]['observed']['zirmeto']['config_id'] = self.images['cpu']['platforms']['linux/arm64']['manifest_digest']
         with self.assertRaisesRegex(ValueError, 'tested CPU image differs'):
             self.build()
 

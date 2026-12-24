@@ -82,7 +82,7 @@ harness_stack_env_resolve() {
 
   # DEV-ONLY harness defaults below are committed test values. They are public
   # and must never be reused for real Nextcloud, Talk, signaling, TURN, or
-  # Cassini deployments.
+  # Zirmeto deployments.
   SIGNALING_URL="${SIGNALING_URL:-${CASSINI_HARNESS_SIGNALING_PUBLIC_URL:-}}"
   if [[ -z "$SIGNALING_URL" && -n "$CASSINI_HARNESS_PUBLIC_HOSTPORT" ]]; then
     SIGNALING_URL="https://${CASSINI_HARNESS_PUBLIC_HOST}:8443"

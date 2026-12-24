@@ -5,7 +5,7 @@ shaping: true
 # Make advertised Nextcloud support verifiable
 
 Date: 2026-09-20. Status: shape B implemented on `plan/nextcloud-compatibility`.
-Current qualification results: [PR #321](https://github.com/codemyriad/gocassini/pull/321).
+Current qualification results: [PR #321](https://github.com/codemyriad/zirmeto-nc/pull/321).
 
 ## Source
 
@@ -37,7 +37,7 @@ User's subsequent support-policy choice:
 
 ## Problem
 
-Cassini advertises Nextcloud 32–35, while automated Nextcloud integration runs
+Zirmeto advertises Nextcloud 32–35, while automated Nextcloud integration runs
 against a floating 33 image and pinned 34.0.0. A successful release does not
 currently establish that each advertised major passed installed-product tests.
 The oldest exact tested patch is not recorded in the inspected CI log.
@@ -48,7 +48,7 @@ recur on every upstream release even if we add the missing jobs once.
 ## Outcome
 
 A maintainer can open a release and answer which Nextcloud versions and app
-dependencies were exercised, which Cassini image ran, and what passed. Publishing
+dependencies were exercised, which Zirmeto image ran, and what passed. Publishing
 refuses incomplete or mismatched evidence. Adding an upstream major follows a
 repeatable qualification process.
 

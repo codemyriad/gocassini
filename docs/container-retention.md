@@ -10,8 +10,8 @@ The same page shows [storage usage by retention category and date](storage-usage
 
 ## Initial retention reminder
 
-Cassini is usable before an administrator saves retention settings. Administrators
-see a nonblocking **Choose how long Cassini keeps recordings** banner until the configuration
+Zirmeto is usable before an administrator saves retention settings. Administrators
+see a nonblocking **Choose how long Zirmeto keeps recordings** banner until the configuration
 has been saved or explicitly dismissed. **Review** opens the existing editor in
 **Operator → Storage**. Saving unchanged defaults is allowed on the first save.
 Merely visiting Storage does not acknowledge the reminder.
@@ -85,7 +85,7 @@ values. Only the selected mode applies.
 In the following paths:
 
 - `W` is the configured operator work root, for example
-  `/var/lib/cassini-operator/jobs`. Check the deployment's actual configuration.
+  `/var/lib/zirmeto-operator/jobs`. Check the deployment's actual configuration.
 - `J` is the logical job ID.
 - `A` is the attempt number, padded to at least three digits (`001`, `002`, ...).
 - A trailing `/` means **the entire directory and all its contents**, including
@@ -119,11 +119,11 @@ recorder, build options, and how far an attempt progressed. Typical contents are
 W/
   current/
     J.run/                         Recordings
-      cassini.json                 source bundle manifest
+      zirmeto.json                 source bundle manifest
       recording.mkv                captured audio/video container
       session/                     optional capture/session data
     J.meeting/                     Published meetings (on this server)
-      cassini.json
+      zirmeto.json
       meeting.webm
       transcript.words.v1.json
       manifest.json
@@ -352,7 +352,7 @@ iteration; completed deletions remain committed. A long pass may exceed a proxy'
 request timeout, so use a suitable client/proxy timeout when testing large archives.
 
 Installed Nextcloud deployments use the ADMIN-only AppAPI proxy route
-`/index.php/apps/app_api/proxy/gocassini/operator/storage/retention/sweep` with
+`/index.php/apps/app_api/proxy/zirmeto/operator/storage/retention/sweep` with
 normal authenticated admin requests. The manifest route must be registered via
 the same versioned update workflow described above.
 
@@ -375,8 +375,8 @@ unless finite policies are explicitly saved.
 More explicitly, these policies leave the following outside their scope:
 
 - Published Nextcloud Files, normally
-  `cassini/CassiniRecordings/meetings/J.opus`, including their shares.
-- The live local sink site, normally `/srv/cassini-site/published/`, its
+  `zirmeto/ZirmetoRecordings/meetings/J.opus`, including their shares.
+- The live local sink site, normally `/srv/zirmeto-site/published/`, its
   `catalog.json`, and its exported `meetings/` tree. The attempt `.site/` in the
   target table is separate staging.
 - Model caches, arbitrary orphan files, abandoned generic temporary directories,
@@ -395,15 +395,15 @@ Paths below are relative to the repository root:
 
 | Code | Responsibility |
 |---|---|
-| [retention_settings.go](../cassini-operator/internal/operator/retention_settings.go) | Defaults, validation, UTC deadlines, migration, atomic settings saves and revisions. |
-| [retention_worker.go](../cassini-operator/internal/operator/retention_worker.go) | Scheduling, job gates, category selection, age anchors and exact expiry targets. |
-| [attempt_paths.go](../cassini-operator/internal/operator/attempt_paths.go) | Canonical and attempt path construction. |
-| [retention_operations.go](../cassini-operator/internal/operator/retention_operations.go) | Locks, path validation, operation journal, deletion, availability updates and recovery. |
-| [retention.go](../cassini-operator/internal/operator/retention.go) | Successful duplicate cleanup and startup reconciliation. |
-| [retention_sweep_handler.go](../cassini-operator/internal/operator/retention_sweep_handler.go) | Manual sweep HTTP handler. |
-| [retention_availability.go](../cassini-operator/internal/operator/retention_availability.go) | Source readiness and source/output availability. |
-| [run.go](../cassini-operator/internal/operator/run.go) | Runtime startup, route registration and job-list source-expiry flag. |
-| [Operator.svelte](../cassini-app/src/Operator.svelte) | Job list badge, recording bar and rerun explanation. |
+| [retention_settings.go](../zirmeto-operator/internal/operator/retention_settings.go) | Defaults, validation, UTC deadlines, migration, atomic settings saves and revisions. |
+| [retention_worker.go](../zirmeto-operator/internal/operator/retention_worker.go) | Scheduling, job gates, category selection, age anchors and exact expiry targets. |
+| [attempt_paths.go](../zirmeto-operator/internal/operator/attempt_paths.go) | Canonical and attempt path construction. |
+| [retention_operations.go](../zirmeto-operator/internal/operator/retention_operations.go) | Locks, path validation, operation journal, deletion, availability updates and recovery. |
+| [retention.go](../zirmeto-operator/internal/operator/retention.go) | Successful duplicate cleanup and startup reconciliation. |
+| [retention_sweep_handler.go](../zirmeto-operator/internal/operator/retention_sweep_handler.go) | Manual sweep HTTP handler. |
+| [retention_availability.go](../zirmeto-operator/internal/operator/retention_availability.go) | Source readiness and source/output availability. |
+| [run.go](../zirmeto-operator/internal/operator/run.go) | Runtime startup, route registration and job-list source-expiry flag. |
+| [Operator.svelte](../zirmeto-app/src/Operator.svelte) | Job list badge, recording bar and rerun explanation. |
 
 ## Verification
 
@@ -411,11 +411,11 @@ From the repository root, with Go, npm dependencies and Playwright
 Chromium available:
 
 ```sh
-cd cassini-operator
+cd zirmeto-operator
 go test ./internal/operator -run 'TestRetention|TestPublishedPair|TestArtifactOperation'
 cd ..
-npm test --workspace cassini-app
-npm run build:all --workspace cassini-app
+npm test --workspace zirmeto-app
+npm run build:all --workspace zirmeto-app
 ```
 
 The browser tests use synthetic APIs, never real recordings. Retention tests

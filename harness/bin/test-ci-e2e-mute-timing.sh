@@ -32,7 +32,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MUTE_SH="$SCRIPT_DIR/ci-e2e-mute.sh"
-PUBLISHER_SH="$SCRIPT_DIR/../../cassini-go-recorder/e2e_with_publisher.sh"
+PUBLISHER_SH="$SCRIPT_DIR/../../zirmeto-go-recorder/e2e_with_publisher.sh"
 STREAM_VIDEO_SH="$SCRIPT_DIR/stream-video.sh"
 
 # ICE/connect budget assumed for the slowest joiner under CI load: the gap between

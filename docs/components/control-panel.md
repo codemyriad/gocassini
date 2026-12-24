@@ -1,7 +1,7 @@
 # Control panel
 
-The control panel is the **Operator** section of `cassini-app`, alongside the
-meeting browser in the unified Cassini app. Only administrators can open it
+The control panel is the **Operator** section of `zirmeto-app`, alongside the
+meeting browser in the unified Zirmeto app. Only administrators can open it
 in Nextcloud.
 
 It is for:
@@ -154,7 +154,7 @@ Current rerun behavior:
 Run the control panel against a local operator:
 
 ```bash
-cd cassini-app
+cd zirmeto-app
 CASSINI_OPERATOR_URL=http://127.0.0.1:4000 npm run dev
 ```
 
@@ -167,7 +167,7 @@ export CASSINI_OPERATOR_BASE_PATH=/api/operator
 Build and preview:
 
 ```bash
-cd cassini-app
+cd zirmeto-app
 npm run build
 CASSINI_OPERATOR_URL=http://127.0.0.1:4000 npm run preview
 ```

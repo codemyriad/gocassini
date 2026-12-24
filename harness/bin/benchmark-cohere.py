@@ -58,7 +58,7 @@ def observe_gpu(container):
 
 
 def checked_commit():
-    if output("git", "status", "--porcelain", "--", "cassini-go-recorder", "harness/bin/benchmark-cohere.py"):
+    if output("git", "status", "--porcelain", "--", "zirmeto-go-recorder", "harness/bin/benchmark-cohere.py"):
         raise SystemExit("Commit changes to the recorder and probe before benchmarking")
     return output("git", "rev-parse", "HEAD")
 
@@ -92,7 +92,7 @@ def measure(args, work):
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise SystemExit(f"Unexpected fixture digest for {name}")
 
-    output("go", "-C", "cassini-go-recorder", "test", "-c", "-o", work / "probe",
+    output("go", "-C", "zirmeto-go-recorder", "test", "-c", "-o", work / "probe",
            "./internal/transcribe")
     if commit != checked_commit():
         raise SystemExit("Recorder checkout changed during build")
@@ -110,7 +110,7 @@ def measure(args, work):
         if not (drivers / "libcuda.so.1").is_file():
             raise SystemExit("Missing libcuda.so.1")
         flags += ["--device=/dev/nvidia0", "--device=/dev/nvidiactl", "--device=/dev/nvidia-uvm",
-                  "-v", f"{drivers}:/run/nvidia:ro", "-e", "LD_LIBRARY_PATH=/run/nvidia:/opt/cassini/lib"]
+                  "-v", f"{drivers}:/run/nvidia:ro", "-e", "LD_LIBRARY_PATH=/run/nvidia:/opt/zirmeto/lib"]
     else:
         flags += ["--gpus", "all"]
     cache = output("docker", "volume", "create")

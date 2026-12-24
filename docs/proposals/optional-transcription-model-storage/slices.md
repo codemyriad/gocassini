@@ -13,7 +13,7 @@ Implementation status: all four slices have code in D-797. See the [operator gui
 | Slice | Mechanism | Shape parts | Demo |
 |---|---|---|---|
 | V1 | Publish playable recordings with transcription off | B1, B2 | Turn transcription off, record a call with no accessible model files, and open the published audio with an explicit skipped state. |
-| V2 | 🟡 Install from Settings or copied files | B3, B4, B5, B6, B8 (raw import) | Download from dist.gocassini.com and watch progress to Ready. On a disconnected target, import a copied archive/directory plus VAD and show the same Ready state. |
+| V2 | 🟡 Install from Settings or copied files | B3, B4, B5, B6, B8 (raw import) | Download from dist.zirmeto.talk and watch progress to Ready. On a disconnected target, import a copied archive/directory plus VAD and show the same Ready state. |
 | V3 | 🟡 Recover acquisition, prepare offline packs, and safely activate | B1, B3, B4, B6, B8 | Recover an interrupted download. Pack a model on a connected machine, manually transfer it, import offline, and enable transcription. Completion of either acquisition path leaves Off unchanged until activation. |
 | V4 | 🟡 Ship model-free images with upgrade and air-gap proofs | B5, B7, B8 | Upgrade a configured installation and transcribe with zero model requests. On a never-connected installation, demonstrate both audio-only operation and transcription after local import. |
 
@@ -52,7 +52,7 @@ Acceptance:
 
 Add the catalogue and revision store behind a recorder model-store CLI, with versioned JSON progress. The operator creates a dedicated durable queue/worker and exposes ADMIN endpoints. The settings panel shows a real job from explicit selection through download, checksum verification, extraction, and recognizer readiness.
 
-Add local-only `cassini models import` for an official archive or extracted directory and its VAD dependency. Reuse the catalogue, verifier, writer lock, staging/publish rules, and target-runtime probe. The CLI reports its own progress; Settings discovers the resulting receipt without a fake network job or a restart. Package input and `models pack` follow in V3.
+Add local-only `zirmeto-nc models import` for an official archive or extracted directory and its VAD dependency. Reuse the catalogue, verifier, writer lock, staging/publish rules, and target-runtime probe. The CLI reports its own progress; Settings discovers the resulting receipt without a fake network job or a restart. Package input and `models pack` follow in V3.
 
 Distribution is now live: embed its schema-v2 catalogue, pin model/VAD revisions, and acquire individual seekable Zstandard files with compressed/decompressed hashes. Keep simple revision directories and reuse matching local files without a blob/refcount service. All 12 artifact range/ETag checks and real Fast/Balanced CPU probes passed; image and deployment checks remain.
 
@@ -88,7 +88,7 @@ Acceptance:
 
 Finish the recovery behavior, range semantics, Cancel/Retry, and activation rules. Enable/Use accepts only a revision prepared for the selected runtime/device. A download finishing never changes the saved policy. Capture that policy at build admission and make meeting builds resolve installed files only.
 
-Add `cassini models pack` and the `cassini.model-pack.v1` tar contract from B8. A connected preparation host reuses verified local files or downloads the selected catalogue model and VAD from the CDN. It verifies and writes a complete transferable package without probing a GPU or changing its own settings. The target's local import accepts the manually transferred package, checks it against its shipped catalogue, and probes on the actual target runtime.
+Add `zirmeto-nc models pack` and the `cassini.model-pack.v1` tar contract from B8. A connected preparation host reuses verified local files or downloads the selected catalogue model and VAD from the CDN. It verifies and writes a complete transferable package without probing a GPU or changing its own settings. The target's local import accepts the manually transferred package, checks it against its shipped catalogue, and probes on the actual target runtime.
 
 | ID | Affordance added/extended | Control | Wires out | Returns to |
 |---|---|---|---|---|

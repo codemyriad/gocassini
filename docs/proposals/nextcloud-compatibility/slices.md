@@ -4,7 +4,7 @@ shaping: true
 
 # Nextcloud compatibility — slices
 
-Status: selected shape B implemented; [PR #321](https://github.com/codemyriad/gocassini/pull/321)
+Status: selected shape B implemented; [PR #321](https://github.com/codemyriad/zirmeto-nc/pull/321)
 holds current qualification results. The user confirmed
 two weeks for one engineer and support for maintained majors, currently 33–35,
 with explicit retirement of 32. This document follows the authoritative
@@ -13,7 +13,7 @@ with explicit retirement of 32. This document follows the authoritative
 Initial V2 execution passed on 34.0.0 and 35.0.0; 35 is now the reference.
 The AppAPI 33 daemon-metadata fix allowed its complete recording/restart path
 to pass. Requalification includes clicking the Nextcloud welcome dialog's Close
-button and Cassini's actual Play button. The matrix aggregate accepts only a
+button and Zirmeto's actual Play button. The matrix aggregate accepts only a
 complete pass, including that browser interaction.
 
 V1 and V3 have offline refusal tests, an exact-attempt ZIP handoff test and an
@@ -32,9 +32,9 @@ bet; the builder owns implementation details within these boundaries.
 | ID | Slice | Shape parts | Demonstration |
 |---|---|---|---|
 | V1 | A support claim has an executable definition | B1 | Change the manifest to an unlisted major and see a named failing check; restore it and see the exact expected matrix and minimum. |
-| V2 | Advertised versions run the installed product | B2, B3 | Open Actions and inspect real 33, 34 and 35 results, exact stack identities, embedded-browser evidence and access assertions for one Cassini artifact. |
+| V2 | Advertised versions run the installed product | B2, B3 | Open Actions and inspect real 33, 34 and 35 results, exact stack identities, embedded-browser evidence and access assertions for one Zirmeto artifact. |
 | V3 | A release must carry matching evidence | B4 | A release dry run accepts complete matching evidence; removing a major or changing the digest blocks before approval or publication. |
-| V4 | Upstream drift becomes visible | B5 | Dispatch a moving-patch or preview run, see dependency differences and a result, then reproduce it using the recorded stack and Cassini digest. |
+| V4 | Upstream drift becomes visible | B5 | Dispatch a moving-patch or preview run, see dependency differences and a result, then reproduce it using the recorded stack and Zirmeto digest. |
 
 ## V1: A support claim has an executable definition
 
@@ -71,13 +71,13 @@ Begin with the riskiest row, 35, on a dedicated hosted runner. Extend the existi
 installed CPU scenario rather than creating a second recording implementation.
 Make the stack override survive pre-pull, CLI setup, registration and teardown.
 Add a minimal Chromium check that signs in to the real Nextcloud instance, opens
-the Cassini embedded route, sees an expected app element and can load a published
+the Zirmeto embedded route, sees an expected app element and can load a published
 recording. Keep API-level participant/outsider and admin-route access assertions.
 
 The baseline bootstrap installs the inventory's pinned app archives, checks
 their hashes and enabled versions, and fails on silent substitutions. Record
 server/app/image observations before cleanup, including failures. Reuse the
-same built Cassini image across rows. On PRs, retain the current image-artifact
+same built Zirmeto image across rows. On PRs, retain the current image-artifact
 handoff rather than publishing PR images to GHCR.
 
 Run the reference and exact minimum on ordinary relevant PRs, all baselines for
@@ -91,7 +91,7 @@ and is never eligible as release evidence. Preserve the other required checks.
 |---|---|---|---|---|---|---|
 | U3 | P2 | Actions summary | Per-version results, observed stack and diagnostic links | Render | — | — |
 | U4 | P2 | Workflow dispatch | Run baseline or preview qualification | Submit | N2 | — |
-| N2 | P2 | Proposed shared compatibility runner | Resolve requested stack; load exact Cassini image; run installed scenario and browser assertion | Call / schedule in V4 | N3 | — |
+| N2 | P2 | Proposed shared compatibility runner | Resolve requested stack; load exact Zirmeto image; run installed scenario and browser assertion | Call / schedule in V4 | N3 | — |
 | N3 | P2 | Proposed evidence collector / aggregator | Observe versions; validate required rows and existing product jobs; write result/index even on failure | Call / job finalization | S1 | U3 |
 | S1 | P2 | Actions artifacts | Run evidence keyed by source run and attempt | N3 writes | — | N4 in V3 |
 
@@ -103,7 +103,7 @@ duration and runner-minutes; do not widen timeouts or add success-seeking retrie
 to disguise product failures.
 
 Demo: each version row opens to a report containing actual Nextcloud and app
-versions, a real installed-product result and the same Cassini artifact identity.
+versions, a real installed-product result and the same Zirmeto artifact identity.
 Screenshots/traces demonstrate embedded rendering; HTTP 200 alone is insufficient.
 
 ## V3: A release must carry matching evidence
@@ -146,7 +146,7 @@ throwaway app-store release just to demonstrate the gate.
 ## V4: Upstream drift becomes visible
 
 Extend U4/N2/N3 with scheduled and manual canary modes. Daily runs use a known
-qualified Cassini image digest and resolve newer supported patch/dependency
+qualified Zirmeto image digest and resolve newer supported patch/dependency
 inputs; previews are explicitly configured as they become available. Capture
 the resolved inputs before executing so a failure can be replayed. Reuse the
 baseline fixture and assertions. Keep preview-manifest overrides visible and
@@ -155,13 +155,13 @@ ineligible for production release evidence.
 | ID | Place | Component | Affordance | Control | Wires Out | Returns To |
 |---|---|---|---|---|---|---|
 | U4 | P2 | Workflow dispatch | 🟡 Run baseline or preview qualification | Submit | N2 | — |
-| N2 | P2 | Shared compatibility runner | 🟡 Resolve requested stack; load exact Cassini image; run installed scenario and browser assertion | Call / schedule | N3 | — |
+| N2 | P2 | Shared compatibility runner | 🟡 Resolve requested stack; load exact Zirmeto image; run installed scenario and browser assertion | Call / schedule | N3 | — |
 | N3 | P2 | Evidence collector / aggregator | 🟡 Observe versions; validate required rows and existing product jobs; write result/index even on failure | Call / job finalization | S1 | U3 |
 
 Rows retain the authoritative breadboard identity; 🟡 marks the scheduled/preview
 behavior added in this slice. No new interface is required.
 
-Verification: run a changed upstream stack against the frozen Cassini image,
+Verification: run a changed upstream stack against the frozen Zirmeto image,
 replay the exact captured inputs, and show that a failed canary neither blocks
 ordinary PR merging nor counts as a successful release baseline. Use a known
 version override to demonstrate the mechanism if 36 is unavailable. Keep an

@@ -4,7 +4,7 @@
 # preparation to D-493's canonical harness_prepare_exapp_image helper. That
 # helper derives the "as if pulled from ghcr.io" image tag from info.xml and
 # applies the build/reuse-local/pull policy. A direct helper call or hardcoded
-# tag in the wrapper would let its setup drift from `cassini dev stack`.
+# tag in the wrapper would let its setup drift from `zirmeto-nc dev stack`.
 #
 # Fast and offline: no docker, no compose. Run directly:
 #   ./harness/bin/test-exapp-image-ref.sh
@@ -33,7 +33,7 @@ cat > "$TMP_DIR/info.xml" <<'XML'
   <external-app>
     <docker-install>
       <registry>ghcr.io</registry>
-      <image>codemyriad/gocassini</image>
+      <image>codemyriad/zirmeto-nc</image>
       <image-tag>9.9.9-test</image-tag>
     </docker-install>
   </external-app>
@@ -43,14 +43,14 @@ got="$(exapp_image_tag "$TMP_DIR/info.xml")"
 [[ "$got" == "9.9.9-test" ]] || fail "expected tag 9.9.9-test, got '$got'"
 
 # 2. Fails loudly when the manifest has no <image-tag> (defensive guard:
-#    a silently-empty tag would docker-tag `gocassini:` and confuse AppAPI).
+#    a silently-empty tag would docker-tag `zirmeto:` and confuse AppAPI).
 cat > "$TMP_DIR/notag.xml" <<'XML'
 <?xml version="1.0"?>
 <info>
   <external-app>
     <docker-install>
       <registry>ghcr.io</registry>
-      <image>codemyriad/gocassini</image>
+      <image>codemyriad/zirmeto-nc</image>
     </docker-install>
   </external-app>
 </info>
@@ -82,8 +82,8 @@ grep -q 'CASSINI_HARNESS_EXAPP_IMAGE_MODE:-reuse-local' "$setup_sh" \
 if grep -q 'exapp_image_tag' "$setup_sh"; then
   fail "manual-test-setup.sh directly parses the manifest instead of delegating"
 fi
-if grep -nE 'gocassini:(latest|[0-9]+\.[0-9]+\.[0-9]+)' "$setup_sh"; then
-  fail "manual-test-setup.sh hardcodes a gocassini image tag (see line above)"
+if grep -nE 'zirmeto:(latest|[0-9]+\.[0-9]+\.[0-9]+)' "$setup_sh"; then
+  fail "manual-test-setup.sh hardcodes a zirmeto image tag (see line above)"
 fi
 
 # 5. The canonical helper owns manifest extraction and composes, rather than
@@ -95,9 +95,9 @@ grep -qF 'info_xml="$(harness_exapp_info_xml_path)"' "$stack_sh" \
 grep -qF 'image_tag="$(exapp_image_tag "$info_xml")"' "$stack_sh" \
   || fail "canonical image helper does not derive image-tag from selected info.xml"
 # shellcheck disable=SC2016 # The pattern intentionally matches source text.
-grep -qF 'image_as_production="ghcr.io/codemyriad/gocassini:${image_tag}"' "$stack_sh" \
+grep -qF 'image_as_production="ghcr.io/codemyriad/zirmeto-nc:${image_tag}"' "$stack_sh" \
   || fail "canonical image helper does not compose the manifest-derived tag"
-if grep -nE 'image_as_production=.*gocassini:(latest|[0-9]+\.[0-9]+\.[0-9]+)' "$stack_sh"; then
+if grep -nE 'image_as_production=.*zirmeto:(latest|[0-9]+\.[0-9]+\.[0-9]+)' "$stack_sh"; then
   fail "canonical image helper hardcodes a floating or release tag (see line above)"
 fi
 

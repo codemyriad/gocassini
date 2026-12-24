@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 #
-# Shared helpers for the Cassini release version ladder.
+# Shared helpers for the Zirmeto release version ladder.
 #
 # The release version lives in appinfo/info.xml as <version>, and the AppAPI
 # Docker <image-tag> must stay equal to it (CI's prepare job rejects

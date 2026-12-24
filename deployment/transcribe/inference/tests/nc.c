@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Exercise the installed CPU bundle with no link-time dependency on ggml
-// or transcribe. Keep this list in sync with gocassini's cohere_cgo.go.
+// or transcribe. Keep this list in sync with zirmeto's cohere_cgo.go.
 #include "transcribe.h"
 #include <dlfcn.h>
 #include <stdio.h>

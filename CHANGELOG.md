@@ -1,7 +1,7 @@
 # Changelog
 
-Every change to Cassini, in detail: the developer record. The curated notes for
-people who run Cassini are at https://gocassini.com/changelog, and the App Store
+Every change to Zirmeto, in detail: the developer record. The curated notes for
+people who run Zirmeto are at https://gocassini.com/changelog, and the App Store
 and GitHub releases show those (see [`docs/release-notes.md`](docs/release-notes.md)).
 
 This project follows semantic versioning for Nextcloud App Store releases.

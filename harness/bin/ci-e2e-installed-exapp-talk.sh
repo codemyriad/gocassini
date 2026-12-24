@@ -15,18 +15,18 @@ PROJECT_NAME="${PROJECT_NAME:-spreedtest}"
 DURATION="${DURATION:-30}"
 JOB_TIMEOUT="${JOB_TIMEOUT:-1200}"
 POLL_INTERVAL="${POLL_INTERVAL:-5}"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-installed-e2e-$(date -u +%Y%m%dT%H%M%S)-$$}"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-installed-e2e-$(date -u +%Y%m%dT%H%M%S)-$$}"
 MANIFEST_PATH="${D453_MANIFEST_PATH:-$REPO_ROOT/appinfo/info.xml}"
 MEDIA_PREFIX="${MEDIA_PREFIX:-$REPO_ROOT/harness/media/processed/showcase-lantern-festival-v1/mira}"
 EXPECT_CONFIG_FAILURE="${D453_EXPECT_CONFIG_FAILURE:-0}"
 EXPECT_GPU_UNAVAILABLE="${CASSINI_EXPECT_GPU_UNAVAILABLE:-0}"
 FAIL_AT="${D453_FAIL_AT:-}"
-CANONICAL_LOCAL_IMAGE="cassini-exapp:e2e-v3-cpu-gpu"
+CANONICAL_LOCAL_IMAGE="zirmeto-exapp:e2e-v3-cpu-gpu"
 # The AppAPI proxy base for the installed ExApp. Hoisted here (it is a constant,
 # with no post-stack dependency) so the D-403 sensitivity control can probe
 # /operator/status at the stack-up failure boundary, where the container is
 # still live but the positive assertions below have not been reached.
-PROXY_URL="http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini"
+PROXY_URL="http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto"
 PRODUCTION_IMAGE="$(exapp_image_ref "$MANIFEST_PATH")"
 APP_VERSION="$(exapp_app_version "$MANIFEST_PATH")"
 RESULT="failed"
@@ -46,7 +46,7 @@ STACK_STARTED=0
 STACK_TOPOLOGY=(
   --public-mode local-http
   --services full
-  --cassini installed-exapp
+  --zirmeto installed-exapp
   --recording-backend installed-exapp
 )
 
@@ -106,28 +106,28 @@ collect_diagnostics() {
   docker ps -a --no-trunc >"$LOG_DIR/docker-ps.txt" 2>&1
   docker image inspect "$IMAGE_REF" >"$LOG_DIR/source-image.json" 2>&1
   docker image inspect "$PRODUCTION_IMAGE" >"$LOG_DIR/production-image.json" 2>&1
-  docker inspect nc_app_gocassini >"$LOG_DIR/installed-container.json" 2>&1
-  docker logs nc_app_gocassini >"$LOG_DIR/installed-container.log" 2>&1
+  docker inspect nc_app_zirmeto >"$LOG_DIR/installed-container.json" 2>&1
+  docker logs nc_app_zirmeto >"$LOG_DIR/installed-container.log" 2>&1
   compose ps -a >"$LOG_DIR/compose-ps.txt" 2>&1
   compose logs --no-color >"$LOG_DIR/compose.log" 2>&1
   daemon_metadata >"$LOG_DIR/daemon.json" 2>"$LOG_DIR/daemon.err"
   curl -sS -u admin:admin \
-    "http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini/operator/status" \
+    "http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto/operator/status" \
     >"$LOG_DIR/operator-status.json" 2>"$LOG_DIR/operator-status.err"
   curl -sS -u admin:admin \
-    "http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini/operator/jobs" \
+    "http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto/operator/jobs" \
     >"$LOG_DIR/jobs.json" 2>"$LOG_DIR/jobs.err"
   curl -sS -u admin:admin \
-    "http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini/published/catalog.json" \
+    "http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto/published/catalog.json" \
     >"$LOG_DIR/catalog.json" 2>"$LOG_DIR/catalog.err"
   set -e
 }
 
 verify_cleanup() {
   local leaked=0
-  if docker ps -a --format '{{.Names}}' | grep -Eq "^(nc_app_gocassini|appapi-harp|${PROJECT_NAME}-)"; then
+  if docker ps -a --format '{{.Names}}' | grep -Eq "^(nc_app_zirmeto|appapi-harp|${PROJECT_NAME}-)"; then
     docker ps -a --format '{{.Names}} {{.Status}}' \
-      | grep -E "^(nc_app_gocassini|appapi-harp|${PROJECT_NAME}-)" \
+      | grep -E "^(nc_app_zirmeto|appapi-harp|${PROJECT_NAME}-)" \
       >"$LOG_DIR/leaked-containers.txt" || true
     leaked=1
   fi
@@ -136,9 +136,9 @@ verify_cleanup() {
     leaked=1
   fi
   if docker volume ls --format '{{.Name}}' \
-    | grep -Eq "^(nc_app_gocassini_data|${PROJECT_NAME}_(db_data|nextcloud_data|appapi_harp_certs))$"; then
+    | grep -Eq "^(nc_app_zirmeto_data|${PROJECT_NAME}_(db_data|nextcloud_data|appapi_harp_certs))$"; then
     docker volume ls --format '{{.Name}}' \
-      | grep -E "^(nc_app_gocassini_data|${PROJECT_NAME}_(db_data|nextcloud_data|appapi_harp_certs))$" \
+      | grep -E "^(nc_app_zirmeto_data|${PROJECT_NAME}_(db_data|nextcloud_data|appapi_harp_certs))$" \
       >"$LOG_DIR/leaked-volumes.txt" || true
     leaked=1
   fi
@@ -183,9 +183,9 @@ finish() {
   ci_phase_end
   ci_phase_begin "Tear down and verify cleanup"
   if (( STACK_STARTED == 1 )); then
-    log "tearing down through cassini dev stack"
+    log "tearing down through zirmeto-nc dev stack"
     CASSINI_HARNESS_INFO_XML="$MANIFEST_PATH" PROJECT_NAME="$PROJECT_NAME" \
-      "$REPO_ROOT/bin/cassini" dev stack down --volumes "${STACK_TOPOLOGY[@]}" \
+      "$REPO_ROOT/bin/zirmeto-nc" dev stack down --volumes "${STACK_TOPOLOGY[@]}" \
       >"$LOG_DIR/stack-down.log" 2>&1 || { rc=1; cleanup_rc=1; }
   fi
   if verify_cleanup; then CLEANUP_RESULT="passed"; else CLEANUP_RESULT="failed"; rc=1; cleanup_rc=1; fi
@@ -225,7 +225,7 @@ log "exact image prepared: $IMAGE_REF -> $SOURCE_IMAGE_ID"
 STACK_STARTED=1
 ci_phase_begin "Prepare host CLI and install locked stack"
 if ! CASSINI_HARNESS_INFO_XML="$MANIFEST_PATH" PROJECT_NAME="$PROJECT_NAME" \
-  "$REPO_ROOT/bin/cassini" dev stack up \
+  "$REPO_ROOT/bin/zirmeto-nc" dev stack up \
     "${STACK_TOPOLOGY[@]}" \
     --exapp-image-mode reuse-local \
     --reset \
@@ -256,7 +256,7 @@ if ! CASSINI_HARNESS_INFO_XML="$MANIFEST_PATH" PROJECT_NAME="$PROJECT_NAME" \
     log "D-403 sensitivity control passed: signaling secret reported unconfigured, recording never attempted"
     exit 0
   fi
-  fail "cassini dev stack up failed"
+  fail "zirmeto-nc dev stack up failed"
 fi
 
 ci_phase_end
@@ -268,8 +268,8 @@ printf '%s\n' "$daemon_json" >"$LOG_DIR/daemon-asserted.json"
 jq -e 'length == 1 and .[0].name == "harp_local" and .[0].deploy_id == "docker-install" and .[0].harp == true' \
   <<<"$daemon_json" >/dev/null || fail "AppAPI daemon is not the expected HaRP docker-install owner"
 
-docker inspect nc_app_gocassini >/dev/null 2>&1 || fail "AppAPI/HaRP did not create nc_app_gocassini"
-INSTALLED_IMAGE_ID="$(docker inspect nc_app_gocassini --format '{{.Image}}')"
+docker inspect nc_app_zirmeto >/dev/null 2>&1 || fail "AppAPI/HaRP did not create nc_app_zirmeto"
+INSTALLED_IMAGE_ID="$(docker inspect nc_app_zirmeto --format '{{.Image}}')"
 production_id="$(docker image inspect "$PRODUCTION_IMAGE" --format '{{.Id}}')"
 [[ "$production_id" == "$SOURCE_IMAGE_ID" ]] || fail "manifest production tag does not identify exact IMAGE_REF"
 [[ "$INSTALLED_IMAGE_ID" == "$SOURCE_IMAGE_ID" ]] \
@@ -325,7 +325,7 @@ jq -e --argjson runs "$validator_runs" '.result == "passed" and (.runs | length)
 ci_phase_end
 if [[ -n "${CASSINI_COMPAT_LOCK:-}" ]]; then
   ci_phase_begin "Verify embedded browser playback"
-  node "$REPO_ROOT/cassini-app/scripts/check-installed-browser.mjs" \
+  node "$REPO_ROOT/zirmeto-app/scripts/check-installed-browser.mjs" \
     "$validator_summary" "$LOG_DIR/browser"
   ci_phase_end
 fi

@@ -53,7 +53,7 @@ on a machine with CUDA 12.9.1's `cuobjdump`, run
 ```
 
 The base image build also runs `deployment/sherpa/check-cuda-runtime.sh
-/opt/cassini/lib --cohere`. This resolves the library dependencies without
+/opt/zirmeto/lib --cohere`. This resolves the library dependencies without
 a GPU. The recorder smoke test later transcribes speech on a real GPU.
 
 ## Refreshing the source

@@ -37,10 +37,10 @@ manifest_children() {
 case "${1:-}" in
   images|cuda-base)
     if [[ "$1" == cuda-base ]]; then
-      PACKAGE=gocassini-cuda-base
+      PACKAGE=zirmeto-nc-cuda-base
       KEEP="${KEEP:-5}"
     else
-      PACKAGE=gocassini
+      PACKAGE=zirmeto
       KEEP="${KEEP:-10}"
     fi
     UNTAGGED_GRACE_SECONDS="${UNTAGGED_GRACE_SECONDS:-7200}"
@@ -134,7 +134,7 @@ case "${1:-}" in
     done < "$tmp/candidates.tsv"
     ;;
   verify)
-    PACKAGE=gocassini
+    PACKAGE=zirmeto
     echo "${GH_TOKEN}" | docker login ghcr.io -u "${OWNER}" --password-stdin >/dev/null
 
     # Written by the Prune step from the same predicate it keeps by. A

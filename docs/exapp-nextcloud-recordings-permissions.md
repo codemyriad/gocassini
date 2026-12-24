@@ -1,13 +1,13 @@
 # Recording permissions in Nextcloud
 
-Cassini uses one permission model for installed ExApps. Every recording belongs
-to the dedicated `cassini` account in its private `CassiniRecordings/meetings`
-folder. Cassini gives the Talk room's Nextcloud users, groups, and Teams direct
+Zirmeto uses one permission model for installed ExApps. Every recording belongs
+to the dedicated `zirmeto` account in its private `ZirmetoRecordings/meetings`
+folder. Zirmeto gives the Talk room's Nextcloud users, groups, and Teams direct
 Files shares on the recording. A public Talk room grants reshare permission to
 those recipients, including members reached through a group or Team share,
 when the instance permits it. A recipient may then create a public link if
 Nextcloud permits link sharing. Guests without an account receive no Files
-share. Cassini itself does not create public links.
+share. Zirmeto itself does not create public links.
 
 ## Who the recording is shared with
 
@@ -57,18 +57,18 @@ the option behave as if it were on.
 
 ## Access checks
 
-The meeting list starts from the caller's current Nextcloud shares. Cassini's
+The meeting list starts from the caller's current Nextcloud shares. Zirmeto's
 local SQLite metadata index supplies titles and dates, but it cannot make a
 recording visible. On audio, transcript, annotation, search, and context reads,
-Cassini resolves the current share and asks Nextcloud to read the file as the
-caller. Removing access in Nextcloud removes it in Cassini. Nextcloud's handling
+Zirmeto resolves the current share and asks Nextcloud to read the file as the
+caller. Removing access in Nextcloud removes it in Zirmeto. Nextcloud's handling
 of downstream reshares and instance-wide reshare policy applies.
 
-Anyone who can read a recording can add or remove its shared Cassini marks and
+Anyone who can read a recording can add or remove its shared Zirmeto marks and
 tags. Each annotation request checks the caller's current share before it
 accepts a change.
 
-The `cassini` account can read all recordings because it owns them. Cassini
+The `zirmeto` account can read all recordings because it owns them. Zirmeto
 requires its Files root to be a private directory before publishing. If a share
 cannot be made for the meeting starter, publication fails. Any other recipient
 Nextcloud refuses — an individual, a group or a Team, typically because of an
@@ -82,38 +82,38 @@ A share that was made may still be waiting for the person. Nextcloud lets an
 account accept shared files by hand (Personal settings › Sharing), and an
 administrator can make that the rule for everyone. Until the person accepts,
 the recording is in none of their lists, and Nextcloud's notification shows
-the share with Accept and Decline. Cassini tells them too: `GET
+the share with Accept and Decline. Zirmeto tells them too: `GET
 operator/setup` (USER) carries the caller's waiting recording shares and
 their refusals as `sharing`, and Browse lists the waiting ones with **Accept**
 for one and **Accept all** for the lot. Accepting goes through `POST
 operator/shares/accept` (USER): the operator accepts as the person, through
 Nextcloud's own pending-share endpoint, and only shares that are in that
-person's own pending list and are Cassini's recordings. Nothing is accepted
+person's own pending list and are Zirmeto's recordings. Nothing is accepted
 unasked, and never for anyone else. A published recording Nextcloud refused
 the person, and one they started that was not published because Nextcloud
 refused them, are listed in `sharing` one meeting at a time
 (`refused_meetings` and `refused_started_meetings`: job, title, room,
 start); `POST operator/shares/dismiss` (USER) records that the person
 dismissed one, by person and meeting, and hides it from nobody else. Every recording share carries a note
-naming the meeting, its date and its length ("Cassini meeting recording —
+naming the meeting, its date and its length ("Zirmeto meeting recording —
 Weekly sync, Friday 30 October 2026, 10:00 UTC (42 min). Open it in
-Cassini."), so the file is recognisable in Files and the share email, whose
+Zirmeto."), so the file is recognisable in Files and the share email, whose
 heading shows only the file's name, says what it is; the notification itself
 does not show the note. The note is in English for every recipient.
 
-Nextcloud's sharing settings apply to the `cassini` account like to anyone:
+Nextcloud's sharing settings apply to the `zirmeto` account like to anyone:
 "Allow apps to use the Share API", "Exclude some groups from sharing" /
 "Limit sharing to some groups", "Restrict users to only share with users in
 their groups" (with its ignored groups) and "Allow sharing with groups". The
-**Recording sharing** check in Doctor reads them, and `cassini`'s groups, and
-names the setting and the remedy when they stop Cassini sharing recordings.
+**Recording sharing** check in Doctor reads them, and `zirmeto`'s groups, and
+names the setting and the remedy when they stop Zirmeto sharing recordings.
 With the Share API off, the storage check itself stops at the share API, so
 the **Recording storage** row names that setting instead.
 
 Nextcloud limits how many shares one account may create: 20 in any 10
-minutes, for every account, refused attempts included. Cassini creates every
-recording share as `cassini`, so a meeting with more than 20 recipients, or
-several meetings ending together, reach that limit. Cassini then publishes
+minutes, for every account, refused attempts included. Zirmeto creates every
+recording share as `zirmeto`, so a meeting with more than 20 recipients, or
+several meetings ending together, reach that limit. Zirmeto then publishes
 anyway and records who the limit held back; the run says so and Doctor
 counts those meetings. Nobody in that list is told they were refused,
 because they were not. **Re-share with the room** on the run shares with them
@@ -133,11 +133,11 @@ Under "Restrict users to only share with users in their groups", Nextcloud
 also removes shares on its own. When an account leaves a group, Nextcloud
 deletes every person-to-person share between that account and anyone it no
 longer shares a group with, both directions, at once and without a
-notification. If `cassini` leaves a group, every recording shared with
+notification. If `zirmeto` leaves a group, every recording shared with
 people reachable only through that group disappears from their lists; the
 run still records the meeting as shared. **Re-share with the room** puts the
 shares back where Nextcloud still allows them. Group shares themselves are
-not removed. Doctor's advice to add `cassini` to a group says to keep it
+not removed. Doctor's advice to add `zirmeto` to a group says to keep it
 there, because removing it later removes people's access this way.
 
 The installed app creates no remote `catalog.json` and needs neither Team
@@ -147,7 +147,7 @@ folders nor the Everyone Group app. The local static exporter still uses
 ## Imported meetings
 
 A portable meeting file brought in through the viewer's Import tab or with
-`cassini-operator import-meeting` (D-828) follows the same model. The importer
+`zirmeto-operator import-meeting` (D-828) follows the same model. The importer
 chooses the audience at import time: nobody (the importer alone), or selected
 users, groups, and Teams — the importer always receives a share, as the
 recording starter does. A refused importer, group or Team fails the import; a
@@ -165,10 +165,10 @@ source installation is not shown; it is kept on the import record only.
 ## Uploaded recordings
 
 An audio recording made anywhere (mp3, m4a, wav, ogg/opus, flac, webm and
-the like) can be added in the same Import tab, and Cassini builds a meeting
+the like) can be added in the same Import tab, and Zirmeto builds a meeting
 from it (#505). The person uploading gives it a title and, optionally, when
 it started; the operator converts the first audio track, builds it with the
-ordinary `cassini build` and this server's transcription and summary
+ordinary `zirmeto-nc build` and this server's transcription and summary
 settings, then delivers it as above, with the same audience choice and the
 uploader always shared with. The result is listed under **Uploaded meetings**
 with an Uploaded badge, not with imported ones.
@@ -184,7 +184,7 @@ with an Uploaded badge, not with imported ones.
   from a local file of the containers offered: the file cannot make the
   build open another file or a URL. The build gets none of the operator's
   own credentials.
-- A Cassini file that is damaged, or from a newer Cassini, is refused as
+- A Zirmeto file that is damaged, or from a newer Zirmeto, is refused as
   such rather than built as plain audio.
 
 ## Storage and scale

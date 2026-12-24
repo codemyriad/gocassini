@@ -1,5 +1,5 @@
 services:
-  cassini-operator:
+  zirmeto-operator:
     build:
       context: ..
       dockerfile: deployment/Dockerfile.operator
@@ -17,7 +17,7 @@ services:
       CASSINI_OPERATOR_BASE_PATH: ${CASSINI_OPERATOR_BASE_PATH:-/}
       CASSINI_MAX_RECORD_WORKERS: ${CASSINI_MAX_RECORD_WORKERS:-1}
       CASSINI_MAX_BUILD_WORKERS: ${CASSINI_MAX_BUILD_WORKERS:-1}
-      CASSINI_OPERATOR_SITE_ROOT: /srv/cassini-site/published
+      CASSINI_OPERATOR_SITE_ROOT: /srv/zirmeto-site/published
       CASSINI_TALK_RECORDING_SECRET: ${CASSINI_TALK_RECORDING_SECRET:-}
       CASSINI_TALK_SIGNALING_INTERNAL_SECRET: ${CASSINI_TALK_SIGNALING_INTERNAL_SECRET:-}
       CASSINI_TALK_BACKEND_URL: ${CASSINI_TALK_BACKEND_URL:-}
@@ -41,26 +41,26 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ${CASSINI_OPERATOR_STATE_STORAGE:-cassini_operator_state}:/var/lib/cassini-operator
-      - ${CASSINI_PUBLISHED_SITE_STORAGE:-cassini_published_site}:/srv/cassini-site
+      - ${CASSINI_OPERATOR_STATE_STORAGE:-zirmeto_operator_state}:/var/lib/zirmeto-operator
+      - ${CASSINI_PUBLISHED_SITE_STORAGE:-zirmeto_published_site}:/srv/zirmeto-site
 
   # The standalone control-panel preview service was removed in D-420: the
-  # operator UI is now a surface inside the unified Cassini app (served by the
+  # operator UI is now a surface inside the unified Zirmeto app (served by the
   # ExApp at /viewer), not a separate SPA. Its old Dockerfile.control-panel is
   # gone too.
 
-  cassini-viewer:
+  zirmeto-viewer:
     build:
       context: ..
       dockerfile: deployment/Dockerfile.viewer
     restart: unless-stopped
     depends_on:
-      - cassini-operator
+      - zirmeto-operator
     ports:
       - "${CASSINI_PUBLISH_ADDRESS:-127.0.0.1}:${CASSINI_VIEWER_PORT:-8765}:8765"
     volumes:
-      - ${CASSINI_PUBLISHED_SITE_STORAGE:-cassini_published_site}:/srv/cassini-site:ro
+      - ${CASSINI_PUBLISHED_SITE_STORAGE:-zirmeto_published_site}:/srv/zirmeto-site:ro
 
 volumes:
-  cassini_operator_state:
-  cassini_published_site:
+  zirmeto_operator_state:
+  zirmeto_published_site:

@@ -1,7 +1,7 @@
 name: Deploy Sandbox
 
-# Installs/updates Cassini on the AIO sandbox host by running
-# sandbox/wire-cassini.sh over SSH. It does NOT provision Nextcloud AIO itself —
+# Installs/updates Zirmeto on the AIO sandbox host by running
+# sandbox/wire-zirmeto.sh over SSH. It does NOT provision Nextcloud AIO itself —
 # that is one-time host setup (see sandbox/README.md). Optionally builds and
 # pushes an image first when a tag is given (installs from the App Store otherwise).
 
@@ -13,7 +13,7 @@ on:
         type: string
         default: ''
       register_only:
-        description: Only re-register Cassini; skip HaRP/daemon setup
+        description: Only re-register Zirmeto; skip HaRP/daemon setup
         type: boolean
         default: false
 
@@ -27,7 +27,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE: ${{ github.repository_owner }}/gocassini
+  IMAGE: ${{ github.repository_owner }}/zirmeto
 
 jobs:
   build-and-deploy:
@@ -90,12 +90,12 @@ jobs:
           chmod 600 ~/.ssh/sandbox_key
           ssh-keyscan -p "${{ secrets.SANDBOX_SSH_PORT || vars.SANDBOX_SSH_PORT || '22' }}" "${{ secrets.SANDBOX_SSH_HOST || vars.SANDBOX_SSH_HOST }}" >> ~/.ssh/known_hosts
 
-      - name: Wire Cassini on the AIO host
+      - name: Wire Zirmeto on the AIO host
         env:
           SANDBOX_HOST: ${{ secrets.SANDBOX_SSH_HOST || vars.SANDBOX_SSH_HOST }}
           SANDBOX_SSH_USER: ${{ secrets.SANDBOX_SSH_USER || vars.SANDBOX_SSH_USER }}
           SANDBOX_PORT: ${{ secrets.SANDBOX_SSH_PORT || vars.SANDBOX_SSH_PORT || '22' }}
-          SANDBOX_REPO_DIR: ${{ secrets.SANDBOX_REPO_DIR || vars.SANDBOX_REPO_DIR || '~/gocassini' }}
+          SANDBOX_REPO_DIR: ${{ secrets.SANDBOX_REPO_DIR || vars.SANDBOX_REPO_DIR || '~/zirmeto' }}
           SANDBOX_NC_ADMIN_PASSWORD: ${{ secrets.SANDBOX_NC_ADMIN_PASSWORD }}
           IMAGE_REF: ${{ steps.image.outputs.ref }}
           REGISTER_ONLY: ${{ inputs.register_only }}
@@ -116,6 +116,6 @@ jobs:
             && git fetch origin $GITHUB_REF_NAME \
             && git checkout $GITHUB_SHA \
             && export SANDBOX_NC_ADMIN_PASSWORD=\"\$(cat)\" \
-            && sandbox/wire-cassini.sh ${args[*]}"
+            && sandbox/wire-zirmeto.sh ${args[*]}"
           printf '%s' "$SANDBOX_NC_ADMIN_PASSWORD" \
             | ssh -i ~/.ssh/sandbox_key -p "$SANDBOX_PORT" "$SANDBOX_SSH_USER@$SANDBOX_HOST" "$remote_cmd"

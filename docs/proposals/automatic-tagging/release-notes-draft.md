@@ -1,7 +1,7 @@
 # Topic suggestions: release notes draft
 
 Topic suggestions ship as an unannounced preview: locked on every install
-until `cassini-operator topics-preview on` (see the README, "Rollout"). Their
+until `zirmeto-operator topics-preview on` (see the README, "Rollout"). Their
 changelog fragments were taken out of `changelog.d/` so the release notes do
 not announce them. Restore them when the feature is announced: each section
 under "Changelog fragments" is one file, named by its heading, with its text
@@ -17,7 +17,7 @@ the release" names a file and the text to put back. Restore them together:
 - the link to `docs/topic-suggestions.md` in the docs index, and its API
   sections, moved there from `docs/reference/api.md`;
 - the topic rows of `docs/privacy.md`;
-- the topic commands in `cassini-operator --help` and `cassini --help`.
+- the topic commands in `zirmeto-operator --help` and `zirmeto --help`.
 
 The schema note in `d-847.topic-suggestions-worker.md` ships meanwhile, without
 the word "topics", as `changelog.d/d-847.annotations-schema-9.md`. When you
@@ -31,7 +31,7 @@ announcements, and they stay after announcing:
 
 - the route URLs in `appinfo/info.xml` (`annotations/topics`,
   `operator/settings/topics/(backfill|retry)`). AppAPI needs them declared;
-- the catalogue description of the model in `cassini models list` ("Multilingual
+- the catalogue description of the model in `zirmeto-nc models list` ("Multilingual
   text embeddings for topic suggestions"). The operator reads its inventory
   from there;
 - an empty `topics.sqlite3` (with its `-wal` and `-shm` files) beside the job
@@ -81,7 +81,7 @@ In the **Summary** table, before "Publishing the archive":
 | Topic suggestions (optional, off until an admin switches them on) | Local (EmbeddingGemma 2 on the CPU) | No |
 ```
 
-Under **What Cassini stores**, after "Room audience":
+Under **What Zirmeto stores**, after "Room audience":
 
 ```markdown
 - **Topic suggestion vectors** — only while topic suggestions are switched on:
@@ -101,7 +101,7 @@ Under **What Cassini stores**, after "Room audience":
   with the meeting. A confirm is also an ordinary tag in the recording,
   credited to that person. A topic with enough decisions gets its own
   suggestion bar fitted to them (numbers only, in the annotations database).
-  `cassini-operator topics-export` writes the decisions and their scores, by
+  `zirmeto-operator topics-export` writes the decisions and their scores, by
   meeting file name, with no transcript text, topic names or user ids, for
   someone with shell access on the server. The answers to review requests are
   kept for 7 days, so that a repeated request gets the same answer.
@@ -117,8 +117,8 @@ Under **What Cassini stores**, after "Room audience":
   read every meeting a proposal draws on; hidden at once and rebuilt when one
   of those meetings is deleted. Proposals left stale for 90 days are deleted.
 - **Topic library** — the names and definitions people write for topics, and
-  every revision of them with who saved it. Built-in topics, and Cassini's
-  later rewording of them, are recorded as made by Cassini. Everyone who can
+  every revision of them with who saved it. Built-in topics, and Zirmeto's
+  later rewording of them, are recorded as made by Zirmeto. Everyone who can
   read at least one meeting sees the names and definitions; who wrote them is
   shown to administrators only. A past revision can be removed from the
   history by its author or an administrator.
@@ -129,7 +129,7 @@ Nextcloud files":
 
 ```markdown
 - **Deleting a meeting removes its topic rows and vectors** from both topic
-  stores, and its request answers. This holds for Cassini's delete and for
+  stores, and its request answers. This holds for Zirmeto's delete and for
   retention. A recording deleted in Nextcloud Files is removed the same way at
   the next hourly check, also while topic suggestions are switched off.
 ```
@@ -137,11 +137,11 @@ Nextcloud files":
 If the lock stays after announcing, say so in the summary row and the vectors
 entry ("unlocked on the server and switched on").
 
-### `cassini-operator --help`
+### `zirmeto-operator --help`
 
 `backfill-topics`, `topics-export`, `topics-eval` and `topics-preview` work
 but are not listed in the `Commands:` block of `Run`'s usage or in its
-"unknown command" error (`cassini-operator/internal/operator/run.go`), and
+"unknown command" error (`zirmeto-operator/internal/operator/run.go`), and
 `TestTopicCommandsUnlistedButDispatched` checks that. Restore the error's
 arguments and these usage lines, dropping the last if the lock goes, and
 invert or delete that test:
@@ -152,16 +152,16 @@ invert or delete that test:
   `+topicsPreviewCommand+`       unlock or lock the topic suggestions preview
 ```
 
-### `cassini --help` and `cassini models`
+### `zirmeto --help` and `zirmeto-nc models`
 
-`cassini topics embed-texts` works but is not listed in `cassini --help`
-(`cassini-go-recorder/internal/cassini/cli.go`), and bare `cassini models` does
-not name the topics model (`models.go`). `cassini models list` does list it:
+`zirmeto-nc topics embed-texts` works but is not listed in `zirmeto --help`
+(`zirmeto-go-recorder/internal/zirmeto/cli.go`), and bare `zirmeto-nc models` does
+not name the topics model (`models.go`). `zirmeto-nc models list` does list it:
 the operator reads its inventory from there. Restore the example and command
 lines and the usage sentence:
 
 ```text
-  cassini topics embed-texts --in ./texts.jsonl --out ./vectors.jsonl
+  zirmeto-nc topics embed-texts --in ./texts.jsonl --out ./vectors.jsonl
   topics   Embed text for topic suggestions
 ```
 
@@ -190,8 +190,8 @@ fmt.Fprintln(stderr, "Models are speech models (installed with their VAD), the s
 ```markdown
 ### Added
 - Topic suggestions fit a stricter bar per topic once it has 20 reviewed suggestions on its current definition, 5 of them rejected. A fitted bar is kept only when, on meetings left out of the fit, it decides the reviews clearly better than the shared bar, than suggesting every meeting and than suggesting none, and still suggests at least 80% of the meetings people confirmed. Built-in topics keep their own rule.
-- `cassini-operator topics-export` writes topic decisions with their scores, without text or user ids, for offline analysis.
-- `cassini-operator topics-eval --labels` reports labeller agreement, precision and estimated recall per detected language.
+- `zirmeto-operator topics-export` writes topic decisions with their scores, without text or user ids, for offline analysis.
+- `zirmeto-operator topics-eval --labels` reports labeller agreement, precision and estimated recall per detected language.
 ```
 
 ### `changelog.d/d-847.topic-library.md`
@@ -242,18 +242,18 @@ fmt.Fprintln(stderr, "Models are speech models (installed with their VAD), the s
 
 ```markdown
 ### Added
-- Settings offers an optional Topic suggestions model (EmbeddingGemma 2, int8, about 275 MiB, Apache-2.0). It installs and is checked like Voice separation, through Settings or `cassini models install|pack|import`, and always runs on the CPU. Installing it switches nothing on yet.
-- `CASSINI_TOPICS_THREADS` sets how many CPU threads the topic suggestions model uses. Without it, Cassini uses up to 4 threads, within the CPU it leaves free for Nextcloud and Talk.
+- Settings offers an optional Topic suggestions model (EmbeddingGemma 2, int8, about 275 MiB, Apache-2.0). It installs and is checked like Voice separation, through Settings or `zirmeto-nc models install|pack|import`, and always runs on the CPU. Installing it switches nothing on yet.
+- `CASSINI_TOPICS_THREADS` sets how many CPU threads the topic suggestions model uses. Without it, Zirmeto uses up to 4 threads, within the CPU it leaves free for Nextcloud and Talk.
 ```
 
 ### `changelog.d/d-847.topic-suggestions-worker.md`
 
 ```markdown
 ### Added
-- Settings can switch topic suggestions on once their model is installed. Cassini then reads each newly published meeting's transcript on the CPU and stores passage vectors in `topics.sqlite3`. **Check past meetings** queues older meetings, 10 at a time by default or all of them, the most recent first, and blocked meetings can be retried. `cassini-operator backfill-topics [--since DATE] [--limit N]` does the same from a shell, and refuses while suggestions are switched off. Reading always waits for recordings and stops when one starts.
+- Settings can switch topic suggestions on once their model is installed. Zirmeto then reads each newly published meeting's transcript on the CPU and stores passage vectors in `topics.sqlite3`. **Check past meetings** queues older meetings, 10 at a time by default or all of them, the most recent first, and blocked meetings can be retried. `zirmeto-operator backfill-topics [--since DATE] [--limit N]` does the same from a shell, and refuses while suggestions are switched off. Reading always waits for recordings and stops when one starts.
 
 ### Changed
-- The annotations database moves to schema 9. Back up `annotations.sqlite3` before upgrading: an older Cassini refuses the upgraded database, which takes tagging, meeting deletion and retention expiry down.
+- The annotations database moves to schema 9. Back up `annotations.sqlite3` before upgrading: an older Zirmeto refuses the upgraded database, which takes tagging, meeting deletion and retention expiry down.
 ```
 
 ### `changelog.d/d-847.topic-tuning.md`

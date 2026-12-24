@@ -72,7 +72,7 @@ cat > "$WORK/info.xml" <<'XML'
   <external-app>
     <docker-install>
       <registry>ghcr.io</registry>
-      <image>codemyriad/gocassini</image>
+      <image>codemyriad/zirmeto-nc</image>
       <image-tag>9.9.9</image-tag>
     </docker-install>
     <environment-variables>

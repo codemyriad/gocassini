@@ -2,7 +2,7 @@
 # Does `app_api:app:update` apply a CHANGED <routes> block to an already
 # installed ExApp?
 #
-# Two Cassini features depend on the answer: #207 widened
+# Two Zirmeto features depend on the answer: #207 widened
 # `^operator\/settings\/?$` to `^operator\/settings(\/.*)?$`, and the insights
 # branch adds the app's first mutating USER route. If an in-place update does
 # not refresh the allowlist, every upgraded install 404s on both, silently.
@@ -30,12 +30,12 @@ source "$SCRIPT_DIR/lib-exapp-manifest.sh"
 harness_e2e_local_stack_env core none none
 
 : "${IMAGE_REF:?IMAGE_REF must be set}"
-PROJECT_NAME="${PROJECT_NAME:-cassini-routecheck-$$}"
+PROJECT_NAME="${PROJECT_NAME:-zirmeto-routecheck-$$}"
 DAEMON_NAME="${DAEMON_NAME:-manual_install}"
 APP_ID="${APP_ID:-$(exapp_app_id "$INFO_XML")}"
 APP_VERSION="${APP_VERSION:-$(exapp_app_version "$INFO_XML")}"
-CONTAINER_NAME="${CONTAINER_NAME:-cassini-routecheck}"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-routecheck-$$}"
+CONTAINER_NAME="${CONTAINER_NAME:-zirmeto-routecheck}"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-routecheck-$$}"
 NEXTCLOUD_HOST_PORT="${NEXTCLOUD_HOST_PORT:-28090}"
 NEXTCLOUD_URL_INTERNAL="${NEXTCLOUD_URL_INTERNAL:-http://nextcloud}"
 TEST_USER="${TEST_USER:-e2euser}"
@@ -79,10 +79,10 @@ log "manifest routes: full=$full_n, reduced=$reduced_n (withholding $WITHHELD_UR
 
 log "starting Nextcloud core stack on host port $NEXTCLOUD_HOST_PORT"
 export PROJECT_NAME NEXTCLOUD_HOST_PORT
-"$REPO_ROOT/bin/cassini" dev stack up \
-  --public-mode local-http --services core --cassini none --recording-backend none \
+"$REPO_ROOT/bin/zirmeto-nc" dev stack up \
+  --public-mode local-http --services core --zirmeto none --recording-backend none \
   >"$LOG_DIR/stack-up.log" 2>&1 \
-  || { tail -n 40 "$LOG_DIR/stack-up.log"; fail "cassini dev stack up failed"; }
+  || { tail -n 40 "$LOG_DIR/stack-up.log"; fail "zirmeto-nc dev stack up failed"; }
 
 log "installing + enabling app_api"
 occ app:install app_api >/dev/null 2>&1 || true
@@ -113,7 +113,7 @@ start_container() {
     -e APP_HOST=0.0.0.0 -e APP_PORT=8080 -e APP_ID="$APP_ID" \
     -e APP_VERSION="$version" -e APP_SECRET="$secret" -e AA_VERSION=5.0.0 \
     -e CASSINI_APPAPI_REQUIRED=true -e NEXTCLOUD_URL="$NEXTCLOUD_URL_INTERNAL" \
-    --entrypoint /usr/local/bin/cassini-operator "$IMAGE_REF" >/dev/null
+    --entrypoint /usr/local/bin/zirmeto-operator "$IMAGE_REF" >/dev/null
   local status
   for _ in $(seq 1 40); do
     status=$(docker exec "$CONTAINER_NAME" curl -s -o /dev/null -w '%{http_code}' \
@@ -163,7 +163,7 @@ db_version() { sql "select version from oc_ex_apps where appid='$APP_ID'" 2>/dev
 manifest_json() {
   jq -nc --arg secret "$APP_SECRET" --arg appid "$APP_ID" \
     --arg daemon "$DAEMON_NAME" --arg version "${2:-$APP_VERSION}" --argjson routes "$1" \
-    '{appid:$appid,name:"Cassini",daemon_config_name:$daemon,version:$version,
+    '{appid:$appid,name:"Zirmeto",daemon_config_name:$daemon,version:$version,
       secret:$secret,port:8080,protocol:"http",system_app:0,routes:$routes}'
 }
 register_with() {

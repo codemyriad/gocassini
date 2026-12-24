@@ -2,18 +2,18 @@
 
 ## Deployment shape
 
-Production Cassini should run as a Nextcloud AppAPI ExApp, not as the standalone `deployment/` compose bundle.
+Production Zirmeto should run as a Nextcloud AppAPI ExApp, not as the standalone `deployment/` compose bundle.
 
 Expected production flow:
 
 ```text
 Talk record button
 → Nextcloud Talk recording backend config
-→ /index.php/apps/app_api/proxy/gocassini/api/v1/room/<token>
+→ /index.php/apps/app_api/proxy/zirmeto/api/v1/room/<token>
 → AppAPI route check (PUBLIC for Talk backend)
 → HaRP / ExApp container
-→ cassini-operator
-→ cassini record --talk-auth-mode hpb-internal
+→ zirmeto-operator
+→ zirmeto-nc record --talk-auth-mode hpb-internal
 → build on APP_PERSISTENT_STORAGE + publish into Nextcloud Files
 → viewer reads recordings through the ExApp with the configured access rules
 ```
@@ -23,19 +23,19 @@ Talk record button
 Verify the ExApp itself first:
 
 1. AppAPI deploy daemon exists and Test Deploy passes.
-2. Cassini ExApp is registered and enabled.
+2. Zirmeto ExApp is registered and enabled.
 3. Container image/tag is the intended release.
-4. One Cassini menu entry appears in Nextcloud, with an Operator section for administrators.
+4. One Zirmeto menu entry appears in Nextcloud, with an Operator section for administrators.
 5. `GET /api/v1/welcome` through AppAPI proxy returns `{"version":1}`.
-6. Admin can open the Operator section inside Cassini.
-7. User/admin can open Cassini viewer.
+6. Admin can open the Operator section inside Zirmeto.
+7. User/admin can open Zirmeto viewer.
 8. Admin status endpoint reports storage and Talk config presence.
 
 Status check:
 
 ```bash
 curl -fsS -u admin:<app-password> \
-  https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/operator/status
+  https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/operator/status
 ```
 
 Expected relevant fields:
@@ -60,7 +60,7 @@ Changing a value on the Nextcloud side does not mutate an already running ExApp 
 |---|---|
 | Talk recording secret | `CASSINI_TALK_RECORDING_SECRET` ExApp deploy option matches `spreed.recording_servers.secret`. |
 | Signaling internal secret | `CASSINI_TALK_SIGNALING_INTERNAL_SECRET` ExApp deploy option matches standalone signaling server `[clients] internalsecret`. |
-| Talk recording backend URL | `spreed.recording_servers.servers[0].server` points to `https://cloud.example.com/index.php/apps/app_api/proxy/gocassini`. |
+| Talk recording backend URL | `spreed.recording_servers.servers[0].server` points to `https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto`. |
 | Nextcloud callback reachability | ExApp can reach the URL Talk sends in `Talk-Recording-Backend`; if not, set `CASSINI_TALK_BACKEND_URL`. |
 | Persistent storage | `APP_PERSISTENT_STORAGE` is mounted and status reports DB/work/site roots OK. |
 
@@ -84,9 +84,9 @@ occ config:app:get spreed recording_servers > /root/recording_servers.backup
 # Re-register/redeploy with all required env values. Exact production command
 # depends on whether the install is App Store UI, local info.xml, or release
 # package driven. The invariant is: preserve data, recreate container, pass env.
-occ app_api:app:unregister gocassini --force
-occ app_api:app:register gocassini <daemon-name> \
-  --info-xml /path/to/gocassini-info.xml \
+occ app_api:app:unregister zirmeto --force
+occ app_api:app:register zirmeto <daemon-name> \
+  --info-xml /path/to/zirmeto-info.xml \
   --env CASSINI_TALK_RECORDING_SECRET="<same-as-spreed-recording-secret>" \
   --env CASSINI_TALK_SIGNALING_INTERNAL_SECRET="<same-as-signaling-internalsecret>" \
   --wait-finish
@@ -102,11 +102,11 @@ Back up existing Talk recording backend config first:
 occ config:app:get spreed recording_servers | tee /root/recording_servers.backup
 ```
 
-Register the Cassini backend:
+Register the Zirmeto backend:
 
 ```bash
 occ config:app:set spreed recording_servers \
-  --value='{"servers":[{"server":"https://cloud.example.com/index.php/apps/app_api/proxy/gocassini","verify":true}],"secret":"<same-secret-as-CASSINI_TALK_RECORDING_SECRET>"}'
+  --value='{"servers":[{"server":"https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto","verify":true}],"secret":"<same-secret-as-CASSINI_TALK_RECORDING_SECRET>"}'
 occ config:app:set spreed call_recording --value=yes
 ```
 
@@ -127,7 +127,7 @@ Preferred D-395 post-fix test (mirrors the validated local helper):
 1. Create a private/group or 1:1 test conversation where HPB-internal capture is required.
 2. Start a call with at least one speaking participant.
 3. Click Talk's Record button.
-4. Confirm the operator creates a job in Cassini’s Operator section.
+4. Confirm the operator creates a job in Zirmeto’s Operator section.
 5. Stop recording or leave call and let empty-room stop happen.
 6. Confirm job reaches record → build → seal → publish succeeded.
 7. Open viewer and verify transcript appears.
@@ -141,10 +141,10 @@ Do not print secret values; check presence only.
 Inside the ExApp container:
 
 ```bash
-docker exec nc_app_gocassini sh -lc 'test -n "$CASSINI_TALK_RECORDING_SECRET" && echo recording_secret=set || echo recording_secret=missing'
-docker exec nc_app_gocassini sh -lc 'test -n "$CASSINI_TALK_SIGNALING_INTERNAL_SECRET" && echo signaling_internal_secret=set || echo signaling_internal_secret=missing'
-docker exec nc_app_gocassini sh -lc 'test -n "$CASSINI_TALK_BACKEND_URL" && echo backend_url_override=set || echo backend_url_override=empty'
-docker exec nc_app_gocassini sh -lc 'printf "APP_PERSISTENT_STORAGE=%s\n" "$APP_PERSISTENT_STORAGE"'
+docker exec nc_app_zirmeto sh -lc 'test -n "$CASSINI_TALK_RECORDING_SECRET" && echo recording_secret=set || echo recording_secret=missing'
+docker exec nc_app_zirmeto sh -lc 'test -n "$CASSINI_TALK_SIGNALING_INTERNAL_SECRET" && echo signaling_internal_secret=set || echo signaling_internal_secret=missing'
+docker exec nc_app_zirmeto sh -lc 'test -n "$CASSINI_TALK_BACKEND_URL" && echo backend_url_override=set || echo backend_url_override=empty'
+docker exec nc_app_zirmeto sh -lc 'printf "APP_PERSISTENT_STORAGE=%s\n" "$APP_PERSISTENT_STORAGE"'
 ```
 
 Nextcloud/Talk config:
@@ -169,8 +169,8 @@ no media
 ## Archive preservation check
 
 ```bash
-docker exec nc_app_gocassini sh -lc 'find "$APP_PERSISTENT_STORAGE/operator/jobs/current" -maxdepth 1 -name "*.meeting" | sort'
-docker exec nc_app_gocassini sh -lc 'python3 - <<PY
+docker exec nc_app_zirmeto sh -lc 'find "$APP_PERSISTENT_STORAGE/operator/jobs/current" -maxdepth 1 -name "*.meeting" | sort'
+docker exec nc_app_zirmeto sh -lc 'python3 - <<PY
 import json, os
 p=os.path.join(os.environ["APP_PERSISTENT_STORAGE"], "site/published/catalog.json")
 d=json.load(open(p))
@@ -188,4 +188,4 @@ Interpretation:
 
 ## Scope note
 
-D-395 kept the Cassini ExApp persistent volume as the authoritative store for rich artifacts and the viewer. That has since moved: D-529/D-534 make Nextcloud Files the archive, and D-551 removed the raw Talk upload entirely — Cassini sends Talk status callbacks only, and a meeting reaches Nextcloud once, as the published `.opus` under the canonical recordings root.
+D-395 kept the Zirmeto ExApp persistent volume as the authoritative store for rich artifacts and the viewer. That has since moved: D-529/D-534 make Nextcloud Files the archive, and D-551 removed the raw Talk upload entirely — Zirmeto sends Talk status callbacks only, and a meeting reaches Nextcloud once, as the published `.opus` under the canonical recordings root.
