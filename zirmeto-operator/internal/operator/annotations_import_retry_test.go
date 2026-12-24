@@ -13,7 +13,7 @@ import (
 func TestAnnotationImportWaitsForCapacity(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
 	store := newTestAnnotationStore(t)
-	s, handler := tagChangeService(t, nc.url, fakeCassini(t, annTestCLIPrints(annTestApplied)), store)
+	s, handler := tagChangeService(t, nc.url, fakeZirmeto(t, annTestCLIPrints(annTestApplied)), store)
 	// Occupy both download slots, as two slow seeded recordings would.
 	for i := 0; i < cap(annotationImportSlots); i++ {
 		annotationImportSlots <- struct{}{}
@@ -83,7 +83,7 @@ func TestAnnotationSkippedImportRecoversOnListOrOpen(t *testing.T) {
 			if report := archive.rebuild(t, store, "MEETING1"); report.Failed != 1 {
 				t.Fatalf("initial import: %+v", report)
 			}
-			bin := fakeCassini(t, annTestCLIPrints(annTestApplied))
+			bin := fakeZirmeto(t, annTestCLIPrints(annTestApplied))
 			s, handler := tagChangeService(t, nc.url, bin, store)
 			defer s.backgroundWG.Wait()
 			if trigger == "list" {

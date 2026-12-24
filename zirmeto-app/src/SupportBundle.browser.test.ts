@@ -2,7 +2,7 @@ import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { get } from "svelte/store";
-import { LL, operatorPlace } from "cassini-viewer/i18n";
+import { LL, operatorPlace } from "zirmeto-viewer/i18n";
 import SupportBundle from "./SupportBundle.svelte";
 import App from "./App.svelte";
 import "./app.css";
@@ -66,7 +66,7 @@ it("keeps support reachable from Help for an ordinary user when the catalog fail
   await expect.element(page.getByText("Load note", { exact: true })).toBeVisible();
   // No strip above the list any more (D-910): the download lives in Help,
   // whose sheet stays mounted but hidden until it is opened.
-  expect(document.querySelector(".cassini-support-bar")).toBeNull();
+  expect(document.querySelector(".zirmeto-support-bar")).toBeNull();
   await expect.element(page.getByRole("button", { name: t().download() })).not.toBeInTheDocument();
   await page.getByRole("navigation", { name: get(LL).viewer.browse.rooms_rail.nav_label() }).getByRole("button", { name: get(LL).viewer.browse.rooms_rail.help() }).click();
   await expect.element(page.getByRole("button", { name: t().download() })).toBeEnabled();

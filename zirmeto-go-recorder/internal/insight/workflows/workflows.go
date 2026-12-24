@@ -57,7 +57,7 @@ import (
 	"path"
 	"strings"
 
-	"gocassini/internal/insight"
+	"zirmeto-nc/internal/insight"
 )
 
 // promptFS holds every prompt file. An FS rather than one string per file so
@@ -72,7 +72,7 @@ var promptFS embed.FS
 // at package initialisation (SummarisePromptV0 below). Naming the files in a
 // directive rather than resolving them out of the FS by string keeps a rename
 // or a deletion a compile error: resolved at run time it would instead be a
-// panic during init, which takes down every cassini subcommand — including the
+// panic during init, which takes down every zirmeto subcommand — including the
 // ones that never summarise anything.
 //
 //go:embed prompts/summarise.v0.md
@@ -92,7 +92,7 @@ const promptDir = "prompts"
 // having been edited to admit it.
 const OriginBuiltIn = "Built in"
 
-// The ids a caller names on `cassini insight run --workflow`, and that an
+// The ids a caller names on `zirmeto-nc insight run --workflow`, and that an
 // artifact record carries. They are the prompts' own identities, matching the
 // authoring home in skills/, rather than the prototype's UI keys: the id says
 // which bytes ran, and the display name is what a person picks by.

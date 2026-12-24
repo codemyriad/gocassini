@@ -35,7 +35,7 @@ type sharingFake struct {
 func pendingShare(id int, shareType int, path string) map[string]any {
 	return map[string]any{"id": fmt.Sprint(id), "share_type": shareType, "share_with": "alice", "permissions": 0,
 		"uid_owner": ncRecordingsOwner, "uid_file_owner": ncRecordingsOwner, "item_type": "file", "path": path,
-		"note": "Recording of Weekly sync. Open it in Cassini."}
+		"note": "Recording of Weekly sync. Open it in Zirmeto."}
 }
 
 func (f *sharingFake) serve(w http.ResponseWriter, r *http.Request) {
@@ -117,7 +117,7 @@ func sharingRuntime(t *testing.T, fake *sharingFake) *Runtime {
 	t.Cleanup(srv.Close)
 	rt, cleanup := newTestRuntime(t)
 	t.Cleanup(cleanup)
-	cfg := ExAppConfig{NextcloudURL: srv.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret", PublishSink: publishSinkNextcloudFiles}
+	cfg := ExAppConfig{NextcloudURL: srv.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret", PublishSink: publishSinkNextcloudFiles}
 	rt.publishSink = &directSharesPublishSink{&nextcloudFilesPublishSink{cfg: cfg, client: srv.Client(), logger: rt.logger, rt: rt}}
 	return rt
 }
@@ -168,16 +168,16 @@ func TestSetupTellsTheCallerWhatIsWaitingAndWhatWasRefused(t *testing.T) {
 		groups: []string{"staff"},
 		pending: []map[string]any{
 			// A user share and a group share of the same recording.
-			pendingShare(34, ncShareTypeUser, "/CassiniRecordings/meetings/J1.opus"),
-			pendingShare(35, ncShareTypeGroup, "/CassiniRecordings/meetings/J1.opus"),
+			pendingShare(34, ncShareTypeUser, "/ZirmetoRecordings/meetings/J1.opus"),
+			pendingShare(35, ncShareTypeGroup, "/ZirmetoRecordings/meetings/J1.opus"),
 			// A transcript-only meeting, newer, that the operator never indexed.
-			pendingShare(40, ncShareTypeUser, "/CassiniRecordings/meetings/J2.json"),
+			pendingShare(40, ncShareTypeUser, "/ZirmetoRecordings/meetings/J2.json"),
 			// Not a recording: a colleague's document.
 			{"id": "50", "share_type": 0, "permissions": 0, "uid_owner": "bob", "uid_file_owner": "bob", "item_type": "file", "path": "/Documents/plan.pdf"},
-			// A recording file that is not Cassini's.
+			// A recording file that is not Zirmeto's.
 			{"id": "51", "share_type": 0, "permissions": 0, "uid_owner": "bob", "uid_file_owner": "bob", "item_type": "file", "path": "/J9.opus"},
 			// An expired meeting: nothing left to accept.
-			pendingShare(60, ncShareTypeUser, "/CassiniRecordings/meetings/J3.opus"),
+			pendingShare(60, ncShareTypeUser, "/ZirmetoRecordings/meetings/J3.opus"),
 		},
 	}
 	rt := sharingRuntime(t, fake)
@@ -264,8 +264,8 @@ func TestSetupTellsTheCallerWhatIsWaitingAndWhatWasRefused(t *testing.T) {
 func TestSetupSharingIsNotGuessedWhenNextcloudDoesNotAnswer(t *testing.T) {
 	for name, fake := range map[string]*sharingFake{
 		"pending refused": {refuse: map[string]int{"/shares/pending": http.StatusForbidden}, groups: []string{"staff"}},
-		"groups refused":  {refuse: map[string]int{"/cloud/user": http.StatusNotFound}, pending: []map[string]any{pendingShare(34, 0, "/CassiniRecordings/meetings/J1.opus")}},
-		"too slow":        {delay: 300 * time.Millisecond, pending: []map[string]any{pendingShare(34, 0, "/CassiniRecordings/meetings/J1.opus")}},
+		"groups refused":  {refuse: map[string]int{"/cloud/user": http.StatusNotFound}, pending: []map[string]any{pendingShare(34, 0, "/ZirmetoRecordings/meetings/J1.opus")}},
+		"too slow":        {delay: 300 * time.Millisecond, pending: []map[string]any{pendingShare(34, 0, "/ZirmetoRecordings/meetings/J1.opus")}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if fake.delay > 0 {
@@ -296,7 +296,7 @@ func TestSetupSharingIsNotGuessedWhenNextcloudDoesNotAnswer(t *testing.T) {
 // Without a caller there is nobody to read as, and without Nextcloud there
 // are no shares: unchecked, not empty-and-true.
 func TestSetupSharingIsUncheckedWithoutACallerOrNextcloud(t *testing.T) {
-	fake := &sharingFake{pending: []map[string]any{pendingShare(34, 0, "/CassiniRecordings/meetings/J1.opus")}}
+	fake := &sharingFake{pending: []map[string]any{pendingShare(34, 0, "/ZirmetoRecordings/meetings/J1.opus")}}
 	rt := sharingRuntime(t, fake)
 	if sharing := getSetup(t, rt, "").Sharing; sharing.Checked || len(sharing.Pending) != 0 {
 		t.Fatalf("sharing without a caller = %+v", sharing)
@@ -310,19 +310,19 @@ func TestSetupSharingIsUncheckedWithoutACallerOrNextcloud(t *testing.T) {
 	}
 }
 
-func TestPendingRecordingSharesAreCassinisMeetingFilesOnly(t *testing.T) {
+func TestPendingRecordingSharesAreZirmetosMeetingFilesOnly(t *testing.T) {
 	for name, tc := range map[string]struct {
 		share ncShare
 		job   string
 		ok    bool
 	}{
-		"a recording":             {ncShare{UIDFileOwner: "cassini", UIDOwner: "cassini", Path: "/CassiniRecordings/meetings/01ABC.opus", ItemType: "file"}, "01ABC", true},
-		"a transcript-only one":   {ncShare{UIDFileOwner: "cassini", Path: "/CassiniRecordings/meetings/01ABC.json"}, "01ABC", true},
-		"reshared by a recipient": {ncShare{UIDFileOwner: "cassini", UIDOwner: "bob", Path: "/Shares/01ABC.opus"}, "01ABC", true},
+		"a recording":             {ncShare{UIDFileOwner: "zirmeto", UIDOwner: "zirmeto", Path: "/ZirmetoRecordings/meetings/01ABC.opus", ItemType: "file"}, "01ABC", true},
+		"a transcript-only one":   {ncShare{UIDFileOwner: "zirmeto", Path: "/ZirmetoRecordings/meetings/01ABC.json"}, "01ABC", true},
+		"reshared by a recipient": {ncShare{UIDFileOwner: "zirmeto", UIDOwner: "bob", Path: "/Shares/01ABC.opus"}, "01ABC", true},
 		"somebody else's file":    {ncShare{UIDFileOwner: "bob", UIDOwner: "bob", Path: "/01ABC.opus"}, "", false},
-		"not a meeting file":      {ncShare{UIDFileOwner: "cassini", Path: "/CassiniRecordings/notes.txt"}, "", false},
-		"a folder":                {ncShare{UIDFileOwner: "cassini", Path: "/CassiniRecordings/meetings", ItemType: "folder"}, "", false},
-		"no path at all":          {ncShare{UIDFileOwner: "cassini"}, "", false},
+		"not a meeting file":      {ncShare{UIDFileOwner: "zirmeto", Path: "/ZirmetoRecordings/notes.txt"}, "", false},
+		"a folder":                {ncShare{UIDFileOwner: "zirmeto", Path: "/ZirmetoRecordings/meetings", ItemType: "folder"}, "", false},
+		"no path at all":          {ncShare{UIDFileOwner: "zirmeto"}, "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			job, ok := pendingRecordingJobID(tc.share, nil)
@@ -354,7 +354,7 @@ func TestMeetingFactsComeFromTheOperatorsOwnRecords(t *testing.T) {
 	}
 	// An import has no job: its start is the lifecycle's createdAtUtc.
 	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source,created_at_utc,recorded_at_local,reason)
-VALUES('IMP1',43,'CassiniRecordings/meetings/IMP1.opus','active','2026-09-01T08:00:00Z','createdAtUtc','2026-09-01T08:00:00Z','','')`); err != nil {
+VALUES('IMP1',43,'ZirmetoRecordings/meetings/IMP1.opus','active','2026-09-01T08:00:00Z','createdAtUtc','2026-09-01T08:00:00Z','','')`); err != nil {
 		t.Fatal(err)
 	}
 	indexMeeting(t, rt, "IMP1.opus", "Brought in", 65*60*1000)

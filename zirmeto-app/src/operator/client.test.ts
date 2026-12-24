@@ -125,7 +125,7 @@ describe("operator settings client", () => {
         JSON.stringify({
           ...payload,
           source: "user",
-          transcription_terms: ["Gocassini", "Nextcloud Talk"],
+          transcription_terms: ["Zirmeto", "Nextcloud Talk"],
         }),
         {
           status: 200,
@@ -138,19 +138,19 @@ describe("operator settings client", () => {
     const settings = await new OperatorClient("https://operator.test").putSettings({
       quality: "balanced",
       device_override: "cuda",
-      transcription_terms: [" Gocassini ", "Nextcloud Talk", "gocassini"],
+      transcription_terms: [" Zirmeto ", "Nextcloud Talk", "zirmeto"],
     });
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const request = fetchMock.mock.calls[0]?.[1];
     expect(JSON.parse(String(request?.body)).transcription_terms).toEqual([
-      " Gocassini ",
+      " Zirmeto ",
       "Nextcloud Talk",
-      "gocassini",
+      "zirmeto",
     ]);
     expect(settings.quality).toBe("balanced");
     expect(settings.device_override).toBe("cuda");
-    expect(settings.transcription_terms).toEqual(["Gocassini", "Nextcloud Talk"]);
+    expect(settings.transcription_terms).toEqual(["Zirmeto", "Nextcloud Talk"]);
     expect(settings.source).toBe("user");
   });
 });

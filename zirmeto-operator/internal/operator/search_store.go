@@ -46,7 +46,7 @@ import (
 // knows which meeting a row belongs to and nothing about who may read it; the
 // visible set is an argument to the query, resolved per request from Nextcloud.
 // A cache of that intersection here would be unsound in the permissive
-// direction, because Nextcloud gives Cassini no permission-change signal.
+// direction, because Nextcloud gives Zirmeto no permission-change signal.
 const (
 	// searchStoreFilename sits beside the job database in the same state dir.
 	searchStoreFilename = "search.sqlite3"

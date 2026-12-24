@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -20,8 +20,8 @@ import (
 // phrased for the agent reading it.
 
 const (
-	meetingsTestAnnotationsPath = "/index.php/apps/app_api/proxy/gocassini/annotations/meetings/"
-	meetingsTestTagsPath        = "/index.php/apps/app_api/proxy/gocassini/annotations/tags"
+	meetingsTestAnnotationsPath = "/index.php/apps/app_api/proxy/zirmeto/annotations/meetings/"
+	meetingsTestTagsPath        = "/index.php/apps/app_api/proxy/zirmeto/annotations/tags"
 )
 
 const annotatedMeetingAnswer = `{
@@ -162,7 +162,7 @@ func TestMeetingsAnnotationsSaysWhatItIsNotShowing(t *testing.T) {
 		{
 			name:       "a format this build does not read",
 			answer:     `{"meetingId": "MEET-1", "revision": 7, "annotations": {"format": "cassini.annotations.v9"}, "resolved": null}`,
-			wantStdout: []string{"meeting=MEET-1 revision=7", "in a format this cassini build does not read"},
+			wantStdout: []string{"meeting=MEET-1 revision=7", "in a format this zirmeto-nc build does not read"},
 			denyStdout: "mark=",
 		},
 		{
@@ -390,7 +390,7 @@ func TestMeetingsAnnotateRefusesABadBatchBeforeSending(t *testing.T) {
 }
 
 // Each refusal the app can give is phrased as what it means, with the exit code
-// `cassini annotate` gives the same condition.
+// `zirmeto-nc annotate` gives the same condition.
 func TestMeetingsAnnotateErrorMapping(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -583,7 +583,7 @@ func TestMeetingsListNarrowsByTag(t *testing.T) {
 	routes := map[string]http.HandlerFunc{
 		"GET " + meetingsTestTagsPath: answerJSON(http.StatusOK, tagsVocabulary),
 		"GET " + meetingsTestListPath: func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			answerJSON(http.StatusOK, taggedList)(w, r)
 		},
 	}
@@ -674,7 +674,7 @@ func TestMeetingsUsageListsTheTagCommands(t *testing.T) {
 	fake := httptest.NewServer(http.NotFoundHandler())
 	defer fake.Close()
 	_, stdout, _ := runMeetingsCLI(t, fake.URL, "--help")
-	for _, want := range []string{"cassini meetings tags", "cassini meetings annotations <meeting-id>", "cassini meetings annotate <meeting-id> --ops", "--tag hiring"} {
+	for _, want := range []string{"zirmeto-nc meetings tags", "zirmeto-nc meetings annotations <meeting-id>", "zirmeto-nc meetings annotate <meeting-id> --ops", "--tag hiring"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("usage lacks %q:\n%s", want, stdout)
 		}

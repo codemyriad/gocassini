@@ -13,7 +13,7 @@ import (
 // The drift gate (D-718, and check 60 of the eval design).
 //
 // PR #209 mirrors these prompts into skills/ at the repository root, where
-// `npx skills add codemyriad/gocassini` installs them: skills/ is the second
+// `npx skills add codemyriad/zirmeto-nc` installs them: skills/ is the second
 // container path the skills CLI walks, so the mirror needs no manifest and no
 // install script. That mirror is bytes copied, and the repository already
 // carries one pair of copies gated by nothing at all (img/app.svg and the
@@ -33,7 +33,7 @@ import (
 
 // repoRoot locates the repository root from this package's directory.
 //
-// Four levels up: cassini-go-recorder/internal/insight/workflows. The marker
+// Four levels up: zirmeto-go-recorder/internal/insight/workflows. The marker
 // check is not paranoia — a moved package would otherwise make this test read
 // an unrelated directory, find no mirror, and pass by describing nothing.
 func repoRoot(t *testing.T) string {

@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -15,7 +15,7 @@ import (
 )
 
 // meetingsFakeNextcloud stands in for Nextcloud's AppAPI proxy in front of the
-// Cassini app. It records what the CLI actually sent so the tests can pin the
+// Zirmeto app. It records what the CLI actually sent so the tests can pin the
 // wire contract: the proxied path, Basic auth, and the absence of OCS headers.
 type meetingsFakeNextcloud struct {
 	server *httptest.Server
@@ -52,8 +52,8 @@ func newMeetingsFakeNextcloud(t *testing.T, handler func(w http.ResponseWriter, 
 
 // catalogPath is the proxied path the CLI must ask for. Written out literally
 // rather than composed from the constants, so a change to either is caught.
-const meetingsTestCatalogPath = "/index.php/apps/app_api/proxy/gocassini/published/catalog.json"
-const meetingsTestListPath = "/index.php/apps/app_api/proxy/gocassini/published/meetings-list"
+const meetingsTestCatalogPath = "/index.php/apps/app_api/proxy/zirmeto/published/catalog.json"
+const meetingsTestListPath = "/index.php/apps/app_api/proxy/zirmeto/published/meetings-list"
 
 // serveCatalog answers the catalog route with body and 200, and everything else
 // with 404, mimicking the app's own routing.
@@ -65,7 +65,7 @@ func serveCatalog(body string) func(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 		fmt.Fprint(w, body)
 	}
 }
@@ -310,7 +310,7 @@ func TestMeetingsUsageAndDispatch(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit=%d", code)
 		}
-		if !strings.Contains(stdout.String(), "cassini meetings list") {
+		if !strings.Contains(stdout.String(), "zirmeto-nc meetings list") {
 			t.Errorf("expected usage on stdout, got %q", stdout.String())
 		}
 		if stderr.Len() != 0 {
@@ -346,7 +346,7 @@ func TestMeetingsUsageAndDispatch(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit=%d", code)
 		}
-		if !strings.Contains(stderr.String(), "cassini meetings list") {
+		if !strings.Contains(stderr.String(), "zirmeto-nc meetings list") {
 			t.Errorf("expected leaf usage on stderr, got %q", stderr.String())
 		}
 	})
@@ -489,11 +489,11 @@ func TestNormalizeNextcloudURL(t *testing.T) {
 // own URL — not from concatenating the id. They coincide today, but the
 // exporter owns the path and can emit three different shapes.
 func TestResolveMeetingAudioURL(t *testing.T) {
-	catalogURL, err := url.Parse("https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/published/catalog.json")
+	catalogURL, err := url.Parse("https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/published/catalog.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := "https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/published/"
+	base := "https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/published/"
 
 	cases := []struct {
 		name  string
@@ -640,7 +640,7 @@ func TestMeetingsRefusesRedirectsRatherThanForwardingCredentials(t *testing.T) {
 	attacker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, password, ok := r.BasicAuth()
 		harvested.gotAuth, harvested.password = ok, password
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 		fmt.Fprint(w, `{"version":"cassini.viewer.catalog.v1","meetings":[]}`)
 	}))
 	defer attacker.Close()
@@ -665,7 +665,7 @@ func TestMeetingsRefusesRedirectsRatherThanForwardingCredentials(t *testing.T) {
 // An entry whose audioPath climbs out of the published tree would aim
 // credentialed requests at unrelated routes on the same Nextcloud.
 func TestResolveMeetingAudioURLRefusesEscapingThePublishedTree(t *testing.T) {
-	catalogURL, err := url.Parse("https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/published/catalog.json")
+	catalogURL, err := url.Parse("https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/published/catalog.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -720,7 +720,7 @@ func TestMeetingsListRefusesAnOversizedCatalog(t *testing.T) {
 	// would just OOM the test runner, which is exactly the bug being fixed.
 	oversized := maxCatalogBytes + 1
 	fake := newMeetingsFakeNextcloud(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 		w.WriteHeader(http.StatusOK)
 		chunk := bytes.Repeat([]byte("A"), 1<<16)
 		for sent := 0; sent < oversized; sent += len(chunk) {
@@ -817,7 +817,7 @@ func TestMeetingsFetchWritesAnOwnerOnlyFile(t *testing.T) {
 // survive EscapedPath(), so an escaped-path prefix check passes while the decoded
 // path has already left the tree — and the server decodes before it routes.
 func TestResolveMeetingAudioURLRefusesPercentEncodedTraversal(t *testing.T) {
-	catalogURL, err := url.Parse("https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/published/catalog.json")
+	catalogURL, err := url.Parse("https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/published/catalog.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -930,7 +930,7 @@ func TestMeetingsListDistinguishesAMalformedCatalogFromAnEmptyOne(t *testing.T) 
 func TestMeetingsSourceRejectsAnInjectedHeaderValue(t *testing.T) {
 	fake := newMeetingsFakeNextcloud(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files caller=root trust=full")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files caller=root trust=full")
 		fmt.Fprint(w, `{"version":"cassini.viewer.catalog.v1","meetings":[]}`)
 	})
 
@@ -958,7 +958,7 @@ func TestMeetingsFetchAndContextWarnWhenNotServedFromNextcloudFiles(t *testing.T
 		case meetingsTestCatalogPath:
 			w.Header().Set("Content-Type", "application/json")
 			fmt.Fprint(w, oneMeetingCatalog)
-		case "/index.php/apps/app_api/proxy/gocassini/published/meetings/MEETING1.opus":
+		case "/index.php/apps/app_api/proxy/zirmeto/published/meetings/MEETING1.opus":
 			_, _ = w.Write(body)
 		default:
 			http.NotFound(w, r)

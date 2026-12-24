@@ -532,7 +532,7 @@ func readSpeakerMeeting(path string) speakerMeeting {
 	var stamp struct {
 		AttemptNumber int `json:"attempt_number"`
 	}
-	if raw, err := os.ReadFile(filepath.Join(path, "cassini.json")); err == nil && json.Unmarshal(raw, &stamp) == nil && stamp.AttemptNumber > 0 {
+	if raw, err := os.ReadFile(filepath.Join(path, "zirmeto.json")); err == nil && json.Unmarshal(raw, &stamp) == nil && stamp.AttemptNumber > 0 {
 		m.builtBy = stamp.AttemptNumber
 	}
 	return m
@@ -779,7 +779,7 @@ func speakerSourceAudioReady(job Job) bool {
 	if job.ArtifactRunPath == nil || strings.TrimSpace(*job.ArtifactRunPath) == "" {
 		return false
 	}
-	manifest, err := readRunManifest(filepath.Join(*job.ArtifactRunPath, "cassini.json"))
+	manifest, err := readRunManifest(filepath.Join(*job.ArtifactRunPath, "zirmeto.json"))
 	return err == nil && manifest.State == bundleStateReady && manifest.Stage == "ready"
 }
 

@@ -13,7 +13,7 @@ import (
 //
 // The panel is ADMIN-only and the operator can already do this work, so a row
 // that knows its own remedy offers a button instead of a shell line. Printing
-// `cassini-operator backfill-search` asked a reader to find a terminal, find
+// `zirmeto-operator backfill-search` asked a reader to find a terminal, find
 // the right container, and get the invocation right, to trigger something the
 // process showing them the message could simply do.
 const repairBackfillSearch = "backfill_search"
@@ -70,7 +70,7 @@ func (rt *Runtime) canBackfillSearch() bool {
 // startSearchBackfill runs the backfill in this process, against the index the
 // operator already has open.
 //
-// Not the CLI path: `cassini-operator backfill-search` opens its own store and
+// Not the CLI path: `zirmeto-operator backfill-search` opens its own store and
 // resolves the storage mode itself because it is a separate process. Both of
 // those are already true here, and a second process opening the same SQLite
 // index while this one holds it is the thing to avoid.
@@ -217,7 +217,7 @@ func (rt *Runtime) runSearchBackfill() (searchBackfillReport, error) {
 	}
 	report, err := rt.backfillSearchIndex(ctx, targets,
 		cfg.archiveDeliveredState(),
-		cfg.archiveOpusReader(rt.cfg.CassiniBin, rt.cfg.WorkRoot))
+		cfg.archiveOpusReader(rt.cfg.ZirmetoBin, rt.cfg.WorkRoot))
 	if err != nil {
 		return report, searchRepairFailure(searchRepairIndexUnavailable, err)
 	}

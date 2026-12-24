@@ -1,8 +1,8 @@
-# MKV Format (Cassini Meeting MKV-v1)
+# MKV Format (Zirmeto Meeting MKV-v1)
 
 ## Scope
 
-This document covers the Matroska (`.mkv`) format as Cassini uses it — the conventions Cassini puts on top of stock MKV to make a meeting recording self-describing.
+This document covers the Matroska (`.mkv`) format as Zirmeto uses it — the conventions Zirmeto puts on top of stock MKV to make a meeting recording self-describing.
 
 - The general MKV/Matroska format: brief primer below; for the full spec see [matroska.org](https://www.matroska.org/technical/elements.html) and [EBML RFC 8794](https://datatracker.ietf.org/doc/rfc8794/).
 - The capture-time formats that *feed* the MKV (`.rtplog`, session artifact): see [`formats.md`](formats.md).
@@ -21,27 +21,27 @@ This document covers the Matroska (`.mkv`) format as Cassini uses it — the con
     - `Tags` — free-form key/value metadata, scoped to the file or to specific tracks
     - `Attachments` — embedded files (any MIME type)
     - `Clusters` — the actual encoded media samples, time-ordered
-- Two practical consequences for Cassini:
-  1. **Tags carry arbitrary metadata.** Cassini exposes session-level and per-stream metadata as tags so the MKV is self-describing without a sidecar.
-  2. **Attachments embed sidecar files.** Cassini attaches a JSON report (`cassini-report.v1.json`) inside the MKV.
+- Two practical consequences for Zirmeto:
+  1. **Tags carry arbitrary metadata.** Zirmeto exposes session-level and per-stream metadata as tags so the MKV is self-describing without a sidecar.
+  2. **Attachments embed sidecar files.** Zirmeto attaches a JSON report (`zirmeto-report.v1.json`) inside the MKV.
 
 Both mechanisms are stock Matroska — any MKV reader (mkvtoolnix, ffmpeg, VLC) can extract them; we don't invent a new container.
 
-## The Cassini MKV-v1 contract
+## The Zirmeto MKV-v1 contract
 
-A *compliant Cassini meeting MKV* is a Matroska file that, in addition to its audio/video tracks, carries the following:
+A *compliant Zirmeto meeting MKV* is a Matroska file that, in addition to its audio/video tracks, carries the following:
 
 1. A **container-level tag** `cassini_format = "cassini-meeting-mkv-v1"` — the version sentinel.
 2. A set of **container-level tags** identifying the session, recorder identity, and aggregate remux statistics.
 3. A set of **per-stream (per-track) tags** identifying the originating logical track, packet stream, codec, and timeline adjustments.
-4. An **attached file** named `cassini-report.v1.json` containing the full session metadata as JSON.
+4. An **attached file** named `zirmeto-report.v1.json` containing the full session metadata as JSON.
 
 The constants live in [`pkg/core/remux/metadata.go:15-19`](../pkg/core/remux/metadata.go#L15-L19):
 
 ```go
 MeetingFormatVersion = "cassini-meeting-mkv-v1"
 embeddedReportSchema = "cassini.embedded-report.v1"
-embeddedReportFile   = "cassini-report.v1.json"
+embeddedReportFile   = "zirmeto-report.v1.json"
 ```
 
 If any of these are absent, the MKV predates V1.
@@ -52,10 +52,10 @@ Built by [`containerMetadataEntries`](../pkg/core/remux/metadata.go#L159-L175). 
 
 | Key | Source | Meaning |
 |---|---|---|
-| `title` | caller-supplied or `"Cassini Artifact Remux <session_id>"` | Human-readable title |
+| `title` | caller-supplied or `"Zirmeto Artifact Remux <session_id>"` | Human-readable title |
 | `session_id` | `session.SessionID` | Stable session UUID matching `sessions/<session_id>/` |
 | `cassini_format` | constant | Format version sentinel; always `cassini-meeting-mkv-v1` for V1 |
-| `cassini_embedded_report` | constant | Filename of the attached JSON report (`cassini-report.v1.json`) |
+| `cassini_embedded_report` | constant | Filename of the attached JSON report (`zirmeto-report.v1.json`) |
 | `session_started_at` | `session.StartedWallUTC` | Wall-clock RFC3339 start time |
 | `recorded_at_local` | `session.RecordedAtLocal` | Recording-site start time (`YYYY-MM-DDTHH:MM:SS`, no offset), captured once at session creation; absent on older recordings |
 | `participant_count` | `len(sess.Participants)` | Number of participants seen |
@@ -115,11 +115,11 @@ unknown and moves at those seams. It is recorded for triage. Note also that 0
 is a legal RTP timestamp, which is why the tag is absent rather than zero when
 no packet was seen.
 
-These let `gocassini-inspect`, `verify-av-drift.sh`, and human triage answer "which participant, which segment, which clock, which adjustment" directly from the MKV.
+These let `zirmeto-nc-inspect`, `verify-av-drift.sh`, and human triage answer "which participant, which segment, which clock, which adjustment" directly from the MKV.
 
 ## The embedded JSON attachment
 
-`cassini-report.v1.json` is attached to the MKV with `-attach <path>` and tagged `mimetype=application/json`. Its schema is `cassini.embedded-report.v1` (constant in [`metadata.go:17`](../pkg/core/remux/metadata.go#L17)).
+`zirmeto-report.v1.json` is attached to the MKV with `-attach <path>` and tagged `mimetype=application/json`. Its schema is `cassini.embedded-report.v1` (constant in [`metadata.go:17`](../pkg/core/remux/metadata.go#L17)).
 
 Top-level shape (see [`embeddedReport`](../pkg/core/remux/metadata.go#L21-L26)):
 
@@ -147,7 +147,7 @@ Top-level shape (see [`embeddedReport`](../pkg/core/remux/metadata.go#L21-L26)):
     "total_adjust_ns": N,
     "max_abs_adjust_ns": N,
     "mean_adjust_ns_per_stream": N,
-    "embedded_report_file": "cassini-report.v1.json",
+    "embedded_report_file": "zirmeto-report.v1.json",
     "portable_meeting_format": "cassini-meeting-mkv-v1",
     "stream_plans": [ … ]
   }
@@ -163,15 +163,15 @@ To extract:
 mkvmerge -i meeting.mkv
 
 # Extract the report by attachment number
-mkvextract attachments meeting.mkv 1:cassini-report.v1.json
+mkvextract attachments meeting.mkv 1:zirmeto-report.v1.json
 
 # Or via ffmpeg
-ffmpeg -dump_attachment:t cassini-report.v1.json -i meeting.mkv -y -f null /dev/null
+ffmpeg -dump_attachment:t zirmeto-report.v1.json -i meeting.mkv -y -f null /dev/null
 ```
 
 ## How the MKV is built
 
-Two distinct code paths produce a Cassini MKV-v1; both end with the same ffmpeg invocation pattern.
+Two distinct code paths produce a Zirmeto MKV-v1; both end with the same ffmpeg invocation pattern.
 
 ### 1. Fresh remux from session artifacts
 
@@ -189,9 +189,9 @@ ffmpeg -y -v error \
   -map 1:v:0 -metadata:s:v:0 title=<participant> -metadata:s:v:0 ltid=<…> … \
   -c copy \
   -metadata title=<…> -metadata session_id=<…> -metadata cassini_format=cassini-meeting-mkv-v1 … \
-  -attach cassini-report.v1.json \
+  -attach zirmeto-report.v1.json \
     -metadata:s:t:0 mimetype=application/json \
-    -metadata:s:t:0 filename=cassini-report.v1.json \
+    -metadata:s:t:0 filename=zirmeto-report.v1.json \
   meeting.mkv
 ```
 
@@ -204,7 +204,7 @@ Key choices:
 
 ## What does *not* belong in the MKV
 
-Cassini deliberately keeps host-local and privacy-sensitive details *out* of embedded metadata when they don't belong in a portable artifact. Concrete examples that are intentionally not embedded as tags:
+Zirmeto deliberately keeps host-local and privacy-sensitive details *out* of embedded metadata when they don't belong in a portable artifact. Concrete examples that are intentionally not embedded as tags:
 
 - Bot credentials, OAuth tokens, signaling URLs
 - Local filesystem paths from the recorder host
@@ -213,7 +213,7 @@ Cassini deliberately keeps host-local and privacy-sensitive details *out* of emb
 
 If you find yourself adding something to `containerMetadataEntries` or to the embedded report, ask: *would I be comfortable emailing this MKV to a customer?* If no, it doesn't belong here.
 
-## Inspecting a Cassini MKV
+## Inspecting a Zirmeto MKV
 
 Quick layered inspection:
 
@@ -224,20 +224,20 @@ mkvinfo meeting.mkv | less
 # Or via ffprobe
 ffprobe -hide_banner -show_format -show_streams -show_chapters meeting.mkv
 
-# Cassini's view (parses tags + attachment, surfaces drift/churn)
-go run ./cmd/gocassini-inspect meeting.mkv
+# Zirmeto's view (parses tags + attachment, surfaces drift/churn)
+go run ./cmd/zirmeto-nc-inspect meeting.mkv
 
 # Drift verification (strict; for controlled bot scenarios)
 ./harness/bin/verify-av-drift.sh --input meeting.mkv
 ```
 
-`gocassini-inspect` is the canonical Cassini-aware tool: it knows the V1 schema and reports per-stream churn, validation issues, and timeline deltas in a single pass.
+`zirmeto-nc-inspect` is the canonical Zirmeto-aware tool: it knows the V1 schema and reports per-stream churn, validation issues, and timeline deltas in a single pass.
 
 ## Where the MKV sits in the pipeline
 
 ```text
                                          (this doc covers ↓)
-recorder runtime  →  session artifact  →  multitrack MKV  →  cassini build  →  meeting bundle  →  viewer / portable .opus
+recorder runtime  →  session artifact  →  multitrack MKV  →  zirmeto-nc build  →  meeting bundle  →  viewer / portable .opus
    (live)          (sessions/<id>/)      (meeting.mkv)       (transcribe)     (manifest+sidecars)    (consumption)
 ```
 

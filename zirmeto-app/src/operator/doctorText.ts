@@ -16,7 +16,7 @@
 // doctor_catalog_test.go; doctorText.test.ts fails while one of them has no
 // entry here.
 import { get } from "svelte/store";
-import { LL, locale } from "cassini-viewer/i18n";
+import { LL, locale } from "zirmeto-viewer/i18n";
 import { checkLabels, type ReadinessCheck, type ReadinessStep } from "./readiness";
 import type { RecordedAtBlockedFile } from "./recordedAtMigration";
 
@@ -356,7 +356,7 @@ const FIELD = "recordedAtUtc";
 export const blockedReasonWordings: Record<string, StepWording> = {
   queued_instant_invalid: () => copy().blocked_reason.queued_instant_invalid({ field: FIELD }),
   recording_missing: () => copy().blocked_reason.recording_missing(),
-  cli_too_old: () => copy().blocked_reason.cli_too_old({ command: "cassini", field: FIELD }),
+  cli_too_old: () => copy().blocked_reason.cli_too_old({ command: "zirmeto", field: FIELD }),
   file_instant_invalid: () => copy().blocked_reason.file_instant_invalid({ field: FIELD }),
   recording_too_large: () => copy().blocked_reason.recording_too_large(),
   file_id_changed: (p) => copy().blocked_reason.file_id_changed({ from: p.str("from"), to: p.str("to") }),

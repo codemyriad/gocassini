@@ -1,5 +1,5 @@
 {
-  "schema": "cassini.transcription-parity.parakeet.v1",
+  "schema": "zirmeto.transcription-parity.parakeet.v1",
   "model": "parakeet-ultra-0.6b-int8-v2@50c15b94ea9cb1c2f8dbcdcbc0f15b450169154deeb206923cb5388f60892366",
   "tokenAssemblyCases": [
     {

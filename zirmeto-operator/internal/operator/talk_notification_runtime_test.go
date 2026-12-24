@@ -78,14 +78,14 @@ func TestTalkNotificationBestEffortPublication(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				posts++
 				auth, _ := base64.StdEncoding.DecodeString(r.Header.Get("AUTHORIZATION-APP-API"))
-				if string(auth) != "alice:test-secret" || r.Header.Get("EX-APP-ID") != "gocassini" || r.Header.Get("OCS-APIRequest") != "true" {
+				if string(auth) != "alice:test-secret" || r.Header.Get("EX-APP-ID") != "zirmeto" || r.Header.Get("OCS-APIRequest") != "true" {
 					t.Error("wrong moderator act-as headers")
 				}
 				if r.Method != http.MethodPost || r.URL.Path != "/ocs/v2.php/apps/spreed/api/v1/chat/room1234/share" {
 					t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 				}
 				var metadata map[string]string
-				if json.Unmarshal([]byte(r.FormValue("metaData")), &metadata) != nil || metadata["link"] != "https://cloud.example/nc/index.php/apps/app_api/embedded/gocassini/viewer#meeting=one" || metadata["name"] != "Meeting recording available: Untitled meeting" || r.FormValue("objectType") != "highlight" || r.FormValue("objectId") != "one" || r.FormValue("message") != "" {
+				if json.Unmarshal([]byte(r.FormValue("metaData")), &metadata) != nil || metadata["link"] != "https://cloud.example/nc/index.php/apps/app_api/embedded/zirmeto/viewer#meeting=one" || metadata["name"] != "Meeting recording available: Untitled meeting" || r.FormValue("objectType") != "highlight" || r.FormValue("objectId") != "one" || r.FormValue("message") != "" {
 					t.Error("wrong recording link")
 				}
 				job, err := rt.store.GetJob(context.Background(), "one")
@@ -106,7 +106,7 @@ func TestTalkNotificationBestEffortPublication(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "gocassini", AppSecret: "test-secret", AppVersion: "1"})
+			client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "test-secret", AppVersion: "1"})
 			sink := &notifyingTestSink{okPublishSink: okPublishSink{location: "remote"}, client: client}
 			if mode == "delivery-failed" {
 				sink.err = fmt.Errorf("share setup refused")
@@ -149,12 +149,12 @@ func TestTalkNotificationBestEffortPublication(t *testing.T) {
 
 func TestTalkMeetingURL(t *testing.T) {
 	for _, base := range []string{"", "//cloud.example", "file:///tmp", "https://alice:secret@cloud.example", "https://cloud.example?secret=x", "https://cloud.example/#x"} {
-		if _, err := talkMeetingURL(base, "gocassini", "meeting"); err == nil {
+		if _, err := talkMeetingURL(base, "zirmeto", "meeting"); err == nil {
 			t.Errorf("accepted %q", base)
 		}
 	}
-	got, err := talkMeetingURL("https://cloud.example/nc/", "gocassini", "01ABC")
-	if err != nil || !strings.HasSuffix(got, "/nc/index.php/apps/app_api/embedded/gocassini/viewer#meeting=01ABC") {
+	got, err := talkMeetingURL("https://cloud.example/nc/", "zirmeto", "01ABC")
+	if err != nil || !strings.HasSuffix(got, "/nc/index.php/apps/app_api/embedded/zirmeto/viewer#meeting=01ABC") {
 		t.Fatalf("link: %q %v", got, err)
 	}
 }
@@ -232,7 +232,7 @@ func TestTalkNotificationSkippedInAttendeeMode(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer server.Close()
-	client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "gocassini", AppSecret: "test-secret", AppVersion: "1"})
+	client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "test-secret", AppVersion: "1"})
 	rt.publishSink = &notifyingTestSink{okPublishSink: okPublishSink{location: "remote"}, client: client}
 	rt.publishJobFn = func(context.Context, publishTask) (string, error) {
 		return filepath.Join(t.TempDir(), "attempt.site"), nil
@@ -313,7 +313,7 @@ func TestTalkSummaryNoticeFollowsAnAcceptedSummary(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "gocassini", AppSecret: "test-secret", AppVersion: "1"})
+			client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "test-secret", AppVersion: "1"})
 			rt.publishSink = &notifyingTestSink{okPublishSink: okPublishSink{location: "remote"}, client: client}
 			rt.publishJobFn = func(context.Context, publishTask) (string, error) {
 				return filepath.Join(t.TempDir(), "attempt.site"), nil

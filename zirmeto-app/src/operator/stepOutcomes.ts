@@ -3,7 +3,7 @@
 // the run used to read "Published" either way. Pure so the wording can be
 // tested without mounting the Operator.
 import { get } from "svelte/store";
-import { formatCount, LL, locale } from "cassini-viewer/i18n";
+import { formatCount, LL, locale } from "zirmeto-viewer/i18n";
 import type { JobAttempt, JobDetailResponse, JobShareOutcome, ShareAudience, SkippedShare } from "./types";
 
 const copy = () => get(LL).app.operator.step_outcomes;

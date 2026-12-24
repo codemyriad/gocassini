@@ -73,7 +73,7 @@
   // Prepare", and the actions have to agree with it.
   $: blocked = entries.length === 0 || overCap || entries.some((entry) => lacksPortableAudio(entry));
 
-  $: downloadName = `cassini-context-${new Date().toISOString().slice(0, 10)}.md`;
+  $: downloadName = `zirmeto-context-${new Date().toISOString().slice(0, 10)}.md`;
 
   async function ensureBundle(): Promise<string> {
     if (bundleText !== null && bundleKey === selectionKey) {
@@ -152,7 +152,7 @@
     busy = true;
     status = { tone: "ok", text: $LL.viewer.insights.prepare.preparing_transcripts() };
     try {
-      saveTranscript(await ensureTranscripts(), `cassini-transcripts-${new Date().toISOString().slice(0, 10)}.md`);
+      saveTranscript(await ensureTranscripts(), `zirmeto-transcripts-${new Date().toISOString().slice(0, 10)}.md`);
       status = { tone: "ok", text: $LL.viewer.insights.prepare.transcripts_downloaded() };
     } catch (error) {
       status = { tone: "error", text: describeError(error) };

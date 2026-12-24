@@ -1,6 +1,6 @@
 # `<cassini-meeting>` — the public embed contract
 
-Show one Cassini recording — its audio, transcript, speakers, summary and the
+Show one Zirmeto recording — its audio, transcript, speakers, summary and the
 tags inside it — in any page, from a URL.
 
 ```html
@@ -9,16 +9,16 @@ tags inside it — in any page, from a URL.
 ```
 
 This file is the published surface. The implementation is
-`cassini-viewer/src/public.ts`.
+`zirmeto-viewer/src/public.ts`.
 
 ## Attributes
 
 | Attribute | Required | Value | Default |
 |-----------|----------|-------|---------|
-| `src` | yes | URL of a Cassini portable `.opus`. Absolute or relative to the embedding page. | — |
+| `src` | yes | URL of a Zirmeto portable `.opus`. Absolute or relative to the embedding page. | — |
 | `title` | no | A name for the recording, shown as the heading. | Read from the file name, e.g. `Daily-Standup--2026-03-13--12-00-00.opus` → "Daily Standup", 2026-03-13 12:00 |
 | `theme` | no | `light`, `dark`, or `auto` | `auto` — follows the reader's `prefers-color-scheme` |
-| `hide-badge` | no | Present to remove the "Recorded with Cassini" footer | absent — the badge is shown |
+| `hide-badge` | no | Present to remove the "Recorded with Zirmeto" footer | absent — the badge is shown |
 | `lang` | no | The language for the viewer's own words (buttons, headings, the badge), as a language tag such as `es` or `pt-PT`. The recording's transcript is never translated. With no translation for that language, the viewer uses English. | The nearest `lang` on the page around the element, then the reader's browser languages |
 | `layout` | no | `inline` for a page that already names the recording and shows its details: the viewer drops its title, date line and file details, and the player sits above the transcript instead of floating over it | the full viewer |
 
@@ -51,7 +51,7 @@ document.querySelector("cassini-meeting")
 
 ## The badge
 
-An embed carries a small "Recorded with Cassini" footer linking to
+An embed carries a small "Recorded with Zirmeto" footer linking to
 `gocassini.com`, shown by default. It is the only thing on the page that says
 what produced the recording, to readers who have no other way to find out.
 

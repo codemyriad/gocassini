@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// defaultSealJobTimeout bounds one `cassini pack` run so a hung ffmpeg cannot
+// defaultSealJobTimeout bounds one `zirmeto-nc pack` run so a hung ffmpeg cannot
 // hold the seal worker forever. It matches the publish ceiling: packing is a
 // remux plus integrity scans over one meeting, which is generous at any
 // plausible recording length, and the deadline derives from the worker's
@@ -49,7 +49,7 @@ func (rt *Runtime) sealWorker() {
 // deliver. The order is the crash-safety argument and runs this way on purpose:
 //
 //  1. claim               seal/queued -> seal/running (conditional)
-//  2. pack                attempt .meeting -> attempt .opus  (verified by cassini pack)
+//  2. pack                attempt .meeting -> attempt .opus  (verified by zirmeto-nc pack)
 //  3. digest              sha256 of the sealed file
 //  4. MarkSealSucceeded   records the attempt path/digest and queues publish
 //
@@ -189,7 +189,7 @@ func (rt *Runtime) enqueuePublishAfterSeal(task sealTask, canonicalOpus, attempt
 	return nil
 }
 
-// executeSealCLI runs `cassini pack` for one attempt, teeing its output into the
+// executeSealCLI runs `zirmeto-nc pack` for one attempt, teeing its output into the
 // attempt's seal log so a pack failure is diagnosable the same way a build or
 // publish failure is.
 func (rt *Runtime) executeSealCLI(ctx context.Context, task sealTask) (string, error) {
@@ -202,7 +202,7 @@ func (rt *Runtime) executeSealCLI(ctx context.Context, task sealTask) (string, e
 		return "", err
 	}
 	sink := io.MultiWriter(writerOrDiscard(rt.stdout), logFile)
-	// The room's token is what `cassini pack` derives the published room id
+	// The room's token is what `zirmeto-nc pack` derives the published room id
 	// from (D-622). The title is whatever the build stamped on the bundle —
 	// for a one-to-one room that is both participants, not the room name
 	// (D-862) — with the room name as the fallback for bundles that predate
@@ -223,7 +223,7 @@ func (rt *Runtime) executeSealCLI(ctx context.Context, task sealTask) (string, e
 	}
 	return packAttemptMeetingToOpus(
 		ctx,
-		rt.cfg.CassiniBin,
+		rt.cfg.ZirmetoBin,
 		task.ArtifactMeetingPath,
 		filepath.Join(attemptSealDir(rt.cfg.WorkRoot, task.JobID, task.AttemptNumber), task.JobID+"."+format),
 		title,
@@ -235,7 +235,7 @@ func (rt *Runtime) executeSealCLI(ctx context.Context, task sealTask) (string, e
 	)
 }
 
-// executeSealCLIWithTimeout bounds one seal run so a hung `cassini pack` cannot
+// executeSealCLIWithTimeout bounds one seal run so a hung `zirmeto-nc pack` cannot
 // hold the seal worker forever, mirroring executePublishCLIWithTimeout.
 func (rt *Runtime) executeSealCLIWithTimeout(ctx context.Context, task sealTask) (string, error) {
 	timeout := rt.sealJobTimeout

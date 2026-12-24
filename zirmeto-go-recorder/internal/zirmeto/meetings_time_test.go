@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -266,7 +266,7 @@ func TestMeetingsListRetriesZonelessBoundsOnAnOlderApp(t *testing.T) {
 			fmt.Fprint(w, `{"error":"from: not a date this catalog uses"}`)
 			return
 		}
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 		fmt.Fprint(w, body)
 	})
 

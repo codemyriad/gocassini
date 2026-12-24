@@ -4,8 +4,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # The legacy stack orchestrator uses global container/volume names. Refuse
 # BEFORE it can reset or clean up somebody else's local installation.
-if docker ps -a --format '{{.Names}}' | grep -Eq '^(appapi-harp|nc_app_gocassini|cassini-exapp)$'; then
-  printf '%s\n' 'Recording-readiness e2e needs a dedicated Docker environment; an existing Cassini/HaRP container owns its fixed names.' >&2
+if docker ps -a --format '{{.Names}}' | grep -Eq '^(appapi-harp|nc_app_zirmeto|zirmeto-exapp)$'; then
+  printf '%s\n' 'Recording-readiness e2e needs a dedicated Docker environment; an existing Zirmeto/HaRP container owns its fixed names.' >&2
   exit 1
 fi
 export CASSINI_VALIDATE_READINESS=1

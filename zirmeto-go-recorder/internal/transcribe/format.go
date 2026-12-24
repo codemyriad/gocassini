@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/meetingtime"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/meetingtime"
+	"zirmeto-nc/internal/portable"
 )
 
 // --- transcript.words.v1.json ---

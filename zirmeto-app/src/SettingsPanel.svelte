@@ -13,11 +13,11 @@
   // page has one Save the way the design does, and a failure in one does not
   // silently roll back the other — each reports itself.
   import { createEventDispatcher, onDestroy, onMount, tick } from "svelte";
-  import { richText, slotMark, type RichPart } from "cassini-viewer/ui/richText";
+  import { richText, slotMark, type RichPart } from "zirmeto-viewer/ui/richText";
   import { fly } from "svelte/transition";
   import { cancelLeave, confirmLeave, guardLeave, leavePrompt, unsavedChanges } from "./operator/unsaved";
   import { ChevronDown, TriangleAlert } from "@lucide/svelte";
-  import { LL, numberFormat } from "cassini-viewer/i18n";
+  import { LL, numberFormat } from "zirmeto-viewer/i18n";
   import { OperatorClient, OperatorHttpError, runnableWorkflows } from "./operator/client";
   import SpeechModelCell from "./SpeechModelCell.svelte";
   import PublishedFormatSelect from "./PublishedFormatSelect.svelte";
@@ -107,7 +107,7 @@
 
   // Sentences with marked-up parts in them (a model name in bold, a command
   // as code, a link to Storage), translated whole and cut where each part goes
-  // (cassini-viewer/ui/richText).
+  // (zirmeto-viewer/ui/richText).
   type Slot = "model" | "media" | "storage" | "pack" | "import";
   const slot = (name: Slot): string => slotMark(name);
   type Segment = RichPart<Slot>;
@@ -391,7 +391,7 @@
   }
 
   // A policy written before the template field existed stores "", which the
-  // recorder reads as "the workflow Cassini ships". Resolved to that workflow's
+  // recorder reads as "the workflow Zirmeto ships". Resolved to that workflow's
   // real id so the picker opens on the template the step actually runs, rather
   // than on a row standing in front of it.
   //
@@ -399,7 +399,7 @@
   // written second: the settings and the registry are two requests started
   // together, and resolving inside only one of them was a race — the settings
   // landing last put "" straight back, which is how a build that resolved
-  // correctly on one machine showed "The workflow Cassini ships" on another.
+  // correctly on one machine showed "The workflow Zirmeto ships" on another.
   function resolveSummaryTemplate() {
     if (llm === null || !workflowsKnown || summary.template !== "") {
       return;
@@ -489,7 +489,7 @@
   //
   // A workflow that takes a question cannot be the automatic summary of every
   // meeting, because there is nobody to ask — the pipeline runs unattended, and
-  // `cassini insight run` refuses a question-taking workflow with no question.
+  // `zirmeto-nc insight run` refuses a question-taking workflow with no question.
   // Offering it here would be offering a step that fails on every recording.
   // Decided on the registry's own bytes, the same way the Prepare panel decides
   // whether to show a question box, so the two cannot disagree about which
@@ -925,7 +925,7 @@
               {#if modelInventory === null && modelInventoryError === ""}
                 <p class="set-row-sub">{t.loading_inventory()}</p>
               {:else if modelInventory && !modelInventory.downloads_allowed}
-                <p class="set-row-sub">{#each downloadsDisabled as part}{#if part.slot === "pack"}<code>cassini models pack</code>{:else if part.slot === "import"}<code>cassini models import</code>{:else}{part.text}{/if}{/each}</p>
+                <p class="set-row-sub">{#each downloadsDisabled as part}{#if part.slot === "pack"}<code>zirmeto-nc models pack</code>{:else if part.slot === "import"}<code>zirmeto-nc models import</code>{:else}{part.text}{/if}{/each}</p>
               {/if}
               {#if !transcriptionEnabled && savedTranscriptOnlyWithout}
                 <p class="set-row-sub pipe-warn" role="status">{t.transcript_only_without()}</p>

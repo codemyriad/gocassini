@@ -200,7 +200,7 @@
     {@const edit = sharpening}
     <div class="grid gap-1.5 rounded-box border border-base-300 p-3" aria-label={t.sharpen_label({ label: edit.topic.label })} role="group">
       <p class="text-xs">{t.sharpen_question({ label: edit.topic.label })}</p>
-      <!-- A built-in topic keeps its phrase rules only on Cassini's own wording. -->
+      <!-- A built-in topic keeps its phrase rules only on Zirmeto's own wording. -->
       {#if edit.topic.starter}<p class="text-xs text-base-content/70" role="note">{starterNote(edit.topic)}</p>{/if}
       <textarea use:focusOnMount class="textarea textarea-sm w-full" rows="3" aria-label={t.new_definition()} value={edit.definition}
         on:input={(e) => sharpening && (sharpening = { ...sharpening, definition: e.currentTarget.value, confirm: false })}></textarea>

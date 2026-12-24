@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // summaryAttachmentName is the attachment the pack step writes the generated
-// meeting summary under (internal/cassini/portable_meeting.go).
+// meeting summary under (internal/zirmeto/portable_meeting.go).
 const summaryAttachmentName = "summary.md"
 
 // ExtractedMeeting is everything a consumer needs from one portable .opus,
@@ -22,7 +22,7 @@ const summaryAttachmentName = "summary.md"
 //
 // This is the read side of the portable format and the only one in Go —
 // internal/portable is encode-only. Adapters that need meeting content (the
-// `cassini meetings` CLI, and anything wrapping it later) go through here
+// `zirmeto-nc meetings` CLI, and anything wrapping it later) go through here
 // rather than re-deriving the OpusTag layout.
 type ExtractedMeeting struct {
 	// Manifest is the decoded CASSINI_PAYLOAD_* manifest.
@@ -49,14 +49,14 @@ type ExtractedMeeting struct {
 // Errors ExtractMeeting wraps, for callers that treat a file without a
 // usable transcript differently from one they could not read.
 var (
-	// ErrNotPortableMeeting: the file carries no Cassini meeting.
+	// ErrNotPortableMeeting: the file carries no Zirmeto meeting.
 	ErrNotPortableMeeting = errors.New("not a portable meeting")
 	// ErrNoDefaultTranscript: the meeting declares no default words transcript.
 	ErrNoDefaultTranscript = errors.New("no default words transcript")
 	// ErrTranscriptIntegrity: the transcript body does not match what its
 	// manifest entry says about it (chunks, encoding, sizes or sha256).
 	ErrTranscriptIntegrity = errors.New("transcript body does not match its manifest")
-	// ErrUnsupportedFormat: a Cassini file in a shape this build does not
+	// ErrUnsupportedFormat: a Zirmeto file in a shape this build does not
 	// read, such as the pre-publication drafts of the portable format.
 	ErrUnsupportedFormat = errors.New("unsupported portable meeting format")
 )
@@ -67,7 +67,7 @@ var (
 // It reuses the same decode path as inspect: probePortableAudio +
 // decodePortableMeeting verify the payload's sha256 and byte counts. It
 // deliberately does NOT verify audio integrity; callers that need that gate
-// use `cassini inspect` explicitly.
+// use `zirmeto-nc inspect` explicitly.
 func ExtractMeeting(path string) (ExtractedMeeting, error) {
 	tags, err := meetingTags(context.Background(), path)
 	if err != nil {
@@ -169,7 +169,7 @@ func (m ExtractedMeeting) MeetingStart() portable.MeetingStart {
 // nil when the file carries none.
 //
 // The encoding here is base64.StdEncoding, matching the writer in
-// internal/cassini/portable_meeting.go — NOT the base64.RawURLEncoding every
+// internal/zirmeto/portable_meeting.go — NOT the base64.RawURLEncoding every
 // CASSINI_PAYLOAD_* chunk uses. Decoding one with the other silently yields
 // garbage, so writer and reader are kept symmetric on purpose.
 func summaryMarkdownFromAttachments(attachments []map[string]any) []byte {

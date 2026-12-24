@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/modelstore"
+	"zirmeto-nc/internal/modelstore"
 )
 
 // Parakeet Ultra is v3 post-trained: same architecture, tokenizer and
@@ -20,7 +20,7 @@ func TestParakeetUltraSpecs(t *testing.T) {
 	for _, id := range []ModelID{ModelParakeetUltra, ModelParakeetUltraInt8} {
 		spec := knownModels[id]
 		if spec.URL != "" {
-			t.Fatalf("%s has an archive URL %q; it installs from dist.gocassini.com only", id, spec.URL)
+			t.Fatalf("%s has an archive URL %q; it installs from dist.zirmeto.talk only", id, spec.URL)
 		}
 		if spec.ModelType != "nemo_transducer" || spec.SampleRate != 16000 || spec.FeatureDim != 128 {
 			t.Fatalf("%s spec %+v", id, spec)
@@ -62,7 +62,7 @@ func TestParakeetUltraDecoders(t *testing.T) {
 	t.Setenv(envHintsDisabled, "")
 	fp32 := transducerPaths(t)
 	fp32.ModelID = ModelParakeetUltra
-	dec, hints, err := resolveDecoderVocabulary(t.TempDir(), decoderVocabulary{Terms: []string{"Cassini"}}, fp32)
+	dec, hints, err := resolveDecoderVocabulary(t.TempDir(), decoderVocabulary{Terms: []string{"Zirmeto"}}, fp32)
 	if err != nil || dec.Method != decodingGreedySearch || dec.Biased() || hints == nil || hints.Applied {
 		t.Fatalf("Ultra fp32 by default decodes with %+v, hints %+v, %v", dec, hints, err)
 	}
@@ -83,7 +83,7 @@ func TestParakeetUltraDecoders(t *testing.T) {
 	if int8Paths.BpeVocabFile != "" {
 		t.Fatalf("Ultra int8 resolved a vocabulary: %s", int8Paths.BpeVocabFile)
 	}
-	dec, hints, err = resolveDecoderVocabulary(t.TempDir(), decoderVocabulary{Terms: []string{"Cassini"}}, int8Paths)
+	dec, hints, err = resolveDecoderVocabulary(t.TempDir(), decoderVocabulary{Terms: []string{"Zirmeto"}}, int8Paths)
 	if err != nil || dec.Method != decodingGreedySearch {
 		t.Fatalf("Ultra int8 decodes with %+v, %v", dec, err)
 	}
@@ -93,7 +93,7 @@ func TestParakeetUltraDecoders(t *testing.T) {
 }
 
 // Each catalogue entry installs exactly the files its spec loads, under the
-// revision dist.gocassini.com publishes (the SHA-256 of the `sha256sum`
+// revision dist.zirmeto.talk publishes (the SHA-256 of the `sha256sum`
 // listing of the files sorted by name, not Moondream's model.safetensors,
 // credited in the NOTICE). Both share v3's tokenizer file.
 func TestParakeetUltraCatalogueEntries(t *testing.T) {
@@ -114,7 +114,7 @@ func TestParakeetUltraCatalogueEntries(t *testing.T) {
 			t.Fatalf("catalogue entry %+v", m)
 		}
 		if m.Revision != revision {
-			t.Fatalf("%s revision %s is not the published Cassini export %s", id, m.Revision, revision)
+			t.Fatalf("%s revision %s is not the published Zirmeto export %s", id, m.Revision, revision)
 		}
 		listing := map[string]string{}
 		required := map[string]bool{}
@@ -157,7 +157,7 @@ func TestParakeetUltraCatalogueEntries(t *testing.T) {
 			t.Fatalf("%s installs a bpe.vocab its spec never loads", id)
 		}
 	}
-	for _, want := range []string{"c9608f36d0ab956c14bfcc525479b0746b3b42a56f6949ec85c14eb7466717dc", "https://huggingface.co/moondream/parakeet-ultra", "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3", "Post-trained by Moondream", "int8 variant by Cassini", "No endorsement by Moondream"} {
+	for _, want := range []string{"c9608f36d0ab956c14bfcc525479b0746b3b42a56f6949ec85c14eb7466717dc", "https://huggingface.co/moondream/parakeet-ultra", "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3", "Post-trained by Moondream", "int8 variant by Zirmeto", "No endorsement by Moondream"} {
 		if !strings.Contains(modelstore.Notices, want) {
 			t.Fatalf("NOTICE lacks %q", want)
 		}

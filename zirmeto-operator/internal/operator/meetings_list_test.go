@@ -65,9 +65,9 @@ func (u meetingsListUpstream) server(t *testing.T) *httptest.Server {
 			}
 			var b strings.Builder
 			b.WriteString(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">`)
-			b.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/</d:href></d:response>`)
+			b.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/</d:href></d:response>`)
 			for _, name := range u.visible {
-				b.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/` + name + `</d:href></d:response>`)
+				b.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/` + name + `</d:href></d:response>`)
 			}
 			b.WriteString(`</d:multistatus>`)
 			w.WriteHeader(http.StatusMultiStatus)
@@ -369,7 +369,7 @@ func TestMeetingsListNotServedUnderLocalSinkWithoutCaller(t *testing.T) {
 // The bounds the CLI sends are instants in the reader's offset. A meeting with
 // recordedAtUtc is compared by instant; one with only a dateLabel is compared
 // digit for digit against the bound's own wall clock, which is how the CLI's
-// catalog fallback reads it (cassini meetings_time_test.go
+// catalog fallback reads it (zirmeto meetings_time_test.go
 // TestMeetingsListDateRangeIsReadInTheLocalZone, same fixture and cases).
 // Reading the label as UTC would shift the range by the reader's offset.
 func TestMeetingsListOffsetBoundsReadLabelsInTheBoundsOffset(t *testing.T) {

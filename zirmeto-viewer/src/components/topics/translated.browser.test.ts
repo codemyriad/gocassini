@@ -128,7 +128,7 @@ describe("with every dictionary string marked", () => {
       evidence: [{ meetingId: "m1", title: "Office sync", date: "2026-10-01 09:00", startMs: 0, endMs: 1000, quote: "the garage permits are late" }],
     };
     const revisions: TopicRevision[] = [
-      { revision: 1, kind: "create", label: "budget", definition: "Money words.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: true, byCassini: true },
+      { revision: 1, kind: "create", label: "budget", definition: "Money words.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: true, byZirmeto: true },
       { revision: 2, kind: "definition", label: "budget", definition: "Budgets and spending.", at: "2026-10-02T10:00:00Z", redacted: true, canRedact: false },
     ];
     const provider = {

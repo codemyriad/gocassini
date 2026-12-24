@@ -47,13 +47,13 @@ func TestDetailedStorageUsageCombinesPublishedAndDirectoryFormats(t *testing.T) 
 
 	nc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/xml")
-		root := strings.TrimPrefix(r.URL.Path, "/remote.php/dav/files/cassini/")
+		root := strings.TrimPrefix(r.URL.Path, "/remote.php/dav/files/zirmeto/")
 		switch root {
-		case "CassiniRecordings":
+		case "ZirmetoRecordings":
 			_, _ = w.Write([]byte(davSizesXML(root, true, 0, root+"/published.opus", false, 31)))
-		case "CassiniNoACL/Recordings":
+		case "ZirmetoNoACL/Recordings":
 			_, _ = w.Write([]byte(davSizesXML(root, true, 0, root+"/default.opus", false, 23)))
-		case "Cassini/Recordings":
+		case "Zirmeto/Recordings":
 			_, _ = w.Write([]byte(davSizesXML(root, true, 0, root+"/controlled.opus", false, 29)))
 		default:
 			w.WriteHeader(http.StatusNotFound)

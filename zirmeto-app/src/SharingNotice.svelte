@@ -2,7 +2,7 @@
   import { createEventDispatcher } from "svelte";
   import { TriangleAlert, X } from "@lucide/svelte";
   import type { PendingRecording, RecordingNotice, SharingStatus } from "./operator/setupHealth";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import {
     acceptAllLabel,
     acceptLabel,

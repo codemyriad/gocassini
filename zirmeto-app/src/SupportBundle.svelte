@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { get } from "svelte/store";
-  import { LL, operatorPlace } from "cassini-viewer/i18n";
+  import { LL, operatorPlace } from "zirmeto-viewer/i18n";
   import { Download, ShieldCheck } from "@lucide/svelte";
   import { requestSupportBundle, SupportDownloadError } from "./support/client";
 
@@ -75,7 +75,7 @@
   </p>
 
   <label class="support-choice">
-    <input type="checkbox" class="cassini-check" bind:checked={scrubSensitive} disabled={busy} />
+    <input type="checkbox" class="zirmeto-check" bind:checked={scrubSensitive} disabled={busy} />
     <span>
       <span class="support-choice-label">{t.scrub()}</span>
       <span class="support-hint">

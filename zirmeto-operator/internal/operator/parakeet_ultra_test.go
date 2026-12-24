@@ -13,10 +13,10 @@ import (
 
 const (
 	// sherpa-onnx-go-*/v2 v2.0.1-cassini.1.
-	cassiniRuntime = "2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2"
-	// cassini.7/.8: reference frontend and Ultra url selection on the 1.13.7
+	zirmetoRuntime = "2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2"
+	// zirmeto.7/.8: reference frontend and Ultra url selection on the 1.13.7
 	// C API the recorder no longer links.
-	cassini8Runtime = "1.13.7+cassini-parakeet-v3-reference-v1.nemotron-diarization-v2.parakeet-ultra-v1"
+	zirmeto8Runtime = "1.13.7+cassini-parakeet-v3-reference-v1.nemotron-diarization-v2.parakeet-ultra-v1"
 	// Stock 2.0.1 (Linux arm32): no joiner-size TDT detection.
 	stock201Runtime = "2.0.1"
 )
@@ -66,26 +66,26 @@ func TestParakeetUltraTreatment(t *testing.T) {
 		model, version string
 		want           bool
 	}{
-		{modelParakeetUltraInt8, cassiniRuntime, true},
-		{modelParakeetUltraInt8, cassini8Runtime, false},
+		{modelParakeetUltraInt8, zirmetoRuntime, true},
+		{modelParakeetUltraInt8, zirmeto8Runtime, false},
 		{modelParakeetUltraInt8, stock201Runtime, false},
-		{modelParakeetUltraInt8V1, cassiniRuntime, true},
-		{modelParakeetUltraInt8V1, cassini8Runtime, false},
+		{modelParakeetUltraInt8V1, zirmetoRuntime, true},
+		{modelParakeetUltraInt8V1, zirmeto8Runtime, false},
 		{modelParakeetUltraInt8V1, stock201Runtime, false},
-		{modelParakeetUltraFp32, cassiniRuntime, true},
-		{modelParakeetUltraFp32, cassini8Runtime, false},
+		{modelParakeetUltraFp32, zirmetoRuntime, true},
+		{modelParakeetUltraFp32, zirmeto8Runtime, false},
 		{modelParakeetUltraFp32, "sherpa=1.13.7", false},
 		{modelParakeetUltraFp32, "sherpa=2.0.1\nfrontend=nemo-log-guard\ntdt_joiner=parakeet-tdt-joiner-v1\n", false},
-		{modelParakeetUltraFp32, "sherpa=" + cassiniRuntime + "\nfrontend=nemo-log-guard\nbackend=cuda\n", true},
-		{modelParakeetUltraFp32, "sherpa_version=" + cassiniRuntime + "\n", true},
+		{modelParakeetUltraFp32, "sherpa=" + zirmetoRuntime + "\nfrontend=nemo-log-guard\nbackend=cuda\n", true},
+		{modelParakeetUltraFp32, "sherpa_version=" + zirmetoRuntime + "\n", true},
 		// Every model needs the 2.0.1 C API; one without markers needs no more.
-		{modelParakeet110M, cassiniRuntime, true},
+		{modelParakeet110M, zirmetoRuntime, true},
 		{modelParakeet110M, stock201Runtime, true},
-		{modelParakeet110M, cassini8Runtime, false},
+		{modelParakeet110M, zirmeto8Runtime, false},
 		{modelParakeet110M, "sherpa=1.13.7", false},
 		{modelParakeetV3Int8, stock201Runtime, true},
-		{modelParakeetV3Fp32, cassini8Runtime, false},
-		{"not-a-model", cassiniRuntime, false},
+		{modelParakeetV3Fp32, zirmeto8Runtime, false},
+		{"not-a-model", zirmetoRuntime, false},
 	}
 	for _, c := range cases {
 		if got := runtimeRunsModel(c.model, c.version); got != c.want {
@@ -113,7 +113,7 @@ func TestPutSettingsRefusesAnotherTiersModelOnCUDA(t *testing.T) {
 	defer cleanup()
 	t.Setenv(envSTTCUDACapable, "1")
 	stubNVIDIADevice(t, true)
-	rt.cfg.CassiniBin = fakeModelCassini(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":true,"ready":true,"device":"cuda"}]`)
+	rt.cfg.ZirmetoBin = fakeModelZirmeto(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":true,"ready":true,"device":"cuda"}]`)
 	rt.cfg.ModelCacheRoot = t.TempDir()
 	rec := httptest.NewRecorder()
 	rt.settingsHandler(rec, httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(`{"quality":"best","transcription_enabled":true,"active_model":"parakeet-ultra-0.6b-int8-v2","active_revision":"r1","device_override":"cuda"}`)))
@@ -122,7 +122,7 @@ func TestPutSettingsRefusesAnotherTiersModelOnCUDA(t *testing.T) {
 	}
 }
 
-// retiredInventory is a `cassini models list` answer of this version: Ultra
+// retiredInventory is a `zirmeto-nc models list` answer of this version: Ultra
 // replaces Ultra int8 v1 and v3 at each precision, and no retired id is listed.
 func retiredInventory(t *testing.T, rt *Runtime, ultraInstalled bool) {
 	t.Helper()
@@ -164,7 +164,7 @@ func TestRetiredPinMovesToReplacementAndDownloads(t *testing.T) {
 			}
 			stubNVIDIADevice(t, c.cuda)
 			retiredInventory(t, rt, false)
-			before := STTSettings{TranscriptionEnabled: true, ActiveModel: c.pinned, ActiveRevision: strings.Repeat("9", 64), Quality: c.quality, Source: sttSourceUser, TranscriptionTerms: []string{"Cassini"}}
+			before := STTSettings{TranscriptionEnabled: true, ActiveModel: c.pinned, ActiveRevision: strings.Repeat("9", 64), Quality: c.quality, Source: sttSourceUser, TranscriptionTerms: []string{"Zirmeto"}}
 			if err := Save(rt.settingsPath, before); err != nil {
 				t.Fatal(err)
 			}
@@ -312,7 +312,7 @@ func TestBuildWaitsForAModelBeingInstalled(t *testing.T) {
 }
 
 // /status names the Ultra-specific problem when the runtime cannot load Ultra:
-// a 1.13.7 Cassini runtime keeps its old markers but not the C API, and stock
+// a 1.13.7 Zirmeto runtime keeps its old markers but not the C API, and stock
 // 2.0.1 lacks the joiner-size TDT detection.
 func TestStatusReportsUltraRuntimeFromBuildInfo(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
@@ -320,7 +320,7 @@ func TestStatusReportsUltraRuntimeFromBuildInfo(t *testing.T) {
 	rt.cancel()
 	rt.workerWG.Wait()
 	rt.cfg.ModelCacheRoot = t.TempDir()
-	rt.cfg.CassiniBin = ""
+	rt.cfg.ZirmetoBin = ""
 	rt.speechRuntimeProbe = nil
 	t.Setenv(envSTTCUDACapable, "0")
 	stubNVIDIADevice(t, false)
@@ -328,7 +328,7 @@ func TestStatusReportsUltraRuntimeFromBuildInfo(t *testing.T) {
 	for _, c := range []struct {
 		version string
 		want    bool
-	}{{cassini8Runtime, false}, {stock201Runtime, false}, {cassiniRuntime, true}} {
+	}{{zirmeto8Runtime, false}, {stock201Runtime, false}, {zirmetoRuntime, true}} {
 		info := filepath.Join(t.TempDir(), "buildinfo.txt")
 		if err := os.WriteFile(info, []byte("sherpa_version="+c.version+"\n"), 0o644); err != nil {
 			t.Fatal(err)
@@ -353,14 +353,14 @@ func TestStatusReportsUltraRuntimeFromBuildInfo(t *testing.T) {
 // Every speech model needs the 2.0.1 C API: the recorder refuses the 110M
 // model and the retired v3 stand-ins on a 1.13.7 runtime as it does Ultra, so
 // /status reports the runtime for them too, and its warning names the model
-// and the base it needs, not Parakeet Ultra or the Cassini markers.
+// and the base it needs, not Parakeet Ultra or the Zirmeto markers.
 func TestStatusReportsRuntimeForModelsWithoutMarkers(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
 	rt.cancel()
 	rt.workerWG.Wait()
 	rt.cfg.ModelCacheRoot = t.TempDir()
-	rt.cfg.CassiniBin = ""
+	rt.cfg.ZirmetoBin = ""
 	rt.speechRuntimeProbe = nil
 	t.Setenv(envSTTCUDACapable, "0")
 	stubNVIDIADevice(t, false)
@@ -369,7 +369,7 @@ func TestStatusReportsRuntimeForModelsWithoutMarkers(t *testing.T) {
 		for _, c := range []struct {
 			version string
 			want    bool
-		}{{"1.13.7", false}, {cassini8Runtime, false}, {stock201Runtime, true}, {cassiniRuntime, true}} {
+		}{{"1.13.7", false}, {zirmeto8Runtime, false}, {stock201Runtime, true}, {zirmetoRuntime, true}} {
 			info := filepath.Join(t.TempDir(), "buildinfo.txt")
 			if err := os.WriteFile(info, []byte("sherpa="+c.version+"\n"), 0o644); err != nil {
 				t.Fatal(err)
@@ -396,7 +396,7 @@ func TestStatusReportsRuntimeForModelsWithoutMarkers(t *testing.T) {
 				continue
 			}
 			if !strings.Contains(resp.STT.Warning, model) || !strings.Contains(resp.STT.Warning, "2.0.1") ||
-				strings.Contains(resp.STT.Warning, "Parakeet Ultra") || strings.Contains(resp.STT.Warning, "Cassini sherpa runtime") {
+				strings.Contains(resp.STT.Warning, "Parakeet Ultra") || strings.Contains(resp.STT.Warning, "Zirmeto sherpa runtime") {
 				t.Errorf("%s on %q: warning %q, want one naming the model and the 2.0.1 base only", model, c.version, resp.STT.Warning)
 			}
 		}
@@ -444,11 +444,11 @@ func TestStatusReadsUltraRuntimeFromNativeBuildScriptInfo(t *testing.T) {
 	rt.cancel()
 	rt.workerWG.Wait()
 	rt.cfg.ModelCacheRoot = t.TempDir()
-	rt.cfg.CassiniBin = ""
+	rt.cfg.ZirmetoBin = ""
 	rt.speechRuntimeProbe = nil
 	t.Setenv(envSTTCUDACapable, "0")
 	stubNVIDIADevice(t, false)
-	path := filepath.Join(t.TempDir(), "cassini-native-buildinfo.txt")
+	path := filepath.Join(t.TempDir(), "zirmeto-native-buildinfo.txt")
 	if err := os.WriteFile(path, []byte(info), 0o644); err != nil {
 		t.Fatal(err)
 	}

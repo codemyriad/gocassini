@@ -1,6 +1,6 @@
 # Quick start
 
-This is the fastest way to exercise Cassini **the way it really runs**: as a
+This is the fastest way to exercise Zirmeto **the way it really runs**: as a
 Nextcloud Talk ExApp installed through AppAPI. The locally built plain image
 completes the whole vertical on the CPU — capture, transcribe, publish — and a
 CUDA-capable deploy daemon with the matching `-cuda` image does the same
@@ -9,7 +9,7 @@ transcription an order of magnitude faster.
 Goal:
 
 - start a local Nextcloud + AppAPI/HaRP + Talk stack
-- build and install Cassini as an ExApp (the production topology)
+- build and install Zirmeto as an ExApp (the production topology)
 - record a Talk meeting through Talk's record button
 - watch build -> seal -> publish and open the meeting — on a GPU-less host the
   plain image transcribes on the CPU, more slowly, and reports which device it
@@ -34,10 +34,10 @@ Assumptions:
 From the repo root:
 
 ```bash
-./bin/cassini dev stack up \
+./bin/zirmeto-nc dev stack up \
   --public-mode local-http \
   --services full \
-  --cassini installed-exapp \
+  --zirmeto installed-exapp \
   --recording-backend installed-exapp \
   --build
 ```
@@ -46,8 +46,8 @@ This one command:
 
 - starts local Nextcloud + AppAPI/HaRP + the full Talk signaling stack;
 - creates the private recordings owner account;
-- builds and tags the Cassini ExApp image from `appinfo/info.xml`;
-- installs/reinstalls Cassini via AppAPI;
+- builds and tags the Zirmeto ExApp image from `appinfo/info.xml`;
+- installs/reinstalls Zirmeto via AppAPI;
 - passes both Talk secrets as deploy env, and points Talk's `recording_servers`
   at the installed ExApp proxy path.
 
@@ -56,8 +56,8 @@ reuse the existing image. Keep `--build` when validating changes in the current
 checkout; otherwise the harness deliberately runs the previously built image,
 which may be an older release even though Git is on your feature branch.
 
-The installed app writes recordings to the `cassini` account's private
-`CassiniRecordings/meetings` tree and creates direct Nextcloud Files shares for the
+The installed app writes recordings to the `zirmeto` account's private
+`ZirmetoRecordings/meetings` tree and creates direct Nextcloud Files shares for the
 captured audience: everyone in the Talk room by default, or only the people who
 were in the call while it was recorded, or only the room's moderators, when
 **Share recordings with** is set to one of those options. See
@@ -69,8 +69,8 @@ When it finishes, open Nextcloud and sign in as `admin` / `admin`:
 
 Verify the install:
 
-- **Cassini** appears for logged-in users and opens the viewer;
-- administrators can open the **Operator** section inside Cassini;
+- **Zirmeto** appears for logged-in users and opens the viewer;
+- administrators can open the **Operator** section inside Zirmeto;
 - `/operator/status` reports both `secret_configured` and
   `signaling_internal_secret_configured` as `true`. With the plain local image,
   `stt.device=cpu` and `stt.device_usable=true` are expected on a ready CPU
@@ -113,7 +113,7 @@ For the exact-image, stack-owning CI equivalent, start from a clean stack and
 provide the already-built image explicitly:
 
 ```bash
-IMAGE_REF=cassini-exapp:local-faithful
+IMAGE_REF=zirmeto-exapp:local-faithful
 docker build -f deployment/Dockerfile.exapp -t "$IMAGE_REF" .
 CASSINI_EXPECT_GPU_UNAVAILABLE=1 IMAGE_REF="$IMAGE_REF" \
   ./harness/bin/ci-e2e-installed-exapp-talk.sh
@@ -130,9 +130,9 @@ materialized Mira pair above.
 
 The plain image deliberately leaves the captured job in `build/blocked` while
 preserving its run bundle and audio. Install/redeploy the matching `-cuda` image
-on a CUDA deploy daemon, open **Cassini’s Operator section**, and choose **Rerun** for the
+on a CUDA deploy daemon, open **Zirmeto’s Operator section**, and choose **Rerun** for the
 blocked job. The new attempt reuses the recording, then builds, seals, and
-publishes it. Open **Cassini** inside Nextcloud. The published meeting shows its
+publishes it. Open **Zirmeto** inside Nextcloud. The published meeting shows its
 **Talk conversation name** and **real recording date** — the operator resolves
 the conversation name through the AppAPI-authenticated Talk API.
 
@@ -159,15 +159,15 @@ test runners — see Linear **D-453**.
 Per local-dev hygiene, tear the stack down at the end of a run:
 
 ```bash
-./bin/cassini dev stack down --volumes \
+./bin/zirmeto-nc dev stack down --volumes \
   --public-mode local-http \
   --services full \
-  --cassini installed-exapp \
+  --zirmeto installed-exapp \
   --recording-backend installed-exapp
 ```
 
 Drop `--volumes` if you want to keep the Nextcloud state. The canonical stack
-command also owns AppAPI-created ExApp resources such as `nc_app_gocassini`;
+command also owns AppAPI-created ExApp resources such as `nc_app_zirmeto`;
 do not replace it with raw Compose teardown.
 
 ## Lighter path: individual services
@@ -187,8 +187,8 @@ Condensed:
 
 ```bash
 # 1. Local Talk harness
-./bin/cassini dev stack up
-CALL_URL="$(./bin/cassini dev room create --name "Local demo" | tail -n1)"
+./bin/zirmeto-nc dev stack up
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "Local demo" | tail -n1)"
 
 # 2. Operator + viewer bundle
 cd deployment && docker compose up -d --build
@@ -197,14 +197,14 @@ cd deployment && docker compose up -d --build
 # 3. Run the app’s Operator UI separately
 cd ..
 npm ci
-cd cassini-app
+cd zirmeto-app
 CASSINI_OPERATOR_URL=http://127.0.0.1:4000 npm run dev
 ```
 
 Open the Vite address, choose **Operator**, and paste `CALL_URL` to submit a recording. The bundled
 standalone operator image transcribes on the CPU like the plain ExApp image; a
 GPU only changes how fast the build stage runs. For
-viewer-only work, `cassini-viewer`'s own dev server (`npm run dev`) is lighter
+viewer-only work, `zirmeto-viewer`'s own dev server (`npm run dev`) is lighter
 still.
 
 ## Where to go next

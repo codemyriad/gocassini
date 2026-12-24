@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/insight"
+	"zirmeto-nc/internal/insight"
 )
 
 // pinnedSHA256 is what each shipped workflow's bytes hash to today.

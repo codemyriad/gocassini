@@ -1,6 +1,6 @@
 // The one import for translated text (docs/translations.md).
 //
-//   import { LL } from "cassini-viewer/i18n";      // in the shell
+//   import { LL } from "zirmeto-viewer/i18n";      // in the shell
 //   import { LL } from "../i18n";                  // in the viewing layer
 //   <button>{$LL.viewer.export.button()}</button>
 //

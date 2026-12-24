@@ -45,7 +45,7 @@ func TestDeliveryCheckHashesTheReadBackWithoutWritingIt(t *testing.T) {
 		}
 		return resp, err
 	})
-	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, cassiniBin: s.bin, rt: s.rt}
+	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, zirmetoBin: s.bin, rt: s.rt}
 	item := upload{meetingID: "MEETING1", local: local, remote: annTestRecording, size: int64(len(data))}
 
 	if err := sink.putAssetBytes(ctx, item, ""); err != nil {
@@ -85,7 +85,7 @@ func TestDAVHashFileHashesWithoutWriting(t *testing.T) {
 		_, _ = io.WriteString(w, body)
 	}))
 	t.Cleanup(srv.Close)
-	c := ExAppConfig{NextcloudURL: srv.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	c := ExAppConfig{NextcloudURL: srv.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	ctx := context.Background()
 
 	digest, written, err := c.davHashFile(ctx, srv.Client(), "alice", "m.opus", 0)
@@ -122,7 +122,7 @@ func TestAnUploadThatLandedIsStillVerifiedAndRecorded(t *testing.T) {
 		}
 		return resp, err
 	})
-	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, cassiniBin: s.bin, rt: s.rt}
+	sink := &nextcloudFilesPublishSink{cfg: s.exapp, client: s.client, zirmetoBin: s.bin, rt: s.rt}
 	item := upload{meetingID: "MEETING1", local: local, remote: annTestRecording, size: int64(len(data))}
 	pending := func() bool {
 		t.Helper()
@@ -159,8 +159,8 @@ func TestAnUploadThatLandedIsStillVerifiedAndRecorded(t *testing.T) {
 // indexed does not stop the indexing: the import is recorded as done, and a
 // done meeting must be searchable.
 func TestIndexingADeliveredImportOutlivesACancel(t *testing.T) {
-	bin := fakeCassini(t, `printf '%s' '{"segments":[{"speaker":"S1","words":[{"text":"budget","startMs":0,"endMs":400}]}]}'`)
-	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: &Runtime{searchStore: newTestSearchStore(t)}}}
+	bin := fakeZirmeto(t, `printf '%s' '{"segments":[{"speaker":"S1","words":[{"text":"budget","startMs":0,"endMs":400}]}]}'`)
+	imp := &meetingImporter{sink: &nextcloudFilesPublishSink{zirmetoBin: bin, rt: &Runtime{searchStore: newTestSearchStore(t)}}}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	item := upload{meetingID: "MEETING1", local: "MEETING1.opus", remote: annTestRecording}
@@ -189,11 +189,11 @@ func TestAnInvalidFileFailsWithItsCode(t *testing.T) {
 		{"killed", "OggS-a-meeting", `kill -9 $$`, ""},
 		{"no CLI", "OggS-a-meeting", "", ""},
 	} {
-		bin := filepath.Join(t.TempDir(), "missing-cassini")
+		bin := filepath.Join(t.TempDir(), "missing-zirmeto")
 		if tc.cli != "" {
-			bin = fakeCassini(t, tc.cli)
+			bin = fakeZirmeto(t, tc.cli)
 		}
-		imp := &meetingImporter{sink: &nextcloudFilesPublishSink{cassiniBin: bin, rt: &Runtime{store: store}}}
+		imp := &meetingImporter{sink: &nextcloudFilesPublishSink{zirmetoBin: bin, rt: &Runtime{store: store}}}
 		local := filepath.Join(t.TempDir(), "staged")
 		if err := os.WriteFile(local, []byte(tc.body), 0o600); err != nil {
 			t.Fatal(err)

@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 import { OperatorHttpError } from "./client";
 

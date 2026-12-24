@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bufio"
@@ -15,18 +15,18 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"gocassini/internal/modelstore"
-	"gocassini/internal/topics"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/topics"
+	"zirmeto-nc/internal/transcribe"
 )
 
-// `cassini topics` embeds text for topic suggestions
+// `zirmeto-nc topics` embeds text for topic suggestions
 // (docs/proposals/automatic-tagging). embed chunks and embeds a whole meeting
 // (topics_embed.go); embed-texts embeds short texts such as topic
 // definitions.
 //
 // The operator runs this binary rather than importing it, so the exit codes,
-// the stdout events and the output file are a contract with cassini-operator.
+// the stdout events and the output file are a contract with zirmeto-operator.
 // Change both sides together.
 
 const (
@@ -86,14 +86,14 @@ func runTopics(ctx context.Context, args []string, stdout, stderr io.Writer) int
 
 func printTopicsUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  cassini topics embed (--input <file.opus|bundle.meeting> | --words <words.json>) --out <passages.jsonl>
+  zirmeto-nc topics embed (--input <file.opus|bundle.meeting> | --words <words.json>) --out <passages.jsonl>
       [--known-key KEY] [--threads N] [--model-dir DIR]
-  cassini topics embed-texts --in <texts.jsonl> --out <vectors.jsonl> [--skip-too-long]
+  zirmeto-nc topics embed-texts --in <texts.jsonl> --out <vectors.jsonl> [--skip-too-long]
       [--threads N] [--model-dir DIR]
-  cassini topics versions [--model-dir DIR]
+  zirmeto-nc topics versions [--model-dir DIR]
 
 Embed text for topic suggestions with the embedding model installed in the
-model store (Settings, or cassini models install `+DefaultEmbeddingModelID+`).
+model store (Settings, or zirmeto-nc models install `+DefaultEmbeddingModelID+`).
 
 embed reads the default words transcript of a meeting, splits it into
 natural passages (`+topics.ChunkerVersion+`), detects its language and embeds every
@@ -142,7 +142,7 @@ is transcript-integrity).
 }
 
 func runTopicsVersions(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini topics versions", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc topics versions", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	modelDir := fs.String("model-dir", "", "directory with the decompressed model files (development)")
 	root := fs.String("cache-root", transcribe.DefaultCacheDir(), "persistent operator model cache root")
@@ -180,7 +180,7 @@ func topicsThreads(flag int, stderr io.Writer, command string) int {
 }
 
 func runTopicsEmbedTexts(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini topics embed-texts", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc topics embed-texts", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	in := fs.String("in", "", "input JSON lines, one {\"id\",\"text\"} per line")
 	out := fs.String("out", "", "output JSON lines file")
@@ -196,7 +196,7 @@ func runTopicsEmbedTexts(ctx context.Context, args []string, stdout, stderr io.W
 		return code
 	}
 	fail := func(code int, format string, a ...any) int {
-		fmt.Fprintf(stderr, "cassini topics embed-texts: "+format+"\n", a...)
+		fmt.Fprintf(stderr, "zirmeto-nc topics embed-texts: "+format+"\n", a...)
 		return code
 	}
 	if *in == "" || *out == "" {
@@ -245,7 +245,7 @@ func runTopicsEmbedTexts(ctx context.Context, args []string, stdout, stderr io.W
 		_ = enc.Encode(map[string]int{"count": 0})
 		return 0
 	}
-	n := topicsThreads(*threads, stderr, "cassini topics embed-texts")
+	n := topicsThreads(*threads, stderr, "zirmeto-nc topics embed-texts")
 	// Embedding is inference: it waits for a build, a model check or a
 	// diarization using the same store, and they wait for it.
 	unlock, err := lockModelRuntimeFn(ctx, *root)
@@ -356,7 +356,7 @@ func resolveTopicsModel(root, modelDir string) (modelstore.EmbeddingFiles, strin
 			if !errors.Is(err, os.ErrNotExist) {
 				state = fmt.Sprintf("is not installed intact (%v)", err)
 			}
-			return modelstore.EmbeddingFiles{}, "", fmt.Errorf("model-unavailable: the topic suggestions model %s %s; an administrator can download it in Cassini's Settings, or run `cassini models install %s` (offline: `cassini models import`)", m.ID, state, m.ID)
+			return modelstore.EmbeddingFiles{}, "", fmt.Errorf("model-unavailable: the topic suggestions model %s %s; an administrator can download it in Zirmeto's Settings, or run `zirmeto-nc models install %s` (offline: `zirmeto-nc models import`)", m.ID, state, m.ID)
 		}
 		return files, m.ID + "@" + m.Revision, nil
 	}

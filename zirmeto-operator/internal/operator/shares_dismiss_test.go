@@ -100,7 +100,7 @@ func TestSetupNamesEachUnpublishedRecordingAndForgetsADismissedOne(t *testing.T)
 }
 
 // A published meeting Nextcloud would not share with the caller — the
-// customer's case: cassini only in "admin" — is named the same way, title,
+// customer's case: zirmeto only in "admin" — is named the same way, title,
 // room and time, newest first, and dismissed the same way.
 func TestSetupNamesEachRefusedMeetingAndForgetsADismissedOne(t *testing.T) {
 	rt := sharingRuntime(t, &sharingFake{groups: []string{"staff"}, pending: []map[string]any{}})

@@ -2,18 +2,18 @@
 
 This page covers common first-pass developer issues.
 
-## `./bin/cassini` fails immediately
+## `./bin/zirmeto-nc` fails immediately
 
 ### Symptom
 
 You see an error like:
 
 - `go: command not found`
-- a Go build failure before Cassini actually starts
+- a Go build failure before Zirmeto actually starts
 
 ### Why it happens
 
-In this repo, `./bin/cassini` builds a temporary Cassini binary before running it.
+In this repo, `./bin/zirmeto-nc` builds a temporary Zirmeto binary before running it.
 
 ### What to do
 
@@ -24,7 +24,7 @@ In this repo, `./bin/cassini` builds a temporary Cassini binary before running i
 
 ### Symptom
 
-`./bin/cassini dev stack up` fails or the local Talk UI never becomes available.
+`./bin/zirmeto-nc dev stack up` fails or the local Talk UI never becomes available.
 
 ### What to check
 
@@ -41,7 +41,7 @@ Open:
 Or run:
 
 ```bash
-./bin/cassini dev stack status
+./bin/zirmeto-nc dev stack status
 ```
 
 ## The deployment bundle has port conflicts
@@ -257,7 +257,7 @@ That removes the default named volumes for:
 For a normal stop:
 
 ```bash
-./bin/cassini dev stack down
+./bin/zirmeto-nc dev stack down
 ```
 
 For deeper harness cleanup, use the harness-specific scripts and notes in:

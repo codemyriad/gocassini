@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/insight/workflows"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/insight/workflows"
 )
 
 const customResumen = `---

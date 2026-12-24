@@ -3,7 +3,7 @@
 // the transcription research does: 4.8× real time means a 58 minute meeting
 // took 12 minutes, and below 1× the server falls behind the meetings it records.
 import { get } from "svelte/store";
-import { durationFormat, LL, numberFormat } from "cassini-viewer/i18n";
+import { durationFormat, LL, numberFormat } from "zirmeto-viewer/i18n";
 import type { Job, JobAttempt, JobDetailResponse } from "./types";
 
 const copy = () => get(LL).app.operator.processing_speed;

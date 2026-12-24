@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/portable"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
 )
 
 type publishOptions struct {
@@ -30,15 +30,15 @@ type publishSkippedBundle struct {
 func runPublish(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var opts publishOptions
 
-	fs := flag.NewFlagSet("cassini publish", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc publish", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&opts.outDir, "out", "", "output site directory")
 	fs.BoolVar(&opts.rebuildViewer, "rebuild-viewer", false, "embed the viewer shell (index.html + assets) into the site; default is lightweight (catalog.json + meetings/ only, viewer served from the image)")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini publish ./meetings --out ./site
-  cassini publish ./meetings/demo.meeting --out ./site
-  cassini publish ./meetings --out ./site --rebuild-viewer   # also embed the viewer shell
+  zirmeto-nc publish ./meetings --out ./site
+  zirmeto-nc publish ./meetings/demo.meeting --out ./site
+  zirmeto-nc publish ./meetings --out ./site --rebuild-viewer   # also embed the viewer shell
 
 `+"\n")
 		fs.PrintDefaults()
@@ -154,7 +154,7 @@ func exporterRunnerPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	path := filepath.Join(repoRoot, "cassini-publisher", "bin", "export-static-meetings.sh")
+	path := filepath.Join(repoRoot, "zirmeto-publisher", "bin", "export-static-meetings.sh")
 	info, err := os.Stat(path)
 	if err != nil {
 		return "", fmt.Errorf("exporter runner not found at %s: %w", path, err)
@@ -166,7 +166,7 @@ func exporterRunnerPath() (string, error) {
 }
 
 func stagePublishInput(ctx context.Context, inputPath string) (string, string, []publishSkippedBundle, error) {
-	stagingRoot, err := os.MkdirTemp("", "cassini-publish-source-")
+	stagingRoot, err := os.MkdirTemp("", "zirmeto-publish-source-")
 	if err != nil {
 		return "", "", nil, fmt.Errorf("create publish staging dir: %w", err)
 	}
@@ -270,7 +270,7 @@ func stagePublishInput(ctx context.Context, inputPath string) (string, string, [
 		if len(skipped) > 0 {
 			return "", "", nil, summarizeSkippedMeetings(root, skipped)
 		}
-		return "", "", nil, fmt.Errorf("meeting bundle is partial or missing cassini.json: %s", root)
+		return "", "", nil, fmt.Errorf("meeting bundle is partial or missing zirmeto.json: %s", root)
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -305,7 +305,7 @@ func stagePublishInput(ctx context.Context, inputPath string) (string, string, [
 		}
 		candidate := filepath.Join(root, entry.Name())
 		if bundle, ok, err := LoadMeetingBundle(candidate); err != nil {
-			// One corrupt cassini.json (meeting or otherwise; the manifest is
+			// One corrupt zirmeto.json (meeting or otherwise; the manifest is
 			// parsed before the Kind filter) must not abort the publish of
 			// every other bundle.
 			skipped = append(skipped, publishSkippedBundle{
@@ -334,7 +334,7 @@ func stagePublishInput(ctx context.Context, inputPath string) (string, string, [
 		} else if strings.EqualFold(filepath.Ext(candidate), ".meeting") {
 			skipped = append(skipped, publishSkippedBundle{
 				Path:   candidate,
-				Reason: "partial bundle (missing cassini.json)",
+				Reason: "partial bundle (missing zirmeto.json)",
 			})
 		}
 	}
@@ -409,7 +409,7 @@ func addPortableMeeting(opusPath string, stagingRoot string, added map[string]st
 	return nil
 }
 
-// verifyPortableMeetingInput confirms a `.opus` file is a valid Cassini
+// verifyPortableMeetingInput confirms a `.opus` file is a valid Zirmeto
 // portable meeting (decodable embedded manifest + intact audio integrity)
 // before it is shipped into the published site.
 func verifyPortableMeetingInput(opusPath string) error {
@@ -421,7 +421,7 @@ func verifyPortableMeetingInput(opusPath string) error {
 	if err := inspectpkg.InspectPath(&out, opusPath); err != nil {
 		return err
 	}
-	if !strings.Contains(out.String(), "cassini=ok") {
+	if !strings.Contains(out.String(), "zirmeto=ok") {
 		return fmt.Errorf("portable meeting failed integrity check")
 	}
 	return nil

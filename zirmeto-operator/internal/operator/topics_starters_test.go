@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	ann "cassini-annotations"
-	"cassini-annotations/startertopics"
+	ann "zirmeto-annotations"
+	"zirmeto-annotations/startertopics"
 )
 
 func TestStarterLibraryInstalledOnceAndPreservesExistingTopics(t *testing.T) {
@@ -300,7 +300,7 @@ func TestStarterFactsReachTheReviewer(t *testing.T) {
 	if rec := topicCall(h, http.MethodGet, "/library/"+id("decisions")+"/history", "alice", ""); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &history) != nil {
 		t.Fatalf("history: %d %s", rec.Code, rec.Body)
 	}
-	if len(history.Revisions) != 2 || !history.Revisions[0].ByCassini || history.Revisions[1].ByCassini {
+	if len(history.Revisions) != 2 || !history.Revisions[0].ByZirmeto || history.Revisions[1].ByZirmeto {
 		t.Fatalf("who made each revision: %+v", history.Revisions)
 	}
 
@@ -317,9 +317,9 @@ func TestStarterFactsReachTheReviewer(t *testing.T) {
 	}
 }
 
-// The hourly limit is a person's: Cassini's own changes in the last hour do
+// The hourly limit is a person's: Zirmeto's own changes in the last hour do
 // not stop the next library version from installing.
-func TestStartersInstallWhateverCassiniChangedThisHour(t *testing.T) {
+func TestStartersInstallWhateverZirmetoChangedThisHour(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
 	for i := range maxTopicEditsPerHour {

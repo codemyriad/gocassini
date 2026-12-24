@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -75,7 +75,7 @@ func runDevPlay(ctx context.Context, repoRoot string, args []string, stdout, std
 		}
 	}
 
-	fs := flag.NewFlagSet("cassini dev play", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc dev play", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&opts.nextcloudHost, "nextcloud-host", "", "Nextcloud harness host or base URL (defaults to CASSINI_HARNESS_HOST, then 127.0.0.1)")
 	fs.StringVar(&opts.roomName, "room", "", "required Talk room display name; created when missing")
@@ -151,12 +151,12 @@ func validateDevPlayOptions(opts *devPlayOptions) error {
 
 func printDevPlayUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  cassini dev play --room <name> [--nextcloud-host <host-or-url>] [--mode single|full] [--duration <seconds>]
+  zirmeto-nc dev play --room <name> [--nextcloud-host <host-or-url>] [--mode single|full] [--duration <seconds>]
 
 Examples:
-  cassini dev play --room "Local smoke room"
-  cassini dev play --room "Local smoke room" --mode single --duration 20
-  cassini dev play --nextcloud-host 192.168.252.21 --room "VM smoke room" --duration 20
+  zirmeto-nc dev play --room "Local smoke room"
+  zirmeto-nc dev play --room "Local smoke room" --mode single --duration 20
+  zirmeto-nc dev play --nextcloud-host 192.168.252.21 --room "VM smoke room" --duration 20
 
 `)
 	fmt.Fprint(w, `Options:

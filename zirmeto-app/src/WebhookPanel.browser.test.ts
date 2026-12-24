@@ -143,7 +143,7 @@ describe("webhook panel in the browser", () => {
       ["webhook_secret_required_for_new_url", "A new address needs its own secret. Generate one, or paste"],
       ["webhook_secret_too_short", "Use at least 32 characters."],
       ["webhook_events_required", "Pick at least one event."],
-      ["webhook_event_unknown", "This version of Cassini does not know one of these events."],
+      ["webhook_event_unknown", "This version of Zirmeto does not know one of these events."],
       ["webhook_timeout_invalid", "Enter a whole number of seconds, from 1 to 60."],
       ["mystery_code", "the server's own words"],
     ];
@@ -193,11 +193,11 @@ describe("webhook panel in the browser", () => {
     await page.getByRole("button", { name: "Send test event" }).click();
     await expect.element(page.getByText("No receiver is saved. Set one up before sending a test event.")).toBeVisible();
 
-    // A proxy in front of Cassini gave up first and answered with its own page.
+    // A proxy in front of Zirmeto gave up first and answered with its own page.
     for (const status of [502, 504]) {
       onTest = () => new Response("<html>Gateway Time-out</html>", { status, headers: { "Content-Type": "text/html" } });
       await page.getByRole("button", { name: "Send test event" }).click();
-      await expect.element(page.getByText("No answer in time. Either the receiver is slow or Cassini could not be reached.")).toBeVisible();
+      await expect.element(page.getByText("No answer in time. Either the receiver is slow or Zirmeto could not be reached.")).toBeVisible();
       expect(document.body.textContent).not.toContain("Gateway");
     }
   });

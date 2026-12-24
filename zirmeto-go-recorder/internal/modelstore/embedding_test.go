@@ -28,7 +28,7 @@ func fixtureEmbedder(t *testing.T, s *Store, data map[string][]byte) Model {
 		encoder.Close()
 		hash := fmt.Sprintf("%x", sha256.Sum256(encoded))
 		key := "models/files/" + hash + "/" + name + ".zst"
-		s.Catalogue.Artifacts = append(s.Catalogue.Artifacts, Artifact{Key: key, URL: "https://dist.gocassini.com/" + key, Size: int64(len(encoded)), SHA256: hash, UncompressedSize: int64(len(raw)), UncompressedSHA256: fmt.Sprintf("%x", sha256.Sum256(raw)), Encoding: "zstd-seekable"})
+		s.Catalogue.Artifacts = append(s.Catalogue.Artifacts, Artifact{Key: key, URL: "https://dist.zirmeto.talk/" + key, Size: int64(len(encoded)), SHA256: hash, UncompressedSize: int64(len(raw)), UncompressedSHA256: fmt.Sprintf("%x", sha256.Sum256(raw)), Encoding: "zstd-seekable"})
 		m.Files = append(m.Files, File{Path: name, Artifact: key, Required: true})
 		data[key] = encoded
 	}

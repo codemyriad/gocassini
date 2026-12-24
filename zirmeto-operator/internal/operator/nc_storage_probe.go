@@ -24,7 +24,7 @@ func (p ncStorageProbe) serviceAccountDetail() string {
 	if p.ServiceAccountAttempt != "" {
 		return p.ServiceAccountAttempt
 	}
-	return "the Cassini recordings account is missing"
+	return "the Zirmeto recordings account is missing"
 }
 
 func (c ExAppConfig) probeNCStorage(ctx context.Context, client *http.Client, logger *log.Logger) (ncStorageProbe, error) {

@@ -20,7 +20,7 @@ func TestRetentionInventoryAdoptsDoneImports(t *testing.T) {
 	importName := "01IMPORTEDMEETING000000000.opus"
 	job := ImportJob{
 		ID: "01IMPORTEDMEETING000000000", BatchID: "b", CreatedBy: "alice",
-		SourceName: "retro.opus", StagedPath: ".CassiniImports/x.opus",
+		SourceName: "retro.opus", StagedPath: ".ZirmetoImports/x.opus",
 	}
 	if err := rt.store.CreateImportJobs(ctx, []ImportJob{job}); err != nil {
 		t.Fatal(err)

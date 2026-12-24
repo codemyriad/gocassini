@@ -1,9 +1,9 @@
-# Cassini Publisher
+# Zirmeto Publisher
 
-`cassini-publisher` is the orchestration and packaging layer of the Cassini
+`zirmeto-publisher` is the orchestration and packaging layer of the Zirmeto
 suite.
 
-It owns the opinionated flow that turns existing Cassini meeting outputs into
+It owns the opinionated flow that turns existing Zirmeto meeting outputs into
 something you can hand to humans:
 
 - export a directory of meeting artifacts or processed portable meetings into
@@ -11,10 +11,10 @@ something you can hand to humans:
 
 It does not:
 
-- capture calls live: that is `cassini-go-recorder`,
+- capture calls live: that is `zirmeto-go-recorder`,
 - run ASR or generate transcript artifacts: that now happens inside
-  `cassini build` via the native Go pipeline,
-- render the browser UI at runtime: that is `cassini-viewer`.
+  `zirmeto-nc build` via the native Go pipeline,
+- render the browser UI at runtime: that is `zirmeto-viewer`.
 
 ## Tools
 
@@ -30,8 +30,8 @@ It does not:
 First build meetings with the product CLI, then publish them:
 
 ```bash
-./bin/cassini build /path/to/meeting.mkv --out /tmp/meetings/weekly-sync.meeting
-./cassini-publisher/bin/export-static-meetings.sh \
+./bin/zirmeto-nc build /path/to/meeting.mkv --out /tmp/meetings/weekly-sync.meeting
+./zirmeto-publisher/bin/export-static-meetings.sh \
   --source-dir /tmp/meetings \
   --output-dir /tmp/static-meetings
 ```
@@ -39,7 +39,7 @@ First build meetings with the product CLI, then publish them:
 Publish an existing artifact library:
 
 ```bash
-./cassini-publisher/bin/export-static-meetings.sh \
+./zirmeto-publisher/bin/export-static-meetings.sh \
   --source-dir /path/to/meeting-artifacts \
   --output-dir /tmp/static-meetings
 ```
@@ -48,7 +48,7 @@ Publish an existing artifact library:
 
 - The publisher is intentionally thin. It orchestrates existing component
   contracts instead of reimplementing them.
-- The static export implementation still lives in `cassini-viewer/scripts/`
+- The static export implementation still lives in `zirmeto-viewer/scripts/`
   because it packages the viewer build output itself.
-- For `.meeting` bundles, prefer `./bin/cassini publish`, which runs this
+- For `.meeting` bundles, prefer `./bin/zirmeto-nc publish`, which runs this
   exporter for you.

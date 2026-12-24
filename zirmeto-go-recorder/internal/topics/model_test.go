@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/modelstore"
+	"zirmeto-nc/internal/modelstore"
 )
 
 // udhrArticle1 is Article 1 of the Universal Declaration of Human Rights, a
@@ -243,7 +243,7 @@ func TestProbeGolden(t *testing.T) {
 	}
 }
 
-// The runtime check `cassini models install|probe` runs, on a model store
+// The runtime check `zirmeto-nc models install|probe` runs, on a model store
 // that imported the real files.
 func TestProbeInstalledWithTheModel(t *testing.T) {
 	files := modelFiles(t)

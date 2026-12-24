@@ -27,7 +27,7 @@ import (
 // into a near-OOM host.
 //
 // Falling back to CPU is a deliberate, reported decision, not a silent one
-// (D-702): the resolved device reaches /status, Cassini Admin and the build log
+// (D-702): the resolved device reaches /status, Zirmeto Admin and the build log
 // before any audio is decoded. A device the administrator asked for explicitly
 // is never swapped underneath them — device_override=cuda on a host with no
 // usable GPU is an error, not a CPU run.

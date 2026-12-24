@@ -240,7 +240,7 @@ WHERE id = ?`, jobID).Scan(&state, &requestJSON, &currentAttemptNumber, &artifac
 	// A summarize reads only the published meeting, so it is dispatched
 	// under the run path even after retention removed the capture.
 	if kind != triggerKindSummarize {
-		manifest, err := readRunManifest(filepath.Join(readyRunPath, "cassini.json"))
+		manifest, err := readRunManifest(filepath.Join(readyRunPath, "zirmeto.json"))
 		if err != nil || manifest.State != bundleStateReady || manifest.Stage != "ready" {
 			return 0, ErrJobNotEligibleForRerun
 		}

@@ -6,7 +6,7 @@
 //   an empty one, so the empty strings are dropped at build time.
 // - withoutApp: the public embed shows only the viewing layer, so the shell's
 //   `app` namespace (operator, settings, …) is replaced by an empty object.
-//   Nothing under cassini-viewer/src reads LL.app.
+//   Nothing under zirmeto-viewer/src reads LL.app.
 // - withoutTopics: the public embed has no topic suggestions (its meeting
 //   page gets NoSuggestedTopics in place of SuggestedTopics), so
 //   `viewer.topics` is replaced by an empty object in the English module and
@@ -81,7 +81,7 @@ export function languageDictionary(lang, dir = I18N_DIR, { withoutTopics = false
 
 export function i18nBundle({ withoutApp = false, withoutTopics = false, languageFiles = false, dir = I18N_DIR } = {}) {
   return {
-    name: "cassini-i18n-bundle",
+    name: "zirmeto-i18n-bundle",
     enforce: "pre",
     load(id) {
       const path = id.split("?")[0];

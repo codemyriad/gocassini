@@ -1,8 +1,8 @@
-// Package meetingcontext defines cassini.meetings.context.v1: one or more
+// Package meetingcontext defines zirmeto.meetings.context.v1: one or more
 // meetings rendered as context an agent can read.
 //
 // It is its own package because the contract has more than one consumer — the
-// `cassini meetings context` command, the published read surface, and the
+// `zirmeto-nc meetings context` command, the published read surface, and the
 // insight run seam — and a contract only one package can name is one every
 // other consumer re-declares. Each re-declaration is a second implementation
 // of a published format, which is precisely the drift the version string
@@ -20,12 +20,12 @@ import (
 	"io"
 	"strings"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // Version identifies the context bundle's shape. Bumping it is a breaking
 // change for every consumer, so it is versioned from the start.
-const Version = "cassini.meetings.context.v1"
+const Version = "zirmeto.meetings.context.v1"
 
 // TranscriptSourceDerived is the only transcript provenance this format
 // carries today, and it is load-bearing rather than decoration.
@@ -179,7 +179,7 @@ func (b Bundle) WithWindow(w Window) Bundle {
 	return narrowed
 }
 
-// Bundle is the document cassini.meetings.context.v1 describes: one or more
+// Bundle is the document zirmeto.meetings.context.v1 describes: one or more
 // meetings, in the order the caller asked for them.
 //
 // One meeting and many are the same document type on purpose. Asking a
@@ -297,7 +297,7 @@ func documentFields(data []byte) (map[string]json.RawMessage, error) {
 	return fields, nil
 }
 
-// EncodeJSON writes the bundle as the JSON `cassini meetings context --json`
+// EncodeJSON writes the bundle as the JSON `zirmeto-nc meetings context --json`
 // publishes.
 //
 // The two-space indentation is part of the published bytes rather than a
@@ -311,7 +311,7 @@ func EncodeJSON(out io.Writer, b Bundle) error {
 	return encoder.Encode(b)
 }
 
-// DecodeJSON reads a cassini.meetings.context.v1 document in either form.
+// DecodeJSON reads a zirmeto.meetings.context.v1 document in either form.
 //
 // It refuses a version it does not recognise instead of decoding what it can.
 // A consumer that silently accepts a later version reads a shape it does not

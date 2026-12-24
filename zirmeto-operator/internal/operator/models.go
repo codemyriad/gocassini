@@ -78,7 +78,7 @@ func (rt *Runtime) modelEnv() []string {
 
 // modelInventoryTTL bounds how stale a cached inventory may be. Model jobs and
 // build-time checks invalidate it at once; the TTL only catches out-of-band
-// changes such as `cassini models import` run by an administrator. A failure is
+// changes such as `zirmeto-nc models import` run by an administrator. A failure is
 // kept for a shorter time, so a broken binary cannot turn the one-second
 // auto-policy monitor into one process per second.
 const (
@@ -126,7 +126,7 @@ func (rt *Runtime) invalidateModelInventory() {
 func (rt *Runtime) modelInventory(ctx context.Context, device string) ([]modelInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, "models", "list", "--json", "--cache-root", rt.cfg.ModelCacheRoot, "--device", device)
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, "models", "list", "--json", "--cache-root", rt.cfg.ModelCacheRoot, "--device", device)
 	cmd.Env = rt.modelEnv()
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -331,7 +331,7 @@ func (rt *Runtime) modelsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if rt.cfg.DisallowModelDownload && !m.Installed {
-			writeJSONError(w, 403, "Downloads are disabled. Use cassini models import with local files.")
+			writeJSONError(w, 403, "Downloads are disabled. Use zirmeto-nc models import with local files.")
 			return
 		}
 		j, err := rt.enqueueModel(r.Context(), m, in.Device)
@@ -623,7 +623,7 @@ func (rt *Runtime) modelCommand(ctx context.Context, job *modelJob, action strin
 	if noProbe {
 		args = append(args, "--no-probe")
 	}
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, args...)
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, args...)
 	cmd.Env = rt.modelEnv()
 	if action == "probe" {
 		var err error
@@ -687,6 +687,6 @@ func (rt *Runtime) modelCommand(ctx context.Context, job *modelJob, action strin
 	return nil
 }
 
-// modelExitTempFail is the recorder's `cassini models` exit status when a
+// modelExitTempFail is the recorder's `zirmeto-nc models` exit status when a
 // runtime check was refused for lack of memory (EX_TEMPFAIL).
 const modelExitTempFail = 75

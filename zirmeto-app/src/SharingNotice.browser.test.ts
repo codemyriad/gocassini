@@ -1,7 +1,7 @@
 import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { durationFormat } from "cassini-viewer/i18n";
+import { durationFormat } from "zirmeto-viewer/i18n";
 import SharingNotice from "./SharingNotice.svelte";
 import { noticeRowLabel, refusedNoticeTitle, unpublishedTitle, type AcceptSharesResult, type ListedMeeting } from "./operator/sharingNotice";
 import type { PendingRecording, RecordingNotice, SharingStatus } from "./operator/setupHealth";
@@ -14,7 +14,7 @@ import "./app.css";
 // shell would hand it in.
 
 const SHOTS = "../node_modules/.cache/vitest-screenshots/sharing-notice";
-const appUrl = "https://cloud.example/index.php/apps/app_api/proxy/gocassini/control-panel/";
+const appUrl = "https://cloud.example/index.php/apps/app_api/proxy/zirmeto/control-panel/";
 
 const weekly: PendingRecording = {
   shareIds: ["34", "35"], jobId: "01K9QV7X3B2MA8ZC4D6N0RT5WE", title: "Weekly sync",
@@ -31,7 +31,7 @@ const design: RecordingNotice = { jobId: "J7", title: "", roomName: "Design revi
 const standup: RecordingNotice = { jobId: "J8", title: "", roomName: "Standup", startedAt: "2026-10-30T09:00:00Z" };
 const planning: RecordingNotice = { jobId: "J9", title: "", roomName: "Planning", startedAt: "2026-10-29T11:00:00Z" };
 // Published recordings a sharing setting kept from the reader: the
-// customer's case, cassini only in "admin".
+// customer's case, zirmeto only in "admin".
 const allHands: RecordingNotice = { jobId: "J4", title: "All hands", roomName: "All hands", startedAt: "2026-10-30T16:00:00Z" };
 const sync: RecordingNotice = { jobId: "J5", title: "Weekly sync", roomName: "Weekly sync", startedAt: "2026-10-30T10:00:00Z" };
 const retroRoom: RecordingNotice = { jobId: "J6", title: "Retro", roomName: "Retro", startedAt: "2026-10-23T14:00:00Z" };
@@ -135,7 +135,7 @@ it("keeps a refused row, with the operator's reason under it", async () => {
     // A single Retro accept fails outright; Accept all is answered, with
     // one of Weekly sync's two shares refused by name and Retro's not
     // mentioned at all.
-    if (shareIds.length === 1) throw new Error("Cassini could not reach Nextcloud.");
+    if (shareIds.length === 1) throw new Error("Zirmeto could not reach Nextcloud.");
     return answered({ accepted: ["34"], failed: [{ shareId: "35", reason: "Wrong share ID, share does not exist" }] });
   });
   show(checked({ pending: [weekly, retro] }), accept);
@@ -152,7 +152,7 @@ it("keeps a refused row, with the operator's reason under it", async () => {
   // A request that failed outright says so on the row it was for, in place
   // of what was there.
   await userEvent.click(page.getByRole("button", { name: "Accept Retro" }));
-  await expect.element(page.getByRole("alert").filter({ hasText: "Cassini could not reach Nextcloud." })).toBeVisible();
+  await expect.element(page.getByRole("alert").filter({ hasText: "Zirmeto could not reach Nextcloud." })).toBeVisible();
   expect(host.textContent).not.toContain("Nextcloud did not accept this share.");
   expect(host.querySelectorAll("[role=alert]")).toHaveLength(2);
   await page.screenshot({ element: host, path: `${SHOTS}/03-refused-rows.png` });
@@ -263,7 +263,7 @@ it("drops a refused or waiting recording once the reader's list shows it, withou
   // own notification. Both now list, so neither is news.
   const props = show(checked({ pending: [weekly, retro], refused: [allHands, sync] }), undefined, "strip");
   props.meetings = [
-    { id: "m1", audioPath: "https://cloud.example/proxy/cassini/meetings/J4.opus" },
+    { id: "m1", audioPath: "https://cloud.example/proxy/zirmeto/meetings/J4.opus" },
     { id: weekly.jobId },
   ];
   await expect.poll(() => [...host.querySelectorAll(".sharing-block")].map(lineOf)).toEqual([
@@ -304,10 +304,10 @@ it("names each recording a starter could not publish, room and time, and dismiss
 });
 
 it("keeps a notice the operator could not dismiss, and says why", async () => {
-  const dismiss = vi.fn(async (): Promise<void> => { throw new Error("Cassini could not dismiss the notice. Try again."); });
+  const dismiss = vi.fn(async (): Promise<void> => { throw new Error("Zirmeto could not dismiss the notice. Try again."); });
   show(checked({ unpublished: [design] }), undefined, "strip", { dismiss });
   await userEvent.click(page.getByRole("button", { name: `Dismiss: ${unpublishedTitle(design)}` }));
-  await expect.element(page.getByRole("alert").filter({ hasText: "Cassini could not dismiss the notice. Try again." })).toBeVisible();
+  await expect.element(page.getByRole("alert").filter({ hasText: "Zirmeto could not dismiss the notice. Try again." })).toBeVisible();
   expect(dismissed).toEqual([]);
   // Trying again clears the reason first.
   dismiss.mockImplementation(async () => {});
@@ -345,7 +345,7 @@ it("drops a recording once the reader's list shows it, without a reload", async 
   const props = show(checked({ unpublished: [design, standup, planning] }), undefined, "strip");
   expect(host.querySelector("details")).not.toBeNull();
   // A rerun published Design review: the viewer's next listing carries its file.
-  props.meetings = [{ id: "m1", audioPath: "https://cloud.example/proxy/cassini/meetings/J7.opus" }];
+  props.meetings = [{ id: "m1", audioPath: "https://cloud.example/proxy/zirmeto/meetings/J7.opus" }];
   // Two left: back to a notice each.
   await expect.poll(() => host.querySelector("details")).toBeNull();
   expect([...host.querySelectorAll(".sharing-block")].map(lineOf)).toEqual([

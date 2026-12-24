@@ -22,7 +22,7 @@ import (
 
 	"github.com/pion/webrtc/v4"
 
-	"gocassini/internal/nextcloud"
+	"zirmeto-nc/internal/nextcloud"
 )
 
 // makeOfferSDP builds a valid SDP offer from a throwaway peer connection so

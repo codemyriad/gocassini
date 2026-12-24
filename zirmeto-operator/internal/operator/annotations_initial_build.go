@@ -58,7 +58,7 @@ func (rt *Runtime) buildAnnotationIndexOnce(exapp ExAppConfig, store *annotation
 		return fmt.Errorf("read the owner recording inventory: %w", err)
 	}
 	report, err := backfillAnnotationIndex(ctx, store, logger, targets,
-		exapp.archiveDeliveredState(), exapp.archiveAnnotationReader(rt.cfg.CassiniBin, rt.cfg.WorkRoot))
+		exapp.archiveDeliveredState(), exapp.archiveAnnotationReader(rt.cfg.ZirmetoBin, rt.cfg.WorkRoot))
 	if err != nil {
 		return err
 	}

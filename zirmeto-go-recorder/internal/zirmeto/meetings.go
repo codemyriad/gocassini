@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -21,13 +21,13 @@ import (
 // so a caller sees exactly the recordings Nextcloud says they may read and
 // never learns that the others exist.
 //
-//	cassini meetings list ─┐
-//	                       │  GET <nc>/index.php/apps/app_api/proxy/gocassini/published/catalog.json
+//	zirmeto-nc meetings list ─┐
+//	                       │  GET <nc>/index.php/apps/app_api/proxy/zirmeto/published/catalog.json
 //	                       │      Authorization: Basic <user>:<app password>
 //	                       ▼
 //	            Nextcloud AppAPI proxy ── mints AUTHORIZATION-APP-API for the session
 //	                       ▼
-//	              Cassini ExApp ── PROPFINDs / GETs Nextcloud Files AS THE CALLER
+//	              Zirmeto ExApp ── PROPFINDs / GETs Nextcloud Files AS THE CALLER
 //	                       ▼
 //	   catalog.json filtered to the caller  ·  meetings/<id>.opus or 404
 //
@@ -44,7 +44,7 @@ const (
 
 	// meetingsDefaultAppID is the ExApp id from appinfo/info.xml. Overridable
 	// because an appstore-flavoured build can be registered under another id.
-	meetingsDefaultAppID = "gocassini"
+	meetingsDefaultAppID = "zirmeto"
 
 	// meetingsCatalogPath is the per-caller meeting index, relative to the
 	// proxied app root.
@@ -61,7 +61,7 @@ const (
 	// of Nextcloud Files. Its absence on a 200 means the reply came from
 	// somewhere else — a dev operator serving a local archive with no access
 	// control — which is worth telling the caller about.
-	meetingsSourceHeader = "X-Cassini-Meeting-Source"
+	meetingsSourceHeader = "X-Zirmeto-Meeting-Source"
 
 	// ncFilesSourceValue is the only value the app sets, meaning the bytes were
 	// served out of Nextcloud Files with per-caller permissions applied.
@@ -152,23 +152,23 @@ Nextcloud enforces the permissions: you see exactly the recordings it says you
 may read, and a recording you may not read reports as not found.
 
 Usage:
-  cassini meetings list
-  cassini meetings list --json
-  cassini meetings list --from 2026-08-01 --to 2026-08-31 --room <room>
-  cassini meetings list --tag hiring
-  cassini meetings rooms
-  cassini meetings search "acquisition"
-  cassini meetings search "deployment" --speaker S2 --json
-  cassini meetings search "offer" --tag hiring
-  cassini meetings fetch <meeting-id> --out "./Meeting.opus"
-  cassini meetings context <meeting-id>
-  cassini meetings context <meeting-id> --json --out ./context.json
-  cassini meetings tags
-  cassini meetings annotations <meeting-id>
-  cassini meetings annotate <meeting-id> --ops ./ops.json
-  cassini meetings rename <meeting-id> "Q4 hiring sync"
-  cassini meetings rename <meeting-id> --clear
-  cassini meetings summarize ./Meeting.opus
+  zirmeto-nc meetings list
+  zirmeto-nc meetings list --json
+  zirmeto-nc meetings list --from 2026-08-01 --to 2026-08-31 --room <room>
+  zirmeto-nc meetings list --tag hiring
+  zirmeto-nc meetings rooms
+  zirmeto-nc meetings search "acquisition"
+  zirmeto-nc meetings search "deployment" --speaker S2 --json
+  zirmeto-nc meetings search "offer" --tag hiring
+  zirmeto-nc meetings fetch <meeting-id> --out "./Meeting.opus"
+  zirmeto-nc meetings context <meeting-id>
+  zirmeto-nc meetings context <meeting-id> --json --out ./context.json
+  zirmeto-nc meetings tags
+  zirmeto-nc meetings annotations <meeting-id>
+  zirmeto-nc meetings annotate <meeting-id> --ops ./ops.json
+  zirmeto-nc meetings rename <meeting-id> "Q4 hiring sync"
+  zirmeto-nc meetings rename <meeting-id> --clear
+  zirmeto-nc meetings summarize ./Meeting.opus
 
 Commands:
   list         List the meetings your account may read, optionally filtered
@@ -188,7 +188,7 @@ Connection:
   --nextcloud-url URL   Nextcloud base URL           (env CASSINI_NC_URL)
   --user NAME           Nextcloud user id            (env CASSINI_NC_USER)
   --app-password VALUE  Nextcloud app password       (env CASSINI_NC_APP_PASSWORD)
-  --app-id ID           Cassini app id               (env CASSINI_NC_APP_ID, default `+meetingsDefaultAppID+`)
+  --app-id ID           Zirmeto app id               (env CASSINI_NC_APP_ID, default `+meetingsDefaultAppID+`)
   --insecure            Skip TLS verification (testing only)
 
   Create an app password in Nextcloud under Settings -> Security -> Devices &
@@ -204,7 +204,7 @@ func registerMeetingsConnectionFlags(fs *flag.FlagSet, cfg *meetingsConfig) {
 	fs.StringVar(&cfg.nextcloudURL, "nextcloud-url", "", "Nextcloud base URL (defaults to CASSINI_NC_URL)")
 	fs.StringVar(&cfg.user, "user", "", "Nextcloud user id to act as (defaults to CASSINI_NC_USER)")
 	fs.StringVar(&cfg.appPassword, "app-password", "", "Nextcloud app password (prefer CASSINI_NC_APP_PASSWORD)")
-	fs.StringVar(&cfg.appID, "app-id", "", "Cassini app id as registered in Nextcloud (defaults to CASSINI_NC_APP_ID, then "+meetingsDefaultAppID+")")
+	fs.StringVar(&cfg.appID, "app-id", "", "Zirmeto app id as registered in Nextcloud (defaults to CASSINI_NC_APP_ID, then "+meetingsDefaultAppID+")")
 	fs.BoolVar(&cfg.insecure, "insecure", false, "disable TLS certificate verification (testing only)")
 }
 
@@ -412,13 +412,13 @@ func meetingsTransport(insecure bool) http.RoundTripper {
 	return transport
 }
 
-// appRootURL is the proxied root of the Cassini app: every published route is
+// appRootURL is the proxied root of the Zirmeto app: every published route is
 // resolved relative to it. The trailing slash matters — without it, resolving a
 // relative reference against this URL would drop the app id segment.
 func (c *meetingsClient) appRootURL() (*url.URL, error) {
 	root, err := url.Parse(c.cfg.nextcloudURL + appAPIProxyPath + url.PathEscape(c.cfg.appID) + "/")
 	if err != nil {
-		return nil, fmt.Errorf("build Cassini app URL: %w", err)
+		return nil, fmt.Errorf("build Zirmeto app URL: %w", err)
 	}
 	return root, nil
 }
@@ -534,11 +534,11 @@ func reportMeetingsError(stderr io.Writer, verb string, cfg meetingsConfig, err 
 		fmt.Fprintf(stderr, "meetings %s failed: Nextcloud rejected the credentials for user %q — check the app password (%s)\n",
 			verb, cfg.user, cfg.appPasswordSource)
 	case http.StatusForbidden:
-		fmt.Fprintf(stderr, "meetings %s failed: Nextcloud refused the request for user %q; the account may lack access to the Cassini app\n",
+		fmt.Fprintf(stderr, "meetings %s failed: Nextcloud refused the request for user %q; the account may lack access to the Zirmeto app\n",
 			verb, cfg.user)
 	case http.StatusNotFound:
 		fmt.Fprintf(stderr, "meetings %s failed: no recording you can read at that id\n", verb)
-		fmt.Fprintf(stderr, "hint=an id that is absent and one you may not read are answered the same way on purpose; run `cassini meetings list` to see what this account can read\n")
+		fmt.Fprintf(stderr, "hint=an id that is absent and one you may not read are answered the same way on purpose; run `zirmeto-nc meetings list` to see what this account can read\n")
 	case http.StatusMethodNotAllowed:
 		fmt.Fprintf(stderr, "meetings %s failed: only GET and HEAD are allowed on the published routes\n", verb)
 	case http.StatusBadGateway:

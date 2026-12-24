@@ -1,5 +1,5 @@
-Cassini model distribution
-https://dist.gocassini.com/
+Zirmeto model distribution
+https://dist.zirmeto.talk/
 
 Parakeet models
 ==============
@@ -15,8 +15,8 @@ The ONNX export and its int8 quantized variant are distributed for sherpa-onnx:
 https://github.com/k2-fsa/sherpa-onnx
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models
 
-Cassini obtains the int8 model from the sherpa-onnx release.
-For this distribution, Cassini compresses each model file independently using
+Zirmeto obtains the int8 model from the sherpa-onnx release.
+For this distribution, Zirmeto compresses each model file independently using
 seekable Zstandard. Decompressed file contents are
 unchanged. ONNX conversion and int8 quantization are changes from NVIDIA's
 original model format. No endorsement by NVIDIA or sherpa-onnx is implied.
@@ -37,11 +37,11 @@ CC BY 4.0: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 Changes from the original model:
 - Post-trained by Moondream from NVIDIA's Parakeet TDT 0.6B v3 (Moondream's
   change; its training data and code are not published).
-- ONNX export by Cassini: Moondream's weights mapped onto the NeMo v3
+- ONNX export by Zirmeto: Moondream's weights mapped onto the NeMo v3
   checkpoint layout and exported with the sherpa-onnx script
   scripts/nemo/parakeet-tdt-0.6b-v3/export_onnx.py; only the transducer is
   exported, and the preprocessor, tokenizer and vocabulary are v3's.
-- int8 variant by Cassini: the exported encoder, decoder and joiner quantized
+- int8 variant by Zirmeto: the exported encoder, decoder and joiner quantized
   with onnxruntime's dynamic quantization (uint8 encoder weights, int8 decoder
   and joiner weights), with parakeet-ultra-0.6b-int8-v2 keeping the encoder's
   24 depthwise and 5 /pre_encode/ subsampling Conv nodes in fp32
@@ -58,7 +58,7 @@ https://huggingface.co/nvidia/Nemotron-3-Diarization
 (revision f667ed73aee57d40cc39428eb768b4fd87a0a29e)
 https://openmdw.ai/license/1-1/
 
-Cassini exported the model to ONNX and quantized it to int8 with the
+Zirmeto exported the model to ONNX and quantized it to int8 with the
 sherpa-onnx export script (scripts/nemo/nemotron-3-diarization, from
 k2-fsa/sherpa-onnx#4006). Each model file is compressed independently using
 seekable Zstandard; decompressed contents are the exported files.

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// `cassini-operator backfill-annotations`: rebuild the tag index from the
+// `zirmeto-operator backfill-annotations`: rebuild the tag index from the
 // recordings themselves (D-737), with backfill-search's plumbing and exit
 // codes. The operator runs it on its own when the index has never been built;
 // this is for re-running it by hand.
@@ -21,7 +21,7 @@ const backfillAnnotationsCommand = "backfill-annotations"
 const backfillAnnotationsTimeout = 2 * time.Hour
 
 func runBackfillAnnotations(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini-operator "+backfillAnnotationsCommand, flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-operator "+backfillAnnotationsCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	strict := fs.Bool("strict", false, "fail unless every recording's annotations are readable")
 	dryRun := fs.Bool("dry-run", false,
@@ -30,13 +30,13 @@ func runBackfillAnnotations(ctx context.Context, args []string, stdout, stderr i
 		fmt.Fprint(fs.Output(), `Rebuild the tag index from the marks inside each published recording.
 
 Reads the archive's catalog to learn which recordings exist, then reads each
-delivered recording's marks with `+"`cassini annotate show`"+` and records them. A
+delivered recording's marks with `+"`zirmeto-nc annotate show`"+` and records them. A
 recording whose checksum matches the one it was last indexed from is skipped
 without a download. A read that fails is counted failed and leaves what was
 indexed before; re-running is the fix. Safe to re-run and safe to interrupt.
 
 Usage:
-  cassini-operator `+backfillAnnotationsCommand+` [--dry-run]
+  zirmeto-operator `+backfillAnnotationsCommand+` [--dry-run]
 
 Flags:
 `)
@@ -100,7 +100,7 @@ Flags:
 	defer store.Close()
 
 	report, err := backfillAnnotationIndex(runCtx, store, logger, targets,
-		exapp.archiveDeliveredState(), exapp.archiveAnnotationReader(cfg.CassiniBin, cfg.WorkRoot))
+		exapp.archiveDeliveredState(), exapp.archiveAnnotationReader(cfg.ZirmetoBin, cfg.WorkRoot))
 	if err != nil {
 		fmt.Fprintf(stderr, "backfill failed: %v\n", err)
 		return backfillSearchExitFailed

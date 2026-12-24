@@ -9,7 +9,7 @@ func TestSpeakerTermHashesAreKeyedAndCoverEveryNameWord(t *testing.T) {
 	if len(got) != 5 {
 		t.Fatalf("hashes %v", got)
 	}
-	// The golden value cassini-operator compares with: HMAC-SHA256(key, "josé").
+	// The golden value zirmeto-operator compares with: HMAC-SHA256(key, "josé").
 	const jose = "13f3070a2d5123997c3153f2fa51e14ad25769a5030c080eef4172ec2be8babe"
 	found := false
 	for _, h := range got {

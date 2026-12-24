@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 
 import insightTemplatesPanelSource from "./InsightTemplatesPanel.svelte?raw";
 import { promptProblem, shortHash, templateIdFromName, usableTemplateId } from "./InsightTemplatesPanel.svelte";
@@ -134,7 +134,7 @@ describe("InsightTemplatesPanel", () => {
 
   it("keeps loading, an empty registry and a failed fetch as three answers", () => {
     // Collapsing any two of these tells an administrator something false:
-    // "Cassini ships no templates" when the fetch failed, or the reverse.
+    // "Zirmeto ships no templates" when the fetch failed, or the reverse.
     expect(insightTemplatesPanelSource).toContain("$LL.app.insights.templates_panel.loading()");
     expect(insightTemplatesPanelSource).toContain("$LL.app.insights.templates_panel.none_shipped()");
     expect(insightTemplatesPanelSource).toContain("{#if loadError}");

@@ -1,4 +1,4 @@
-# Cassini Portable Meeting Format
+# Zirmeto Portable Meeting Format
 
 Date: 2026-09-02
 
@@ -30,7 +30,7 @@ The JSON Schema is
 
 ## Metadata layout
 
-The OpusTags block contains ordinary player-facing metadata and Cassini's
+The OpusTags block contains ordinary player-facing metadata and Zirmeto's
 structured payload descriptors.
 
 Recommended ordinary tags:
@@ -44,7 +44,7 @@ Recommended ordinary tags:
 Recommended description:
 
 ```text
-Cassini portable meeting file. Decode CASSINI_PAYLOAD_*: base64url -> gzip -> UTF-8 JSON.
+Zirmeto portable meeting file. Decode CASSINI_PAYLOAD_*: base64url -> gzip -> UTF-8 JSON.
 ```
 
 Required main-payload tags:
@@ -229,7 +229,7 @@ should be reported, but the manifest still wins.
 Display entries require `role: "display"` and a `sourceTranscriptId` naming a
 words transcript. When selecting or switching words transcripts, first filter
 displays by that source id, then prefer `default: true`, then array order. If
-none matches, show the words without a display. Cassini retains `raw-asr` as
+none matches, show the words without a display. Zirmeto retains `raw-asr` as
 its single-transcript id for compatibility; ids are opaque and imply no role.
 
 The reference schema also omits unused `chapters` and the duplicate meeting
@@ -412,25 +412,25 @@ a marked recording, treat it as carrying the ids of the people who marked it.
 Pack a meeting bundle:
 
 ```bash
-cassini pack ./meeting.meeting --out ./meeting.opus
+zirmeto-nc pack ./meeting.meeting --out ./meeting.opus
 ```
 
 Inspect and verify a portable meeting:
 
 ```bash
-cassini inspect ./meeting.opus
+zirmeto-nc inspect ./meeting.opus
 ```
 
 Extract the default words transcript:
 
 ```bash
-cassini inspect --transcript ./meeting.opus > transcript.words.v1.json
+zirmeto-nc inspect --transcript ./meeting.opus > transcript.words.v1.json
 ```
 
 Retag identity metadata without re-encoding audio:
 
 ```bash
-cassini retag ./meeting.opus --out ./meeting-retagged.opus \
+zirmeto-nc retag ./meeting.opus --out ./meeting-retagged.opus \
   --room-id rm_9f2a1c3d4e5b6a70
 ```
 
@@ -438,7 +438,7 @@ Add when the recording started, from a trustworthy record, without changing the
 meeting id:
 
 ```bash
-cassini retag ./meeting.opus --out ./meeting-retagged.opus \
+zirmeto-nc retag ./meeting.opus --out ./meeting-retagged.opus \
   --recorded-at-utc 2026-11-09T11:31:48.250Z
 ```
 
@@ -450,21 +450,21 @@ Retagging must validate the input contract, preserve every transcript chunk
 set and extension field, rebuild the main-payload digest and descriptors, copy
 the Opus stream, and verify the staged output before replacing anything.
 
-`cassini inspect` prints one `annotations` line when a file carries marks: the
+`zirmeto-nc inspect` prints one `annotations` line when a file carries marks: the
 revision, tag and mark counts, and whether the marks are resolved against this
 audio. A format it does not read is reported as `status=unsupported-format`.
 
 ### Tags and marks
 
-`cassini annotate` reads and writes the [annotations](#annotations-tags-and-marks)
+`zirmeto-nc annotate` reads and writes the [annotations](#annotations-tags-and-marks)
 member without re-encoding the audio:
 
 ```bash
-cassini annotate show  ./meeting.opus [--json]
-cassini annotate apply ./meeting.opus --ops ./ops.json --actor-id alice \
+zirmeto-nc annotate show  ./meeting.opus [--json]
+zirmeto-nc annotate apply ./meeting.opus --ops ./ops.json --actor-id alice \
   [--actor-kind person|agent] [--operation-id <id>] [--expect-revision N] \
   [--tag-namespace urn:uuid:<uuid>] [--out ./marked.opus] [--json]
-cassini annotate carry ./delivered.opus ./sealed.opus --out ./staged.opus [--json]
+zirmeto-nc annotate carry ./delivered.opus ./sealed.opus --out ./staged.opus [--json]
 ```
 
 `apply` reads a `{"ops": […]}` document from the file named by `--ops`, or from
@@ -513,7 +513,7 @@ With `--json`, all three subcommands print one result document:
 
 ```json
 {
-  "format": "cassini.annotate.result.v1",
+  "format": "zirmeto.annotate.result.v1",
   "annotations": { … },
   "revision": 5,
   "operationId": "op_…",
@@ -532,7 +532,7 @@ which is the audio digest.
 
 ## Build bundles are not portable contracts
 
-The pipeline also uses `.meeting` directories containing `cassini.json`,
+The pipeline also uses `.meeting` directories containing `zirmeto.json`,
 `manifest.json`, audio, and intermediate transcript artifacts. Those
 directories are transient build inputs. The `.opus` file described here is the
 single durable, shareable meeting artifact.
@@ -567,7 +567,7 @@ for any other transcript. For example:
 
 ## Transcription-only JSON files
 
-`cassini pack meeting.meeting --out meeting.json` writes a self-contained
+`zirmeto-nc pack meeting.meeting --out meeting.json` writes a self-contained
 transcription document. Its outer `kind` is `cassini-transcription` and `version`
 is `1`. This is a separate document contract; it is not an Ogg/Opus file.
 The schema is [cassini-transcription-v1.schema.json](../spec/cassini-transcription-v1.schema.json).

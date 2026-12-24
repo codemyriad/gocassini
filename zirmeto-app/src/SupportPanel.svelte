@@ -1,10 +1,10 @@
 <script lang="ts">
   import { ExternalLink } from "@lucide/svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import { SETUP_CALL_URL, SUPPORT_URL } from "./operator/support";
 </script>
 
-<!-- The first version of the Support Cassini page. It asks once, here, where
+<!-- The first version of the Support Zirmeto page. It asks once, here, where
      only an administrator looks: no banner, no prompt, nothing locked. The
      supporter licence (measured usage, a key, a badge) replaces this body at
      the same panel id later. -->

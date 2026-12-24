@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Security fixes are handled on the latest released version of Cassini. Until the
+Security fixes are handled on the latest released version of Zirmeto. Until the
 first public app-store release is cut, fixes land on `main`.
 
 ## Reporting a Vulnerability

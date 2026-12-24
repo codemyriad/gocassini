@@ -1,13 +1,13 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"gocassini/internal/portable"
 	"io"
 	"math"
+	"zirmeto-nc/internal/portable"
 )
 
 // snapshot embeds a previously validated complete document without regenerating

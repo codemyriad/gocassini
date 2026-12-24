@@ -1,13 +1,13 @@
-# Cassini Transcriber Architecture Overview
+# Zirmeto Transcriber Architecture Overview
 
 > **Historical documentation.** The Python transcriber described below has been
 > removed. Current transcription runs in Go via sherpa-onnx; see the
-> [active pipeline](../../cassini-go-recorder/docs/transcription-pipeline.md).
+> [active pipeline](../../zirmeto-go-recorder/docs/transcription-pipeline.md).
 > The modules, formats and LLM cleanup described here are not current setup instructions.
 
 ## Purpose
 
-`cassini-transcriber` is the post-processing stage that turns a recorded Cassini meeting into a publishable meeting artifact.
+`zirmeto-transcriber` is the post-processing stage that turns a recorded Zirmeto meeting into a publishable meeting artifact.
 
 Its input is a multitrack meeting recording, typically the `.mkv` produced by the recorder. Its outputs are the files the viewer and downstream consumers use:
 
@@ -21,7 +21,7 @@ The package does not record meetings and does not render the browser UI. It is t
 
 ## Top-Level Shape
 
-The package is organized around a single main pipeline in `cassini_transcriber/pipeline.py`, with supporting modules for timing, speech activity, and optional LLM cleanup:
+The package is organized around a single main pipeline in `zirmeto_transcriber/pipeline.py`, with supporting modules for timing, speech activity, and optional LLM cleanup:
 
 - `cli.py`: command-line interface
 - `pipeline.py`: end-to-end artifact build orchestration
@@ -39,7 +39,7 @@ This package uses two timelines:
 - source timeline: the original meeting recording timeline
 - digest timeline: the final published audio timeline after silence compression
 
-That split is the key design choice in this package. It allows Cassini to:
+That split is the key design choice in this package. It allows Zirmeto to:
 
 - transcribe from the most faithful source audio
 - shorten long all-speaker silence in the final deliverable
@@ -73,7 +73,7 @@ The result is a self-contained meeting artifact directory.
 
 File:
 
-- `cassini_transcriber/cli.py`
+- `zirmeto_transcriber/cli.py`
 
 Responsibilities:
 
@@ -86,7 +86,7 @@ The CLI is deliberately thin. It mostly forwards configuration into `build_meeti
 
 File:
 
-- `cassini_transcriber/pipeline.py`
+- `zirmeto_transcriber/pipeline.py`
 
 Responsibilities:
 
@@ -95,13 +95,13 @@ Responsibilities:
 - extract per-track WAV files
 - preserve the sparse meeting timeline during decode
 
-The sparse-timeline requirement is important. Cassini recordings may have late joins or silent gaps that must remain visible in the decoded analysis audio. If those gaps are collapsed too early, all downstream timing becomes unreliable.
+The sparse-timeline requirement is important. Zirmeto recordings may have late joins or silent gaps that must remain visible in the decoded analysis audio. If those gaps are collapsed too early, all downstream timing becomes unreliable.
 
 ### 3. Speech Activity and Chunk Planning
 
 File:
 
-- `cassini_transcriber/speech_activity.py`
+- `zirmeto_transcriber/speech_activity.py`
 
 Responsibilities:
 
@@ -116,7 +116,7 @@ This layer exists so the transcription model does not have to process long usele
 
 File:
 
-- `cassini_transcriber/timeline.py`
+- `zirmeto_transcriber/timeline.py`
 
 Responsibilities:
 
@@ -130,22 +130,22 @@ This is the clock discipline layer of the package. It is the main reason the fin
 
 File:
 
-- `cassini_transcriber/pipeline.py`
+- `zirmeto_transcriber/pipeline.py`
 
 Responsibilities:
 
 - extract chunk audio
 - submit chunks to a compatible HTTP transcription endpoint
-- normalize provider responses into Cassini word timing objects
+- normalize provider responses into Zirmeto word timing objects
 - filter overlapped chunk boundaries and remap timings
 
-The package is intentionally provider-agnostic at the contract level. It expects an HTTP endpoint returning text and word timestamps, then normalizes that response into Cassini’s own schema.
+The package is intentionally provider-agnostic at the contract level. It expects an HTTP endpoint returning text and word timestamps, then normalizes that response into Zirmeto’s own schema.
 
 ### 6. Canonical Transcript Assembly
 
 File:
 
-- `cassini_transcriber/pipeline.py`
+- `zirmeto_transcriber/pipeline.py`
 
 Responsibilities:
 
@@ -161,7 +161,7 @@ The canonical output is `transcript.words.v1.json`. Everything else is derived f
 
 File:
 
-- `cassini_transcriber/llm.py`
+- `zirmeto_transcriber/llm.py`
 
 Responsibilities:
 
@@ -230,7 +230,7 @@ This package does not own:
 
 ## Current Architectural Limits
 
-- the pipeline assumes a Cassini-style multitrack recording with useful speaker labels
+- the pipeline assumes a Zirmeto-style multitrack recording with useful speaker labels
 - the main implementation is still a single pipeline module, so the control flow is easy to follow but not deeply split into subpackages yet
 - readable transcript generation is coupled to Open WebUI rather than a more general LLM abstraction
 
@@ -239,11 +239,11 @@ This package does not own:
 If you are new to this package, read in this order:
 
 1. `README.md`
-2. `cassini_transcriber/cli.py`
-3. `cassini_transcriber/pipeline.py`
-4. `cassini_transcriber/timeline.py`
-5. `cassini_transcriber/speech_activity.py`
-6. `cassini_transcriber/llm.py`
+2. `zirmeto_transcriber/cli.py`
+3. `zirmeto_transcriber/pipeline.py`
+4. `zirmeto_transcriber/timeline.py`
+5. `zirmeto_transcriber/speech_activity.py`
+6. `zirmeto_transcriber/llm.py`
 7. `docs/architecture.md`
 8. `docs/sparse-stream-timing.md`
 

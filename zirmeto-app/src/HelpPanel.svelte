@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import SupportBundle from "./SupportBundle.svelte";
 </script>
 

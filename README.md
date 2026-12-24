@@ -1,11 +1,11 @@
-# Cassini
+# Zirmeto
 
 > [!NOTE]
-> **Early release, feedback welcome.** We run Cassini daily on our own Nextcloud, but expect rough edges. Read the [changelog](CHANGELOG.md) before you update, and tell us what works and what breaks in [GitHub issues](https://github.com/codemyriad/gocassini/issues).
+> **Early release, feedback welcome.** We run Zirmeto daily on our own Nextcloud, but expect rough edges. Read the [changelog](CHANGELOG.md) before you update, and tell us what works and what breaks in [GitHub issues](https://github.com/codemyriad/zirmeto-nc/issues).
 
-**Cassini is a recording backend for Nextcloud Talk that puts you in control of your meeting data.**
+**Zirmeto is a recording backend for Nextcloud Talk that puts you in control of your meeting data.**
 
-- **Record and transcribe on your own infrastructure.** Cassini runs on the hardware you give
+- **Record and transcribe on your own infrastructure.** Zirmeto runs on the hardware you give
   it. Speech-to-text runs in-process with _sherpa-onnx_ and _NVIDIA Parakeet_
   models, from a CPU or a CUDA image.
 - **AI is opt-in.** Summaries and LLM-powered insights run only once you configure a model -
@@ -17,14 +17,14 @@ Meetings are where decisions get made, and these are easily lost unless someone 
 
 ## What you get
 
-Cassini is an ExApp which can be installed from the Nextcloud App Store. Once it's running, it shows up as a new app icon inside your Nextcloud suite:
+Zirmeto is an ExApp which can be installed from the Nextcloud App Store. Once it's running, it shows up as a new app icon inside your Nextcloud suite:
 
 ![Browsing recorded meetings inside Nextcloud](img/screenshots/03-meetings.png)
 
-- Works with any Nextcloud Talk room, group calls and 1:1 calls. Just press _Record_ and Cassini is listening.
+- Works with any Nextcloud Talk room, group calls and 1:1 calls. Just press _Record_ and Zirmeto is listening.
 - Transcripts and synced audio playback with speaker IDs.
 - Configurable recording access: everyone with a Nextcloud account by default, or room-based permissions for private recordings when participant access is enabled. Public-room recordings remain visible to all signed-in accounts.
-- One portable meeting file per meeting that can be opened without Cassini.
+- One portable meeting file per meeting that can be opened without Zirmeto.
 - Search and tags across meetings.
 - Configure in-app AI providers for per-meeting summaries and cross-meeting insights.
 - A CLI and an agent skill, to build workflows with an external harness.
@@ -32,7 +32,7 @@ Cassini is an ExApp which can be installed from the Nextcloud App Store. Once it
 ## Limitations
 
 - **No live transcription or captions.** Transcription starts after recording stops. The operator schedules processing around live recordings to protect capture.
-- **Audio only.** Cassini records the video streams, but the meeting file, transcript and viewer are audio only for now.
+- **Audio only.** Zirmeto records the video streams, but the meeting file, transcript and viewer are audio only for now.
 
 Transcription starts off. [Configure a model with progress, or prepare and import it offline](docs/proposals/optional-transcription-model-storage/implementation.md). Models persist across application upgrades.
 
@@ -50,35 +50,35 @@ Full details are in [docs/privacy.md](docs/privacy.md).
 
 Each published meeting is one ordinary `.opus` file. Any audio player plays it.
 
-The transcript, speaker names, summary and tags travel inside the same file, so a meeting you copy off your server is still a complete meeting, and it stays readable without Cassini.
+The transcript, speaker names, summary and tags travel inside the same file, so a meeting you copy off your server is still a complete meeting, and it stays readable without Zirmeto.
 
 The format is an open specification at [format.gocassini.com](https://format.gocassini.com).
 
-What Cassini writes is described in [docs/portable-meeting-format.md](docs/portable-meeting-format.md).
+What Zirmeto writes is described in [docs/portable-meeting-format.md](docs/portable-meeting-format.md).
 
 ## Requirements
 
 - Nextcloud 33.0.9 to 35 with AppAPI and a HaRP deploy daemon.
-- Talk with the High-performance backend (standalone signalling). Cassini joins
+- Talk with the High-performance backend (standalone signalling). Zirmeto joins
    calls as an internal signalling client, so it needs the signalling server's
    `internalsecret`. This is the one value you have to supply by hand.
-- Nextcloud Files sharing enabled. Cassini uses built-in direct shares; no
+- Nextcloud Files sharing enabled. Zirmeto uses built-in direct shares; no
    Team folders or Everyone Group app is needed.
 - _Optional_: an NVIDIA GPU with the Container Toolkit (x86_64) for faster
    transcription. CPU is the default and runs on amd64 and arm64.
 
 ## Install
 
-1. **Install Cassini from the [App Store](https://apps.nextcloud.com/apps/gocassini).**
+1. **Install Zirmeto from the [App Store](https://apps.nextcloud.com/apps/zirmeto).**
    In the deploy options, paste your signalling server's `internalsecret`.  On Nextcloud _All-in-One_, print it with `docker exec nextcloud-aio-talk printenv INTERNAL_SECRET`. On a standalone signalling server, it is `internalsecret` under `[clients]` in `server.conf`.
    You can also save the secret later under **Operator › Publish pipeline › Talk authentication**. Every other option can stay empty.
-2. **Open Cassini as an administrator.** It creates the `cassini` service
+2. **Open Zirmeto as an administrator.** It creates the `zirmeto` service
    account that owns the meeting archive. Nextcloud 34.0.2 and later ask you to
    confirm with your password first.
-3. **Check recording sharing**, under Operator › Settings › Publish pipeline › Who can see recordings. Cassini shares each recording with the local people, groups and Teams captured from its Talk room. For public meetings, those participants can share onward when your Nextcloud allows resharing. Cassini creates no public link. Existing installations can follow the [one-user cutover](docs/direct-shares-cutover.md).
-4. **Point Talk at Cassini.** Back up Talk's current `recording_servers`
-   value, then apply the one Cassini generates for you.
-5. **Record a test call** in a private room and watch it arrive in Cassini.
+3. **Check recording sharing**, under Operator › Settings › Publish pipeline › Who can see recordings. Zirmeto shares each recording with the local people, groups and Teams captured from its Talk room. For public meetings, those participants can share onward when your Nextcloud allows resharing. Zirmeto creates no public link. Existing installations can follow the [one-user cutover](docs/direct-shares-cutover.md).
+4. **Point Talk at Zirmeto.** Back up Talk's current `recording_servers`
+   value, then apply the one Zirmeto generates for you.
+5. **Record a test call** in a private room and watch it arrive in Zirmeto.
 
 New to external apps? Start with [Before installing](docs/before-installing.md) and the [first ExApp walkthrough](docs/first-exapp.md). After installation, use **Operator › Publish pipeline** to check the connection and follow the repair instructions.
 
@@ -87,36 +87,36 @@ Each step, with the commands, the verification checklist and GPU setup, is in
 
 ## CLI and skills
 
-`cassini meetings` reads published recordings from outside Nextcloud, as a Nextcloud user with an app password. It sees exactly what that account can see in the app, and nothing more.
+`zirmeto-nc meetings` reads published recordings from outside Nextcloud, as a Nextcloud user with an app password. It sees exactly what that account can see in the app, and nothing more.
 
 ```bash
-cassini meetings list --from 2026-08-01
-cassini meetings search "offer" --tag hiring   # finds where it was said
-cassini meetings context <meeting-id>          # transcript and summary, ready for an agent
-cassini meetings fetch <meeting-id> --out standup.opus
+zirmeto-nc meetings list --from 2026-08-01
+zirmeto-nc meetings search "offer" --tag hiring   # finds where it was said
+zirmeto-nc meetings context <meeting-id>          # transcript and summary, ready for an agent
+zirmeto-nc meetings fetch <meeting-id> --out standup.opus
 ```
 
-An agent skill ships at [`.claude/skills/cassini-meetings/SKILL.md`](.claude/skills/cassini-meetings/SKILL.md). It teaches a coding agent when and how to use these commands. Claude Code loads it from a checkout; for other agents, point them at the file.
+An agent skill ships at [`.claude/skills/zirmeto-nc-meetings/SKILL.md`](.claude/skills/zirmeto-nc-meetings/SKILL.md). It teaches a coding agent when and how to use these commands. Claude Code loads it from a checkout; for other agents, point them at the file.
 
 Setup and worked examples are in [docs/agent-meeting-access.md](docs/agent-meeting-access.md).
 
 ## Development
 
-You need Go 1.25. From a checkout, `./bin/cassini` builds the CLI and runs it in your current directory:
+You need Go 1.25. From a checkout, `./bin/zirmeto-nc` builds the CLI and runs it in your current directory:
 
 ```bash
-./bin/cassini --help
-./bin/cassini doctor     # checks your environment before a long build
+./bin/zirmeto-nc --help
+./bin/zirmeto-nc doctor     # checks your environment before a long build
 ```
 
 - [docs/README.md](docs/README.md): the documentation index for contributors
 - [docs/cli.md](docs/cli.md): record, build, publish, serve and inspect from a checkout
-- [harness/README.md](harness/README.md): a local Nextcloud Talk lab, driven by `cassini dev`
-- [deployment/README.md](deployment/README.md): a Docker Compose bundle for development and staging. To run Cassini on a Nextcloud, use the app install above.
+- [harness/README.md](harness/README.md): a local Nextcloud Talk lab, driven by `zirmeto-nc dev`
+- [deployment/README.md](deployment/README.md): a Docker Compose bundle for development and staging. To run Zirmeto on a Nextcloud, use the app install above.
 
-## Support Cassini
+## Support Zirmeto
 
-Cassini is free software, and every feature will stay free. If it's useful to
+Zirmeto is free software, and every feature will stay free. If it's useful to
 you, you can [support its development](https://donate.stripe.com/7sY7sE5fu5C2d3d4Vz7IY00)
 with any amount from €2. Running it for an organisation?
 [Book a setup call](https://cal.eu/chris-de-sousa-fxpsnh/cassini-setup-call).

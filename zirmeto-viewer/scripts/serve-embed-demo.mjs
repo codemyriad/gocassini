@@ -36,8 +36,8 @@ const hostPort = Number(argValue("--host-port", "4179"));
 
 if (!argValue("--recording", "")) {
   console.error("serve-embed-demo: --recording <file.opus> is required.");
-  console.error("  Any Cassini portable .opus. Tag one first with:");
-  console.error("    cassini annotate apply <file.opus> --ops ops.json --actor-id <you>");
+  console.error("  Any Zirmeto portable .opus. Tag one first with:");
+  console.error("    zirmeto-nc annotate apply <file.opus> --ops ops.json --actor-id <you>");
   process.exit(2);
 }
 for (const [what, path] of [["the recording", recording], ["dist/public", builtDir]]) {

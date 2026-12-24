@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { AppDataProvider } from "./appDataProvider";
-import { RoomNameError } from "cassini-viewer/dataProvider";
+import { RoomNameError } from "zirmeto-viewer/dataProvider";
 
 afterEach(() => vi.unstubAllGlobals());
 
 it("uses the user route and sends an explicit revision and reset", async () => {
-  const base="https://nc.test/index.php/apps/app_api/proxy/cassini/";
+  const base="https://nc.test/index.php/apps/app_api/proxy/zirmeto/";
   vi.stubGlobal("window",{__CASSINI_VIEWER_BASE__:base,location:{href:base+"control-panel/"}});
   const state={roomId:"opaque",displayName:"admin & Alice",defaultName:"admin & Alice",customName:null,revision:4};
   const fetchMock=vi.fn(async()=>new Response(JSON.stringify(state)));

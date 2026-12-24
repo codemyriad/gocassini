@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import { requestRoomName } from "./roomNames";
 import { recordCatalogDiagnostic } from "./support/client";
 import {
@@ -12,7 +12,7 @@ import {
   type SpeakerEditsDoc,
   type SpeakerEditsErrorCode,
   type SpeakerEditsState,
-} from "cassini-viewer/dataProvider";
+} from "zirmeto-viewer/dataProvider";
 import {
   AnnotationError,
   type AnnotationRequest,
@@ -24,13 +24,13 @@ import {
   type TagUpdate,
   type TagVocabulary,
   type VocabularyTag,
-} from "cassini-viewer/annotations";
+} from "zirmeto-viewer/annotations";
 import {
   SummaryRequestError,
   type SpeakerSummaryChoice,
   type SummaryRequestState,
-} from "cassini-viewer/meetingSummary";
-import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicDecision, type TopicPassageRange, type TopicQueue, type TopicQueueQuery, type TopicMatchPreview, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "cassini-viewer/topics";
+} from "zirmeto-viewer/meetingSummary";
+import { newRequestId, type MeetingSuggestions, type ProposalAction, type Topic, type TopicProposal, type TopicBatchResult, type TopicDecision, type TopicPassageRange, type TopicQueue, type TopicQueueQuery, type TopicMatchPreview, type TopicLibrary, type TopicRevision, type TopicSave, type TopicTagRooms } from "zirmeto-viewer/topics";
 
 import {
   listInsights as fetchInsightRuns,
@@ -55,7 +55,7 @@ import {
 } from "./imports/client";
 import { nextcloudRootPath } from "./operator/ncSetup";
 import { readServedMessage } from "./servedMessage";
-import type { AgentConnection, ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "cassini-viewer/dataProvider";
+import type { AgentConnection, ImportAccessState, ImportAudioDetails, ImportDuplicate, ImportFileRequest, ImportJobRecord, ImportSharee, ImportSharingRequest } from "zirmeto-viewer/dataProvider";
 
 // The in-Nextcloud shell's data provider (D-626).
 //
@@ -88,7 +88,7 @@ export class AppDataProvider extends StaticCatalogProvider {
   }
 
   // GET published/meetings-context?ids=…,… — the same document
-  // `cassini meetings context <the same ids in the same order>` prints, byte
+  // `zirmeto-nc meetings context <the same ids in the same order>` prints, byte
   // for byte, because the operator answers it from the one implementation the
   // CLI uses. Nothing here reformats or re-joins anything: the response body IS
   // the bundle.

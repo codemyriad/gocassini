@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 var errRoomNameConflict = errors.New("room name changed")

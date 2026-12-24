@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // The HTTP surface has one job the run path does not: to be honest about what
@@ -190,7 +190,7 @@ func (f *fakeInsightStore) FinishAttempt(_ context.Context, id string, outcome I
 	return nil
 }
 
-// insightRegistryCassini answers `cassini insight workflows --json` with two
+// insightRegistryZirmeto answers `zirmeto-nc insight workflows --json` with two
 // workflows: one that asks its own question and one that needs the caller's, so
 // both halves of the question rule can be exercised.
 const insightRegistryJSON = `[` +
@@ -202,9 +202,9 @@ const insightRegistryJSON = `[` +
 	`"error":"the front matter needs a version"}` +
 	`]`
 
-func insightRegistryCassini(t *testing.T) string {
+func insightRegistryZirmeto(t *testing.T) string {
 	t.Helper()
-	return writeFakeCassini(t, `if [ "$1 $2" = "insight workflows" ]; then
+	return writeFakeZirmeto(t, `if [ "$1 $2" = "insight workflows" ]; then
   printf '%s' '`+insightRegistryJSON+`'
   exit 0
 fi
@@ -225,7 +225,7 @@ func newInsightHandlerHarness(t *testing.T, runs ...InsightRun) *insightHandlerH
 	t.Helper()
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 	store := newFakeInsightStore(runs...)
-	service, _ := insightTestService(t, dav.server.URL, insightRegistryCassini(t), store)
+	service, _ := insightTestService(t, dav.server.URL, insightRegistryZirmeto(t), store)
 	harness := &insightHandlerHarness{service: service, store: store, dav: dav}
 	service.launchFn = func(id string, _ int) { harness.launched = append(harness.launched, id) }
 	return harness
@@ -312,7 +312,7 @@ func TestCreateInsightAnswers404ForAMeetingTheCallerMayNotRead(t *testing.T) {
 func TestCreateInsightAnswers404WhenCallerHasNoShares(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog)
 	store := newFakeInsightStore()
-	service, _ := insightTestService(t, dav.server.URL, insightRegistryCassini(t), store)
+	service, _ := insightTestService(t, dav.server.URL, insightRegistryZirmeto(t), store)
 	harness := &insightHandlerHarness{service: service, store: store, dav: dav}
 	service.launchFn = func(id string, _ int) { harness.launched = append(harness.launched, id) }
 
@@ -331,7 +331,7 @@ func TestCreateInsightAnswers404WhenCallerHasNoShares(t *testing.T) {
 func TestCreateInsightAnswers502WhenShareLookupFails(t *testing.T) {
 	srv := newFailingSharesServer(t)
 	store := newFakeInsightStore()
-	service, _ := insightTestService(t, srv.URL, insightRegistryCassini(t), store)
+	service, _ := insightTestService(t, srv.URL, insightRegistryZirmeto(t), store)
 	harness := &insightHandlerHarness{service: service, store: store}
 	w := harness.do(t, http.MethodPost, "/insights", "alice", `{"meetingIds":["MEETING1"]}`)
 	if w.Code != http.StatusBadGateway {
@@ -960,7 +960,7 @@ func TestDeleteFailedInsightMakesNoFilesCall(t *testing.T) {
 }
 
 // A queued or running run is about to deliver a file; deleting it now would
-// leave that file with nothing in Cassini pointing at it.
+// leave that file with nothing in Zirmeto pointing at it.
 func TestDeleteInsightRefusesARunThatIsNotFinished(t *testing.T) {
 	for _, status := range []string{insightStatusQueued, insightStatusRunning} {
 		harness := newInsightHandlerHarness(t,

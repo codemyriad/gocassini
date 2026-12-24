@@ -59,12 +59,12 @@ const operator = {
       change_secret: "Change secret",
       show_steps: "Show steps",
     },
-    // Buttons for a repair Cassini runs itself.
+    // Buttons for a repair Zirmeto runs itself.
     repair: {
       backfill_search: "Re-index now",
       backfill_search_retry: "Try re-indexing again",
     },
-    // Links to documentation for a fault Cassini cannot repair.
+    // Links to documentation for a fault Zirmeto cannot repair.
     guide: {
       talk_hpb: "How to set up a High Performance Backend",
       nextcloud: "Read Nextcloud's guide",
@@ -82,10 +82,10 @@ const operator = {
       signed_out:
         "Your Nextcloud session may have expired, or this account is no longer an administrator. Reload the page and sign in again.",
       not_responding:
-        "Cassini is not responding. It may be restarting, so wait a moment and try again. If it keeps happening, check that Cassini is enabled under Nextcloud's apps.",
+        "Zirmeto is not responding. It may be restarting, so wait a moment and try again. If it keeps happening, check that Zirmeto is enabled under Nextcloud's apps.",
       unreachable: "Your browser could not reach Nextcloud. Check the connection, then try again.",
       // {message}: the operator's own error, in English.
-      answered_with_error: "Cassini answered with an error: {message}",
+      answered_with_error: "Zirmeto answered with an error: {message}",
       unknown: "Something went wrong. Try again.",
     },
     // Recording sharing row: published meetings Nextcloud refused to share
@@ -141,7 +141,7 @@ const operator = {
       no_capture: "No attendee list was captured; only the starter received this recording.",
       no_local: "No local attendees were captured; only the starter received this recording.",
       unknown: "This recording's audience mode was not recognised; only the starter received this recording.",
-      no_moderators: "Cassini could not read this room's moderators during the call; only the starter received this recording.",
+      no_moderators: "Zirmeto could not read this room's moderators during the call; only the starter received this recording.",
       // Under the "Re-share with moderators" button on that notice.
       no_moderators_reshare_note: "Shares the recording with the room's moderators.",
     },
@@ -362,10 +362,10 @@ const operator = {
     summary: {
       // Plural; see the translator guide. {count}: recordings.
       needed:
-        "{count:number|num} {{recording was|recordings were}} published before Cassini wrote the recording time into the file itself. Browse already shows the right time; writing it into the {{file|files}} makes it travel with downloads, the Nextcloud apps and the cassini command line.",
+        "{count:number|num} {{recording was|recordings were}} published before Zirmeto wrote the recording time into the file itself. Browse already shows the right time; writing it into the {{file|files}} makes it travel with downloads, the Nextcloud apps and the zirmeto command line.",
       // Added after `needed` while the first count runs.
-      still_counting: "Cassini is still counting, so this number may grow; you can start once it has finished.",
-      checking: "Cassini is checking which past recordings were published before it wrote the recording time into the file itself.",
+      still_counting: "Zirmeto is still counting, so this number may grow; you can start once it has finished.",
+      checking: "Zirmeto is checking which past recordings were published before it wrote the recording time into the file itself.",
       // Plural; see the translator guide. {count}: recordings left.
       running: "Writing the recording time into {count:number|num} {{recording|recordings}}.",
       // Plural; see the translator guide. {count}: recordings left; {done}: recordings finished.
@@ -373,7 +373,7 @@ const operator = {
       // Follows a running sentence. Plural; see the translator guide.
       // {workers}: recordings written at once (one or a few); {seconds}: the
       // pause between files.
-      pace: "Cassini works on {{workers:one|up to ??}} at a time, {seconds:number|num} {{seconds:second|seconds}} apart, so it stays out of Nextcloud's way.",
+      pace: "Zirmeto works on {{workers:one|up to ??}} at a time, {seconds:number|num} {{seconds:second|seconds}} apart, so it stays out of Nextcloud's way.",
       // Plural; see the translator guide. {count}: recordings being written now (one or a few);
       // {waiting}: recordings that have not started.
       pausing:
@@ -388,7 +388,7 @@ const operator = {
       blocked_done:
         "{count:number|num} {{count:recording|recordings}} could not be written and {{count:needs|need}} you; {done:number|num} {{done:is|are}} done. Fix what each one says, then retry.",
       done: "Every past recording carries its recording time in the file itself ({done} written).",
-      unknown: "Cassini could not read the migration's progress.",
+      unknown: "Zirmeto could not read the migration's progress.",
     },
     // What Nextcloud reports, as label and value pairs.
     facts: {
@@ -410,21 +410,21 @@ const operator = {
     // translation in your language. versions_retention_obligation and
     // config.php are names; keep them as they are.
     notices: {
-      // First sentence, always. {account}: the account name, "cassini".
+      // First sentence, always. {account}: the account name, "zirmeto".
       saved_again:
-        "Each recording is saved again by Cassini's {account} account, over the same file: its shares, links and file id stay as they are, and the audio is unchanged.",
+        "Each recording is saved again by Zirmeto's {account} account, over the same file: its shares, links and file id stay as they are, and the audio is unchanged.",
       // When Nextcloud's capabilities could not be read.
       unreadable:
-        "Cassini could not read Nextcloud's capabilities, so it cannot tell whether the Activity and Notifications apps or file versioning are enabled.",
+        "Zirmeto could not read Nextcloud's capabilities, so it cannot tell whether the Activity and Notifications apps or file versioning are enabled.",
       // After `unreadable`: what happens with Nextcloud's defaults.
       unreadable_defaults:
         "Where file versioning is enabled (Nextcloud's default), the file as it was before is kept as an earlier version. Where the Activity app is enabled (also the default), everyone the recording is shared with gets a “file changed” entry for each recording in their Activity stream; Nextcloud may group changes that arrive close together.",
       // Shown when the Activity app is enabled, or might be.
       email_defaults:
-        "With Nextcloud's defaults the change is not emailed and not sent as a notification: both are off for “A file or folder has been changed”. An administrator can change those defaults under Administration settings › Activity, and each person can turn them on in their own Activity settings. Cassini cannot read either. Anyone who turned notifications on gets one per recording; anyone who turned email on finds the changes in their activity email, which Nextcloud collects and sends at the frequency they chose rather than one per change.",
-      // {account}: the account name, "cassini".
+        "With Nextcloud's defaults the change is not emailed and not sent as a notification: both are off for “A file or folder has been changed”. An administrator can change those defaults under Administration settings › Activity, and each person can turn them on in their own Activity settings. Zirmeto cannot read either. Anyone who turned notifications on gets one per recording; anyone who turned email on finds the changes in their activity email, which Nextcloud collects and sends at the frequency they chose rather than one per change.",
+      // {account}: the account name, "zirmeto".
       versioning_on:
-        "File versioning is enabled, so the file as it was before is kept as an earlier version in the {account} account. It takes disk space but does not count against that account's quota. Nextcloud expires versions by versions_retention_obligation in its config.php, which Cassini cannot read, and by the Versions app's limit of half the account's free space, past which the oldest go first.",
+        "File versioning is enabled, so the file as it was before is kept as an earlier version in the {account} account. It takes disk space but does not count against that account's quota. Nextcloud expires versions by versions_retention_obligation in its config.php, which Zirmeto cannot read, and by the Versions app's limit of half the account's free space, past which the oldest go first.",
       versioning_off: "File versioning is not enabled, so Nextcloud keeps no copy of the file as it was before.",
       activity_on:
         "The Activity app is enabled, so everyone the recording is shared with gets a “file changed” entry for each recording in their Activity stream; Nextcloud may group changes that arrive close together.",
@@ -482,7 +482,7 @@ const operator = {
       calculating: "Calculating…",
       recalculate: "Recalculate",
       calculate: "Calculate",
-      no_operator: "Cassini’s operator connection is not available.",
+      no_operator: "Zirmeto’s operator connection is not available.",
       // {message}: the error, usually the operator's own, in English.
       load_failed: "Couldn’t load storage details: {message}",
       recalculate_failed: "Couldn’t recalculate: {message}",
@@ -580,14 +580,14 @@ const operator = {
     setup_unavailable: "Setup can't run on this page because Nextcloud's scripts aren't loaded here.",
     password_unavailable: "The password can't be changed on this page because Nextcloud's scripts aren't loaded here.",
     // {action}: an internal step name, e.g. "create_user".
-    unknown_step: "This version of Cassini can't run the \"{action}\" step.",
+    unknown_step: "This version of Zirmeto can't run the \"{action}\" step.",
   },
   // RecordingSetup.svelte: Operator › Doctor.
   doctor: {
     title: "Doctor",
     run_all: "Run all checks",
     checking: "Checking…",
-    intro: "What Cassini needs to record and search meetings, and what to do when something needs attention.",
+    intro: "What Zirmeto needs to record and search meetings, and what to do when something needs attention.",
     refresh_failed: "Couldn’t refresh the checks",
     trying: "Trying…",
     // {age}: how long ago, e.g. "6 minutes ago" or "just now".
@@ -609,7 +609,7 @@ const operator = {
     raise_limit: "Raise the limit",
     // {account}: the account name, shown as code. Keep it.
     raise_limit_body:
-      "Nextcloud lets each account create 20 shares every 10 minutes, and Cassini shares every recording from its {account} account. These commands raise the limit for every account's share creation:",
+      "Nextcloud lets each account create 20 shares every 10 minutes, and Zirmeto shares every recording from its {account} account. These commands raise the limit for every account's share creation:",
     what_to_do: "What to do about it",
     open_test_room: "Open test room",
     see_why_stopped: "See why it stopped",
@@ -618,42 +618,42 @@ const operator = {
     play_recording: "Play the recording",
     open_talk_settings: "Open Talk settings",
     open_talk_admin: "Open Talk's administration settings",
-    test_picks_up: "Cassini picks the recording up by itself, so there is no need to reload this page.",
+    test_picks_up: "Zirmeto picks the recording up by itself, so there is no need to reload this page.",
     reindex_updates: "This row updates by itself when re-indexing finishes, so there is no need to reload this page.",
     confirm_playback: "I played the recording and could hear the audio",
     // The form for Talk's signaling server secret.
     secret: {
       title: "Connect to Talk’s signaling server",
       intro:
-        "Use the signaling server’s internal client secret. This is different from the recording-backend secret, which Cassini generates itself.",
+        "Use the signaling server’s internal client secret. This is different from the recording-backend secret, which Zirmeto generates itself.",
       // {variable}: an environment variable name, shown as code. Keep it.
-      managed: "Managed by deployment configuration. Change {variable} in Cassini’s deploy options.",
+      managed: "Managed by deployment configuration. Change {variable} in Zirmeto’s deploy options.",
       saved: "An internal secret is saved. Enter a new value to replace it.",
       not_saved: "No internal secret is saved.",
       label: "Internal secret",
       save: "Save secret",
-      why: "This is the internal secret your Talk signaling server is configured with. Cassini cannot read it from Talk, which is why it is asked for here.",
+      why: "This is the internal secret your Talk signaling server is configured with. Zirmeto cannot read it from Talk, which is why it is asked for here.",
     },
     backend: {
-      title: "Use Cassini as Talk’s recording backend",
+      title: "Use Zirmeto as Talk’s recording backend",
       intro:
-        "Talk needs Cassini's recording-server URL and its recording secret. Cassini generates the secret itself but cannot write Talk's configuration, so the values have to be given to Talk. On Nextcloud All-in-One, also turn off AIO's Talk Recording-server and set NEXTCLOUD_KEEP_DISABLED_APPS=true, or AIO removes these values every time Nextcloud starts. That setting also stops AIO removing other apps you disable later; see AIO restart persistence in Cassini's install guide.",
+        "Talk needs Zirmeto's recording-server URL and its recording secret. Zirmeto generates the secret itself but cannot write Talk's configuration, so the values have to be given to Talk. On Nextcloud All-in-One, also turn off AIO's Talk Recording-server and set NEXTCLOUD_KEEP_DISABLED_APPS=true, or AIO removes these values every time Nextcloud starts. That setting also stops AIO removing other apps you disable later; see AIO restart persistence in Zirmeto's install guide.",
       show_values: "Show both values",
     },
     test: {
       title: "Record a test through Talk",
       intro:
-        "Cassini makes itself a conversation for this and waits. The recording is started from Talk, by you, exactly as a real one would be — which is what makes it worth running.",
-      // The four steps. “Cassini recording test” is the room's name, which
-      // Cassini creates in English.
+        "Zirmeto makes itself a conversation for this and waits. The recording is started from Talk, by you, exactly as a real one would be — which is what makes it worth running.",
+      // The four steps. “Zirmeto recording test” is the room's name, which
+      // Zirmeto creates in English.
       step_prepare:
-        "Press Prepare test. Cassini creates a conversation named “Cassini recording test” in your name, so that you can moderate it — Talk’s Start recording action belongs to a conversation’s moderators.",
+        "Press Prepare test. Zirmeto creates a conversation named “Zirmeto recording test” in your name, so that you can moderate it — Talk’s Start recording action belongs to a conversation’s moderators.",
       step_record: "Open the room, join the call, and use Talk’s Start recording action.",
       step_speak: "Say a few words, then stop the recording in Talk.",
       step_play: "Wait for it to publish, then play the audio and confirm you can hear it.",
       // Read by screen readers before a finished step.
       step_done: "Done:",
-      note: "A recording captures a call, so the call needs someone in it: Cassini joins to record, not to talk. The conversation and the test recording are both ordinary ones, and can be deleted afterwards.",
+      note: "A recording captures a call, so the call needs someone in it: Zirmeto joins to record, not to talk. The conversation and the test recording are both ordinary ones, and can be deleted afterwards.",
       // {stage} and {state}: the operator's internal names, e.g. "build: running".
       status: "{stage}: {state}",
       stage_unknown: "Test",
@@ -665,17 +665,17 @@ const operator = {
     settings_note:
       "Review optional transcription below in Publish pipeline. Recording and playback can work without a transcript. CPU transcription is supported; a GPU is optional.",
     repair_config: {
-      title: "Cassini’s saved configuration cannot be read",
+      title: "Zirmeto’s saved configuration cannot be read",
       // {file}: a file name.
-      body: "Ask your server administrator to check Cassini’s persistent volume and restore {file} from backup, then restart Cassini and check again.",
+      body: "Ask your server administrator to check Zirmeto’s persistent volume and restore {file} from backup, then restart Zirmeto and check again.",
     },
   },
   // Operator.svelte: the operator surface's left nav and the Recordings
   // console (the run list and a run's detail).
   console: {
     // The browser tab's title and description of the standalone page.
-    page_title: "Cassini Control Panel",
-    page_description: "Operator control panel for Cassini jobs, history, and selected-run inspection.",
+    page_title: "Zirmeto Control Panel",
+    page_description: "Operator control panel for Zirmeto jobs, history, and selected-run inspection.",
     // The left nav: small uppercase group headings, then rows.
     nav: {
       group_console: "Console",
@@ -683,7 +683,7 @@ const operator = {
       group_settings: "Settings",
       group_support: "Support",
       recordings: "Recordings",
-      support: "Support Cassini",
+      support: "Support Zirmeto",
       // On narrow screens the nav is a drawer behind a button.
       open_label: "Choose an Operator section",
       close_label: "Close the section list",
@@ -903,7 +903,7 @@ const operator = {
   // SupportBundle.svelte and support/client.ts: the support bundle download in
   // Browse › Help and Operator › Help.
   support_bundle: {
-    region_label: "Cassini support",
+    region_label: "Zirmeto support",
     // Above the scrub choice in Operator › Help: what the installation's bundle holds.
     lede_admin:
       "The bundle covers the whole installation: versions and settings, the last seven days of jobs, stage logs and sharing events. It has no recordings, transcripts or summaries.",
@@ -931,13 +931,13 @@ const operator = {
     // {place} is where the installation bundle is, e.g. "Operator › Help".
     admin_link: "Open {place}",
     error_timeout: "The support download timed out. Try again.",
-    error_unreachable: "Couldn’t reach Cassini. Check your connection and try again.",
+    error_unreachable: "Couldn’t reach Zirmeto. Check your connection and try again.",
     error_sign_in: "Sign in again, then retry the download.",
     error_forbidden: "Your account cannot download this support bundle.",
-    error_unavailable: "Support bundles aren’t available on this Cassini installation yet.",
+    error_unavailable: "Support bundles aren’t available on this Zirmeto installation yet.",
     error_busy: "Another support bundle is being prepared. Try again shortly.",
     error_failed: "Couldn’t prepare the support bundle. Try again.",
-    error_not_a_bundle: "Cassini didn’t return a support bundle. Sign in again and retry.",
+    error_not_a_bundle: "Zirmeto didn’t return a support bundle. Sign in again and retry.",
     error_incomplete: "The support bundle download was incomplete. Try again.",
   },
   // HelpPanel.svelte: Operator › Help, the installation's support bundle.
@@ -946,17 +946,17 @@ const operator = {
     intro: "Recording failing, or a meeting not showing up? Download a support bundle and attach it to your support request.",
     bundle_heading: "Support bundle",
   },
-  // SupportPanel.svelte: Operator › Support Cassini.
+  // SupportPanel.svelte: Operator › Support Zirmeto.
   support_panel: {
-    title: "Support Cassini",
-    intro: "Cassini is built by Codemyriad, a small, independent team. Here's how you can help the project, and how we can help you.",
+    title: "Support Zirmeto",
+    intro: "Zirmeto is built by Codemyriad, a small, independent team. Here's how you can help the project, and how we can help you.",
     fund_heading: "Fund its development",
     fund_body:
-      "Cassini is free software, and every feature will stay free. If it's useful to you, you can support its development with any amount from €2. It unlocks no features, just some good karma.",
+      "Zirmeto is free software, and every feature will stay free. If it's useful to you, you can support its development with any amount from €2. It unlocks no features, just some good karma.",
     // Button that opens the payment page.
-    fund_button: "Support Cassini",
-    fund_fine_print: "Payment is handled by Stripe and goes to Codemyriad, the team that builds Cassini.",
-    setup_heading: "Running Cassini for an organisation?",
+    fund_button: "Support Zirmeto",
+    fund_fine_print: "Payment is handled by Stripe and goes to Codemyriad, the team that builds Zirmeto.",
+    setup_heading: "Running Zirmeto for an organisation?",
     setup_body: "We help with setup and support. Book a 30-minute call to talk it through.",
     setup_button: "Book a call",
   },

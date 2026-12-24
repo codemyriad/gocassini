@@ -90,7 +90,7 @@ type searchHit struct {
 	SpeakerID string `json:"speakerId,omitempty"`
 	// Matched says WHY this is a hit: the caller's own words, or only a known
 	// mistranscription of them. A reader deserves to know the difference
-	// between finding "cassini" and finding "casino".
+	// between finding "zirmeto" and finding "casino".
 	Matched string `json:"matched"`
 	// Text is the segment's words, from which the endpoint cuts a bounded
 	// snippet. Internal: the wire carries the snippet, never the whole segment,
@@ -111,7 +111,7 @@ type searchResults struct {
 	// widened result answers a different question from the one that was asked.
 	Widened bool
 	// Groups is what was searched for, after alias expansion — so a caller can
-	// see that "cassini" also looked for "casino" rather than wondering why.
+	// see that "zirmeto" also looked for "casino" rather than wondering why.
 	Groups [][]string
 }
 
@@ -188,7 +188,7 @@ func (s *searchStore) Search(ctx context.Context, req searchRequest) (searchResu
 	// query again with its own ranking and limit. That earlier shape could put
 	// a genuine word match outside its own top N on a busy corpus and label it
 	// `alias` — and a wrong label is worse than none, because the label exists
-	// to say that finding "casino" is not the same as finding "cassini".
+	// to say that finding "casino" is not the same as finding "zirmeto".
 	exact := map[int64]bool{}
 	if req.UseAliases && len(hits) > 0 {
 		literal := make([][]string, 0, len(words))

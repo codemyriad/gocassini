@@ -11,9 +11,9 @@
 // - Undo: take back a decision just made. Reopen: an older decision.
 //   Restore: a retired topic, or a dismissed or linked proposed topic.
 // - Proposed topic: a subject that keeps coming up in a room, offered for naming.
-// - Built-in: a topic Cassini installs.
-// - Checked: Cassini has read a meeting for topics. Compared: the passage
-//   preview of a definition being written. Validated: a language Cassini's
+// - Built-in: a topic Zirmeto installs.
+// - Checked: Zirmeto has read a meeting for topics. Compared: the passage
+//   preview of a definition being written. Validated: a language Zirmeto's
 //   suggestions were tested on.
 // - Room: a Nextcloud Talk room, where meetings are recorded.
 //
@@ -29,13 +29,13 @@ const topics = {
     // Under a topic's definition while it is written.
     topic_notice: "People who can tag meetings can see this topic’s name and definition.",
     // A topic whose definition is longer than the topic model reads.
-    too_long_note: "Too long for Cassini: this definition is longer than the topic model can read, so the topic is not suggested. Shorten it.",
+    too_long_note: "Too long for Zirmeto: this definition is longer than the topic model can read, so the topic is not suggested. Shorten it.",
     // How a built-in topic is found, by the part of the meeting it looks in.
-    starter_note_opening: "Built-in topic. Cassini looks for typical English phrases near the start of the meeting, and one matching passage is enough.",
-    starter_note_closing: "Built-in topic. Cassini looks for typical English phrases near the end of the meeting, and one matching passage is enough.",
-    starter_note_anywhere: "Built-in topic. Cassini looks for typical English phrases anywhere in the meeting, and one matching passage is enough.",
+    starter_note_opening: "Built-in topic. Zirmeto looks for typical English phrases near the start of the meeting, and one matching passage is enough.",
+    starter_note_closing: "Built-in topic. Zirmeto looks for typical English phrases near the end of the meeting, and one matching passage is enough.",
+    starter_note_anywhere: "Built-in topic. Zirmeto looks for typical English phrases anywhere in the meeting, and one matching passage is enough.",
     // Shown when someone changes a built-in topic's definition.
-    starter_edit_warning: "With your own definition this becomes an ordinary topic: Cassini stops looking for those phrases and suggests it only for longer discussions that match your text. Its history can bring the built-in wording back.",
+    starter_edit_warning: "With your own definition this becomes an ordinary topic: Zirmeto stops looking for those phrases and suggests it only for longer discussions that match your text. Its history can bring the built-in wording back.",
     // Above the possible missed matches of a built-in topic.
     starter_missed_note: "These passages are close to the definition, but contain none of the phrases this built-in topic looks for, or are in another part of the meeting. Changing the definition will not add them.",
     // The counter under a definition. Plural; see the translator guide. {count}: characters.
@@ -80,7 +80,7 @@ const topics = {
     label_invalid: "The name must be 1 to 64 characters, on one line.",
     // {limit} is the most characters a definition may have.
     definition_invalid: "The definition must be 1 to {limit:number|num} characters.",
-    index_preparing: "Cassini is still preparing its tag index. Try again in a moment.",
+    index_preparing: "Zirmeto is still preparing its tag index. Try again in a moment.",
   },
 
   // Why the passage preview of a definition did not run.
@@ -93,9 +93,9 @@ const topics = {
     unavailable: "The passage preview is not available on this server right now.",
     too_long: "This definition is longer than the topic model can read. Shorten it to preview matches.",
     waiting: "The preview of a new definition waits while a meeting is being recorded or transcribed. It starts by itself when that has finished.",
-    preparing: "Cassini is still preparing the topics. The preview starts by itself when they are ready.",
+    preparing: "Zirmeto is still preparing the topics. The preview starts by itself when they are ready.",
     busy: "Other previews are running. This one starts by itself in a moment.",
-    model: "The preview needs the topic model, which is not ready on this server. An administrator can check it in the Cassini settings.",
+    model: "The preview needs the topic model, which is not ready on this server. An administrator can check it in the Zirmeto settings.",
     disabled: "Topic suggestions were switched off on this server.",
     shorten: "Shorten the definition to preview matches.",
     gone: "This topic is no longer in the library.",
@@ -142,7 +142,7 @@ const topics = {
     note_blocked: "Topic suggestions: this meeting could not be checked (checking it failed). An administrator can retry it.",
   },
 
-  // Why Cassini could not check a meeting, as {reason} in a sentence.
+  // Why Zirmeto could not check a meeting, as {reason} in a sentence.
   reason: {
     no_transcript: "no transcript",
     transcript_has_no_words: "the transcript is empty",
@@ -375,14 +375,14 @@ const topics = {
     title: "Passage preview",
     finding: "Finding passages…",
     no_meetings: "No checked meetings to compare yet.",
-    // Plural; see the translator guide. {matched}: matching passages; {checked}: meetings compared; {available}: meetings Cassini has checked.
+    // Plural; see the translator guide. {matched}: matching passages; {checked}: meetings compared; {available}: meetings Zirmeto has checked.
     line_all: "{matched:number|num} matching {{matched:passage|passages}} · {checked:number|num} of {available:number|num} checked {{available:meeting|meetings}} compared.",
     // As line_all, for one page of the matches. {first} and {last} are the first and last match shown.
     line_page: "Showing {first}–{last} of {matched:number|num} matching {{matched:passage|passages}} · {checked:number|num} of {available:number|num} checked {{available:meeting|meetings}} compared.",
     updating: "Updating…",
     matching: "Matching passages",
     missed: "Possible missed matches",
-    missed_note: "Of the passages Cassini would skip, these are the most similar to your definition. If one belongs under this topic, try adjusting the definition.",
+    missed_note: "Of the passages Zirmeto would skip, these are the most similar to your definition. If one belongs under this topic, try adjusting the definition.",
     pages_label: "Matching passage pages",
     previous: "Previous",
     page_label: "Match page",
@@ -422,7 +422,7 @@ const topics = {
     created: "“{label}” is a topic now. Its suggestions will need review like any other.",
     load_failed: "Proposed topics could not be loaded.",
     loading: "Loading proposed topics…",
-    empty: "No proposed topics right now. Cassini looks at each room again after new meetings, and once a night.",
+    empty: "No proposed topics right now. Zirmeto looks at each room again after new meetings, and once a night.",
     // {name} is the proposed topic's name, made from the meetings' words.
     card_label: "Proposed topic: {name}",
     proposed: "Proposed",
@@ -465,14 +465,14 @@ const topics = {
 
   // The Topics tab of Manage tags.
   panel: {
-    intro: "Cassini suggests these topics for meetings by comparing transcripts with each definition. Someone confirms every suggestion before it becomes a tag.",
+    intro: "Zirmeto suggests these topics for meetings by comparing transcripts with each definition. Someone confirms every suggestion before it becomes a tag.",
     paused: "Suggestions are paused on this server; definitions are kept.",
     new_topic: "New topic",
     empty: "No topics yet. Create one with New topic, or use Describe as topic… on a tag in the Tags tab.",
     // Badges on a topic, each with a line that explains it.
     built_in: "Built-in",
     preparing: "Preparing",
-    preparing_note: "Preparing: Cassini has not read this definition yet. The topic is suggested once it has.",
+    preparing_note: "Preparing: Zirmeto has not read this definition yet. The topic is suggested once it has.",
     too_long: "Too long",
     broad: "Very common",
     broad_note: "Very common: suggested or confirmed on most of the meetings you can read. The definition may be too general.",
@@ -506,8 +506,8 @@ const topics = {
     loading_history: "Loading the history…",
     // {revision} is a revision number, {when} its date and time.
     revision: "Revision {revision} · {when}",
-    revision_added: "Revision {revision} · {when} · added by Cassini",
-    revision_reworded: "Revision {revision} · {when} · reworded by Cassini",
+    revision_added: "Revision {revision} · {when} · added by Zirmeto",
+    revision_reworded: "Revision {revision} · {when} · reworded by Zirmeto",
     removed: "Removed from the history.",
     use_version: "Use this version",
     remove_from_history: "Remove from history",

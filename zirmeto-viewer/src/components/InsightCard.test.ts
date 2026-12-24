@@ -54,7 +54,7 @@ describe("InsightCard", () => {
     // An insight is the app's headline object, so it wears the app's colour —
     // in the embedded build, the instance's own accent. It was amber to stay
     // distinct from primary under any theming, which made the one thing
-    // Cassini produces the one thing that looked borrowed.
+    // Zirmeto produces the one thing that looked borrowed.
     expect(insightCardSource).toContain("var(--color-primary)");
     expect(insightCardSource).not.toContain("var(--color-secondary)");
   });

@@ -609,7 +609,7 @@ type effectiveSTT struct {
 const (
 	noteCUDA = "Recordings are transcribed on the GPU, one at a time."
 	noteCPU  = "No GPU is available, so recordings are transcribed on the CPU. This works, but is much slower. " +
-		"For GPU speed, run Cassini's CUDA image on a server with a GPU."
+		"For GPU speed, run Zirmeto's CUDA image on a server with a GPU."
 	notePinnedCPU    = "Set to CPU, so recordings stay on the CPU even if a GPU becomes available."
 	noteCUDAUnusable = "Set to GPU, but this machine has no usable GPU. Recordings remain available as audio. " +
 		"Make a GPU available or select CPU to prepare transcription."

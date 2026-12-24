@@ -322,7 +322,7 @@ func (s *annotationService) syncAnnotation(ctx context.Context, name string) err
 	if err := s.confirmAnnotation(ctx, name, desired); err != nil {
 		return err
 	}
-	// A rename in Cassini has just landed in the file: the name follows.
+	// A rename in Zirmeto has just landed in the file: the name follows.
 	s.renameAfterSync(ctx, name)
 	return nil
 }

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/config"
-	"gocassini/internal/signaling"
+	"zirmeto-nc/internal/config"
+	"zirmeto-nc/internal/signaling"
 )
 
 func TestCleanupConcurrentWithJoinEventHasNoRaces(t *testing.T) {

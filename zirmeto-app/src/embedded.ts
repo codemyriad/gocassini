@@ -1,7 +1,7 @@
-// Embedded entry for the AppAPI-registered ui/script — the Cassini shell
-// (D-420). Derived from cassini-viewer/src/embedded.ts (D-381/D-383): the shell
+// Embedded entry for the AppAPI-registered ui/script — the Zirmeto shell
+// (D-420). Derived from zirmeto-viewer/src/embedded.ts (D-381/D-383): the shell
 // re-uses the exact viewer embedding contract because it IS served as the
-// single "Cassini" top-menu entry at /ui/viewer.js. The only differences from
+// single "Zirmeto" top-menu entry at /ui/viewer.js. The only differences from
 // the viewer's file are that it mounts the shell App (which hosts the viewing
 // layer) and pulls the layer's stylesheet.
 //
@@ -12,9 +12,9 @@
 // imported here instead of copied. Tracked with V3.
 //
 // AppAPI renders the embedded page (/index.php/apps/app_api/embedded/
-// gocassini/viewer) as a bare <div id="content"></div> and loads the script the
+// zirmeto/viewer) as a bare <div id="content"></div> and loads the script the
 // ExApp registered as a Nextcloud-nonce'd `<script defer src=".../proxy/
-// gocassini/ui/viewer.js">`. The page CSP is `script-src-elem 'strict-dynamic'
+// zirmeto/ui/viewer.js">`. The page CSP is `script-src-elem 'strict-dynamic'
 // 'nonce-…'`, so this already-trusted script runs, but any further <script src>
 // it writes would NOT — we mount the SPA directly from this single bundle.
 //
@@ -31,15 +31,15 @@
 
 import { mount } from "svelte";
 import App from "./AppEntry.svelte";
-import { browserLanguages, nextcloudLanguage, nextcloudLocale, useFormatLocale, useLocale } from "cassini-viewer/i18n";
+import { browserLanguages, nextcloudLanguage, nextcloudLocale, useFormatLocale, useLocale } from "zirmeto-viewer/i18n";
 // The shell's stylesheet composes the viewing layer's app.css and adds a
 // @source for the shell's own components (nav + operator surface) — D-420 V3.
 import "./app.css";
 
 // VIEWER_JS_SRC_PATTERN matches the registered ui/viewer.js src and captures
 // the AppAPI proxy base. Exported for the unit test so test and runtime agree.
-//   ".../index.php/apps/app_api/proxy/gocassini/ui/viewer.js" -> base
-//   "   …/index.php/apps/app_api/proxy/gocassini/"
+//   ".../index.php/apps/app_api/proxy/zirmeto/ui/viewer.js" -> base
+//   "   …/index.php/apps/app_api/proxy/zirmeto/"
 export const VIEWER_JS_SRC_PATTERN = /^(.*)\/ui\/viewer\.js(?:\?.*)?$/;
 
 // captureViewerBaseFrom scans the given script list for the registered
@@ -142,10 +142,10 @@ export function neutralizeNestedContentChrome(
 const STYLESHEET_REVEAL_TIMEOUT_MS = 3000;
 
 export function ensureShadowAppRoot(doc: Document, cssHref: string): HTMLElement {
-  const existingHost = doc.getElementById("cassini-shadow-host");
+  const existingHost = doc.getElementById("zirmeto-shadow-host");
   const host = existingHost ?? doc.createElement("div");
   if (!existingHost) {
-    host.id = "cassini-shadow-host";
+    host.id = "zirmeto-shadow-host";
     host.style.cssText = "display:block;width:100%;height:100%";
     // The AppAPI embedded page nests a SECOND <div id="content"> inside the
     // outer #content.app-app_api, and Nextcloud styles every #content as
@@ -244,7 +244,7 @@ export function applyNextcloudTheme(
 
 function mountEmbeddedShell(): void {
   const appRoot = ensureShadowAppRoot(document, viewerStylesheetHref(window, document));
-  const shadowHost = document.getElementById("cassini-shadow-host");
+  const shadowHost = document.getElementById("zirmeto-shadow-host");
   let ncMode = false;
   if (shadowHost) {
     const oca = (window as unknown as Record<string, unknown>).OCA as Record<string, unknown> | undefined;

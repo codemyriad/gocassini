@@ -1,7 +1,7 @@
 import type { BaseTranslation } from "../i18n-types.js";
 
 // English is the source: edit these files, then run `npm run i18n:sync -w
-// cassini-viewer`. Every other language is a JSON file that Weblate writes
+// zirmeto-viewer`. Every other language is a JSON file that Weblate writes
 // (docs/translations.md).
 //
 // `common` holds words both the shell and the viewing layer use. A string goes
@@ -64,8 +64,8 @@ const en = {
       point_mixed: "Recordings here are not all shared with the same people: some with the whole Talk room, some with fewer people.",
       point_guests: "Guests without a Nextcloud account can't open it.",
       // In place of the next one where recipients get a read-only share.
-      point_no_reshare: "Cassini never creates a public link, and the people who receive a recording cannot reshare the file.",
-      point_public_links: "Cassini never creates a public link. In public rooms, people can reshare the file if this Nextcloud allows it.",
+      point_no_reshare: "Zirmeto never creates a public link, and the people who receive a recording cannot reshare the file.",
+      point_public_links: "Zirmeto never creates a public link. In public rooms, people can reshare the file if this Nextcloud allows it.",
     },
     // The administrator's surface and its sections, as named in its navigation.
     // Sentences that send someone there take the path as {place}, written
@@ -78,7 +78,7 @@ const en = {
       insight_templates: "Insight templates",
       doctor: "Doctor",
       storage: "Storage",
-      // Where Cassini sends recording and summary events to another service.
+      // Where Zirmeto sends recording and summary events to another service.
       webhooks: "Webhooks",
       // Getting help with this installation, and its support bundle.
       help: "Help",

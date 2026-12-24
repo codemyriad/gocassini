@@ -11,7 +11,7 @@ import (
 )
 
 // opusTagsHeadLimit bounds how much of a recording is read to find one of its
-// tags. A Cassini file writes its tags in key order, and the ones read here
+// tags. A Zirmeto file writes its tags in key order, and the ones read here
 // (CASSINI_MEETING_ID, CASSINI_JOB_ID) sort before the transcript payload, so
 // they sit within the first few KB; only a meeting with very many marks pushes
 // them further.
@@ -147,7 +147,7 @@ var contentIDPattern = regexp.MustCompile(`^mtg_[0-9a-f]{64}$`)
 // validContentID reports whether s is a well-formed content id.
 func validContentID(s string) bool { return contentIDPattern.MatchString(s) }
 
-// readContentID is the content id a Cassini recording carries in its
+// readContentID is the content id a Zirmeto recording carries in its
 // CASSINI_MEETING_ID tag.
 func readContentID(r io.Reader) (string, error) {
 	value, err := readOpusTag(r, "CASSINI_MEETING_ID", opusTagsHeadLimit)

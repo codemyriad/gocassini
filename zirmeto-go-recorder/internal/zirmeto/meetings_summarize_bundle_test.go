@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/portable"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
 )
 
 // summarizableBundle writes a ready meeting bundle and, when processing is

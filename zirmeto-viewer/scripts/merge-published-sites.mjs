@@ -238,7 +238,7 @@ export function resolveSiteAssetPath(siteDir, assetPath) {
 }
 
 function loadOptionalSiteManifest(siteDir) {
-  const manifestPath = join(siteDir, "cassini.json");
+  const manifestPath = join(siteDir, "zirmeto.json");
   if (!existsSync(manifestPath)) {
     return null;
   }
@@ -265,7 +265,7 @@ function writeMergedSiteManifest({ primary, secondary, outputDir, meetingCount }
     catalog_path: "catalog.json",
     meeting_count: meetingCount,
   };
-  writeFileSync(join(outputDir, "cassini.json"), `${JSON.stringify(merged, null, 2)}\n`, "utf8");
+  writeFileSync(join(outputDir, "zirmeto.json"), `${JSON.stringify(merged, null, 2)}\n`, "utf8");
 }
 
 function usage() {

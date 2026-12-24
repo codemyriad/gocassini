@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { get } from "svelte/store";
-  import { dateFormat, formatCount, LL, relativeNow, relativeTimeFormat } from "cassini-viewer/i18n";
+  import { dateFormat, formatCount, LL, relativeNow, relativeTimeFormat } from "zirmeto-viewer/i18n";
   import type { Job, JobAttempt } from "./operator/types";
   import type { OperatorPanel } from "./surfaceRouting";
   import {
@@ -573,7 +573,7 @@
   let navViewHeight = 0;
 
   function measureNavView() {
-    const scroller = shellElement?.closest(".cassini-shell-scroll") as HTMLElement | null;
+    const scroller = shellElement?.closest(".zirmeto-shell-scroll") as HTMLElement | null;
     if (!scroller || !shellElement) return;
     navViewTop = Math.max(0, scroller.scrollTop - shellElement.offsetTop);
     navViewHeight = scroller.clientHeight;
@@ -589,7 +589,7 @@
     navScrollCleanup?.();
     navScrollCleanup = undefined;
     if (navOpen) {
-      const scroller = shellElement?.closest(".cassini-shell-scroll") as HTMLElement | null;
+      const scroller = shellElement?.closest(".zirmeto-shell-scroll") as HTMLElement | null;
       const previousOverflow = scroller?.style.overflowY ?? "";
       if (scroller) scroller.style.overflowY = "hidden";
       window.addEventListener("resize", measureNavView);
@@ -651,7 +651,7 @@
   // scrolling this element would be a no-op. The window fallback is the
   // standalone build, where there is no shell and the page scrolls itself.
   function resetPanelScroll() {
-    const scroller = shellElement?.closest(".cassini-shell-scroll");
+    const scroller = shellElement?.closest(".zirmeto-shell-scroll");
     if (scroller instanceof HTMLElement) {
       scroller.scrollTop = 0;
       return;
@@ -1397,7 +1397,7 @@
   <div class="op-content">
   <div
     class="op-settings op-recordings mx-auto flex min-h-full w-full flex-col gap-4"
-    class:cassini-op-panel-inactive={panel !== "recordings"}
+    class:zirmeto-op-panel-inactive={panel !== "recordings"}
   >
     <header class="op-panel-head">
       <div>
@@ -1416,14 +1416,14 @@
         </span>
         {#if streamStatus === "unavailable"}
           <span class="flex items-center gap-1 text-xs text-base-content/60">
-            <span class="cassini-tick" style="--cassini-tick: {POLL_INTERVAL_MS}ms">
+            <span class="zirmeto-tick" style="--cassini-tick: {POLL_INTERVAL_MS}ms">
               <RefreshCw size={12} aria-hidden="true" />
             </span>
             {$LL.app.operator.console.checking_every({ seconds: formatCount(POLL_INTERVAL_MS / 1000) })}
           </span>
         {:else if streamStatus === "disconnected"}
           <span class="flex items-center gap-1 text-xs text-base-content/60">
-            <span class="cassini-tick" style="--cassini-tick: {POLL_INTERVAL_MS}ms">
+            <span class="zirmeto-tick" style="--cassini-tick: {POLL_INTERVAL_MS}ms">
               <RefreshCw size={12} aria-hidden="true" />
             </span>
             {$LL.app.operator.console.retrying_every({ seconds: formatCount(POLL_INTERVAL_MS / 1000) })}
@@ -2411,16 +2411,16 @@
      scroll, the open run, its expanded attempts), so it is hidden rather than
      unmounted. Scoped CSS, not a utility: display:none has to win against the
      element's own `flex`, and Svelte's scoping class is what guarantees it. */
-  .cassini-op-panel-inactive {
+  .zirmeto-op-panel-inactive {
     display: none;
   }
 
-  .cassini-tick {
+  .zirmeto-tick {
     display: inline-flex;
-    animation: cassini-tick var(--cassini-tick, 2000ms) infinite;
+    animation: zirmeto-tick var(--cassini-tick, 2000ms) infinite;
   }
 
-  @keyframes cassini-tick {
+  @keyframes zirmeto-tick {
     0%,
     75% {
       transform: rotate(0deg);
@@ -2432,7 +2432,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .cassini-tick {
+    .zirmeto-tick {
       animation: none;
     }
   }

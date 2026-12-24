@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// holdFirstInventoryRead makes the first `cassini models list` wait until
+// holdFirstInventoryRead makes the first `zirmeto-nc models list` wait until
 // release is called, so a test can change Settings while the retired-model
 // migration is between reading the settings and saving them. Later listings
 // return at once.
@@ -27,7 +27,7 @@ if [ ! -e "$r/listing" ]; then
 fi
 cat "$r/inventory.json"
 `
-	if err := os.WriteFile(rt.cfg.CassiniBin, []byte(script), 0o755); err != nil {
+	if err := os.WriteFile(rt.cfg.ZirmetoBin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	waitListing = func() {
@@ -83,7 +83,7 @@ func TestRetiredPinMigrationKeepsAConcurrentSettingsChange(t *testing.T) {
 	waitListing()
 
 	rec := httptest.NewRecorder()
-	rt.handlePutSettings(rec, httptest.NewRequest("PUT", "/settings", strings.NewReader(`{"transcription_enabled":false,"transcription_terms":["Cassini"]}`)))
+	rt.handlePutSettings(rec, httptest.NewRequest("PUT", "/settings", strings.NewReader(`{"transcription_enabled":false,"transcription_terms":["Zirmeto"]}`)))
 	if rec.Code != 200 {
 		t.Fatalf("PUT /settings: %d %s", rec.Code, rec.Body.String())
 	}
@@ -97,7 +97,7 @@ func TestRetiredPinMigrationKeepsAConcurrentSettingsChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, s := range map[string]STTSettings{"memory": rt.currentSettings(), "disk": onDisk} {
-		if s.TranscriptionEnabled || !slices.Equal(s.TranscriptionTerms, []string{"Cassini"}) {
+		if s.TranscriptionEnabled || !slices.Equal(s.TranscriptionTerms, []string{"Zirmeto"}) {
 			t.Fatalf("%s: the migration overwrote the concurrent change: %+v", name, s)
 		}
 		if s.ActiveModel != modelParakeetUltraInt8 || s.ActiveRevision != ultraInt8Rev {

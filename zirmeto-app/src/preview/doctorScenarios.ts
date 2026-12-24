@@ -1,5 +1,5 @@
 // Example data for the Doctor gallery: the real panel rendered against reports
-// the operator could send. `npm run design -w cassini-app` opens it.
+// the operator could send. `npm run design -w zirmeto-app` opens it.
 //
 // Hand-written, so it has to be kept in step with what produces it — the
 // operator's recording_readiness.go, recording_test_tool.go and
@@ -14,33 +14,33 @@ import { normalizeRecordedAtMigration, type RecordedAtMigration } from "../opera
 
 export const doctorScenarios = [
   { id: "healthy", title: "Healthy recording setup", description: "Every check passing, a saved credential, and a test recording someone played back." },
-  { id: "first-run", title: "Checks have not run yet", description: "Nothing established, and nothing claimed: the state a freshly installed Cassini reports." },
+  { id: "first-run", title: "Checks have not run yet", description: "Nothing established, and nothing claimed: the state a freshly installed Zirmeto reports." },
   { id: "no-backend", title: "No signaling backend (the common one)", description: "One row to act on. The connection and the test say what they are waiting for and offer nothing." },
   { id: "missing-secret", title: "Missing Talk internal secret", description: "The backend row names the two places the value can be read, and opens the form." },
   { id: "rejected-secret", title: "HPB rejects a saved secret", description: "A credential is saved and the backend refuses it, on the one row that reports both." },
   { id: "missing-hpb", title: "Talk has no signaling server", description: "The backend row points at Nextcloud's own documentation and settings." },
   { id: "connection-unreachable", title: "Cannot reach Nextcloud", description: "A check that ran and failed to reach the server: a warning, not an absence." },
-  { id: "recording-handoff", title: "Recording backend needs connecting", description: "Talk does not know Cassini as a recording backend yet." },
-  { id: "secret-missing", title: "Cassini has no recording secret", description: "Cassini could not create its own recording secret, so there is nothing to give Talk yet. One row to fix, on Cassini's side." },
+  { id: "recording-handoff", title: "Recording backend needs connecting", description: "Talk does not know Zirmeto as a recording backend yet." },
+  { id: "secret-missing", title: "Zirmeto has no recording secret", description: "Zirmeto could not create its own recording secret, so there is nothing to give Talk yet. One row to fix, on Zirmeto's side." },
   { id: "test-waiting", title: "Test recording: waiting for Talk", description: "The test is armed and waiting for somebody to press record in Talk." },
   { id: "test-published", title: "Test recording: confirm playback", description: "The recording published. Only a person pressing play can finish this check." },
   { id: "test-failed", title: "Test recording failed", description: "The one check whose failure is a finding rather than a missing verdict." },
   { id: "storage-blocked", title: "Recording storage is blocked", description: "Recording cannot start. The storage action explains its destination." },
-  { id: "sharing-restricted", title: "Sharing limited to group members", description: "Nextcloud only lets accounts share within their groups and Cassini is only in admin: a warning naming the groups it can reach, with the two ways out and what is unshared meanwhile." },
+  { id: "sharing-restricted", title: "Sharing limited to group members", description: "Nextcloud only lets accounts share within their groups and Zirmeto is only in admin: a warning naming the groups it can reach, with the two ways out and what is unshared meanwhile." },
   { id: "sharing-share-limit", title: "Nextcloud's share limit held some back", description: "Sharing settings pass, but large meetings reached Nextcloud's 20-shares-per-10-minutes limit: one recording is still being finished, with the way to raise the limit behind a disclosure." },
-  { id: "sharing-blocked", title: "Cassini can share with nobody", description: "Sharing is limited to group members and Cassini is in no group, so every recording share would be refused." },
+  { id: "sharing-blocked", title: "Zirmeto can share with nobody", description: "Sharing is limited to group members and Zirmeto is in no group, so every recording share would be refused." },
   { id: "setup-unreadable", title: "Saved configuration is unreadable", description: "Persistent setup needs repair; credentials cannot be confirmed." },
   { id: "search-partial", title: "Archive search is incomplete", description: "Audio is ready. Re-index now simulates progress and completion in this tab." },
   { id: "search-running", title: "Re-indexing is running", description: "Repair progress appears without a duplicate repair button." },
   { id: "search-failed", title: "The last re-index failed", description: "Nextcloud could not list the archive. The row says so, points at Recording storage, and offers to try again." },
   { id: "search-failed-index", title: "Re-index failed: search index unavailable", description: "A retry would fail the same way, so the row offers steps, not a button." },
-  { id: "search-failed-environment", title: "Re-index failed: AppAPI settings missing", description: "Cassini is running without the settings AppAPI gives it. No retry, a deployment step instead." },
+  { id: "search-failed-environment", title: "Re-index failed: AppAPI settings missing", description: "Zirmeto is running without the settings AppAPI gives it. No retry, a deployment step instead." },
   { id: "old-findings", title: "Passing checks are two days old", description: "Age is shown separately from the verdict; simulated checks refresh timestamps." },
   { id: "recorded-at-needed", title: "Past recordings lack their recording time", description: "The migration is found but not started: the count, what rewriting does in Nextcloud (versions, activity, notifications) as Nextcloud reports it, and the button. Starting simulates progress." },
   { id: "recorded-at-running", title: "Writing recording times into files", description: "The migration is running, with a Pause button. Pausing settles the files in progress first." },
   { id: "recorded-at-paused", title: "Recording-time migration paused", description: "Paused with files left, offering Resume." },
   { id: "recorded-at-blocked", title: "Some recordings could not be rewritten", description: "Everything else is done; the blocked recordings are named with what to fix, and Retry. Nextcloud's capabilities could not be read, so the report falls back to Nextcloud's defaults." },
-  { id: "refresh-error", title: "Refreshing diagnostics fails", description: "Cassini stops answering after the first read. The callout says why and offers to try again, and the rows keep their last results." },
+  { id: "refresh-error", title: "Refreshing diagnostics fails", description: "Zirmeto stops answering after the first read. The callout says why and offers to try again, and the rows keep their last results." },
 ] as const;
 
 type DoctorClient = Pick<OperatorClient, "getReadiness" | "checkReadiness" | "repairReadiness" | "updateRecordingSetup" | "getRecordedAtMigration" | "startRecordedAtMigration" | "pauseRecordedAtMigration">;
@@ -60,7 +60,7 @@ function updateVerdict(report: RecordingReadiness): void {
 }
 
 // The order the operator sends rows in — readinessRowOrder in
-// cassini-operator/internal/operator/recording_readiness.go.
+// zirmeto-operator/internal/operator/recording_readiness.go.
 //
 // Declared here because these fixtures are hand-written arrays, and every one
 // of them had drifted: `test` sat below archive search, `configuration` below
@@ -93,7 +93,7 @@ function sortRows(checks: ReadinessCheck[]): ReadinessCheck[] {
 // fixture that drops it shows a checklist the product never sends.
 function uncheckedBackend(): ReadinessCheck {
   return { id: "talk.hpb", state: "not_verified", code: "hpb_not_checked", action: "recheck",
-    message: "Whether Talk has a High Performance Backend has not been established yet, and Cassini can only record through one." };
+    message: "Whether Talk has a High Performance Backend has not been established yet, and Zirmeto can only record through one." };
 }
 
 // A row waiting on another check, exactly as the operator rewrites one: no
@@ -118,21 +118,21 @@ function searchParams(variant: string, counts: { indexed: number; untracked?: nu
     missing_transcript: 0, unreadable_transcript: 0, backfill_candidates: 0, other_unavailable: 0, untracked: counts.untracked ?? 0 };
 }
 const partialSearch = searchParams("coverage", { indexed: 9, untracked: 3 });
-const searchLogStep = { id: "read_search_backfill_log", label: "The full error is in Cassini's log. On the Docker host:", commands: ["docker logs nc_app_gocassini 2>&1 | grep 'search backfill'"] };
+const searchLogStep = { id: "read_search_backfill_log", label: "The full error is in Zirmeto's log. On the Docker host:", commands: ["docker logs nc_app_zirmeto 2>&1 | grep 'search backfill'"] };
 
 // The Recording sharing row's wording, as nc_sharing_policy.go writes it
-// (D-885): VERDICT, then the setting by its Nextcloud name and that Cassini
-// shares from its cassini account, then the consequence. Steps are full
+// (D-885): VERDICT, then the setting by its Nextcloud name and that Zirmeto
+// shares from its zirmeto account, then the consequence. Steps are full
 // sentences.
-const sharingPermitted = "Nextcloud's sharing settings let Cassini share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse.";
+const sharingPermitted = "Nextcloud's sharing settings let Zirmeto share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse.";
 const restrictOff = { id: "lift_group_restriction", label: "Turn off “Restrict users to only share with users in their groups” under Administration settings › Sharing." };
 const sharingRestrictedSteps = [
   restrictOff,
-  { id: "join_every_group", params: { account: "cassini" }, label: "Or add `cassini` to every group whose members should receive recordings. A group everyone is in covers everybody; `cassini` does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group." },
+  { id: "join_every_group", params: { account: "zirmeto" }, label: "Or add `zirmeto` to every group whose members should receive recordings. A group everyone is in covers everybody; `zirmeto` does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group." },
 ];
 const sharingBlockedSteps = [
   restrictOff,
-  { id: "join_common_group", params: { account: "cassini" }, label: "Or add `cassini` to a group everyone who records is in. It does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group." },
+  { id: "join_common_group", params: { account: "zirmeto" }, label: "Or add `zirmeto` to a group everyone who records is in. It does not need to be an administrator. Keep it there: removing it later makes Nextcloud remove people's access to recordings already shared through that group." },
 ];
 
 export function scenarioReport(id: string, now = new Date()): RecordingReadiness {
@@ -149,12 +149,12 @@ export function scenarioReport(id: string, now = new Date()): RecordingReadiness
     checks: [
       { id: "host.workdir", state: "passed", code: "workdir", message: "working directory /data", params: { variant: "found", path: "/data" }, checked_at },
       { id: "host.tmpdir.writable", state: "passed", code: "tmpdir.writable", message: "temporary directory writable: /tmp", params: { variant: "writable", path: "/tmp" }, checked_at },
-      { id: "storage", state: "passed", code: "storage_ready", message: "Cassini can store recordings in Nextcloud: its own account exists, its recordings folder is writable, and Nextcloud's sharing API answers. Whether its shares are accepted is the Recording sharing check.", checked_at },
+      { id: "storage", state: "passed", code: "storage_ready", message: "Zirmeto can store recordings in Nextcloud: its own account exists, its recordings folder is writable, and Nextcloud's sharing API answers. Whether its shares are accepted is the Recording sharing check.", checked_at },
       { id: "storage.sharing", state: "passed", code: "sharing_permitted", message: sharingPermitted, checked_at },
       // Keeps its credential action even while passing: the form has to stay
       // reachable, or the secret can never be rotated from the panel again.
-      { id: "talk.hpb", state: "passed", code: "hpb_authenticated", message: "The signaling server accepted Cassini and advertises media support. A test recording verifies the actual call path.", action: "configure_talk", checked_at },
-      { id: "talk.discovery", state: "passed", code: "recording_auth_verified", message: "Talk accepted Cassini's recording credential.", checked_at },
+      { id: "talk.hpb", state: "passed", code: "hpb_authenticated", message: "The signaling server accepted Zirmeto and advertises media support. A test recording verifies the actual call path.", action: "configure_talk", checked_at },
+      { id: "talk.discovery", state: "passed", code: "recording_auth_verified", message: "Talk accepted Zirmeto's recording credential.", checked_at },
       { id: "archive.search", state: "passed", code: "search_archive_files_accounted_for", message: "12 meetings are searchable. Every meeting file in the archive is accounted for.", params: searchParams("coverage_complete", { indexed: 12 }), checked_at },
     ],
   };
@@ -201,15 +201,15 @@ export function scenarioReport(id: string, now = new Date()): RecordingReadiness
       // the layout most worth getting right: one row carries the fault and the
       // three below it carry a sentence each.
       report.secret_configured = false; report.secret_source = "unset";
-      set({ id: "talk.hpb", state: "needs_action", code: "hpb_disabled", message: "Recording cannot work until Talk has a High Performance Backend. Cassini records by joining the call as a hidden participant, and Talk only allows that through standalone signaling — here it is signalling by itself. Nothing else about Talk is affected.", docs: "https://nextcloud-talk.readthedocs.io/en/stable/quick-install/", checked_at });
+      set({ id: "talk.hpb", state: "needs_action", code: "hpb_disabled", message: "Recording cannot work until Talk has a High Performance Backend. Zirmeto records by joining the call as a hidden participant, and Talk only allows that through standalone signaling — here it is signalling by itself. Nothing else about Talk is affected.", docs: "https://nextcloud-talk.readthedocs.io/en/stable/quick-install/", checked_at });
       set(blocked("talk.discovery", "talk.hpb"));
       report.checks.push(blocked("test", "talk.hpb"));
       break;
     case "missing-secret":
       report.secret_configured = false; report.secret_source = "unset";
-      // One row, because it is one fact: the backend exists and Cassini has no
+      // One row, because it is one fact: the backend exists and Zirmeto has no
       // credential for it.
-      set({ id: "talk.hpb", state: "needs_action", code: "internal_secret_missing", message: "Talk has a High Performance Backend, and Cassini needs that server's internal secret to join calls invisibly. This is not a Nextcloud setting: it belongs to the signaling server, which is why Cassini cannot read it for you.", action: "configure_talk", checked_at, steps: [
+      set({ id: "talk.hpb", state: "needs_action", code: "internal_secret_missing", message: "Talk has a High Performance Backend, and Zirmeto needs that server's internal secret to join calls invisibly. This is not a Nextcloud setting: it belongs to the signaling server, which is why Zirmeto cannot read it for you.", action: "configure_talk", checked_at, steps: [
         { id: "print_aio_internal_secret", label: "On Nextcloud All-in-One, print it with:", commands: ["docker exec nextcloud-aio-talk printenv INTERNAL_SECRET"] },
         { id: "find_standalone_internal_secret", label: "On a standalone signaling server, it is `internalsecret` under `[clients]` in its configuration file" },
         { id: "paste_secret_unchanged", label: "Paste it unchanged — one differing character fails exactly as a wrong credential would, and nothing can tell the difference until this check runs" },
@@ -221,56 +221,56 @@ export function scenarioReport(id: string, now = new Date()): RecordingReadiness
     case "missing-hpb":
       set({ id: "talk.hpb", state: "needs_action", code: "hpb_missing", message: "Talk has no standalone signaling server configured. Enable its high-performance backend.", action: "setup_hpb", checked_at }); break;
     case "connection-unreachable":
-      set({ id: "talk.discovery", state: "warn", code: "nextcloud_host_not_found", message: "Cassini could not find Nextcloud at the address it was given: the name does not resolve from Cassini's container.", action: "recheck", checked_at, steps: [
-        { id: "nextcloud_address", label: "Cassini reaches Nextcloud at `NEXTCLOUD_URL`, or at `CASSINI_TALK_BACKEND_URL` when that is set. The address has to work from inside Cassini's container, not only from your browser" },
-        { id: "test_nextcloud_address", label: "To test the address, run this on the Nextcloud host. It should print an HTTP status such as 200, not an error:", commands: [`docker exec nc_app_gocassini sh -lc 'curl -k -s -o /dev/null -w "%{http_code}\\n" "\${CASSINI_TALK_BACKEND_URL:-$NEXTCLOUD_URL}/status.php"'`] },
+      set({ id: "talk.discovery", state: "warn", code: "nextcloud_host_not_found", message: "Zirmeto could not find Nextcloud at the address it was given: the name does not resolve from Zirmeto's container.", action: "recheck", checked_at, steps: [
+        { id: "nextcloud_address", label: "Zirmeto reaches Nextcloud at `NEXTCLOUD_URL`, or at `CASSINI_TALK_BACKEND_URL` when that is set. The address has to work from inside Zirmeto's container, not only from your browser" },
+        { id: "test_nextcloud_address", label: "To test the address, run this on the Nextcloud host. It should print an HTTP status such as 200, not an error:", commands: [`docker exec nc_app_zirmeto sh -lc 'curl -k -s -o /dev/null -w "%{http_code}\\n" "\${CASSINI_TALK_BACKEND_URL:-$NEXTCLOUD_URL}/status.php"'`] },
       ] });
       set(blocked("talk.hpb", "talk.discovery"));
       set(blocked("test", "talk.discovery"));
       break;
     case "recording-handoff":
-      set({ id: "talk.discovery", state: "needs_action", code: "recording_auth_rejected", message: "Talk refused Cassini. Cassini is not set up as Talk's recording backend yet, or the recording secret Talk has does not match Cassini's. If this comes back after every Nextcloud restart, update or backup, something in Nextcloud's startup is resetting Talk's recording backend. Nextcloud All-in-One does this by default.", action: "connect_talk", checked_at });
+      set({ id: "talk.discovery", state: "needs_action", code: "recording_auth_rejected", message: "Talk refused Zirmeto. Zirmeto is not set up as Talk's recording backend yet, or the recording secret Talk has does not match Zirmeto's. If this comes back after every Nextcloud restart, update or backup, something in Nextcloud's startup is resetting Talk's recording backend. Nextcloud All-in-One does this by default.", action: "connect_talk", checked_at });
       set(blocked("talk.hpb", "talk.discovery"));
       break;
     case "secret-missing":
-      set({ id: "talk.handoff", state: "needs_action", code: "recording_secret_missing", message: "Cassini has no recording secret. It creates one when it starts and keeps it on its data volume, and that did not succeed.", steps: [
-        { id: "check_data_volume_secret", label: "Check that Cassini's data volume is mounted and writable: the secret is saved next to its database" },
-        { id: "restart_app_new_secret", label: "Then restart Cassini by disabling and re-enabling it in Nextcloud's apps, which creates the secret again" },
-        { id: "set_recording_secret", label: "Or set one yourself in `CASSINI_TALK_RECORDING_SECRET`, in Cassini's deploy options. A secret set there always wins" },
+      set({ id: "talk.handoff", state: "needs_action", code: "recording_secret_missing", message: "Zirmeto has no recording secret. It creates one when it starts and keeps it on its data volume, and that did not succeed.", steps: [
+        { id: "check_data_volume_secret", label: "Check that Zirmeto's data volume is mounted and writable: the secret is saved next to its database" },
+        { id: "restart_app_new_secret", label: "Then restart Zirmeto by disabling and re-enabling it in Nextcloud's apps, which creates the secret again" },
+        { id: "set_recording_secret", label: "Or set one yourself in `CASSINI_TALK_RECORDING_SECRET`, in Zirmeto's deploy options. A secret set there always wins" },
       ] });
       set(blocked("talk.discovery", "talk.handoff"));
       set(blocked("talk.hpb", "talk.handoff"));
       set(blocked("test", "talk.handoff"));
       break;
     case "storage-blocked":
-      set({ id: "storage", state: "needs_action", code: "storage_admission_blocked", message: "Cassini currently blocks recording on its stored storage status. Review the storage details below and check again after repairing them.", action: "setup_storage", checked_at });
+      set({ id: "storage", state: "needs_action", code: "storage_admission_blocked", message: "Zirmeto currently blocks recording on its stored storage status. Review the storage details below and check again after repairing them.", action: "setup_storage", checked_at });
       set(blocked("storage.sharing", "storage"));
       break;
     case "sharing-restricted":
       set({ id: "storage.sharing", state: "warn", code: "sharing_limited_to_groups", checked_at, steps: sharingRestrictedSteps,
-        params: { issues: ["only_admins"], account: "cassini", shareable_groups: ["admin"] },
-        message: "Only administrators can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its cassini account, which is only in “admin”, the administrators' group. Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all.",
+        params: { issues: ["only_admins"], account: "zirmeto", shareable_groups: ["admin"] },
+        message: "Only administrators can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its zirmeto account, which is only in “admin”, the administrators' group. Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all.",
         // What the setting has already cost, from job_share_outcomes.
         unshared: { jobs: 7, users: 3, groups: 1, since: "2026-10-12T09:14:00Z" } });
       break;
     case "sharing-share-limit":
       set({ id: "storage.sharing", state: "passed", code: "sharing_permitted", checked_at,
-        message: "Nextcloud's sharing settings let Cassini share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse.",
+        message: "Nextcloud's sharing settings let Zirmeto share recordings with everyone in a meeting. Whether each person has accepted the share is theirs to decide; anyone with recordings waiting sees them in Browse.",
         share_limited: { jobs: 2, since: "2026-11-06T13:33:00Z" } });
       break;
     case "sharing-blocked":
       set({ id: "storage.sharing", state: "needs_action", code: "sharing_no_common_group", checked_at, steps: sharingBlockedSteps,
-        params: { issues: ["in_no_group"], account: "cassini" },
-        message: "Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its cassini account, which is in no group. Every share is refused, so no new meetings can be published." });
+        params: { issues: ["in_no_group"], account: "zirmeto" },
+        message: "Nobody can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its zirmeto account, which is in no group. Every share is refused, so no new meetings can be published." });
       break;
     case "setup-unreadable":
-      set({ id: "configuration", state: "needs_action", code: "setup_store_unreadable", message: "Cassini could not read its saved recording setup, so its Talk credentials cannot be confirmed.", action: "repair_configuration", steps: [
-        { id: "restore_setup_store", label: "Check that Cassini's persistent volume is mounted and writable, then restore recording-setup.json from a backup if it is missing" },
-        { id: "reenable_app", label: "Disable and re-enable Cassini in Nextcloud, which re-runs its setup" },
+      set({ id: "configuration", state: "needs_action", code: "setup_store_unreadable", message: "Zirmeto could not read its saved recording setup, so its Talk credentials cannot be confirmed.", action: "repair_configuration", steps: [
+        { id: "restore_setup_store", label: "Check that Zirmeto's persistent volume is mounted and writable, then restore recording-setup.json from a backup if it is missing" },
+        { id: "reenable_app", label: "Disable and re-enable Zirmeto in Nextcloud, which re-runs its setup" },
       ] }); break;
     case "test-waiting":
       report.test = { state: "waiting_for_talk", published: false, started_at: new Date(now.getTime() - 90000).toISOString() };
-      set({ id: "test", state: "not_verified", code: "test_in_progress", message: "Cassini is waiting for a recording started in the test room.", params: { variant: "waiting_for_talk" }, action: "test_recording" });
+      set({ id: "test", state: "not_verified", code: "test_in_progress", message: "Zirmeto is waiting for a recording started in the test room.", params: { variant: "waiting_for_talk" }, action: "test_recording" });
       break;
     case "test-published":
       report.test = { state: "succeeded", published: true, job_id: "preview-recording", started_at: new Date(now.getTime() - 600000).toISOString(), viewer_url: "https://preview.invalid/recording" };
@@ -295,18 +295,18 @@ export function scenarioReport(id: string, now = new Date()): RecordingReadiness
           searchLogStep,
         ], checked_at }); break;
     case "search-failed-environment":
-      set({ id: "archive.search", state: "warn", code: "search_reindex_environment", message: "9 meetings are searchable. Of the others, 3 are in the archive but not indexed yet. The last re-index could not read the settings AppAPI gives Cassini, so trying again would fail the same way.",
+      set({ id: "archive.search", state: "warn", code: "search_reindex_environment", message: "9 meetings are searchable. Of the others, 3 are in the archive but not indexed yet. The last re-index could not read the settings AppAPI gives Zirmeto, so trying again would fail the same way.",
         params: { ...partialSearch, reindex: "environment" },
         action: "recheck", repair_failed: true, steps: [
-          { id: "deploy_through_appapi", label: "Cassini is running without its AppAPI settings (`NEXTCLOUD_URL`, `APP_SECRET`, `APP_ID`). Deploy it through AppAPI rather than starting its container by hand" },
+          { id: "deploy_through_appapi", label: "Zirmeto is running without its AppAPI settings (`NEXTCLOUD_URL`, `APP_SECRET`, `APP_ID`). Deploy it through AppAPI rather than starting its container by hand" },
           searchLogStep,
         ], checked_at }); break;
     case "search-failed-index":
       set({ id: "archive.search", state: "warn", code: "search_reindex_index_unavailable", message: "9 meetings are searchable. Of the others, 3 are in the archive but not indexed yet. The last re-index could not use the search index, so trying again would fail the same way.",
         params: { ...partialSearch, reindex: "index_unavailable" },
         action: "recheck", repair_failed: true, steps: [
-          { id: "check_data_volume_search", label: "Check that Cassini's data volume is mounted and writable: the search index is kept on it" },
-          { id: "restart_app", label: "Then restart Cassini by disabling and re-enabling it in Nextcloud's apps" },
+          { id: "check_data_volume_search", label: "Check that Zirmeto's data volume is mounted and writable: the search index is kept on it" },
+          { id: "restart_app", label: "Then restart Zirmeto by disabling and re-enabling it in Nextcloud's apps" },
           searchLogStep,
         ], checked_at }); break;
   }
@@ -359,11 +359,11 @@ export function scenarioReport(id: string, now = new Date()): RecordingReadiness
 // versioning enabled (recordedAtNotices in recorded_at_migration.go); the
 // panel words it (operator/recordedAtNotices.ts).
 const noticesEnabled = {
-  known: true, account: "cassini", nextcloud_version: "33.0.9", activity_app: true, notifications_app: true, web_push: false, browser_push: false, versioning: true,
+  known: true, account: "zirmeto", nextcloud_version: "33.0.9", activity_app: true, notifications_app: true, web_push: false, browser_push: false, versioning: true,
 };
 // The same when the capabilities could not be read.
 const noticesUnknown = {
-  known: false, account: "cassini", error: "Cassini could not read Nextcloud's capabilities, so it cannot tell whether the Activity and Notifications apps or file versioning are enabled.",
+  known: false, account: "zirmeto", error: "Zirmeto could not read Nextcloud's capabilities, so it cannot tell whether the Activity and Notifications apps or file versioning are enabled.",
 };
 
 // /status's recorded_at_migration for a scenario. Every scenario not about the
@@ -380,7 +380,7 @@ export function scenarioMigration(id: string): RecordedAtMigration {
     case "recorded-at-blocked":
       return normalizeRecordedAtMigration({ ...base, state: "blocked", done: 35, blocked: 2, notifications: noticesUnknown, blocked_items: [
         { meeting: "01KXQT6N0000000000000000AA", title: "Weekly sync", date_label: "2026-07-17 10:33", reason: "recording is missing; restore it and retry", reason_code: "recording_missing" },
-        { meeting: "01KXQT6N0000000000000000BB", title: "Design review", date_label: "2026-07-21 15:00", reason: "the cassini CLI cannot set recordedAtUtc; upgrade it and retry", reason_code: "cli_too_old" },
+        { meeting: "01KXQT6N0000000000000000BB", title: "Design review", date_label: "2026-07-21 15:00", reason: "the zirmeto CLI cannot set recordedAtUtc; upgrade it and retry", reason_code: "cli_too_old" },
       ] });
     default:
       return normalizeRecordedAtMigration({ ...base, state: "not_needed" });
@@ -484,7 +484,7 @@ export function createPreviewClient(id: string): DoctorClient {
       }
       if (payload.action === "confirm_playback") report.test.playback_verified_at = new Date().toISOString();
       const testRow = report.checks.find(check => check.id === "test");
-      if (testRow && payload.action === "arm_test") Object.assign(testRow, { state: "not_verified", code: "test_in_progress", message: "Cassini is waiting for a recording started in the test room.", params: { variant: "waiting_for_talk" }, checked_at: undefined });
+      if (testRow && payload.action === "arm_test") Object.assign(testRow, { state: "not_verified", code: "test_in_progress", message: "Zirmeto is waiting for a recording started in the test room.", params: { variant: "waiting_for_talk" }, checked_at: undefined });
       if (testRow && payload.action === "confirm_playback") Object.assign(testRow, { state: "passed", code: "test_playback", message: "A recording started in Talk was published, and its audio was confirmed by playing it.", params: undefined, checked_at: report.test.playback_verified_at });
       updateVerdict(report); return read();
     },

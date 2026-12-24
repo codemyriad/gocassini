@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/insight/workflows"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/insight/workflows"
+	"zirmeto-nc/internal/portable"
 )
 
 // The summary step's prompt is the registry's `summarise` workflow, read from
@@ -20,7 +20,7 @@ import (
 // toolchain is installed — and the drift gate has to run in lint.yml, the one
 // workflow a prompt-only pull request actually triggers. The bytes are
 // unchanged, the splice is unchanged, and the prompt this step sends is now
-// literally the prompt `cassini insight run --workflow summarise` sends.
+// literally the prompt `zirmeto-nc insight run --workflow summarise` sends.
 var (
 	summaryV0Prompt   = workflows.SummarisePromptV0()
 	summaryV0Template = workflows.SummariseTemplateV0()

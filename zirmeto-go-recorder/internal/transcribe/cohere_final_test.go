@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/modelstore"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/portable"
 )
 
 const (
@@ -908,7 +908,7 @@ func TestCohereProbeInstalledModel(t *testing.T) {
 		t.Fatalf("lookup VAD for Cohere: %v", err)
 	}
 
-	// Populate fake installed files + valid .cassini-model.json receipts in the temp store.
+	// Populate fake installed files + valid .zirmeto-model.json receipts in the temp store.
 	writeInstalled := func(mod modelstore.Model) {
 		dir := s.Dir(mod)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -928,7 +928,7 @@ func TestCohereProbeInstalledModel(t *testing.T) {
 			files[f.Path] = map[string]int64{"size": st.Size(), "mtime_ns": st.ModTime().UnixNano()}
 		}
 		receipt, _ := json.Marshal(map[string]any{"model": mod.ID, "revision": mod.Revision, "files": files})
-		if err := os.WriteFile(filepath.Join(dir, ".cassini-model.json"), receipt, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, ".zirmeto-model.json"), receipt, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

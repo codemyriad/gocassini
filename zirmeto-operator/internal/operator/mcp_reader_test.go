@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"cassini-operator/internal/operator/appapi"
-	"cassini-operator/internal/operator/mcpserver"
+	"zirmeto-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/mcpserver"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -355,11 +355,11 @@ func TestMCPSearchCarriesNoTranscriptText(t *testing.T) {
 // CLI printed.
 func TestMCPContextReadsAWindow(t *testing.T) {
 	srv, _ := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"), "MEETING1.opus")
-	document := `{"version":"cassini.meetings.context.v1","meeting":{"id":"MEETING1","title":"Daily Standup"},` +
+	document := `{"version":"zirmeto.meetings.context.v1","meeting":{"id":"MEETING1","title":"Daily Standup"},` +
 		`"transcriptSource":"derived-from-words","wordCount":12,"window":{"fromMs":60000,"toMs":120000},` +
 		`"segments":[{"speaker":"S1","speakerLabel":"Alice","startMs":61000,"endMs":64000,"text":"We decided to ship on Friday."}],` +
 		`"summary":{"present":false}}`
-	bin, argvPath, _ := echoingCassini(t, document)
+	bin, argvPath, _ := echoingZirmeto(t, document)
 	var logs bytes.Buffer
 	endpoint := serveMCP(t, contextTestConfig(srv.URL, bin), &logs)
 
@@ -388,7 +388,7 @@ func TestMCPContextReadsAWindow(t *testing.T) {
 // anything is read.
 func TestMCPContextRefusals(t *testing.T) {
 	srv, fetched := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"), "MEETING1.opus")
-	bin := writeFakeCassini(t, "echo 'the CLI must not run' >&2\nexit 9\n")
+	bin := writeFakeZirmeto(t, "echo 'the CLI must not run' >&2\nexit 9\n")
 	var logs bytes.Buffer
 	endpoint := serveMCP(t, contextTestConfig(srv.URL, bin), &logs)
 
@@ -419,8 +419,8 @@ func TestMCPContextRefusals(t *testing.T) {
 
 // Both forms of the document decode to the one container form.
 func TestDecodeContextDocumentForms(t *testing.T) {
-	one := `{"version":"cassini.meetings.context.v1","meeting":{"id":"A","title":"a"},"transcriptSource":"derived-from-words","wordCount":0,"segments":[],"summary":{"present":false}}`
-	many := `{"version":"cassini.meetings.context.v1","meetings":[` + one + `,` + strings.Replace(one, `"A"`, `"B"`, 1) + `]}`
+	one := `{"version":"zirmeto.meetings.context.v1","meeting":{"id":"A","title":"a"},"transcriptSource":"derived-from-words","wordCount":0,"segments":[],"summary":{"present":false}}`
+	many := `{"version":"zirmeto.meetings.context.v1","meetings":[` + one + `,` + strings.Replace(one, `"A"`, `"B"`, 1) + `]}`
 	for doc, want := range map[string]string{one: "A", many: "A,B"} {
 		got, err := decodeContextDocument([]byte(doc))
 		if err != nil {
@@ -434,7 +434,7 @@ func TestDecodeContextDocumentForms(t *testing.T) {
 			t.Fatalf("ids = %v, want %s", ids, want)
 		}
 	}
-	if _, err := decodeContextDocument([]byte(`{"version":"cassini.meetings.context.v2","meeting":{}}`)); err == nil {
+	if _, err := decodeContextDocument([]byte(`{"version":"zirmeto.meetings.context.v2","meeting":{}}`)); err == nil {
 		t.Fatal("an unknown version was read")
 	}
 }
@@ -442,7 +442,7 @@ func TestDecodeContextDocumentForms(t *testing.T) {
 // The CLI's context document states when the recording started; MCP passes
 // both the instant and the zone-less label through unchanged.
 func TestDecodeContextDocumentKeepsRecordingStart(t *testing.T) {
-	doc := `{"version":"cassini.meetings.context.v1","meeting":{"id":"A","title":"a","recordedAtUtc":"2026-11-09T11:31:48.250Z","recordedAtLocal":"2026-11-09T12:31:48"},"transcriptSource":"derived-from-words","wordCount":0,"segments":[],"summary":{"present":false}}`
+	doc := `{"version":"zirmeto.meetings.context.v1","meeting":{"id":"A","title":"a","recordedAtUtc":"2026-11-09T11:31:48.250Z","recordedAtLocal":"2026-11-09T12:31:48"},"transcriptSource":"derived-from-words","wordCount":0,"segments":[],"summary":{"present":false}}`
 	got, err := decodeContextDocument([]byte(doc))
 	if err != nil {
 		t.Fatalf("decode: %v", err)

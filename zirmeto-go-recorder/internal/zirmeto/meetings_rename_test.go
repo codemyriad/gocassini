@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"

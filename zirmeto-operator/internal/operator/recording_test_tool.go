@@ -5,10 +5,10 @@ package operator
 // This tool was unreachable on every Nextcloud install: it demanded a test room
 // be chosen first, and the row that offered that form sat behind checks that
 // themselves needed the room. So the one check that exercises the whole path —
-// Talk hands a call to Cassini, Cassini records it, the result publishes, a
+// Talk hands a call to Zirmeto, Zirmeto records it, the result publishes, a
 // person plays it — could not be run at all.
 //
-// It is reachable now because Cassini creates its own room, and it appears only
+// It is reachable now because Zirmeto creates its own room, and it appears only
 // when a test can actually succeed: every link in the chain this exercises is
 // a declared prerequisite, so the row waits instead of inviting an
 // administrator to run a test that cannot work yet.
@@ -38,7 +38,7 @@ func (rt *Runtime) testRecordingRow(test readinessTest) readinessCheck {
 		row.Message = "The test recording was published. Playing it is what confirms the audio arrived."
 	case test.StartedAt != "":
 		row.State, row.Code = "not_verified", "test_in_progress"
-		row.Message = "Cassini is waiting for a recording started in the test room."
+		row.Message = "Zirmeto is waiting for a recording started in the test room."
 		row.Params = readinessParams{"variant": "waiting_for_talk"}
 		if test.JobID != "" {
 			row.Message = "A test recording is in progress."

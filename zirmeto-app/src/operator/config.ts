@@ -22,7 +22,7 @@ function normalizeOperatorBasePath(value: string): string {
   // CASSINI_OPERATOR_BASE_PATH shape) OR an absolute http(s) URL. The AppAPI
   // embedded build (D-420 V3) captures the proxy base from the ui/viewer.js
   // script src, which the DOM resolves to an ABSOLUTE, same-origin URL
-  // (http://host/index.php/apps/app_api/proxy/gocassini/operator) — the viewer
+  // (http://host/index.php/apps/app_api/proxy/zirmeto/operator) — the viewer
   // base is used absolutely for the same reason. Rejecting it here made
   // loadConfig throw on the embedded page, so the operator surface (and its
   // admin probe) silently disappeared for admins.

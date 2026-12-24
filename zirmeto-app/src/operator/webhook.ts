@@ -144,7 +144,7 @@ export function fieldForErrorCode(code: string): { field: WebhookField; error: W
 }
 
 // Why a test send was refused, as the panel words it: no receiver saved, or a
-// proxy in front of Cassini gave up waiting (502/504). Null: shown as it came.
+// proxy in front of Zirmeto gave up waiting (502/504). Null: shown as it came.
 export function testRefusal(status: number, code: unknown): "not_configured" | "gateway_timeout" | null {
   if (status === 409 && code === "webhook_not_configured") {
     return "not_configured";

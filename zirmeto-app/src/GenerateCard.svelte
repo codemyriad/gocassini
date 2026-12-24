@@ -9,7 +9,7 @@
   //
   // It sits in the Prepare panel's `generate` slot, under Copy and Download,
   // because asking a question of the set you have just reviewed is the next
-  // thing you do with it. It lives in cassini-app rather than in the viewing
+  // thing you do with it. It lives in zirmeto-app rather than in the viewing
   // layer for the reason the readiness card does: there is an operator behind
   // this build and none behind a standalone export, and the viewer has no
   // notion of one.
@@ -57,9 +57,9 @@
   // sheet.
   import { createEventDispatcher } from "svelte";
   import { ChevronDown, Pencil } from "@lucide/svelte";
-  import type { MeetingCatalogEntry } from "cassini-viewer/dataProvider";
-  import { defaultInsightName, INSIGHT_NAME_MAX } from "cassini-viewer/insightName";
-  import { LL } from "cassini-viewer/i18n";
+  import type { MeetingCatalogEntry } from "zirmeto-viewer/dataProvider";
+  import { defaultInsightName, INSIGHT_NAME_MAX } from "zirmeto-viewer/insightName";
+  import { LL } from "zirmeto-viewer/i18n";
 
   import ModelCombobox from "./ModelCombobox.svelte";
   import { loadConfig } from "./operator/config";

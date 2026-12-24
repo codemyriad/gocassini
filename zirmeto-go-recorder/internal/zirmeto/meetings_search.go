@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -11,10 +11,10 @@ import (
 	"net/url"
 	"strings"
 
-	"gocassini/internal/inspect"
+	"zirmeto-nc/internal/inspect"
 )
 
-// `cassini meetings search` — find the moments where something was said.
+// `zirmeto-nc meetings search` — find the moments where something was said.
 //
 // It reports REFERENCES, never transcript text: which meeting, which speaker,
 // and where in the recording. Reading what was actually said stays with
@@ -31,7 +31,7 @@ const meetingsSearchPath = "published/search"
 
 func runMeetingsSearch(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings search", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings search", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	speaker := fs.String("speaker", "",
@@ -40,16 +40,16 @@ func runMeetingsSearch(ctx context.Context, args []string, stdout, stderr io.Wri
 	noAliases := fs.Bool("no-aliases", false,
 		"do not also search the spellings transcription produces for a name\n(by default, searching for a project name finds it however it was misheard)")
 	tag := fs.String("tag", "",
-		"only meetings carrying this tag: a label, or the tag= id `cassini meetings\ntags` prints")
+		"only meetings carrying this tag: a label, or the tag= id `zirmeto-nc meetings\ntags` prints")
 	asJSON := fs.Bool("json", false, "emit the server's answer as JSON")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings search "<words>" [--speaker ID] [--tag TAG] [--limit N] [--json]
+  zirmeto-nc meetings search "<words>" [--speaker ID] [--tag TAG] [--limit N] [--json]
 
 Find where something was said across the meetings you may read. Prints one
 line per moment: which meeting, when in it, and who was speaking.
 
-It reports where to look, never what was said. Use `+"`cassini meetings context <id>`"+`
+It reports where to look, never what was said. Use `+"`zirmeto-nc meetings context <id>`"+`
 to read a meeting, which fetches it as you and so stays inside Nextcloud's
 permissions.
 
@@ -79,7 +79,7 @@ inside a marked stretch of a meeting lists the marks it falls in.
 			// a flag's own value is not flag-shaped, so leftovers cannot tell an
 			// unquoted query from a misplaced flag.
 			if searchQueryLooksUnquoted(args) {
-				fmt.Fprintf(stderr, "hint=quote the whole query: cassini meetings search \"one two\"\n")
+				fmt.Fprintf(stderr, "hint=quote the whole query: zirmeto-nc meetings search \"one two\"\n")
 			} else {
 				fmt.Fprintf(stderr, "hint=flags must come before the query, or the query must come last\n")
 			}
@@ -125,7 +125,7 @@ inside a marked stretch of a meeting lists the marks it falls in.
 			// Distinguished from every other failure: the app is reachable and
 			// working, it just does not offer this. Retrying will not help, and
 			// neither will checking permissions.
-			fmt.Fprintf(stderr, "meetings search failed: this Cassini app does not offer search; ask an administrator to update it\n")
+			fmt.Fprintf(stderr, "meetings search failed: this Zirmeto app does not offer search; ask an administrator to update it\n")
 			return 1
 		}
 		return reportMeetingsError(stderr, "search", cfg, err)
@@ -155,7 +155,7 @@ inside a marked stretch of a meeting lists the marks it falls in.
 	if results.Coverage.Searched < results.Coverage.Visible {
 		// The honest sentence. Without it, "no moments" reads as "nobody said
 		// that", when some of the caller's meetings were never indexed at all.
-		fmt.Fprintf(stdout, "note=%d meeting(s) you can read are not in the search index, so this answer does not cover them; an administrator can run `cassini-operator backfill-search`\n",
+		fmt.Fprintf(stdout, "note=%d meeting(s) you can read are not in the search index, so this answer does not cover them; an administrator can run `zirmeto-operator backfill-search`\n",
 			results.Coverage.Visible-results.Coverage.Searched)
 	}
 	narrowing.report(stdout, "note")
@@ -178,7 +178,7 @@ inside a marked stretch of a meeting lists the marks it falls in.
 			formatMeetingsSearchMarks(hit.Marks),
 			blankMeetingsDash(hit.Title))
 	}
-	fmt.Fprintf(stdout, "hint=read one with `cassini meetings context <meeting-id>`; narrow to one voice with --speaker <the speaker= value above>\n")
+	fmt.Fprintf(stdout, "hint=read one with `zirmeto-nc meetings context <meeting-id>`; narrow to one voice with --speaker <the speaker= value above>\n")
 	return 0
 }
 
@@ -247,7 +247,7 @@ func formatMeetingsSearchMarks(marks []meetingsSearchMark) string {
 // errMeetingsSearchUnavailable means the app does not serve the search route:
 // one older than D-623, or one publishing to the local sink. Distinct from
 // every other failure because no retry and no permission change will help.
-var errMeetingsSearchUnavailable = errors.New("this Cassini app does not serve the search route")
+var errMeetingsSearchUnavailable = errors.New("this Zirmeto app does not serve the search route")
 
 // errMeetingsSearchRateLimited is the app asking this caller to slow down. It
 // is distinct from every other failure because the right response is to wait,
@@ -301,7 +301,7 @@ func (c *meetingsClient) search(ctx context.Context, req meetingsSearchRequest) 
 // describeSearchAliases explains a hit on a spelling the caller did not type.
 //
 // Only when something was actually expanded: saying "we also searched for
-// cassini" when that is what was typed is noise.
+// zirmeto" when that is what was typed is noise.
 func describeSearchAliases(query string, groups [][]string) string {
 	typed := map[string]bool{}
 	for _, word := range strings.Fields(strings.ToLower(query)) {

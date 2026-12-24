@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# seed-operator-volume.sh — copy an AppAPI Cassini volume seed into the
+# seed-operator-volume.sh — copy an AppAPI Zirmeto volume seed into the
 # installed ExApp's persistent volume without ever mounting the seed writable.
 set -euo pipefail
 
@@ -9,14 +9,14 @@ source "$SCRIPT_DIR/common.sh"
 
 PACK_DIR="${CASSINI_HARNESS_SEED_OPERATOR_DIR:-}"
 CONTAINER_NAME="${CASSINI_HARNESS_EXAPP_CONTAINER:-}"
-SEED_MOUNT="/cassini-operator-seed"
-VOLUME_MOUNT="/nc_app_gocassini_data"
+SEED_MOUNT="/zirmeto-operator-seed"
+VOLUME_MOUNT="/nc_app_zirmeto_data"
 
 usage() {
   cat <<'EOF'
 Usage: harness/bin/seed-operator-volume.sh --pack DIR
 
-Copy an AppAPI Cassini persistent-volume root into the installed ExApp's
+Copy an AppAPI Zirmeto persistent-volume root into the installed ExApp's
 fresh persistent volume. DIR must contain operator/jobs/. The source is bind
 mounted read-only into a short-lived copier container. It must also contain
 operator/jobs.sqlite3.
@@ -41,10 +41,10 @@ done
 [[ -n "$(find "$PACK_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]] || die "$PACK_DIR is empty"
 
 if [[ -z "$CONTAINER_NAME" ]]; then
-  # nc_app_gocassini is AppAPI's current Docker name. Keep the earlier
+  # nc_app_zirmeto is AppAPI's current Docker name. Keep the earlier
   # harness name as a fallback so a retained local AppAPI installation does
   # not turn a seed into a mysterious missing-container error.
-  for candidate in nc_app_gocassini cassini-exapp; do
+  for candidate in nc_app_zirmeto zirmeto-exapp; do
     if docker inspect "$candidate" >/dev/null 2>&1; then
       CONTAINER_NAME="$candidate"
       break
@@ -53,7 +53,7 @@ if [[ -z "$CONTAINER_NAME" ]]; then
 fi
 
 docker inspect "$CONTAINER_NAME" >/dev/null 2>&1 \
-  || die "installed ExApp container $CONTAINER_NAME is not running; AppAPI must deploy Cassini before operator seeding"
+  || die "installed ExApp container $CONTAINER_NAME is not running; AppAPI must deploy Zirmeto before operator seeding"
 
 image="$(docker inspect --format '{{.Config.Image}}' "$CONTAINER_NAME")"
 [[ -n "$image" ]] || die "could not resolve the installed ExApp image from $CONTAINER_NAME"
@@ -80,16 +80,16 @@ docker run --rm \
 # from its portable meeting pack; preflight rejects unconfirmed source edits.
 # Room names in meetings.sqlite3 are durable; discard only its file-ID index.
 docker run --rm --volumes-from "$CONTAINER_NAME" \
-  -e CASSINI_OPERATOR_WORK_ROOT=/nc_app_gocassini_data/operator/jobs \
-  -e CASSINI_OPERATOR_DB_PATH=/nc_app_gocassini_data/operator/jobs.sqlite3 \
-  --entrypoint /usr/local/bin/cassini-operator "$image" clear-meeting-metadata
+  -e CASSINI_OPERATOR_WORK_ROOT=/nc_app_zirmeto_data/operator/jobs \
+  -e CASSINI_OPERATOR_DB_PATH=/nc_app_zirmeto_data/operator/jobs.sqlite3 \
+  --entrypoint /usr/local/bin/zirmeto-operator "$image" clear-meeting-metadata
 
 derived="search.sqlite3"
 if [[ -n "${CASSINI_HARNESS_SEED_PUBLISHED_DIR:-}" ]]; then
   derived="$derived annotations.sqlite3"
 fi
 docker run --rm --volumes-from "$CONTAINER_NAME" --entrypoint /bin/sh "$image" \
-  -c 'for name in $1; do rm -f "/nc_app_gocassini_data/operator/$name" "/nc_app_gocassini_data/operator/$name-wal" "/nc_app_gocassini_data/operator/$name-shm"; done' seed "$derived"
+  -c 'for name in $1; do rm -f "/nc_app_zirmeto_data/operator/$name" "/nc_app_zirmeto_data/operator/$name-wal" "/nc_app_zirmeto_data/operator/$name-shm"; done' seed "$derived"
 
 trap - EXIT
 docker start "$CONTAINER_NAME" >/dev/null

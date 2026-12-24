@@ -29,8 +29,8 @@ import (
 
 	"github.com/pion/rtp"
 
-	"gocassini/pkg/core/depacket"
-	"gocassini/pkg/core/store"
+	"zirmeto-nc/pkg/core/depacket"
+	"zirmeto-nc/pkg/core/store"
 )
 
 // TestComposeSparseAudioKeepsToneAtCorrectTimelinePositions exercises the

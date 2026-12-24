@@ -230,7 +230,7 @@ export class OperatorClient {
       }
       throw new OperatorHttpError(response.status, message);
     }
-    return { text: await response.text(), truncated: response.headers.get("X-Cassini-Log-Truncated") === "1" };
+    return { text: await response.text(), truncated: response.headers.get("X-Zirmeto-Log-Truncated") === "1" };
   }
 
   async rerunJob(jobId: string): Promise<RerunJobResponse> {

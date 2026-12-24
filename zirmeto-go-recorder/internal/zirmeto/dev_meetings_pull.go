@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// `cassini dev meetings pull` downloads the caller's readable meetings into a
+// `zirmeto-nc dev meetings pull` downloads the caller's readable meetings into a
 // local static archive. It writes catalog.json, meetings/<id>.opus and a
 // provenance manifest. The static exporter can serve this shape directly.
 // This command does not install recordings or shares into a Nextcloud stack.
@@ -40,7 +40,7 @@ import (
 // seedPackManifestVersion identifies the provenance document a pull leaves
 // beside the archive. Versioned because a consumer that finds a shape it does
 // not know must say so rather than guess.
-const seedPackManifestVersion = "cassini.seed.pack.v2"
+const seedPackManifestVersion = "zirmeto.seed.pack.v2"
 
 // seedPackCatalogName and seedPackManifestName are the pack's two index files.
 // The catalog name is fixed by the format; the manifest name is ours.
@@ -117,9 +117,9 @@ func printDevMeetingsUsage(w io.Writer) {
 	fmt.Fprint(w, `Download a Nextcloud meeting archive into a local static directory.
 
 Usage:
-  cassini dev meetings pull --out <dir>
-  cassini dev meetings pull --out <dir> --limit 2
-  cassini dev meetings pull --out <dir> --room <room> --from 2026-08-01
+  zirmeto-nc dev meetings pull --out <dir>
+  zirmeto-nc dev meetings pull --out <dir> --limit 2
+  zirmeto-nc dev meetings pull --out <dir> --room <room> --from 2026-08-01
 
 Commands:
   pull   Download the meetings this account may read into a local directory
@@ -130,13 +130,13 @@ The pack is a local static archive: catalog.json plus meetings/<id>.opus.
 
 func runDevMeetingsPull(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini dev meetings pull", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc dev meetings pull", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	outDir := fs.String("out", "", "required directory for the local archive")
 	fromDate := fs.String("from", "", "only meetings on or after this date (e.g. 2026-08-01)")
 	toDate := fs.String("to", "", "only meetings on or before this date (a bare date includes the whole day)")
-	room := fs.String("room", "", "only meetings from this room, as printed by `cassini meetings rooms`")
+	room := fs.String("room", "", "only meetings from this room, as printed by `zirmeto-nc meetings rooms`")
 	limit := fs.Int("limit", 0, "keep only the newest N of the selected meetings (0 means all of them)")
 	dryRun := fs.Bool("dry-run", false, "report what would be pulled, and how many bytes, without writing anything")
 	force := fs.Bool("force", false, "re-download meetings even when their ETag and local hash match")
@@ -144,9 +144,9 @@ func runDevMeetingsPull(ctx context.Context, args []string, stdout, stderr io.Wr
 	asJSON := fs.Bool("json", false, "write the manifest to stdout instead of a progress log")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini dev meetings pull --out ./harness/runtime/seed/prod
-  cassini dev meetings pull --out ./harness/runtime/seed/two --limit 2
-  cassini dev meetings pull --out ./harness/runtime/seed/prod --dry-run
+  zirmeto-nc dev meetings pull --out ./harness/runtime/seed/prod
+  zirmeto-nc dev meetings pull --out ./harness/runtime/seed/two --limit 2
+  zirmeto-nc dev meetings pull --out ./harness/runtime/seed/prod --dry-run
 
 Download every meeting this Nextcloud account may read into a local directory
 holding catalog.json and meetings/<id>.opus, plus a manifest saying
@@ -646,11 +646,11 @@ func filterDescriptionOrEmpty(filter meetingsFilter) string {
 func explainEmptyPullSelection(listing meetingsListing, filter meetingsFilter, result meetingsFilterResult) string {
 	switch {
 	case filter.active() && result.excluded > 0:
-		return fmt.Sprintf("your filter excluded all %d readable meeting(s); widen it, or run `cassini meetings rooms` to see what to filter by", result.excluded)
+		return fmt.Sprintf("your filter excluded all %d readable meeting(s); widen it, or run `zirmeto-nc meetings rooms` to see what to filter by", result.excluded)
 	case listing.Skipped > 0:
 		return fmt.Sprintf("every one of the %d catalog entries was unusable, so the archive is readable but malformed", listing.Skipped)
 	default:
-		return "this account can read no meetings at all, which also looks like a recordings folder that was never provisioned; check the same account in the Cassini viewer"
+		return "this account can read no meetings at all, which also looks like a recordings folder that was never provisioned; check the same account in the Zirmeto viewer"
 	}
 }
 

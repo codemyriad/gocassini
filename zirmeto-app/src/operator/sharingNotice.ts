@@ -4,7 +4,7 @@
 // reason buildSetupNotice gives: the sentences are the part worth testing, and
 // SharingNotice.svelte renders what it is handed.
 import { get } from "svelte/store";
-import { durationFormat, formatLocale, LL } from "cassini-viewer/i18n";
+import { durationFormat, formatLocale, LL } from "zirmeto-viewer/i18n";
 import { readServedMessage } from "../servedMessage";
 import { isRecord, readSharing, type PendingRecording, type RecordingNotice, type SharingStatus } from "./setupHealth";
 

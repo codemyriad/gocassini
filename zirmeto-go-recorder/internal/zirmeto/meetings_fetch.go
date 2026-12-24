@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -14,16 +14,16 @@ import (
 
 func runMeetingsFetch(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var cfg meetingsConfig
-	fs := flag.NewFlagSet("cassini meetings fetch", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings fetch", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	registerMeetingsConnectionFlags(fs, &cfg)
 	outPath := fs.String("out", "", "required path to write the portable .opus to")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings fetch <meeting-id> --out "./Meeting.opus"
+  zirmeto-nc meetings fetch <meeting-id> --out "./Meeting.opus"
 
 Download one meeting's portable .opus — audio plus embedded transcript and
-summary in a single file. Use `+"`cassini meetings list`"+` to find the id.
+summary in a single file. Use `+"`zirmeto-nc meetings list`"+` to find the id.
 
 `+"\n")
 		fs.PrintDefaults()

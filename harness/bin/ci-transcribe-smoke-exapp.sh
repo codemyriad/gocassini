@@ -8,7 +8,7 @@
 
 set -euo pipefail
 
-: "${IMAGE_REF:?IMAGE_REF must be set (e.g. ghcr.io/codemyriad/gocassini:sha-abc)}"
+: "${IMAGE_REF:?IMAGE_REF must be set (e.g. ghcr.io/codemyriad/zirmeto-nc:sha-abc)}"
 
 # Models-only checks need no GPU, model download, or speech fixture.
 MODELS_ONLY="${CASSINI_SMOKE_MODELS_ONLY:-0}"
@@ -41,9 +41,9 @@ if [[ "${MODELS_ONLY}" != "1" ]]; then
   fi
 fi
 
-CONTAINER_NAME="cassini-transcribe-smoke-$$"
+CONTAINER_NAME="zirmeto-transcribe-smoke-$$"
 MODEL_VOLUME="${CONTAINER_NAME}-models"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-transcribe-smoke-${$}}"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-transcribe-smoke-${$}}"
 mkdir -p "${LOG_DIR}"
 
 log() { printf '[transcribe-smoke] %s\n' "$*"; }
@@ -86,7 +86,7 @@ trap 'exit 143' TERM
 
 # shellcheck source=./lib/stale-sweep.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/stale-sweep.sh"
-harness_sweep_stale cassini-transcribe-smoke
+harness_sweep_stale zirmeto-transcribe-smoke
 
 # Select an explicit model for the native device supported by this image.
 read_env() {
@@ -133,10 +133,10 @@ fi
 log "starting container ${CONTAINER_NAME} ${GPU_FLAGS[*]:-(cpu)}"
 # CASSINI_MODEL_MIRROR passes through when set (the GPU runner's local
 # model cache, harness/bin/ci-model-mirror.sh); unset, docker leaves it out
-# and installs download from dist.gocassini.com as before.
+# and installs download from dist.zirmeto.talk as before.
 docker run -d --rm \
   --name "${CONTAINER_NAME}" \
-  -v "${MODEL_VOLUME}:/var/lib/cassini-operator" \
+  -v "${MODEL_VOLUME}:/var/lib/zirmeto-operator" \
   -e CASSINI_MODEL_MIRROR \
   "${GPU_FLAGS[@]}" \
   --entrypoint /bin/sh \
@@ -144,8 +144,8 @@ docker run -d --rm \
   -c 'tail -f /dev/null' >/dev/null
 
 # The image must contain no model data; inspect all known weight roots.
-docker exec "${CONTAINER_NAME}" sh -c 'test ! -d /opt/cassini/cache/models && test ! -f /opt/cassini/cache/vad/silero_vad.onnx && test ! -d "$CASSINI_CACHE_ROOT/models"'
-docker exec "${CONTAINER_NAME}" /usr/local/bin/cassini models list --json --cache-root "${CACHE_ROOT}" > "${LOG_DIR}/models.json"
+docker exec "${CONTAINER_NAME}" sh -c 'test ! -d /opt/zirmeto/cache/models && test ! -f /opt/zirmeto/cache/vad/silero_vad.onnx && test ! -d "$CASSINI_CACHE_ROOT/models"'
+docker exec "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc models list --json --cache-root "${CACHE_ROOT}" > "${LOG_DIR}/models.json"
 python3 - "${LOG_DIR}/models.json" <<'CHECK'
 import json,sys
 models=json.load(open(sys.argv[1]))
@@ -154,11 +154,11 @@ assert all(not m['installed'] and not m['ready'] for m in models), models
 assert len([m for m in models if m['kind']=='speech'])==4, models
 assert any(m['id']=='cohere-transcribe-2-nano-q4km-v1' and m['kind']=='speech' for m in models), models
 assert any(m['id']=='nemotron-3-diarization-int8' and m['kind']=='diarization' for m in models), models
-# Every image ships the Cassini runtime with Nemotron: a stock library would
+# Every image ships the Zirmeto runtime with Nemotron: a stock library would
 # list the diarizer and never run it (Settings: "runtime cannot run it").
 assert all(m.get('runtime_supported') is True for m in models if m['kind']=='diarization'), models
 CHECK
-docker exec -e CASSINI_TRANSCRIPTION=off "${CONTAINER_NAME}" /usr/local/bin/cassini doctor --target build > "${LOG_DIR}/doctor.log" 2>&1
+docker exec -e CASSINI_TRANSCRIPTION=off "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc doctor --target build > "${LOG_DIR}/doctor.log" 2>&1
 if [[ "${MODELS_ONLY}" == "1" ]]; then
   log "PASS model-free image starts and lists its shipped catalogue without downloading"
   exit 0
@@ -168,21 +168,21 @@ fi
 docker exec "${CONTAINER_NAME}" mkdir -p /tmp/smoke-in /tmp/smoke-out
 docker cp "${FIXTURE_HOST}" "${CONTAINER_NAME}:/tmp/smoke-in/parakeet-smoke.mkv"
 docker exec -e CASSINI_DISALLOW_MODEL_DOWNLOAD=1 -e CASSINI_STT_BACKEND=invalid \
-  "${CONTAINER_NAME}" /usr/local/bin/cassini build /tmp/smoke-in/parakeet-smoke.mkv \
+  "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc build /tmp/smoke-in/parakeet-smoke.mkv \
   --out /tmp/audio-only.opus --transcription off > "${LOG_DIR}/audio-only.log" 2>&1
-docker exec "${CONTAINER_NAME}" /usr/local/bin/cassini inspect /tmp/audio-only.opus > "${LOG_DIR}/audio-only-inspect.log"
-grep -q 'cassini=ok' "${LOG_DIR}/audio-only-inspect.log"
+docker exec "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc inspect /tmp/audio-only.opus > "${LOG_DIR}/audio-only-inspect.log"
+grep -q 'zirmeto=ok' "${LOG_DIR}/audio-only-inspect.log"
 grep -q 'words=0' "${LOG_DIR}/audio-only-inspect.log"
 
 # Explicit acquisition happens before a meeting. Keep it outside image layers.
 log "installing ${MODEL_ID} into the writable model store"
-docker exec "${CONTAINER_NAME}" /usr/local/bin/cassini models install "${MODEL_ID}" --cache-root "${CACHE_ROOT}" --device "${DEVICE}" --progress-json > "${LOG_DIR}/install.log" 2>&1
+docker exec "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc models install "${MODEL_ID}" --cache-root "${CACHE_ROOT}" --device "${DEVICE}" --progress-json > "${LOG_DIR}/install.log" 2>&1
 # A warm install is locally satisfied even when network acquisition is forbidden.
-docker exec -e CASSINI_DISALLOW_MODEL_DOWNLOAD=1 "${CONTAINER_NAME}" /usr/local/bin/cassini models install "${MODEL_ID}" --cache-root "${CACHE_ROOT}" --device "${DEVICE}" --no-probe > "${LOG_DIR}/reuse.log" 2>&1
+docker exec -e CASSINI_DISALLOW_MODEL_DOWNLOAD=1 "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc models install "${MODEL_ID}" --cache-root "${CACHE_ROOT}" --device "${DEVICE}" --no-probe > "${LOG_DIR}/reuse.log" 2>&1
 if [[ "${DIARIZATION}" == "1" ]]; then
   # The diarizer runs on the CPU in every image, CUDA ones included: no --device.
   log "installing ${DIARIZER_ID} into the writable model store"
-  docker exec "${CONTAINER_NAME}" /usr/local/bin/cassini models install "${DIARIZER_ID}" --cache-root "${CACHE_ROOT}" --progress-json > "${LOG_DIR}/diarizer-install.log" 2>&1
+  docker exec "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc models install "${DIARIZER_ID}" --cache-root "${CACHE_ROOT}" --progress-json > "${LOG_DIR}/diarizer-install.log" 2>&1
 fi
 
 # Replacing the container must keep weights on the state volume. Invalidate the
@@ -191,17 +191,17 @@ fi
 docker rm -f "${CONTAINER_NAME}" >/dev/null
 docker run -d --rm --network none \
   --name "${CONTAINER_NAME}" \
-  -v "${MODEL_VOLUME}:/var/lib/cassini-operator" \
+  -v "${MODEL_VOLUME}:/var/lib/zirmeto-operator" \
   "${GPU_FLAGS[@]}" --entrypoint /bin/sh "${IMAGE_REF}" \
   -c 'tail -f /dev/null' >/dev/null
-docker exec "${CONTAINER_NAME}" touch /usr/local/bin/cassini
-docker exec "${CONTAINER_NAME}" /usr/local/bin/cassini models list --json --cache-root "${CACHE_ROOT}" --device "${DEVICE}" > "${LOG_DIR}/replaced-models.json"
+docker exec "${CONTAINER_NAME}" touch /usr/local/bin/zirmeto-nc
+docker exec "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc models list --json --cache-root "${CACHE_ROOT}" --device "${DEVICE}" > "${LOG_DIR}/replaced-models.json"
 python3 - "${LOG_DIR}/replaced-models.json" "$MODEL_ID" <<'CHECK'
 import json,sys
 model=next(m for m in json.load(open(sys.argv[1])) if m['id']==sys.argv[2])
 assert model['installed'] and not model['ready'], model
 CHECK
-docker exec "${CONTAINER_NAME}" /usr/local/bin/cassini models install "${MODEL_ID}" --cache-root "${CACHE_ROOT}" --device "${DEVICE}" > "${LOG_DIR}/offline-recheck.log" 2>&1
+docker exec "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc models install "${MODEL_ID}" --cache-root "${CACHE_ROOT}" --device "${DEVICE}" > "${LOG_DIR}/offline-recheck.log" 2>&1
 docker exec "${CONTAINER_NAME}" mkdir -p /tmp/smoke-in /tmp/smoke-out
 docker cp "${FIXTURE_HOST}" "${CONTAINER_NAME}:/tmp/smoke-in/parakeet-smoke.mkv"
 log "OK   container replacement preserved weights; runtime recheck passed with network disabled"
@@ -209,7 +209,7 @@ log "OK   container replacement preserved weights; runtime recheck passed with n
 # While the build runs, sample (a) the host PIDs of processes inside OUR
 # container (docker top) and (b) the host-visible CUDA compute apps
 # (nvidia-smi). Assertion 5b later intersects the two: matching on container
-# PIDs rather than process names means a concurrently-running cassini
+# PIDs rather than process names means a concurrently-running zirmeto
 # elsewhere on a shared GPU runner (e.g. a stale deploy-preview container)
 # cannot fake a pass. The recognizer holds its CUDA context for the whole
 # transcription stage, so 0.5s sampling cannot miss it.
@@ -229,9 +229,9 @@ if (( GPU_ASSERT )); then
   GPU_SAMPLER_PID=$!
 fi
 
-log "running cassini build on the fixture (device=${DEVICE})"
+log "running zirmeto-nc build on the fixture (device=${DEVICE})"
 set +e
-docker exec -e CASSINI_DISALLOW_MODEL_DOWNLOAD=1 -e CASSINI_STT_MODEL="${MODEL_ID}" "${CONTAINER_NAME}" /usr/local/bin/cassini build \
+docker exec -e CASSINI_DISALLOW_MODEL_DOWNLOAD=1 -e CASSINI_STT_MODEL="${MODEL_ID}" "${CONTAINER_NAME}" /usr/local/bin/zirmeto-nc build \
   /tmp/smoke-in/parakeet-smoke.mkv \
   --out /tmp/smoke-out \
   --device "${DEVICE}" --transcription on \
@@ -245,10 +245,10 @@ if [[ -n "${GPU_SAMPLER_PID}" ]]; then
   GPU_SAMPLER_PID=""
 fi
 if [[ ${BUILD_RC} -ne 0 ]]; then
-  log "FAIL cassini build exited ${BUILD_RC}"
+  log "FAIL zirmeto-nc build exited ${BUILD_RC}"
   exit 1
 fi
-log "OK   cassini build exited 0"
+log "OK   zirmeto-nc build exited 0"
 
 # Meeting builds must use only the already installed model and VAD.
 if grep -qiE 'downloading (model|silero)' "${LOG_DIR}/build.log"; then
@@ -345,12 +345,12 @@ docker exec "${CONTAINER_NAME}" ffmpeg -nostdin -v error -y \
 SHARED_SPEAKER="spk_room_laptop_$(printf %s room-laptop | sha256sum | cut -c1-24)"
 set +e
 docker exec -e CASSINI_DISALLOW_MODEL_DOWNLOAD=1 -e CASSINI_DIARIZATION_THREADS=2 "${CONTAINER_NAME}" \
-  /usr/local/bin/cassini speakers diarize /tmp/diarize/shared-laptop.mkv \
+  /usr/local/bin/zirmeto-nc speakers diarize /tmp/diarize/shared-laptop.mkv \
   --speaker "${SHARED_SPEAKER}" --out /tmp/diarize/turns.json > "${LOG_DIR}/diarize.log" 2>&1
 DIARIZE_RC=$?
 set -e
 if [[ ${DIARIZE_RC} -ne 0 ]]; then
-  log "FAIL cassini speakers diarize exited ${DIARIZE_RC}:"
+  log "FAIL zirmeto-nc speakers diarize exited ${DIARIZE_RC}:"
   sed 's/^/    /' "${LOG_DIR}/diarize.log"
   exit 1
 fi

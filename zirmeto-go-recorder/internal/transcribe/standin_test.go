@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 const (
@@ -34,8 +34,8 @@ func TestRetiredModelSpecs(t *testing.T) {
 		if !spec.Retired || spec.URL != "" || spec.ModelType != "nemo_transducer" || spec.SampleRate != 16000 || spec.FeatureDim != 128 {
 			t.Fatalf("%s spec %+v", id, spec)
 		}
-		if !usesParakeetBoundaryPolicy(id) || CheckNativeRuntime(id, cassiniRuntimeVersion) != nil || CheckNativeRuntime(id, legacyCassiniRuntimeVersion) == nil {
-			t.Fatalf("%s does not run on the Cassini 2.0.1 runtime", id)
+		if !usesParakeetBoundaryPolicy(id) || CheckNativeRuntime(id, zirmetoRuntimeVersion) != nil || CheckNativeRuntime(id, legacyZirmetoRuntimeVersion) == nil {
+			t.Fatalf("%s does not run on the Zirmeto 2.0.1 runtime", id)
 		}
 		if _, err := EnsureModel(t.TempDir(), id, io.Discard); err == nil || !strings.Contains(err.Error(), "has no archive download") {
 			t.Fatalf("EnsureModel(%s) = %v, want no download", id, err)

@@ -703,7 +703,7 @@ function makeTranscriptEntry(
 describe("listAvailableTranscripts / describeTranscript", () => {
   it("distinguishes empty completed results from unfinished jobs and old style labels", () => {
     const url = new URL(
-      "../../../cassini-go-recorder/internal/transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json",
+      "../../../zirmeto-go-recorder/internal/transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json",
       import.meta.url,
     );
     const { emptyResultCases } = JSON.parse(readFileSync(url, "utf8"));
@@ -722,7 +722,7 @@ describe("listAvailableTranscripts / describeTranscript", () => {
 
   it("uses the same saved styles as the recorder across adoption and body replacements", () => {
     const url = new URL(
-      "../../../cassini-go-recorder/internal/transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json",
+      "../../../zirmeto-go-recorder/internal/transcribe/testdata/transcription-parity/d127/cohere-policy-vectors.json",
       import.meta.url,
     );
     const { portableFileCases } = JSON.parse(readFileSync(url, "utf8"));

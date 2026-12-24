@@ -2,7 +2,7 @@
 // strip at the top of the Publishing card says it. Pure so the wording and the
 // warnings can be tested without mounting the panel.
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import { COHERE_MODEL_ID, COHERE_MODEL_NAME } from "../speechModels";
 import type { RetentionPolicy } from "./retention";
 import type { SettingsQuality, SpeechModel, SpeechModelInventory, SpeechModelJob } from "./types";

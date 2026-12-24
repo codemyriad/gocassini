@@ -38,8 +38,8 @@
       "point_moderators": "Każde nagranie jest udostępniane tylko właścicielowi i moderatorom pokoju Talk, niezależnie od tego, czy byli obecni na połączeniu.",
       "point_mixed": "Nie wszystkie nagrania tutaj są udostępniane tym samym osobom: niektóre całemu pokojowi Talk, inne mniejszej liczbie osób.",
       "point_guests": "Goście bez konta Nextcloud nie mogą go otworzyć.",
-      "point_no_reshare": "Cassini nigdy nie tworzy linku publicznego, a osoby, które otrzymują nagranie, nie mogą ponownie udostępnić pliku.",
-      "point_public_links": "Cassini nigdy nie tworzy linku publicznego. W pokojach publicznych uczestnicy mogą ponownie udostępnić plik, jeśli ten Nextcloud na to pozwala."
+      "point_no_reshare": "Zirmeto nigdy nie tworzy linku publicznego, a osoby, które otrzymują nagranie, nie mogą ponownie udostępnić pliku.",
+      "point_public_links": "Zirmeto nigdy nie tworzy linku publicznego. W pokojach publicznych uczestnicy mogą ponownie udostępnić plik, jeśli ten Nextcloud na to pozwala."
     },
     "place": {
       "operator": "Operator",

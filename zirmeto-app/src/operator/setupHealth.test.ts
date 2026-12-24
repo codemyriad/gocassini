@@ -1,6 +1,6 @@
 import { get } from "svelte/store";
 import { describe, expect, it } from "vitest";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import { buildRecordingNotice, buildSetupNotice, readRecordingsAccess, readSetupHealth, readSharing, recordingAudience } from "./setupHealth";
 
 const health = { ok: true, state: "provisioned", mode: "direct_shares", audience: "participants", cause: "", features: null, sharing: null };
@@ -54,7 +54,7 @@ describe("the setup notice's cause", () => {
     expect(cause("nextcloud_probe")).toBe(t.nextcloud_probe());
     expect(cause("private_archive")).toBe(t.private_archive());
     expect(cause("sharing_api")).toBe(t.sharing_api());
-    expect(cause("owner_account")).toBe("The Cassini recordings account does not exist.");
+    expect(cause("owner_account")).toBe("The Zirmeto recordings account does not exist.");
   });
 
   it("falls back to the operator's sentence for a step it does not know, then /setup's, then its own", () => {

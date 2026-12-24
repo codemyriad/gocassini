@@ -2,7 +2,7 @@ import { mount, unmount } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { get } from "svelte/store";
-import { LL, useLocale } from "cassini-viewer/i18n";
+import { LL, useLocale } from "zirmeto-viewer/i18n";
 import MeetingAccessNotice from "./MeetingAccessNotice.svelte";
 import type { AcceptSharesResult, MeetingAccess } from "./operator/sharingNotice";
 import type { PendingRecording, RecordingNotice } from "./operator/setupHealth";
@@ -13,7 +13,7 @@ import "./app.css";
 // (D-885). The operator is faked behind the `accept` prop.
 
 const SHOTS = "../node_modules/.cache/vitest-screenshots/meeting-access";
-const appUrl = "https://cloud.example/index.php/apps/app_api/proxy/gocassini/control-panel/";
+const appUrl = "https://cloud.example/index.php/apps/app_api/proxy/zirmeto/control-panel/";
 
 const weekly: PendingRecording = {
   shareIds: ["34", "35"], jobId: "J1", title: "Weekly sync", startedAt: "2026-10-30T10:00:00Z", durationSeconds: 2520,
@@ -71,9 +71,9 @@ it("says why when Nextcloud would not accept it, in its words", async () => {
 });
 
 it("says the operator's sentence when the request itself fails", async () => {
-  show({ kind: "pending", entry: weekly }, async () => { throw new Error("Cassini is restarting."); });
+  show({ kind: "pending", entry: weekly }, async () => { throw new Error("Zirmeto is restarting."); });
   await userEvent.click(page.getByRole("button", { name: "Accept" }));
-  await expect.element(page.getByRole("alert")).toHaveTextContent("Cassini is restarting.");
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Zirmeto is restarting.");
   expect(accepted.length).toBe(0);
 });
 

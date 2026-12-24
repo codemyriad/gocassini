@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"gocassini/pkg/core/remux"
+	"zirmeto-nc/pkg/core/remux"
 )
 
 type config struct {

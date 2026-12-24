@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
-  import ViewerApp from "cassini-viewer/App.svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import ViewerApp from "zirmeto-viewer/App.svelte";
+  import { LL } from "zirmeto-viewer/i18n";
   import { AppDataProvider } from "./appDataProvider";
   import GenerateCard from "./GenerateCard.svelte";
   import NeedsSetupCard from "./NeedsSetupCard.svelte";
@@ -41,8 +41,8 @@
     type Surface,
   } from "./surfaceRouting";
 
-  // The Cassini in-Nextcloud shell (D-420). It hosts role-gated surfaces fed
-  // through the DataProvider seam: everyone gets "browse" (cassini-viewer's App
+  // The Zirmeto in-Nextcloud shell (D-420). It hosts role-gated surfaces fed
+  // through the DataProvider seam: everyone gets "browse" (zirmeto-viewer's App
   // = MeetingList + MeetingView); admins additionally get the "operator"
   // surface (recording control). V3 adds the top nav + the operator surface.
   //
@@ -293,13 +293,13 @@
   // The daisyUI theme tokens (colors AND --radius-box/--border etc.) are emitted
   // on [data-theme=…], not on :host — so any surface NOT inside a data-theme'd
   // element gets no theme in the embedded shadow build. The viewer's App carries
-  // data-theme on its own .cassini-root; the operator surface has no such
-  // ancestor, so we give it one here (reusing .cassini-root also pulls in the
-  // :host([data-nc-theme]) .cassini-root NC-colour overrides, matching browse).
+  // data-theme on its own .zirmeto-root; the operator surface has no such
+  // ancestor, so we give it one here (reusing .zirmeto-root also pulls in the
+  // :host([data-nc-theme]) .zirmeto-root NC-colour overrides, matching browse).
   let themeMode: "saturn-light" | "saturn-dark" = "saturn-light";
 
-  // Same key cassini-viewer's App persists its theme under.
-  const THEME_STORAGE_KEY = "cassini-theme";
+  // Same key zirmeto-viewer's App persists its theme under.
+  const THEME_STORAGE_KEY = "zirmeto-theme";
   function resolveThemeMode(): "saturn-light" | "saturn-dark" {
     // Agree with the viewer's own theme resolution so the operator surface
     // matches browse: honour the stored preference first, else the OS
@@ -420,7 +420,7 @@
       }
     } catch (error) {
       // Degrade, but not silently — the same rule the mount path follows.
-      console.warn("Cassini: the setup re-check failed.", error);
+      console.warn("Zirmeto: the setup re-check failed.", error);
     }
   }
 
@@ -458,7 +458,7 @@
   //
   // It used to be inline in onMount, which made the verdict a snapshot of the
   // moment the page opened: an administrator who fixed their instance came back
-  // to Browse and was still told Cassini was not configured, until they
+  // to Browse and was still told Zirmeto was not configured, until they
   // reloaded the browser by hand. It is a function now so whatever changed the
   // instance can ask for it again (setupSignal.ts) — the notice goes away in
   // the same session, with no reload and nothing else on the page thrown away.
@@ -496,7 +496,7 @@
       // the operator surface with no trace, so surface it.
       if (!probe.available && !probe.skipped && probe.status !== 403 && probe.status !== 404) {
         console.warn(
-          `Cassini: operator surface hidden — probe returned ${probe.status ?? "a network error"}.`,
+          `Zirmeto: operator surface hidden — probe returned ${probe.status ?? "a network error"}.`,
         );
       }
     } catch (error) {
@@ -510,7 +510,7 @@
       setupHealth = null;
       setupFeatures = null;
       applySurfaceFromLocation();
-      console.error("Cassini: operator availability check failed.", error);
+      console.error("Zirmeto: operator availability check failed.", error);
     }
 
   }
@@ -560,33 +560,33 @@
   });
 </script>
 
-<div class="cassini-app-frame" bind:this={appFrame}>
-<div class="cassini-app-content">
+<div class="zirmeto-app-frame" bind:this={appFrame}>
+<div class="zirmeto-app-content">
 <!-- One shell for every reader (#500). The nav and the operator surface are an
      administrator's; each banner is shown to whoever it concerns; the browse
      surface is everyone's and is mounted once, so every reader gets the same
      slots and a probe that changes its mind does not remount the viewer. -->
-<div class="cassini-shell">
+<div class="zirmeto-shell">
   {#if operatorAvailable}
     {#if overlayOpen}
       <button
         type="button"
-        class="cassini-shell-nav-close"
+        class="zirmeto-shell-nav-close"
         tabindex="-1"
         aria-label={$LL.common.action.close()}
         on:click={() => viewerApp?.closeOverlay()}
       ></button>
     {/if}
     <nav
-      class="cassini-shell-nav"
-      class:cassini-shell-nav-covered={overlayOpen}
+      class="zirmeto-shell-nav"
+      class:zirmeto-shell-nav-covered={overlayOpen}
       inert={overlayOpen}
       data-theme={themeMode}
       aria-label={$LL.app.shell.app.nav_label()}
     >
       <button
         type="button"
-        class="cassini-shell-tab"
+        class="zirmeto-shell-tab"
         aria-current={surface === "browse" ? "page" : undefined}
         on:click={() => selectSurface("browse")}
       >
@@ -594,7 +594,7 @@
       </button>
       <button
         type="button"
-        class="cassini-shell-tab"
+        class="zirmeto-shell-tab"
         aria-current={surface === "operator" ? "page" : undefined}
         on:click={() => selectSurface("operator")}
       >
@@ -607,15 +607,15 @@
        sent to Doctor; everyone else learns why recordings may be missing and
        gets a link to pass on. -->
   {#if recordingNotice}
-    <div class="cassini-shell-banner" data-theme={themeMode}>
-      <div class="cassini-root" data-theme={themeMode}>
+    <div class="zirmeto-shell-banner" data-theme={themeMode}>
+      <div class="zirmeto-root" data-theme={themeMode}>
         <SetupNotice notice={recordingNotice} tone={recordingNotice.tone} on:navigate={openDoctor} />
       </div>
     </div>
   {/if}
   {#if operatorClient && (retentionSettings?.revision === 0 || retentionError)}
-    <div class="cassini-shell-banner" inert={overlayOpen} data-theme={themeMode}>
-      <div class="cassini-root" data-theme={themeMode}>
+    <div class="zirmeto-shell-banner" inert={overlayOpen} data-theme={themeMode}>
+      <div class="zirmeto-root" data-theme={themeMode}>
         <RetentionReminder settings={retentionSettings} error={retentionError} loading={retentionLoading}
           dirty={$unsavedChanges} busy={$retentionMutationBusy} dismissing={dismissingRetention}
           on:review={openStorage} on:retry={() => void refreshRetention()} on:ignore={() => void ignoreRetention()} />
@@ -627,8 +627,8 @@
          the nav rather than inside the browse slot so it stays put while an
          administrator works on the operator surface — publishing is refused
          there too. -->
-    <div class="cassini-shell-banner" data-theme={themeMode}>
-      <div class="cassini-root" data-theme={themeMode}>
+    <div class="zirmeto-shell-banner" data-theme={themeMode}>
+      <div class="zirmeto-root" data-theme={themeMode}>
         <SetupNotice
           notice={setupNotice}
           tone={setupNotice.tone}
@@ -640,7 +640,7 @@
   <!-- Browse stays mounted (preserves list/meeting/playback state) and is
        hidden while an admin surface is active; those mount only when active
        so the operator's SSE stream + polling don't run in the background. -->
-  <div class="cassini-shell-surface" class:cassini-shell-hidden={surface !== "browse"}>
+  <div class="zirmeto-shell-surface" class:zirmeto-shell-hidden={surface !== "browse"}>
     <ViewerApp {ncMode} {dataProvider} {audience} supportOffered listEmptyFilled={sharingNews} notFoundFilledFor={explainedIds} bind:this={viewerApp} on:prepareOpen={() => void refreshSetupFeatures()} on:overlay={(event) => (overlayOpen = event.detail)}>
       <NeedsSetupCard slot="prepare-readiness" notice={insightsNotice} on:open={handleOpenPanel} />
       <!-- Its opposite, driven by the same bit (D-700): the readiness card
@@ -681,20 +681,20 @@
   </div>
   {#if operatorAvailable && surface === "operator" && operatorClient}
     <!-- Scroll pane (bounded flex child) is kept SEPARATE from the themed
-         .cassini-root: putting .cassini-root's height:100% on the flex/scroll
+         .zirmeto-root: putting .zirmeto-root's height:100% on the flex/scroll
          element fought the flex sizing. Here the outer div is a clean bounded
          scroller (flex:1 + overflow-y:auto); the operator was authored to
          scroll at the page level (min-h-screen), which the fixed-height shell
-         removes. The inner .cassini-root + data-theme give it the daisyUI
+         removes. The inner .zirmeto-root + data-theme give it the daisyUI
          theme in the shadow build (tokens aren't on :host) and the NC-colour
          overrides, exactly like the viewer's browse surface. -->
-    <div class="cassini-shell-surface cassini-shell-scroll scroll-stable" data-theme={themeMode}>
-      <div class="cassini-root" data-theme={themeMode}>
+    <div class="zirmeto-shell-surface zirmeto-shell-scroll scroll-stable" data-theme={themeMode}>
+      <div class="zirmeto-root" data-theme={themeMode}>
         <Operator />
       </div>
     </div>
   {:else if operatorAvailable && surface === "operator"}
-    <div class="cassini-shell-surface p-4" data-theme={themeMode}>
+    <div class="zirmeto-shell-surface p-4" data-theme={themeMode}>
       <p role="status">{$LL.app.operator.console.loading()}</p>
     </div>
   {/if}
@@ -705,26 +705,26 @@
 </div>
 
 <style>
-  .cassini-app-frame { position: relative; height: 100%; min-height: 0; overflow: hidden; }
-  .cassini-app-content { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+  .zirmeto-app-frame { position: relative; height: 100%; min-height: 0; overflow: hidden; }
+  .zirmeto-app-content { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   /* Plain CSS (not Tailwind utilities) so the nav renders regardless of content
      scanning; theme tokens come from app.css (:root / :host). */
-  .cassini-shell {
+  .zirmeto-shell {
     display: flex;
     flex-direction: column;
     /* Shell overlays are positioned against this surface, not the viewport:
        a fixed one would dim Nextcloud's own header and sidebar too. */
     position: relative;
     /* A DEFINITE height, so the viewer's height:100% chain resolves through this
-       wrapper: with an indefinite one the viewer's `.cassini-root{height:100%}`
+       wrapper: with an indefinite one the viewer's `.zirmeto-root{height:100%}`
        (which carries the bg-base-200 grid) collapses to content height and the
        meeting view loses its background and layout (D-420 V3).
        `flex: 1 1 auto` + `min-height: 0` in #app's flex column gives exactly
        that — a used height the flex algorithm resolved. Every banner lives
-       INSIDE the shell (.cassini-shell-banner), never above it: chrome outside
+       INSIDE the shell (.zirmeto-shell-banner), never above it: chrome outside
        it pushed the viewer's height:100% past the clipped frame and cut off the
        bottom of the list, selection bar included (#500). Same pattern as
-       .cassini-shell-surface below. */
+       .zirmeto-shell-surface below. */
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -744,23 +744,23 @@
      everything else — the scrims are positioned inside the surface below this
      bar and cannot reach it on their own. On a wider screen a sheet covers
      part of the page and the tabs stay where they are. */
-  .cassini-shell-nav {
+  .zirmeto-shell-nav {
     transition: filter 260ms cubic-bezier(0.33, 1, 0.68, 1);
   }
   @media (prefers-reduced-motion: reduce) {
-    .cassini-shell-nav {
+    .zirmeto-shell-nav {
       transition: none;
     }
   }
-  .cassini-shell-nav-close {
+  .zirmeto-shell-nav-close {
     display: none;
   }
   @media (max-width: 720px) {
-    .cassini-shell-nav-covered {
+    .zirmeto-shell-nav-covered {
       filter: blur(3px) brightness(0.45);
       pointer-events: none;
     }
-    .cassini-shell-nav-close {
+    .zirmeto-shell-nav-close {
       display: block;
       position: absolute;
       top: 0;
@@ -774,7 +774,7 @@
       cursor: pointer;
     }
   }
-  .cassini-shell-nav {
+  .zirmeto-shell-nav {
     --shell-ink: var(--color-main-text, var(--color-base-content, #1f2937));
     --shell-panel: var(--color-main-background, var(--color-base-100, #ffffff));
     display: flex;
@@ -786,7 +786,7 @@
     background: var(--shell-panel);
   }
 
-  .cassini-shell-tab {
+  .zirmeto-shell-tab {
     appearance: none;
     display: flex;
     align-items: center;
@@ -802,18 +802,18 @@
     color: color-mix(in oklch, var(--shell-ink) 65%, var(--shell-panel));
   }
 
-  .cassini-shell-tab:hover {
+  .zirmeto-shell-tab:hover {
     background: color-mix(in oklch, var(--shell-ink) 4%, var(--shell-panel));
     color: var(--shell-ink);
   }
 
-  .cassini-shell-tab[aria-current="page"] {
+  .zirmeto-shell-tab[aria-current="page"] {
     background: color-mix(in oklch, var(--shell-ink) 7%, var(--shell-panel));
     color: var(--shell-ink);
     box-shadow: inset 0 -2px 0 color-mix(in oklch, var(--shell-ink) 65%, var(--shell-panel));
   }
 
-  .cassini-shell-surface {
+  .zirmeto-shell-surface {
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -821,19 +821,19 @@
   /* The operator surface scrolls within its own pane (it was authored for
      page-level scroll via min-h-screen, which the fixed-height shell removes). */
   /* The scroll container paints the surface background itself. The scrollbar
-     gutter belongs to THIS element, not to the .cassini-root inside it, so with
+     gutter belongs to THIS element, not to the .zirmeto-root inside it, so with
      no background here the gutter is transparent and Nextcloud's page wallpaper
      showed through beside the scrollbar. --color-main-background is what NC maps
      base-200 to, which is the operator's own page background (bg-base-200), so
      the gutter blends into the surface. [data-theme] is on the element for the
-     same reason as the nav: it sits outside .cassini-root, so the daisyUI token
+     same reason as the nav: it sits outside .zirmeto-root, so the daisyUI token
      would otherwise be undefined here and fall through to the light default. */
-  .cassini-shell-scroll {
+  .zirmeto-shell-scroll {
     overflow-y: auto;
     background: var(--color-main-background, var(--color-base-200, #f3f4f6));
   }
 
-  .cassini-shell-hidden {
+  .zirmeto-shell-hidden {
     display: none;
   }
 
@@ -843,7 +843,7 @@
      when the meeting list grows. The setup notice's details can be long, so a strip
      scrolls itself past 40% of the shell rather than squeezing the meeting list
      (or the operator surface) out of view on a small screen (D-849). */
-  .cassini-shell-banner {
+  .zirmeto-shell-banner {
     flex: none;
     max-height: 40%;
     overflow-y: auto;

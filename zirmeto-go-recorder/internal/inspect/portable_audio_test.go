@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 func TestInspectPathPlainOpusFallsBackToPlainAudio(t *testing.T) {
@@ -24,7 +24,7 @@ func TestInspectPathPlainOpusFallsBackToPlainAudio(t *testing.T) {
 	if err := InspectPath(&out, path); err != nil {
 		t.Fatalf("inspect plain opus: %v", err)
 	}
-	if !strings.Contains(out.String(), "cassini=plain-audio") {
+	if !strings.Contains(out.String(), "zirmeto=plain-audio") {
 		t.Fatalf("expected plain-audio fallback, got %q", out.String())
 	}
 }
@@ -42,7 +42,7 @@ func TestInspectPathPublishedMeetingReadsChunkedTranscript(t *testing.T) {
 	for _, want := range []string{
 		"portable_meeting=" + path,
 		" words=5 ",
-		"cassini=ok",
+		"zirmeto=ok",
 		"opus_sha256=",
 		"payload encoding=base64url+gzip+utf8json",
 		"transcript id=raw-asr default=yes",
@@ -87,7 +87,7 @@ func TestInspectPathPublishedMeetingDetectsStaleAudio(t *testing.T) {
 	if err := InspectPath(&out, path); err != nil {
 		t.Fatalf("inspect stale portable opus: %v", err)
 	}
-	if got := out.String(); !strings.Contains(got, "cassini=stale-audio") || !strings.Contains(got, "fallback=plain-audio") {
+	if got := out.String(); !strings.Contains(got, "zirmeto=stale-audio") || !strings.Contains(got, "fallback=plain-audio") {
 		t.Fatalf("expected stale-audio fallback, got %q", got)
 	}
 }
@@ -416,7 +416,7 @@ func runCommand(name string, args ...string) error {
 }
 
 // Callers tell a file with no usable transcript from one they could not read
-// by these errors (cassini topics embed retries only the latter).
+// by these errors (zirmeto-nc topics embed retries only the latter).
 func TestExtractMeetingWrapsTranscriptErrors(t *testing.T) {
 	tags := buildPublishedPortableTags(t, portableFixtureOptions{words: []string{"Hello", "team", "lantern"}}, nil)
 	if _, err := extractMeetingTags("meeting.opus", tags); err != nil {
@@ -455,7 +455,7 @@ func TestExtractMeetingWrapsTranscriptErrors(t *testing.T) {
 		t.Fatalf("draft format: %v, want ErrUnsupportedFormat", err)
 	}
 	draft["CASSINI_FORMAT"] = tags["CASSINI_FORMAT"]
-	draft["CASSINI_PAYLOAD_SCHEMA"] = "https://cassini.local/schema/old.json"
+	draft["CASSINI_PAYLOAD_SCHEMA"] = "https://zirmeto.local/schema/old.json"
 	if _, err := extractMeetingTags("draft.opus", draft); !errors.Is(err, ErrUnsupportedFormat) {
 		t.Fatalf("draft schema: %v, want ErrUnsupportedFormat", err)
 	}

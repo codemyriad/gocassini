@@ -24,7 +24,7 @@ import (
 	"github.com/oklog/ulid/v2"
 	_ "modernc.org/sqlite"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 const (
@@ -44,7 +44,7 @@ type Config struct {
 	DBPath           string
 	WorkRoot         string
 	SiteRoot         string
-	CassiniBin       string
+	ZirmetoBin       string
 	TalkSharedSecret string
 	TalkBackendURL   string
 	// TalkSecretSource records where TalkSharedSecret came from ("env" when
@@ -107,7 +107,7 @@ type Runtime struct {
 	// recheckJobID is the job recheckEmbeddingModel queued, guarded by
 	// modelMu. Its check never waits for memory or for the build gate.
 	recheckJobID string
-	// modelInventoryCache holds `cassini models list` results per device;
+	// modelInventoryCache holds `zirmeto-nc models list` results per device;
 	// see cachedModelInventory.
 	modelInventoryMu    sync.Mutex
 	modelInventoryCache map[string]modelInventoryEntry
@@ -306,11 +306,11 @@ type Runtime struct {
 	// requeueKick nudges the requeue dispatcher to re-scan the DB for
 	// queued build/seal/publish rows the channels could not accept (D-367).
 	requeueKick chan struct{}
-	// sealJobTimeout bounds one `cassini pack` run; without it a hung pack
+	// sealJobTimeout bounds one `zirmeto-nc pack` run; without it a hung pack
 	// wedges the seal worker forever, and nothing behind it can publish
 	// (D-583). Tests shrink it.
 	sealJobTimeout time.Duration
-	// publishJobTimeout bounds one `cassini publish` run; without it a hung
+	// publishJobTimeout bounds one `zirmeto-nc publish` run; without it a hung
 	// publish wedges the single publish worker forever (D-367). Tests shrink it.
 	publishJobTimeout time.Duration
 	// computeProbe reports whether the effective STT device is usable. It takes
@@ -364,7 +364,7 @@ type Runtime struct {
 	// one writes a file and then re-reads the registry to check it, and two
 	// interleaved would check each other's file.
 	templatesMu sync.Mutex
-	// workflowListing keeps the last parsed `cassini insight workflows --json`
+	// workflowListing keeps the last parsed `zirmeto-nc insight workflows --json`
 	// so a GET does not spawn the recorder each time (D-819).
 	workflowListing workflowListingCache
 	// storageUsage is an explicitly refreshed, process-local index. GET reads it
@@ -480,7 +480,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// support bundles. requestLog stays stderr-only: NewRuntime gets the plain
 	// logger and tees its own operator logger into this journal.
 	journal := newSupportJournal(cfg.WorkRoot)
-	stderrLog := log.New(stderr, "cassini-operator: ", log.LstdFlags)
+	stderrLog := log.New(stderr, "zirmeto-operator: ", log.LstdFlags)
 	logger := log.New(io.MultiWriter(stderr, journal), stderrLog.Prefix(), stderrLog.Flags())
 
 	// Zero-config Talk recording (D-447): generate + persist a recording secret
@@ -582,10 +582,10 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// The CLI the published routes shell out to is the one loadConfig already
 	// resolved and checked is executable (D-717). LoadExAppConfig only seeds it
 	// from CASSINI_BIN, because it runs before that value exists; leaving the
-	// seed in place would mean a deployment configured with --cassini-bin
+	// seed in place would mean a deployment configured with --zirmeto-bin
 	// silently does not serve published/meetings-context, and one configured
 	// with a relative CASSINI_BIN serves it via a path nothing validated.
-	exappCfg.CassiniBin = cfg.CassiniBin
+	exappCfg.ZirmetoBin = cfg.ZirmetoBin
 	// Keep the full storage index warm on fixed five-minute boundaries. This is
 	// started after the ExApp configuration is complete because the index may
 	// read Nextcloud Files as well as local artifacts.
@@ -667,7 +667,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if persistRoot := persistentStorageRoot(); persistRoot != "" {
 		logger.Printf("app_persistent_storage -> %s", persistRoot)
 	}
-	logger.Printf("cassini_bin -> %s", cfg.CassiniBin)
+	logger.Printf("zirmeto_bin -> %s", cfg.ZirmetoBin)
 	logger.Printf("talk_shared_secret_set -> %t (source=%s)", strings.TrimSpace(cfg.TalkSharedSecret) != "", cfg.TalkSecretSource)
 	// The signaling internal secret is the one input we cannot self-provision
 	// (invisible HPB-internal recording authenticates with it). Surface its
@@ -750,7 +750,7 @@ func loadConfig(args []string, stderr io.Writer) (Config, int, error) {
 		return Config{}, 2, err
 	}
 
-	fs := flag.NewFlagSet("cassini-operator", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-operator", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 
 	idleGrace, err := time.ParseDuration(envOrDefaultAny([]string{"CASSINI_RECORDING_IDLE_GRACE"}, "5s"))
@@ -794,7 +794,7 @@ func loadConfig(args []string, stderr io.Writer) (Config, int, error) {
 		envOrDefaultAny([]string{envTemplatesDir}, ""),
 		"", "operator/templates",
 		filepath.Join(defaultDataRoot, "templates")), "persistent directory of custom insight templates (<id>.md files)")
-	fs.StringVar(&cfg.CassiniBin, "cassini-bin", envOrDefaultAny([]string{"CASSINI_BIN"}, defaultCassiniBinPath(repoRoot)), "Cassini CLI binary path")
+	fs.StringVar(&cfg.ZirmetoBin, "zirmeto-bin", envOrDefaultAny([]string{"CASSINI_BIN"}, defaultZirmetoBinPath(repoRoot)), "Zirmeto CLI binary path")
 	fs.StringVar(&cfg.TalkSharedSecret, "talk-shared-secret", envOrDefaultAny([]string{"CASSINI_TALK_RECORDING_SECRET", "TALK_RECORDING_SECRET"}, ""), "shared secret for Talk recording backend requests")
 	fs.StringVar(&cfg.TalkBackendURL, "talk-backend-url", envOrDefaultAny([]string{"CASSINI_TALK_BACKEND_URL", "TALK_BACKEND_URL"}, ""), "Nextcloud Talk base URL for operator-to-Nextcloud calls")
 	fs.StringVar(&cfg.PublishSink, "sink", envOrDefaultAny([]string{"CASSINI_PUBLISH_SINK"}, ""), "where published meetings are delivered (known sinks: "+strings.Join(publishSinkNames(), ", ")+"; default "+defaultPublishSink+")")
@@ -802,12 +802,12 @@ func loadConfig(args []string, stderr io.Writer) (Config, int, error) {
 	fs.IntVar(&cfg.MaxRecordWorkers, "max-record-workers", defaultMaxRecordWorkers, "maximum concurrent record workers")
 	fs.IntVar(&cfg.MaxBuildWorkers, "max-build-workers", defaultMaxBuildWorkers, "maximum concurrent build workers")
 	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), `Cassini Operator runs the V2 live-record job API and worker runtime.
+		fmt.Fprint(fs.Output(), `Zirmeto Operator runs the V2 live-record job API and worker runtime.
 
 Usage:
-  cassini-operator
-  cassini-operator --bind 0.0.0.0:4000
-  cassini-operator --base-path /operator --db ./cassini-operator/runtime/jobs.sqlite3
+  zirmeto-operator
+  zirmeto-operator --bind 0.0.0.0:4000
+  zirmeto-operator --base-path /operator --db ./zirmeto-operator/runtime/jobs.sqlite3
 
 Commands:
   `+backfillSearchCommand+`      index meetings published before the search index existed
@@ -849,7 +849,7 @@ Flags:
 	cfg.DBPath = resolveConfigPath(repoRoot, cfg.DBPath)
 	cfg.WorkRoot = resolveConfigPath(repoRoot, cfg.WorkRoot)
 	cfg.SiteRoot = resolveConfigPath(repoRoot, cfg.SiteRoot)
-	cfg.CassiniBin = resolveConfigPath(repoRoot, cfg.CassiniBin)
+	cfg.ZirmetoBin = resolveConfigPath(repoRoot, cfg.ZirmetoBin)
 	cfg.TalkBackendURL = strings.TrimRight(strings.TrimSpace(cfg.TalkBackendURL), "/")
 	if cfg.ProcessingPolicy != "" && cfg.ProcessingPolicy != policyAuto && cfg.ProcessingPolicy != policyConcurrent && cfg.ProcessingPolicy != policyRecordingFirst {
 		return Config{}, 2, fmt.Errorf("unknown processing policy %q", cfg.ProcessingPolicy)
@@ -877,11 +877,11 @@ Flags:
 	if err := validateArtifactRetentionName(cfg.ArtifactRetention); err != nil {
 		return Config{}, 2, err
 	}
-	if strings.TrimSpace(cfg.CassiniBin) == "" {
-		return Config{}, 2, errors.New("--cassini-bin must not be empty")
+	if strings.TrimSpace(cfg.ZirmetoBin) == "" {
+		return Config{}, 2, errors.New("--zirmeto-bin must not be empty")
 	}
-	if err := validateExecutable(cfg.CassiniBin); err != nil {
-		return Config{}, 2, fmt.Errorf("cassini binary: %w", err)
+	if err := validateExecutable(cfg.ZirmetoBin); err != nil {
+		return Config{}, 2, fmt.Errorf("zirmeto binary: %w", err)
 	}
 
 	return cfg, 0, nil
@@ -951,16 +951,16 @@ func resolveConfigPath(base, path string) string {
 
 func defaultOperatorDataRoot(repoRoot string) string {
 	if strings.TrimSpace(repoRoot) != "" {
-		return filepath.Join(repoRoot, "cassini-operator", "runtime")
+		return filepath.Join(repoRoot, "zirmeto-operator", "runtime")
 	}
-	return "/var/lib/cassini-operator"
+	return "/var/lib/zirmeto-operator"
 }
 
-func defaultCassiniBinPath(repoRoot string) string {
+func defaultZirmetoBinPath(repoRoot string) string {
 	if strings.TrimSpace(repoRoot) != "" {
-		return filepath.Join(repoRoot, "bin", "cassini")
+		return filepath.Join(repoRoot, "bin", "zirmeto")
 	}
-	return "/usr/local/bin/cassini"
+	return "/usr/local/bin/zirmeto-nc"
 }
 
 func normalizeBasePath(value string) (string, error) {
@@ -1156,7 +1156,7 @@ func NewRuntime(ctx context.Context, store *Store, cfg Config, journal *supportJ
 // Every goroutine NewRuntime spawns must be registered on workerWG, or this
 // promise is only partly kept. It covers the build workers, the seal worker,
 // the publish worker and the requeue dispatcher — the four that write under
-// WorkRoot. D-583 removed the detached `cassini pack` goroutine this used to
+// WorkRoot. D-583 removed the detached `zirmeto-nc pack` goroutine this used to
 // wait on separately; sealing is now one of those registered workers.
 // searchDeps hands the search route the index and a live view of the operator's
 // configured aliases. Reading them under the same lock every other settings
@@ -1401,7 +1401,7 @@ func newHTTPHandler(logger *log.Logger, rt *Runtime, exappCfg ExAppConfig) http.
 	// background; their files are only enumerated, and rewritten by the
 	// worker above once an administrator asks (recorded_at_migration.go).
 	rt.startRecordedAtIndexBackfill(logger)
-	// The MCP server (D-813): agents outside Cassini read meetings as the
+	// The MCP server (D-813): agents outside Zirmeto read meetings as the
 	// person who connected them. A sibling of insights on the ROOT mux —
 	// appinfo/info.xml declares `^mcp\/?$`, POST, USER — so it sits inside the
 	// AppAPI middleware that names the caller. Nil, and unmounted, wherever no
@@ -1465,7 +1465,7 @@ func requireBearerToken(token string, next http.Handler) http.Handler {
 		if len(auth) <= len(prefix) ||
 			!strings.EqualFold(auth[:len(prefix)], prefix) ||
 			subtle.ConstantTimeCompare([]byte(strings.TrimSpace(auth[len(prefix):])), expected) != 1 {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="cassini-operator"`)
+			w.Header().Set("WWW-Authenticate", `Bearer realm="zirmeto-operator"`)
 			writeJSONError(w, http.StatusUnauthorized, "missing or invalid bearer token")
 			return
 		}
@@ -1633,7 +1633,7 @@ func (rt *Runtime) runRecordJob(job Job, req TriggerRequest) {
 	finishedAt := nowUTCString()
 	if err != nil {
 		rt.logger.Printf("record failed id=%s: %v", job.ID, err)
-		// A no-audio run is a failure, but "cassini record: exit status 4"
+		// A no-audio run is a failure, but "zirmeto-nc record: exit status 4"
 		// says nothing to the person who pressed Record. Store the real
 		// reason; the app turns it into "No audio was captured. Were all
 		// participants muted?".
@@ -1802,7 +1802,7 @@ func findRepoRoot() (string, error) {
 		if looksLikeRepoRoot(repoRoot) {
 			return repoRoot, nil
 		}
-		return "", fmt.Errorf("CASSINI_REPO_ROOT=%q is not a Cassini repo root", repoRoot)
+		return "", fmt.Errorf("CASSINI_REPO_ROOT=%q is not a Zirmeto repo root", repoRoot)
 	}
 
 	cwd, err := os.Getwd()
@@ -1825,10 +1825,10 @@ func looksLikeRepoRoot(dir string) bool {
 	if dir == "" {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(dir, "cassini-go-recorder", "go.mod")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "zirmeto-go-recorder", "go.mod")); err != nil {
 		return false
 	}
-	if _, err := os.Stat(filepath.Join(dir, "bin", "cassini")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, "bin", "zirmeto")); err != nil {
 		return false
 	}
 	return true
@@ -2602,7 +2602,7 @@ func writeJSONError(w http.ResponseWriter, status int, message string) {
 // writeCodedJSONError is writeJSONError for a refusal a reader sees as a
 // sentence: error stays the English, and error_code lets the app word it in
 // the reader's language (D-921). Every Doctor code is in
-// cassini-app/src/operator/doctorCatalog.json (doctor_catalog_test.go); the
+// zirmeto-app/src/operator/doctorCatalog.json (doctor_catalog_test.go); the
 // webhook settings' codes are the Webhooks panel's own, listed in
 // docs/events.md.
 func writeCodedJSONError(w http.ResponseWriter, status int, code, message string) {

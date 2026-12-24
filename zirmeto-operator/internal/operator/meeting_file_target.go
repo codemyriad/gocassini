@@ -10,7 +10,7 @@ import (
 )
 
 // Where a meeting's file is now (#475). The ledger records the path a
-// meeting's file had when Cassini last saw it, but people can rename or move
+// meeting's file had when Zirmeto last saw it, but people can rename or move
 // the file in Files at any time: a path is only a hint, the Nextcloud file id
 // is the meeting's file.
 

@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -26,7 +26,7 @@ type MeetingBundleManifest struct {
 	Title string `json:"title,omitempty"`
 	// RoomToken and RoomName name the conversation the recording came from —
 	// for Talk, the room token and its display name. The operator stamps them
-	// alongside Title after the build, and `cassini pack` derives the published
+	// alongside Title after the build, and `zirmeto-nc pack` derives the published
 	// room id from them (D-622). Empty means "no known room", which is the
 	// normal state for a bundle built from a file rather than a call.
 	//
@@ -38,7 +38,7 @@ type MeetingBundleManifest struct {
 	RoomName  string `json:"room_name,omitempty"`
 	// JobID and AttemptNumber name the operator job and attempt that built the
 	// bundle (D-640), stamped by the same call that stamps the room. They exist
-	// here so `cassini publish <bundle>` — the path that packs a bundle without
+	// here so `zirmeto-nc publish <bundle>` — the path that packs a bundle without
 	// going through the seal — carries the same provenance the seal does.
 	JobID            string            `json:"job_id,omitempty"`
 	AttemptNumber    int               `json:"attempt_number,omitempty"`
@@ -67,7 +67,7 @@ func PrepareMeetingBundle(outDir string) (MeetingBundle, error) {
 	}
 	bundle := MeetingBundle{
 		RootDir:      rootDir,
-		ManifestPath: filepath.Join(rootDir, "cassini.json"),
+		ManifestPath: filepath.Join(rootDir, "zirmeto.json"),
 	}
 	if err := writeMeetingManifest(bundle, MeetingBundleManifest{
 		State: bundleStatePreparing,
@@ -107,13 +107,13 @@ func LoadMeetingBundle(path string) (LoadedMeetingBundle, bool, error) {
 
 	root := path
 	if !info.IsDir() {
-		if filepath.Base(path) != "cassini.json" {
+		if filepath.Base(path) != "zirmeto.json" {
 			return LoadedMeetingBundle{}, false, nil
 		}
 		root = filepath.Dir(path)
 	}
 
-	manifestPath := filepath.Join(root, "cassini.json")
+	manifestPath := filepath.Join(root, "zirmeto.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		if os.IsNotExist(err) {

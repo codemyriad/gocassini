@@ -1,9 +1,9 @@
-# Cassini deployment bundle
+# Zirmeto deployment bundle
 
 This folder is the repo-root Docker Compose bundle for:
 
-- `cassini-operator`
-- `cassini-viewer`
+- `zirmeto-operator`
+- `zirmeto-viewer`
 
 ## Quickstart
 
@@ -17,7 +17,7 @@ The resolver selects the newest stable source release advertised by
 `ffmpeg.org` each time this command runs. Passing the resolved version as a
 build argument prevents Docker from reusing an older cached `latest` layer.
 The built image records the selected source and checksum in
-`/opt/cassini/ffmpeg/BUILDINFO`; image smoke tests exercise Cassini's required
+`/opt/zirmeto/ffmpeg/BUILDINFO`; image smoke tests exercise Zirmeto's required
 formats, filters, Opus encode/remux/decode path, and shared-library closure.
 
 Default browser surfaces (published on loopback only):
@@ -27,7 +27,7 @@ Default browser surfaces (published on loopback only):
 
 This bundle has no control-panel service. For the complete in-Nextcloud app,
 use the [installed ExApp quick start](../docs/quick-start.md). To develop the
-Operator UI against this standalone backend, run [cassini-app](../cassini-app/README.md)
+Operator UI against this standalone backend, run [zirmeto-app](../zirmeto-app/README.md)
 with its Vite proxy pointing at port 4000.
 
 ## Network exposure
@@ -81,7 +81,7 @@ openssl rand -hex 32
 > freshly generated secret (update both the operator `.env` and the Talk
 > recording-backend configuration).
 
-When using Cassini as a Nextcloud Talk recording backend, configure Talk with the
+When using Zirmeto as a Nextcloud Talk recording backend, configure Talk with the
 same `CASSINI_TALK_RECORDING_SECRET` value and a backend URL that is reachable
 from the Nextcloud container. For the repo harness this is usually the Docker
 bridge gateway, for example `http://172.17.0.1:4000`, not
@@ -90,7 +90,7 @@ containerized Nextcloud cannot reach the bridge gateway address, so either set
 `CASSINI_PUBLISH_ADDRESS` to that gateway address (for example `172.17.0.1`)
 or use the host-network override below.
 
-Cassini now defaults Nextcloud Talk recording jobs to `hpb-internal` mode.
+Zirmeto now defaults Nextcloud Talk recording jobs to `hpb-internal` mode.
 For that mode, set `CASSINI_TALK_SIGNALING_INTERNAL_SECRET` to the standalone
 signaling server `internalsecret` value. Use `talkAuthMode=guest-participant`
 only as an explicit fallback.
@@ -117,14 +117,14 @@ Nextcloud container can reach, for example `http://172.18.0.1:4000`.
 
 By default the bundle uses Docker-managed named volumes:
 
-- `cassini_operator_state`
-- `cassini_published_site`
+- `zirmeto_operator_state`
+- `zirmeto_published_site`
 
 The operator state volume also retains installed transcription models and VAD.
 Transcription defaults to Off. See [model configuration and offline pack/import](../docs/proposals/optional-transcription-model-storage/implementation.md).
 
-The shared published-site storage is mounted at `/srv/cassini-site`.
-The live deployed site is the child directory `/srv/cassini-site/published`, so the operator can atomically swap `published/` during promotion while the viewer mounts the same shared storage read-only.
+The shared published-site storage is mounted at `/srv/zirmeto-site`.
+The live deployed site is the child directory `/srv/zirmeto-site/published`, so the operator can atomically swap `published/` during promotion while the viewer mounts the same shared storage read-only.
 
 ## Operator startup (site seeding)
 
@@ -135,17 +135,17 @@ Before starting the operator process, the operator container's entrypoint prepar
 3. migrates an older flat site layout into `published/` when necessary;
 4. seeds an initial empty live site if `published/catalog.json` is missing.
 
-The seeded site is minimal but complete — `index.html`, `assets/`, an empty `catalog.json`, and a site-level `cassini.json` — so the viewer starts and serves an empty catalog before any meeting has been published.
+The seeded site is minimal but complete — `index.html`, `assets/`, an empty `catalog.json`, and a site-level `zirmeto.json` — so the viewer starts and serves an empty catalog before any meeting has been published.
 
-The seeded-site check uses `catalog.json` (not `index.html`) as its sentinel: `cassini publish` is lightweight by default and writes `catalog.json` + `meetings/` without a viewer shell, so gating on `index.html` would treat a real published site as unseeded and wipe it. In this standalone compose deployment the sibling `cassini-viewer` (nginx) serves the shell from the shared volume, so the operator image sets `CASSINI_PUBLISH_REBUILD_VIEWER=1` to keep publish self-contained (shell embedded). The Nextcloud ExApp image leaves this unset and serves the shell from the image instead (`CASSINI_VIEWER_DIST`).
+The seeded-site check uses `catalog.json` (not `index.html`) as its sentinel: `zirmeto-nc publish` is lightweight by default and writes `catalog.json` + `meetings/` without a viewer shell, so gating on `index.html` would treat a real published site as unseeded and wipe it. In this standalone compose deployment the sibling `zirmeto-viewer` (nginx) serves the shell from the shared volume, so the operator image sets `CASSINI_PUBLISH_REBUILD_VIEWER=1` to keep publish self-contained (shell embedded). The Nextcloud ExApp image leaves this unset and serves the shell from the image instead (`CASSINI_VIEWER_DIST`).
 
 ## Bind-mount override
 
 If you want host-visible storage instead of the default named volumes, set absolute paths in `.env`:
 
 ```dotenv
-CASSINI_OPERATOR_STATE_STORAGE=/absolute/path/to/cassini-operator-state
-CASSINI_PUBLISHED_SITE_STORAGE=/absolute/path/to/cassini-published-site-storage
+CASSINI_OPERATOR_STATE_STORAGE=/absolute/path/to/zirmeto-operator-state
+CASSINI_PUBLISHED_SITE_STORAGE=/absolute/path/to/zirmeto-published-site-storage
 ```
 
 Then run the same command:

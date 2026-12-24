@@ -19,7 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	ann "cassini-annotations"
+	ann "zirmeto-annotations"
 )
 
 // Changing a tag across the meetings the caller can read (D-746): its colour

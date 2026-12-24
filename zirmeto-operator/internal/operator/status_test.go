@@ -577,14 +577,14 @@ func TestBearerTokenSkipsAppAPIAuthenticatedRequests(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
 	rt.cfg.APIToken = "sekrit-token"
-	exapp := ExAppConfig{Active: true, AppID: "gocassini", AppVersion: "0.1.0", AppSecret: "app-secret"}
+	exapp := ExAppConfig{Active: true, AppID: "zirmeto", AppVersion: "0.1.0", AppSecret: "app-secret"}
 	handler := newHTTPHandler(log.New(ioDiscard{}, "", 0), rt, exapp)
 
 	// A request the AppAPI middleware authenticated needs no bearer token:
 	// the Nextcloud proxy path keeps working with the token set.
 	proxied := httptest.NewRequest(http.MethodGet, "/jobs", nil)
 	proxied.Header.Set("AUTHORIZATION-APP-API", encodeAppAPIAuth("admin", "app-secret"))
-	proxied.Header.Set("EX-APP-ID", "gocassini")
+	proxied.Header.Set("EX-APP-ID", "zirmeto")
 	proxied.Header.Set("EX-APP-VERSION", "0.1.0")
 	proxiedRec := httptest.NewRecorder()
 	handler.ServeHTTP(proxiedRec, proxied)
@@ -606,12 +606,12 @@ func TestJobMutationLogsIncludeAppAPIUser(t *testing.T) {
 	logger := log.New(logBuf, "", 0)
 	rt, cleanup := newTestRuntimeWithLogger(t, logger)
 	defer cleanup()
-	exapp := ExAppConfig{Active: true, AppID: "gocassini", AppVersion: "0.1.0", AppSecret: "app-secret"}
+	exapp := ExAppConfig{Active: true, AppID: "zirmeto", AppVersion: "0.1.0", AppSecret: "app-secret"}
 	handler := newHTTPHandler(logger, rt, exapp)
 
 	withAuth := func(req *http.Request) *http.Request {
 		req.Header.Set("AUTHORIZATION-APP-API", encodeAppAPIAuth("alice", "app-secret"))
-		req.Header.Set("EX-APP-ID", "gocassini")
+		req.Header.Set("EX-APP-ID", "zirmeto")
 		req.Header.Set("EX-APP-VERSION", "0.1.0")
 		return req
 	}
@@ -844,7 +844,7 @@ func TestStatusHandlerReportsSpeechRuntimeStatus(t *testing.T) {
 	rt.setSettings(STTSettings{TranscriptionEnabled: true, ActiveModel: modelParakeetUltraFp32, Quality: sttQualityBalanced, Source: sttSourceUser})
 	rt.computeProbe = func(device string) (bool, string) { return probeComputeDevice(device) }
 
-	// 1. Test with speechRuntimeProbe stubbed to true (Cassini runtime)
+	// 1. Test with speechRuntimeProbe stubbed to true (Zirmeto runtime)
 	rt.speechRuntimeProbe = func() (bool, bool) { return true, true }
 	rec := httptest.NewRecorder()
 	rt.statusHandler(rec, httptest.NewRequest(http.MethodGet, "/status", nil))
@@ -878,16 +878,16 @@ func TestStatusHandlerReportsSpeechRuntimeStatus(t *testing.T) {
 	if resp.STT.RuntimeSupportsModel == nil || *resp.STT.RuntimeSupportsModel {
 		t.Fatalf("expected runtime_supports_model=false, got %#v", resp.STT.RuntimeSupportsModel)
 	}
-	if !strings.Contains(resp.STT.Warning, "Cassini sherpa runtime 2.0.1") {
+	if !strings.Contains(resp.STT.Warning, "Zirmeto sherpa runtime 2.0.1") {
 		t.Fatalf("expected warning naming the runtime Ultra needs, got %q", resp.STT.Warning)
 	}
 	if !resp.OK {
 		t.Fatalf("unpatched runtime warning must NOT set ok=false: %#v", resp)
 	}
 
-	// 3. Test with fallback buildinfo file when CassiniBin is unset
+	// 3. Test with fallback buildinfo file when ZirmetoBin is unset
 	rt.speechRuntimeProbe = nil
-	rt.cfg.CassiniBin = ""
+	rt.cfg.ZirmetoBin = ""
 	tmp := t.TempDir()
 	infoUnpatched := filepath.Join(tmp, "buildinfo-unpatched.txt")
 	if err := os.WriteFile(infoUnpatched, []byte("sherpa=1.13.7\n"), 0o644); err != nil {
@@ -903,18 +903,18 @@ func TestStatusHandlerReportsSpeechRuntimeStatus(t *testing.T) {
 		t.Fatalf("expected runtime_supports_model=false via buildinfo fallback, got %#v", resp.STT.RuntimeSupportsModel)
 	}
 
-	// 4. Test with CassiniBin executing a mock cassini binary
+	// 4. Test with ZirmetoBin executing a mock zirmeto binary
 	// The fixture emits what `doctor --json` emits. It used to echo the prose
 	// the probe grepped — which is the contract D-798 replaced, and the fact
 	// that a TEST had to encode a human sentence is the clearest sign it was
 	// the wrong one. The summary here is deliberately not the real wording:
 	// nothing may depend on it.
-	fakeBin := writeFakeCassini(t, `cat <<'JSON'
+	fakeBin := writeFakeZirmeto(t, `cat <<'JSON'
 [{"id":"speech.runtime","status":"ok","summary":"any wording at all"}]
 JSON
 `)
 	rt.speechRuntimeProbe = nil
-	rt.cfg.CassiniBin = fakeBin
+	rt.cfg.ZirmetoBin = fakeBin
 	rec = httptest.NewRecorder()
 	rt.statusHandler(rec, httptest.NewRequest(http.MethodGet, "/status", nil))
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
@@ -940,7 +940,7 @@ func TestSpeechRuntimeProbeCoalescesUnknownAndRetries(t *testing.T) {
 	rt.speechRuntimeProbe = nil
 	t.Setenv(envNativeBuildInfo, filepath.Join(t.TempDir(), "missing"))
 	calls := filepath.Join(t.TempDir(), "calls")
-	rt.cfg.CassiniBin = writeFakeCassini(t, "echo call >> '"+calls+"'\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "echo call >> '"+calls+"'\n")
 	var wg sync.WaitGroup
 	for i := 0; i < 12; i++ {
 		wg.Add(1)
@@ -972,7 +972,7 @@ func TestSpeechRuntimeProbeCoalescesUnknownAndRetries(t *testing.T) {
 
 // D-798: the probe reads a doctor check BY ID, not by grepping its prose.
 //
-// The stub stands in for `cassini doctor --target build --json`. What matters
+// The stub stands in for `zirmeto-nc doctor --target build --json`. What matters
 // is that rewording a summary cannot change the answer, which is what the
 // marker-matching this replaced could not promise.
 func TestSpeechRuntimeProbeReadsTheCheckByID(t *testing.T) {
@@ -1006,7 +1006,7 @@ func TestSpeechRuntimeProbeLeavesAnAbsentCheckUnknown(t *testing.T) {
 func writeFakeDoctor(t *testing.T, body string) string {
 	t.Helper()
 	dir := t.TempDir()
-	path := filepath.Join(dir, "cassini")
+	path := filepath.Join(dir, "zirmeto")
 	script := "#!/bin/sh\ncat <<'JSON'\n" + body + "\nJSON\n"
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatalf("write fake doctor: %v", err)

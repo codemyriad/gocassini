@@ -172,9 +172,9 @@ describe("retention reminder in the app", () => {
   it("leaves the app usable and confirms unchanged defaults in Storage", async () => {
     await open();
     await expect.element(reminder()).toBeVisible();
-    expect(host.querySelector(".cassini-app-content")!.hasAttribute("inert")).toBe(false);
-    const frame = host.querySelector(".cassini-app-frame")!.getBoundingClientRect();
-    const shell = host.querySelector(".cassini-shell")!.getBoundingClientRect();
+    expect(host.querySelector(".zirmeto-app-content")!.hasAttribute("inert")).toBe(false);
+    const frame = host.querySelector(".zirmeto-app-frame")!.getBoundingClientRect();
+    const shell = host.querySelector(".zirmeto-shell")!.getBoundingClientRect();
     expect(Math.abs(shell.bottom - frame.bottom)).toBeLessThan(1);
     expect(page.getByRole("dialog").all()).toHaveLength(0);
     await page.getByRole("button", { name: "Operator", exact: true }).click();
@@ -259,7 +259,7 @@ describe("retention reminder in the app", () => {
     Object.assign(saved.nextcloud.meetings, { forever: false, count: 30, unit: "days" });
     const before = structuredClone(saved);
     await open();
-    await expect.element(reminder()).toHaveTextContent("Choose how long Cassini keeps recordings");
+    await expect.element(reminder()).toHaveTextContent("Choose how long Zirmeto keeps recordings");
     expect(reminder().element().textContent).not.toContain("indefinitely");
     await page.getByRole("button", { name: "Dismiss", exact: true }).click();
     await expect.element(reminder()).not.toBeInTheDocument();
@@ -380,8 +380,8 @@ describe("retention reminder in the app", () => {
 
   it("keeps account creation and Nextcloud password confirmation in Publish pipeline", async () => {
     access.ok = false;
-    access.service_account = { exists: false, user: "cassini" };
-    access.setup = [{ id: "account", action: "create_user", browser: true, args: { user: "cassini" } }];
+    access.service_account = { exists: false, user: "zirmeto" };
+    access.setup = [{ id: "account", action: "create_user", browser: true, args: { user: "zirmeto" } }];
     await open("#surface=operator&panel=pipeline");
     Object.assign((window as unknown as { OC: Record<string, unknown> }).OC, { PasswordConfirmation: {
       requiresPasswordConfirmation: () => true,

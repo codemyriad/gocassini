@@ -12,7 +12,7 @@ import (
 )
 
 // The meeting mix (meeting.webm) is the only Opus encode a meeting gets:
-// `cassini pack` copies its packets into the published .opus untouched, so the
+// `zirmeto-nc pack` copies its packets into the published .opus untouched, so the
 // settings chosen here decide what every published meeting costs to store.
 //
 // They are also part of the meeting's identity. Annotations (the tags and
@@ -23,7 +23,7 @@ import (
 // previous version. So encode policies are versioned by name, a released
 // policy is never changed in place (a new behaviour gets a new name), and a
 // rebuild of an existing meeting asks for the policy that meeting was built
-// with (`cassini build --audio-encode`, which the operator passes on reruns).
+// with (`zirmeto-nc build --audio-encode`, which the operator passes on reruns).
 const (
 	// AudioEncodeFixed64k is the encode every meeting got before D-850:
 	// 64 kb/s VBR (variable bitrate: 64 kb/s is the average target, quiet

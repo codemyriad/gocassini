@@ -64,10 +64,10 @@ func TestBackfillTopicsRefusesWhileSwitchedOff(t *testing.T) {
 			rt := topicsCommandInstall(t, true, tc.settings)
 			t.Setenv(envNextcloudURL, "http://127.0.0.1:9")
 			t.Setenv(envAppSecret, "secret")
-			t.Setenv(envAppID, "gocassini")
+			t.Setenv(envAppID, "zirmeto")
 			t.Setenv(envAppPersistentStorage, "")
 			t.Setenv("CASSINI_OPERATOR_DB_PATH", rt.cfg.DBPath)
-			t.Setenv("CASSINI_BIN", topicsPreviewCassiniBin(t, rt))
+			t.Setenv("CASSINI_BIN", topicsPreviewZirmetoBin(t, rt))
 			var stdout, stderr bytes.Buffer
 			code := runBackfillTopics(context.Background(), nil, &stdout, &stderr)
 			if code != 3 || !strings.Contains(stderr.String(), tc.refusal) || !strings.Contains(stderr.String(), "nothing was queued") {

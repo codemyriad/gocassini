@@ -1,4 +1,4 @@
-# Cassini Go Recorder - Development Guide
+# Zirmeto Go Recorder - Development Guide
 
 ## Scope
 
@@ -20,7 +20,7 @@ Legacy `.csr` archives remain available for simulate mode and compatibility tool
 - audio: `.ogg` (Opus)
 - video: `.ivf` (VP8)
 - remuxed per-session `.mkv`
-6. Compose final multi-track MKV with session start offsets and embedded Cassini metadata.
+6. Compose final multi-track MKV with session start offsets and embedded Zirmeto metadata.
 7. Keep intermediates by default for forensics in a unique non-hidden temp directory.
 8. Optionally write a legacy JSON report next to the final output (`<final>.json`).
 
@@ -89,11 +89,11 @@ both images (for example Debian Bookworm). CUDA also needs the NVIDIA
 container runtime and host `nvidia-smi`. Set `MODEL` to an existing decoded
 Cohere Transcribe 2 Nano Q4_K_M GGUF. The recorder checks its SHA-256.
 For a first run, the public catalogue file can be prepared explicitly with
-`curl -fsSL https://dist.gocassini.com/models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst | zstd -d > model.gguf`.
+`curl -fsSL https://dist.zirmeto.talk/models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst | zstd -d > model.gguf`.
 
 ```bash
 MODEL="$PWD/model.gguf"
-image=ghcr.io/codemyriad/gocassini
+image=ghcr.io/codemyriad/zirmeto-nc
 python3 harness/bin/benchmark-cohere.py cpu "$image:latest" "$MODEL" > cpu.json
 python3 harness/bin/benchmark-cohere.py cuda "$image:latest-cuda" "$MODEL" > cuda.json
 ```
@@ -133,4 +133,4 @@ daemon so the host information and process IDs refer to the same machine.
   Validation and hashing happen outside the timed interval.
 
 Run the offline checks with `python3 harness/bin/test-benchmark-cohere.py`
-and `go -C cassini-go-recorder test ./internal/transcribe -run '^TestCohereBenchmarkReport$'`.
+and `go -C zirmeto-go-recorder test ./internal/transcribe -run '^TestCohereBenchmarkReport$'`.

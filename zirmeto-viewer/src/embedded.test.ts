@@ -79,22 +79,22 @@ describe("captureViewerBaseFrom", () => {
     const scripts = [
       { src: "https://nc.example.com/index.php/csrfprotection.js" },
       {
-        src: "https://nc.example.com/index.php/apps/app_api/proxy/gocassini/ui/viewer.js",
+        src: "https://nc.example.com/index.php/apps/app_api/proxy/zirmeto/ui/viewer.js",
       },
     ];
     expect(captureViewerBaseFrom(scripts)).toBe(
-      "https://nc.example.com/index.php/apps/app_api/proxy/gocassini/",
+      "https://nc.example.com/index.php/apps/app_api/proxy/zirmeto/",
     );
   });
 
   it("tolerates a cache-busting query suffix on the src", () => {
     const scripts = [
       {
-        src: "https://nc.example.com/index.php/apps/app_api/proxy/gocassini/ui/viewer.js?v=42",
+        src: "https://nc.example.com/index.php/apps/app_api/proxy/zirmeto/ui/viewer.js?v=42",
       },
     ];
     expect(captureViewerBaseFrom(scripts)).toBe(
-      "https://nc.example.com/index.php/apps/app_api/proxy/gocassini/",
+      "https://nc.example.com/index.php/apps/app_api/proxy/zirmeto/",
     );
   });
 
@@ -119,7 +119,7 @@ describe("captureViewerBase", () => {
     const doc = {
       scripts: [
         {
-          src: "https://nc.example.com/index.php/apps/app_api/proxy/gocassini/ui/viewer.js",
+          src: "https://nc.example.com/index.php/apps/app_api/proxy/zirmeto/ui/viewer.js",
         },
       ],
     } as unknown as Document;
@@ -128,7 +128,7 @@ describe("captureViewerBase", () => {
     captureViewerBase(doc, win);
 
     expect(win.__CASSINI_VIEWER_BASE__).toBe(
-      "https://nc.example.com/index.php/apps/app_api/proxy/gocassini/",
+      "https://nc.example.com/index.php/apps/app_api/proxy/zirmeto/",
     );
   });
 
@@ -194,7 +194,7 @@ describe("ensureShadowAppRoot", () => {
         if (id === "content") {
           return content;
         }
-        // #cassini-shadow-host only exists after ensureShadowAppRoot appends it;
+        // #zirmeto-shadow-host only exists after ensureShadowAppRoot appends it;
         // #app lives in the shadow tree, which document.getElementById can't see.
         const roots = [content, body].filter(Boolean) as StubEl[];
         for (const root of roots) {
@@ -219,13 +219,13 @@ describe("ensureShadowAppRoot", () => {
   it("mounts #app inside a shadow root under #content and injects the stylesheet", () => {
     const { doc, content } = makeStubDoc({ withContent: true });
     const cssHref =
-      "https://nc.example.com/index.php/apps/app_api/proxy/gocassini/ui/viewer.css";
+      "https://nc.example.com/index.php/apps/app_api/proxy/zirmeto/ui/viewer.css";
     const appRoot = ensureShadowAppRoot(doc, cssHref) as unknown as StubEl;
 
     // The shadow HOST is in the light DOM under #content; #app is NOT (it lives
     // in the shadow tree), proving the SPA is isolated from NC chrome.
     const host = (content as unknown as StubEl).children.find(
-      (c) => c.id === "cassini-shadow-host",
+      (c) => c.id === "zirmeto-shadow-host",
     );
     expect(host).toBeDefined();
     expect(host?.children.some((c) => c.id === "app")).toBe(false);
@@ -242,11 +242,11 @@ describe("ensureShadowAppRoot", () => {
     const { doc, body } = makeStubDoc({ withContent: false });
     const appRoot = ensureShadowAppRoot(
       doc,
-      "https://nc.example.com/index.php/apps/app_api/proxy/gocassini/ui/viewer.css",
+      "https://nc.example.com/index.php/apps/app_api/proxy/zirmeto/ui/viewer.css",
     ) as unknown as StubEl;
     expect(appRoot.id).toBe("app");
     const host = (body as unknown as StubEl).children.find(
-      (c) => c.id === "cassini-shadow-host",
+      (c) => c.id === "zirmeto-shadow-host",
     );
     expect(host?.shadowRoot?.children.some((c) => c.id === "app")).toBe(true);
   });
@@ -255,7 +255,7 @@ describe("ensureShadowAppRoot", () => {
     const { doc, content } = makeStubDoc({ withContent: true });
     ensureShadowAppRoot(doc, "");
     const host = (content as unknown as StubEl).children.find(
-      (c) => c.id === "cassini-shadow-host",
+      (c) => c.id === "zirmeto-shadow-host",
     );
     expect(host?.shadowRoot?.children.some((c) => c.rel === "stylesheet")).toBe(false);
     expect(host?.shadowRoot?.children.some((c) => c.id === "app")).toBe(true);

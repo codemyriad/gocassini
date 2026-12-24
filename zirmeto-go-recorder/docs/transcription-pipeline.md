@@ -8,7 +8,7 @@ This document describes the post-recording transcription pipeline that turns a f
 
 | Layer | Files | Owns |
 |---|---|---|
-| CLI surface | `cmd/cassini/main.go`, `internal/cassini/cli.go`, `internal/cassini/build.go` | Argument parsing, `cassini build` subcommand, output-path policy |
+| CLI surface | `cmd/zirmeto-nc/main.go`, `internal/zirmeto/cli.go`, `internal/zirmeto/build.go` | Argument parsing, `zirmeto-nc build` subcommand, output-path policy |
 | Pipeline orchestration | `internal/transcribe/transcribe.go` | The 10-step build flow described below |
 | Audio + STT | `internal/transcribe/audio.go`, `models.go`, `stt.go` | ffmpeg probe/mix, model download/cache, sherpa-onnx recognizer |
 | Segmentation + format | `internal/transcribe/format.go` | Segment assembly, JSON/VTT emitters, manifest writer |
@@ -50,13 +50,13 @@ After a successful build, `outputDir` contains:
   manifest.json                   (always)
 ```
 
-The viewer (`cassini-viewer`) treats `summary.md`, `captions.vtt`, and `chapters.vtt` as **optional** sidecars — see `probeOptionalText` in `cassini-viewer/src/viewer/loadArtifact.ts`. A 404 is tolerated; the UI falls back to a "no summary" state. This is what makes step 9's warn-and-skip semantics safe end-to-end.
+The viewer (`zirmeto-viewer`) treats `summary.md`, `captions.vtt`, and `chapters.vtt` as **optional** sidecars — see `probeOptionalText` in `zirmeto-viewer/src/viewer/loadArtifact.ts`. A 404 is tolerated; the UI falls back to a "no summary" state. This is what makes step 9's warn-and-skip semantics safe end-to-end.
 
-The portable `.opus` packer (`internal/cassini/portable_meeting.go`) embeds the audio, the transcripts, and — when the bundle carries one — `summary.md` as a manifest attachment plus summary metadata (`format`, `templateVersion`, `model`), so a published file carries its summary inside.
+The portable `.opus` packer (`internal/zirmeto/portable_meeting.go`) embeds the audio, the transcripts, and — when the bundle carries one — `summary.md` as a manifest attachment plus summary metadata (`format`, `templateVersion`, `model`), so a published file carries its summary inside.
 
-For files sealed **before** summaries existed, `cassini meetings summarize <meeting.opus>` backfills one without re-running transcription: it reads the transcript back out of the file, makes the same single LLM call `cassini build` would make (configured by the same environment variables), and rewrites the metadata through the stage-verify-rename path with the audio bytes untouched. A file that already carries a summary is skipped unless `--force` replaces it, and a backfilled summary is recognisable by `provenance.meetingSummary.source = "backfill"` in the manifest.
+For files sealed **before** summaries existed, `zirmeto-nc meetings summarize <meeting.opus>` backfills one without re-running transcription: it reads the transcript back out of the file, makes the same single LLM call `zirmeto-nc build` would make (configured by the same environment variables), and rewrites the metadata through the stage-verify-rename path with the audio bytes untouched. A file that already carries a summary is skipped unless `--force` replaces it, and a backfilled summary is recognisable by `provenance.meetingSummary.source = "backfill"` in the manifest.
 
-The same command takes a meeting **bundle** (`cassini meetings summarize ./current/<job>.meeting`): it writes `summary.md` and the manifest entries a build with summaries on would have written, so sealing the bundle again carries the summary into the meeting file. The operator uses this, not the `.opus` path, because speaker edits and republishes seal again from the bundle. A bundle whose transcription did not complete is skipped. `--estimate` calls no model and writes nothing: it reports the words each summary would read and roughly how many input tokens that is, so the cost can be shown first; `--json` prints the reports as one JSON array.
+The same command takes a meeting **bundle** (`zirmeto-nc meetings summarize ./current/<job>.meeting`): it writes `summary.md` and the manifest entries a build with summaries on would have written, so sealing the bundle again carries the summary into the meeting file. The operator uses this, not the `.opus` path, because speaker edits and republishes seal again from the bundle. A bundle whose transcription did not complete is skipped. `--estimate` calls no model and writes nothing: it reports the words each summary would read and roughly how many input tokens that is, so the cost can be shown first; `--json` prints the reports as one JSON array.
 
 Step 9 records its outcome in the manifest as `processing.meetingSummary` beside `processing.transcription`: `completed` (with the model), `skipped` (`disabled`, `not_configured`, `no_transcript`) or `failed` (`llm_failed`; the error itself stays in the build log). A missing summary can therefore be told apart from one that was switched off or failed. When the model was called, `startedAt` and `finishedAt` (UTC, milliseconds) bracket the call, so the summary's time can be told apart from the transcription's inside one build. The bundle `meetings summarize` writes the same two fields, and `speakers apply` reports a rewrite's as `summaryStartedAt` and `summaryFinishedAt`. Files sealed before this was recorded carry no `meetingSummary`, which asserts nothing.
 
@@ -75,7 +75,7 @@ The summary call reads the shared auth (`OPENROUTER_API_KEY`) and base URL (`OPE
 **The base URL is the switch, not the key.** `IsConfigured()` requires a base URL and an unset kill-switch; the API key is optional, because a self-hosted OpenAI-compatible server (llama.cpp, vLLM, Ollama) usually has none. When the key is empty the `Authorization` header is omitted entirely rather than sent as an empty bearer token, which some self-hosted servers reject. With no base URL, the summary step is skipped silently.
 
 Summarisation is the only LLM step in the automatic build pipeline. On-demand
-insights run separately through `cassini insight run`. Transcript text is never
+insights run separately through `zirmeto-nc insight run`. Transcript text is never
 rewritten by a model: the words a reader sees are the words the decoder
 produced.
 
@@ -123,7 +123,7 @@ Relevant environment variables read by `DefaultBuildConfig()` include:
 
 V4 introduces step 9 — meeting summary generation — and nothing else in the pipeline shape. Specifically:
 
-- **No new artifact contract.** `summary.md` is plain markdown. The contract is the V0 template in `internal/insight/workflows/prompts/summarise-template.v0.md`, which the summary step reads from the workflow registry (D-718) rather than embedding a second copy — so the bytes the pipeline sends and the bytes `cassini insight workflows` lists are the same file, and a change to it is caught by the prompt gate in `lint.yml`.
+- **No new artifact contract.** `summary.md` is plain markdown. The contract is the V0 template in `internal/insight/workflows/prompts/summarise-template.v0.md`, which the summary step reads from the workflow registry (D-718) rather than embedding a second copy — so the bytes the pipeline sends and the bytes `zirmeto-nc insight workflows` lists are the same file, and a change to it is caught by the prompt gate in `lint.yml`.
 - **No new dependencies.** Reuses `ChatCompletion` from `llm.go`.
 - **Summary provenance travels with the artifact.** `manifest.json` lists `summary.md` and records the model that produced it; the portable packer carries both into the sealed `.opus`.
 - **No new CLI flags.** Operators set an endpoint (`LLM_BASE_URL`, or `OPENROUTER_API_KEY` which implies the OpenRouter one) and optionally `SUMMARY_MODEL`, and the summary path turns on automatically. With no endpoint, step 9 is skipped silently; `CASSINI_SUMMARY_DISABLED=1` also skips it.
@@ -134,13 +134,13 @@ The acceptance criteria from D-242 map to:
 | AC | Where it lives |
 |---|---|
 | Pipeline produces summary in V0 template format | `summary.go` → `summarySystemPrompt` splices the registry's `summarise` prompt (`internal/insight/workflows/prompts/summarise*.v0.md`); tests pin both ends |
-| Summary renders correctly in V3 viewer | `summary.md` written next to other artifacts; viewer's optional-sidecar logic (`probeOptionalText` in `cassini-viewer/src/viewer/loadArtifact.ts`) already handles it |
+| Summary renders correctly in V3 viewer | `summary.md` written next to other artifacts; viewer's optional-sidecar logic (`probeOptionalText` in `zirmeto-viewer/src/viewer/loadArtifact.ts`) already handles it |
 | Disabling summary generation does not break pipeline | `SummaryLLM.IsConfigured()` gate in `writeSummaryArtifact`; warn-and-skip on errors |
 | Summary written alongside transcript artifacts | `os.WriteFile(filepath.Join(outputDir, "summary.md"), …)` in `writeSummaryArtifact` |
 
 ## Reading order if you are new to the pipeline
 
-1. `cmd/cassini/main.go` and `internal/cassini/build.go` — how the CLI reaches the pipeline
+1. `cmd/zirmeto-nc/main.go` and `internal/zirmeto/build.go` — how the CLI reaches the pipeline
 2. `internal/transcribe/transcribe.go` — the orchestrator, top-to-bottom
 3. `internal/transcribe/format.go` — the artifact contracts (transcript JSON, captions, manifest)
 4. `internal/transcribe/llm.go` — the LLM HTTP layer
@@ -170,7 +170,7 @@ describes that mode.
 
 Parakeet Ultra (FP32 and INT8, Moondream's post-training of Parakeet v3) runs
 on sherpa-onnx 2.0.1's NeMo frontend with upstream's log guard (provenance
-`nativeFrontend: "nemo-log-guard"`), which replaced Cassini's reference
+`nativeFrontend: "nemo-log-guard"`), which replaced Zirmeto's reference
 frontend of the 1.13.7 runtimes. With hints re-enabled, FP32 uses modified beam
 search and vocabulary hints on participant tracks. The INT8 bundle is
 published without `bpe.vocab` and decodes greedily either way: it cannot encode
@@ -228,7 +228,7 @@ be applied is always visible in the manifest rather than silently ignored.
 
 Packet timing and decoded PCM timing can differ: Opus pre-skip consumes samples
 across packets, including sparse packets separated by mute gaps. Before rebasing
-a late track with `asetpts=PTS-STARTPTS`, Cassini probes its first decoded frame
+a late track with `asetpts=PTS-STARTPTS`, Zirmeto probes its first decoded frame
 and restores that frame's timestamp with a separate streaming silence prefix.
 Using the first packet instead can shift subsequent speech minutes earlier.
 The separate prefix retains compatibility with FFmpeg 4.4, whose resampler can

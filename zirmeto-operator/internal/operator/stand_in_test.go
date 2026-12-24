@@ -49,7 +49,7 @@ build*)
   for a in "$@"; do [ "$prev" = "--out" ] && out="$a"; prev="$a"; done
   mkdir -p "$out"
   env | grep '^CASSINI_STT_' | sort > "$r/build-env"
-  echo '{}' > "$out/cassini.json"
+  echo '{}' > "$out/zirmeto.json"
   echo '{"processing":{"transcription":{"status":"completed"}}}' > "$out/manifest.json" ;;
 *) exit 2 ;;
 esac
@@ -62,7 +62,7 @@ func standInRuntime(t *testing.T, ultraInstalled, ultraReady, v3Installed, v3Rea
 	t.Helper()
 	rt := modelTestRuntime(t)
 	cpuOnly(t)
-	if err := os.WriteFile(rt.cfg.CassiniBin, []byte(standInScript), 0o755); err != nil {
+	if err := os.WriteFile(rt.cfg.ZirmetoBin, []byte(standInScript), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	writeStandInInventory(t, rt, deviceCPU, ultraInstalled, ultraReady, v3Installed, v3Ready)
@@ -432,7 +432,7 @@ func TestDisposalJobUsesV3StandInAndStillQueuesUltra(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(meeting, "cassini.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(meeting, "zirmeto.json")); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(rt.cfg.ModelCacheRoot, "build-env"))
@@ -731,7 +731,7 @@ func TestModelJobProbeWaitsForARunningBuild(t *testing.T) {
 	}
 }
 
-// A `cassini models import` run outside the operator can finish Ultra and
+// A `zirmeto-nc models import` run outside the operator can finish Ultra and
 // remove v3 between admission's inventory read and its v3 check. The failed
 // check then must not cost an ordinary recording its transcript: Ultra is
 // ready by then, and the build uses it.
@@ -756,7 +756,7 @@ func TestStandInGoneBecauseUltraBecameReadyUsesUltra(t *testing.T) {
 }
 
 // `models list` reads the current models before the retired ones, without a
-// lock, so a `cassini models import` run outside the operator can finish Ultra
+// lock, so a `zirmeto-nc models import` run outside the operator can finish Ultra
 // and remove v3 between the two: admission then sees Ultra not installed and
 // no v3 to stand in, so no check runs and fails. An ordinary recording still
 // must not go without a transcript: Ultra is ready by then, and the build uses

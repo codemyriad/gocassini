@@ -8,8 +8,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"gocassini/internal/app"
-	"gocassini/internal/config"
+	"zirmeto-nc/internal/app"
+	"zirmeto-nc/internal/config"
 )
 
 func main() {

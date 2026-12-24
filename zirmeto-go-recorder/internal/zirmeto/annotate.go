@@ -1,7 +1,6 @@
-package cassini
+package zirmeto
 
 import (
-	annotations "cassini-annotations"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -17,20 +16,21 @@ import (
 	"slices"
 	"strings"
 	"time"
+	annotations "zirmeto-annotations"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
-// `cassini annotate` reads and writes the tags and marks a recording carries in
+// `zirmeto-nc annotate` reads and writes the tags and marks a recording carries in
 // its own manifest (manifest.annotations), on retag's stage-verify-rename path:
 // the audio is copied, never re-encoded; nothing outside `annotations` changes;
 // a batch is one write, and a batch that changes nothing writes nothing.
 //
 // The operator runs this binary rather than importing it, so the result
 // document and the exit codes are a contract with
-// cassini-operator/internal/operator/annotate_cli.go. Change both sides together.
+// zirmeto-operator/internal/operator/annotate_cli.go. Change both sides together.
 
-const annotateResultFormat = "cassini.annotate.result.v1"
+const annotateResultFormat = "zirmeto.annotate.result.v1"
 
 const (
 	annotateExitRuntime    = 1
@@ -129,12 +129,12 @@ func runAnnotate(ctx context.Context, args []string, stdin io.Reader, stdout, st
 
 func printAnnotateUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  cassini annotate show  <file.opus> [--json]
-  cassini annotate apply <file.opus> --ops <ops.json|-> --actor-id <id>
+  zirmeto-nc annotate show  <file.opus> [--json]
+  zirmeto-nc annotate apply <file.opus> --ops <ops.json|-> --actor-id <id>
                          [--actor-kind person|agent] [--operation-id <id>]
                          [--expect-revision N] [--tag-namespace <urn:uuid:...>]
                          [--out <path>] [--json]
-  cassini annotate carry <delivered.opus> <sealed.opus> --out <path> [--json]
+  zirmeto-nc annotate carry <delivered.opus> <sealed.opus> --out <path> [--json]
 
 Read and write the tags and marks a portable .opus carries in its manifest
 (manifest.annotations). The audio is copied, never re-encoded, nothing outside
@@ -219,12 +219,12 @@ func finishAnnotate(name string, result annotateResult, err error, emitJSON bool
 // ---------------------------------------------------------------- show
 
 func runAnnotateShow(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini annotate show", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc annotate show", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	emitJSON := fs.Bool("json", false, "print the result document instead of a summary")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini annotate show ./Meeting.opus [--json]
+  zirmeto-nc annotate show ./Meeting.opus [--json]
 
 Print the tags and marks a portable .opus carries. Changes nothing.
 
@@ -249,7 +249,7 @@ func annotateShow(path string, stderr io.Writer) (annotateResult, error) {
 	}
 	if source.unsupported != nil {
 		// A reader ignores a format it does not know; the recording is fine.
-		fmt.Fprintf(stderr, "cassini annotate show: %v; reporting no marks\n", source.unsupported)
+		fmt.Fprintf(stderr, "zirmeto-nc annotate show: %v; reporting no marks\n", source.unsupported)
 	}
 	result := newAnnotateResult(source.audioDigest())
 	result.Unsupported = source.unsupported != nil
@@ -273,7 +273,7 @@ func runAnnotateApply(ctx context.Context, args []string, stdin io.Reader, stdou
 		outPath        string
 		emitJSON       bool
 	)
-	fs := flag.NewFlagSet("cassini annotate apply", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc annotate apply", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&opsPath, "ops", "", `the ops document, {"ops":[...]}: a file, or - for stdin (required)`)
 	fs.StringVar(&actorID, "actor-id", "", "who is marking: the authenticated user id (required)")
@@ -285,11 +285,11 @@ func runAnnotateApply(ctx context.Context, args []string, stdin io.Reader, stdou
 	fs.BoolVar(&emitJSON, "json", false, "print the result document instead of a summary")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini annotate apply ./Meeting.opus --ops ./ops.json --actor-id alice
-  echo '{"ops":[...]}' | cassini annotate apply ./Meeting.opus --ops - --actor-id alice --json
+  zirmeto-nc annotate apply ./Meeting.opus --ops ./ops.json --actor-id alice
+  echo '{"ops":[...]}' | zirmeto-nc annotate apply ./Meeting.opus --ops - --actor-id alice --json
 
 Apply a batch of ops to the tags and marks a portable .opus carries, as one
-rewrite. See "cassini annotate --help" for the ops and the exit codes.
+rewrite. See "zirmeto-nc annotate --help" for the ops and the exit codes.
 
 `)
 		fs.PrintDefaults()
@@ -514,13 +514,13 @@ func annotateApply(ctx context.Context, req annotateApplyRequest) (annotateResul
 func runAnnotateCarry(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var outPath string
 	var emitJSON bool
-	fs := flag.NewFlagSet("cassini annotate carry", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc annotate carry", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&outPath, "out", "", "output .opus (required; must not be the sealed file)")
 	fs.BoolVar(&emitJSON, "json", false, "print the result document instead of a summary")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini annotate carry ./delivered.opus ./sealed.opus --out ./outgoing.opus [--json]
+  zirmeto-nc annotate carry ./delivered.opus ./sealed.opus --out ./outgoing.opus [--json]
 
 Write the marks the delivered copy carries into a copy of the sealed file, so
 a republish does not replace every mark with a file that has none. The sealed

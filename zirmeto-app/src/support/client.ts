@@ -1,6 +1,6 @@
-import { resolvePublishedUrl } from "cassini-viewer/dataProvider";
+import { resolvePublishedUrl } from "zirmeto-viewer/dataProvider";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import { loadConfig } from "../operator/config";
 
 type CatalogDiagnostic = {
@@ -71,6 +71,6 @@ export async function requestSupportBundle(
     throw new SupportDownloadError(get(LL).app.operator.support_bundle.error_incomplete());
   }
   const disposition = response.headers.get("Content-Disposition") ?? "";
-  const filename = /filename="(cassini-support-(?:(?:original|scrubbed)-)?[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}\.zip)"/.exec(disposition)?.[1] ?? `cassini-support-${privacy}.zip`;
+  const filename = /filename="(zirmeto-support-(?:(?:original|scrubbed)-)?[0-9]{8}T[0-9]{6}Z-[0-9a-f]{12}\.zip)"/.exec(disposition)?.[1] ?? `zirmeto-support-${privacy}.zip`;
   return { blob, filename, administrator };
 }

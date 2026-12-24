@@ -19,23 +19,23 @@ import (
 func TestRecordingSharesUseCallerAndOCSEnvelope(t *testing.T) {
 	var calls []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("OCS-APIRequest") != "true" || r.Header.Get("EX-APP-ID") != "cassini" {
+		if r.Header.Get("OCS-APIRequest") != "true" || r.Header.Get("EX-APP-ID") != "zirmeto" {
 			t.Errorf("missing AppAPI share headers: %+v", r.Header)
 		}
 		calls = append(calls, r.Method+" "+r.URL.RequestURI()+" "+r.Header.Get("AUTHORIZATION-APP-API"))
 		switch {
 		case r.Method == http.MethodGet && r.URL.Query().Get("shared_with_me") == "true":
-			_, _ = io.WriteString(w, `{"ocs":{"meta":{"status":"ok","statuscode":100},"data":[{"id":"9","share_type":0,"uid_file_owner":"cassini","file_source":42,"permissions":1,"path":"/Shares/a.opus"}]}}`)
+			_, _ = io.WriteString(w, `{"ocs":{"meta":{"status":"ok","statuscode":100},"data":[{"id":"9","share_type":0,"uid_file_owner":"zirmeto","file_source":42,"permissions":1,"path":"/Shares/a.opus"}]}}`)
 		case r.Method == http.MethodGet:
 			_, _ = io.WriteString(w, `{"ocs":{"meta":{"status":"ok","statuscode":100},"data":[]}}`)
 		case r.Method == http.MethodPost:
 			if got := r.FormValue("permissions"); got != "17" {
 				t.Errorf("permissions = %q", got)
 			}
-			if got := r.FormValue("path"); got != "/CassiniRecordings/meetings/a.opus" {
+			if got := r.FormValue("path"); got != "/ZirmetoRecordings/meetings/a.opus" {
 				t.Errorf("path = %q", got)
 			}
-			if got := r.FormValue("note"); got != "Recording of a. Open it in Cassini." {
+			if got := r.FormValue("note"); got != "Recording of a. Open it in Zirmeto." {
 				t.Errorf("note = %q", got)
 			}
 			_, _ = io.WriteString(w, `{"ocs":{"meta":{"status":"ok","statuscode":100},"data":{"id":"10","share_type":0,"permissions":17}}}`)
@@ -44,7 +44,7 @@ func TestRecordingSharesUseCallerAndOCSEnvelope(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	got, err := cfg.receivedShares(context.Background(), server.Client(), "alice")
 	if err != nil || len(got) != 1 || got[0].FileSource != 42 {
 		t.Fatalf("received shares = %+v, %v", got, err)
@@ -52,10 +52,10 @@ func TestRecordingSharesUseCallerAndOCSEnvelope(t *testing.T) {
 	if p, err := got[0].recipientPath(); err != nil || p != "Shares/a.opus" {
 		t.Fatalf("recipient path = %q, %v", p, err)
 	}
-	if _, err := cfg.ownerSharesForPath(context.Background(), server.Client(), "CassiniRecordings/meetings/a.opus"); err != nil {
+	if _, err := cfg.ownerSharesForPath(context.Background(), server.Client(), "ZirmetoRecordings/meetings/a.opus"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cfg.createRecordingShare(context.Background(), server.Client(), "CassiniRecordings/meetings/a.opus", sharePrincipal{Type: "user", ID: "alice"}, ncShareRead|ncShareReshare, "Recording of a. Open it in Cassini."); err != nil {
+	if _, err := cfg.createRecordingShare(context.Background(), server.Client(), "ZirmetoRecordings/meetings/a.opus", sharePrincipal{Type: "user", ID: "alice"}, ncShareRead|ncShareReshare, "Recording of a. Open it in Zirmeto."); err != nil {
 		t.Fatal(err)
 	}
 	if len(calls) != 3 || !strings.Contains(calls[0], "shared_with_me=true") || !strings.Contains(calls[1], "path=") {
@@ -75,7 +75,7 @@ func TestRecordingShareRefusalsFailClosed(t *testing.T) {
 		_, _ = fmt.Fprint(w, `{"ocs":{"meta":{"status":"failure","statuscode":403,"message":"sharing disabled"},"data":[]}}`)
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	if _, err := cfg.receivedShares(context.Background(), server.Client(), "alice"); err == nil || !strings.Contains(err.Error(), "sharing disabled") {
 		t.Fatalf("refusal = %v", err)
 	}
@@ -107,7 +107,7 @@ func TestPublicShareFallsBackToReadWhenInstanceRefusesResharing(t *testing.T) {
 		_, _ = io.WriteString(w, `{"ocs":{"meta":{"status":"ok","statuscode":200},"data":`+list+`}}`)
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	if _, err := cfg.reconcileRecordingShares(context.Background(), server.Client(), ncRecordingsRoot+"/meetings/a.opus", []sharePrincipal{{Type: "user", ID: "alice"}}, true, sharePublish, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestRecordingSharesKeepValidRecipientsWhenOneIsRefused(t *testing.T) {
 	defer ncAccessSubstrate.reset()
 	ncAccessSubstrate.reset()
 	journal := newSupportJournal(t.TempDir())
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret", supportJournal: journal}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret", supportJournal: journal}
 	audience := []sharePrincipal{{Type: "user", ID: "alice"}, {Type: "user", ID: "bob"}, {Type: "user", ID: "carol"}}
 	skipped, err := cfg.reconcileRecordingShares(context.Background(), server.Client(), ncRecordingsRoot+"/meetings/a.opus", audience, false, sharePublish, "")
 	if err != nil {
@@ -223,7 +223,7 @@ func TestRecordingShareSkipsARefusedGroupAudience(t *testing.T) {
 	ncAccessSubstrate.reset()
 	t.Cleanup(ncAccessSubstrate.reset)
 	server, shared := refusingShareServer(t, "staff", "design-team")
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	audience := []sharePrincipal{{Type: "user", ID: "alice"}, {Type: "group", ID: "staff"}, {Type: "circle", ID: "design-team"}, {Type: "user", ID: "carol"}}
 	skipped, err := cfg.reconcileRecordingShares(context.Background(), server.Client(), ncRecordingsRoot+"/meetings/a.opus", audience, false, sharePublish, "")
 	if err != nil {
@@ -246,7 +246,7 @@ func TestRecordingShareSkipsARefusedGroupAudience(t *testing.T) {
 // be given it.
 func TestRecordingShareFailsWhenTheStarterIsRefused(t *testing.T) {
 	server, shared := refusingShareServer(t, "alice")
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	audience := []sharePrincipal{{Type: "user", ID: "alice"}, {Type: "user", ID: "bob"}, {Type: "user", ID: "carol"}}
 	skipped, err := cfg.reconcileRecordingShares(context.Background(), server.Client(), ncRecordingsRoot+"/meetings/a.opus", audience, false, sharePublish, "")
 	var refused *starterShareRefusedError
@@ -287,7 +287,7 @@ func TestRecordingShareStillFailsOnAnOutage(t *testing.T) {
 		_, _ = io.WriteString(w, `{"ocs":{"meta":{"status":"ok","statuscode":100},"data":[{"id":1,"share_type":0,"share_with":"alice","permissions":1}]}}`)
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	audience := []sharePrincipal{{Type: "user", ID: "alice"}, {Type: "group", ID: "staff"}}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -303,7 +303,7 @@ func TestImportStillFailsOnARefusedGroup(t *testing.T) {
 	ncAccessSubstrate.reset()
 	t.Cleanup(ncAccessSubstrate.reset)
 	server, _ := refusingShareServer(t, "staff", "bob")
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	audience := []sharePrincipal{{Type: "user", ID: "alice"}, {Type: "user", ID: "bob"}, {Type: "group", ID: "staff"}}
 	if _, err := cfg.reconcileRecordingShares(context.Background(), server.Client(), ncRecordingsRoot+"/meetings/a.opus", audience, true, shareImport, ""); err == nil || !strings.Contains(err.Error(), "staff") {
 		t.Fatalf("a refused group did not fail the import: %v", err)

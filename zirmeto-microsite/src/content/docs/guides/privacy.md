@@ -1,15 +1,15 @@
 ---
 title: Privacy and data processing
-description: What Cassini stores, where it lives, what leaves your infrastructure and when, and what happens on deletion.
+description: What Zirmeto stores, where it lives, what leaves your infrastructure and when, and what happens on deletion.
 source: docs/privacy.md
 copied: "2026-10-09"
 ---
 
-This page is the single reference for an administrator deciding whether Cassini
-is acceptable for their instance: what data Cassini stores, where it lives,
+This page is the single reference for an administrator deciding whether Zirmeto
+is acceptable for their instance: what data Zirmeto stores, where it lives,
 what (if anything) leaves your infrastructure, and what happens on deletion.
 
-Cassini records Nextcloud Talk meetings, transcribes them, optionally summarizes
+Zirmeto records Nextcloud Talk meetings, transcribes them, optionally summarizes
 them, and publishes a readable archive. Recording and transcription happen
 entirely within your own infrastructure. The only steps that send data to a third
 party are the ones that call a language model — the automatic meeting summary,
@@ -21,7 +21,7 @@ configure an LLM endpoint, and all send text, never audio.
 
 | Step                           | Where it runs                                             | Data leaves your infrastructure? |
 | ------------------------------ | --------------------------------------------------------- | -------------------------------- |
-| Recording the call             | Local (the Cassini container)                             | No                               |
+| Recording the call             | Local (the Zirmeto container)                             | No                               |
 | Transcription (speech-to-text) | Local (Parakeet / Parakeet Ultra / Silero VAD models)     | No                               |
 | Speaker labels                 | Local (from Talk signaling, not audio analysis)           | No                               |
 | Separating voices on a shared device | Local, only when someone asks for one participant (Nemotron diarization) | No                   |
@@ -37,7 +37,7 @@ on your own network too.
 
 ## Video capture consent
 
-Cassini records audio only by default. An administrator can explicitly enable
+Zirmeto records audio only by default. An administrator can explicitly enable
 **Capture video** in **Operator → Publish pipeline**. Reviewing or dismissing the
 retention reminder does not change this choice. Saving capture settings applies
 to subsequent recordings; a recording already admitted keeps its original
@@ -47,7 +47,7 @@ With the default, the recorder requests audio without video, declines video in
 each negotiated answer, and rejects video at the capture writer. Audio control
 traffic (RTCP, ICE and DTLS) still flows. With **Capture video** enabled, camera
 video is retained in the source session and multitrack `recording.mkv` on the
-Cassini server. Published `.opus` meeting files still contain audio only. Source
+Zirmeto server. Published `.opus` meeting files still contain audio only. Source
 retention controls how long that retained video stays on the server; capture
 consent and retention are independent settings.
 
@@ -60,16 +60,16 @@ historical video.
 ## Speech-model downloads
 
 Transcription is optional and starts off. An explicit installation downloads model
-files and VAD from `dist.gocassini.com`; it sends no recordings or transcripts.
+files and VAD from `dist.zirmeto.talk`; it sends no recordings or transcripts.
 The voice separation model (Nemotron 3 Diarization, about 62 MiB) is a separate
 optional download in the same Settings section, fetched the same way and only
 when an administrator asks for it.
 The CDN receives ordinary download requests from the server. Installed revisions
-are reused across upgrades. `cassini models import` accepts manually transferred
+are reused across upgrades. `zirmeto-nc models import` accepts manually transferred
 files without internet access; `CASSINI_DISALLOW_MODEL_DOWNLOAD=1` prevents model
-network acquisition. See the [model operator guide](https://github.com/codemyriad/gocassini/blob/main/docs/proposals/optional-transcription-model-storage/implementation.md).
+network acquisition. See the [model operator guide](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/proposals/optional-transcription-model-storage/implementation.md).
 
-## What Cassini stores
+## What Zirmeto stores
 
 A recorded meeting moves through capture → build → publish, and each stage writes
 artifacts:
@@ -100,7 +100,7 @@ artifacts:
   the published summary still uses Talk's name. Once a device's voices are separated, the published file also
   carries the original transcript byte for byte, and keeps that participant,
   under Talk's name, in its speaker list next to the voices.
-  See [Separating voices on a shared device](https://github.com/codemyriad/gocassini/blob/main/docs/speaker-separation.md).
+  See [Separating voices on a shared device](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/speaker-separation.md).
 - **Summaries** — an optional `summary.md`, produced only when the LLM step is
   enabled.
 - **Insight runs** — one row per insight requested over a set of meetings: who asked,
@@ -109,14 +109,14 @@ artifacts:
   was written. The answer itself is an ordinary file in the asker's Nextcloud
   Files, not an artifact on the app volume; the row, question included, stays on
   the app volume until that volume is deleted.
-- **Manifests** — internal bundle descriptors (`cassini.json`, `manifest.json`)
+- **Manifests** — internal bundle descriptors (`zirmeto.json`, `manifest.json`)
   recording each artifact's kind, state, and integrity hashes.
 - **Logs** — per-attempt operator logs (`record.log`, `build.log`, `seal.log`,
   `publish.log`), and for a speaker edit its `speakers/` directory (the edits
   document and the speaker turns it applied).
 - **Room audience** — for each Talk recording, the accounts, groups and teams
   that had access to the conversation while it was being recorded, captured when
-  the recording starts and again when it stops. It is who Cassini shares the
+  the recording starts and again when it stops. It is who Zirmeto shares the
   published recording with, so people added to the room later do not gain access
   to it. Guests, email invitees and federated participants are not recorded: they have no local
   account to grant, so there is nothing to keep. It lives on the job row, which
@@ -132,24 +132,24 @@ artifacts:
 - **Working artifacts and the operator database** live on the app's own
   **AppAPI persistent volume** (`APP_PERSISTENT_STORAGE`), under the operator
   work root. They are not exposed to Nextcloud users and are not covered by
-  Nextcloud's file access controls — they are internal to the Cassini container.
+  Nextcloud's file access controls — they are internal to the Zirmeto container.
 - **Published recordings** are written to the private
-  `cassini/CassiniRecordings/meetings` folder in Nextcloud Files. Cassini creates
+  `zirmeto/ZirmetoRecordings/meetings` folder in Nextcloud Files. Zirmeto creates
   file shares for the local people, groups and Teams captured from the Talk
   room. This includes invited people who did not join the call. Guests without
   a Nextcloud account receive no share.
 
 ### Who can read a published recording
 
-Nextcloud's **current file shares** determine who can see a meeting. Cassini
+Nextcloud's **current file shares** determine who can see a meeting. Zirmeto
 builds the meeting list from the caller's shares and reads each recording as
 that caller, so Nextcloud checks each read. A local metadata index supplies
 card details but cannot grant access. For public Talk rooms, participants may
-share onward when the instance permits it; Cassini does not create a public
+share onward when the instance permits it; Zirmeto does not create a public
 link. Nextcloud's behavior for downstream reshares applies.
 
 An older archive is not migrated automatically. See
-[Recording access and cutover](https://github.com/codemyriad/gocassini/blob/main/docs/direct-shares-cutover.md) for the manual steps.
+[Recording access and cutover](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/direct-shares-cutover.md) for the manual steps.
 Deleting the private recording from Nextcloud Files removes that copy under
 Nextcloud's retention and backup policies.
 
@@ -174,13 +174,13 @@ transcript now names. **Any reader of the meeting triggers it**, not an
 administrator, and what is sent is the meeting's whole transcript **with the
 names that reader typed**. Like the build's summary, it uses the summary step's
 endpoint and the instance's key, so the provider sees this deployment, not the
-person; Cassini records who saved the edit. It is skipped when there is no
+person; Zirmeto records who saved the edit. It is skipped when there is no
 endpoint or the summary step is switched off (the recording is republished with
 its old summary). Saving edits that change nobody's words or name sends nothing.
 Typed names are personal data about the people named: your notices to meeting
 participants should cover them.
 
-**3. An insight**, when somebody in the Cassini app picks meetings and asks a
+**3. An insight**, when somebody in the Zirmeto app picks meetings and asks a
 question of them. This sends transcripts to a model **on a person's command,
 from inside the app**, for a question they choose, and it is worth stating
 plainly rather than leaving to be discovered:
@@ -200,15 +200,15 @@ plainly rather than leaving to be discovered:
 - **Who it is attributable to.** The call uses the endpoint and API key
   configured for the **instance**, not credentials belonging to the asker. At
   your LLM provider the request therefore arrives as this deployment, and the
-  provider cannot distinguish which of your people asked it. Cassini's own
+  provider cannot distinguish which of your people asked it. Zirmeto's own
   records do: each run stores who created it. If your provider's terms or your
   own policy require per-person attribution to a third party, this feature does
   not give it to you.
 - **Where the answer lands.** The document is written into the asker's **own**
   Nextcloud Files, under their account, and follows Nextcloud's access controls
   from there. It is not written beside the recordings — that folder is read-only
-  to everyone but the `cassini` service account — and it is not shared with
-  anyone by Cassini.
+  to everyone but the `zirmeto` service account — and it is not shared with
+  anyone by Zirmeto.
 
 If the endpoint is external, its operator processes what it receives under its
 own terms; review them before configuring it. Call audio and the recording itself
@@ -251,7 +251,7 @@ Controls:
 - **A local model for insights, a hosted one for summaries (or the reverse).**
   The summary step and the insight step each resolve their own endpoint, so one
   can be pointed at a local model without the other. Which endpoint an insight
-  will actually reach is reported by `GET <cassini>/operator/settings/llm` as
+  will actually reach is reported by `GET <zirmeto>/operator/settings/llm` as
   `effective.insight`, with `inherited = true` whenever it is not the insight
   step's own — which is how an administrator checks it rather than inferring it.
 - **`CASSINI_SUMMARY_DISABLED`** — keep the endpoint configured but stop
@@ -259,8 +259,8 @@ Controls:
   does not disable insights; leave the endpoint unset if the intent is that
   nothing calls a model at all.
 
-See [Summarisation & the privacy caveat](https://github.com/codemyriad/gocassini/blob/main/docs/README.md#summarisation--the-privacy-caveat)
-and the [env-var reference](https://github.com/codemyriad/gocassini/blob/main/docs/exapp-talk-env-vars.md) for the full set of knobs.
+See [Summarisation & the privacy caveat](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/README.md#summarisation--the-privacy-caveat)
+and the [env-var reference](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/exapp-talk-env-vars.md) for the full set of knobs.
 
 ### Checking it, without being an administrator
 
@@ -269,7 +269,7 @@ the people whose meetings are being recorded should be able to check, and until
 now only an administrator could: the AI settings are ADMIN-only, as they must be,
 because they carry the endpoint and any optional key.
 
-So `GET <cassini>/setup`, which any logged-in Nextcloud user may read, answers it
+So `GET <zirmeto>/setup`, which any logged-in Nextcloud user may read, answers it
 directly:
 
 ```json
@@ -285,7 +285,7 @@ directly:
   no endpoint is configured, or none is switched on for a step to use.
 
 Both are one bit. Neither reports the endpoint, the model, or the key, and no
-other AI setting is readable without being an administrator. The Cassini app uses
+other AI setting is readable without being an administrator. The Zirmeto app uses
 these same two bits to explain itself rather than offering a control the reader
 could not use.
 
@@ -297,17 +297,17 @@ could not use.
   Silero VAD (ONNX Runtime). No audio and no transcript
   leaves your infrastructure for transcription.
 - **Speaker labels come from Talk, not from audio.** Each participant's label
-  comes from Talk's signaling server (participant join events). Cassini never
+  comes from Talk's signaling server (participant join events). Zirmeto never
   analyses voices on its own initiative and builds no voiceprints.
 - **Voice separation is on demand, local, and keeps no voice data.** When
-  somebody says several people shared one participant's device, Cassini runs a
+  somebody says several people shared one participant's device, Zirmeto runs a
   local diarization model over that one participant's own audio track, on the
-  Cassini server. It stores only the resulting turn timestamps, never audio
+  Zirmeto server. It stores only the resulting turn timestamps, never audio
   features or embeddings, so it cannot recognise a voice in another meeting.
   Names typed for the separated voices are saved in the recording's speaker
   list, where everyone who can open the recording sees them, and reach the
   summary endpoint when the summary is written again (see above).
-- **No telemetry or analytics.** Cassini does not phone home — it reports nothing
+- **No telemetry or analytics.** Zirmeto does not phone home — it reports nothing
   about you or your meetings.
 
 ## Deletion & uninstall
@@ -321,18 +321,18 @@ could not use.
   → Storage separately controls recordings, attempt history, current output and
   stage logs. The default is keep forever. Expiring source audio prevents reruns;
   job/attempt database rows remain. The delivered Nextcloud copy is independent.
-  See [Retention](https://github.com/codemyriad/gocassini/blob/main/docs/reference/artifacts-and-filesystem.md#retention).
+  See [Retention](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/reference/artifacts-and-filesystem.md#retention).
 - **A delivered attempt's staging copy is removed once Nextcloud accepts it**, so
   the full recording does not linger on the app volume outside the Nextcloud
   access model.
 - **Insight documents are ordinary Nextcloud files** in the account that asked
   for them. Deleting one deletes the answer; the run row on the app volume
   remains — with the question text on it — until the volume is deleted.
-- **Published recordings persist in Nextcloud Files** independently of Cassini.
-  Removing or disabling the Cassini app does not delete them; they are managed as
+- **Published recordings persist in Nextcloud Files** independently of Zirmeto.
+  Removing or disabling the Zirmeto app does not delete them; they are managed as
   ordinary Nextcloud files.
 - **Uninstalling the app keeps its data by default.**
-  `occ app_api:app:unregister gocassini` removes the Cassini container but
+  `occ app_api:app:unregister zirmeto` removes the Zirmeto container but
   **keeps** its persistent volume. The operator database and any un-pruned
   working artifacts stay until the volume is deleted. Adding **`--rm-data`** also
   deletes that volume, discarding the operator database and every working
@@ -343,9 +343,9 @@ could not use.
 
 - [Recording permissions](/docs/guides/who-can-see-a-recording) — the
   per-recording access-control model in detail.
-- [Env-var reference](https://github.com/codemyriad/gocassini/blob/main/docs/exapp-talk-env-vars.md) — every variable, including the
+- [Env-var reference](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/exapp-talk-env-vars.md) — every variable, including the
   LLM knobs.
-- [Artifacts and filesystem](https://github.com/codemyriad/gocassini/blob/main/docs/reference/artifacts-and-filesystem.md) — artifact
+- [Artifacts and filesystem](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/reference/artifacts-and-filesystem.md) — artifact
   types, the operator layout, and retention.
 
 ## Transcription-only publication and source deletion
@@ -362,5 +362,5 @@ mode, including while deletion is pending. The saved recording policy survives
 in job metadata and the published JSON provenance.
 
 Published transcripts, summaries, metadata and logs remain under their respective
-policies. This is deletion of Cassini-managed media, not a promise that audio
+policies. This is deletion of Zirmeto-managed media, not a promise that audio
 never touches disk or that external backups/snapshots are erased.

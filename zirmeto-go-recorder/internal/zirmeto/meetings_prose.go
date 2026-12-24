@@ -1,14 +1,14 @@
-package cassini
+package zirmeto
 
 import (
 	"strings"
 
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/transcribe"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // Prose derivation constants, chosen to land close to what the viewer renders
-// for the same meeting (cassini-viewer/src/viewer/portable.ts): a ~2.2s pause
+// for the same meeting (zirmeto-viewer/src/viewer/portable.ts): a ~2.2s pause
 // ends a paragraph, and a paragraph is capped so a monologue still breaks up.
 // They only affect where paragraphs break, never which words appear.
 const (

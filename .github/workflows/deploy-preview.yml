@@ -3,8 +3,8 @@ name: Deploy Preview
 # Branch-preview pipeline. Behavior:
 #   * UI-only changes always publish a per-branch viewer pointed at main's
 #     processed meetings (cheap, runs on ubuntu-26.04, parallel across branches).
-#   * Processing changes (cassini-go-recorder, scripts/process-recordings.sh,
-#     bin/cassini, or this workflow) DO NOT auto-reprocess. They publish a
+#   * Processing changes (zirmeto-go-recorder, scripts/process-recordings.sh,
+#     bin/zirmeto-nc, or this workflow) DO NOT auto-reprocess. They publish a
 #     UI-only preview unless the developer opts in by:
 #       - including [preview] or [preview:N] in the HEAD commit message, OR
 #       - dispatching the workflow with run_processing set to a positive int
@@ -104,10 +104,10 @@ jobs:
           ui_changed=false
           processing_changed=false
 
-          if echo "$CHANGED" | grep -qE '^(cassini-viewer/|\.github/workflows/deploy-preview\.yml$)'; then
+          if echo "$CHANGED" | grep -qE '^(zirmeto-viewer/|\.github/workflows/deploy-preview\.yml$)'; then
             ui_changed=true
           fi
-          if echo "$CHANGED" | grep -qE '^(cassini-annotations/|cassini-go-recorder/|deployment/sherpa/|scripts/process-recordings\.sh$|bin/cassini$|\.github/workflows/deploy-preview\.yml$)'; then
+          if echo "$CHANGED" | grep -qE '^(zirmeto-annotations/|zirmeto-go-recorder/|deployment/sherpa/|scripts/process-recordings\.sh$|bin/zirmeto-nc$|\.github/workflows/deploy-preview\.yml$)'; then
             processing_changed=true
           fi
 
@@ -229,7 +229,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          # Root lockfile: cassini-viewer is an npm workspace member, so the
+          # Root lockfile: zirmeto-viewer is an npm workspace member, so the
           # authoritative lockfile is the workspace root's, not its own [D-578].
           cache-dependency-path: package-lock.json
 
@@ -239,7 +239,7 @@ jobs:
           RCLONE_SHA256: b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7
         run: |
           set -euo pipefail
-          # ffmpeg supplies ffprobe, which cassini-viewer's export-static-meetings
+          # ffmpeg supplies ffprobe, which zirmeto-viewer's export-static-meetings
           # invokes per .opus to read its tags. ubuntu-26.04 doesn't ship it on
           # PATH by default for this action context.
           # ci-apt-update.sh, not a bare update: a vendor apt source we never
@@ -258,10 +258,10 @@ jobs:
       - name: Prepare paths
         run: |
           {
-            echo "SOURCE_CACHE=/tmp/cassini-source-${{ github.run_id }}"
-            echo "EXPORT_DIR=/tmp/cassini-export-${{ github.run_id }}"
+            echo "SOURCE_CACHE=/tmp/zirmeto-source-${{ github.run_id }}"
+            echo "EXPORT_DIR=/tmp/zirmeto-export-${{ github.run_id }}"
           } >> "$GITHUB_ENV"
-          mkdir -p "/tmp/cassini-source-${{ github.run_id }}"
+          mkdir -p "/tmp/zirmeto-source-${{ github.run_id }}"
 
       - name: Download main artifacts
         run: |
@@ -271,14 +271,14 @@ jobs:
       - name: Export branch preview bundle
         run: |
           set -euo pipefail
-          # Run from the workspace root, NOT cassini-viewer. The root
-          # package.json declares cassini-viewer a workspace member, so npm
+          # Run from the workspace root, NOT zirmeto-viewer. The root
+          # package.json declares zirmeto-viewer a workspace member, so npm
           # resolves the project root upward and reads the ROOT lockfile —
           # `npm ci` inside the member fails EUSAGE ("can only install with an
           # existing package-lock.json") even though that directory has one of
           # its own, which npm ignores in a workspace [D-578].
           npm ci
-          npm run export:meetings -w cassini-viewer -- \
+          npm run export:meetings -w zirmeto-viewer -- \
             --source-dir "$SOURCE_CACHE" \
             --output-dir "$EXPORT_DIR" \
             --recordings-base-url "$SOURCE_RECORDINGS_BASE_URL"
@@ -292,11 +292,11 @@ jobs:
       - name: Cleanup temp files
         if: always()
         run: |
-          rm -rf "/tmp/cassini-export-${{ github.run_id }}" || true
-          rm -rf "/tmp/cassini-source-${{ github.run_id }}" || true
+          rm -rf "/tmp/zirmeto-export-${{ github.run_id }}" || true
+          rm -rf "/tmp/zirmeto-source-${{ github.run_id }}" || true
 
   deploy-gpu:
-    # Processing path: builds GPU cassini-bin, downloads latest-N raw recordings,
+    # Processing path: builds GPU zirmeto-bin, downloads latest-N raw recordings,
     # runs sherpa-onnx STT on the LXC's NVIDIA GPU, publishes branch artifacts +
     # viewer. Serialized via the workflow-wide george-gpu concurrency group
     # (single GPU, ~8 GB VRAM headroom).
@@ -310,7 +310,7 @@ jobs:
       BRANCH: ${{ needs.detect.outputs.branch }}
       ENCODED_BRANCH: ${{ needs.detect.outputs.encoded_branch }}
       PREVIEW_COUNT: ${{ needs.detect.outputs.preview_count }}
-      PREVIEW_ROOT: /mnt/data/cassini/previews
+      PREVIEW_ROOT: /mnt/data/zirmeto/previews
       RCLONE_CONFIG_CODEMYRIAD_TYPE: s3
       RCLONE_CONFIG_CODEMYRIAD_PROVIDER: Cloudflare
       RCLONE_CONFIG_CODEMYRIAD_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -323,15 +323,15 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: cassini-go-recorder/go.mod
-          cache-dependency-path: cassini-go-recorder/go.sum
+          go-version-file: zirmeto-go-recorder/go.mod
+          cache-dependency-path: zirmeto-go-recorder/go.sum
 
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-          # Root lockfile: cassini-viewer is an npm workspace member, so the
+          # Root lockfile: zirmeto-viewer is an npm workspace member, so the
           # authoritative lockfile is the workspace root's, not its own [D-578].
           cache-dependency-path: package-lock.json
 
@@ -342,7 +342,7 @@ jobs:
             echo "RAW_DIR=${PREVIEW_ROOT}/${ENCODED_BRANCH}/raw"
             echo "PROC_DIR=${PREVIEW_ROOT}/${ENCODED_BRANCH}/processed"
             echo "CASSINI_CACHE_ROOT=${PREVIEW_ROOT}/${ENCODED_BRANCH}/.cache"
-            echo "EXPORT_DIR=/tmp/cassini-export-${{ github.run_id }}"
+            echo "EXPORT_DIR=/tmp/zirmeto-export-${{ github.run_id }}"
             echo "PREVIEW_FILES=/tmp/preview-files-${{ github.run_id }}.txt"
           } >> "$GITHUB_ENV"
 
@@ -358,11 +358,11 @@ jobs:
           nvidia-smi >/dev/null
           mkdir -p "$RAW_DIR" "$PROC_DIR" "$CASSINI_CACHE_ROOT"
 
-      - name: Build cassini-bin with GPU support
-        working-directory: cassini-go-recorder
+      - name: Build zirmeto-bin with GPU support
+        working-directory: zirmeto-go-recorder
         run: |
           set -euo pipefail
-          bash scripts/build-cassini-bin-gpu.sh
+          bash scripts/build-zirmeto-bin-gpu.sh
 
       - name: Clean per-branch RAW and PROC directories
         run: |
@@ -407,7 +407,7 @@ jobs:
           set -euo pipefail
           RECORDINGS_DIR="$RAW_DIR" \
           PROCESSED_DIR="$PROC_DIR" \
-          CASSINI_BIN="${GITHUB_WORKSPACE}/cassini-go-recorder/dist/cassini-bin" \
+          CASSINI_BIN="${GITHUB_WORKSPACE}/zirmeto-go-recorder/dist/zirmeto-bin" \
           CASSINI_CACHE_ROOT="$CASSINI_CACHE_ROOT" \
           bash scripts/process-recordings.sh
 
@@ -431,18 +431,18 @@ jobs:
       - name: Upload branch meeting artifacts
         run: |
           set -euo pipefail
-          # Exclude the per-meeting .cassini-work/ scratch directories that
+          # Exclude the per-meeting .zirmeto-work/ scratch directories that
           # process-recordings.sh leaves behind under PROC_DIR for resumption.
           rclone copy "${PROC_DIR}/" \
             "codemyriad:cassini-processed/${ENCODED_BRANCH}/meetings/" \
-            --exclude '.cassini-work/**'
+            --exclude '.zirmeto-work/**'
 
       - name: Export branch preview bundle
         run: |
           set -euo pipefail
-          # Workspace root, not cassini-viewer — see the deploy-ui job [D-578].
+          # Workspace root, not zirmeto-viewer — see the deploy-ui job [D-578].
           npm ci
-          npm run export:meetings -w cassini-viewer -- \
+          npm run export:meetings -w zirmeto-viewer -- \
             --source-dir "$PROC_DIR" \
             --output-dir "$EXPORT_DIR" \
             --recordings-base-url "https://view.meetings.codemyriad.io/${ENCODED_BRANCH}/"
@@ -452,11 +452,11 @@ jobs:
           set -euo pipefail
           rclone copy "${EXPORT_DIR}/" \
             "codemyriad:cassini-processed/${ENCODED_BRANCH}/"
-          HASH="$(git rev-parse HEAD:cassini-annotations HEAD:cassini-go-recorder HEAD:deployment/sherpa HEAD:scripts/process-recordings.sh HEAD:bin/cassini | sha256sum | cut -c1-16)"
+          HASH="$(git rev-parse HEAD:zirmeto-annotations HEAD:zirmeto-go-recorder HEAD:deployment/sherpa HEAD:scripts/process-recordings.sh HEAD:bin/zirmeto-nc | sha256sum | cut -c1-16)"
           echo "$HASH" | rclone rcat "codemyriad:cassini-processed/${ENCODED_BRANCH}/.processing-hash"
 
       - name: Cleanup temp files
         if: always()
         run: |
-          rm -rf "/tmp/cassini-export-${{ github.run_id }}" || true
+          rm -rf "/tmp/zirmeto-export-${{ github.run_id }}" || true
           rm -f "/tmp/preview-files-${{ github.run_id }}.txt" || true

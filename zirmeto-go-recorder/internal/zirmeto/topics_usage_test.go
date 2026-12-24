@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/inspect"
+	"zirmeto-nc/internal/inspect"
 )
 
-// `cassini topics help` is the written form of the contract with
-// cassini-operator: it names every field the commands write, every event
+// `zirmeto-nc topics help` is the written form of the contract with
+// zirmeto-operator: it names every field the commands write, every event
 // they print, and every reason behind exit 5. A field added to one of the
 // output types must be described there.
 func TestTopicsUsageNamesTheWholeContract(t *testing.T) {

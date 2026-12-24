@@ -9,7 +9,7 @@ const viewerDemoRoot = path.resolve(__dirname, "exports/viewer-demo");
 
 function serveViewerDemoAssets(): Plugin {
   return {
-    name: "cassini-viewer-demo-assets",
+    name: "zirmeto-viewer-demo-assets",
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? "/";

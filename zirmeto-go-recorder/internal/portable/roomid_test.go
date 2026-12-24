@@ -100,7 +100,7 @@ func TestRoomIDMatchesTheNodeImplementation(t *testing.T) {
 	const script = `
 const crypto = require("crypto");
 const [, pepper, kind, value] = process.argv;
-const domain = "cassini.room." + kind + ".v1\u0000";
+const domain = "zirmeto.room." + kind + ".v1\u0000";
 const mac = crypto.createHmac("sha256", Buffer.from(pepper, "utf8"));
 mac.update(domain, "utf8");
 mac.update(value.trim(), "utf8");

@@ -38,7 +38,7 @@ func keepRejectedCopy(path string) string {
 }
 
 // settingsLoadFailedMessage is the start-up log line for a settings file that
-// could not be loaded. name is the log prefix, running says what Cassini runs
+// could not be loaded. name is the log prefix, running says what Zirmeto runs
 // on instead, and panel names the place in the UI whose save writes the file.
 func settingsLoadFailedMessage(name, path, running, panel string, err error) string {
 	base := filepath.Base(path)

@@ -6,7 +6,7 @@
   import { writable } from "svelte/store";
   import { createSelect } from "@melt-ui/svelte";
   import { ChevronDown } from "@lucide/svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
 
   type Format = "opus" | "json";
   export let value: Format = "opus";

@@ -29,7 +29,7 @@ import (
 
 // archiveTagReads remembers what a file's tags said, by Nextcloud file id: a
 // meeting for good (a file keeps its id and its meeting), no meeting for
-// archiveUnknownTagsTTL, after which the file is read again in case Cassini
+// archiveUnknownTagsTTL, after which the file is read again in case Zirmeto
 // has learnt of it since.
 var archiveTagReads sync.Map // int64 -> archiveTagRead
 
@@ -83,7 +83,7 @@ func (c ExAppConfig) archiveMeetingRefsBySource(ctx context.Context, client *htt
 	return refs, fromTags
 }
 
-// looksLikeMeetingID is whether a file name's stem can be an id Cassini
+// looksLikeMeetingID is whether a file name's stem can be an id Zirmeto
 // minted: a ULID (job, import) or the older ids, none of which has a space
 // or brackets. A readable name always has a space.
 func looksLikeMeetingID(stem string) bool {
@@ -91,7 +91,7 @@ func looksLikeMeetingID(stem string) bool {
 }
 
 // followMovedFile updates a lifecycle row whose file was renamed or moved
-// within the meetings folder outside Cassini: the file id is the meeting,
+// within the meetings folder outside Zirmeto: the file id is the meeting,
 // the path only where it is now.
 func (c ExAppConfig) followMovedFile(ctx context.Context, row meetingLifecycle, name string) {
 	now := ncRecordingsRoot + "/meetings/" + name
@@ -124,13 +124,13 @@ func (c ExAppConfig) meetingFromTags(ctx context.Context, client *http.Client, f
 			log.Printf("archive: cannot read which meeting %s (file %d) is: %v", name, fileID, err)
 			return meetingRef{}, false
 		}
-		log.Printf("archive: %s (file %d) names no meeting Cassini knows: %v", name, fileID, err)
+		log.Printf("archive: %s (file %d) names no meeting Zirmeto knows: %v", name, fileID, err)
 	}
 	archiveTagReads.Store(fileID, archiveTagRead{ref: ref, at: time.Now()})
 	return ref, ref.ID != ""
 }
 
-// errNoMeetingInTags is a file whose tags name no meeting this Cassini has,
+// errNoMeetingInTags is a file whose tags name no meeting this Zirmeto has,
 // and errUnreadableTags one whose tags cannot be read at all. Either is an
 // answer about the file, remembered for archiveUnknownTagsTTL.
 var (

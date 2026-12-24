@@ -81,9 +81,9 @@ harness_bootstrap_core_nextcloud() {
 }
 
 # The test harness creates the same dedicated owner account a production
-# administrator creates. Cassini creates its private archive under that account.
+# administrator creates. Zirmeto creates its private archive under that account.
 harness_bootstrap_recordings_substrate() {
-  local owner="cassini"
+  local owner="zirmeto"
   if harness_skip_storage_scaffold; then
     log "Skipping recordings owner account (--debug-skip-storage-scaffold)"
     return 0
@@ -92,9 +92,9 @@ harness_bootstrap_recordings_substrate() {
     log "Recordings owner already exists: $owner"
     return 0
   fi
-  OC_PASS="cassini-service-account-$(date +%s)"
+  OC_PASS="zirmeto-service-account-$(date +%s)"
   export OC_PASS
-  occ user:add --password-from-env --display-name="Cassini recordings" "$owner"
+  occ user:add --password-from-env --display-name="Zirmeto recordings" "$owner"
   unset OC_PASS
   log "Recordings owner ready: $owner"
 }
@@ -179,7 +179,7 @@ harness_configure_recording_backend() {
         return 1
       fi
       if [[ -z "$effective_recording_url" ]]; then
-        effective_recording_url="http://reverse-proxy/index.php/apps/app_api/proxy/gocassini"
+        effective_recording_url="http://reverse-proxy/index.php/apps/app_api/proxy/zirmeto"
       fi
       ;;
   esac

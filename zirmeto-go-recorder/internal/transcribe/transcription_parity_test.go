@@ -139,7 +139,7 @@ func TestTranscriptionParityVectorManifestAndPin(t *testing.T) {
 		t.Fatalf("PIN.txt missing source_path=vectors/transcription-parity, got:\n%s", pinText)
 	}
 	// whistle-policy-vectors.json is hash-verified below as part of SHA256SUMS,
-	// and is explicitly N/A for gocassini (server ships Parakeet & Cohere only).
+	// and is explicitly N/A for zirmeto (server ships Parakeet & Cohere only).
 	if !strings.Contains(pinText, "whistle-policy-vectors.json") {
 		t.Fatalf("PIN.txt must document whistle-policy-vectors.json as N/A for server")
 	}

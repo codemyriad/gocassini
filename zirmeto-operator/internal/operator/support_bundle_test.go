@@ -50,7 +50,7 @@ func supportTestDownloadMode(t *testing.T, rt *Runtime, c ExAppConfig, admin boo
 	if w.Code != 200 {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
-	if w.Header().Get("Content-Type") != "application/zip" || w.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), `attachment; filename="cassini-support-`) {
+	if w.Header().Get("Content-Type") != "application/zip" || w.Header().Get("Cache-Control") != "no-store" || !strings.HasPrefix(w.Header().Get("Content-Disposition"), `attachment; filename="zirmeto-support-`) {
 		t.Fatalf("unsafe download headers: %v", w.Header())
 	}
 	z, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
@@ -95,7 +95,7 @@ func TestSupportUserBundleContainsOnlySelfDiagnostics(t *testing.T) {
 		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":100},"data":[]}}`)
 	}))
 	defer server.Close()
-	c := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppSecret: "test-secret"}
+	c := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "test-secret"}
 	entries := supportTestDownload(t, rt, c, false)
 	if len(entries) != 5 || entries["jobs.json"] != nil || entries["logs/operator.jsonl"] != nil {
 		t.Fatalf("user bundle has global diagnostics: %v", entries)
@@ -120,13 +120,13 @@ func TestSupportVisibilityIdentifiesPendingAcceptanceWithoutExportingShares(t *t
 			return
 		}
 		if strings.HasSuffix(r.URL.Path, "/pending") {
-			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":[{"id":"1","uid_file_owner":"cassini","permissions":0,"item_type":"file","path":"/SECRET.opus","share_with":"alice"},{"uid_file_owner":"someone-else","permissions":1,"item_type":"file"},{"uid_file_owner":"cassini","permissions":1,"item_type":"folder"} ]}}`)
+			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":[{"id":"1","uid_file_owner":"zirmeto","permissions":0,"item_type":"file","path":"/SECRET.opus","share_with":"alice"},{"uid_file_owner":"someone-else","permissions":1,"item_type":"file"},{"uid_file_owner":"zirmeto","permissions":1,"item_type":"folder"} ]}}`)
 			return
 		}
 		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":[]}}`)
 	}))
 	defer server.Close()
-	c := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppSecret: "test-secret"}
+	c := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "test-secret"}
 	entries := supportTestDownload(t, rt, c, false)
 	v := entries["visibility.json"]
 	for _, want := range []string{`"received_recording_shares": 0`, `"pending_recording_shares": 1`, `"pending_check_ok": true`} {
@@ -149,10 +149,10 @@ func TestSupportPendingProbeFailurePreservesReceivedResult(t *testing.T) {
 			_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":403,"status":"failure","message":"SECRET"},"data":[]}}`)
 			return
 		}
-		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":[{"uid_file_owner":"cassini","permissions":1,"item_type":"file"}]}}`)
+		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":200},"data":[{"uid_file_owner":"zirmeto","permissions":1,"item_type":"file"}]}}`)
 	}))
 	defer server.Close()
-	entries := supportTestDownload(t, rt, ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppSecret: "test-secret"}, false)
+	entries := supportTestDownload(t, rt, ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "test-secret"}, false)
 	v := entries["visibility.json"]
 	for _, want := range []string{`"ok": true`, `"received_recording_shares": 1`, `"pending_check_ok": false`, `"pending_http_status": 403`, `"pending_ocs_status": 403`} {
 		if !bytes.Contains(v, []byte(want)) {
@@ -170,7 +170,7 @@ func TestSupportVisibilityRefusalIsNotAnEmptySuccess(t *testing.T) {
 		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":403,"status":"failure","message":"Sharing is only allowed with group members SECRET"},"data":[]}}`)
 	}))
 	defer server.Close()
-	entries := supportTestDownload(t, rt, ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppSecret: "secret"}, false)
+	entries := supportTestDownload(t, rt, ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "secret"}, false)
 	v := entries["visibility.json"]
 	for _, want := range []string{`"ok": false`, `"http_status": 200`, `"ocs_status": 403`, `sharing_group_restriction`} {
 		if !bytes.Contains(v, []byte(want)) {
@@ -335,7 +335,7 @@ func TestSupportSharingDiagnosticsPersistAcrossRestart(t *testing.T) {
 		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":100},"data":[]}}`)
 	}))
 	defer server.Close()
-	c := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppSecret: "secret", supportJournal: journal}
+	c := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "secret", supportJournal: journal}
 	ctx := context.WithValue(context.Background(), supportDeliveryKey{}, supportDeliveryContext{job: "job1", attempt: 2})
 	_, err := c.reconcileRecordingShares(ctx, server.Client(), ncRecordingsRoot+"/meetings/job1.opus", []sharePrincipal{{Type: "user", ID: "alice"}}, false, sharePublish, "")
 	if err == nil {
@@ -426,7 +426,7 @@ func TestSupportOriginalUserBundleStillExcludesGlobalDiagnostics(t *testing.T) {
 		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":403,"status":"failure","message":"Unfamiliar error for alice"},"data":[]}}`)
 	}))
 	defer server.Close()
-	entries := supportTestDownloadMode(t, rt, ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppSecret: "secret"}, false, "original")
+	entries := supportTestDownloadMode(t, rt, ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "secret"}, false, "original")
 	if !bytes.Contains(entries["visibility.json"], []byte("Unfamiliar error for alice")) {
 		t.Fatal("original self-error lost")
 	}
@@ -483,7 +483,7 @@ func TestSupportOriginalShareListFailureKeepsFullMessage(t *testing.T) {
 	}))
 	defer server.Close()
 	journal := newSupportJournal(t.TempDir())
-	c := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppSecret: "secret", supportJournal: journal}
+	c := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "secret", supportJournal: journal}
 	_, _ = c.reconcileRecordingShares(context.Background(), server.Client(), ncRecordingsRoot+"/meetings/job.opus", []sharePrincipal{{Type: "user", ID: "alice"}}, false, sharePublish, "")
 	events, _ := journal.read(time.Time{})
 	for _, event := range events {
@@ -634,8 +634,8 @@ func TestSupportRoutesMountWithEveryOperatorBase(t *testing.T) {
 func TestSupportTemporaryFilesFromACrashAreRemovedConservatively(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
-	old := filepath.Join(dir, "cassini-support-old.zip")
-	fresh := filepath.Join(dir, "cassini-support-fresh.zip")
+	old := filepath.Join(dir, "zirmeto-support-old.zip")
+	fresh := filepath.Join(dir, "zirmeto-support-fresh.zip")
 	other := filepath.Join(dir, "another-file.zip")
 	for _, path := range []string{old, fresh, other} {
 		if err := os.WriteFile(path, []byte("data"), 0600); err != nil {
@@ -719,7 +719,7 @@ func TestSupportOversizedNextcloudResponseIsExplicit(t *testing.T) {
 		_, _ = io.WriteString(w, strings.Repeat("x", (1<<20)+1))
 	}))
 	defer server.Close()
-	entries := supportTestDownload(t, rt, ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppSecret: "secret"}, false)
+	entries := supportTestDownload(t, rt, ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "secret"}, false)
 	if !bytes.Contains(entries["visibility.json"], []byte("response_too_large")) || !bytes.Contains(entries["visibility.json"], []byte(`"ok": false`)) {
 		t.Fatalf("response bound was silent: %s", entries["visibility.json"])
 	}

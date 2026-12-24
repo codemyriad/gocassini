@@ -77,7 +77,7 @@ export interface MeetingCatalogEntry {
   // What the meeting holds, so the list and a selection can be described
   // without fetching a single .opus (D-716): whether the producer sealed a
   // summary into the file, and how many words its default transcript carries —
-  // the same count `cassini meetings context` reports, so a selection's total
+  // the same count `zirmeto-nc meetings context` reports, so a selection's total
   // matches the bundle an agent is later handed.
   //
   // Both are optional, and their absence is a THIRD state, not a default. An
@@ -89,12 +89,12 @@ export interface MeetingCatalogEntry {
   hasSummary?: boolean;
   wordCount?: number;
   // Stamped by the operator when the meeting was brought in through the Import
-  // tab or `cassini-operator import-meeting` (D-828): who imported it and when.
+  // tab or `zirmeto-operator import-meeting` (D-828): who imported it and when.
   // It is local-only attribution — the file itself carries the source instance's
   // provenance — and is visible to everyone the meeting is shared with, the
   // same way marks travel with their authors. Absent on recordings made here.
   imported?: { by?: string; atUtc?: string };
-  // Stamped instead on a meeting Cassini built here from an uploaded
+  // Stamped instead on a meeting Zirmeto built here from an uploaded
   // recording (#505): who uploaded it and when. Same shape, different act.
   uploaded?: { by?: string; atUtc?: string };
   // Where this meeting's summary was sent (#532), added by the operator once a
@@ -525,7 +525,7 @@ function resolveAppAssetUrl(assetPath: string): string {
 //
 // Embedded mode (highest precedence): when src/embedded.ts has captured the
 // AppAPI proxy base into window.__CASSINI_VIEWER_BASE__ (e.g.
-// "/index.php/apps/app_api/proxy/gocassini/"), the published archive is served
+// "/index.php/apps/app_api/proxy/zirmeto/"), the published archive is served
 // by the operator at "<base>published/". Resolving catalog.json there — rather
 // than relative to the embedded page's own pathname (which is the Nextcloud
 // /index.php/apps/app_api/embedded/... route, not the proxy) — is what makes

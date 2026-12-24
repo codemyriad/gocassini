@@ -1,8 +1,8 @@
 {
-  "version": "cassini.meetings.context.v1",
+  "version": "zirmeto.meetings.context.v1",
   "meetings": [
     {
-      "version": "cassini.meetings.context.v1",
+      "version": "zirmeto.meetings.context.v1",
       "meeting": {
         "id": "MEETING-GOLDEN-1",
         "title": "Daily Standup",
@@ -62,7 +62,7 @@
       }
     },
     {
-      "version": "cassini.meetings.context.v1",
+      "version": "zirmeto.meetings.context.v1",
       "meeting": {
         "id": "MEETING-GOLDEN-2",
         "title": "Silent Retro",
@@ -90,7 +90,7 @@
       }
     },
     {
-      "version": "cassini.meetings.context.v1",
+      "version": "zirmeto.meetings.context.v1",
       "meeting": {
         "id": "MEETING-GOLDEN-3",
         "title": "Backlog Review",

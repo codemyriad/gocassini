@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -12,8 +12,8 @@ import (
 	"sync"
 	"testing"
 
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/portable"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
 )
 
 // summaryLLMEnv points the summary step at an endpoint the way an operator
@@ -33,7 +33,7 @@ func summaryLLMEnv(t *testing.T, baseURL string) {
 	t.Setenv("CASSINI_LLM_TIMEOUT_SEC", "")
 	t.Setenv("CASSINI_LLM_MAX_TOKENS", "")
 	// The insight step's own layer, and the per-step bounds, are read by
-	// `cassini insight run` (D-719). A developer with either exported would
+	// `zirmeto-nc insight run` (D-719). A developer with either exported would
 	// otherwise silently redirect these tests at their own endpoint.
 	t.Setenv("INSIGHT_BASE_URL", "")
 	t.Setenv("INSIGHT_API_KEY", "")
@@ -488,7 +488,7 @@ func TestMeetingsSummarizeUsage(t *testing.T) {
 		if code := Run(context.Background(), []string{"meetings", "summarize", "--help"}, &stdout, &stderr); code != 0 {
 			t.Fatalf("exit = %d stderr=%q", code, stderr.String())
 		}
-		if !strings.Contains(stderr.String(), "cassini meetings summarize") {
+		if !strings.Contains(stderr.String(), "zirmeto-nc meetings summarize") {
 			t.Errorf("stderr = %q, want the summarize usage", stderr.String())
 		}
 	})

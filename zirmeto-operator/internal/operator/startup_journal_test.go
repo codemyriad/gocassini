@@ -19,7 +19,7 @@ func startupTestEnv(t *testing.T) (repoRoot, dataRoot string) {
 	repoRoot = makeFakeOperatorRepoRoot(t)
 	dataRoot = t.TempDir()
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
-	t.Setenv(envAppID, "gocassini")
+	t.Setenv(envAppID, "zirmeto")
 	t.Setenv(envAppVersion, "test")
 	t.Setenv(envAppSecret, "test-app-secret")
 	t.Setenv(envNextcloudURL, "https://cloud.example.test")
@@ -42,7 +42,7 @@ func startupTestBoot(t *testing.T, repoRoot, dataRoot string) (int, string) {
 		"--db", filepath.Join(dataRoot, "jobs.sqlite3"),
 		"--work-root", filepath.Join(dataRoot, "jobs"),
 		"--site-root", filepath.Join(dataRoot, "site"),
-		"--cassini-bin", filepath.Join(repoRoot, "bin", "cassini"),
+		"--zirmeto-bin", filepath.Join(repoRoot, "bin", "zirmeto"),
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -77,7 +77,7 @@ func TestStartupLinesReachTheSupportJournal(t *testing.T) {
 			t.Fatalf("first boot does not log %q:\n%s", want, first)
 		}
 	}
-	if strings.Contains(first, "wire-cassini.sh") {
+	if strings.Contains(first, "wire-zirmeto.sh") {
 		t.Fatalf("the secret line still names a sandbox script:\n%s", first)
 	}
 	second := boot() // healthy restart: llm-settings.json and the secret exist

@@ -17,7 +17,7 @@ func succeededArtifact() Artifact {
 			StartedAtUTC:  "2026-09-03T09:30:00Z",
 			FinishedAtUTC: "2026-09-03T09:30:12Z",
 			Context: ContextRef{
-				Version: "cassini.meetings.context.v1",
+				Version: "zirmeto.meetings.context.v1",
 				SHA256:  "def456",
 				Bundles: 2,
 				Meetings: []MeetingRef{
@@ -54,7 +54,7 @@ provider:
   kind: "openai-compatible"
   model: "qwen2.5:7b"
 context:
-  version: "cassini.meetings.context.v1"
+  version: "zirmeto.meetings.context.v1"
   sha256: "def456"
   bundles: 2
   timestamps: false

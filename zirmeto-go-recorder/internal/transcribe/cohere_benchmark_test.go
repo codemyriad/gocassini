@@ -138,7 +138,7 @@ func TestCohereSharedFixtures(t *testing.T) {
 	}
 	defer engine.Close()
 	if device == "cpu" {
-		info, err := os.ReadFile("/opt/cassini/lib/transcribe-cpp-buildinfo.txt")
+		info, err := os.ReadFile("/opt/zirmeto/lib/transcribe-cpp-buildinfo.txt")
 		if err != nil || !strings.Contains(string(info), "commit="+TranscribeCppCommit+"\n") {
 			t.Fatal("unexpected CPU build")
 		}

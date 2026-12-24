@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Entrypoint for the Nextcloud ExApp build of Cassini.
+# Entrypoint for the Nextcloud ExApp build of Zirmeto.
 # When HaRP tunnel parameters are present in env, writes /tmp/frpc.toml and
-# launches frpc before exec'ing cassini-operator with the AppAPI middleware
+# launches frpc before exec'ing zirmeto-operator with the AppAPI middleware
 # enabled. AppAPI injects HP_* only for HaRP daemons without direct connect
 # (app_api DockerActions::buildDeployParams) — on Docker Socket Proxy daemons,
 # HaRP direct-connect, and manual installs the operator is exec'd directly.
@@ -80,7 +80,7 @@ metadatas.token = "${HP_SHARED_KEY}"
 #
 # No [proxies.plugin] block: frpc's plain TCP proxy already forwards to
 # localIP:localPort. The HaRP reference start.sh uses unix_domain_socket
-# because its example ExApp binds to a unix socket — cassini-operator
+# because its example ExApp binds to a unix socket — zirmeto-operator
 # already binds to APP_HOST:APP_PORT (typically 127.0.0.1:APP_PORT under
 # HaRP), so plain TCP forwarding is the right thing here.
 [[proxies]]
@@ -112,6 +112,6 @@ else
 fi
 
 # Exec operator. Operator binds to APP_HOST:APP_PORT when APP_PORT env is set.
-# cassini-operator reads APP_HOST/APP_PORT internally; no flags needed here.
-log "execing cassini-operator"
-exec /usr/local/bin/cassini-operator
+# zirmeto-operator reads APP_HOST/APP_PORT internally; no flags needed here.
+log "execing zirmeto-operator"
+exec /usr/local/bin/zirmeto-operator

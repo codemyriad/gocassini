@@ -53,9 +53,9 @@ if [[ -z "$REPORT" ]]; then
   REPORT="${FINAL_OUTPUT}.json"
 fi
 
-SESSION_JSON="$(cassini_session_json_from_mkv "$FINAL_OUTPUT" || true)"
-EVENTS_PATH="$(cassini_events_log_from_mkv "$FINAL_OUTPUT" || true)"
-STREAMS_DIR="$(cassini_streams_dir_from_mkv "$FINAL_OUTPUT" || true)"
+SESSION_JSON="$(zirmeto_session_json_from_mkv "$FINAL_OUTPUT" || true)"
+EVENTS_PATH="$(zirmeto_events_log_from_mkv "$FINAL_OUTPUT" || true)"
+STREAMS_DIR="$(zirmeto_streams_dir_from_mkv "$FINAL_OUTPUT" || true)"
 
 if [[ -z "$SESSION_JSON" || -z "$EVENTS_PATH" || -z "$STREAMS_DIR" ]]; then
   if [[ -f "$REPORT" ]]; then

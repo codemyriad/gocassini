@@ -91,7 +91,7 @@ func TestMeetingLifecycleTimestampSchemaUpgrade(t *testing.T) {
 	if _, err := rt.store.db.Exec(`ALTER TABLE meeting_lifecycle DROP COLUMN created_at_utc;
  ALTER TABLE meeting_lifecycle DROP COLUMN recorded_at_local;
  INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source)
- VALUES('m',42,'Cassini/meetings/m.opus','retired','2020-01-01T00:00:00Z','recording-completed');`); err != nil {
+ VALUES('m',42,'Zirmeto/meetings/m.opus','retired','2020-01-01T00:00:00Z','recording-completed');`); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {

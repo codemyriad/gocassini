@@ -84,7 +84,7 @@ export interface ImportJobRecord {
     share: boolean;
     audience?: ImportPrincipal[];
     // Who Nextcloud's limit on new shares held back, the importer possibly
-    // included; Cassini shares with them on its own once it can (#484).
+    // included; Zirmeto shares with them on its own once it can (#484).
     waiting?: ImportPrincipal[];
     // Who Nextcloud refused, with its own reason.
     notShared?: Array<{ type: string; id: string; reason?: string }>;
@@ -96,7 +96,7 @@ export interface ImportJobRecord {
   updatedAt: string;
   // Set on a queued import: how many of the caller's own imports run before it.
   queuePosition?: number;
-  // "audio": a recording Cassini builds into a meeting (#505); otherwise a
+  // "audio": a recording Zirmeto builds into a meeting (#505); otherwise a
   // portable meeting imported whole. An audio row also has the title the
   // person gave it.
   kind?: "meeting" | "audio";
@@ -159,7 +159,7 @@ export function importJobTerminal(state: ImportJobRecord["state"]): boolean {
 // What the local parse learned about a dropped file.
 export interface ImportPreview {
   // "audio": a recording to build a meeting from, described only by its
-  // file (the browser does not decode it); the rest are Cassini files.
+  // file (the browser does not decode it); the rest are Zirmeto files.
   format: "opus" | "json" | "audio";
   title: string;
   dateLabel: string;
@@ -171,7 +171,7 @@ export interface ImportPreview {
   hasAudio: boolean;
   // The recording's content id (mtg_ and its audio digest), the same in
   // every copy: what the archive is checked for before upload (#475). Absent
-  // for audio, which has none until Cassini builds a meeting from it.
+  // for audio, which has none until Zirmeto builds a meeting from it.
   contentId?: string;
 }
 
@@ -186,19 +186,19 @@ export interface ImportDuplicate {
 // What asking for access to a hidden duplicate did (#475): the meeting's
 // owner was notified (asked), or was this week (already_asked); the person can
 // open it now (visible); no meeting holds the recording any more (gone);
-// Cassini cannot tell whom to ask (no_one); they asked too many owners today
+// Zirmeto cannot tell whom to ask (no_one); they asked too many owners today
 // (limited); notifications cannot be sent here (unavailable).
 export type ImportAccessState = "asked" | "already_asked" | "visible" | "gone" | "no_one" | "limited" | "unavailable";
 
-// Why a dropped file was refused: empty, not a Cassini meeting file, written
-// by a newer Cassini, a Cassini file that is damaged or incomplete, or one
-// whose recording Cassini already holds, in a meeting the person can open
+// Why a dropped file was refused: empty, not a Zirmeto meeting file, written
+// by a newer Zirmeto, a Zirmeto file that is damaged or incomplete, or one
+// whose recording Zirmeto already holds, in a meeting the person can open
 // (duplicate) or not (duplicate_hidden, #475).
 export type ImportFileProblem =
   | "empty"
   | "too_large"
   | "unreadable"
-  | "not_cassini"
+  | "not_zirmeto"
   | "newer"
   | "damaged"
   | "duplicate"
@@ -239,7 +239,7 @@ export function importFileProblemText(problem: ImportFileProblem, maxBytes = max
       return text.file_too_large({ limit: formatImportFileLimit(maxBytes) });
     case "unreadable":
       return text.file_unreadable();
-    case "not_cassini":
+    case "not_zirmeto":
       return text.not_a_meeting();
     case "newer":
       return text.file_newer();
@@ -275,7 +275,7 @@ export async function parseImportPreview(file: File, maxBytes = maxImportFileByt
       throw new ImportFileError("unreadable", error instanceof Error ? error.message : String(error));
     }
   };
-  // The first bytes say what it is. Only a Cassini candidate (Ogg, or text
+  // The first bytes say what it is. Only a Zirmeto candidate (Ogg, or text
   // that may be JSON) is read whole; other audio is never loaded (#505).
   const head = await read(file.slice(0, 4));
   const ogg = head[0] === 0x4f && head[1] === 0x67 && head[2] === 0x67 && head[3] === 0x53;
@@ -283,7 +283,7 @@ export async function parseImportPreview(file: File, maxBytes = maxImportFileByt
   const textual = head.length > 0 && [0x7b, 0xef, 0x20, 0x09, 0x0a, 0x0d].includes(head[0]);
   if (!ogg && !textual) {
     if (looksLikeAudio(file)) return describeAudioUpload(file);
-    throw new ImportFileError("not_cassini", "neither an Ogg/Opus recording, a JSON transcription document, nor audio");
+    throw new ImportFileError("not_zirmeto", "neither an Ogg/Opus recording, a JSON transcription document, nor audio");
   }
   const bytes = await read(file);
   try {
@@ -292,11 +292,11 @@ export async function parseImportPreview(file: File, maxBytes = maxImportFileByt
         const { manifest } = await extractPortableManifestFromArrayBuffer(bytes);
         return describePortableManifest(manifest, "opus");
       } catch (error) {
-        // An ordinary Ogg/Opus recording is not a Cassini file but is still
-        // audio to build a meeting from. A Cassini file that is damaged or
+        // An ordinary Ogg/Opus recording is not a Zirmeto file but is still
+        // audio to build a meeting from. A Zirmeto file that is damaged or
         // from a newer version stays refused as that: building it as plain
         // audio would quietly drop its transcript.
-        if (error instanceof PortableFormatError && error.problem === "not_cassini" && looksLikeAudio(file)) {
+        if (error instanceof PortableFormatError && error.problem === "not_zirmeto" && looksLikeAudio(file)) {
           return describeAudioUpload(file);
         }
         throw error;
@@ -307,12 +307,12 @@ export async function parseImportPreview(file: File, maxBytes = maxImportFileByt
     try {
       parsed = JSON.parse(text);
     } catch (error) {
-      // A Cassini transcription cut short (a half-finished download) names its
+      // A Zirmeto transcription cut short (a half-finished download) names its
       // kind near the start: damaged, not some other file.
       if (/^\s*\{/.test(text) && text.slice(0, 4096).includes('"cassini-transcription"')) {
         throw new ImportFileError("damaged", error instanceof Error ? error.message : String(error));
       }
-      throw new ImportFileError("not_cassini", "neither an Ogg/Opus recording nor a JSON transcription document");
+      throw new ImportFileError("not_zirmeto", "neither an Ogg/Opus recording nor a JSON transcription document");
     }
     const { manifest } = await extractTranscriptionDocument(parsed);
     return describePortableManifest(manifest, "json");
@@ -331,7 +331,7 @@ function looksLikeAudio(file: File): boolean {
   return file.type.startsWith("audio/") || audioExtensions.test(file.name);
 }
 
-// The file picker's accept list: Cassini files and the audio offered above.
+// The file picker's accept list: Zirmeto files and the audio offered above.
 export const importAcceptTypes =
   ".opus,.ogg,.oga,.ogx,.json,.mp3,.m4a,.m4b,.mp4,.aac,.wav,.flac,.webm,.weba,.aif,.aiff,.wma,.amr,.3gp,.caf,audio/*,application/ogg,application/json";
 
@@ -404,7 +404,7 @@ function describePortableManifest(
   };
 }
 
-// portableContentId is the meeting id a Cassini file states, when it is a
+// portableContentId is the meeting id a Zirmeto file states, when it is a
 // content id; anything else is left for the server's own check.
 function portableContentId(manifest: PortableMeetingManifest): string | undefined {
   const id = String(manifest.meeting?.id ?? "").trim().toLowerCase();

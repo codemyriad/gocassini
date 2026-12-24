@@ -500,13 +500,13 @@ func (t *topicsService) forgetGoneMeetings(ctx context.Context, archive func() (
 
 // forgetVanishedMeetings removes the topic rows and vectors of meetings the
 // archive no longer holds. A recording deleted in Nextcloud Files, outside
-// Cassini's own delete and retention, leaves no tombstone, so retirement
+// Zirmeto's own delete and retention, leaves no tombstone, so retirement
 // never runs for it; without this its vectors, verdicts and evidence stay
 // for anyone who can run SQL against the files. It is what
 // forgetVanishedMeetings does for the search index and
 // forgetVanishedAnnotations for the annotations index.
 //
-// A meeting with a tombstone goes at once, because Cassini itself took the
+// A meeting with a tombstone goes at once, because Zirmeto itself took the
 // recording away. Any other meeting goes only when its recording is gone
 // from the meetings folder it was last listed in, and stays gone:
 //

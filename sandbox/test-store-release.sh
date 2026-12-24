@@ -25,8 +25,8 @@ eq() {
   if [[ "$2" == "$3" ]]; then ok "$1"; else bad "$1 (expected '$2', got '$3')"; fi
 }
 
-# u <version> — the gocassini release URL shape the catalog carries.
-u() { printf 'https://github.com/codemyriad/gocassini/releases/download/v%s/gocassini.tar.gz' "$1"; }
+# u <version> — the zirmeto release URL shape the catalog carries.
+u() { printf 'https://github.com/codemyriad/zirmeto-nc/releases/download/v%s/zirmeto.tar.gz' "$1"; }
 
 # picks <description> <expected-version> <catalog-lines...> — assert the selector
 # returns u(<expected-version>) when fed the given catalog lines (as JSON-ish
@@ -35,7 +35,7 @@ picks() {
   local desc="$1" want; want="$(u "$2")"; shift 2
   local catalog got
   catalog="$(printf '%s\n' "$@")"
-  got="$(store_latest_release_url gocassini <<<"$catalog" || true)"
+  got="$(store_latest_release_url zirmeto <<<"$catalog" || true)"
   eq "$desc" "$want" "$got"
 }
 
@@ -64,22 +64,22 @@ echo "store_latest_release_url — selectivity"
 
 # A different app's artifact in the catalog is ignored.
 eq "ignores other apps" "$(u 0.2.0)" \
-  "$(store_latest_release_url gocassini <<<"$(printf '%s\n' \
+  "$(store_latest_release_url zirmeto <<<"$(printf '%s\n' \
       'https://github.com/other/whisper/releases/download/v9.9.9/whisper.tar.gz' \
       "$(u 0.2.0)")" || true)"
 
 echo "store_latest_release_url — no match"
 
 # Empty catalog -> nonzero, no output.
-if out="$(store_latest_release_url gocassini <<<"" )"; then
+if out="$(store_latest_release_url zirmeto <<<"" )"; then
   bad "empty catalog should fail (got '$out')"
 else
   eq "empty catalog fails with no output" "" "${out:-}"
 fi
 
 # A catalog with only a non-versioned URL -> nonzero.
-if store_latest_release_url gocassini \
-     <<<'https://github.com/codemyriad/gocassini/releases/download/latest/gocassini.tar.gz' >/dev/null; then
+if store_latest_release_url zirmeto \
+     <<<'https://github.com/codemyriad/zirmeto-nc/releases/download/latest/zirmeto.tar.gz' >/dev/null; then
   bad "unversioned-only catalog should fail"
 else
   ok "unversioned-only catalog fails"

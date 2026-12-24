@@ -49,7 +49,7 @@ func TestRemoteRetentionCapabilityFailsClosed(t *testing.T) {
 						mount = "shared"
 					}
 					w.WriteHeader(207)
-					fmt.Fprintf(w, `<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:owner-id>cassini</oc:owner-id><nc:mount-type>%s</nc:mount-type></d:prop></d:propstat></d:response></d:multistatus>`, mount)
+					fmt.Fprintf(w, `<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:owner-id>zirmeto</oc:owner-id><nc:mount-type>%s</nc:mount-type></d:prop></d:propstat></d:response></d:multistatus>`, mount)
 					return
 				}
 				fmt.Fprintf(w, `{"ocs":{"meta":{"status":"ok","statuscode":200},"data":%s}}`, data)

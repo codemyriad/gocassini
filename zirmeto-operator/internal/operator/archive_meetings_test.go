@@ -77,7 +77,7 @@ func TestArchiveFilesAreNamedByIDNotName(t *testing.T) {
 		11: "LEGACY.opus",                            // from before readable names
 		12: "2026-12-02 Retro (RECO).opus",           // a recording: its job id
 		13: "2026-12-03 Import (IMPO).opus",          // an import: its content id
-		14: "2026-12-04 Stray (STRA).opus",           // names nothing Cassini knows
+		14: "2026-12-04 Stray (STRA).opus",           // names nothing Zirmeto knows
 		15: "notes.txt",
 	}
 	want := map[int64]meetingRef{

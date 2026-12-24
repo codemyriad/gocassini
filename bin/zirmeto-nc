@@ -3,20 +3,20 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-MODULE_DIR="$REPO_ROOT/cassini-go-recorder"
+MODULE_DIR="$REPO_ROOT/zirmeto-go-recorder"
 export CASSINI_REPO_ROOT="$REPO_ROOT"
 
 # Build to a stable cache path: the exec below replaces the shell, so an EXIT
 # trap can never clean up a mktemp dir. Building to a temp name in the same
 # directory and renaming keeps concurrent invocations from tearing the binary
 # (rename is atomic; no flock needed, macOS lacks it).
-CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/cassini/bin"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zirmeto/bin"
 mkdir -p "$CACHE_DIR"
-CASSINI_BIN="$CACHE_DIR/cassini"
-TMP_BIN="$CACHE_DIR/.cassini.$$"
+CASSINI_BIN="$CACHE_DIR/zirmeto"
+TMP_BIN="$CACHE_DIR/.zirmeto.$$"
 trap 'rm -f "$TMP_BIN"' EXIT # only fires if the build fails before the exec
 
-go -C "$MODULE_DIR" build -o "$TMP_BIN" ./cmd/cassini
+go -C "$MODULE_DIR" build -o "$TMP_BIN" ./cmd/zirmeto-nc
 mv -f "$TMP_BIN" "$CASSINI_BIN"
 
 # The CLI links sherpa-onnx for transcription commands. On Nix, sherpa's

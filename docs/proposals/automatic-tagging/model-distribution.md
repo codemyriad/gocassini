@@ -2,7 +2,7 @@
 
 Date: 2026-10-14 · Parent: [README](README.md), slice S1
 
-The catalogue entry `embeddinggemma-2-text-int8` (`cassini-go-recorder/internal/modelstore/catalogue.json`) points at three artifacts under `https://dist.gocassini.com/models/files/<sha>/`. They were published on 2026-10-14 and are listed in the public [manifest](https://dist.gocassini.com/manifest.json), with the attribution and Apache-2.0 text in its [NOTICE.txt](https://dist.gocassini.com/NOTICE.txt). `cassini models install` and the Settings download fetch them from there. Publishing to dist.gocassini.com is a maintainer step, done with the maintainers' distribution tooling, not from this repository.
+The catalogue entry `embeddinggemma-2-text-int8` (`zirmeto-go-recorder/internal/modelstore/catalogue.json`) points at three artifacts under `https://dist.zirmeto.talk/models/files/<sha>/`. They were published on 2026-10-14 and are listed in the public [manifest](https://dist.zirmeto.talk/manifest.json), with the attribution and Apache-2.0 text in its [NOTICE.txt](https://dist.zirmeto.talk/NOTICE.txt). `zirmeto-nc models install` and the Settings download fetch them from there. Publishing to dist.zirmeto.talk is a maintainer step, done with the maintainers' distribution tooling, not from this repository.
 
 ## Sources
 
@@ -23,15 +23,15 @@ sha256sum model_quantized.onnx model_quantized.onnx_data tokenizer.model | sha25
 
 ## Artifacts
 
-Each file is compressed on its own as seekable Zstandard, level 6, 262144-byte frames, like every other catalogue file. The catalogue records, for each artifact, the compressed `sha256` (also its id and key prefix), sizes, frame count and seek-table size. The published objects are byte-identical to the entries in `catalogue.json`. Addresses on dist.gocassini.com are immutable: a new export or a different compression gets new artifact entries, never new bytes at an existing address.
+Each file is compressed on its own as seekable Zstandard, level 6, 262144-byte frames, like every other catalogue file. The catalogue records, for each artifact, the compressed `sha256` (also its id and key prefix), sizes, frame count and seek-table size. The published objects are byte-identical to the entries in `catalogue.json`. Addresses on dist.zirmeto.talk are immutable: a new export or a different compression gets new artifact entries, never new bytes at an existing address.
 
 ## Checking the published model
 
 Install from the CDN on a scratch cache root:
 
 ```sh
-cassini models install embeddinggemma-2-text-int8 --cache-root /tmp/cassini-models-check
-cassini models list --json --cache-root /tmp/cassini-models-check   # ready: true
+zirmeto-nc models install embeddinggemma-2-text-int8 --cache-root /tmp/zirmeto-models-check
+zirmeto-nc models list --json --cache-root /tmp/zirmeto-models-check   # ready: true
 ```
 
 The install runs the probe: it embeds four pinned sentences and compares them with `internal/topics/probe_golden.json` (cosine ≥ 0.9995).
@@ -39,6 +39,6 @@ The install runs the probe: it embeds four pinned sentences and compares them wi
 Offline hosts can import the upstream files directly:
 
 ```sh
-cassini models import --from <dir with the three files> --model embeddinggemma-2-text-int8 \
+zirmeto-nc models import --from <dir with the three files> --model embeddinggemma-2-text-int8 \
   --revision 89cef0454bc6e723f9f7fc53df0e2c881ba672fd00d8678c02d677f0b1ebee2c
 ```

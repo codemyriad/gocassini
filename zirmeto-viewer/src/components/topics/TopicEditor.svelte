@@ -1,6 +1,6 @@
 <script lang="ts">
   // Describing a topic (docs/topic-suggestions.md): its name, the definition
-  // Cassini compares transcripts with, and its colour. Creating one from an
+  // Zirmeto compares transcripts with, and its colour. Creating one from an
   // existing tag keeps that tag's id, so its marks count as the topic's.
   import { createEventDispatcher, onMount } from "svelte";
 
@@ -84,7 +84,7 @@
     }
   }
   $: adopting = !!fromTag || !!matched;
-  // A built-in topic keeps its phrase rules only on Cassini's own wording.
+  // A built-in topic keeps its phrase rules only on Zirmeto's own wording.
   $: builtIn = starterNote(base);
   $: leavingBuiltIn = !!builtIn && definition.trim() !== base?.definition;
   $: warning = roomWarning(fromTag ? rooms : matchedRooms, !!fromTag, adopting);

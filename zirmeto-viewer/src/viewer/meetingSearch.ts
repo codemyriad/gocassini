@@ -48,7 +48,7 @@ export interface MeetingSearchHit {
   readonly speakerId: string;
   // "exact" when the caller's own words matched, "alias" when only a known
   // mistranscription of them did. Surfaced because finding "casino" is not the
-  // same as finding "cassini", and a row that hides the difference is lying by
+  // same as finding "zirmeto", and a row that hides the difference is lying by
   // omission.
   readonly matched: string;
   // A bounded quote of the segment, centred on the term that hit. May be empty

@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// oneWorkflowJSON is what `cassini insight workflows --json` prints, trimmed to
+// oneWorkflowJSON is what `zirmeto-nc insight workflows --json` prints, trimmed to
 // one entry. The real bytes are pinned in the recorder module, where the
 // registry lives; what this file pins is the wiring between the two.
 const oneWorkflowJSON = `[
@@ -29,7 +29,7 @@ const oneWorkflowJSON = `[
 func TestSettingsWorkflowsServesTheRecordersRegistry(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeCassini(t, "printf '%s' '"+oneWorkflowJSON+"'\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "printf '%s' '"+oneWorkflowJSON+"'\n")
 
 	rec := httptest.NewRecorder()
 	rt.settingsWorkflowsHandler(rec, httptest.NewRequest(http.MethodGet, "/settings/workflows", nil))
@@ -66,7 +66,7 @@ func TestSettingsWorkflowsAsksTheCLIForJSON(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
 	argv := t.TempDir() + "/argv"
-	rt.cfg.CassiniBin = writeFakeCassini(t, "printf '%s\\n' \"$@\" > "+argv+"\nprintf '%s' '"+oneWorkflowJSON+"'\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "printf '%s\\n' \"$@\" > "+argv+"\nprintf '%s' '"+oneWorkflowJSON+"'\n")
 
 	rec := httptest.NewRecorder()
 	rt.settingsWorkflowsHandler(rec, httptest.NewRequest(http.MethodGet, "/settings/workflows", nil))
@@ -93,7 +93,7 @@ func TestSettingsWorkflowsFailsLoudlyRatherThanServingNothing(t *testing.T) {
 	t.Run("no binary configured", func(t *testing.T) {
 		rt, cleanup := newTestRuntime(t)
 		defer cleanup()
-		rt.cfg.CassiniBin = ""
+		rt.cfg.ZirmetoBin = ""
 
 		rec := httptest.NewRecorder()
 		rt.settingsWorkflowsHandler(rec, httptest.NewRequest(http.MethodGet, "/settings/workflows", nil))
@@ -105,7 +105,7 @@ func TestSettingsWorkflowsFailsLoudlyRatherThanServingNothing(t *testing.T) {
 	t.Run("the CLI failed", func(t *testing.T) {
 		rt, cleanup := newTestRuntime(t)
 		defer cleanup()
-		rt.cfg.CassiniBin = writeFakeCassini(t, "echo 'no such command' >&2\nexit 2\n")
+		rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "echo 'no such command' >&2\nexit 2\n")
 
 		rec := httptest.NewRecorder()
 		rt.settingsWorkflowsHandler(rec, httptest.NewRequest(http.MethodGet, "/settings/workflows", nil))
@@ -117,7 +117,7 @@ func TestSettingsWorkflowsFailsLoudlyRatherThanServingNothing(t *testing.T) {
 	t.Run("the CLI printed something else", func(t *testing.T) {
 		rt, cleanup := newTestRuntime(t)
 		defer cleanup()
-		rt.cfg.CassiniBin = writeFakeCassini(t, "echo 'workflows=1'\n")
+		rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "echo 'workflows=1'\n")
 
 		rec := httptest.NewRecorder()
 		rt.settingsWorkflowsHandler(rec, httptest.NewRequest(http.MethodGet, "/settings/workflows", nil))
@@ -131,7 +131,7 @@ func TestSettingsWorkflowsFailsLoudlyRatherThanServingNothing(t *testing.T) {
 		defer cleanup()
 		// No hash, and nothing to show either: a half row on the screen is a
 		// worse answer than saying the registry could not be read.
-		rt.cfg.CassiniBin = writeFakeCassini(t, `printf '%s' '[{"id":"summarise","version":"v0"}]'`+"\n")
+		rt.cfg.ZirmetoBin = writeFakeZirmeto(t, `printf '%s' '[{"id":"summarise","version":"v0"}]'`+"\n")
 
 		rec := httptest.NewRecorder()
 		rt.settingsWorkflowsHandler(rec, httptest.NewRequest(http.MethodGet, "/settings/workflows", nil))
@@ -146,7 +146,7 @@ func TestSettingsWorkflowsFailsLoudlyRatherThanServingNothing(t *testing.T) {
 func TestSettingsWorkflowsRefusesWrites(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeCassini(t, "printf '%s' '"+oneWorkflowJSON+"'\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "printf '%s' '"+oneWorkflowJSON+"'\n")
 
 	for _, method := range []string{http.MethodPut, http.MethodPost, http.MethodDelete} {
 		rec := httptest.NewRecorder()
@@ -165,7 +165,7 @@ func TestSettingsWorkflowsRefusesWrites(t *testing.T) {
 func TestSettingsWorkflowsIsRoutedAheadOfTheLLMSettingsPrefix(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeCassini(t, "printf '%s' '"+oneWorkflowJSON+"'\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "printf '%s' '"+oneWorkflowJSON+"'\n")
 
 	handler := newHTTPHandler(rt.logger, rt, ExAppConfig{})
 	rec := httptest.NewRecorder()
@@ -220,7 +220,7 @@ func TestSettingsWorkflowsListsCustomTemplatesFromTheTemplatesRoot(t *testing.T)
 	rt.cfg.TemplatesRoot = filepath.Join(t.TempDir(), "templates")
 	listing := `[` + strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(oneWorkflowJSON), "["), "]") +
 		`,{"id":"roto","version":"v2","sha256":"","name":"Roto","description":"","origin":"Custom","instruction":"Resume.","error":"the front matter has an unknown field"}]`
-	rt.cfg.CassiniBin = writeFakeCassini(t, "printf '%s' \"$CASSINI_TEMPLATES_DIR\" > "+seen+"\nprintf '%s' '"+listing+"'\n")
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "printf '%s' \"$CASSINI_TEMPLATES_DIR\" > "+seen+"\nprintf '%s' '"+listing+"'\n")
 
 	rec := httptest.NewRecorder()
 	rt.settingsWorkflowsHandler(rec, httptest.NewRequest(http.MethodGet, "/settings/workflows", nil))

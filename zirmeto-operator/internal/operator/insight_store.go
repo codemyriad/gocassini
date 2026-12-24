@@ -202,7 +202,7 @@ func (s *insightStore) CreateRun(ctx context.Context, run InsightRun) error {
 	// Re-checked here, and not only at the HTTP edge, so that an id which never
 	// came from this operator cannot become a row whichever side of the module
 	// boundary made it. isInsightRunID (insight_runtime.go) is the one definition
-	// of the scheme gocassini's internal/insight package fixed; a second copy of
+	// of the scheme zirmeto's internal/insight package fixed; a second copy of
 	// it here would be a second scheme waiting to drift.
 	if !isInsightRunID(run.ID) {
 		return fmt.Errorf("insight run id %q is not ins_ followed by sixteen hex characters", run.ID)

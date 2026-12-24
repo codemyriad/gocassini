@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { get } from "svelte/store";
-import { LL, operatorPlace } from "cassini-viewer/i18n";
+import { LL, operatorPlace } from "zirmeto-viewer/i18n";
 
 import noticeSource from "./SetupNotice.svelte?raw";
 

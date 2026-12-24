@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// An explicit model path (`cassini speakers diarize --model`) gets the same
+// An explicit model path (`zirmeto-nc speakers diarize --model`) gets the same
 // checks and the same provenance as the resolved one.
 func TestLoadDiarizationModelDescribesAnExplicitFile(t *testing.T) {
 	if !HasDiarizationRuntime() {

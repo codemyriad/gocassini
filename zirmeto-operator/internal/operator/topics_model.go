@@ -1,6 +1,6 @@
 package operator
 
-// The catalogue kind of the topic suggestions embedding model in `cassini
+// The catalogue kind of the topic suggestions embedding model in `zirmeto
 // models list`, and the one Settings installs (docs/proposals/automatic-tagging).
 // It always runs on the CPU, like the speaker separation model.
 const (

@@ -15,7 +15,7 @@ Retrieved 2026-07-07.
 ## Why both, in this order
 
 The store first runs `info.xml` through `pre-info.xslt`, which **drops elements
-outside the base schema** (for Cassini that includes the whole
+outside the base schema** (for Zirmeto that includes the whole
 `<external-app>` … `<routes>` block), then validates the result against
 `info.xsd`. Validating `info.xml` against `info.xsd` directly false-fails an
 ExApp manifest — e.g. `Element 'routes': This element is not expected`.

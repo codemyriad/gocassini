@@ -229,10 +229,10 @@ func TestExecuteBuildCLIPreservesAudioWithoutCUDARuntime(t *testing.T) {
 	t.Setenv("CASSINI_BUILD_MEM_WAIT_SECS", "300")
 	t.Setenv(envSTTCUDACapable, "0")
 	tmp := t.TempDir()
-	marker := filepath.Join(tmp, "cassini-started")
+	marker := filepath.Join(tmp, "zirmeto-started")
 	t.Setenv("CASSINI_TEST_MARKER", marker)
-	cassiniBin := filepath.Join(tmp, "cassini-marker")
-	if err := os.WriteFile(cassiniBin, []byte("#!/bin/sh\n: > \"$CASSINI_TEST_MARKER\"\n"), 0o755); err != nil {
+	zirmetoBin := filepath.Join(tmp, "zirmeto-marker")
+	if err := os.WriteFile(zirmetoBin, []byte("#!/bin/sh\n: > \"$CASSINI_TEST_MARKER\"\n"), 0o755); err != nil {
 		t.Fatalf("write marker binary: %v", err)
 	}
 
@@ -250,7 +250,7 @@ func TestExecuteBuildCLIPreservesAudioWithoutCUDARuntime(t *testing.T) {
 
 	rt := &Runtime{
 		store:  store,
-		cfg:    Config{CassiniBin: cassiniBin, WorkRoot: filepath.Join(tmp, "jobs")},
+		cfg:    Config{ZirmetoBin: zirmetoBin, WorkRoot: filepath.Join(tmp, "jobs")},
 		logger: log.New(io.Discard, "", 0),
 		settings: STTSettings{
 			// Emulate a portable image installed on a GPU daemon. Visible GPU
@@ -827,7 +827,7 @@ func TestExecuteBuildCLIRunsOnCPUWithoutCUDARuntime(t *testing.T) {
 	// The regression this whole change exists for: a portable image on a host
 	// with no GPU must actually launch the recorder instead of blocking the
 	// build (D-702). The inverse of
-	// TestExecuteBuildCLIDoesNotLaunchCassiniWithoutCUDARuntime, which keeps an
+	// TestExecuteBuildCLIDoesNotLaunchZirmetoWithoutCUDARuntime, which keeps an
 	// explicit CUDA override loud.
 	origMem, origCPU := probeAvailableMem, probeOnlineCPUs
 	defer func() { probeAvailableMem, probeOnlineCPUs = origMem, origCPU }()
@@ -836,10 +836,10 @@ func TestExecuteBuildCLIRunsOnCPUWithoutCUDARuntime(t *testing.T) {
 
 	t.Setenv(envSTTCUDACapable, "0")
 	tmp := t.TempDir()
-	marker := filepath.Join(tmp, "cassini-started")
+	marker := filepath.Join(tmp, "zirmeto-started")
 	t.Setenv("CASSINI_TEST_MARKER", marker)
-	cassiniBin := filepath.Join(tmp, "cassini-marker")
-	if err := os.WriteFile(cassiniBin, []byte("#!/bin/sh\n: > \"$CASSINI_TEST_MARKER\"\n"), 0o755); err != nil {
+	zirmetoBin := filepath.Join(tmp, "zirmeto-marker")
+	if err := os.WriteFile(zirmetoBin, []byte("#!/bin/sh\n: > \"$CASSINI_TEST_MARKER\"\n"), 0o755); err != nil {
 		t.Fatalf("write marker binary: %v", err)
 	}
 
@@ -857,7 +857,7 @@ func TestExecuteBuildCLIRunsOnCPUWithoutCUDARuntime(t *testing.T) {
 
 	rt := &Runtime{
 		store:    store,
-		cfg:      Config{CassiniBin: cassiniBin, WorkRoot: filepath.Join(tmp, "jobs")},
+		cfg:      Config{ZirmetoBin: zirmetoBin, WorkRoot: filepath.Join(tmp, "jobs")},
 		logger:   log.New(io.Discard, "", 0),
 		settings: STTSettings{Quality: sttQualityBalanced},
 	}
@@ -899,14 +899,14 @@ func TestAirGapAllowsAudioOnlyAdmission(t *testing.T) {
 	}
 }
 
-// fakeModelCassini is a cassini stand-in for build admission tests. `models
+// fakeModelZirmeto is a zirmeto stand-in for build admission tests. `models
 // list` prints inventoryJSON, or fails when it is empty. `build` refuses a
 // non-empty --out as the real meeting build does; with transcription on it
 // leaves the checkpoint and exits as a native crash would, and with it off it
 // writes a bundle recording the reason it was given.
-func fakeModelCassini(t *testing.T, inventoryJSON string) string {
+func fakeModelZirmeto(t *testing.T, inventoryJSON string) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "cassini")
+	bin := filepath.Join(t.TempDir(), "zirmeto")
 	script := `#!/bin/sh
 case "$1" in
 models)
@@ -920,23 +920,23 @@ build)
   if [ -d "$out" ] && [ -n "$(ls -A "$out")" ]; then echo "output directory is not empty: $out" >&2; exit 1; fi
   mkdir -p "$out"
   if [ "$CASSINI_TRANSCRIPTION" = "on" ]; then
-    : > "$out/cassini.json"; : > "$out/.transcription-started"
+    : > "$out/zirmeto.json"; : > "$out/.transcription-started"
     echo "loading model…"; echo "CUDA error: out of memory" >&2; echo "aborting" >&2; exit 134
   fi
-  echo '{}' > "$out/cassini.json"
+  echo '{}' > "$out/zirmeto.json"
   printf '%s' "$CASSINI_TRANSCRIPTION_REASON" > "$out/reason"
   exit 0 ;;
 esac
 exit 2
 `
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
-		t.Fatalf("write fake cassini: %v", err)
+		t.Fatalf("write fake zirmeto: %v", err)
 	}
 	t.Setenv("FAKE_INVENTORY", inventoryJSON)
 	return bin
 }
 
-func newAdmissionTestRuntime(t *testing.T, cassiniBin, jobID string) (*Runtime, string) {
+func newAdmissionTestRuntime(t *testing.T, zirmetoBin, jobID string) (*Runtime, string) {
 	t.Helper()
 	origMem, origCPU := probeAvailableMem, probeOnlineCPUs
 	t.Cleanup(func() { probeAvailableMem, probeOnlineCPUs = origMem, origCPU })
@@ -956,7 +956,7 @@ func newAdmissionTestRuntime(t *testing.T, cassiniBin, jobID string) (*Runtime, 
 	rt := &Runtime{
 		ctx:    context.Background(),
 		store:  store,
-		cfg:    Config{CassiniBin: cassiniBin, WorkRoot: filepath.Join(tmp, "jobs"), ModelCacheRoot: filepath.Join(tmp, "models")},
+		cfg:    Config{ZirmetoBin: zirmetoBin, WorkRoot: filepath.Join(tmp, "jobs"), ModelCacheRoot: filepath.Join(tmp, "models")},
 		logger: log.New(io.Discard, "", 0),
 		settings: STTSettings{
 			TranscriptionEnabled: true,
@@ -975,7 +975,7 @@ const readyInt8Inventory = `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1"
 // and the audio is never published.
 func TestExecuteBuildCLIFallbackRebuildsIntoACleanBundle(t *testing.T) {
 	const jobID = "native-crash"
-	rt, runPath := newAdmissionTestRuntime(t, fakeModelCassini(t, readyInt8Inventory), jobID)
+	rt, runPath := newAdmissionTestRuntime(t, fakeModelZirmeto(t, readyInt8Inventory), jobID)
 	meetingPath, err := rt.executeBuildCLI(context.Background(), buildTask{JobID: jobID, AttemptNumber: 1, ArtifactRunPath: runPath})
 	if err != nil {
 		t.Fatalf("executeBuildCLI() = %v, want the audio preserved", err)
@@ -1007,7 +1007,7 @@ func attemptTranscriptionDetail(t *testing.T, rt *Runtime, jobID string) string 
 // the audio.
 func TestExecuteBuildCLIDefersTransientTranscriptionAdmission(t *testing.T) {
 	const jobID = "probe-deferred"
-	rt, runPath := newAdmissionTestRuntime(t, fakeModelCassini(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":true,"ready":false,"device":"cpu"}]`), jobID)
+	rt, runPath := newAdmissionTestRuntime(t, fakeModelZirmeto(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":true,"ready":false,"device":"cpu"}]`), jobID)
 	t.Setenv("FAKE_PROBE_EXIT", "75")
 	task := buildTask{JobID: jobID, AttemptNumber: 1, ArtifactRunPath: runPath}
 
@@ -1040,7 +1040,7 @@ func TestExecuteBuildCLIDefersTransientTranscriptionAdmission(t *testing.T) {
 // Waiting hours for it would only delay the audio.
 func TestExecuteBuildCLIKeepsAudioWhenTheInventoryIsBroken(t *testing.T) {
 	const jobID = "inventory-broken"
-	rt, runPath := newAdmissionTestRuntime(t, fakeModelCassini(t, ""), jobID)
+	rt, runPath := newAdmissionTestRuntime(t, fakeModelZirmeto(t, ""), jobID)
 	meetingPath, err := rt.executeBuildCLI(context.Background(), buildTask{JobID: jobID, AttemptNumber: 1, ArtifactRunPath: runPath})
 	if err != nil {
 		t.Fatalf("executeBuildCLI() = %v, want the audio preserved at once", err)
@@ -1055,7 +1055,7 @@ func TestExecuteBuildCLIKeepsAudioWhenTheInventoryIsBroken(t *testing.T) {
 // the build keeps the audio, which needs far less, instead of blocking.
 func TestExecuteBuildCLIKeepsAudioWhenModelRAMNeverFrees(t *testing.T) {
 	const jobID = "ram-short"
-	rt, runPath := newAdmissionTestRuntime(t, fakeModelCassini(t, readyInt8Inventory), jobID)
+	rt, runPath := newAdmissionTestRuntime(t, fakeModelZirmeto(t, readyInt8Inventory), jobID)
 	t.Setenv("CASSINI_BUILD_MEM_WAIT_SECS", "0")
 	limits := resourceLimitsFromEnv()
 	audioFloor, modelFloor := limits.minFreeMemForBuild(deviceCPU, ""), limits.minFreeMemForBuild(deviceCPU, modelParakeetUltraInt8)
@@ -1081,7 +1081,7 @@ func TestExecuteBuildCLIKeepsAudioWhenModelRAMNeverFrees(t *testing.T) {
 // audio at once rather than defer.
 func TestExecuteBuildCLIKeepsAudioWhenTheModelIsNotInstalled(t *testing.T) {
 	const jobID = "model-missing"
-	rt, runPath := newAdmissionTestRuntime(t, fakeModelCassini(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":false,"ready":false,"device":"cpu"}]`), jobID)
+	rt, runPath := newAdmissionTestRuntime(t, fakeModelZirmeto(t, `[{"id":"parakeet-ultra-0.6b-int8-v2","revision":"r1","installed":false,"ready":false,"device":"cpu"}]`), jobID)
 	meetingPath, err := rt.executeBuildCLI(context.Background(), buildTask{JobID: jobID, AttemptNumber: 1, ArtifactRunPath: runPath})
 	if err != nil {
 		t.Fatalf("executeBuildCLI() = %v, want the audio preserved", err)

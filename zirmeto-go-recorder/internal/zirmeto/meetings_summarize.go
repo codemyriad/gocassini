@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -10,12 +10,12 @@ import (
 	"io"
 	"strings"
 
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/portable"
-	"gocassini/internal/transcribe"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/transcribe"
 )
 
-// `cassini meetings summarize` backfills a meeting summary into an
+// `zirmeto-nc meetings summarize` backfills a meeting summary into an
 // already-sealed portable .opus.
 //
 // It exists because summaries arrived after the first recordings were
@@ -23,18 +23,18 @@ import (
 // but no summary.md attachment, and the only other way to get one is to re-run
 // the whole build — hours of GPU transcription recomputing words the file
 // already carries. The cheap path is the one this command takes: read the
-// transcript back out of the file, make the one LLM call `cassini build` would
+// transcript back out of the file, make the one LLM call `zirmeto-nc build` would
 // have made, and rewrite the OpusTags through the same stage+verify+rename
 // plumbing retag uses. The audio is never re-encoded, and the manifest's own
 // integrity numbers must still verify before the original is replaced.
 //
-// Unlike its siblings under `cassini meetings`, this command reads LOCAL
+// Unlike its siblings under `zirmeto-nc meetings`, this command reads LOCAL
 // files, not the Nextcloud catalog: it is the middle of a
 // fetch → summarize → re-upload loop, and the uploading stays with the
 // operator's own tooling.
 
 // summaryAttachmentName matches the attachment the pack step writes
-// (internal/cassini/portable_meeting.go) and the reader in
+// (internal/zirmeto/portable_meeting.go) and the reader in
 // internal/inspect/extract_meeting.go looks for.
 const summaryAttachmentName = "summary.md"
 
@@ -45,7 +45,7 @@ var errSummaryAlreadyPresent = errors.New("the file already carries a summary")
 func runMeetingsSummarize(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var force, estimateOnly, asJSON bool
 	var outPath string
-	fs := flag.NewFlagSet("cassini meetings summarize", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc meetings summarize", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.BoolVar(&force, "force", false, "regenerate and replace a summary the file already carries")
 	fs.StringVar(&outPath, "out", "", "write the result to this .opus instead of in place (single .opus input only)")
@@ -53,12 +53,12 @@ func runMeetingsSummarize(ctx context.Context, args []string, stdout, stderr io.
 	fs.BoolVar(&asJSON, "json", false, "print the reports as one JSON array instead of status lines")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini meetings summarize ./Meeting.opus
-  cassini meetings summarize --force ./Meeting.opus
-  cassini meetings summarize --out ./Summarized.opus ./Meeting.opus
-  cassini meetings summarize ./archive/*.opus
-  cassini meetings summarize ./current/Meeting.meeting
-  cassini meetings summarize --estimate --json ./current/*.meeting
+  zirmeto-nc meetings summarize ./Meeting.opus
+  zirmeto-nc meetings summarize --force ./Meeting.opus
+  zirmeto-nc meetings summarize --out ./Summarized.opus ./Meeting.opus
+  zirmeto-nc meetings summarize ./archive/*.opus
+  zirmeto-nc meetings summarize ./current/Meeting.meeting
+  zirmeto-nc meetings summarize --estimate --json ./current/*.meeting
 
 Add a meeting summary to already-sealed portable .opus files, or to meeting
 bundles, without re-running transcription. The transcript is read back out of
@@ -77,7 +77,7 @@ is skipped.
 summary would read and roughly how many input tokens that is, so the cost can
 be shown before anything is sent.
 
-The LLM endpoint comes from the environment exactly as for `+"`cassini build`"+`:
+The LLM endpoint comes from the environment exactly as for `+"`zirmeto-nc build`"+`:
 LLM_BASE_URL (or OPENROUTER_API_KEY for OpenRouter), with SUMMARY_BASE_URL /
 SUMMARY_MODEL overriding the summary step alone. A file that already carries a
 summary is skipped unless --force replaces it.
@@ -140,7 +140,7 @@ exit code is non-zero when any failed.
 		}
 	}
 
-	// The same environment `cassini build` reads, resolved the same way —
+	// The same environment `zirmeto-nc build` reads, resolved the same way —
 	// including the SUMMARY_* per-step overrides and the kill-switch — so a
 	// host that builds with summaries backfills with the identical
 	// configuration. Checked before any file is touched: a missing endpoint is
@@ -149,7 +149,7 @@ exit code is non-zero when any failed.
 	cfg := transcribe.DefaultBuildConfig().SummaryLLM
 	if !estimateOnly && !cfg.IsConfigured() {
 		fmt.Fprintln(stderr, "summarize configuration error: no summary LLM endpoint is configured")
-		fmt.Fprintln(stderr, "hint=set LLM_BASE_URL to an OpenAI-compatible endpoint (or OPENROUTER_API_KEY for OpenRouter), optionally SUMMARY_BASE_URL / SUMMARY_MODEL for the summary step alone — the same variables `cassini build` reads — and make sure CASSINI_SUMMARY_DISABLED is not set")
+		fmt.Fprintln(stderr, "hint=set LLM_BASE_URL to an OpenAI-compatible endpoint (or OPENROUTER_API_KEY for OpenRouter), optionally SUMMARY_BASE_URL / SUMMARY_MODEL for the summary step alone — the same variables `zirmeto-nc build` reads — and make sure CASSINI_SUMMARY_DISABLED is not set")
 		return 2
 	}
 
@@ -339,12 +339,12 @@ func summaryInputFromMeeting(meeting inspectpkg.ExtractedMeeting) ([]transcribe.
 // applySummaryToPortableDocument seals a generated summary into the decoded
 // manifest document exactly the way the pack step would have — the same
 // metadata buildPortableSummaryMetadata writes and the same summary.md
-// attachment shape (internal/cassini/portable_meeting.go) — so a backfilled
+// attachment shape (internal/zirmeto/portable_meeting.go) — so a backfilled
 // file is indistinguishable in shape from one built with summaries on.
 //
 // The one deliberate difference is provenance.meetingSummary.source =
 // "backfill". `source` is the manifest schema's existing ProcessingStep field
-// for where a step's output came from (rendered by `cassini inspect`), and it
+// for where a step's output came from (rendered by `zirmeto-nc inspect`), and it
 // records that this summary was generated after the file was sealed rather
 // than by the build that produced it. No new schema field is invented.
 //

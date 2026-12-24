@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/transcribe"
 )
 
 func TestSTTModelCacheChecksMissingIsAudioOnlyAndNeverDownloads(t *testing.T) {
@@ -45,8 +45,8 @@ func TestSTTModelCacheChecksMissingIsAudioOnlyAndNeverDownloads(t *testing.T) {
 
 func TestNativeRuntimeCheck(t *testing.T) {
 	const (
-		cassini   = "2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2"
-		cassini8  = "1.13.7+cassini-parakeet-v3-reference-v1.nemotron-diarization-v2.parakeet-ultra-v1"
+		zirmeto   = "2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2"
+		zirmeto8  = "1.13.7+cassini-parakeet-v3-reference-v1.nemotron-diarization-v2.parakeet-ultra-v1"
 		stock201  = "2.0.1"
 		stock1137 = "1.13.7"
 	)
@@ -59,10 +59,10 @@ func TestNativeRuntimeCheck(t *testing.T) {
 		wantAdvice string
 	}{
 		{"110M on stock 2.0.1 passes", transcribe.ModelParakeet110M, stock201, doctorOK, "speech engine runtime 2.0.1", ""},
-		{"Ultra on the Cassini runtime names its frontend", transcribe.ModelParakeetUltraInt8, cassini, doctorOK, SpeechEngineFrontendMarker, ""},
-		{"Ultra fp32 on the Cassini runtime", transcribe.ModelParakeetUltra, cassini, doctorOK, SpeechEngineFrontendMarker, ""},
+		{"Ultra on the Zirmeto runtime names its frontend", transcribe.ModelParakeetUltraInt8, zirmeto, doctorOK, SpeechEngineFrontendMarker, ""},
+		{"Ultra fp32 on the Zirmeto runtime", transcribe.ModelParakeetUltra, zirmeto, doctorOK, SpeechEngineFrontendMarker, ""},
 		{"Ultra on stock 2.0.1 warns about the joiner marker", transcribe.ModelParakeetUltraInt8, stock201, doctorWarn, ".parakeet-tdt-joiner-v1", "LD_LIBRARY_PATH"},
-		{"Ultra on cassini.8 warns about the old C API", transcribe.ModelParakeetUltra, cassini8, doctorWarn, "1.13.7 Cassini runtime", "LD_LIBRARY_PATH"},
+		{"Ultra on zirmeto.8 warns about the old C API", transcribe.ModelParakeetUltra, zirmeto8, doctorWarn, "1.13.7 Zirmeto runtime", "LD_LIBRARY_PATH"},
 		{"110M on stock 1.13.7 warns about the old C API", transcribe.ModelParakeet110M, stock1137, doctorWarn, SpeechEngineUnsupportedMarker, "LD_LIBRARY_PATH"},
 	}
 
@@ -142,7 +142,7 @@ func TestDoctorReportsTheSpeechRuntimeCheckTheOperatorLooksUp(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatal("no speech.runtime check; cassini-operator's doProbeSpeechRuntime reads it by that id")
+		t.Fatal("no speech.runtime check; zirmeto-operator's doProbeSpeechRuntime reads it by that id")
 	}
 }
 
@@ -171,7 +171,7 @@ func TestDoctorJSONIsTheWholeOfStdout(t *testing.T) {
 	}
 }
 
-// The text rendering is a shipped contract: a standalone `cassini doctor` must
+// The text rendering is a shipped contract: a standalone `zirmeto-nc doctor` must
 // keep producing human-readable checks and a verdict.
 func TestDoctorTextOutputIsUnchangedByTheJSONFlag(t *testing.T) {
 	var out, errOut strings.Builder

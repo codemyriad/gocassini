@@ -13,14 +13,14 @@ import (
 	"time"
 )
 
-// fakeSummarizeCLI stands in for `cassini meetings summarize`. Every call is
+// fakeSummarizeCLI stands in for `zirmeto-nc meetings summarize`. Every call is
 // appended to "$0.calls", and the SUMMARY_MODEL it was given to "$0.models".
 // --estimate prints a two-word estimate per bundle; otherwise it writes
 // summary.md and names it in the bundle's manifest, as the real command does,
 // or, with "$0.llm-fails" present, reports the failure the real one would.
 func fakeSummarizeCLI(t *testing.T) string {
 	t.Helper()
-	return writeFakeCassini(t, `echo "$*" >> "$0.calls"
+	return writeFakeZirmeto(t, `echo "$*" >> "$0.calls"
 [ "$1 $2" = "meetings summarize" ] || { echo "unexpected command: $*" >&2; exit 1; }
 shift 2
 estimate=""
@@ -59,7 +59,7 @@ func newSummarizeRuntime(t *testing.T, jobID string) (*Runtime, string) {
 	rt, cleanup := newTestRuntime(t)
 	t.Cleanup(cleanup)
 	bin := fakeSummarizeCLI(t)
-	rt.cfg.CassiniBin = bin
+	rt.cfg.ZirmetoBin = bin
 	rt.buildJobFn = rt.withSpeakerEdits(func(ctx context.Context, task buildTask) (string, error) {
 		t.Errorf("attempt %d ran an ASR build", task.AttemptNumber)
 		return "", errors.New("unexpected build")
@@ -259,7 +259,7 @@ func TestLocalEndpoint(t *testing.T) {
 func TestSummarizeRequestRefusesASummaryPublishedSinceItsPlan(t *testing.T) {
 	rt, _ := newSummarizeRuntime(t, "JOB1")
 	// The first estimate waits until the test lets it go.
-	rt.cfg.CassiniBin = writeFakeCassini(t, `
+	rt.cfg.ZirmetoBin = writeFakeZirmeto(t, `
 if [ ! -f "$0.entered" ]; then
   touch "$0.entered"
   while [ ! -f "$0.release" ]; do sleep 0.01; done
@@ -272,7 +272,7 @@ printf '[{"status":"estimated","words":2,"estimatedInputTokens":900}]\n'
 		rt.jobDetailHandler(rec, httptest.NewRequest(http.MethodPost, "/jobs/JOB1/summary", strings.NewReader(`{}`)))
 		done <- rec
 	}()
-	for deadline := time.Now().Add(5 * time.Second); !pathExists(rt.cfg.CassiniBin + ".entered"); time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(5 * time.Second); !pathExists(rt.cfg.ZirmetoBin + ".entered"); time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the plan's estimate did not start")
 		}
@@ -283,7 +283,7 @@ printf '[{"status":"estimated","words":2,"estimatedInputTokens":900}]\n'
 		t.Fatal(err)
 	}
 	writeArtifactManifest(t, meeting, func(m map[string]any) { m["files"] = map[string]any{"summary": "summary.md"} })
-	if err := os.WriteFile(rt.cfg.CassiniBin+".release", nil, 0o644); err != nil {
+	if err := os.WriteFile(rt.cfg.ZirmetoBin+".release", nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 

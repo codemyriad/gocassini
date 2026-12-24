@@ -21,9 +21,9 @@ import (
 )
 
 const (
-	defaultGuestName    = "CassiniRecorder"
+	defaultGuestName    = "ZirmetoRecorder"
 	defaultRoomEmptySec = 30.0
-	// recordRunningMarker and recordStoppingMarker are printed by `cassini
+	// recordRunningMarker and recordStoppingMarker are printed by `zirmeto
 	// record`; the operator watches the child's output for them.
 	recordRunningMarker  = "talk recorder running:"
 	recordStoppingMarker = "talk recorder stopping:"
@@ -265,7 +265,7 @@ func (rt *Runtime) executeRecordCLI(_ context.Context, job Job, req TriggerReque
 		newRecordMarkerWatch(recordRunningMarker, signalLive),
 		newRecordMarkerWatch(recordStoppingMarker, signalStopping),
 	)
-	cmd := exec.Command(rt.cfg.CassiniBin, args...)
+	cmd := exec.Command(rt.cfg.ZirmetoBin, args...)
 	cmd.Stdout = stdoutWriter
 	cmd.Stderr = stderrWriter
 	cmd.Env, err = rt.mediaScratchEnv(rt.recordChildEnv(), job.ID, job.CurrentAttemptNumber)
@@ -282,7 +282,7 @@ func (rt *Runtime) executeRecordCLI(_ context.Context, job Job, req TriggerReque
 	// ffmpeg children spawned during compose instead of leaking them.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
-		return recordResult{}, fmt.Errorf("cassini record start: %w", err)
+		return recordResult{}, fmt.Errorf("zirmeto-nc record start: %w", err)
 	}
 
 	state := rt.attachRecordProcess(job.ID, cmd.Process, stoppingCh, activity)
@@ -318,10 +318,10 @@ func (rt *Runtime) executeRecordCLI(_ context.Context, job Job, req TriggerReque
 		if result.StopDetail == "" {
 			result.StopDetail = strings.TrimSpace(runErr.Error())
 		}
-		return result, fmt.Errorf("cassini record: %w", runErr)
+		return result, fmt.Errorf("zirmeto-nc record: %w", runErr)
 	}
-	if _, err := os.Stat(filepath.Join(runPath, "cassini.json")); err != nil {
-		return result, fmt.Errorf("record output missing cassini.json: %w", err)
+	if _, err := os.Stat(filepath.Join(runPath, "zirmeto.json")); err != nil {
+		return result, fmt.Errorf("record output missing zirmeto.json: %w", err)
 	}
 	if seen, seenErr := readSeenParticipants(filepath.Join(runPath, "seen-participants.json")); seenErr != nil {
 		if !os.IsNotExist(seenErr) {
@@ -388,12 +388,12 @@ func (rt *Runtime) recordChildEnv() []string {
 	return setEnvKey(env, talkRecordingSecretEnv, secret)
 }
 
-// runRecordDoctorContext runs `cassini doctor --target record` bounded by ctx
+// runRecordDoctorContext runs `zirmeto-nc doctor --target record` bounded by ctx
 // so callers like the throttled /healthz?check=record probe can enforce an
 // exec timeout on a wedged doctor (D-376). The doctor runs in its own process
 // group so a cancel reaps any children with it.
 func (rt *Runtime) runRecordDoctorContext(ctx context.Context) error {
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, "doctor", "--target", "record")
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, "doctor", "--target", "record")
 	cmd.Stdout = writerOrDiscard(rt.stdout)
 	cmd.Stderr = writerOrDiscard(rt.stderr)
 	// The doctor checks disk and directories only; it has no use for the
@@ -403,9 +403,9 @@ func (rt *Runtime) runRecordDoctorContext(ctx context.Context) error {
 	cmd.Cancel = func() error { return killProcessGroup(cmd.Process) }
 	if err := cmd.Run(); err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
-			return fmt.Errorf("cassini doctor --target record: %w (%v)", ctxErr, err)
+			return fmt.Errorf("zirmeto-nc doctor --target record: %w (%v)", ctxErr, err)
 		}
-		return fmt.Errorf("cassini doctor --target record: %w", err)
+		return fmt.Errorf("zirmeto-nc doctor --target record: %w", err)
 	}
 	return nil
 }
@@ -787,7 +787,7 @@ func reverseLogLines(logs string) []string {
 // remains failed because somebody pressed Record and got no recording.
 const stopReasonNoAudio = "no_audio_captured"
 
-// recordExitNoAudioCaptured is the exit code `cassini record` reserves for
+// recordExitNoAudioCaptured is the exit code `zirmeto-nc record` reserves for
 // that run (exitNoAudioCaptured in the recorder's cli.go). 3 is taken: it
 // marks a room the recorder could not join.
 const recordExitNoAudioCaptured = 4
@@ -1030,7 +1030,7 @@ func (rt *Runtime) handleRerunJob(w http.ResponseWriter, r *http.Request, id str
 		rt.kickRequeueScan()
 	}
 	rt.logger.Printf("rerun accepted id=%s attempt=%d run=%s user=%s", rerunJob.ID, rerunJob.CurrentAttemptNumber, task.ArtifactRunPath, appapiUserForLog(r))
-	// A rerun re-runs build/publish only. It sends Talk nothing: Cassini never
+	// A rerun re-runs build/publish only. It sends Talk nothing: Zirmeto never
 	// uploads a recording to Talk's store, and replaying a room-scoped stopped
 	// callback from a rerun is the hazard errTalkRoomLive existed to contain
 	// (D-551).

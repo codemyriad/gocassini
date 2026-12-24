@@ -1,6 +1,6 @@
 # Talk publication notifications
 
-After the first successful publication of a Talk recording, Cassini posts
+After the first successful publication of a Talk recording, Zirmeto posts
 a named viewer link in its originating room and in **Shared items → Other**.
 
 In the **Only people who were in the call** and **Only the room's moderators**
@@ -13,7 +13,7 @@ The author is the moderator who started recording (`start.owner`), with that per
 avatar. Posting uses the existing AppAPI credentials; no bot, account, app
 password, extra membership, or new manifest route is required.
 
-The message opens Cassini's embedded meeting viewer. Its public Nextcloud base
+The message opens Zirmeto's embedded meeting viewer. Its public Nextcloud base
 comes from the original recording request, not an internal callback/OCS host.
 Nextcloud Files continues to decide who can open the recording. Posting the
 message creates no Files shares and grants no new access. Talk indexes the same
@@ -24,7 +24,7 @@ that transcription succeeded: recordings without transcripts also get a link.
 
 Delivery is best effort. After the first successful publication, the publish
 worker makes one Talk POST with a 15-second timeout. A refusal, timeout, malformed
-response, or shutdown can leave the recording without a notification. Cassini
+response, or shutdown can leave the recording without a notification. Zirmeto
 logs the failure and continues publication cleanup; it never retries the message
 or recovers notification work after a restart.
 
@@ -52,7 +52,7 @@ delivery-status UI, or chat-history reconciliation. There is no exactly-once
 delivery guarantee.
 
 If a notification is missing, a participant can copy the meeting URL from
-Cassini and post it manually. A notification failure does not change publication
+Zirmeto and post it manually. A notification failure does not change publication
 success or trigger a fallback to another sender.
 
 The `highlight` rich object is sent through `/chat/{token}/share` with a
@@ -62,7 +62,7 @@ a custom metadata card.
 
 ## Validation
 
-Run backend tests from `cassini-operator/`:
+Run backend tests from `zirmeto-operator/`:
 
 ```sh
 go test -race ./...
@@ -83,7 +83,7 @@ from the local fixture without writing credentials into source control:
 - `CASSINI_TEST_ADMIN_PASSWORD`: the local fixture's `admin` password, used only
   to provision/remove the disposable test peer. Talk requests use AppAPI act-as.
 
-Then, from `cassini-operator/`:
+Then, from `zirmeto-operator/`:
 
 ```sh
 go test ./internal/operator -run '^TestTalkNotificationInstalledExApp$' -count=1 -v

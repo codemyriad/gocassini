@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/topics"
+	"zirmeto-nc/internal/topics"
 )
 
 // packTopicsFixture packs bundleDir and returns the .opus path and the

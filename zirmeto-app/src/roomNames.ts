@@ -1,6 +1,6 @@
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
-import { resolvePublishedUrl, RoomNameError, type RoomNameState } from "cassini-viewer/dataProvider";
+import { LL } from "zirmeto-viewer/i18n";
+import { resolvePublishedUrl, RoomNameError, type RoomNameState } from "zirmeto-viewer/dataProvider";
 
 export async function requestRoomName(roomId: string, update?: { customName: string | null; expectRevision: number }): Promise<RoomNameState> {
   const url = new URL(`../rooms/${encodeURIComponent(roomId)}/name`, resolvePublishedUrl(""));

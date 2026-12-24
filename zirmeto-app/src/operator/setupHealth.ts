@@ -1,5 +1,5 @@
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import type { OperatorPanel } from "../surfaceRouting";
 
 export interface SetupFeatures { summaries: boolean; insights: boolean }
@@ -22,7 +22,7 @@ export interface SetupHealth {
 
 // A published meeting whose share the caller has not accepted yet. Nextcloud
 // keeps a share out of the recipient's files until they accept it, and nothing
-// in Cassini ever accepts on their behalf.
+// in Zirmeto ever accepts on their behalf.
 export interface PendingRecording {
   // One entry per meeting, but a person can hold both a user share and a group
   // share of the same file: accepting the meeting means accepting every id.

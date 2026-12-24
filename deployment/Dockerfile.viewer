@@ -1,6 +1,6 @@
 FROM nginx:1.27-alpine
 
-RUN mkdir -p /srv/cassini-site
+RUN mkdir -p /srv/zirmeto-site
 COPY deployment/nginx-viewer.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 8765

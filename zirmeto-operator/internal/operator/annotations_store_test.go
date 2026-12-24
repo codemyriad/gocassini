@@ -42,7 +42,7 @@ func rangeMark(id, tagID string, start, end int64) testMark {
 	return testMark{id: id, tagID: tagID, kind: annotationsTargetTimeRange, start: start, end: end}
 }
 
-// annotatedFile is what `cassini annotate show` reports for a file carrying
+// annotatedFile is what `zirmeto-nc annotate show` reports for a file carrying
 // these marks, resolved against its own audio.
 func annotatedFile(t *testing.T, container, namespace string, tags []testTag, marks ...testMark) annotateResult {
 	t.Helper()

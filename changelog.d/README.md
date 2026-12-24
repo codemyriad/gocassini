@@ -1,6 +1,6 @@
 # Changelog Fragments
 
-Cassini uses changelog fragments to keep agent-heavy pull requests from
+Zirmeto uses changelog fragments to keep agent-heavy pull requests from
 conflicting on `CHANGELOG.md`.
 
 Add one fragment for every pull request that changes user-visible behavior,

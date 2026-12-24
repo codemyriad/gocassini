@@ -219,10 +219,10 @@ func TestDirectShareSnapshotCarriesTheSummaryNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":100},"data":[{"uid_file_owner":"cassini","file_source":11,"permissions":1,"path":"/Shared/JOB1.opus","item_type":"file"}]}}`)
+		_, _ = io.WriteString(w, `{"ocs":{"meta":{"statuscode":100},"data":[{"uid_file_owner":"zirmeto","file_source":11,"permissions":1,"path":"/Shared/JOB1.opus","item_type":"file"}]}}`)
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret", sharePaths: &recordingSharePathCache{}, lifecycle: store}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret", sharePaths: &recordingSharePathCache{}, lifecycle: store}
 	snapshot, err := cfg.directShareSnapshot(context.Background(), server.Client(), "alice", metadata)
 	if err != nil {
 		t.Fatal(err)

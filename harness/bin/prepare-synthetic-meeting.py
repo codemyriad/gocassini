@@ -32,7 +32,7 @@ DEFAULT_OUTPUT_DIR = (
 )
 DEFAULT_KOKORO_ASSET_DIR = (
     Path(os.environ.get("XDG_CACHE_HOME", str(Path.home() / ".cache")))
-    / "gocassini"
+    / "zirmeto"
     / "kokoro-onnx"
 )
 KOKORO_MODEL_URL = (

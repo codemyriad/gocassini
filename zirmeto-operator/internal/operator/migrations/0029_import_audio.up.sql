@@ -1,7 +1,7 @@
 -- An uploaded audio recording, built into a meeting here (#505), next to the
 -- portable meetings imported whole.
 --
--- kind is "meeting" (a portable Cassini file, as before) or "audio" (a raw
+-- kind is "meeting" (a portable Zirmeto file, as before) or "audio" (a raw
 -- recording to transcribe and summarise). It is fixed when the upload is
 -- registered, like its sharing, so staged bytes are never reinterpreted.
 -- audio_title and audio_recorded_at_utc are what the person entered before

@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// fakeSpeakersCLI stands in for `cassini speakers diarize|apply`. Every call is
+// fakeSpeakersCLI stands in for `zirmeto-nc speakers diarize|apply`. Every call is
 // appended to "$0.calls". diarize writes a turn set numbered by how many
 // diarizations ran so far, so a test can tell which run's turns an apply got;
 // apply copies the edits and the turns it was handed into the bundle and
@@ -27,7 +27,7 @@ import (
 // CASSINI_DIARIZATION_THREADS it was given to "$0.threads".
 func fakeSpeakersCLI(t *testing.T) string {
 	t.Helper()
-	return writeFakeCassini(t, `echo "$*" >> "$0.calls"
+	return writeFakeZirmeto(t, `echo "$*" >> "$0.calls"
 [ "$1" = speakers ] || { echo "unexpected command: $*" >&2; exit 1; }
 sub="$2"; shift 2
 target="$1"; shift
@@ -92,7 +92,7 @@ func newSpeakerRuntime(t *testing.T, jobID string) (*Runtime, string) {
 	rt, cleanup := newTestRuntime(t)
 	t.Cleanup(cleanup)
 	bin := fakeSpeakersCLI(t)
-	rt.cfg.CassiniBin = bin
+	rt.cfg.ZirmetoBin = bin
 	rt.buildJobFn = rt.withSpeakerEdits(func(ctx context.Context, task buildTask) (string, error) {
 		t.Errorf("attempt %d ran an ASR build", task.AttemptNumber)
 		return "", errors.New("unexpected build")
@@ -594,7 +594,7 @@ func newProductionBuildRuntime(t *testing.T, bin string) *Runtime {
 		DBPath:           filepath.Join(tmp, "jobs.sqlite3"),
 		WorkRoot:         filepath.Join(tmp, "jobs"),
 		SiteRoot:         filepath.Join(tmp, "site"),
-		CassiniBin:       bin,
+		ZirmetoBin:       bin,
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
@@ -610,7 +610,7 @@ func newProductionBuildRuntime(t *testing.T, bin string) *Runtime {
 }
 
 // The refine tests above wrap the build by hand. This one keeps NewRuntime's:
-// a refine there must run `speakers apply` and never `cassini build`, which
+// a refine there must run `speakers apply` and never `zirmeto-nc build`, which
 // would re-transcribe and silently drop the edits.
 func TestNewRuntimeRunsARefineWithoutBuilding(t *testing.T) {
 	bin := fakeSpeakersCLI(t)
@@ -626,11 +626,11 @@ func TestNewRuntimeRunsARefineWithoutBuilding(t *testing.T) {
 	}
 }
 
-// fakeModelsCLI answers `cassini models list` from <bin>.inventory.json, the
+// fakeModelsCLI answers `zirmeto-nc models list` from <bin>.inventory.json, the
 // way the operator's Settings page and speaker availability both read it.
 func fakeModelsCLI(t *testing.T) string {
 	t.Helper()
-	return writeFakeCassini(t, `echo "$*" >> "$0.calls"
+	return writeFakeZirmeto(t, `echo "$*" >> "$0.calls"
 [ "$1 $2" = "models list" ] || { echo "unexpected command: $*" >&2; exit 1; }
 [ -f "$0.list-fails" ] && { echo "catalogue broken" >&2; exit 1; }
 cat "$0.inventory.json"
@@ -656,7 +656,7 @@ func TestDiarizationAvailabilityAsksTheModelInventory(t *testing.T) {
 	t.Setenv(envDiarizationModel, "")
 	bin := fakeModelsCLI(t)
 	rt := &Runtime{logger: log.New(ioDiscard{}, "", 0)}
-	rt.cfg.CassiniBin = bin
+	rt.cfg.ZirmetoBin = bin
 	rt.cfg.ModelCacheRoot = t.TempDir()
 	ctx := context.Background()
 	check := func(wantOK bool, wantDetail string) {
@@ -677,7 +677,7 @@ func TestDiarizationAvailabilityAsksTheModelInventory(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeDiarizerInventory(t, bin, false, false, true)
-	check(false, "cassini models install "+defaultDiarizationModel)
+	check(false, "zirmeto-nc models install "+defaultDiarizationModel)
 	check(false, "Settings")
 
 	writeDiarizerInventory(t, bin, true, false, false)
@@ -732,17 +732,17 @@ func TestRerunWithoutSpeakerEditsRunsNoSpeakersCommand(t *testing.T) {
 	}
 }
 
-// unresolvedCarryCLI is a stand-in `cassini annotate` whose carry finds two
+// unresolvedCarryCLI is a stand-in `zirmeto-nc annotate` whose carry finds two
 // marks that do not resolve against the sealed file's audio.
 func unresolvedCarryCLI(t *testing.T) string {
-	return writeFakeCassini(t, `out=""; prev=""
+	return writeFakeZirmeto(t, `out=""; prev=""
 for a in "$@"; do
   if [ "$prev" = "--out" ]; then out="$a"; fi
   prev="$a"
 done
 case "$2" in
-  carry) printf 'OPUS-carried' > "$out"; printf '%s' '{"format":"cassini.annotate.result.v1","carried":2,"resolved":false}' ;;
-  show) printf '%s' '{"format":"cassini.annotate.result.v1","resolved":true}' ;;
+  carry) printf 'OPUS-carried' > "$out"; printf '%s' '{"format":"zirmeto.annotate.result.v1","carried":2,"resolved":false}' ;;
+  show) printf '%s' '{"format":"zirmeto.annotate.result.v1","resolved":true}' ;;
   *) exit 1 ;;
 esac
 `)
@@ -753,7 +753,7 @@ esac
 // unresolved carry is a fault: the publish must fail rather than discard them.
 func TestSpeakerEditPublishFailsInsteadOfDiscardingMarks(t *testing.T) {
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
-	sink := &nextcloudFilesPublishSink{cfg: testExAppConfig(nc.url), client: http.DefaultClient, cassiniBin: unresolvedCarryCLI(t)}
+	sink := &nextcloudFilesPublishSink{cfg: testExAppConfig(nc.url), client: http.DefaultClient, zirmetoBin: unresolvedCarryCLI(t)}
 	local := filepath.Join(t.TempDir(), "sealed.opus")
 	if err := os.WriteFile(local, []byte("OPUS-sealed"), 0o644); err != nil {
 		t.Fatal(err)
@@ -797,8 +797,8 @@ func TestDeliverOfASpeakerEditRefusesToDropMarks(t *testing.T) {
 	files.files[remote] = []byte("delivered with marks")
 	server := files.server(t)
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret", PublishSink: publishSinkNextcloudFiles}
-	sink := &directSharesPublishSink{&nextcloudFilesPublishSink{cfg: cfg, client: server.Client(), logger: log.New(ioDiscard{}, "", 0), cassiniBin: unresolvedCarryCLI(t), rt: rt}}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret", PublishSink: publishSinkNextcloudFiles}
+	sink := &directSharesPublishSink{&nextcloudFilesPublishSink{cfg: cfg, client: server.Client(), logger: log.New(ioDiscard{}, "", 0), zirmetoBin: unresolvedCarryCLI(t), rt: rt}}
 	ncAccessSubstrate.reset()
 	ncAccessSubstrate.markApplicable()
 	ncAccessSubstrate.beginRun()

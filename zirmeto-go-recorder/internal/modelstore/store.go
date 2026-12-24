@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const receiptName = ".cassini-model.json"
+const receiptName = ".zirmeto-model.json"
 const reserveBytes = int64(256 << 20)
 
 type Progress struct {
@@ -48,7 +48,7 @@ type receipt struct {
 	Files    map[string]fileStamp `json:"files"`
 }
 
-// mirrorEnv names a mirror of dist.gocassini.com to fetch catalogue files
+// mirrorEnv names a mirror of dist.zirmeto.talk to fetch catalogue files
 // from, as <mirror>/models/files/<sha256>/<name>. It exists so the
 // self-hosted CI runner can serve models from a local cache instead of
 // downloading them on every run; it is not a supported setting. A mirror is

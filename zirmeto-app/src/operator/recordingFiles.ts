@@ -4,9 +4,9 @@ import { nextcloudRootPath, nextcloudUrl } from "./ncSetup";
 // Where a run's recording opens in Nextcloud Files, for the administrator
 // looking at it (D-825).
 //
-// The recording belongs to the `cassini` account and is shared with its room's
+// The recording belongs to the `zirmeto` account and is shared with its room's
 // audience, so an administrator can open it only if they were in that audience
-// (or are `cassini`). The operator knows the file id but not who the viewer is
+// (or are `zirmeto`). The operator knows the file id but not who the viewer is
 // in Nextcloud's eyes — group and Team membership included — so it does not
 // decide. The page asks Nextcloud, as the signed-in administrator, to find the
 // file id in their own Files: a hit is the path the file has for them, and the
@@ -83,12 +83,12 @@ export async function findRecordingInFiles(fileId: number, fetchImpl: typeof fet
       body: searchBody(uid, fileId),
     });
     if (response.status !== 207) {
-      console.warn(`Cassini: looking up recording ${fileId} in Files answered HTTP ${response.status}.`);
+      console.warn(`Zirmeto: looking up recording ${fileId} in Files answered HTTP ${response.status}.`);
       return "";
     }
     return pathFromMultistatus(await response.text(), uid);
   } catch (error) {
-    console.warn(`Cassini: looking up recording ${fileId} in Files failed.`, error);
+    console.warn(`Zirmeto: looking up recording ${fileId} in Files failed.`, error);
     return "";
   }
 }

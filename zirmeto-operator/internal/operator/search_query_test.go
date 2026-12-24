@@ -100,7 +100,7 @@ func TestSearchFindsMistranscribedNames(t *testing.T) {
 	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the casino recorder joins the call"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
+		Text: "zirmeto", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -116,10 +116,10 @@ func TestSearchFindsMistranscribedNames(t *testing.T) {
 
 func TestSearchLabelsALiteralMatchAsExact(t *testing.T) {
 	store := newTestSearchStore(t)
-	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the cassini recorder joins"))
+	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the zirmeto recorder joins"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
+		Text: "zirmeto", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -134,7 +134,7 @@ func TestSearchWithoutAliasesDoesNotExpand(t *testing.T) {
 	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "the casino recorder"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"MINE"}, UseAliases: false,
+		Text: "zirmeto", Visible: []string{"MINE"}, UseAliases: false,
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -280,7 +280,7 @@ func TestSearchReportsTheExpandedGroups(t *testing.T) {
 	seedSearchable(t, store, "MINE", seg("s1", "S1", 1000, 4000, "casino"))
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
+		Text: "zirmeto", Visible: []string{"MINE"}, UseAliases: true, AliasIndex: buildSearchAliasIndex(searchAliasGroups),
 	})
 	if err != nil {
 		t.Fatalf("search: %v", err)
@@ -346,10 +346,10 @@ func TestOperatorAliasesMergeRatherThanReplace(t *testing.T) {
 // own transcriber produces, so theirs replaces ours rather than blending.
 func TestOperatorAliasesOverrideAShippedGroup(t *testing.T) {
 	index := mergeSearchAliasGroups(
-		[][]string{{"cassini", "casino", "casini"}},
-		[][]string{{"cassini", "kassini"}})
+		[][]string{{"zirmeto", "casino", "casini"}},
+		[][]string{{"zirmeto", "kassini"}})
 
-	group, ok := index["cassini"]
+	group, ok := index["zirmeto"]
 	if !ok {
 		t.Fatal("the configured group did not take effect")
 	}
@@ -461,7 +461,7 @@ func TestSearchLabelsExactMatchesBeyondTheProbeLimit(t *testing.T) {
 	for i := 0; i < searchMaxLimit+40; i++ {
 		segments = append(segments, seg(
 			"s"+string(rune('A'+i%26))+string(rune('a'+i/26)), "S1",
-			int64(i)*10_000, int64(i)*10_000+4_000, "cassini deployment notes"))
+			int64(i)*10_000, int64(i)*10_000+4_000, "zirmeto deployment notes"))
 	}
 	if err := store.ReplaceMeeting(context.Background(), "M", "d", searchRowSourceSegments,
 		searchRowsFromSegments(segments)); err != nil {
@@ -469,7 +469,7 @@ func TestSearchLabelsExactMatchesBeyondTheProbeLimit(t *testing.T) {
 	}
 
 	got, err := store.Search(context.Background(), searchRequest{
-		Text: "cassini", Visible: []string{"M"}, Limit: 20, UseAliases: true,
+		Text: "zirmeto", Visible: []string{"M"}, Limit: 20, UseAliases: true,
 		AliasIndex: buildSearchAliasIndex(searchAliasGroups),
 	})
 	if err != nil {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/cassette"
+	"zirmeto-nc/internal/cassette"
 
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"

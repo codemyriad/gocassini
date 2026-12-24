@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // packFixtureOpus produces a real portable meeting file for the retag tests to
@@ -469,7 +469,7 @@ func TestRetagHelpExitsZero(t *testing.T) {
 	if code := Run(context.Background(), []string{"retag", "--help"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("expected exit 0, got %d stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "cassini retag ") {
+	if !strings.Contains(stderr.String(), "zirmeto-nc retag ") {
 		t.Fatalf("expected retag usage in stderr, got %q", stderr.String())
 	}
 }

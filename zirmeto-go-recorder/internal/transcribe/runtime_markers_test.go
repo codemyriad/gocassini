@@ -5,52 +5,52 @@ import (
 	"testing"
 )
 
-// cassiniRuntimeVersion is the native version of sherpa-onnx-go-*/v2
+// zirmetoRuntimeVersion is the native version of sherpa-onnx-go-*/v2
 // v2.0.1-cassini.1 to .3 (codemyriad/sherpa-onnx tags v2.0.1-cassini-1 and -2).
-const cassiniRuntimeVersion = "2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2"
+const zirmetoRuntimeVersion = "2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2"
 
 // Older and partial runtimes this binary may still meet.
 const (
-	// The 1.13.7 Cassini runtimes, cassini.7 and .8: reference frontend and
+	// The 1.13.7 Zirmeto runtimes, zirmeto.7 and .8: reference frontend and
 	// Ultra url selection, on a C API this binary no longer links.
-	legacyCassiniRuntimeVersion = "1.13.7+cassini-parakeet-v3-reference-v1.nemotron-diarization-v2.parakeet-ultra-v1"
+	legacyZirmetoRuntimeVersion = "1.13.7+cassini-parakeet-v3-reference-v1.nemotron-diarization-v2.parakeet-ultra-v1"
 	// Stock 2.0.1 (Linux arm32 ships it): #3999 log guard, no joiner
 	// detection, no Sortformer.
 	stockRuntimeVersion       = "2.0.1"
 	stockLegacyRuntimeVersion = "1.13.7"
 )
 
-// The linked runtime must be the Cassini 2.0.1 build wherever this binary has
+// The linked runtime must be the Zirmeto 2.0.1 build wherever this binary has
 // one: it loads plain-url Ultra exports and runs Nemotron through Sortformer.
-func TestLinkedCassiniRuntimeRunsParakeetUltra(t *testing.T) {
+func TestLinkedZirmetoRuntimeRunsParakeetUltra(t *testing.T) {
 	version := RuntimeVersion()
 	if !runtimeABICompatible(version) {
 		t.Fatalf("linked runtime %q is older than the %v C API this wrapper uses", version, minRuntimeBase)
 	}
 	if !strings.Contains(version, "+cassini") {
-		t.Skipf("stock sherpa runtime %q (no Cassini build on this platform)", version)
+		t.Skipf("stock sherpa runtime %q (no Zirmeto build on this platform)", version)
 	}
 	for _, id := range []ModelID{ModelParakeetUltra, ModelParakeetUltraInt8, ModelParakeet110M} {
 		if err := CheckNativeRuntime(id, version); err != nil {
-			t.Fatalf("Cassini runtime cannot run %s: %v", id, err)
+			t.Fatalf("Zirmeto runtime cannot run %s: %v", id, err)
 		}
 	}
 	if !HasDiarizationRuntime() {
-		t.Fatalf("Cassini runtime %q lost %s", version, nemotronDiarizationRuntimeMarker)
+		t.Fatalf("Zirmeto runtime %q lost %s", version, nemotronDiarizationRuntimeMarker)
 	}
 	if strings.Contains(version, legacyReferenceRuntimeMarker) {
-		t.Fatalf("Cassini runtime %q still claims the 1.13.7 reference frontend", version)
+		t.Fatalf("Zirmeto runtime %q still claims the 1.13.7 reference frontend", version)
 	}
 }
 
 func TestRuntimeBase(t *testing.T) {
 	cases := map[string]bool{
-		cassiniRuntimeVersion:       true,
+		zirmetoRuntimeVersion:       true,
 		stockRuntimeVersion:         true,
 		"2.0.2":                     true,
 		"2.1.0+cassini.x":           true,
 		"10.0.0":                    true,
-		legacyCassiniRuntimeVersion: false,
+		legacyZirmetoRuntimeVersion: false,
 		stockLegacyRuntimeVersion:   false,
 		"1.99.99":                   false,
 		"2.0.0":                     false,
@@ -73,15 +73,15 @@ func TestNativeRuntimeGates(t *testing.T) {
 		version string
 		refuse  string // substring of the refusal, "" for none
 	}{
-		{ModelParakeetUltra, cassiniRuntimeVersion, ""},
-		{ModelParakeetUltraInt8, cassiniRuntimeVersion, ""},
-		{ModelParakeet110M, cassiniRuntimeVersion, ""},
+		{ModelParakeetUltra, zirmetoRuntimeVersion, ""},
+		{ModelParakeetUltraInt8, zirmetoRuntimeVersion, ""},
+		{ModelParakeet110M, zirmetoRuntimeVersion, ""},
 		{ModelParakeetUltra, stockRuntimeVersion, parakeetTDTJoinerRuntimeMarker},
 		{ModelParakeetUltraInt8, stockRuntimeVersion, parakeetTDTJoinerRuntimeMarker},
 		{ModelParakeet110M, stockRuntimeVersion, ""},
-		{ModelParakeetUltra, legacyCassiniRuntimeVersion, "1.13.7 Cassini runtime"},
-		{ModelParakeetUltraInt8, legacyCassiniRuntimeVersion, "older than the sherpa-onnx 2.0.1 C API"},
-		{ModelParakeet110M, legacyCassiniRuntimeVersion, "older than the sherpa-onnx 2.0.1 C API"},
+		{ModelParakeetUltra, legacyZirmetoRuntimeVersion, "1.13.7 Zirmeto runtime"},
+		{ModelParakeetUltraInt8, legacyZirmetoRuntimeVersion, "older than the sherpa-onnx 2.0.1 C API"},
+		{ModelParakeet110M, legacyZirmetoRuntimeVersion, "older than the sherpa-onnx 2.0.1 C API"},
 		{ModelParakeet110M, stockLegacyRuntimeVersion, "older than the sherpa-onnx 2.0.1 C API"},
 	}
 	for _, c := range cases {
@@ -94,15 +94,15 @@ func TestNativeRuntimeGates(t *testing.T) {
 		}
 	}
 	for _, id := range []ModelID{ModelParakeetUltra, ModelParakeetUltraInt8} {
-		policy, frontend := effectiveVADPolicy(id, cassiniRuntimeVersion, true)
+		policy, frontend := effectiveVADPolicy(id, zirmetoRuntimeVersion, true)
 		if frontend != NativeFrontendNeMoLogGuard || policy != vadDecodePolicyForModel(id) {
-			t.Fatalf("%s on %q: frontend=%q policy=%+v", id, cassiniRuntimeVersion, frontend, policy)
+			t.Fatalf("%s on %q: frontend=%q policy=%+v", id, zirmetoRuntimeVersion, frontend, policy)
 		}
-		if policy, frontend := effectiveVADPolicy(id, cassiniRuntimeVersion, false); frontend != "" || policy != defaultVADDecodePolicy() {
+		if policy, frontend := effectiveVADPolicy(id, zirmetoRuntimeVersion, false); frontend != "" || policy != defaultVADDecodePolicy() {
 			t.Fatalf("%s legacy profile: frontend=%q policy=%+v", id, frontend, policy)
 		}
 	}
-	if policy, frontend := effectiveVADPolicy(ModelParakeet110M, cassiniRuntimeVersion, true); frontend != "" || policy != defaultVADDecodePolicy() {
+	if policy, frontend := effectiveVADPolicy(ModelParakeet110M, zirmetoRuntimeVersion, true); frontend != "" || policy != defaultVADDecodePolicy() {
 		t.Fatalf("110M changed: frontend=%q policy=%+v", frontend, policy)
 	}
 }
@@ -112,8 +112,8 @@ func TestNativeRuntimeGates(t *testing.T) {
 // route, and stock arm32 has neither.
 func TestDiarizationRuntimeGate(t *testing.T) {
 	for version, want := range map[string]bool{
-		cassiniRuntimeVersion:       true,
-		legacyCassiniRuntimeVersion: false,
+		zirmetoRuntimeVersion:       true,
+		legacyZirmetoRuntimeVersion: false,
 		stockRuntimeVersion:         false,
 		stockLegacyRuntimeVersion:   false,
 	} {
@@ -125,9 +125,9 @@ func TestDiarizationRuntimeGate(t *testing.T) {
 
 func TestNativeFrontendNeverClaimsTheReferenceFrontend(t *testing.T) {
 	for version, want := range map[string]string{
-		cassiniRuntimeVersion:       NativeFrontendNeMoLogGuard,
+		zirmetoRuntimeVersion:       NativeFrontendNeMoLogGuard,
 		stockRuntimeVersion:         NativeFrontendNeMoLogGuard,
-		legacyCassiniRuntimeVersion: "",
+		legacyZirmetoRuntimeVersion: "",
 	} {
 		if got := NativeFrontend(version); got != want {
 			t.Errorf("NativeFrontend(%q) = %q, want %q", version, got, want)

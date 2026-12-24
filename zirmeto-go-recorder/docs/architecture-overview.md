@@ -1,8 +1,8 @@
-# Cassini Go Recorder Architecture Overview
+# Zirmeto Go Recorder Architecture Overview
 
 ## Purpose
 
-`cassini-go-recorder` is the live capture side of Cassini. Its job is to join a Nextcloud Talk room as a participant, subscribe to remote media, preserve packet-level truth during the meeting, and turn that truth into durable recording artifacts after the meeting ends.
+`zirmeto-go-recorder` is the live capture side of Zirmeto. Its job is to join a Nextcloud Talk room as a participant, subscribe to remote media, preserve packet-level truth during the meeting, and turn that truth into durable recording artifacts after the meeting ends.
 
 The package is intentionally narrow:
 
@@ -11,7 +11,7 @@ The package is intentionally narrow:
 - offline responsibility: compose the final meeting output from captured artifacts
 - output: a final `.mkv`, a session artifact directory, and recorder-side diagnostics
 
-It is not the viewer, the publisher, or a scheduling/control-plane product. Post-recording transcription used to live in a separate `cassini-transcriber` Python package; the active path is now an in-tree Go pipeline under `internal/transcribe`, driven by `cassini build`. Live recording remains the heart of the package; transcription is layered on top of the recorded MKV.
+It is not the viewer, the publisher, or a scheduling/control-plane product. Post-recording transcription used to live in a separate `zirmeto-transcriber` Python package; the active path is now an in-tree Go pipeline under `internal/transcribe`, driven by `zirmeto-nc build`. Live recording remains the heart of the package; transcription is layered on top of the recorded MKV.
 
 ## Top-Level Shape
 
@@ -22,8 +22,8 @@ The package is built in layers:
 3. provider adapters for Nextcloud OCS and signaling in `internal/nextcloud` and `internal/signaling`
 4. live room/session management in `internal/talk`
 5. on-disk packet/session formats in `internal/cassette` and `pkg/core/{session,store}`
-6. offline remux, validation, timeline analysis, and inspection in `pkg/core/*` plus `cmd/gocassini-inspect` and `cmd/gocassini-remux`
-7. post-recording transcription pipeline in `internal/transcribe` (STT + optional summary generation), driven by `internal/cassini` (`cassini build`)
+6. offline remux, validation, timeline analysis, and inspection in `pkg/core/*` plus `cmd/zirmeto-nc-inspect` and `cmd/zirmeto-nc-remux`
+7. post-recording transcription pipeline in `internal/transcribe` (STT + optional summary generation), driven by `internal/zirmeto` (`zirmeto-nc build`)
 
 The architectural center is the session artifact. Live capture writes packet truth first, and final outputs are derived from that truth.
 
@@ -31,11 +31,11 @@ The architectural center is the session artifact. Live capture writes packet tru
 
 The main binaries are:
 
-- `cmd/gocassini`: main recorder CLI
-- `cmd/gocassini-inspect`: inspects legacy `.csr` archives or new session artifacts
-- `cmd/gocassini-remux`: rebuilds a final MKV from a recorded session artifact
+- `cmd/zirmeto-nc-recorder`: main recorder CLI
+- `cmd/zirmeto-nc-inspect`: inspects legacy `.csr` archives or new session artifacts
+- `cmd/zirmeto-nc-remux`: rebuilds a final MKV from a recorded session artifact
 
-`cmd/gocassini` parses flags through `internal/config/config.go`, then dispatches through `internal/app/run.go`.
+`cmd/zirmeto-nc-recorder` parses flags through `internal/config/config.go`, then dispatches through `internal/app/run.go`.
 
 There are two modes:
 
@@ -180,7 +180,7 @@ The important idea is that the final `.mkv` is derived from persisted packet log
 
 Files:
 
-- `internal/cassini/build.go`
+- `internal/zirmeto/build.go`
 - `internal/transcribe/*`
 
 Responsibilities:
@@ -196,7 +196,7 @@ This is the layer that turns a recorder output into a viewer input. It is intent
 
 Files:
 
-- `cmd/gocassini-inspect/main.go`
+- `cmd/zirmeto-nc-inspect/main.go`
 - `pkg/core/validate/*`
 
 Responsibilities:
@@ -236,7 +236,7 @@ This package does not own:
 - meeting viewer UX
 - library/search experience across many meetings
 - bot scheduling or workflow orchestration outside the room session itself
-- the static-site publisher (lives in `cassini-publisher/`)
+- the static-site publisher (lives in `zirmeto-publisher/`)
 
 ## Current Architectural Strengths
 
@@ -264,6 +264,6 @@ If you are new to this package, read in this order:
 6. `pkg/core/session/types.go`
 7. `pkg/core/remux/artifact.go`
 8. `docs/formats.md`, `docs/timelines.md`, `docs/muxing.md`, and `docs/mkv-format.md`
-9. `internal/cassini/build.go` and `docs/transcription-pipeline.md`
+9. `internal/zirmeto/build.go` and `docs/transcription-pipeline.md`
 
 That path will give you the “what”, then the runtime flow, then the artifact contract, then the deeper timing/remux design, then the transcription pipeline that consumes the recorder’s output.

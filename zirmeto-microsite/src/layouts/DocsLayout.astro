@@ -40,17 +40,17 @@ const toc = headings.filter(h => h.depth === 2 || h.depth === 3);
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cassini Docs – {title}</title>
+    <title>Zirmeto Docs – {title}</title>
     <SocialMeta
-      title={`${title} – Cassini Docs`}
-      description={description ?? "Documentation for Cassini, the recording backend for Nextcloud Talk."}
+      title={`${title} – Zirmeto Docs`}
+      description={description ?? "Documentation for Zirmeto, the recording backend for Nextcloud Talk."}
     />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <ViewTransitions />
     <script is:inline>
       (function() {
         const valid = ["saturn-light", "saturn-dark"];
-        const saved = localStorage.getItem("cassini-theme");
+        const saved = localStorage.getItem("zirmeto-theme");
         const theme = valid.includes(saved) ? saved : "saturn-dark";
         document.documentElement.setAttribute("data-theme", theme);
       })();

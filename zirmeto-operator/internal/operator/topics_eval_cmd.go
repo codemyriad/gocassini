@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// topicsEvalCommand runs the scorer offline over a folder of `cassini topics
+// topicsEvalCommand runs the scorer offline over a folder of `zirmeto-nc topics
 // embed` outputs (docs/proposals/automatic-tagging, "Evaluation plan"). It is
 // a development command: nothing in the running operator calls it, and it
 // reads and writes only the files it is given.
@@ -75,8 +75,8 @@ type topicsEvalReport struct {
 func runTopicsEval(_ context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet(topicsEvalCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	vectorsDir := fs.String("vectors", "", "folder of `cassini topics embed` outputs, one <meeting>.jsonl each")
-	definitions := fs.String("definitions", "", "`cassini topics embed-texts` output: every topic and the controls (at least the English gardening and astronomy pair)")
+	vectorsDir := fs.String("vectors", "", "folder of `zirmeto-nc topics embed` outputs, one <meeting>.jsonl each")
+	definitions := fs.String("definitions", "", "`zirmeto-nc topics embed-texts` output: every topic and the controls (at least the English gardening and astronomy pair)")
 	reference := fs.String("reference", "", "assignments to compare with: {\"meetings\": [...], \"assignments\": [{\"meeting\", \"topic\"}]}")
 	labels := fs.String("labels", "", "people's labels, JSON lines {\"meeting\", \"topic\", \"labeller\", \"inTopic\"}: agreement, precision and estimated recall per language")
 	sweep := fs.Bool("sweep", false, "also report the gates 0.64/0.04, 0.66/0.05, 0.70/0.07 and 0.72/0.08")
@@ -88,7 +88,7 @@ func runTopicsEval(_ context.Context, args []string, stdout, stderr io.Writer) i
 		return 2
 	}
 	if *vectorsDir == "" || *definitions == "" || fs.NArg() != 0 {
-		fmt.Fprintln(stderr, "usage: cassini-operator topics-eval --vectors <dir> --definitions <file> [--reference <file>] [--labels <file>] [--sweep] [--out <file>]")
+		fmt.Fprintln(stderr, "usage: zirmeto-operator topics-eval --vectors <dir> --definitions <file> [--reference <file>] [--labels <file>] [--sweep] [--out <file>]")
 		return 2
 	}
 	report, err := topicsEval(*vectorsDir, *definitions, *reference, *labels, *sweep)
@@ -307,7 +307,7 @@ func compareTopicsEval(result *topicsEvalGateResult, ref *topicsEvalReference, t
 	}
 }
 
-// readTopicsEvalMeeting reads one `cassini topics embed` output as a meeting
+// readTopicsEvalMeeting reads one `zirmeto-nc topics embed` output as a meeting
 // named after its file. A language from another detector than the one the
 // scorer was validated with counts as "unknown".
 func readTopicsEvalMeeting(path string) (topicsEvalMeeting, error) {

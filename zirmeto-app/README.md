@@ -1,7 +1,7 @@
-# Cassini app
+# Zirmeto app
 
-`cassini-app` is the unified Nextcloud app shell. It hosts the meeting browser
-from `cassini-viewer`, insight generation, and an administrator-only **Operator**
+`zirmeto-app` is the unified Nextcloud app shell. It hosts the meeting browser
+from `zirmeto-viewer`, insight generation, and an administrator-only **Operator**
 section for jobs, recording access, pipeline settings and AI providers.
 Nextcloud’s AppAPI permissions enforce the API boundary; hiding navigation is
 only a UI convenience.
@@ -12,7 +12,7 @@ From the repository root:
 
 ```bash
 npm ci
-cd cassini-app
+cd zirmeto-app
 CASSINI_OPERATOR_URL=http://127.0.0.1:4000 npm run dev
 ```
 

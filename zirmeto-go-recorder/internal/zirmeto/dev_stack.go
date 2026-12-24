@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -25,8 +25,8 @@ const (
 	devStackServiceFull          = "full"
 	devStackServiceFullRemote    = "full-remote"
 
-	devStackCassiniNone           = "none"
-	devStackCassiniInstalledExApp = "installed-exapp"
+	devStackZirmetoNone           = "none"
+	devStackZirmetoInstalledExApp = "installed-exapp"
 
 	devStackRecordingLegacy         = "legacy"
 	devStackRecordingDirectOperator = "direct-operator"
@@ -56,7 +56,7 @@ type devStackPlan struct {
 	TalkBackendURL        string
 	ServiceMode           string
 	SpreedProfile         string
-	CassiniMode           string
+	ZirmetoMode           string
 	RecordingBackend      string
 	ExAppImageMode        string
 	PatchMode             string
@@ -81,7 +81,7 @@ type devStackFlagOptions struct {
 	signalingPublicURL  string
 	talkBackendURL      string
 	serviceMode         string
-	cassiniMode         string
+	zirmetoMode         string
 	recordingBackend    string
 	exAppImageMode      string
 	patchMode           string
@@ -104,7 +104,7 @@ func osEnvLookup(key string) (string, bool) { return os.LookupEnv(key) }
 
 func parseDevStackFlags(command string, args []string) (devStackFlagOptions, []string, error) {
 	opts := devStackFlagOptions{set: map[string]bool{}}
-	fs := flag.NewFlagSet("cassini dev stack "+command, flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc dev stack "+command, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 
 	stringFlag := func(name, usage string) *string {
@@ -116,19 +116,19 @@ func parseDevStackFlags(command string, args []string) (devStackFlagOptions, []s
 	publicHost := stringFlag("public-host", "browser-facing public host without scheme")
 	mediaHost := stringFlag("media-host", "host/IP advertised for WebRTC media")
 	signalingPublicURL := stringFlag("signaling-public-url", "browser-facing standalone signaling URL")
-	talkBackendURL := stringFlag("talk-backend-url", "Nextcloud URL used by the Cassini ExApp for Talk callbacks")
+	talkBackendURL := stringFlag("talk-backend-url", "Nextcloud URL used by the Zirmeto ExApp for Talk callbacks")
 	services := stringFlag("services", "service topology: legacy-default, core, appapi, full, full-remote")
 	serviceMode := stringFlag("service-mode", "alias for --services")
-	cassiniMode := stringFlag("cassini", "Cassini install mode: none, installed-exapp")
+	zirmetoMode := stringFlag("zirmeto", "Zirmeto install mode: none, installed-exapp")
 	recordingBackend := stringFlag("recording-backend", "Talk recording backend: legacy, direct-operator, installed-exapp, none")
 	exAppImageMode := stringFlag("exapp-image-mode", "ExApp image mode: build, reuse-local, pull")
 	patchMode := stringFlag("patch", "patch mode: auto, none, force")
 	storageMode := stringFlag("storage-mode", "deprecated compatibility setting: acl-enabled")
 	skipStorageScaffold := fs.Bool("debug-skip-storage-scaffold", false,
-		"debug: build no recordings storage at all — no cassini service account, no Team folder, and neither native app")
+		"debug: build no recordings storage at all — no zirmeto service account, no Team folder, and neither native app")
 	seedPublishedDir := stringFlag("seed-published", "static meeting pack to import into the private recordings archive")
 	seedOperatorDir := stringFlag("seed-operator", "AppAPI operator-volume seed to copy into a fresh installed ExApp")
-	build := fs.Bool("build", false, "build the Cassini ExApp image before registration")
+	build := fs.Bool("build", false, "build the Zirmeto ExApp image before registration")
 	resume := fs.Bool("resume", false, "reuse matching stopped containers or retained harness volumes")
 	reset := fs.Bool("reset", false, "stop/remove/recreate resources for the resolved stack")
 	suspend := fs.Bool("suspend", false, "for stack down: stop containers but keep them for 'up --resume'")
@@ -157,7 +157,7 @@ func parseDevStackFlags(command string, args []string) (devStackFlagOptions, []s
 	opts.signalingPublicURL = *signalingPublicURL
 	opts.talkBackendURL = *talkBackendURL
 	opts.serviceMode = *services
-	opts.cassiniMode = *cassiniMode
+	opts.zirmetoMode = *zirmetoMode
 	opts.recordingBackend = *recordingBackend
 	opts.exAppImageMode = *exAppImageMode
 	opts.patchMode = *patchMode
@@ -220,7 +220,7 @@ func resolveDevStackPlan(command string, args []string, lookup envLookupFunc) (d
 	plan.SignalingPublicURL = pickRemoteInput("signaling-public-url", opts.signalingPublicURL, "CASSINI_HARNESS_SIGNALING_PUBLIC_URL")
 	plan.TalkBackendURL = pick("talk-backend-url", opts.talkBackendURL, "CASSINI_TALK_BACKEND_URL", "")
 	plan.ServiceMode = pick("services", opts.serviceMode, "CASSINI_HARNESS_SERVICE_MODE", "")
-	plan.CassiniMode = pick("cassini", opts.cassiniMode, "CASSINI_HARNESS_CASSINI_MODE", devStackCassiniNone)
+	plan.ZirmetoMode = pick("zirmeto", opts.zirmetoMode, "CASSINI_HARNESS_CASSINI_MODE", devStackZirmetoNone)
 	plan.RecordingBackend = pick("recording-backend", opts.recordingBackend, "CASSINI_HARNESS_RECORDING_BACKEND", devStackRecordingLegacy)
 	plan.ExAppImageMode = pick("exapp-image-mode", opts.exAppImageMode, "CASSINI_HARNESS_EXAPP_IMAGE_MODE", devStackImageReuseLocal)
 	plan.PatchMode = pick("patch", opts.patchMode, "CASSINI_HARNESS_PATCH_MODE", devStackPatchAuto)
@@ -350,19 +350,19 @@ func collectDevStackWarnings(plan devStackPlan, opts devStackFlagOptions, lookup
 	if spreadEnv, ok := envValue("SPREED_PROFILE"); ok && spreadEnv != plan.SpreedProfile && oneOf(plan.ServiceMode, devStackServiceCore, devStackServiceAppAPI, devStackServiceFull, devStackServiceFullRemote) {
 		warnings = append(warnings, fmt.Sprintf("SPREED_PROFILE=%s is ignored because service mode %s forces SPREED_PROFILE=%s.", spreadEnv, plan.ServiceMode, plan.SpreedProfile))
 	}
-	if plan.CassiniMode == devStackCassiniNone && inputSet("exapp-image-mode", "CASSINI_HARNESS_EXAPP_IMAGE_MODE") {
-		warnings = append(warnings, fmt.Sprintf("ExApp image mode %s is ignored because Cassini mode is none.", plan.ExAppImageMode))
+	if plan.ZirmetoMode == devStackZirmetoNone && inputSet("exapp-image-mode", "CASSINI_HARNESS_EXAPP_IMAGE_MODE") {
+		warnings = append(warnings, fmt.Sprintf("ExApp image mode %s is ignored because Zirmeto mode is none.", plan.ExAppImageMode))
 	}
-	if plan.CassiniMode == devStackCassiniNone && oneOf(plan.PatchMode, devStackPatchNone, devStackPatchForce) && inputSet("patch", "CASSINI_HARNESS_PATCH_MODE") {
-		warnings = append(warnings, fmt.Sprintf("Patch mode %s is ignored because Cassini mode is none; no AppAPI CSP patch will run.", plan.PatchMode))
+	if plan.ZirmetoMode == devStackZirmetoNone && oneOf(plan.PatchMode, devStackPatchNone, devStackPatchForce) && inputSet("patch", "CASSINI_HARNESS_PATCH_MODE") {
+		warnings = append(warnings, fmt.Sprintf("Patch mode %s is ignored because Zirmeto mode is none; no AppAPI CSP patch will run.", plan.PatchMode))
 	}
 
 	hasMediaStack := devStackHasMediaStack(plan)
 	if !hasMediaStack && (plan.MediaHost != "" || plan.SignalingPublicURL != "") {
 		warnings = append(warnings, "Media/signaling remote inputs are ignored because the resolved service topology does not start the Talk media stack.")
 	}
-	if plan.CassiniMode == devStackCassiniInstalledExApp && oneOf(plan.RecordingBackend, devStackRecordingLegacy, devStackRecordingDirectOperator) {
-		warnings = append(warnings, fmt.Sprintf("Cassini is installed as an ExApp, but Talk recording uses the %s backend; the installed ExApp will not receive recording callbacks.", plan.RecordingBackend))
+	if plan.ZirmetoMode == devStackZirmetoInstalledExApp && oneOf(plan.RecordingBackend, devStackRecordingLegacy, devStackRecordingDirectOperator) {
+		warnings = append(warnings, fmt.Sprintf("Zirmeto is installed as an ExApp, but Talk recording uses the %s backend; the installed ExApp will not receive recording callbacks.", plan.RecordingBackend))
 	}
 	if !hasMediaStack && plan.RecordingBackend != devStackRecordingNone && inputSet("recording-backend", "CASSINI_HARNESS_RECORDING_BACKEND") {
 		warnings = append(warnings, fmt.Sprintf("Recording backend %s will not be configured because the resolved service topology does not start the Talk media stack; use recording backend none for install-only checks.", plan.RecordingBackend))
@@ -372,7 +372,7 @@ func collectDevStackWarnings(plan devStackPlan, opts devStackFlagOptions, lookup
 	}
 
 	if plan.ExistingResourceMode == devStackExistingReset && oneOf(plan.Command, "plan", "up") {
-		if plan.CassiniMode == devStackCassiniInstalledExApp {
+		if plan.ZirmetoMode == devStackZirmetoInstalledExApp {
 			warnings = append(warnings, "Existing-resource mode reset will remove and recreate the resolved stack, including Docker Compose volumes and installed ExApp state.")
 		} else {
 			warnings = append(warnings, "Existing-resource mode reset will remove and recreate the resolved stack, including Docker Compose volumes.")
@@ -438,8 +438,8 @@ func validateDevStackPlan(plan devStackPlan) error {
 	if !oneOf(plan.ServiceMode, devStackServiceLegacyDefault, devStackServiceCore, devStackServiceAppAPI, devStackServiceFull, devStackServiceFullRemote) {
 		return fmt.Errorf("invalid service mode %q", plan.ServiceMode)
 	}
-	if !oneOf(plan.CassiniMode, devStackCassiniNone, devStackCassiniInstalledExApp) {
-		return fmt.Errorf("invalid Cassini mode %q", plan.CassiniMode)
+	if !oneOf(plan.ZirmetoMode, devStackZirmetoNone, devStackZirmetoInstalledExApp) {
+		return fmt.Errorf("invalid Zirmeto mode %q", plan.ZirmetoMode)
 	}
 	if !oneOf(plan.RecordingBackend, devStackRecordingLegacy, devStackRecordingDirectOperator, devStackRecordingInstalledExApp, devStackRecordingNone) {
 		return fmt.Errorf("invalid recording backend %q", plan.RecordingBackend)
@@ -515,29 +515,29 @@ func validateDevStackPlan(plan devStackPlan) error {
 	if plan.ServiceMode == devStackServiceFullRemote && plan.PublicMode != devStackPublicRemoteHTTP {
 		return fmt.Errorf("service mode %q requires --public-mode %s", devStackServiceFullRemote, devStackPublicRemoteHTTP)
 	}
-	if plan.RecordingBackend == devStackRecordingInstalledExApp && plan.CassiniMode != devStackCassiniInstalledExApp {
-		return errors.New("recording backend installed-exapp requires --cassini installed-exapp")
+	if plan.RecordingBackend == devStackRecordingInstalledExApp && plan.ZirmetoMode != devStackZirmetoInstalledExApp {
+		return errors.New("recording backend installed-exapp requires --zirmeto installed-exapp")
 	}
 	if (plan.RecordingBackend == devStackRecordingDirectOperator || plan.RecordingBackend == devStackRecordingInstalledExApp) && (plan.ServiceMode == devStackServiceCore || plan.ServiceMode == devStackServiceAppAPI) {
 		return fmt.Errorf("recording backend %s requires service mode full, full-remote, or legacy-default", plan.RecordingBackend)
 	}
-	if plan.CassiniMode == devStackCassiniInstalledExApp && plan.ServiceMode == devStackServiceCore {
-		return errors.New("--cassini installed-exapp requires service mode appapi, full, full-remote, or legacy-default")
+	if plan.ZirmetoMode == devStackZirmetoInstalledExApp && plan.ServiceMode == devStackServiceCore {
+		return errors.New("--zirmeto installed-exapp requires service mode appapi, full, full-remote, or legacy-default")
 	}
-	if plan.CassiniMode == devStackCassiniNone && plan.ExAppImageMode == devStackImageBuild {
-		return errors.New("--build / ExApp image mode build requires --cassini installed-exapp")
+	if plan.ZirmetoMode == devStackZirmetoNone && plan.ExAppImageMode == devStackImageBuild {
+		return errors.New("--build / ExApp image mode build requires --zirmeto installed-exapp")
 	}
-	if plan.OperatorSeedDir != "" && plan.CassiniMode != devStackCassiniInstalledExApp {
-		return errors.New("--seed-operator requires --cassini installed-exapp")
+	if plan.OperatorSeedDir != "" && plan.ZirmetoMode != devStackZirmetoInstalledExApp {
+		return errors.New("--seed-operator requires --zirmeto installed-exapp")
 	}
-	if plan.PublishedSeedDir != "" && plan.CassiniMode != devStackCassiniInstalledExApp {
-		return errors.New("--seed-published requires --cassini installed-exapp")
+	if plan.PublishedSeedDir != "" && plan.ZirmetoMode != devStackZirmetoInstalledExApp {
+		return errors.New("--seed-published requires --zirmeto installed-exapp")
 	}
 	if plan.PublishedSeedDir != "" && plan.SkipStorageScaffold {
 		return errors.New("--seed-published requires the recordings owner account")
 	}
-	if plan.StorageMode != "" && plan.CassiniMode != devStackCassiniInstalledExApp {
-		return errors.New("--storage-mode requires --cassini installed-exapp")
+	if plan.StorageMode != "" && plan.ZirmetoMode != devStackZirmetoInstalledExApp {
+		return errors.New("--storage-mode requires --zirmeto installed-exapp")
 	}
 	if plan.OperatorSeedDir != "" && plan.ExistingResourceMode == devStackExistingResume {
 		return errors.New("--seed-operator cannot be combined with --resume: it only copies into a fresh ExApp volume")
@@ -595,7 +595,7 @@ func (plan devStackPlan) env() []string {
 	env := []string{
 		"CASSINI_HARNESS_PUBLIC_MODE=" + plan.PublicMode,
 		"CASSINI_HARNESS_SERVICE_MODE=" + plan.ServiceMode,
-		"CASSINI_HARNESS_CASSINI_MODE=" + plan.CassiniMode,
+		"CASSINI_HARNESS_CASSINI_MODE=" + plan.ZirmetoMode,
 		"CASSINI_HARNESS_RECORDING_BACKEND=" + plan.RecordingBackend,
 		"CASSINI_HARNESS_EXAPP_IMAGE_MODE=" + plan.ExAppImageMode,
 		"CASSINI_HARNESS_PATCH_MODE=" + plan.PatchMode,
@@ -728,8 +728,8 @@ func printDevStackPlan(w io.Writer, plan devStackPlan) {
 	fmt.Fprintln(w, "services:")
 	fmt.Fprintf(w, "  mode: %s\n", plan.ServiceMode)
 	fmt.Fprintf(w, "  spreed_profile: %s\n", plan.SpreedProfile)
-	fmt.Fprintln(w, "cassini:")
-	fmt.Fprintf(w, "  mode: %s\n", plan.CassiniMode)
+	fmt.Fprintln(w, "zirmeto:")
+	fmt.Fprintf(w, "  mode: %s\n", plan.ZirmetoMode)
 	fmt.Fprintf(w, "  exapp_image_mode: %s\n", plan.ExAppImageMode)
 	fmt.Fprintln(w, "recording:")
 	fmt.Fprintf(w, "  backend: %s\n", plan.RecordingBackend)

@@ -49,7 +49,7 @@ import (
 // A local model over five meetings takes minutes. Holding the connection for
 // that turns every insight into a proxy timeout, so the run record exists before
 // its content does: create, answer `queued`, and do the work on a goroutine. The
-// status vocabulary and the `ins_` id scheme are fixed in gocassini's
+// status vocabulary and the `ins_` id scheme are fixed in zirmeto's
 // internal/insight package doc; they are re-expressed below because this module
 // cannot import that one, and nothing here invents a second version of either.
 //
@@ -60,7 +60,7 @@ import (
 // works on it, and there is no ACL arithmetic to get wrong.
 //
 // Insight files stay in the requester's home. Recordings stay in the private
-// `cassini` account's archive, under a different root and owner.
+// `zirmeto` account's archive, under a different root and owner.
 const (
 	// insightsURLPath is where the routes are mounted, matching the
 	// ^insights\/… block in appinfo/info.xml. Their own prefix rather than a
@@ -72,7 +72,7 @@ const (
 	// ncInsightsRoot is the folder an insight is delivered into, relative to the
 	// requester's own WebDAV home. Deliberately not a child of
 	// recordings root; see the note above.
-	ncInsightsRoot = "Cassini Insights"
+	ncInsightsRoot = "Zirmeto Insights"
 )
 
 const (
@@ -157,8 +157,8 @@ const (
 // rest of that JSON rather than relaying it.
 const insightQuestionPlaceholder = "{{QUESTION}}"
 
-// The status vocabulary, fixed in gocassini's internal/insight package doc and
-// re-expressed here because cassini-operator cannot import that module. These
+// The status vocabulary, fixed in zirmeto's internal/insight package doc and
+// re-expressed here because zirmeto-operator cannot import that module. These
 // four words are the wire values the API serves AND the values insight_store.go
 // persists — one declaration, because a status the database holds and a status
 // the app has a card for that were allowed to drift would be a run nobody can
@@ -260,9 +260,9 @@ func newInsightService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) *insi
 	if rt == nil || rt.store == nil || !exapp.appAPIActive() || exapp.PublishSink != publishSinkNextcloudFiles {
 		return nil
 	}
-	if strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+	if strings.TrimSpace(rt.cfg.ZirmetoBin) == "" {
 		if logger != nil {
-			logger.Printf("insights: no cassini binary configured — %s is not served", insightsURLPath)
+			logger.Printf("insights: no zirmeto binary configured — %s is not served", insightsURLPath)
 		}
 		return nil
 	}
@@ -404,7 +404,7 @@ func (s *insightService) perform(ctx context.Context, run InsightRun) InsightOut
 	// USER-readable here.
 	provider := s.endpointFor(run)
 
-	staging, err := os.MkdirTemp("", "cassini-insight-*")
+	staging, err := os.MkdirTemp("", "zirmeto-insight-*")
 	if err != nil {
 		s.logf("insights: create staging directory for run=%s: %v", run.ID, err)
 		return insightFailure(insightReasonStagingFailed)
@@ -453,7 +453,7 @@ func (s *insightService) perform(ctx context.Context, run InsightRun) InsightOut
 }
 
 // stageBundle downloads the run's meetings as the requester and renders them
-// into one cassini.meetings.context.v1 bundle on disk.
+// into one zirmeto.meetings.context.v1 bundle on disk.
 //
 // Access is re-resolved on every attempt rather than trusted from the create: a
 // retry can be minutes or days later, and a meeting the requester could read then
@@ -506,8 +506,8 @@ func (s *insightService) stageBundle(ctx context.Context, staging string, run In
 	args := append([]string{"meetings", "context", "--local", "--catalog", catalogPath, "--json"}, staged...)
 	// The bundle is the same document published/meetings-context serves over the
 	// same recordings, so it gets that endpoint's bound.
-	if _, err := s.runCassini(ctx, args, contextChildEnv(s.rt.childEnv()), bundlePath, "context bundle", maxContextDocumentBytes, run.ID); err != nil {
-		// runCassini has already logged the exit code and stderr.
+	if _, err := s.runZirmeto(ctx, args, contextChildEnv(s.rt.childEnv()), bundlePath, "context bundle", maxContextDocumentBytes, run.ID); err != nil {
+		// runZirmeto has already logged the exit code and stderr.
 		return "", insightFailure(insightReasonAssembleFailed), false
 	}
 	return bundlePath, InsightOutcome{}, true
@@ -517,7 +517,7 @@ func (s *insightService) stageBundle(ctx context.Context, staging string, run In
 // the run record the child wrote.
 //
 // The document goes to stdout rather than to --out so it can be capped as it is
-// written: `cassini insight run` prints the document to stdout and its notes to
+// written: `zirmeto-nc insight run` prints the document to stdout and its notes to
 // stderr, and a bound that fails the write is the difference between a loud
 // refusal and a wedged child filling the ExApp volume.
 func (s *insightService) runWorkflow(ctx context.Context, staging string, run InsightRun, bundlePath string, endpoint insightProviderRef) (documentPath, recordPath string, outcome InsightOutcome, ok bool) {
@@ -539,7 +539,7 @@ func (s *insightService) runWorkflow(ctx context.Context, staging string, run In
 	// through its environment, built from the endpoint THIS run resolved to —
 	// the one the asker picked, or the deployment's own where they picked none
 	// or picked one that has since been removed. See endpointFor.
-	code, err := s.runCassini(ctx, args, s.insightChildEnvFor(endpoint), documentPath, "insight", maxInsightDocumentBytes, run.ID)
+	code, err := s.runZirmeto(ctx, args, s.insightChildEnvFor(endpoint), documentPath, "insight", maxInsightDocumentBytes, run.ID)
 	if err != nil {
 		return "", "", insightFailure(insightExitReason(ctx, code)), false
 	}
@@ -798,13 +798,13 @@ func (s *insightService) fetchInsightDocument(ctx context.Context, caller, relPa
 
 // --- the children -------------------------------------------------------------
 
-// runCassini runs one CLI verb, writing its stdout to outPath under a hard byte
+// runZirmeto runs one CLI verb, writing its stdout to outPath under a hard byte
 // cap, and returns the child's exit code.
 //
 // Staged to a file rather than streamed anywhere, because the child's exit code
 // is only known after its last byte: anything that committed to an answer before
 // finding out the run failed would turn a failure into a successful empty one.
-func (s *insightService) runCassini(ctx context.Context, args, env []string, outPath, what string, maxBytes int64, runID string) (int, error) {
+func (s *insightService) runZirmeto(ctx context.Context, args, env []string, outPath, what string, maxBytes int64, runID string) (int, error) {
 	out, err := os.OpenFile(outPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return 0, err
@@ -812,7 +812,7 @@ func (s *insightService) runCassini(ctx context.Context, args, env []string, out
 	var stderr truncatingBuffer
 	stderr.remaining = 8 << 10
 
-	cmd := exec.CommandContext(ctx, s.rt.cfg.CassiniBin, args...)
+	cmd := exec.CommandContext(ctx, s.rt.cfg.ZirmetoBin, args...)
 	// what names the thing being bounded, because the two verbs this spawns are
 	// capped at very different sizes and a refusal that named the other one's
 	// cap would be a diagnostic pointing at the wrong number.
@@ -837,14 +837,14 @@ func (s *insightService) runCassini(ctx context.Context, args, env []string, out
 	}
 	// The verb and the exit code, never the whole argv: a caller's own question
 	// travels on that command line, and a run's log line is not the place for it.
-	s.logf("insights: run=%s cassini %s exit=%d: %v: %s", runID, strings.Join(args[:2], " "), code, runErr, strings.TrimSpace(stderr.buf.String()))
+	s.logf("insights: run=%s zirmeto %s exit=%d: %v: %s", runID, strings.Join(args[:2], " "), code, runErr, strings.TrimSpace(stderr.buf.String()))
 	return code, runErr
 }
 
-// insightChildEnv is what `cassini insight run` receives: the operator's own
+// insightChildEnv is what `zirmeto-nc insight run` receives: the operator's own
 // environment with the STT and LLM policies applied — it needs the LLM
 // credentials, which is the whole point of the call — minus the operator's own
-// secrets, which no `cassini` verb reads and which a child has no business being
+// secrets, which no `zirmeto` verb reads and which a child has no business being
 // able to spend.
 //
 // APP_SECRET matters most: it is the AppAPI shared secret, and a process holding
@@ -855,7 +855,7 @@ func (s *insightService) insightChildEnv() []string {
 	return withoutEnv(s.rt.childEnv(), operatorOnlySecretEnv())
 }
 
-// contextChildEnv is what `cassini meetings context` receives: the same, and
+// contextChildEnv is what `zirmeto-nc meetings context` receives: the same, and
 // every LLM variable as well. That child reads local files and prints a
 // document; it never calls a model, so an endpoint credential in its environment
 // could only ever be a credential in one more place.

@@ -1,4 +1,4 @@
-module gocassini
+module zirmeto-nc
 
 go 1.25.0
 
@@ -43,7 +43,7 @@ require (
 )
 
 require (
-	cassini-annotations v0.0.0
+	zirmeto-annotations v0.0.0
 	github.com/abadojack/whatlanggo v1.0.1
 	github.com/eliben/go-sentencepiece v0.7.0
 	github.com/klauspost/compress v1.18.4
@@ -52,7 +52,7 @@ require (
 	modernc.org/sqlite v1.39.1
 )
 
-replace cassini-annotations => ../cassini-annotations
+replace zirmeto-annotations => ../zirmeto-annotations
 
 replace github.com/k2-fsa/sherpa-onnx-go-linux/v2 => github.com/codemyriad/sherpa-onnx-go-linux/v2 v2.0.1-cassini.3
 

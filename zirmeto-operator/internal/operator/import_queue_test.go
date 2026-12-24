@@ -18,7 +18,7 @@ import (
 )
 
 func queueTestJob(id, user string) ImportJob {
-	return ImportJob{ID: id, BatchID: "b-" + user, CreatedBy: user, SourceName: id + ".opus", StagedPath: ".CassiniImports/" + id + ".opus"}
+	return ImportJob{ID: id, BatchID: "b-" + user, CreatedBy: user, SourceName: id + ".opus", StagedPath: ".ZirmetoImports/" + id + ".opus"}
 }
 
 func TestQueuedImportsAreReadPerCaller(t *testing.T) {
@@ -334,7 +334,7 @@ func TestStagedDownloadMustMakeProgress(t *testing.T) {
 	var mode atomic.Value
 	srv := stagedFileServer(t, &mode)
 	s := &importService{
-		exapp:  ExAppConfig{NextcloudURL: srv.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"},
+		exapp:  ExAppConfig{NextcloudURL: srv.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"},
 		client: srv.Client(),
 		logger: log.New(testWriter{t}, "", 0),
 	}
@@ -1002,7 +1002,7 @@ func TestAStagedFileReplacedByALargerOneIsRefused(t *testing.T) {
 	mode.Store("slow")
 	srv := stagedFileServer(t, &mode)
 	s := &importService{
-		exapp:  ExAppConfig{NextcloudURL: srv.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"},
+		exapp:  ExAppConfig{NextcloudURL: srv.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"},
 		client: srv.Client(),
 		logger: log.New(testWriter{t}, "", 0),
 	}

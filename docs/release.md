@@ -1,13 +1,13 @@
-# Releasing Cassini
+# Releasing Zirmeto
 
 A release ships two things, kept in lockstep by `appinfo/info.xml` `<version>`:
-the Docker image (`ghcr.io/codemyriad/gocassini:<version>` + `:<version>-cuda`)
-and the App Store package (`gocassini.tar.gz`). The git tag `v<version>` and the
+the Docker image (`ghcr.io/codemyriad/zirmeto-nc:<version>` + `:<version>-cuda`)
+and the App Store package (`zirmeto.tar.gz`). The git tag `v<version>` and the
 manifest's `<image-tag>` must equal `<version>` — CI enforces it.
 
 ## Branches
 
-Cassini keeps one branch per minor version and ships from it, as Nextcloud does
+Zirmeto keeps one branch per minor version and ships from it, as Nextcloud does
 with its `stableXX` branches.
 
 - **`main` is the next release** — a minor, or a major if it breaks something
@@ -40,10 +40,10 @@ with its `stableXX` branches.
   then can't upgrade to the next minor. A fix that needs a schema change ships
   in the next minor; if it can't wait, cut that minor sooner. Lint fails on a
   change to a release branch that adds, edits or removes a file under
-  `cassini-operator/internal/operator/migrations/`, including a backport PR.
+  `zirmeto-operator/internal/operator/migrations/`, including a backport PR.
 - **Only the latest `release/X.Y` gets fixes.** An older branch gets security
-  fixes for as long as it is the newest Cassini release for a Nextcloud major
-  Cassini still supports, or until the next minor's `.0` ships, whichever is
+  fixes for as long as it is the newest Zirmeto release for a Nextcloud major
+  Zirmeto still supports, or until the next minor's `.0` ships, whichever is
   later. The App Store serves each server the highest release compatible with
   its Nextcloud version, so dropping a Nextcloud major leaves its servers on
   the previous line. Other branches are frozen.
@@ -74,7 +74,7 @@ Neither needs a branch of its own.
   release is a minor or a major is decided when the branch is created, from
   what is on main. Anything under *Removed*, or a breaking *Changed* entry,
   makes it a major.
-- **Breaking, for Cassini:** dropping a supported Nextcloud major
+- **Breaking, for Zirmeto:** dropping a supported Nextcloud major
   (`ci/nextcloud-compatibility.json`); a data or layout migration with no way
   back; removing or changing an operator route, CLI command or settings key;
   a new required install step, such as an AppAPI or Talk prerequisite.
@@ -236,7 +236,7 @@ it. Patches skip the ladder: `--bump patch` goes straight to `X.Y.Z` (see
 [Patches and majors](#patches-and-majors)).
 Suffixed versions upload as App Store pre-releases automatically.
 
-Cassini supports the maintained Nextcloud majors recorded in
+Zirmeto supports the maintained Nextcloud majors recorded in
 [`ci/nextcloud-compatibility.json`](../ci/nextcloud-compatibility.json).
 The [generated support table](nextcloud-support-table.md) identifies the exact
 minimum and representative tested patches. CI rejects a manifest or generated
@@ -259,7 +259,7 @@ the fold before anything is committed. A release cut on a release branch folds
 the branch's copies; `sync-release-to-main.sh` then removes them from main
 (see [Cut a release](#cut-a-release)).
 
-That is the developer record. People who run Cassini read the **release
+That is the developer record. People who run Zirmeto read the **release
 notes**, which are curated once per release from the developer record by
 following [Writing the release notes](release-notes.md). Release notes are
 entries of the public changelog on the site. The GitHub release puts them
@@ -281,10 +281,10 @@ approval gate) and these **environment** secrets:
 |---|---|
 | `APP_PRIVATE_KEY` | App Store code-signing private key (PEM). |
 | `APP_PUBLIC_CRT` | Matching certificate from the App Store (PEM). |
-| `APPSTORE_TOKEN` | App Store API token for `gocassini`. |
+| `APPSTORE_TOKEN` | App Store API token for `zirmeto-nc-recorder`. |
 
 `APP_PRIVATE_KEY` must match `APP_PUBLIC_CRT`, and the cert must be the one
-registered for the `gocassini` app id — otherwise the store rejects the upload.
+registered for the `zirmeto` app id — otherwise the store rejects the upload.
 Never commit these (see [CONTRIBUTING](../CONTRIBUTING.md#secrets)).
 
 > **First real publish:** signing is verified end-to-end, but the live store POST

@@ -12,7 +12,7 @@ const en_viewer = {
   insights,
   topics,
   embed: {
-    badge: "Recorded with Cassini",
+    badge: "Recorded with Zirmeto",
   },
   export: {
     button: "Export",

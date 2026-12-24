@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 )
 
-// Resolving the administrator Cassini performs privileged setup as (D-585
+// Resolving the administrator Zirmeto performs privileged setup as (D-585
 // outcome 3).
 //
 // The old implementation was circular. It discovered the administrator with
@@ -32,7 +32,7 @@ import (
 //	──────────────────────────────         ──────────────────────────────────
 //	GET apps/app_api/api/v1/users          GET cloud/groups/admin AS <candidate>
 //	  as "" (app-scoped)  ->  200            2xx  this candidate IS an admin,
-//	  ["admin","alice","cassini",...]             and the body is the roster
+//	  ["admin","alice","zirmeto",...]             and the body is the roster
 //	                                         403  exists, is not an admin -> next
 //	                                         401  no such act-as          -> next
 //	                                         404  the provisioning route is
@@ -41,13 +41,13 @@ import (
 // Verified against a live Nextcloud 34 / AppAPI 34.0.0 (see
 // _ivans-notes/development/549-install-substrate-preflight/spike-x1-*.md):
 // the AppAPI user route answers 200 with the empty user id while every
-// `/cloud/...` route answers 401, and `cassini` — an account that exists but is
+// `/cloud/...` route answers 401, and `zirmeto` — an account that exists but is
 // deliberately not an admin — answers 403. Both discriminators are real.
 //
 // What this does NOT do: eliminate the presupposition entirely. The probe still
 // names candidates. But they are facts read from the instance rather than
 // guesses, so the only way to fail is for no account on the instance to be an
-// administrator Cassini may act as — which is legible, recorded in /status, and
+// administrator Zirmeto may act as — which is legible, recorded in /status, and
 // overridable with CASSINI_NC_ADMIN_USER.
 
 // adminProbeMaxCandidates caps the roster sweep. The env override and the
@@ -65,7 +65,7 @@ const adminProbeMaxCandidates = 24
 var errAdminRouteMissing = errors.New("the Nextcloud provisioning API could not be reached")
 
 // errNoAdminResolved means every candidate was probed and none was an
-// administrator Cassini may act as.
+// administrator Zirmeto may act as.
 var errNoAdminResolved = errors.New("no Nextcloud administrator could be resolved")
 
 // resolvedAdminRoster caches the admin-group membership discovered by a

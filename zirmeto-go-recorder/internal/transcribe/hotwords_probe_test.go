@@ -31,7 +31,7 @@ func TestProbeHotwordsOnRealAudio(t *testing.T) {
 		samples[i] = math.Float32frombits(binary.LittleEndian.Uint32(raw[i*4:]))
 	}
 
-	cache := os.Getenv("HOME") + "/.cache/cassini"
+	cache := os.Getenv("HOME") + "/.cache/zirmeto"
 	id := ModelID(os.Getenv("CASSINI_PROBE_MODEL"))
 	paths, err := EnsureModel(cache, id, os.Stderr)
 	if err != nil {

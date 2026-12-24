@@ -27,7 +27,7 @@ import (
 	"sync"
 	"time"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 const (
@@ -43,7 +43,7 @@ const (
 // An interrupted process cannot run request defers. Remove only old regular
 // files created by this exporter; never traverse a directory or follow a link.
 func cleanupSupportTemps(dir string, now time.Time) {
-	paths, _ := filepath.Glob(filepath.Join(dir, "cassini-support-*.zip"))
+	paths, _ := filepath.Glob(filepath.Join(dir, "zirmeto-support-*.zip"))
 	for _, path := range paths {
 		info, err := os.Lstat(path)
 		if err == nil && info.Mode().IsRegular() && now.Sub(info.ModTime()) > 24*time.Hour {
@@ -171,7 +171,7 @@ func (rt *Runtime) supportBundleHandler(c ExAppConfig, admin bool) http.Handler 
 			writeJSONError(w, http.StatusInternalServerError, "could not prepare support bundle")
 			return
 		}
-		file, err := os.CreateTemp("", "cassini-support-*.zip")
+		file, err := os.CreateTemp("", "zirmeto-support-*.zip")
 		if err != nil {
 			writeJSONError(w, http.StatusInternalServerError, "could not prepare support bundle")
 			return
@@ -187,7 +187,7 @@ func (rt *Runtime) supportBundleHandler(c ExAppConfig, admin bool) http.Handler 
 			writeJSONError(w, http.StatusInternalServerError, "could not prepare support bundle")
 			return
 		}
-		name := "cassini-support-" + bundle.manifest.Privacy + "-" + bundle.now.Format("20060102T150405Z") + "-" + bundle.id + ".zip"
+		name := "zirmeto-support-" + bundle.manifest.Privacy + "-" + bundle.now.Format("20060102T150405Z") + "-" + bundle.id + ".zip"
 		w.Header().Set("Content-Type", "application/zip")
 		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -236,7 +236,7 @@ func newSupportBundle(admin bool) (*supportBundle, error) {
 	if admin {
 		scope = "administrator"
 	}
-	b.manifest = supportManifest{Schema: "cassini.support.v1", Privacy: "original", ID: b.id, Scope: scope, GeneratedAt: now.Format(time.RFC3339Nano), WindowStart: now.AddDate(0, 0, -7).Format(time.RFC3339Nano), Sources: []supportSource{}, Limits: map[string]int{"jobs": supportMaxJobs, "attempts_per_job": supportMaxAttempts, "log_tail_bytes": supportLogTail, "uncompressed_bytes": supportMaxBytes, "collection_seconds": 15}}
+	b.manifest = supportManifest{Schema: "zirmeto.support.v1", Privacy: "original", ID: b.id, Scope: scope, GeneratedAt: now.Format(time.RFC3339Nano), WindowStart: now.AddDate(0, 0, -7).Format(time.RFC3339Nano), Sources: []supportSource{}, Limits: map[string]int{"jobs": supportMaxJobs, "attempts_per_job": supportMaxAttempts, "log_tail_bytes": supportLogTail, "uncompressed_bytes": supportMaxBytes, "collection_seconds": 15}}
 	return b, nil
 }
 
@@ -288,7 +288,7 @@ func (b *supportBundle) writeZIP(w io.Writer) error {
 	}
 	// The initial byte reserve covers mandatory metadata and this explanation,
 	// so even a full original-log budget cannot omit the README.
-	readme := []byte("Cassini support bundle\n\n" + privacyNote + supportReadme)
+	readme := []byte("Zirmeto support bundle\n\n" + privacyNote + supportReadme)
 	b.entries["README.txt"] = readme
 	b.manifest.Sources = append(b.manifest.Sources, supportSource{Name: "README.txt", State: "included", Bytes: len(readme), CapturedAt: nowUTCString()})
 	raw, err := json.MarshalIndent(b.manifest, "", "  ")
@@ -322,7 +322,7 @@ func (b *supportBundle) writeZIP(w io.Writer) error {
 }
 
 const supportReadme = `
-This ZIP was downloaded locally. Cassini has not sent it to support.
+This ZIP was downloaded locally. Zirmeto has not sent it to support.
 Review its contents before attaching it to your support request.
 
 The manifest records the scope, coverage window, limits and unavailable sources.

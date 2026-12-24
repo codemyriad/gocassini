@@ -6,8 +6,8 @@ import (
 	"io"
 	"math"
 
-	"gocassini/pkg/core/store"
-	"gocassini/pkg/core/timeline"
+	"zirmeto-nc/pkg/core/store"
+	"zirmeto-nc/pkg/core/timeline"
 
 	"github.com/pion/rtp"
 )

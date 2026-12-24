@@ -44,10 +44,10 @@ describe("buildViewerHash / readViewerHash round-trip", () => {
 describe("viewerUrlWithHash", () => {
   it("rewrites only the fragment on the embedded AppAPI page (pathname/search untouched)", () => {
     const embedded =
-      "https://nc.example.com/index.php/apps/app_api/embedded/gocassini/viewer?foo=bar";
+      "https://nc.example.com/index.php/apps/app_api/embedded/zirmeto/viewer?foo=bar";
     const next = viewerUrlWithHash(embedded, buildViewerHash({ meeting: "m1" }));
     const url = new URL(next);
-    expect(url.pathname).toBe("/index.php/apps/app_api/embedded/gocassini/viewer");
+    expect(url.pathname).toBe("/index.php/apps/app_api/embedded/zirmeto/viewer");
     expect(url.search).toBe("?foo=bar");
     expect(url.hash).toBe("#meeting=m1");
   });

@@ -64,7 +64,7 @@ func stagingFixture(t *testing.T) (*importService, map[string]int64, *[]string) 
 
 func prepareUpload(t *testing.T, s *importService, user, name string) ImportJob {
 	t.Helper()
-	body := fmt.Sprintf(`{"prepare":true,"files":[{"stagedPath":".CassiniImports/%s","sourceName":"%s","expectedBytes":10,"share":false}]}`, name, name)
+	body := fmt.Sprintf(`{"prepare":true,"files":[{"stagedPath":".ZirmetoImports/%s","sourceName":"%s","expectedBytes":10,"share":false}]}`, name, name)
 	w := importDo(t, s, "POST", "/imports", user, body)
 	if w.Code != 202 {
 		t.Fatalf("prepare: %d %s", w.Code, w.Body.String())
@@ -158,7 +158,7 @@ func TestStagingSweepAllUsersPreservesActiveAndSuccessfulHistory(t *testing.T) {
 	s.rt.store.SetImportJobState(ctx, refused.ID, importStateUploadFailed, "", "failed upload")
 	s.rt.store.SetImportJobOutcome(ctx, done.ID, "done.opus", 12, nowUTCString())
 	// Bob has an old orphan but no DB records at all.
-	files["bob/.CassiniImports/orphan.opus"] = 4
+	files["bob/.ZirmetoImports/orphan.opus"] = 4
 	if err := s.sweepImportStaging(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -545,7 +545,7 @@ func TestStagingSeparateBudgetsCodedTimeoutsAndIdempotentRemove(t *testing.T) {
 	if sw := importDo(t, s, "POST", "/imports/"+batchOk.ID+"/staged", "alice", ""); sw.Code != http.StatusOK {
 		t.Fatal(sw.Code)
 	}
-	submitBody := fmt.Sprintf(`{"files":[{"stagedPath":%q},{"stagedPath":".CassiniImports/missing.opus"}]}`, batchOk.StagedPath)
+	submitBody := fmt.Sprintf(`{"files":[{"stagedPath":%q},{"stagedPath":".ZirmetoImports/missing.opus"}]}`, batchOk.StagedPath)
 	if bw := importDo(t, s, "POST", "/imports", "alice", submitBody); bw.Code != http.StatusConflict {
 		t.Fatalf("expected 409 for missing second path in batch, got %d %s", bw.Code, bw.Body.String())
 	}

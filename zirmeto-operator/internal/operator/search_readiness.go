@@ -18,14 +18,14 @@ func (rt *Runtime) searchReadinessCheck(ctx context.Context) readinessCheck {
 		check.Message = "The search index is unavailable, so archive search coverage is unknown."
 		check.Params = readinessParams{"variant": "index_unavailable"}
 		check.Action = "recheck"
-		check.Steps = []readinessStep{{ID: "check_search_index_available", Label: "Check that Cassini's search index database is available, then check again"}}
+		check.Steps = []readinessStep{{ID: "check_search_index_available", Label: "Check that Zirmeto's search index database is available, then check again"}}
 		return check
 	}
 
 	inventory, known, inventoryErr := rt.searchInventory(ctx)
 	if inventoryErr != nil {
 		check.State, check.Code = "warn", "search_archive_unreadable"
-		check.Message = "Cassini could not read the archive inventory, so search coverage is unknown."
+		check.Message = "Zirmeto could not read the archive inventory, so search coverage is unknown."
 		check.Params = readinessParams{"variant": "inventory_unreadable"}
 		check.Action = "recheck"
 		check.Steps = []readinessStep{{ID: "check_recordings_catalog", Label: "Check the recordings catalog and try the archive check again"}}
@@ -41,7 +41,7 @@ func (rt *Runtime) searchReadinessCheck(ctx context.Context) readinessCheck {
 	}
 	if err != nil {
 		check.State, check.Code = "warn", "search_coverage_unknown"
-		check.Message = "Cassini could not read the search index, so archive search coverage is unknown."
+		check.Message = "Zirmeto could not read the search index, so archive search coverage is unknown."
 		check.Params = readinessParams{"variant": "index_unreadable"}
 		check.Action = "recheck"
 		check.Steps = []readinessStep{{ID: "check_search_index", Label: "Check the search index database and try again"}}
@@ -50,7 +50,7 @@ func (rt *Runtime) searchReadinessCheck(ctx context.Context) readinessCheck {
 
 	if !known {
 		check.State, check.Code = "not_verified", "search_coverage_scope_unknown"
-		check.Message = describeSearchCoverage(coverage) + " Cassini has not listed the archive yet, so older recordings may not be counted."
+		check.Message = describeSearchCoverage(coverage) + " Zirmeto has not listed the archive yet, so older recordings may not be counted."
 		check.Params = withParams(readinessParams{"variant": "coverage_unlisted"}, searchCoverageParams(coverage))
 		if coverage.TotalKnown() == 0 {
 			check.Code = "search_coverage_empty"
@@ -61,7 +61,7 @@ func (rt *Runtime) searchReadinessCheck(ctx context.Context) readinessCheck {
 			check.State, check.Code = "warn", "search_coverage_partial"
 		}
 		check.Action = "recheck"
-		check.Steps = append([]readinessStep{{ID: "recheck_storage_to_list_archive", Label: "Check Recording storage again so Cassini can list the archive, then check search again"}}, searchCoverageSteps(coverage, rt.canBackfillSearch())...)
+		check.Steps = append([]readinessStep{{ID: "recheck_storage_to_list_archive", Label: "Check Recording storage again so Zirmeto can list the archive, then check search again"}}, searchCoverageSteps(coverage, rt.canBackfillSearch())...)
 		rt.describeSearchBackfill(&check, coverage)
 		return check
 	}
@@ -170,8 +170,8 @@ func searchCoverageParams(c searchCoverage) readinessParams {
 
 var searchRepairLogStep = readinessStep{
 	ID:       "read_search_backfill_log",
-	Label:    "The full error is in Cassini's log. On the Docker host:",
-	Commands: []string{"docker logs nc_app_gocassini 2>&1 | grep 'search backfill'"},
+	Label:    "The full error is in Zirmeto's log. On the Docker host:",
+	Commands: []string{"docker logs nc_app_zirmeto 2>&1 | grep 'search backfill'"},
 }
 
 func describeSearchRepairFailure(check *readinessCheck, err error) {
@@ -196,17 +196,17 @@ func describeSearchRepairFailure(check *readinessCheck, err error) {
 		check.Message += " The last re-index could not use the search index, so trying again would fail the same way."
 		check.Params = withParams(check.Params, readinessParams{"reindex": "index_unavailable"})
 		check.Steps = []readinessStep{
-			{ID: "check_data_volume_search", Label: "Check that Cassini's data volume is mounted and writable: the search index is kept on it"},
-			{ID: "restart_app", Label: "Then restart Cassini by disabling and re-enabling it in Nextcloud's apps"},
+			{ID: "check_data_volume_search", Label: "Check that Zirmeto's data volume is mounted and writable: the search index is kept on it"},
+			{ID: "restart_app", Label: "Then restart Zirmeto by disabling and re-enabling it in Nextcloud's apps"},
 			searchRepairLogStep,
 		}
 	case searchRepairEnvironment:
 		check.Code = "search_reindex_environment"
 		check.Repair = ""
-		check.Message += " The last re-index could not read the settings AppAPI gives Cassini, so trying again would fail the same way."
+		check.Message += " The last re-index could not read the settings AppAPI gives Zirmeto, so trying again would fail the same way."
 		check.Params = withParams(check.Params, readinessParams{"reindex": "environment"})
 		check.Steps = []readinessStep{
-			{ID: "deploy_through_appapi", Label: "Cassini is running without its AppAPI settings (`NEXTCLOUD_URL`, `APP_SECRET`, `APP_ID`). Deploy it through AppAPI rather than starting its container by hand"},
+			{ID: "deploy_through_appapi", Label: "Zirmeto is running without its AppAPI settings (`NEXTCLOUD_URL`, `APP_SECRET`, `APP_ID`). Deploy it through AppAPI rather than starting its container by hand"},
 			searchRepairLogStep,
 		}
 	default:

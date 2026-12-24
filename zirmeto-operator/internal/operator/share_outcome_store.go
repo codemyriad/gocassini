@@ -13,7 +13,7 @@ import (
 //
 // Publication is best-effort around one person: the recording's starter must
 // receive it, or the publish fails. Anyone else Nextcloud refuses — a user
-// outside the groups a sharing policy allows, a group Cassini is not in — is
+// outside the groups a sharing policy allows, a group Zirmeto is not in — is
 // skipped and recorded here, so the run says who is missing instead of the
 // meeting silently not appearing for them.
 //
@@ -94,7 +94,7 @@ type jobShareOutcome struct {
 	Status string `json:"status"`
 	// Skipped is who Nextcloud refused.
 	Skipped []skippedShare `json:"skipped,omitempty"`
-	// Deferred is who Nextcloud's limit on new shares held back and Cassini
+	// Deferred is who Nextcloud's limit on new shares held back and Zirmeto
 	// has not shared with yet; a re-share reaches them.
 	Deferred  []skippedShare `json:"deferred,omitempty"`
 	UpdatedAt string         `json:"updated_at,omitempty"`

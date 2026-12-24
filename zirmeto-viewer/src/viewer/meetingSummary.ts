@@ -82,7 +82,7 @@ export function missingSummaryText(summary: SummaryStatus | undefined): string |
 }
 
 // "1 call to deepseek/deepseek-v4.1-flash (Open Router) · about 7.5K input tokens, 5,213 words"
-// Shared with the administrator's run detail (cassini-app summaryAction.ts).
+// Shared with the administrator's run detail (zirmeto-app summaryAction.ts).
 export function summaryCostLine(
   state: Pick<SummaryRequestState, "calls" | "words" | "estimatedInputTokens" | "provider" | "model">,
 ): string {

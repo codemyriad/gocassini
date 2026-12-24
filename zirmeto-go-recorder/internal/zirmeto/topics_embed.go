@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bufio"
@@ -14,11 +14,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cassini-annotations/startertopics"
+	"zirmeto-annotations/startertopics"
 
-	"gocassini/internal/inspect"
-	"gocassini/internal/topics"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/topics"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // topicsExitTranscript: the meeting has no transcript to embed, or none with
@@ -28,7 +28,7 @@ import (
 // unsupported-format.
 const topicsExitTranscript = 5
 
-// topicsPassagesFormat names the `cassini topics embed` output file.
+// topicsPassagesFormat names the `zirmeto-nc topics embed` output file.
 const topicsPassagesFormat = "cassini.topic-passages.v1"
 
 // topicsPassagesHeader is the first line of the output. No transcript text
@@ -69,7 +69,7 @@ type topicsPassageLine struct {
 }
 
 func runTopicsEmbed(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini topics embed", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc topics embed", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	input := fs.String("input", "", "a delivered .opus or a .meeting bundle directory")
 	wordsFile := fs.String("words", "", "a JSON word list instead of --input (development and evaluation)")
@@ -86,7 +86,7 @@ func runTopicsEmbed(ctx context.Context, args []string, stdout, stderr io.Writer
 		return code
 	}
 	fail := func(code int, format string, a ...any) int {
-		fmt.Fprintf(stderr, "cassini topics embed: "+format+"\n", a...)
+		fmt.Fprintf(stderr, "zirmeto-nc topics embed: "+format+"\n", a...)
 		return code
 	}
 	if (*input == "") == (*wordsFile == "") || *out == "" {
@@ -138,7 +138,7 @@ func runTopicsEmbed(ctx context.Context, args []string, stdout, stderr io.Writer
 	if err := checkWritableDir(filepath.Dir(*out)); err != nil {
 		return fail(topicsExitUsage, "--out: %v", err)
 	}
-	n := topicsThreads(*threads, stderr, "cassini topics embed")
+	n := topicsThreads(*threads, stderr, "zirmeto-nc topics embed")
 	unlock, err := lockModelRuntimeFn(ctx, *root)
 	if err != nil {
 		return fail(topicsExitRuntime, "model runtime lock: %v", err)

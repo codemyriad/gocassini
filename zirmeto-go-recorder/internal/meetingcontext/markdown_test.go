@@ -49,7 +49,7 @@ func TestRenderMarkdownSeparatesMeetingsWithARule(t *testing.T) {
 }
 
 // A one-meeting bundle renders as it always did, with no separator and no
-// container of any kind — the property the golden fixtures in internal/cassini
+// container of any kind — the property the golden fixtures in internal/zirmeto
 // pin byte for byte.
 func TestRenderMarkdownLeavesAOneMeetingDocumentAlone(t *testing.T) {
 	got, err := RenderMarkdown(oneMeeting(Segment{SpeakerLabel: "Erlich", Text: "we should ship it"}), RenderOpts{})

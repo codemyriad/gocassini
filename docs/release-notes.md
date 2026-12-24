@@ -1,18 +1,18 @@
 # Writing the release notes
 
-Cassini has two changelogs, written for different readers.
+Zirmeto has two changelogs, written for different readers.
 
 | | Developer changelog | Release notes |
 |---|---|---|
-| File | [`CHANGELOG.md`](../CHANGELOG.md), folded from [`changelog.d/`](../changelog.d/README.md) | `cassini-microsite/src/content/changelog/<date>-v<version>.md` |
-| Reader | developers, and operators debugging an upgrade | administrators deciding whether to upgrade, and the people who use Cassini |
+| File | [`CHANGELOG.md`](../CHANGELOG.md), folded from [`changelog.d/`](../changelog.d/README.md) | `zirmeto-microsite/src/content/changelog/<date>-v<version>.md` |
+| Reader | developers, and operators debugging an upgrade | administrators deciding whether to upgrade, and the people who use Zirmeto |
 | Written | in each PR, one fragment per change | once per release, at release time |
 | Says | every change, in detail | what someone will notice, and what they have to do |
 | Shown | the repository | [gocassini.com/changelog](https://gocassini.com/changelog), the GitHub release, the App Store's changelog |
 
 Fragments stay as they are: precise, one per PR. Release notes are written
 from them, not instead of them. Writing them is an editing job. It reads a
-hundred lines and keeps the dozen that matter to someone running Cassini.
+hundred lines and keeps the dozen that matter to someone running Zirmeto.
 
 ## When
 
@@ -39,7 +39,7 @@ main, backported to the release branch, published there, and brought back.
    that ship in the next minor.
 2. **Draft.** By hand, or ask Claude Code to "draft the release notes for
    0.3.0". The `release-notes` skill follows this page.
-3. **Write** `cassini-microsite/src/content/changelog/<date>-v<version>.md`,
+3. **Write** `zirmeto-microsite/src/content/changelog/<date>-v<version>.md`,
    with dots in the version written as dashes (`2026-11-04-v0-3-0.md`), using
    [the template](#template). Use the planned release date, and keep
    `draft: true`: the site deploys from main and hides drafts, so the notes
@@ -51,7 +51,7 @@ main, backported to the release branch, published there, and brought back.
    notes reach the branch the release is cut from.
 6. **Cut** the release on `release/X.Y` (`./scripts/prepare-release.sh`). The
    release commit removes `draft: true` there.
-   `build/release/gocassini-<version>-notes.md` is the GitHub release body.
+   `build/release/zirmeto-<version>-notes.md` is the GitHub release body.
    Read it before you push.
 7. **Bring it back.** `./scripts/sync-release-to-main.sh` puts the notes on
    main as tagged, out of draft, with the release's `CHANGELOG.md` section. The
@@ -97,7 +97,7 @@ Leave out:
 
 ### 2. Collapse by what the reader sees
 
-Group by the part of Cassini the reader recognises, not by PR or by
+Group by the part of Zirmeto the reader recognises, not by PR or by
 Added/Changed/Fixed. When a dozen entries polish one area, the reader needs one
 line about what got better there.
 
@@ -120,10 +120,10 @@ mechanism only when it helps them choose, configure or trust the change.
 > vocabulary no longer bias decoding: the beam search that hints need dropped
 > whole passages of speech."
 >
-> **To:** **More accurate transcripts.** Cassini now transcribes with
+> **To:** **More accurate transcripts.** Zirmeto now transcribes with
 > Parakeet Ultra instead of Parakeet v3: more accurately, and faster on a GPU.
 >
-> And under *Before you upgrade*: Cassini downloads the new model on its own
+> And under *Before you upgrade*: Zirmeto downloads the new model on its own
 > and keeps using the old one until it has it. A GPU now needs 7 GiB of free
 > video memory, up from 5.5 GiB. Participant names no longer steer
 > transcription.
@@ -143,7 +143,7 @@ Anything in the *Action* pile goes under *Before you upgrade*, even when the
 same change is also a highlight. Say what happens if nobody acts. Say where
 the setting is. Say how to go back, if they can.
 
-Say only what they need to decide or do. "Cassini downloads the new model and
+Say only what they need to decide or do. "Zirmeto downloads the new model and
 keeps using the old one until it has it" is enough; where the progress shows,
 how a retry works and what happens on a server that never had the old model
 belong in the developer changelog.
@@ -182,7 +182,7 @@ draft: true
 
 - <API routes, CLI flags, environment variables, the embed. Leave this section out if it is empty.>
 
-Every change is listed in the [developer changelog](https://github.com/codemyriad/gocassini/blob/main/CHANGELOG.md).
+Every change is listed in the [developer changelog](https://github.com/codemyriad/zirmeto-nc/blob/main/CHANGELOG.md).
 ```
 
 Leave out any section with nothing in it. The page shows `title` as the

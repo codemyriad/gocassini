@@ -65,7 +65,7 @@ type Segment struct {
 // Typed rather than formatted into a string because a caller has to be able to
 // tell "the provider said no" — a missing key, a quota, a model that does not
 // exist — from "the call never completed", which is a timeout or a dead host.
-// Those need different words in front of a user and, for `cassini insight run`,
+// Those need different words in front of a user and, for `zirmeto-nc insight run`,
 // different exit codes. The message is unchanged from the fmt.Errorf it
 // replaced, so nothing that reads the text sees a difference.
 type APIError struct {
@@ -137,8 +137,8 @@ func ChatCompletion(ctx context.Context, cfg LLMConfig, system, user string) (st
 		// empty bearer token rather than ignoring it.
 		req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 	}
-	req.Header.Set("HTTP-Referer", "https://github.com/gocassini")
-	req.Header.Set("X-Title", "gocassini")
+	req.Header.Set("HTTP-Referer", "https://github.com/zirmeto")
+	req.Header.Set("X-Title", "zirmeto")
 
 	resp, err := client.Do(req)
 	if err != nil {

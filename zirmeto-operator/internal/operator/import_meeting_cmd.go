@@ -15,21 +15,21 @@ import (
 	"github.com/oklog/ulid/v2"
 )
 
-// `cassini-operator import-meeting`: ingest portable meeting files from local
+// `zirmeto-operator import-meeting`: ingest portable meeting files from local
 // paths (D-828). The hand-run twin of the viewer's Import tab, and the
 // replacement for the manual runbook in docs/direct-shares-cutover.md — it is
 // also the recovery path for meetings restored from a backup.
 const importMeetingCommand = "import-meeting"
 
 func runImportMeeting(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini-operator "+importMeetingCommand, flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-operator "+importMeetingCommand, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asUser := fs.String("as", "", "local Nextcloud user the meetings are imported for (the share starter)")
 	shareWith := fs.String("share-with", "", "comma-separated extra recipients: user:<id>, group:<id>, circle:<id>")
 	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), `Import portable meeting files into this Cassini's archive.
+		fmt.Fprint(fs.Output(), `Import portable meeting files into this Zirmeto's archive.
 
-Each file is validated with the cassini CLI, delivered byte for byte into the
+Each file is validated with the zirmeto CLI, delivered byte for byte into the
 private recordings archive under a freshly minted local id, indexed, adopted
 into retention with the meeting's own dates as its age, and shared — with the
 --as user always first, plus any --share-with recipients, all with resharing
@@ -40,7 +40,7 @@ Both portable formats import: .opus recordings and transcription-only .json
 documents. The format is detected from the file's content, not its name.
 
 Usage:
-  cassini-operator `+importMeetingCommand+` --as <user> [--share-with user:a,group:b] <file> [<file>...]
+  zirmeto-operator `+importMeetingCommand+` --as <user> [--share-with user:a,group:b] <file> [<file>...]
 
 Flags:
 `)

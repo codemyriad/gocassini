@@ -27,17 +27,17 @@ func oneLineTitle(title string) string {
 	return cleaned
 }
 
-// shareNote is the text on every recording share Cassini makes: what the
-// file is, so the person recognises it in Files and in Cassini's own list of
+// shareNote is the text on every recording share Zirmeto makes: what the
+// file is, so the person recognises it in Files and in Zirmeto's own list of
 // recordings waiting for them. Nextcloud also puts this text in the body of
 // the share email, under a heading that names only the file, so it opens by
-// saying the file is a Cassini recording. It promises no contents: a meeting
+// saying the file is a Zirmeto recording. It promises no contents: a meeting
 // may have no transcript, summary or audio. No URL — the deep link into
-// Cassini is not stable across versions, and a stale link would be worse
+// Zirmeto is not stable across versions, and a stale link would be worse
 // than none.
 //
-//	Cassini meeting recording — Weekly sync, Friday 30 October 2026, 10:00 UTC (42 min). Open it in Cassini.
-//	Imported Cassini meeting — Weekly sync, Friday 30 October 2026, 10:00 UTC (42 min). Open it in Cassini.
+//	Zirmeto meeting recording — Weekly sync, Friday 30 October 2026, 10:00 UTC (42 min). Open it in Zirmeto.
+//	Imported Zirmeto meeting — Weekly sync, Friday 30 October 2026, 10:00 UTC (42 min). Open it in Zirmeto.
 //
 // The clock time says it is UTC: Browse shows the same start in the reader's
 // own zone, and the two must not look like different meetings. A missing
@@ -46,9 +46,9 @@ func (f meetingFacts) shareNote(imported bool) string {
 	title := oneLineTitle(f.Title)
 	var b strings.Builder
 	if imported {
-		b.WriteString("Imported Cassini meeting")
+		b.WriteString("Imported Zirmeto meeting")
 	} else {
-		b.WriteString("Cassini meeting recording")
+		b.WriteString("Zirmeto meeting recording")
 	}
 	if title != "" {
 		b.WriteString(" — ")
@@ -65,7 +65,7 @@ func (f meetingFacts) shareNote(imported bool) string {
 	if f.Duration > 0 {
 		b.WriteString(" (" + formatMeetingDuration(f.Duration) + ")")
 	}
-	b.WriteString(". Open it in Cassini.")
+	b.WriteString(". Open it in Zirmeto.")
 	return b.String()
 }
 

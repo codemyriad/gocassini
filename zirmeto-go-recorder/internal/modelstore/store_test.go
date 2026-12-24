@@ -41,7 +41,7 @@ func fixture(t *testing.T) (*Store, Model, map[string][]byte) {
 		hash := fmt.Sprintf("%x", sha256.Sum256(data))
 		uh := fmt.Sprintf("%x", sha256.Sum256(raw))
 		filename := id + ".onnx"
-		a := Artifact{Key: "models/files/" + hash + "/" + filename + ".zst", URL: "https://dist.gocassini.com/models/files/" + hash + "/" + filename + ".zst", Size: int64(len(data)), SHA256: hash, UncompressedSize: int64(len(raw)), UncompressedSHA256: uh, Encoding: "zstd-seekable"}
+		a := Artifact{Key: "models/files/" + hash + "/" + filename + ".zst", URL: "https://dist.zirmeto.talk/models/files/" + hash + "/" + filename + ".zst", Size: int64(len(data)), SHA256: hash, UncompressedSize: int64(len(raw)), UncompressedSHA256: uh, Encoding: "zstd-seekable"}
 		s.Catalogue.Artifacts = append(s.Catalogue.Artifacts, a)
 		s.Catalogue.Models = append(s.Catalogue.Models, Model{ID: id, Kind: kinds[id], Revision: uh, Files: []File{{Path: filename, Artifact: a.Key, Required: true}}})
 		encoded[a.Key] = data
@@ -93,8 +93,8 @@ func TestShippedCatalogue(t *testing.T) {
 			t.Errorf("%s kind = %q, want %q", id, kinds[id], kind)
 		}
 	}
-	// The diarizer Cassini runs by default: the version-2 INT8 export the
-	// Cassini .6 runtime was reviewed with, not the version-1 one the CDN
+	// The diarizer Zirmeto runs by default: the version-2 INT8 export the
+	// Zirmeto .6 runtime was reviewed with, not the version-1 one the CDN
 	// still serves.
 	m, err := c.Model("nemotron-3-diarization-int8", "")
 	if err != nil {
@@ -777,7 +777,7 @@ func TestShippedUltraReplacements(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The revision is the sha256 of the sorted `sha256sum` listing of the
-	// exported files, as dist.gocassini.com's manifest records it.
+	// exported files, as dist.zirmeto.talk's manifest records it.
 	var listing strings.Builder
 	paths := []string{}
 	byPath := map[string]string{}

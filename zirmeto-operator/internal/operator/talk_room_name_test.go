@@ -23,7 +23,7 @@ func TestTalkRoomNameFetcherFetchesDisplayNameAsOwner(t *testing.T) {
 	}))
 	defer server.Close()
 
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppSecret: "s3cret", AppID: "gocassini", AppVersion: "1.0.0"}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppSecret: "s3cret", AppID: "zirmeto", AppVersion: "1.0.0"}
 	fetch := cfg.talkRoomNameFetcher()
 	if fetch == nil {
 		t.Fatal("talkRoomNameFetcher() = nil, want active fetcher")
@@ -45,7 +45,7 @@ func TestTalkRoomNameFetcherFetchesDisplayNameAsOwner(t *testing.T) {
 	if gotAuth != wantAuth {
 		t.Errorf("AUTHORIZATION-APP-API = %q, want %q", gotAuth, wantAuth)
 	}
-	if gotAppID != "gocassini" {
+	if gotAppID != "zirmeto" {
 		t.Errorf("EX-APP-ID = %q", gotAppID)
 	}
 	if gotOCSHeader != "true" {

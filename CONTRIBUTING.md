@@ -1,6 +1,6 @@
 # Contributing
 
-Cassini is developed as a Nextcloud AppAPI ExApp. If your change affects the
+Zirmeto is developed as a Nextcloud AppAPI ExApp. If your change affects the
 ExApp's declared surface — routes, environment variables, or other
 `appinfo/info.xml` metadata — update the manifest to match the code in the same
 change. Release packaging, version/image-tag bumps, and App Store publishing are
@@ -8,7 +8,7 @@ maintainer tasks handled at release time (see [Releases](#releases)).
 
 ## Development
 
-- Use `./bin/cassini` as the repo entry point.
+- Use `./bin/zirmeto-nc` as the repo entry point.
 - Use `docs/exapp-install.md` for production ExApp behavior.
 - Use the harness under `harness/` and `sandbox/` only for local validation.
 
@@ -16,7 +16,7 @@ maintainer tasks handled at release time (see [Releases](#releases)).
 
 The app's words are translated on [Weblate](https://weblate.codemyriad.io/projects/cassini/).
 To add or change a string in code, see [docs/translations.md](docs/translations.md).
-To help translate, see [Help translate Cassini](https://gocassini.com/docs/guides/translate).
+To help translate, see [Help translate Zirmeto](https://gocassini.com/docs/guides/translate).
 
 ## Secrets
 
@@ -51,7 +51,7 @@ open an issue for a security vulnerability: see [SECURITY.md](SECURITY.md).
   behavior, app-store metadata, security posture, or operator documentation.
   Do not edit `CHANGELOG.md` directly except during release preparation.
 - Never just tighten a settings limit (term counts, lengths, alias bounds,
-  retention rules, LLM provider limits). Cassini rejects the whole settings file
+  retention rules, LLM provider limits). Zirmeto rejects the whole settings file
   when one saved value breaks a limit, so a lower limit turns transcription off
   on every install that saved more. A PR that tightens a limit must make the
   loader trim or drop the offending value, with a log line, instead.

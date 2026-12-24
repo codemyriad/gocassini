@@ -10,7 +10,7 @@ discovery call, and nothing else:
 
 The reply carries CANNED_SENTENCE and the SHA-256 of the request's system
 message, so a scenario can prove which prompt arrived from the published
-summary alone: Cassini's workflow hash is taken over exactly the system prompt
+summary alone: Zirmeto's workflow hash is taken over exactly the system prompt
 it sends, so the echoed digest equals the template's listed sha256 when the
 configured template is the one that ran.
 
@@ -59,7 +59,7 @@ def canned_reply(system):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "cassini-fake-llm/1"
+    server_version = "zirmeto-fake-llm/1"
     log_file = None
     log_lock = threading.Lock()
 

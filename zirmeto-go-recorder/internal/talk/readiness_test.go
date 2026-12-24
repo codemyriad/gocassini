@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"gocassini/internal/config"
+	"zirmeto-nc/internal/config"
 )
 
 func TestProbeConnectionNeverJoinsOrCaptures(t *testing.T) {

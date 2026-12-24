@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/insight/workflows"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/insight/workflows"
+	"zirmeto-nc/internal/portable"
 )
 
 func useSummaryWarnings(t *testing.T) *bytes.Buffer {

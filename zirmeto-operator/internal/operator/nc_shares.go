@@ -17,7 +17,7 @@ import (
 
 // Nextcloud's OCS Share API is the permission boundary for recordings. The
 // archive index may describe a file, but only a share returned to the current
-// caller can make it visible in Cassini. DAV still checks every actual read.
+// caller can make it visible in Zirmeto. DAV still checks every actual read.
 const (
 	ncShareTypeUser  = 0
 	ncShareTypeGroup = 1
@@ -40,7 +40,7 @@ type ncShare struct {
 	// file's owner.
 	UIDOwner string `json:"uid_owner"`
 	ItemType string `json:"item_type"`
-	// Note is the text Cassini puts on every recording share (D-885). It
+	// Note is the text Zirmeto puts on every recording share (D-885). It
 	// comes back on the share and on the pending share.
 	Note string `json:"note"`
 }
@@ -59,7 +59,7 @@ func (e *ncShareError) Error() string {
 
 // errShareRateLimited is Nextcloud refusing a new share because the account
 // making it reached its limit: the share API allows each account 20 new
-// shares in any 10 minutes, and Cassini makes every recording share as its
+// shares in any 10 minutes, and Zirmeto makes every recording share as its
 // own account. It says nothing about who may receive the recording, so it is
 // neither a refusal nor an outage: those recipients are shared with later.
 // Nextcloud answers it with HTTP 429 and an empty body.
@@ -70,7 +70,7 @@ func shareRateLimited(err error) bool {
 }
 
 // shareLimitWindow is how long after Nextcloud last refused a share for its
-// limit Cassini waits before sharing for an import again: the limit's own 10
+// limit Zirmeto waits before sharing for an import again: the limit's own 10
 // minutes, and a margin.
 const shareLimitWindow = 10*time.Minute + 30*time.Second
 
@@ -280,7 +280,7 @@ func (c ExAppConfig) ownerSharesForPath(ctx context.Context, client *http.Client
 }
 
 // createRecordingShare makes one share as the recordings owner. note is the
-// text the recipient sees on it in Files and in Cassini's own list of
+// text the recipient sees on it in Files and in Zirmeto's own list of
 // recordings waiting for them (D-885); empty sends none.
 func (c ExAppConfig) createRecordingShare(ctx context.Context, client *http.Client, relPath string, principal sharePrincipal, permissions int, note string) (ncShare, error) {
 	shareType := -1
@@ -402,7 +402,7 @@ const (
 // this run: the recipient it refused and everyone after them not yet covered
 // are returned as deferred entries (shareLimitDeferred), neither refused nor
 // an error, the starter included — for an administrator's re-share to reach
-// later, or, for an import, Cassini's own completion pass (#484). Nothing is
+// later, or, for an import, Zirmeto's own completion pass (#484). Nothing is
 // retried after it, since every attempt, a refused one too, counts against
 // the same limit; an import that starts while the limit holds (ncShareLimit)
 // likewise defers everyone not yet covered without trying.

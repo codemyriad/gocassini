@@ -3,7 +3,7 @@ import { normalizeSpeakerLabel } from "./transcript";
 
 // Voices separated from one participant's device are speakers like any other,
 // with ids of the form "<device id>~<n>" (SubSpeakerID in
-// cassini-go-recorder/internal/transcribe/diarize.go). A device id never
+// zirmeto-go-recorder/internal/transcribe/diarize.go). A device id never
 // contains "~", so the id alone says which device a voice came from, and the
 // viewer groups voices without reading any provenance.
 
@@ -212,7 +212,7 @@ function overlayIsEmpty(overlay: SpeakerOverlay): boolean {
 
 // applySpeakerOverlay shows saved names and merges on a recording published
 // before them, the way the operator's apply will write them
-// (ApplySpeakerEdits in cassini-go-recorder/internal/transcribe/speaker_edits.go),
+// (ApplySpeakerEdits in zirmeto-go-recorder/internal/transcribe/speaker_edits.go),
 // so a reader sees what they saved at once rather than after the recording is
 // republished and read again.
 //

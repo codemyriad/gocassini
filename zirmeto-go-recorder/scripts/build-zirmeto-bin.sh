@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a recorder with prebuilt CPU libraries or a source-built CUDA runtime.
-# Usage: build-cassini-bin.sh [--backend cpu|cuda] [--test GO_TEST_ARGS... | --run GO_RUN_ARGS...]
+# Usage: build-zirmeto-bin.sh [--backend cpu|cuda] [--test GO_TEST_ARGS... | --run GO_RUN_ARGS...]
 # CPU requires Go and a C compiler. CUDA also needs CMake, curl, tar and unzip.
 # CUDA native dependencies are isolated in .build-cache; go.mod/cache stay intact.
 set -euo pipefail
@@ -43,9 +43,9 @@ if [[ $backend == cpu ]]; then
     if [[ $# == 0 ]]; then set -- ./internal/transcribe; fi
     exec go -C "$rec" test "$@"
   else
-    output_bin=${output_bin:-$rec/dist/cassini-bin}
+    output_bin=${output_bin:-$rec/dist/zirmeto-bin}
     mkdir -p "$(dirname "$output_bin")"
-    go -C "$rec" build -o "$output_bin" ./cmd/cassini
+    go -C "$rec" build -o "$output_bin" ./cmd/zirmeto-nc
     echo "Built $output_bin using prebuilt native runtime."
     exit 0
   fi
@@ -78,9 +78,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 fingerprint=$("$repo/deployment/sherpa/build.sh" --fingerprint)
 if [[ ! -f $cache/lib/libsherpa-onnx-c-api.$extension ||
-      $(cat "$cache/lib/cassini-native-inputs.sha256" 2>/dev/null || true) != "$fingerprint" ||
+      $(cat "$cache/lib/zirmeto-native-inputs.sha256" 2>/dev/null || true) != "$fingerprint" ||
       -n ${SHERPA_ONNXRUNTIME_LIB_DIR:-} ]] ||
-   ! grep -qx 'onnxruntime_identity=pinned-upstream-archive' "$cache/lib/cassini-native-buildinfo.txt" 2>/dev/null; then
+   ! grep -qx 'onnxruntime_identity=pinned-upstream-archive' "$cache/lib/zirmeto-native-buildinfo.txt" 2>/dev/null; then
   "$repo/deployment/sherpa/build.sh" "$backend" "$cache/lib" "$cache/work"
 fi
 shim=$cache/binding-ready-$fingerprint
@@ -131,7 +131,7 @@ elif [[ $testing == 1 ]]; then
  if [[ $# == 0 ]]; then set -- ./internal/transcribe; fi
  go -C "$rec" test "$@"
 else
- output_bin=${output_bin:-$dist/cassini-bin}
- go -C "$rec" build -p 2 -o "$output_bin" ./cmd/cassini
+ output_bin=${output_bin:-$dist/zirmeto-bin}
+ go -C "$rec" build -p 2 -o "$output_bin" ./cmd/zirmeto-nc
  echo "Built $output_bin; native runtime libraries are in $dist/."
 fi

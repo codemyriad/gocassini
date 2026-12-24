@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LL, numberFormat } from "cassini-viewer/i18n";
+  import { LL, numberFormat } from "zirmeto-viewer/i18n";
   import type { StorageUsageCategory } from "./operator/types";
   import { formatStorageBytes } from "./operator/storageUsage";
   import type { RetentionPolicy } from "./operator/retention";
@@ -8,7 +8,7 @@
   export let measuredAt: string;
   export let label: string;
   export let color: string;
-  // Which date the chart's files are dated by: when Cassini's lifecycle put
+  // Which date the chart's files are dated by: when Zirmeto's lifecycle put
   // them there (UTC), or, for Nextcloud Files, publication or recording.
   export let dateKind: "lifecycle" | "published" = "lifecycle";
   // The saved policy for these files; null when no cleanup rule applies.

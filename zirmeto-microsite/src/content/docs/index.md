@@ -1,14 +1,14 @@
 ---
 title: Introduction
-description: Cassini is a recording backend for Nextcloud Talk that records, transcribes and publishes each meeting as one file on your own server.
+description: Zirmeto is a recording backend for Nextcloud Talk that records, transcribes and publishes each meeting as one file on your own server.
 source: docs/README.md
 copied: "2026-09-17"
 ---
 
 > [!WARNING]
-> **Early release, feedback welcome.** We run Cassini daily on our own Nextcloud, but expect rough edges. Read the [changelog](https://github.com/codemyriad/gocassini/blob/main/CHANGELOG.md) before you update, and tell us what works and what breaks in [GitHub issues](https://github.com/codemyriad/gocassini/issues).
+> **Early release, feedback welcome.** We run Zirmeto daily on our own Nextcloud, but expect rough edges. Read the [changelog](https://github.com/codemyriad/zirmeto-nc/blob/main/CHANGELOG.md) before you update, and tell us what works and what breaks in [GitHub issues](https://github.com/codemyriad/zirmeto-nc/issues).
 
-Cassini is a recording backend for Nextcloud Talk that puts you in control of
+Zirmeto is a recording backend for Nextcloud Talk that puts you in control of
 your meeting data. It installs as a Nextcloud app, shows up as a new app icon
 inside your Nextcloud suite, and takes over the Record button your people
 already have. Meetings are where decisions get made, and they are easily lost
@@ -16,10 +16,10 @@ unless someone writes them down afterwards.
 
 ## When you press Record
 
-Cassini works with any Nextcloud Talk room, group calls and 1:1 calls. Just
-press _Record_ and Cassini is listening.
+Zirmeto works with any Nextcloud Talk room, group calls and 1:1 calls. Just
+press _Record_ and Zirmeto is listening.
 
-1. Cassini joins the call as an internal client of the signalling server, not as
+1. Zirmeto joins the call as an internal client of the signalling server, not as
    a participant, so nobody sees an extra person in the room.
 2. Each participant arrives as their own audio stream, carrying the name Talk
    sent with it.
@@ -36,7 +36,7 @@ press _Record_ and Cassini is listening.
 - Configurable recording access: everyone with a Nextcloud account by default,
   or room-based permissions for private recordings when participant access is
   enabled. Public-room recordings remain visible to all signed-in accounts.
-- One portable meeting file per meeting that can be opened without Cassini.
+- One portable meeting file per meeting that can be opened without Zirmeto.
 - Search and tags across meetings.
 - In-app AI providers for per-meeting summaries and cross-meeting insights.
 - A CLI and an agent skill, to build workflows with an external harness.

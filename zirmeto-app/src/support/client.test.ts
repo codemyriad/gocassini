@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browserSupportContext, recordCatalogDiagnostic, requestSupportBundle } from "./client";
 
-vi.mock("cassini-viewer/dataProvider", () => ({ resolvePublishedUrl: (name: string) => `https://cloud.test/index.php/apps/app_api/proxy/gocassini/published/${name}` }));
-vi.mock("../operator/config", () => ({ loadConfig: () => ({ operatorBasePath: "https://cloud.test/index.php/apps/app_api/proxy/gocassini/operator" }) }));
+vi.mock("zirmeto-viewer/dataProvider", () => ({ resolvePublishedUrl: (name: string) => `https://cloud.test/index.php/apps/app_api/proxy/zirmeto/published/${name}` }));
+vi.mock("../operator/config", () => ({ loadConfig: () => ({ operatorBasePath: "https://cloud.test/index.php/apps/app_api/proxy/zirmeto/operator" }) }));
 
 beforeEach(() => {
   vi.stubGlobal("navigator", { onLine: true });
   recordCatalogDiagnostic("not_requested");
 });
 afterEach(() => vi.unstubAllGlobals());
-const zip = () => new Response(new Blob(["PK-test-zip"]), { headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="cassini-support-20261102T120000Z-123456abcdef.zip"' } });
+const zip = () => new Response(new Blob(["PK-test-zip"]), { headers: { "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="zirmeto-support-20261102T120000Z-123456abcdef.zip"' } });
 
 describe("support download", () => {
   it("uses the USER proxy path with small context and the caller's session", async () => {
@@ -18,9 +18,9 @@ describe("support download", () => {
     recordCatalogDiagnostic("failed");
     const signal = new AbortController().signal;
     const result = await requestSupportBundle(false, "browse", signal);
-    expect(fetchMock).toHaveBeenCalledWith("https://cloud.test/index.php/apps/app_api/proxy/gocassini/support/bundle", expect.objectContaining({ method: "POST", credentials: "same-origin", signal }));
+    expect(fetchMock).toHaveBeenCalledWith("https://cloud.test/index.php/apps/app_api/proxy/zirmeto/support/bundle", expect.objectContaining({ method: "POST", credentials: "same-origin", signal }));
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ privacy:"original",surface: "browse", timezone_offset_minutes: expect.any(Number), online: true, catalog_state: "failed", catalog_reason: "request_failed" });
-    expect(result.filename).toBe("cassini-support-20261102T120000Z-123456abcdef.zip");
+    expect(result.filename).toBe("zirmeto-support-20261102T120000Z-123456abcdef.zip");
     expect(result.administrator).toBe(false);
   });
 
@@ -29,8 +29,8 @@ describe("support download", () => {
     vi.stubGlobal("fetch", fetchMock);
     const result = await requestSupportBundle(true, "operator", new AbortController().signal);
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
-      "https://cloud.test/index.php/apps/app_api/proxy/gocassini/operator/support-bundle",
-      "https://cloud.test/index.php/apps/app_api/proxy/gocassini/support/bundle",
+      "https://cloud.test/index.php/apps/app_api/proxy/zirmeto/operator/support-bundle",
+      "https://cloud.test/index.php/apps/app_api/proxy/zirmeto/support/bundle",
     ]);
     expect(result.administrator).toBe(false);
   });
@@ -65,7 +65,7 @@ describe("support download", () => {
   });
 
   it.each(["original", "scrubbed"] as const)("keeps %s in the downloaded filename",async privacy=>{
-    const filename=`cassini-support-${privacy}-20261102T120000Z-123456abcdef.zip`;
+    const filename=`zirmeto-support-${privacy}-20261102T120000Z-123456abcdef.zip`;
     vi.stubGlobal("fetch",vi.fn(async()=>new Response(new Blob(["PK-test"]),{headers:{"Content-Type":"application/zip","Content-Disposition":`attachment; filename="${filename}"`}})));
     const result=await requestSupportBundle(false,"browse",new AbortController().signal,privacy);
     expect(result.filename).toBe(filename);

@@ -7,14 +7,14 @@ import (
 	"reflect"
 	"testing"
 
-	"cassini-annotations/startertopics"
+	"zirmeto-annotations/startertopics"
 )
 
-// recorderPassagesGolden is a passages file `cassini topics embed` wrote. The
+// recorderPassagesGolden is a passages file `zirmeto-nc topics embed` wrote. The
 // recorder's TestTopicsPassagesGoldenIsTheOperatorContract pins it byte for
 // byte to what the CLI writes today, so reading it here is reading the real
 // CLI's output without building the CLI or loading the model.
-const recorderPassagesGolden = "../../../cassini-go-recorder/internal/cassini/testdata/topics/contract.passages.jsonl"
+const recorderPassagesGolden = "../../../zirmeto-go-recorder/internal/zirmeto/testdata/topics/contract.passages.jsonl"
 
 func recorderPassagesGoldenPath(t *testing.T) string {
 	t.Helper()
@@ -23,7 +23,7 @@ func recorderPassagesGoldenPath(t *testing.T) string {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(path, "..", "..", "..", "..", "..", "go.mod")); err != nil {
-		t.Skipf("cassini-go-recorder is not checked out beside this module: %v", err)
+		t.Skipf("zirmeto-go-recorder is not checked out beside this module: %v", err)
 	}
 	return path
 }
@@ -41,7 +41,7 @@ func starterCueBit(t *testing.T, key string) uint16 {
 
 // embedKey is a copy of the recorder's topics.EmbedKey. Both sides pin the
 // key of the same four fixed values (TestEmbedKeyFormulaIsPinned in
-// cassini-go-recorder/internal/topics), so the formula cannot change on one
+// zirmeto-go-recorder/internal/topics), so the formula cannot change on one
 // side alone, whatever the current versions are.
 func TestTopicsEmbedKeyIsTheRecordersFormula(t *testing.T) {
 	const golden = "5d24aa81e113afc2bc8697490f6030125ed50b9a6141eec5d84c1d33f106632d"

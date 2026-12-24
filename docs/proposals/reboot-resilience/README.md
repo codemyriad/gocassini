@@ -4,7 +4,7 @@
 
 Deviations from the text below:
 
-- **A1/A3/A4.** The UI's A1 sentence points to "AIO restart persistence in Cassini's install guide", but that section is in `docs/recording-readiness.md` and the microsite install page had no AIO text. The microsite install page now has a short "AIO restart persistence" section with the A4 sentence and a link to the full steps. A3 also fixed the runbook's repair snippet and its "generated commands" line, which named the removed backup file and generator. The "Environment-aware repair guidance" heading became "Eligibility and network findings", to keep the pre-install pointer and the network-findings paragraph under a heading. The microsite install page also gets the `call_recording` rollback note.
+- **A1/A3/A4.** The UI's A1 sentence points to "AIO restart persistence in Zirmeto's install guide", but that section is in `docs/recording-readiness.md` and the microsite install page had no AIO text. The microsite install page now has a short "AIO restart persistence" section with the A4 sentence and a link to the full steps. A3 also fixed the runbook's repair snippet and its "generated commands" line, which named the removed backup file and generator. The "Environment-aware repair guidance" heading became "Eligibility and network findings", to keep the pre-install pointer and the network-findings paragraph under a heading. The microsite install page also gets the `call_recording` rollback note.
 - **B2.** A 429 already arrives as a rate-limit error, not as an `*ncShareError`, so it gives `degraded`. When a create was refused and the confirming lookup errors, the error carries the refusal text.
 - **B3/O3.** The boot run uses a new `readinessScope.keepTestRoom` flag. With it, the run skips both the forget-and-save and the extra OCS read that only decides whether to forget. The 404 finding is still shown.
 - **B4.** Superseded by #500, which merged to `main` first. It removed `rerunSetup()`, the `"administrator"` branch, the occ note and both summaries, and sends administrators to Operator › Doctor. This branch keeps main's notice. Only the `status.go` comments and the troubleshooting row changed; the row says "then press **Check again**", because the notice has no Try again.
@@ -14,19 +14,19 @@ Deviations from the text below:
 - **D1/D2.** `NewRuntime` now takes the journal. After C3, the "settings.json was not found" line repeats at every start until someone saves Settings. No reason table was added for scrubbed bundles.
 - **D4.** The removed `mkdir -p` in `exapp-start.sh` leaves one residual: on the first start of a local-sink install, a separately overridden site root that does not exist yet is not checked.
 - **E1.** `recording-setup.json` and the retention file stay 0600; error prefixes are simpler. The directory sync also runs for the writers that already used `writeFileAtomic`.
-- **E2/E3.** `app-state.json` was also removed from the harness backup list. `cassini speakers` uses the same model-root helper, so `docs/speaker-separation.md` changed too.
+- **E2/E3.** `app-state.json` was also removed from the harness backup list. `zirmeto-nc speakers` uses the same model-root helper, so `docs/speaker-separation.md` changed too.
 
 Baseline: `a541980f` (equal to `origin/main` when this was written; the branch later merged `origin/main` at `be40ec49`). All `file:line` citations are at `a541980f`.
 Terms used below:
 
 - **AIO**: Nextcloud All-in-One, a Nextcloud distribution whose startup script reconfigures apps on every start.
 - **Sidecar**: a small JSON state file next to `jobs.sqlite3` in the operator directory (for example `settings.json`).
-- **Stand-in policy**: the in-memory defaults Cassini runs on when `settings.json` cannot be loaded. Transcription is off and the share audience is `room`.
-- **Storage verdict**: Cassini's cached answer to "can I save recordings into Nextcloud?" (`provisioned`, `degraded` or `unavailable`).
+- **Stand-in policy**: the in-memory defaults Zirmeto runs on when `settings.json` cannot be loaded. Transcription is off and the share audience is `room`.
+- **Storage verdict**: Zirmeto's cached answer to "can I save recordings into Nextcloud?" (`provisioned`, `degraded` or `unavailable`).
 
 ## 1. Summary
 
-A 0.2.0 user who shuts the server down nightly to copy a backup reports that "Cassini settings keep resetting at reboot". We have no logs and do not know which setting changed. A clean shutdown on the default AppAPI volume does not lose Cassini's files, so the most likely causes are things that *look* like a reset. The likeliest (medium confidence, if they run AIO) is AIO's startup script, which deletes or replaces Talk's recording backend on every Nextcloud start, so the admin must press Connect Talk again each morning. The next two (medium) are reboot-specific behaviour in Cassini: every host reboot marks every installed model as not ready, because the model fingerprint includes the kernel `boot_id`; and a storage check that runs before Nextcloud is up can leave a false "needs an administrator" banner. A lower-confidence cause is a settings load at boot that rewrites `settings.json`, or falls back to the stand-in policy when that write fails. Real loss of Cassini state needs a non-persistent volume, a recreate, or a partial restore. The fix is mostly subtractive: settings reads never write, loads never write for hardware changes, one boot check instead of two, the `boot_id` input goes, a write-only state file goes, six copies of the write code become one, and stale docs go. We add only what removal cannot do: two sentences that name the AIO cause, a hard-link copy of a settings file that cannot be loaded, and a re-check of a `degraded` storage verdict on a timer that already exists. Rough size: about −450/+250 production and doc lines, plus tests.
+A 0.2.0 user who shuts the server down nightly to copy a backup reports that "Zirmeto settings keep resetting at reboot". We have no logs and do not know which setting changed. A clean shutdown on the default AppAPI volume does not lose Zirmeto's files, so the most likely causes are things that *look* like a reset. The likeliest (medium confidence, if they run AIO) is AIO's startup script, which deletes or replaces Talk's recording backend on every Nextcloud start, so the admin must press Connect Talk again each morning. The next two (medium) are reboot-specific behaviour in Zirmeto: every host reboot marks every installed model as not ready, because the model fingerprint includes the kernel `boot_id`; and a storage check that runs before Nextcloud is up can leave a false "needs an administrator" banner. A lower-confidence cause is a settings load at boot that rewrites `settings.json`, or falls back to the stand-in policy when that write fails. Real loss of Zirmeto state needs a non-persistent volume, a recreate, or a partial restore. The fix is mostly subtractive: settings reads never write, loads never write for hardware changes, one boot check instead of two, the `boot_id` input goes, a write-only state file goes, six copies of the write code become one, and stale docs go. We add only what removal cannot do: two sentences that name the AIO cause, a hard-link copy of a settings file that cannot be loaded, and a re-check of a `degraded` storage verdict on a timer that already exists. Rough size: about −450/+250 production and doc lines, plus tests.
 
 ## 2. What we know and what we don't
 
@@ -36,7 +36,7 @@ A 0.2.0 user who shuts the server down nightly to copy a backup reports that "Ca
 
 **We are not asking the user for more now.** The change set below does not depend on the answers: every slice helps whichever cause is the real one. If the user writes again, these facts would settle it, in order of value:
 
-1. What exactly looks reset after a reboot: the transcription switch, the model, "Connect Talk" needed again, Cassini missing from the Nextcloud menu, or a banner.
+1. What exactly looks reset after a reboot: the transcription switch, the model, "Connect Talk" needed again, Zirmeto missing from the Nextcloud menu, or a banner.
 2. Whether Nextcloud is AIO, and if so whether `NEXTCLOUD_KEEP_DISABLED_APPS` is set and AIO's Talk Recording-server is on.
 3. Whether the nightly routine only stops the host, or also recreates containers or restores files.
 
@@ -46,12 +46,12 @@ If they mention AIO with default options, the fix needs no release: set `NEXTCLO
 
 | # | Cause | Confidence | Evidence | Addressed by |
 |---|---|---|---|---|
-| 1 | AIO deletes or rewrites Talk's `recording_servers` on every Nextcloud start. With default settings it can also disable AppAPI, which makes Cassini vanish from Nextcloud. Cassini's files stay intact. The product never names this cause. | Medium (only if AIO) | AIO entrypoint (upstream); `cassini-go-recorder/internal/talk/readiness.go:60-61` gives one generic message for 401/403; Connect Talk text `cassini-viewer/src/i18n/en/app/operator.ts:638-641` has no AIO line (removed in 0c5ae24f, before v0.2.0) | A1, A2, A4; support reply |
+| 1 | AIO deletes or rewrites Talk's `recording_servers` on every Nextcloud start. With default settings it can also disable AppAPI, which makes Zirmeto vanish from Nextcloud. Zirmeto's files stay intact. The product never names this cause. | Medium (only if AIO) | AIO entrypoint (upstream); `zirmeto-go-recorder/internal/talk/readiness.go:60-61` gives one generic message for 401/403; Connect Talk text `zirmeto-viewer/src/i18n/en/app/operator.ts:638-641` has no AIO line (removed in 0c5ae24f, before v0.2.0) | A1, A2, A4; support reply |
 | 2 | Every host reboot (not a container restart) marks all models "installed but not ready". Tiers are greyed until a probe finishes, a tier change gets 409, and a model load competes with Nextcloud's start. | Medium | `transcribe/model_store.go:178` hashes `/proc/sys/kernel/random/boot_id`; `modelstore/readiness.go:21-31` needs an exact match; `settings.go:917-918`; `model_migration.go:172-205` | B1 |
-| 3 | The boot storage check runs before Nextcloud answers. A 5xx or 429 is read as "account does not exist" or "sharing off", which refuses recordings. Otherwise the verdict is `degraded` and a banner tells everyone setup "needs an administrator" until a publish or a click. The banner advises "disable and enable the app". | Medium-low | `nc_provision.go:94-96`; `nc_direct_preflight.go:50-52`; `nc_access_status.go:139-149`; `run.go:493` + `run.go:543-546` (two runs); `cassini-app/src/operator/setupHealth.ts:226-229` | B2–B6 |
+| 3 | The boot storage check runs before Nextcloud answers. A 5xx or 429 is read as "account does not exist" or "sharing off", which refuses recordings. Otherwise the verdict is `degraded` and a banner tells everyone setup "needs an administrator" until a publish or a click. The banner advises "disable and enable the app". | Medium-low | `nc_provision.go:94-96`; `nc_direct_preflight.go:50-52`; `nc_access_status.go:139-149`; `run.go:493` + `run.go:543-546` (two runs); `zirmeto-app/src/operator/setupHealth.ts:226-229` | B2–B6 |
 | 4 | With an automatic quality policy, a hardware fingerprint change at boot (GPU visible late, CPU count) rewrites `settings.json` and drops the device override. If that write fails, the whole parsed policy is discarded for the stand-in. | Low-medium | `settings.go:399-418` (whitelist omits `DeviceOverride`; Save error at `:414`); `run.go:952-955` | C2 |
-| 5 | Cassini state really is missing or new: no volume plus a recreate, tmpfs, or a restore of `jobs.sqlite3` without the sidecars. Defaults are recreated silently and a new Talk secret is generated. | Low for default AppAPI | `settings.go:335-341`; `llm_settings.go:234-239`; `talk_provisioning.go:93-115`; `exapp.go:787-837` | A4, C3, D2, D4 |
-| 6 | A torn or rejected `settings.json` puts Cassini on the stand-in; the next admin save overwrites the only copy. | Low (needs a crash or a restored crash-consistent copy) | `run.go:953`; `settings.go:935`; `llm_settings.go:829` | C4, E1 |
+| 5 | Zirmeto state really is missing or new: no volume plus a recreate, tmpfs, or a restore of `jobs.sqlite3` without the sidecars. Defaults are recreated silently and a new Talk secret is generated. | Low for default AppAPI | `settings.go:335-341`; `llm_settings.go:234-239`; `talk_provisioning.go:93-115`; `exapp.go:787-837` | A4, C3, D2, D4 |
+| 6 | A torn or rejected `settings.json` puts Zirmeto on the stand-in; the next admin save overwrites the only copy. | Low (needs a crash or a restored crash-consistent copy) | `run.go:953`; `settings.go:935`; `llm_settings.go:829` | C4, E1 |
 | 7 | The boot Talk probe forgets the saved test room after a 404 and persists that. | Low | `recording_readiness.go:640-666`; `talk_test_room.go:103-110` | Decision O3 |
 | 8 | At runtime, opening Settings while the file is missing writes defaults and swaps them into memory. | Low | `settings.go:787`; `llm_settings.go:759` | C1 |
 
@@ -61,19 +61,19 @@ Slices are ordered by value and risk. Each slice is one PR unless noted. Every c
 
 ### Slice A — Name the AIO cause (wording and docs only, P0)
 
-Docs-only parts (A3, A4) can merge now and need no changelog fragment. Code wording (A1, A2, A5) needs a `changelog.d` fragment, and CI requires the regenerated `cassini-viewer/src/i18n/i18n-types.ts`, because it carries the English text as JSDoc (`ci.yml:220-222`). Run `npm run i18n:sync -w cassini-viewer` and `npm run i18n:generate -w cassini-viewer`.
+Docs-only parts (A3, A4) can merge now and need no changelog fragment. Code wording (A1, A2, A5) needs a `changelog.d` fragment, and CI requires the regenerated `zirmeto-viewer/src/i18n/i18n-types.ts`, because it carries the English text as JSDoc (`ci.yml:220-222`). Run `npm run i18n:sync -w zirmeto-viewer` and `npm run i18n:generate -w zirmeto-viewer`.
 
 **A1. WORDING — One AIO sentence in the Connect Talk panel.** (+1/−1, plus 3 generated lines)
-- Change: append to `backend.intro` (`operator.ts:640`): "On Nextcloud All-in-One, also turn off AIO's Talk Recording-server and set NEXTCLOUD_KEEP_DISABLED_APPS=true, or AIO removes these values every time Nextcloud starts. That setting also stops AIO removing other apps you disable later; see AIO restart persistence in Cassini's install guide."
+- Change: append to `backend.intro` (`operator.ts:640`): "On Nextcloud All-in-One, also turn off AIO's Talk Recording-server and set NEXTCLOUD_KEEP_DISABLED_APPS=true, or AIO removes these values every time Nextcloud starts. That setting also stops AIO removing other apps you disable later; see AIO restart persistence in Zirmeto's install guide."
 - Helps: AIO admins, at the moment they redo the handoff.
 - No one is worse off because the sentence is scoped to AIO, adds no key or component, and names the flag's side effect. The 10 other locales keep the old, still-true intro until Weblate updates them.
-- Tests: none change; run the full cassini-app unit suite against the *edited* viewer (see process traps in section 7).
+- Tests: none change; run the full zirmeto-app unit suite against the *edited* viewer (see process traps in section 7).
 
 **A2. WORDING — Name the restart cause in the `recording_auth_rejected` message.** (+6/−6 across 5 files)
-- Change: append, word for word identical in `readiness.go:61`, `cassini-viewer/src/i18n/en/app/doctor_checks.ts:57`, `cassini-app/src/preview/doctorScenarios.ts:232` and the regenerated files: "If this comes back after every Nextcloud restart, update or backup, something in Nextcloud's startup is resetting Talk's recording backend. Nextcloud All-in-One does this by default."
+- Change: append, word for word identical in `readiness.go:61`, `zirmeto-viewer/src/i18n/en/app/doctor_checks.ts:57`, `zirmeto-app/src/preview/doctorScenarios.ts:232` and the regenerated files: "If this comes back after every Nextcloud restart, update or backup, something in Nextcloud's startup is resetting Talk's recording backend. Nextcloud All-in-One does this by default."
 - Helps: the admin sees the cause on the row that fails each morning.
 - No one is worse off because codes, actions and admission are unchanged and the sentence is a hedged conditional. `doctorScenarios.test.ts:161` enforces that the three copies match. (Minimal alternative if the owner wants fewer files: ship A1 only; the row's action already opens that panel.)
-- Tests: `go test ./internal/talk`; operator `TestDoctorCatalog`; cassini-app unit suite; `i18n-sync --check`.
+- Tests: `go test ./internal/talk`; operator `TestDoctorCatalog`; zirmeto-app unit suite; `i18n-sync --check`.
 
 **A3. REMOVE — Docs for the removed Connect Talk command generator and backup.** (about −65/+6)
 - Change: in `docs/recording-readiness.md`: shorten step 4 (`:84-89`) to "Open Connect Talk. Back up Talk's current recording_servers, then give Talk the two values shown (install guide, Step 5)", and drop the non-existent "administrator request". Delete `:180-181` and the "Environment-aware repair guidance" section (`:263-297`); keep the pointer at `:298-302` and the network-findings paragraph. Replace `:201-215` with one link to the install guide's Rollback block. Move the `call_recording` undo note into that block (`docs/exapp-install.md:612-620`). Change `:139-140` and `:309-310` to "re-checked once when the ExApp starts". In `docs/exapp-install.md:575-576` drop "Connect Talk generates these commands". In `docs/runbooks/validate-aio-restart-persistence.md:39` name `handoff_talk_recording` instead of a line number.
@@ -82,26 +82,26 @@ Docs-only parts (A3, A4) can merge now and need no changelog fragment. Code word
 - Tests: none.
 
 **A4. WORDING/DOCS — One storage-and-backup block, one AIO sentence.** (about −8/+16 per page; `docs/exapp-install.md` and the microsite `getting-started/install.md`)
-- Change, "Persistent storage" (`docs/exapp-install.md:709-741`): replace the file list with "the whole AppAPI volume (`nc_app_<appid>_data`) is one unit: job database, settings, AI provider keys, the Talk recording secret, models and recordings." Then short sentences: back up and restore the whole volume together; restoring only `jobs.sqlite3` brings back history but not settings, and gives a new Talk secret (press Connect Talk again). Stop the Cassini container, or shut the server down, when nothing is recording or processing. The backup holds credentials; protect it. Check whether your backup tool includes the AppAPI volume. Talk's `recording_servers` is stored in Nextcloud, not on this volume. `talk-provisioning.json` exists only when `CASSINI_TALK_RECORDING_SECRET` is not set. Container-layer (overlay) data survives a container restart, and a host reboot only when the same container is started again; it is lost when the container is recreated (`docker compose down/up`, `docker run --rm`, including a boot script that does this, an app update or reinstall). tmpfs loses its data at every stop or reboot. The image has no `VOLUME` line on purpose. Outside AppAPI: back up the directory holding `jobs.sqlite3` plus any work, model or template directory you configured elsewhere.
-- Sentences that land with later slices: "settings.json is created by the first save in Settings; a hand edit of settings.json or llm-settings.json needs a restart; a `*.rejected-N` file is a copy of a file Cassini could not load (move it back and restart; delete the LLM copy when done, it holds API keys)" (slice C); removing `app-state.json` from any list (E2).
+- Change, "Persistent storage" (`docs/exapp-install.md:709-741`): replace the file list with "the whole AppAPI volume (`nc_app_<appid>_data`) is one unit: job database, settings, AI provider keys, the Talk recording secret, models and recordings." Then short sentences: back up and restore the whole volume together; restoring only `jobs.sqlite3` brings back history but not settings, and gives a new Talk secret (press Connect Talk again). Stop the Zirmeto container, or shut the server down, when nothing is recording or processing. The backup holds credentials; protect it. Check whether your backup tool includes the AppAPI volume. Talk's `recording_servers` is stored in Nextcloud, not on this volume. `talk-provisioning.json` exists only when `CASSINI_TALK_RECORDING_SECRET` is not set. Container-layer (overlay) data survives a container restart, and a host reboot only when the same container is started again; it is lost when the container is recreated (`docker compose down/up`, `docker run --rm`, including a boot script that does this, an app update or reinstall). tmpfs loses its data at every stop or reboot. The image has no `VOLUME` line on purpose. Outside AppAPI: back up the directory holding `jobs.sqlite3` plus any work, model or template directory you configured elsewhere.
+- Sentences that land with later slices: "settings.json is created by the first save in Settings; a hand edit of settings.json or llm-settings.json needs a restart; a `*.rejected-N` file is a copy of a file Zirmeto could not load (move it back and restart; delete the LLM copy when done, it holds API keys)" (slice C); removing `app-state.json` from any list (E2).
 - AIO paragraph (`:117-122`): one sentence: "Set NEXTCLOUD_KEEP_DISABLED_APPS=true and turn off AIO's Talk Recording-server; otherwise AIO's current startup script resets Talk's recording backend, and can disable AppAPI, on every start. See AIO restart persistence." In `recording-readiness.md:196-199`, state the full upstream condition: AppAPI is disabled only when `REMOVE_DISABLED_APPS=yes` and neither AIO's HaRP nor Docker Socket Proxy is on. Tell no one to re-register a working daemon.
 - Helps: AIO, docker and bare-AppAPI admins, and support.
 - No one is worse off because it replaces a list that had already drifted (it names `app-state.json` and omits 9 entries) and keeps `site/` inside the unit. Text is generic; no hosts.
 
-**A5. WORDING — Base the "Cassini does not write recording_servers" comment on policy.** (+2/−2)
-- Change: in `talk_provisioning.go:27-30` replace "has no OCS API an ExApp may call" with "Cassini deliberately does not write it: Talk's recorder choice belongs to the admin, another recorder may be in use, and AIO rewrites it at startup." Keep the AppAPI app-id scoping fact and the pointers to the install guide and `sandbox/wire-cassini.sh` (which reads the `recording_secret` key). Ship it with A1/A2.
+**A5. WORDING — Base the "Zirmeto does not write recording_servers" comment on policy.** (+2/−2)
+- Change: in `talk_provisioning.go:27-30` replace "has no OCS API an ExApp may call" with "Zirmeto deliberately does not write it: Talk's recorder choice belongs to the admin, another recorder may be in use, and AIO rewrites it at startup." Keep the AppAPI app-id scoping fact and the pointers to the install guide and `sandbox/wire-zirmeto.sh` (which reads the `recording_secret` key). Ship it with A1/A2.
 - No one is worse off: comment only. It discourages a future auto re-apply that would fight AIO and other recorders.
 
 ### Slice B — A host reboot is not a reset (P1)
 
 **B1. REMOVE — `boot_id` from the model-runtime fingerprint.** (−6/+4, plus 3 comments)
-- Change: `transcribe/model_store.go:176-182` reads only `/proc/driver/nvidia/version`; comment "A GPU driver or native library replacement rechecks locally too; a reboot alone does not." Fix comments made false: `settings.go:903-904` ("every upgrade or native-runtime change"), `cassini-go-recorder/internal/cassini/models.go:36-38` ("unlike a receipt, survives an upgrade"), `docs/proposals/optional-transcription-model-storage/implementation.md:26`.
+- Change: `transcribe/model_store.go:176-182` reads only `/proc/driver/nvidia/version`; comment "A GPU driver or native library replacement rechecks locally too; a reboot alone does not." Fix comments made false: `settings.go:903-904` ("every upgrade or native-runtime change"), `zirmeto-go-recorder/internal/zirmeto/models.go:36-38` ("unlike a receipt, survives an upgrade"), `docs/proposals/optional-transcription-model-storage/implementation.md:26`.
 - Helps: every host that reboots. Tiers stay selectable, no spurious 409, no model load at boot (which also removes one GPU-memory spike at a busy moment).
 - No one is worse off because the recheck never re-hashed weights (`modelstore/store.go:79-108`); upgrades still recheck once (the executable's size and mtime change); a driver change still rechecks. A GPU that breaks across a reboot with the same driver version is now caught by the build, whose existing fallback keeps the audio (`build_runtime.go:805-830`). The CI offline-recheck step forces a recheck with `touch` (`harness/bin/ci-transcribe-smoke-exapp.sh:182`), so it still works.
-- Tests: existing transcribe/modelstore/cassini packages pass; optional: fingerprint stable across two calls.
+- Tests: existing transcribe/modelstore/zirmeto packages pass; optional: fingerprint stable across two calls.
 
 **B2. SIMPLIFY — `unavailable` only for a definite Nextcloud answer.** (−6/+18)
-- Change: `userExists` (`nc_provision.go:94`) returns an error for status ≥500 or 429. `ensureServiceAccountOnEnable` (`nc_owner_account.go:19-27`) returns an error when the confirming lookup errors; include the create refusal text in it when there is one. `nc_direct_preflight.go:26` records that as `degraded("nextcloud_probe")`. `nc_direct_preflight.go:52`: `unavailable` only for an `*ncShareError` below 500, else `degraded`, same step name `sharing_api`. Edit the `cassini-microsite/src/content/docs/guides/troubleshooting.md:89` row to key on `step=sharing_api` and cover both states.
+- Change: `userExists` (`nc_provision.go:94`) returns an error for status ≥500 or 429. `ensureServiceAccountOnEnable` (`nc_owner_account.go:19-27`) returns an error when the confirming lookup errors; include the create refusal text in it when there is one. `nc_direct_preflight.go:26` records that as `degraded("nextcloud_probe")`. `nc_direct_preflight.go:52`: `unavailable` only for an `*ncShareError` below 500, else `degraded`, same step name `sharing_api`. Edit the `zirmeto-microsite/src/content/docs/guides/troubleshooting.md:89` row to key on `step=sharing_api` and cover both states.
 - Helps: recordings are no longer refused because Nextcloud was busy for a moment; admins get the true cause instead of "account does not exist" plus `occ user:add`.
 - No one is worse off because definite refusals (account confirmed missing, Share API off as a JSON OCS 404) keep their state, text and remedy. Trade-off for the release note: a share API that fails with 5xx for a long time now lets a call record; publish then fails with the local media kept (`media_cleanup.go:21-23`) and can be rerun. This matches how `degraded` already works for other steps.
 - Tests: prototyped table test (lookup 503/429, 404+create 403/500, share 502/503 HTML, 503 OCS, 429, deadline, Share API off).
@@ -113,10 +113,10 @@ Docs-only parts (A3, A4) can merge now and need no changelog fragment. Code word
 - Tests: full operator suite; `-race` on Run/Readiness/Preflight/Storage.
 
 **B4. WORDING — Setup notice: drop the "disable and enable the app" step and a dead branch.** (−9/+3, plus key removal)
-- Change: in `setupHealth.ts` delete `rerunSetup()` and the never-emitted `"administrator"` branch. Reword `shell.ts:78-79`: "You can still browse recordings. New recordings may not be saved until this is fixed." / "You can still browse recordings. Cassini checks again before it saves a new recording." Remove the two unused keys from `en` and all locale JSONs in the same PR. Update the comments at `status.go:103,114`. In troubleshooting change only `:88` to "then press Try again"; keep `:92` (restart is the right remedy there).
+- Change: in `setupHealth.ts` delete `rerunSetup()` and the never-emitted `"administrator"` branch. Reword `shell.ts:78-79`: "You can still browse recordings. New recordings may not be saved until this is fixed." / "You can still browse recordings. Zirmeto checks again before it saves a new recording." Remove the two unused keys from `en` and all locale JSONs in the same PR. Update the comments at `status.go:103,114`. In troubleshooting change only `:88` to "then press Try again"; keep `:92` (restart is the right remedy there).
 - Helps: removes the advice that looks most like "reset the app"; stops telling non-admins their recordings "will fail" when they will not.
 - No one is worse off because "Try again" on the same notice runs the same check as the enabled edge (`storage_handler.go:46-49` vs `run.go:488-492`) and always renders.
-- Tests: regenerate `i18n-types.ts`; run cassini-app vitest.
+- Tests: regenerate `i18n-types.ts`; run zirmeto-app vitest.
 
 **B5. REMOVE — Duplicate `format=json`** at `nc_admin_identity.go:158` (the helper already adds it). ±1. No visible change.
 
@@ -162,7 +162,7 @@ The files are read once, in `NewRuntime`. After that, memory is the truth, and o
 **D1. REORDER — Start the support journal right after the work-root lock.** (+12/−9 in `run.go`, ±5 test call sites)
 - Change: in `Run`, move `lockWorkRoot` up to just after config loading, then create the journal and the tee'd logger, then `resolveTalkProvisioning`, `OpenStore`, `MarkIncompleteJobsInterrupted`. Pass the journal into `NewRuntime` and delete its own creation (`run.go:877`). `requestLog` stays stderr-only (comment). The two fatal exits after the journal (`run.go:418-428`) use `logger.Printf`.
 - Helps: the Talk secret generate/fail lines and the interrupted-jobs line reach bundles; a second operator that fails the lock no longer writes a secret first.
-- No one is worse off because stderr text and files written are the same, and `talk-provisioning.json` is still written before listen (`sandbox/wire-cassini.sh:276-283`). The test sites pass real journals under their own work roots, not `nil`, so fixtures match production; `TestSupportJournalExcludesRequestLines` guards the request log.
+- No one is worse off because stderr text and files written are the same, and `talk-provisioning.json` is still written before listen (`sandbox/wire-zirmeto.sh:276-283`). The test sites pass real journals under their own work roots, not `nil`, so fixtures match production; `TestSupportJournalExcludesRequestLines` guards the request log.
 - Tests: full suite; prototyped Run-level test over four boots.
 
 **D2. ADD (justified) — Log when a settings file is absent at start.** (+8 in `run.go`; needs C1 and C3)
@@ -170,7 +170,7 @@ The files are read once, in `NewRuntime`. After that, memory is the truth, and o
 - Why removal cannot do it: nothing records the event today. After C1 and C3, boot is the only place these states arise, so two lines cover every case.
 - No one is worse off because 0.2.x–0.4.0 installs already have `llm-settings.json` and normally `settings.json`; the line is info, not a warning, and true on a fresh install and after a loss.
 
-**D3. WORDING — Say what to do after a new Talk secret.** (±1) Keep the prefix at `talk_provisioning.go:178`; replace the tail with "; if Talk already used Cassini for recording, Talk still holds the old secret: press Connect Talk again." Drop the sandbox script name from this production line.
+**D3. WORDING — Say what to do after a new Talk secret.** (±1) Keep the prefix at `talk_provisioning.go:178`; replace the tail with "; if Talk already used Zirmeto for recording, Talk still holds the old secret: press Connect Talk again." Drop the sandbox script name from this production line.
 
 **D4. SIMPLIFY — One ephemeral-storage check: `statfs` in Go; delete the shell copy and its path mirror.** (about −70/+20)
 - Change: replace the `/proc/mounts` parser (`exapp.go:802-837`) with `syscall.Statfs`, comparing `int64(st.Type)` with overlay `0x794c7630` and tmpfs `0x01021994`. Branch the wording: overlay "… is on the container layer (overlay): it is lost when the container is recreated or the app is updated; mount a persistent volume"; tmpfs "… is on tmpfs: it is lost at every container stop and host reboot; mount a persistent volume". Check `dir(DBPath)`, `WorkRoot` and `SiteRoot` (`run.go:516`). Delete `deployment/exapp-start.sh:114-139` and the "keep in sync" mirror comment (`exapp.go:150-154`). Add one scrub-safe boolean `data_on_ephemeral_storage` to `configuration.json` (`support_bundle.go:543`), computed from the DB dir and WorkRoot, plus SiteRoot only when the publish sink is local; set it before listen.
@@ -191,9 +191,9 @@ The files are read once, in `NewRuntime`. After that, memory is the truth, and o
 - No one is worse off because nothing reads the file (only tests call `Load()`), and a downgrade ignores it as before. Release note: the file is no longer written and can be deleted; external backup scripts should treat it as optional.
 
 **E3. SIMPLIFY — One CLI model-root helper.** (−24/+18)
-- Change: export `transcribe.DefaultCacheDir`: AppAPI redirect (trimmed `APP_PERSISTENT_STORAGE`, `CASSINI_CACHE_ROOT` empty or equal to the baked default → `filepath.Join(persist, "operator", "models")`), then `CASSINI_CACHE_ROOT`, then `os.UserHomeDir()`, then `user.Current()`, then `./.cache/cassini`. Delete `defaultCassiniCacheRoot` (`doctor.go:378-391`) and use the helper at its four call sites. Update `implementation.md:22`.
-- Helps: `docker exec … cassini models import` lands where the operator reads, on the volume.
-- No one is worse off because `cassini build` resolves exactly as today (HOME first), operator children always get an explicit root, and harness scripts pass `--cache-root` or run without `APP_PERSISTENT_STORAGE`. Not reboot-related; lowest priority.
+- Change: export `transcribe.DefaultCacheDir`: AppAPI redirect (trimmed `APP_PERSISTENT_STORAGE`, `CASSINI_CACHE_ROOT` empty or equal to the baked default → `filepath.Join(persist, "operator", "models")`), then `CASSINI_CACHE_ROOT`, then `os.UserHomeDir()`, then `user.Current()`, then `./.cache/zirmeto`. Delete `defaultZirmetoCacheRoot` (`doctor.go:378-391`) and use the helper at its four call sites. Update `implementation.md:22`.
+- Helps: `docker exec … zirmeto-nc models import` lands where the operator reads, on the volume.
+- No one is worse off because `zirmeto-nc build` resolves exactly as today (HOME first), operator children always get an explicit root, and harness scripts pass `--cache-root` or run without `APP_PERSISTENT_STORAGE`. Not reboot-related; lowest priority.
 
 ## 5. Explicitly not doing
 
@@ -212,8 +212,8 @@ The files are read once, in `NewRuntime`. After that, memory is the truth, and o
 - Self-healing `app-state.json`: the file goes (E2). Startup sweeper for orphan temp files: microsecond window, harmless leftovers.
 - `syncDirFn` test seam, keeping old error prefixes: no consumer.
 - Empty `recording_secret` treated as an error: it would refuse Talk recording and need manual repair.
-- Moving the Talk secret elsewhere (another file or Nextcloud app config): same durability or a new boot dependency, and breaks `sandbox/wire-cassini.sh`.
-- Auto re-applying `recording_servers` from Cassini: unverified write access, fights AIO's own setting, overrides operators' chosen recorders.
+- Moving the Talk secret elsewhere (another file or Nextcloud app config): same durability or a new boot dependency, and breaks `sandbox/wire-zirmeto.sh`.
+- Auto re-applying `recording_servers` from Zirmeto: unverified write access, fights AIO's own setting, overrides operators' chosen recorders.
 - Logging rejected inbound Talk requests: in the AIO case Talk sends nothing; the outbound probe already catches a mismatch.
 - Moving all sidecars into SQLite, or merging them into one `config.json`: large migration, different modes and locks, script and doc churn; does not address the report.
 - `VOLUME` line in the Dockerfiles: an anonymous volume does not survive a recreate and is orphaned on every AppAPI update.
@@ -225,22 +225,22 @@ The files are read once, in `NewRuntime`. After that, memory is the truth, and o
 
 Each decision says what happens today, what the choice is, and what we recommend. Only O1 and O2 block a slice (B6 and C2). The others can be decided later.
 
-### O1. May Cassini look at Nextcloud again on its own after a boot? (blocks B6)
+### O1. May Zirmeto look at Nextcloud again on its own after a boot? (blocks B6)
 
-**Today.** When the container starts, Cassini checks once whether it can save recordings into Nextcloud. After a full server reboot, Cassini often starts before Nextcloud answers. That one check then fails and leaves a "degraded" result. A banner tells every user that setup needs an administrator. The banner stays until a recording is published (publication checks again) or an admin presses "Try again". Nothing else checks again, on purpose: the comment at `run.go:531-532` says the boot check is "NOT a timer". The reason for that rule was that probes on a timer, or probes started by opening a panel, cost Nextcloud requests and were refused in an earlier design.
+**Today.** When the container starts, Zirmeto checks once whether it can save recordings into Nextcloud. After a full server reboot, Zirmeto often starts before Nextcloud answers. That one check then fails and leaves a "degraded" result. A banner tells every user that setup needs an administrator. The banner stays until a recording is published (publication checks again) or an admin presses "Try again". Nothing else checks again, on purpose: the comment at `run.go:531-532` says the boot check is "NOT a timer". The reason for that rule was that probes on a timer, or probes started by opening a panel, cost Nextcloud requests and were refused in an earlier design.
 
-**The choice.** Cassini already has a timer that calls Nextcloud every 5 minutes to measure storage use. B6 adds one step to that timer: if the last storage result is "degraded" *because Nextcloud did not answer*, check storage again. In every other state it does nothing.
+**The choice.** Zirmeto already has a timer that calls Nextcloud every 5 minutes to measure storage use. B6 adds one step to that timer: if the last storage result is "degraded" *because Nextcloud did not answer*, check storage again. In every other state it does nothing.
 
 - **Yes (recommended):** the morning banner clears by itself within about 5 minutes of Nextcloud coming up. A healthy install makes no extra requests. Real faults are not retried. We update the "NOT a timer" comment to say that only this one narrow re-check runs on the existing timer.
-- **No:** B2–B4 still stop wrongly refused recordings, but after each reboot the banner stays until the first publish or a click. The cost is one confusing banner each morning, which an admin could read as "Cassini reset itself".
+- **No:** B2–B4 still stop wrongly refused recordings, but after each reboot the banner stays until the first publish or a click. The cost is one confusing banner each morning, which an admin could read as "Zirmeto reset itself".
 
 ### O2. A pinned GPU that is not there at boot (blocks C2)
 
-**Background.** Settings can pin the transcription device: `cpu` or `cuda` (GPU). Quality can be automatic, which means Cassini picks it from the hardware.
+**Background.** Settings can pin the transcription device: `cpu` or `cuda` (GPU). Quality can be automatic, which means Zirmeto picks it from the hardware.
 
-**Today.** With automatic quality, any hardware change at boot drops the device pin and saves that to disk. A hardware change includes a GPU that shows up a few seconds late, or a different CPU count. So an admin who pinned `cpu` (for example, to keep the GPU free for other work) can find Cassini back on the GPU after a reboot. C2 stops this: the pin is kept.
+**Today.** With automatic quality, any hardware change at boot drops the device pin and saves that to disk. A hardware change includes a GPU that shows up a few seconds late, or a different CPU count. So an admin who pinned `cpu` (for example, to keep the GPU free for other work) can find Zirmeto back on the GPU after a reboot. C2 stops this: the pin is kept.
 
-**The choice.** One case is left. The pin is `cuda`, but at boot Cassini cannot see a usable GPU, for example because the driver is late or the card is gone. What should happen?
+**The choice.** One case is left. The pin is `cuda`, but at boot Zirmeto cannot see a usable GPU, for example because the driver is late or the card is gone. What should happen?
 
 - **Use the CPU for this boot (implemented).** The stored pin survives unrelated saves, and the next boot with a working GPU uses it again.
 - **Clear the pin and save it (today's behaviour for this case).** The pin is lost for good after one bad boot.
@@ -248,19 +248,19 @@ Each decision says what happens today, what the choice is, and what we recommend
 
 ### O3. The boot check forgets the Talk test room (small fix, no slice yet)
 
-**Background.** To test recording, Cassini creates a private Talk conversation, the "test room", and saves its link in `recording-setup.json`.
+**Background.** To test recording, Zirmeto creates a private Talk conversation, the "test room", and saves its link in `recording-setup.json`.
 
-**Today.** Each readiness check asks whether that room still exists. If Talk answers "not found" (HTTP 404), Cassini forgets the room and saves that, so the next test creates a new one. But Talk gives the same 404 when the Talk app itself is not enabled, not only when the room is gone (`cassini-go-recorder/internal/talk/readiness.go:62-63`, `roomIsGone` in `talk_test_room.go:103-110`). The check also runs once at every boot, with nobody watching. So if Talk is briefly disabled when Cassini boots (during a Nextcloud upgrade, or while AIO is switching apps), Cassini forgets a perfectly good test room. To the admin, the recording test looks reset and must be prepared again. A Talk that does not answer at all does *not* cause this; only a 404 does. This is a minor "reset at reboot", which is why the cause table rates it low.
+**Today.** Each readiness check asks whether that room still exists. If Talk answers "not found" (HTTP 404), Zirmeto forgets the room and saves that, so the next test creates a new one. But Talk gives the same 404 when the Talk app itself is not enabled, not only when the room is gone (`zirmeto-go-recorder/internal/talk/readiness.go:62-63`, `roomIsGone` in `talk_test_room.go:103-110`). The check also runs once at every boot, with nobody watching. So if Talk is briefly disabled when Zirmeto boots (during a Nextcloud upgrade, or while AIO is switching apps), Zirmeto forgets a perfectly good test room. To the admin, the recording test looks reset and must be prepared again. A Talk that does not answer at all does *not* cause this; only a 404 does. This is a minor "reset at reboot", which is why the cause table rates it low.
 
 **The choice.**
 
 - **The boot check never forgets a room; only an admin's "Check again" may (recommended, about 3 lines).** A room that really is gone is still forgotten the next time an admin checks.
-- **Forget only rooms whose owner Cassini knows.** This would leave rooms from older versions, which have no recorded owner, stuck forever when they really are gone.
+- **Forget only rooms whose owner Zirmeto knows.** This would leave rooms from older versions, which have no recorded owner, stuck forever when they really are gone.
 - **Leave it as it is.**
 
 ### O4. One bad value rejects the whole settings file (rule, no code)
 
-**Today.** When `settings.json` loads, every field is validated. Examples: at most N transcription terms, each term at most M characters, alias limits, retention rules (`settings.go:150-200`, `source_retention.go:33-43`). If *one* value breaks a limit, the whole file is rejected. Cassini then runs on the stand-in policy (transcription off). Today no saved file can break a limit, because saves are validated with the same limits.
+**Today.** When `settings.json` loads, every field is validated. Examples: at most N transcription terms, each term at most M characters, alias limits, retention rules (`settings.go:150-200`, `source_retention.go:33-43`). If *one* value breaks a limit, the whole file is rejected. Zirmeto then runs on the stand-in policy (transcription off). Today no saved file can break a limit, because saves are validated with the same limits.
 
 **The risk.** A future release that *lowers* a limit would turn every install that saved more than the new limit into "transcription is off after the upgrade". That is a reset caused by us.
 
@@ -280,7 +280,7 @@ Each decision says what happens today, what the choice is, and what we recommend
 
 ### O6. A settings file that could not be read at boot: how does it recover? (C1)
 
-**Today.** If `settings.json` cannot be read at boot (a passing I/O error, for example), Cassini runs on the stand-in policy. But each time an admin opens Settings, the GET request reads the file again. If the file is fine by then, the real settings quietly come back.
+**Today.** If `settings.json` cannot be read at boot (a passing I/O error, for example), Zirmeto runs on the stand-in policy. But each time an admin opens Settings, the GET request reads the file again. If the file is fine by then, the real settings quietly come back.
 
 **After C1.** A GET request only serves what is in memory and never touches the file. That removes the bugs listed under C1. It also removes this accidental self-healing.
 
@@ -289,7 +289,7 @@ Each decision says what happens today, what the choice is, and what we recommend
 
 ### O7. While settings cannot be loaded, who sees new recordings?
 
-**Today.** If `settings.json` cannot be loaded, the stand-in policy shares new recordings with the *whole Talk room* (`detectSettings`, `settings.go:308`). If the admin had chosen "attendees only" or "moderators only", recordings made during that time reach more people than the admin allowed. Elsewhere, Cassini already fails closed: an unknown saved audience is read as attendees (`normalizeSavedAudience`, `settings.go:295-301`, #480).
+**Today.** If `settings.json` cannot be loaded, the stand-in policy shares new recordings with the *whole Talk room* (`detectSettings`, `settings.go:308`). If the admin had chosen "attendees only" or "moderators only", recordings made during that time reach more people than the admin allowed. Elsewhere, Zirmeto already fails closed: an unknown saved audience is read as attendees (`normalizeSavedAudience`, `settings.go:295-301`, #480).
 
 **The choice.**
 
@@ -349,7 +349,7 @@ Each decision says what happens today, what the choice is, and what we recommend
 ### Process traps for implementers
 
 - Any English UI string change must commit the regenerated `i18n-types.ts`, or CI fails.
-- `git archive` scratch copies keep `node_modules` as a symlink into the real repo, so cassini-app tests there resolve the *unmodified* viewer. Relink before trusting a vitest pass.
+- `git archive` scratch copies keep `node_modules` as a symlink into the real repo, so zirmeto-app tests there resolve the *unmodified* viewer. Relink before trusting a vitest pass.
 - `TestRecordAttemptStepOutcomesClearsAFallbackTheRewriteDidNotHave` is flaky at HEAD (about 1 in 10), unrelated to these changes.
 - `.go` or `.ts` changes need a `changelog.d` fragment (`changelog-check.yml:76-79`).
 - Prototype diffs for slices B, C and D exist outside the repo; ask the author.

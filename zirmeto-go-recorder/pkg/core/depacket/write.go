@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"gocassini/pkg/core/store"
+	"zirmeto-nc/pkg/core/store"
 
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4/pkg/media/h264writer"

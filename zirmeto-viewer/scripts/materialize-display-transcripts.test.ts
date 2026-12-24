@@ -10,7 +10,7 @@ import {
 
 describe("materialize-display-transcripts", () => {
   it("finds meeting artifact directories under a source root", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-materialize-find-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-materialize-find-"));
     try {
       mkdirSync(join(root, "meeting-a"), { recursive: true });
       mkdirSync(join(root, "meeting-b"), { recursive: true });
@@ -26,7 +26,7 @@ describe("materialize-display-transcripts", () => {
   });
 
   it("writes transcript.display.v1.json next to transcript artifacts", () => {
-    const root = mkdtempSync(join(tmpdir(), "cassini-materialize-display-"));
+    const root = mkdtempSync(join(tmpdir(), "zirmeto-materialize-display-"));
     try {
       mkdirSync(root, { recursive: true });
       writeFileSync(

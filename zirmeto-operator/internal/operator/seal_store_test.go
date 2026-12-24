@@ -128,7 +128,7 @@ func TestMarkSealFailedEndsTheJob(t *testing.T) {
 	store := newSealTestStore(t)
 	seedJobRow(t, store.db, seededJobRow{ID: "job1", Stage: "seal", State: "running", CreatedAt: "2026-06-12T00:00:00Z"})
 
-	if err := store.MarkSealFailed(context.Background(), "job1", "/work/runs/job1--attempt-001.opus", "cassini pack: exit status 1", "2026-06-12T00:04:00Z"); err != nil {
+	if err := store.MarkSealFailed(context.Background(), "job1", "/work/runs/job1--attempt-001.opus", "zirmeto-nc pack: exit status 1", "2026-06-12T00:04:00Z"); err != nil {
 		t.Fatalf("MarkSealFailed() error = %v", err)
 	}
 
@@ -136,7 +136,7 @@ func TestMarkSealFailedEndsTheJob(t *testing.T) {
 	if job.Stage != "done" || job.State != "failed" {
 		t.Fatalf("job stage/state = %s/%s, want done/failed", job.Stage, job.State)
 	}
-	if job.Error == nil || *job.Error != "cassini pack: exit status 1" {
+	if job.Error == nil || *job.Error != "zirmeto-nc pack: exit status 1" {
 		t.Fatalf("job error = %v, want the pack failure", job.Error)
 	}
 	// A failed seal must never leave a publishable row behind.

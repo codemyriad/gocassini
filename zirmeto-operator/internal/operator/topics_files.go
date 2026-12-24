@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-// The files `cassini topics embed` and `cassini topics embed-texts` write:
+// The files `zirmeto-nc topics embed` and `zirmeto-nc topics embed-texts` write:
 // a JSON header line, then one JSON line per passage or text. The worker and
 // the topics-eval command read them with the same parsers.
 const (
@@ -15,7 +15,7 @@ const (
 	topicTextVectorsFormat = "cassini.topic-text-vectors.v1"
 )
 
-// topicPassagesHeader is the first line of a `cassini topics embed` output.
+// topicPassagesHeader is the first line of a `zirmeto-nc topics embed` output.
 type topicPassagesHeader struct {
 	Format             string   `json:"format"`
 	EmbedKey           string   `json:"embedKey"`
@@ -31,7 +31,7 @@ type topicPassagesHeader struct {
 	SpeakerTermHashes  []string `json:"speakerTermHashes"`
 }
 
-// readTopicPassages reads a `cassini topics embed` output: every passage
+// readTopicPassages reads a `zirmeto-nc topics embed` output: every passage
 // with its vector, and the header's versions, language and speaker terms.
 // It refuses a vector whose size is not the header's, and a passage count
 // that is not the header's.
@@ -85,7 +85,7 @@ func readTopicPassages(path string) (topicPassageSet, topicPassagesHeader, error
 	return set, header, nil
 }
 
-// readTopicTextVectors reads a `cassini topics embed-texts` output: each
+// readTopicTextVectors reads a `zirmeto-nc topics embed-texts` output: each
 // text's vector by its id, and the model revision and recipe that made them.
 func readTopicTextVectors(path string) (vectors map[string][]float32, revision, recipe string, err error) {
 	f, err := os.Open(path)

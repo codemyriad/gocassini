@@ -40,7 +40,7 @@ export function nextcloudRoot(
 // folder opens, and the file is in it.
 //
 // documentPath is relative to the requester's home, as the operator records it
-// ("Cassini Insights/<file>.md").
+// ("Zirmeto Insights/<file>.md").
 export function insightFilesUrl(
   location: Pick<Location, "origin" | "pathname">,
   documentPath: string,

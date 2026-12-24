@@ -6,7 +6,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"cassini-operator/internal/operator"
+	"zirmeto-operator/internal/operator"
 )
 
 func main() {

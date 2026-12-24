@@ -1,9 +1,9 @@
 import { get } from "svelte/store";
-import { formatCount, LL } from "cassini-viewer/i18n";
+import { formatCount, LL } from "zirmeto-viewer/i18n";
 import { readParams, type ReadinessParams } from "./doctorText";
 
 // The recordedAtUtc file migration, as the Doctor shows it: /status's
-// recorded_at_migration (cassini-operator recorded_at_migration.go). The
+// recorded_at_migration (zirmeto-operator recorded_at_migration.go). The
 // operator enumerates the past recordings whose delivered file lacks the
 // recording time; nothing rewrites them until an administrator presses the
 // button, and the same panel pauses it. The operator reads Nextcloud's
@@ -88,7 +88,7 @@ export function normalizeRecordedAtMigration(raw: unknown): RecordedAtMigration 
     notifications: notices ? {
       known: notices.known === true,
       error: text(notices.error) || undefined,
-      account: text(notices.account) || "cassini",
+      account: text(notices.account) || "zirmeto",
       nextcloud_version: text(notices.nextcloud_version) || undefined,
       activity_app: flag(notices.activity_app),
       notifications_app: flag(notices.notifications_app),

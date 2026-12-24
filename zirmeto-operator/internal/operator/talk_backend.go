@@ -179,7 +179,7 @@ func (rt *Runtime) healthzHandler(w http.ResponseWriter, r *http.Request) {
 	switch check {
 	case "shallow":
 	case "record":
-		// The deep check execs `cassini doctor`; the endpoint is unauthenticated,
+		// The deep check execs `zirmeto-nc doctor`; the endpoint is unauthenticated,
 		// so the probe is singleflighted, TTL-cached, and exec-bounded (D-376).
 		if err := rt.recordHealth.check(); err != nil {
 			resp.OK = false
@@ -579,7 +579,7 @@ const talkRefusalNotifyGrace = 2 * time.Second
 // So the start is accepted at the protocol level, no job is created, and the
 // room is failed a moment later — the moderator gets Talk's own "The recording
 // failed. Please contact your administrator." while /status, the container log
-// and the Cassini app's Setup tab carry the actual reason.
+// and the Zirmeto app's Setup tab carry the actual reason.
 //
 // The delay is the race, not politeness. RecordingService::start calls the
 // backend BEFORE it writes the room's STARTING status, so a `failed` that
@@ -748,7 +748,7 @@ func decodeTalkBinding(raw string) (talkRoomState, error) {
 // already safe in the canonical run bundle and the pipeline continues to
 // build/publish (D-352).
 //
-// Cassini deliberately sends spreed *status only*. The meeting itself reaches
+// Zirmeto deliberately sends spreed *status only*. The meeting itself reaches
 // Nextcloud exactly once, as the published .opus under the canonical recordings
 // root — never through Talk's recording store (D-551).
 //

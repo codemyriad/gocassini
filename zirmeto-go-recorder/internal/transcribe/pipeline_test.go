@@ -23,8 +23,8 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/insight"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/insight"
+	"zirmeto-nc/internal/portable"
 )
 
 type fixedWordsRecognizer struct{ words []Word }

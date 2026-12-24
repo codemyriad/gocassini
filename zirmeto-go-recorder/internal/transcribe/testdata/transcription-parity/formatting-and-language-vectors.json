@@ -1,5 +1,5 @@
 {
-  "schema": "cassini.transcription-parity.formatting-and-language.v1",
+  "schema": "zirmeto.transcription-parity.formatting-and-language.v1",
   "lidAssetSha256": "8f3472cfe8738a7b6099e8e999c3cbfae0dcd15696aac7d7738a8039db603e83",
   "quoteNormalizationCases": [
     {

@@ -12,7 +12,7 @@ let host: HTMLDivElement;
 let previousUrl: string;
 
 // What Nextcloud's Notifications app does from its header menu: cancel every
-// Escape, from the document, before Cassini sees it.
+// Escape, from the document, before Zirmeto sees it.
 function hostCancelsEscape(event: KeyboardEvent) {
   if (event.key === "Escape") event.preventDefault();
 }

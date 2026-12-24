@@ -6,7 +6,7 @@
 // installing the apps, switching the storage mode — happens down inside the
 // settings section, which refreshes its own `/storage` view and nothing else.
 // So an administrator who fixed their instance in Operator went back to Browse
-// and was still told Cassini was not configured.
+// and was still told Zirmeto was not configured.
 //
 //	App.svelte ──onMount──▶ fetchSetupHealth ──▶ setupNotice ──▶ banner / notice
 //	     ▲                                            ▲
@@ -53,7 +53,7 @@ export function notifySetupChanged(): void {
     try {
       listener();
     } catch (error) {
-      console.error("Cassini: a setup-changed listener failed.", error);
+      console.error("Zirmeto: a setup-changed listener failed.", error);
     }
   }
 }

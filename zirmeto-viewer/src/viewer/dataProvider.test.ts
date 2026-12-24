@@ -404,12 +404,12 @@ describe("resolvePublishedUrl", () => {
     // served by the operator under the proxy base, NOT relative to the
     // Nextcloud embedded page's own pathname.
     vi.stubGlobal("window", {
-      __CASSINI_VIEWER_BASE__: "/index.php/apps/app_api/proxy/gocassini/",
-      location: { href: "https://cloud.example/index.php/apps/app_api/embedded/gocassini/viewer" },
+      __CASSINI_VIEWER_BASE__: "/index.php/apps/app_api/proxy/zirmeto/",
+      location: { href: "https://cloud.example/index.php/apps/app_api/embedded/zirmeto/viewer" },
     });
 
     expect(resolvePublishedUrl("meetings-context")).toBe(
-      "https://cloud.example/index.php/apps/app_api/proxy/gocassini/published/meetings-context",
+      "https://cloud.example/index.php/apps/app_api/proxy/zirmeto/published/meetings-context",
     );
   });
 

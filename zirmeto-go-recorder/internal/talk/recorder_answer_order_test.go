@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/signaling"
+	"zirmeto-nc/internal/signaling"
 
 	"github.com/gorilla/websocket"
 )

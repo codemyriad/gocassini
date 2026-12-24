@@ -1,5 +1,5 @@
 // Topic suggestions (docs/topic-suggestions.md): the topic library people
-// describe so Cassini can suggest topics for meetings. Every count the
+// describe so Zirmeto can suggest topics for meetings. Every count the
 // operator serves is over the meetings the caller can read.
 //
 // The sentences here come from the viewer.topics dictionary
@@ -35,11 +35,11 @@ export interface Topic {
   // Pending or confirmed on most of the caller's checked meetings.
   broad: boolean;
   usage: TopicUsage;
-  // Set while the topic is one Cassini installed and still on Cassini's
+  // Set while the topic is one Zirmeto installed and still on Zirmeto's
   // wording: it is found by typical phrases in a part of the meeting.
   starter?: { position: "opening" | "closing" | "anywhere" };
   // The worker last found the current definition longer than the topic model
-  // reads: Cassini cannot suggest the topic until it is shortened.
+  // reads: Zirmeto cannot suggest the topic until it is shortened.
   definitionTooLong?: boolean;
 }
 
@@ -71,8 +71,8 @@ export interface TopicRevision {
   at: string;
   redacted: boolean;
   canRedact: boolean;
-  // Cassini made this revision: it installed the topic or reworded it.
-  byCassini?: boolean;
+  // Zirmeto made this revision: it installed the topic or reworded it.
+  byZirmeto?: boolean;
 }
 
 // The rooms of the caller's meetings carrying a tag: describing a tag seen in
@@ -352,7 +352,7 @@ export function reasonText(reason?: string): string {
 }
 
 // coverageLine is the one line of coverage over the meetings the caller can
-// read, in the words of the Settings card: a meeting Cassini could not read,
+// read, in the words of the Settings card: a meeting Zirmeto could not read,
 // for whatever reason, "could not be checked".
 export function coverageLine(c: TopicCoverage): string {
   const t = get(LL).viewer.topics;

@@ -33,7 +33,7 @@ room later do not change who can open an earlier recording.
 
 A recording of a public Talk room is shared with the same people, with
 permission to reshare where this Nextcloud allows it. Recipients can then pass
-it on, or make a public link if the instance permits link sharing. Cassini never
+it on, or make a public link if the instance permits link sharing. Zirmeto never
 creates a public link itself.
 
 ## Imported meetings
@@ -50,13 +50,13 @@ Imported meetings all sit in one **Imported meetings** room in Browse — the
 ones you imported and the ones shared with you alike. The room the meeting was
 recorded in on its source installation is not shown.
 
-A recording is in Cassini only once. Importing a file that is already in
-Cassini adds nothing:
+A recording is in Zirmeto only once. Importing a file that is already in
+Zirmeto adds nothing:
 
 - If you can already open that meeting, the **Import** tab says so and offers
   to open it.
 - If it is in a meeting you can't open, the tab says only that: not its title,
-  and not who has it. You can press **Ask for access**: Cassini sends a
+  and not who has it. You can press **Ask for access**: Zirmeto sends a
   Nextcloud notification to the person who has the meeting (who recorded it,
   or imported it), and they decide whether to share it with you. You are not
   told who that is. You can ask for the same meeting once a week.
@@ -66,33 +66,33 @@ give you the meeting's transcript, summary or marks; whoever shares the
 meeting decides who sees those.
 
 An audio recording made anywhere can be added in the same **Import** tab:
-give it a title and when it started, choose who sees it, and Cassini
+give it a title and when it started, choose who sees it, and Zirmeto
 transcribes and summarises it into a meeting, with one speaker for the whole
 recording. It waits while a call is being recorded, and a long one can take a
 while. These meetings sit in an **Uploaded meetings** room, marked Uploaded.
 
 Whoever imports a meeting gets a Nextcloud notification when it has been
 added, linking to it, or when it failed, saying what to do. Nobody else is
-notified, and nothing is sent while the importer still has Cassini open and
+notified, and nothing is sent while the importer still has Zirmeto open and
 can see it happen. This needs Nextcloud's **Notifications** app; without it,
 imports work the same and nobody is notified.
 The notification is in English for now.
 
 ## Where recordings live
 
-Every recording belongs to the `cassini` service account, in its private
-`CassiniRecordings/meetings` folder, as one `.opus` file per meeting. Nothing
-else is mounted there, and Cassini checks the folder is private before it
-publishes. The `cassini` account can read every recording because it owns them;
+Every recording belongs to the `zirmeto` service account, in its private
+`ZirmetoRecordings/meetings` folder, as one `.opus` file per meeting. Nothing
+else is mounted there, and Zirmeto checks the folder is private before it
+publishes. The `zirmeto` account can read every recording because it owns them;
 no other account can, unless the recording is shared with it.
 
 Each file is named after the day of the meeting, its title and the end of its
 id, such as `2026-11-29 Weekly standup (YDHBCM).opus`, so people can tell
 recordings apart in Files and in share notifications. The name is only a
-label: Cassini knows each file by its Nextcloud file id, so renaming it in
+label: Zirmeto knows each file by its Nextcloud file id, so renaming it in
 Files doesn't lose the meeting, its marks or its shares. When you rename a
-meeting in Cassini, its file is renamed to match. Recordings from before
-readable names are renamed once, in the background, when Cassini starts.
+meeting in Zirmeto, its file is renamed to match. Recordings from before
+readable names are renamed once, in the background, when Zirmeto starts.
 
 People keep the name a recording had when it was shared with them: Nextcloud
 doesn't rename their copy when the file is renamed. Anyone it is shared with
@@ -101,8 +101,8 @@ later gets the new name.
 ## Changing who can see a recording
 
 The shares are ordinary Nextcloud file shares, so change them the usual way:
-sign in as `cassini`, open the recording's `.opus` in Files, and use the sharing
-panel. Removing a share removes access in Cassini straight away, because Cassini
+sign in as `zirmeto`, open the recording's `.opus` in Files, and use the sharing
+panel. Removing a share removes access in Zirmeto straight away, because Zirmeto
 checks the caller's current shares on every request.
 
 ## A recording waiting for your acceptance
@@ -115,7 +115,7 @@ recording is not in your list.
 Browse tells you. It says how many recordings are waiting for you, lists them
 with their date and length, and offers **Accept** for one or **Accept all**.
 Nextcloud's own notification shows the same share, with Accept and Decline.
-Cassini never accepts for you: it accepts only when you ask, and only shares
+Zirmeto never accepts for you: it accepts only when you ask, and only shares
 that are waiting for you and are its own recordings. Each share carries a
 note naming the meeting, its date and its length, so you can tell it apart in
 Files.
@@ -127,17 +127,17 @@ This is deliberate, and it is the same everywhere:
 - **In the app**, the meeting list is built from your own current Nextcloud
   shares. A recording you may not read is simply not in your list, and asking
   for it directly answers 404.
-- **From the CLI**, `cassini meetings` answers *no recording you can read* rather
+- **From the CLI**, `zirmeto-nc meetings` answers *no recording you can read* rather
   than "forbidden" or "no such meeting". See
   [Agent access via the CLI](/docs/guides/agent-access).
 
-Cassini keeps titles and dates in a local index for the meeting cards, but that
+Zirmeto keeps titles and dates in a local index for the meeting cards, but that
 index never makes a recording visible. Every list, playback, transcript, search
 and annotation goes through Nextcloud as the person asking.
 
 ## When a share cannot be made
 
-- If Cassini cannot share a recording with the person who started it, the
+- If Zirmeto cannot share a recording with the person who started it, the
   recording is not published, and the run says so.
 - Anyone else Nextcloud refuses — a person, a group or a Team — is left out,
   and everybody else keeps access. The run says "Published, but not shared with
@@ -152,7 +152,7 @@ and annotation goes through Nextcloud as the person asking.
   setting is fixed), its notice goes by itself as the meeting appears in the
   list.
 - A refusal almost always comes from one of Nextcloud's sharing settings, which
-  apply to Cassini's account like to anyone else. **Doctor › Recording sharing**
+  apply to Zirmeto's account like to anyone else. **Doctor › Recording sharing**
   checks them before anyone records and names the setting to change.
 
 The state of the setup is under **Operator › Settings › Publish pipeline › Who
@@ -160,10 +160,10 @@ can see recordings**, and on `/operator/status` as `recordings_access`.
 
 ## Recordings from before direct shares
 
-Older installs kept recordings in a Team folder or in `CassiniNoACL`. Cassini
+Older installs kept recordings in a Team folder or in `ZirmetoNoACL`. Zirmeto
 does not move those automatically. The
-[cutover steps](https://github.com/codemyriad/gocassini/blob/main/docs/direct-shares-cutover.md)
-show how to move them into `CassiniRecordings/meetings` and share them.
+[cutover steps](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/direct-shares-cutover.md)
+show how to move them into `ZirmetoRecordings/meetings` and share them.
 
 ## Related
 

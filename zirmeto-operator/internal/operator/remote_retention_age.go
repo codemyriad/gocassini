@@ -52,7 +52,7 @@ func setMeetingRetentionAge(m *meetingLifecycle) error {
 }
 
 // meetingTimes is the dates part of a catalog entry and of
-// `cassini inspect --meeting-times`.
+// `zirmeto-nc inspect --meeting-times`.
 type meetingTimes struct {
 	CreatedAtUTC    string `json:"createdAtUtc"`
 	RecordedAtLocal string `json:"recordedAtLocal"`
@@ -92,7 +92,7 @@ func (s *annotationService) loadMeetingRetentionAge(ctx context.Context, m *meet
 	if !state.Exists || state.FileID != m.FileID || !strongDAVETag(state.ETag) {
 		return fmt.Errorf("meeting identity unavailable")
 	}
-	dir, err := os.MkdirTemp("", "cassini-retention-age-")
+	dir, err := os.MkdirTemp("", "zirmeto-retention-age-")
 	if err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ func (s *annotationService) loadMeetingRetentionAge(ctx context.Context, m *meet
 	if _, _, _, err := s.exapp.davDownloadFile(ctx, retentionDAVClient(s.client), ncRecordingsOwner, m.Path, file, 0, state.ETag); err != nil {
 		return err
 	}
-	raw, err := exec.CommandContext(ctx, s.rt.cfg.CassiniBin, "inspect", "--meeting-times", file).Output()
+	raw, err := exec.CommandContext(ctx, s.rt.cfg.ZirmetoBin, "inspect", "--meeting-times", file).Output()
 	if err != nil {
 		return err
 	}

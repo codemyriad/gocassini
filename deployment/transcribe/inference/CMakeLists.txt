@@ -112,7 +112,7 @@ if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND BUILD_TESTING)
   endif()
 endif()
 
-# Zirmeto NC (gocassini) opens libtranscribe.so with dlopen. Stage the
+# Zirmeto NC (zirmeto) opens libtranscribe.so with dlopen. Stage the
 # backend and its runtime dependencies without requiring a second Go binding.
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR AND ZI_TRANSCRIBE_SOURCE AND NOT ANDROID)
   if(zi_modules)

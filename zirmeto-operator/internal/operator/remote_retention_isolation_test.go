@@ -67,10 +67,10 @@ func TestRemoteRetentionIsolatesRecoveryConflicts(t *testing.T) {
 					fmt.Fprintf(w, `{"ocs":{"meta":{"status":"ok","statuscode":200},"data":%s}}`, data)
 					return
 				}
-				rel := strings.TrimPrefix(r.URL.Path, "/remote.php/dav/files/cassini/")
+				rel := strings.TrimPrefix(r.URL.Path, "/remote.php/dav/files/zirmeto/")
 				if rel == ncRecordingsRoot {
 					w.WriteHeader(207)
-					io.WriteString(w, `<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:owner-id>cassini</oc:owner-id><nc:mount-type/></d:prop></d:propstat></d:response></d:multistatus>`)
+					io.WriteString(w, `<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:owner-id>zirmeto</oc:owner-id><nc:mount-type/></d:prop></d:propstat></d:response></d:multistatus>`)
 					return
 				}
 				if rel == root {
@@ -81,7 +81,7 @@ func TestRemoteRetentionIsolatesRecoveryConflicts(t *testing.T) {
 					w.WriteHeader(207)
 					io.WriteString(w, `<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">`)
 					for leaf := range files {
-						fmt.Fprintf(w, `<d:response><d:href>/remote.php/dav/files/cassini/%s</d:href><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:fileid>%d</oc:fileid></d:prop></d:propstat></d:response>`, leaf, ids[leaf])
+						fmt.Fprintf(w, `<d:response><d:href>/remote.php/dav/files/zirmeto/%s</d:href><d:propstat><d:status>HTTP/1.1 200 OK</d:status><d:prop><oc:fileid>%d</oc:fileid></d:prop></d:propstat></d:response>`, leaf, ids[leaf])
 					}
 					io.WriteString(w, `</d:multistatus>`)
 					return

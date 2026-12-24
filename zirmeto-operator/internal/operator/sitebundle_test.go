@@ -12,7 +12,7 @@ func TestUpdateLiveSiteManifestKeepsManifestOnWriteFailure(t *testing.T) {
 		t.Skip("read-only directory is not enforced for root")
 	}
 	siteDir := t.TempDir()
-	manifestPath := filepath.Join(siteDir, "cassini.json")
+	manifestPath := filepath.Join(siteDir, "zirmeto.json")
 	original := []byte(`{
   "kind": "site",
   "version": "cassini.site.v1",

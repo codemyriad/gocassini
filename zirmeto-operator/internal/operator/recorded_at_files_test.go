@@ -15,13 +15,13 @@ import (
 	"time"
 )
 
-// retagCLI stands in for `cassini retag --recorded-at-utc` and `cassini
+// retagCLI stands in for `zirmeto-nc retag --recorded-at-utc` and `zirmeto
 // annotate show`. JSON stands in for the media container, as in snapshotCLI:
 // retag sets the field and reports it the way the --json summary does; a file
 // already carrying the value is reported unchanged. Every run is counted.
 func retagCLI(t *testing.T, exitCode int) string {
 	t.Helper()
-	name := filepath.Join(t.TempDir(), "cassini")
+	name := filepath.Join(t.TempDir(), "zirmeto")
 	script := `#!/usr/bin/env python3
 import sys,json,hashlib
 open(sys.argv[0]+'.runs','a').write(' '.join(sys.argv[1:3])+'\n')
@@ -99,7 +99,7 @@ func newFileWorkerFixture(t *testing.T, exitCode int) *fileWorkerFixture {
 	t.Cleanup(cancel)
 	f.logs = &bytes.Buffer{}
 	rt := &Runtime{ctx: ctx, meetingMetadata: metadata, annotations: f.store, logger: log.New(io.Discard, "", 0)}
-	rt.cfg.CassiniBin = f.bin
+	rt.cfg.ZirmetoBin = f.bin
 	rt.cfg.WorkRoot = dir
 	cfg := testExAppConfig(f.nc.url)
 	cfg.PublishSink = publishSinkNextcloudFiles
@@ -214,7 +214,7 @@ func fileSHA256Of(t *testing.T, body string) string {
 func TestRecordedAtFileWorkerIfMatchConflictRetriesLater(t *testing.T) {
 	f := newFileWorkerFixture(t, 0)
 	ctx := context.Background()
-	theirs := `{"format":"cassini.annotate.result.v1","audioOpusSha256":"` + testAudioDigest + `","durationMs":60000,"title":"theirs"}`
+	theirs := `{"format":"zirmeto.annotate.result.v1","audioOpusSha256":"` + testAudioDigest + `","durationMs":60000,"title":"theirs"}`
 	interfered := false
 	f.w.client.Transport = annotationRoundTripper(func(r *http.Request) (*http.Response, error) {
 		if r.Method == http.MethodPut && !interfered {
@@ -329,7 +329,7 @@ func TestRecordedAtFileWorkerDefersToInFlightWrites(t *testing.T) {
 // follows the file.
 func TestRecordedAtFileWorkerKeepsTheFilesOwnInstant(t *testing.T) {
 	f := newFileWorkerFixture(t, 0)
-	own := `{"format":"cassini.annotate.result.v1","audioOpusSha256":"` + testAudioDigest + `","durationMs":60000,"recordedAtUtc":"2026-11-09T11:32:28Z"}`
+	own := `{"format":"zirmeto.annotate.result.v1","audioOpusSha256":"` + testAudioDigest + `","durationMs":60000,"recordedAtUtc":"2026-11-09T11:32:28Z"}`
 	f.nc.seed(annTestRecording, own, nil)
 	f.w.drain(context.Background())
 	if r := f.row(t); r.state != "done" {
@@ -593,7 +593,7 @@ func TestRecordedAtFileWorkerLeavesAnUnreadableIndexAlone(t *testing.T) {
 func refusingShowCLI(t *testing.T) string {
 	t.Helper()
 	inner := retagCLI(t, 0)
-	name := filepath.Join(t.TempDir(), "cassini")
+	name := filepath.Join(t.TempDir(), "zirmeto")
 	script := "#!/bin/sh\nif [ \"$1\" = annotate ] && [ \"$2\" = show ]; then echo 'unreadable annotations' >&2; exit 1; fi\nexec " + inner + " \"$@\"\n"
 	if err := os.WriteFile(name, []byte(script), 0o755); err != nil {
 		t.Fatal(err)

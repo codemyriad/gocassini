@@ -17,7 +17,7 @@ func TestDefaultCacheDirLandsOnThePersistentVolumeUnderAppAPI(t *testing.T) {
 		{"AppAPI, explicit root", "/volume", persistent, persistent},
 		{"no AppAPI, explicit root", "", persistent, persistent},
 		{"no AppAPI, image default", "", imageDefaultCacheRoot, imageDefaultCacheRoot},
-		{"no AppAPI, root unset", "", "", filepath.Join(home, ".cache", "cassini")},
+		{"no AppAPI, root unset", "", "", filepath.Join(home, ".cache", "zirmeto")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("APP_PERSISTENT_STORAGE", tc.persist)

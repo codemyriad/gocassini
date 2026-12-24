@@ -22,8 +22,8 @@ import (
 // The errors a duplicate import fails with; importFailureCode reads the code
 // back from them. Reword one only together with importFailureCode.
 const (
-	importDuplicateMessage       = "this recording is already in Cassini, and you already have it"
-	importDuplicateHiddenMessage = "this recording is already in Cassini, in a meeting you cannot see"
+	importDuplicateMessage       = "this recording is already in Zirmeto, and you already have it"
+	importDuplicateHiddenMessage = "this recording is already in Zirmeto, in a meeting you cannot see"
 
 	importFailDuplicate       = "duplicate"        // the importer already has the meeting: open it
 	importFailDuplicateHidden = "duplicate_hidden" // someone else has the meeting

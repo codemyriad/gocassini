@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // GET /status is the admin doctor endpoint (D-363): it answers "is this
@@ -45,7 +45,7 @@ const (
 	signalingInternalSecretHint = "Talk recording needs CASSINI_TALK_SIGNALING_INTERNAL_SECRET " +
 		"(the Talk signaling server's [clients] internalsecret). On Nextcloud AIO, read it with " +
 		"`docker exec nextcloud-aio-talk printenv INTERNAL_SECRET`; on a standalone HPB it is the " +
-		"[clients] internalsecret in the signaling server config. Save it in Cassini → Operator → Doctor → High Performance Backend, or set it in the External Apps deploy " +
+		"[clients] internalsecret in the signaling server config. Save it in Zirmeto → Operator → Doctor → High Performance Backend, or set it in the External Apps deploy " +
 		"options, or with `occ app_api:app:register <app> <daemon> --env " +
 		"CASSINI_TALK_SIGNALING_INTERNAL_SECRET=<value>`. See docs/exapp-install.md."
 
@@ -127,7 +127,7 @@ type statusRecordingsAccess struct {
 	Mode      string `json:"mode,omitempty"`
 	Root      string `json:"root,omitempty"`
 	CheckedAt string `json:"checked_at,omitempty"`
-	// SharingPolicy is whether Nextcloud's sharing settings let Cassini share
+	// SharingPolicy is whether Nextcloud's sharing settings let Zirmeto share
 	// recordings (D-885): the Recording sharing row, for a monitor. Absent
 	// until a preflight has evaluated it.
 	SharingPolicy *statusSharingPolicy `json:"sharing_policy,omitempty"`
@@ -137,7 +137,7 @@ type statusSharingPolicy struct {
 	State   string `json:"state"`
 	Code    string `json:"code"`
 	Message string `json:"message"`
-	// ShareableGroups are the groups Cassini can share through while Nextcloud
+	// ShareableGroups are the groups Zirmeto can share through while Nextcloud
 	// restricts sharing to group members.
 	ShareableGroups []string `json:"shareable_groups,omitempty"`
 	CheckedAt       string   `json:"checked_at,omitempty"`
@@ -202,7 +202,7 @@ func (rt *Runtime) probeSpeechRuntime(model string) (known bool, ok bool) {
 	if rt.speechRuntimeProbe != nil {
 		return rt.speechRuntimeProbe()
 	}
-	bin := strings.TrimSpace(rt.cfg.CassiniBin)
+	bin := strings.TrimSpace(rt.cfg.ZirmetoBin)
 	rt.speechRuntimeMu.Lock()
 	defer rt.speechRuntimeMu.Unlock()
 	// Coalesce concurrent callers and cache unknown results too. Retry after
@@ -270,7 +270,7 @@ func (rt *Runtime) doProbeSpeechRuntime(bin, model string) (known bool, ok bool)
 	}
 	path := os.Getenv(envNativeBuildInfo)
 	if path == "" {
-		path = "/opt/cassini/lib/cassini-native-buildinfo.txt"
+		path = "/opt/zirmeto/lib/zirmeto-native-buildinfo.txt"
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -281,7 +281,7 @@ func (rt *Runtime) doProbeSpeechRuntime(bin, model string) (known bool, ok bool)
 
 // speechRuntimeWarning says what a runtime that cannot run the selected model
 // means: the recorder refuses to load it, so builds fail to transcribe. A
-// model with markers (Parakeet Ultra) needs the Cassini runtime; any other
+// model with markers (Parakeet Ultra) needs the Zirmeto runtime; any other
 // needs only the 2.0.1 C API, which a stock 2.0.1 library has too.
 func speechRuntimeWarning(model string) string {
 	if modelNeedsRuntimeMarkers(model) {
@@ -289,7 +289,7 @@ func speechRuntimeWarning(model string) string {
 		if strings.Contains(model, "ultra") {
 			name = "Parakeet Ultra"
 		}
-		return name + " needs the Cassini sherpa runtime 2.0.1 (sherpa-onnx-go-*/v2 v2.0.1-cassini.1) or later (a stock or older runtime was found); builds with this model will fail to transcribe"
+		return name + " needs the Zirmeto sherpa runtime 2.0.1 (sherpa-onnx-go-*/v2 v2.0.1-cassini.1) or later (a stock or older runtime was found); builds with this model will fail to transcribe"
 	}
 	return model + " needs sherpa runtime 2.0.1 or later (sherpa-onnx-go-*/v2 v2.0.1-cassini.1 ships it; an older runtime was found); builds with this model will fail to transcribe"
 }
@@ -389,7 +389,7 @@ func (rt *Runtime) statusHandler(w http.ResponseWriter, r *http.Request) {
 // left the person who is NOT an administrator with no way to find out that the
 // app they are looking at was never finished, and the viewer answered the only
 // question they could ask — "show me the meetings" — with `HTTP 502`. Naming a
-// misconfiguration is not a privilege: a user who can see that Cassini is not
+// misconfiguration is not a privilege: a user who can see that Zirmeto is not
 // set up can go and tell someone who can fix it, which is the entire remedy
 // available to them.
 //
@@ -461,7 +461,7 @@ type setupFeatures struct {
 	// NOT "a provider row exists". ChildEnv strips every inherited LLM variable
 	// and re-emits only the steps that resolve to a provider, so a configured
 	// endpoint no step points at reaches the recorder as nothing at all and
-	// `cassini insight run` exits "no model endpoint is configured". Promising
+	// `zirmeto-nc insight run` exits "no model endpoint is configured". Promising
 	// insights there would have the app offer a question every answer to which
 	// is an error (D-719 gave this an answer to read: the insight step falls
 	// back to the summary one, so effective.insight is exactly "an insight will
@@ -475,7 +475,7 @@ type setupFeatures struct {
 // asking "is this healthy" wants the code; here the caller is a browser asking
 // "should I warn that new recordings will fail" — above the archive, which it
 // shows either way (D-849) — and it has to read the body to
-// tell "Cassini is not set up" from "the ExApp is down" — which is exactly what
+// tell "Zirmeto is not set up" from "the ExApp is down" — which is exactly what
 // a 503 from the proxy in front of it looks like.
 func (rt *Runtime) setupHandler(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/setup" {
@@ -664,7 +664,7 @@ func storagePathCheck(path string) statusCheck {
 		check.Detail = err.Error()
 		return check
 	}
-	probe := filepath.Join(path, ".cassini-status-probe")
+	probe := filepath.Join(path, ".zirmeto-status-probe")
 	if err := os.WriteFile(probe, []byte("ok\n"), 0o644); err != nil {
 		check.Detail = fmt.Sprintf("not writable: %v", err)
 		return check

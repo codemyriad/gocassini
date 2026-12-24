@@ -743,7 +743,7 @@ type fakeTalkServer struct {
 	// exercise the client-side timeout.
 	stoppedDelay time.Duration
 	// unexpected records any request to a route other than the recording
-	// backend callback. Cassini must talk to spreed for status only (D-551),
+	// backend callback. Zirmeto must talk to spreed for status only (D-551),
 	// so anything else — above all the recording store endpoint — is a bug.
 	unexpected []string
 }

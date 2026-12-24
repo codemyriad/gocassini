@@ -60,7 +60,7 @@ def validate(published, operator):
         if manifest_path.exists():
             manifest = json.loads(manifest_path.read_text())
             version = manifest.get('version')
-            if version not in ('cassini.seed.pack.v1', 'cassini.seed.pack.v2'):
+            if version not in ('zirmeto.seed.pack.v1', 'zirmeto.seed.pack.v2'):
                 raise ValueError('unsupported seed manifest version')
             if version.endswith('v2') and (manifest.get('complete') is not True or manifest.get('failed') or manifest.get('selected') != len(expected) or manifest.get('annotations') not in ('current', 'embedded')):
                 raise ValueError('incomplete or invalid v2 seed pack; resume its pull')
@@ -103,7 +103,7 @@ def validate(published, operator):
         root = pathlib.Path(operator) / 'operator'
         # Open a temporary copy including WAL. SQLite may create/update SHM even
         # on a read-only connection; never let that change the source snapshot.
-        with tempfile.TemporaryDirectory(prefix='cassini-seed-check-') as temp:
+        with tempfile.TemporaryDirectory(prefix='zirmeto-seed-check-') as temp:
             for name in ('jobs.sqlite3', 'annotations.sqlite3', 'search.sqlite3', 'meetings.sqlite3'):
                 source = root / name
                 if not source.exists():
@@ -120,7 +120,7 @@ def validate(published, operator):
                     if name == 'jobs.sqlite3' and not {'jobs', 'job_attempts', 'schema_migrations'} <= tables:
                         raise ValueError('jobs.sqlite3: incompatible operator database')
                     if name == 'jobs.sqlite3':
-                        migrations = pathlib.Path(__file__).resolve().parents[2] / 'cassini-operator/internal/operator/migrations'
+                        migrations = pathlib.Path(__file__).resolve().parents[2] / 'zirmeto-operator/internal/operator/migrations'
                         known = sorted(int(p.name.split('_')[0]) for p in migrations.glob('*.up.sql'))
                         applied = [r[0] for r in db.execute('SELECT version FROM schema_migrations ORDER BY version')]
                         if applied != known[:len(applied)]:

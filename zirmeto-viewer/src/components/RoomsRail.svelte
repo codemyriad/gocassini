@@ -86,8 +86,8 @@
   $: tagRows = tags ? matchTags(tags, "") : null;
 
   const SWAP_MS = 200;
-  const ROOMS_KEY = "cassini:rail:rooms";
-  const TAGS_KEY = "cassini:rail:tags";
+  const ROOMS_KEY = "zirmeto:rail:rooms";
+  const TAGS_KEY = "zirmeto:rail:tags";
   const SKELETON_WIDTHS = [62, 48, 70, 54, 40, 66, 58, 44];
 
   function reviewTitle(count: number | null, room: string): string {
@@ -136,7 +136,7 @@
     participants: {
       label: text.audience_participants(),
       // The same points as "Who can see recordings" in Operator › Publish
-      // pipeline (cassini-app DirectShareAccessPanel.svelte): common.audience.
+      // pipeline (zirmeto-app DirectShareAccessPanel.svelte): common.audience.
       points: [$LL.common.audience.point_participants(), $LL.common.audience.point_guests(), $LL.common.audience.point_public_links()],
     },
     attendees: {
@@ -293,7 +293,7 @@
           <label class="type-row" data-tag-color={colorFor(tag)} in:fade={{ duration: SWAP_MS }}>
             <input
               type="checkbox"
-              class="cassini-check tag-box"
+              class="zirmeto-check tag-box"
               checked={selectedTagIds.includes(tag.tagId)}
               on:change={() => dispatch("toggleTag", tag.tagId)}
             />
@@ -345,7 +345,7 @@
       <label class="type-row">
         <input
           type="checkbox"
-          class="cassini-check"
+          class="zirmeto-check"
           data-type="meetings"
           checked={types.meetings}
           disabled={isLastBrowseType(types, "meetings")}
@@ -357,7 +357,7 @@
       <label class="type-row">
         <input
           type="checkbox"
-          class="cassini-check"
+          class="zirmeto-check"
           data-type="insights"
           checked={types.insights}
           disabled={isLastBrowseType(types, "insights")}

@@ -17,7 +17,7 @@ func TestLegacyRetentionReadsDeliveredTimestamps(t *testing.T) {
 			if scenario == "missing createdAtUtc" {
 				dates = `{"recordedAtLocal":"2026-03-05T23:59:59"}`
 			}
-			rt.cfg.CassiniBin = writeFakeCassini(t, "printf '%s' '"+dates+"'\n")
+			rt.cfg.ZirmetoBin = writeFakeZirmeto(t, "printf '%s' '"+dates+"'\n")
 			gets := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.Method {

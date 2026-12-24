@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -15,14 +15,14 @@ import (
 	"strings"
 	"testing"
 
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/portable"
-	"gocassini/internal/transcribe"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // TestPackedPortableMeetingCarriesAttributionEvidence packs a bundle whose
 // transcript.words.v1.json carries one attribution-flagged word and one
-// unmeasured word through the real `cassini pack` path, then reads the
+// unmeasured word through the real `zirmeto-nc pack` path, then reads the
 // published .opus back and asserts the evidence survives the wire format:
 // the flagged item carries attributionGapDb and lowConfidenceSpeaker, while
 // the unmeasured item carries neither key.
@@ -145,7 +145,7 @@ func writeAttributionMeetingBundleFixture(meetingDir string) error {
 	}
 	bundle := MeetingBundle{
 		RootDir:      meetingDir,
-		ManifestPath: filepath.Join(meetingDir, "cassini.json"),
+		ManifestPath: filepath.Join(meetingDir, "zirmeto.json"),
 	}
 	return FinalizeMeetingBundle(bundle, MeetingBundleManifest{
 		SourceKind: "mkv",
@@ -201,7 +201,7 @@ func decodeDefaultTranscriptItemsForTest(t *testing.T, tags map[string]string) [
 // TestPackedPortableMeetingCarriesAttributionRecord packs a drop-mode-shaped
 // bundle — flagged words already deleted from the transcript, the artifact
 // manifest's provenance.attribution as the only trace they existed — through
-// the real `cassini pack` path, and asserts the record reaches the published
+// the real `zirmeto-nc pack` path, and asserts the record reaches the published
 // wire verbatim, is declared by the reference schema, comes back through
 // the typed read path, and survives a retag. A sibling attribution-less pack
 // must emit no attribution key at all.
@@ -454,7 +454,7 @@ func writeMeetingBundleFixtureWithManifest(meetingDir, manifest string, extraTra
 	}
 	bundle := MeetingBundle{
 		RootDir:      meetingDir,
-		ManifestPath: filepath.Join(meetingDir, "cassini.json"),
+		ManifestPath: filepath.Join(meetingDir, "zirmeto.json"),
 	}
 	return FinalizeMeetingBundle(bundle, MeetingBundleManifest{
 		SourceKind: "mkv",
@@ -464,7 +464,7 @@ func writeMeetingBundleFixtureWithManifest(meetingDir, manifest string, extraTra
 
 // TestPackedPortableMeetingCarriesWordTimingProvenance packs a bundle whose
 // artifact manifest declares provenance.wordTimings through the real
-// `cassini pack` path, and asserts the record reaches the published wire
+// `zirmeto-nc pack` path, and asserts the record reaches the published wire
 // verbatim, is declared by the reference schema, comes back through the
 // typed read path, and survives a retag — the same journey the attribution
 // record is held to above.

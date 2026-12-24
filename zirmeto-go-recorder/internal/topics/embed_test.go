@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"gocassini/internal/modelstore"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/transcribe"
 )
 
 func idsOfLengths(lengths ...int) [][]int64 {

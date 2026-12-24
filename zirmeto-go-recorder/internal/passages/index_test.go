@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
-	"gocassini/internal/topics"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/topics"
 )
 
 type testTokenizer struct{}

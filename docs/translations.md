@@ -1,7 +1,7 @@
 # Translations
 
-This page is for developers working on the Nextcloud app (`cassini-app` and
-`cassini-viewer`) and for whoever looks after the Weblate project. It explains
+This page is for developers working on the Nextcloud app (`zirmeto-app` and
+`zirmeto-viewer`) and for whoever looks after the Weblate project. It explains
 how the app's own words (its buttons, headings and messages) reach a reader in
 their language, what to do when you add a string or a language, and how the
 Weblate project is set up.
@@ -13,13 +13,13 @@ copies of those dictionaries in [Weblate](https://weblate.codemyriad.io/projects
 Every language ships with the app, so a translation reaches readers in the
 next release.
 
-Translators don't need this page. Their guide is [Help translate Cassini](https://gocassini.com/docs/guides/translate)
-(source: `cassini-microsite/src/content/docs/guides/translate.md`).
+Translators don't need this page. Their guide is [Help translate Zirmeto](https://gocassini.com/docs/guides/translate)
+(source: `zirmeto-microsite/src/content/docs/guides/translate.md`).
 
 ## What is translated
 
-- **Translated:** the words of the shell (`cassini-app`) and the viewing layer
-  (`cassini-viewer`), inside Nextcloud, in the standalone viewer, and in the
+- **Translated:** the words of the shell (`zirmeto-app`) and the viewing layer
+  (`zirmeto-viewer`), inside Nextcloud, in the standalone viewer, and in the
   public `<cassini-meeting>` embed.
 - **Not translated:** what people said. A transcript stays in the language of
   the meeting.
@@ -27,7 +27,7 @@ Translators don't need this page. Their guide is [Help translate Cassini](https:
   templates. To get them in another language, an administrator writes or
   duplicates a template in that language (Operator › Insight templates).
 - **Not yet:** the app's name and description in the App Store (`appinfo/info.xml`)
-  and the Cassini entry in Nextcloud's top menu, which Nextcloud draws itself.
+  and the Zirmeto entry in Nextcloud's top menu, which Nextcloud draws itself.
 
 A string written straight into a component, rather than taken from a
 dictionary, appears in English in every language. Code review is the check.
@@ -46,7 +46,7 @@ in #476.
 ### Sentences the operator writes
 
 The operator (Go) writes some sentences the app shows, and keeps writing them
-in English for its log, the support bundle, the `cassini doctor` command and
+in English for its log, the support bundle, the `zirmeto-nc doctor` command and
 older apps. Alongside each it sends a code and the values the sentence
 embeds, and the app words the sentence again in the reader's language:
 
@@ -59,7 +59,7 @@ embeds, and the app words the sentence again in the reader's language:
   `blocked_items[].reason_code` and `reason_params`, beside the English
   `reason` (`blockedReason` in the same module).
 - **Doctor's refusals**: a route that refuses with a sentence for the reader
-  (a secret managed by the deployment, a test room Cassini could not create,
+  (a secret managed by the deployment, a test room Zirmeto could not create,
   the migration still counting) sends `error_code` beside `error`
   (`writeCodedJSONError`; `operatorErrorText` in the same module). Errors
   that embed a raw failure keep only `error`.
@@ -72,12 +72,12 @@ param (an older operator, or a file blocked before it sent codes).
 
 **Adding a check, a step or a reason.** Every code, step id, reason,
 `variant`, sharing issue, `reindex` outcome and `error_code` the operator and
-the recorder can emit is listed in `cassini-app/src/operator/doctorCatalog.json`.
+the recorder can emit is listed in `zirmeto-app/src/operator/doctorCatalog.json`.
 Two tests keep it honest:
 
-1. `cassini-operator/internal/operator/doctor_catalog_test.go` reads the Go
+1. `zirmeto-operator/internal/operator/doctor_catalog_test.go` reads the Go
    source of the files that build Doctor's rows (and the recorder's
-   `talk/readiness.go`, `talk/unreachable.go` and `cassini/doctor.go`) and
+   `talk/readiness.go`, `talk/unreachable.go` and `zirmeto/doctor.go`) and
    collects every string literal in a code position: a row's `Code`, a
    step's `ID`, a blocked file's `code`, a sharing issue's `id`, the code
    passed to `writeCodedJSONError`, and the value of `"variant"` or
@@ -85,12 +85,12 @@ Two tests keep it honest:
    written there has no `ID`, or if a row is built in a file it does not
    read. Regenerate the JSON with
    `CASSINI_UPDATE_DOCTOR_CATALOG=1 go test ./internal/operator -run TestDoctorCatalog`
-   (in `cassini-operator`).
-2. `cassini-app/src/operator/doctorText.test.ts` fails unless `doctorText.ts`
+   (in `zirmeto-operator`).
+2. `zirmeto-app/src/operator/doctorText.test.ts` fails unless `doctorText.ts`
    words exactly what is in each of the JSON's lists.
 
 So a new code fails CI until it has English in
-`cassini-viewer/src/i18n/en/app/doctor_checks.ts` and a line in
+`zirmeto-viewer/src/i18n/en/app/doctor_checks.ts` and a line in
 `doctorText.ts`. Write the English as the Go sentence, word for word.
 `preview/doctorScenarios.test.ts` words every Doctor preview row and checks
 it gives back the fixture's English, so keep the fixtures' params with their
@@ -123,21 +123,21 @@ What the tests do not see, by design (keep to the patterns above instead):
 
 ## Which language a reader sees
 
-`matchLocale` in `cassini-viewer/src/i18n/index.ts` takes a list of language
+`matchLocale` in `zirmeto-viewer/src/i18n/index.ts` takes a list of language
 tags, most preferred first, and returns the first one we have. It ignores
 case and accepts `de_DE` or `de-DE`, and falls back to the base language
 (`nl-BE` → `nl`). Anything it cannot match gets English.
 
 | Surface | Asked in this order |
 |---|---|
-| Inside Nextcloud (`cassini-app/src/embedded.ts`) | The user's Nextcloud language (`OC.getLanguage()`, then `<html lang>`), then the browser |
+| Inside Nextcloud (`zirmeto-app/src/embedded.ts`) | The user's Nextcloud language (`OC.getLanguage()`, then `<html lang>`), then the browser |
 | The standalone viewer and the operator's `/viewer` page | A `?lang=` on the address (e.g. `?lang=pt-PT`), then the browser |
-| The public embed (`cassini-viewer/src/public.ts`) | The element's `lang` attribute, then the nearest `lang` on the page around it, then the browser |
+| The public embed (`zirmeto-viewer/src/public.ts`) | The element's `lang` attribute, then the nearest `lang` on the page around it, then the browser |
 
 Inside Nextcloud and in the standalone viewer every language is bundled: the
 embedded entry points must stay a single file
 (`scripts/assert-embedded-single-bundle.mjs`). Builds drop untranslated
-(empty) strings (`cassini-viewer/scripts/i18n-bundle-plugin.mjs`).
+(empty) strings (`zirmeto-viewer/scripts/i18n-bundle-plugin.mjs`).
 
 The public embed bundles English only. Each other language's `common` and
 `viewer` strings are published beside `viewer.js` as `i18n/<lang>.json` (a
@@ -163,7 +163,7 @@ on its own pages, and the app does the same.
 Until an entry point chooses, and in unit tests, the locale is `en-GB`: day
 before month, 24-hour clock.
 
-Every date, time and number formatter goes through `cassini-viewer/src/i18n/format.ts`:
+Every date, time and number formatter goes through `zirmeto-viewer/src/i18n/format.ts`:
 `dateFormat(options)`, `numberFormat(options)` and `relativeTimeFormat(options)`
 return a cached `Intl` formatter for the current locale. On top of them:
 `formatCompactCount(n)` ("7.5K"), `durationFormat({ hours, minutes, seconds }, "short" | "narrow")`
@@ -183,7 +183,7 @@ one language with a unit in another.
 A count in a message formats itself, using typesafe-i18n's
 [formatters](https://github.com/ivanhofer/typesafe-i18n/tree/main/packages/runtime#format-passed-in-arguments)
 and [plural syntax](https://github.com/ivanhofer/typesafe-i18n/tree/main/packages/runtime#plural)
-(see Counts, below): `{count:number|num}` runs the `num` formatter (`|compact` for "7.5K"), defined in `cassini-viewer/src/i18n/formatters.ts`,
+(see Counts, below): `{count:number|num}` runs the `num` formatter (`|compact` for "7.5K"), defined in `zirmeto-viewer/src/i18n/formatters.ts`,
 which writes the number in the reader's locale, not their language. Pass the
 raw number. `formatCount(n)` is only for a number in a string with no plural
 (`"{done} of {total}"`).
@@ -198,22 +198,22 @@ its output is parsed, not read.
 
 ## Adding a string
 
-1. Add the key and its English text to `cassini-viewer/src/i18n/en/<area>/index.ts`:
+1. Add the key and its English text to `zirmeto-viewer/src/i18n/en/<area>/index.ts`:
    `viewer` for the viewing layer and the embed, `app` for the Nextcloud shell,
    and the root `en/index.ts` (`common`) for words both use.
 2. Use it. In a component: `{$LL.viewer.export.button()}`. Outside one:
    `get(LL).viewer.export.button()` (`get` from `svelte/store`). Import `LL`
-   from `cassini-viewer/i18n` in the shell and from `../i18n` (relative) inside
+   from `zirmeto-viewer/i18n` in the shell and from `../i18n` (relative) inside
    the viewer.
 3. Regenerate the types and the JSON, and commit both:
 
    ```sh
-   npm run i18n:generate -w cassini-viewer   # or `npm run i18n -w cassini-viewer` to watch
-   npm run i18n:sync -w cassini-viewer
+   npm run i18n:generate -w zirmeto-viewer   # or `npm run i18n -w zirmeto-viewer` to watch
+   npm run i18n:sync -w zirmeto-viewer
    ```
 
    CI runs both and fails if anything changes (`.github/workflows/ci.yml`, the
-   `cassini-viewer` UI job).
+   `zirmeto-viewer` UI job).
 4. Tests check text through the dictionary, e.g. `get(LL).app.setup_notice.try_again()`,
    rather than copying the English into the test.
 
@@ -273,11 +273,11 @@ except through `i18n:sync`, or a Weblate change will conflict with yours.
 
 ## Adding a language
 
-1. Copy one language's folder, e.g. `cassini-viewer/src/i18n/da`, to the new
+1. Copy one language's folder, e.g. `zirmeto-viewer/src/i18n/da`, to the new
    code (BCP 47, as Weblate writes it: `sv`, `pt-BR`).
-2. Run `npm run i18n:generate -w cassini-viewer` and `npm run i18n:sync -w cassini-viewer`.
+2. Run `npm run i18n:generate -w zirmeto-viewer` and `npm run i18n:sync -w zirmeto-viewer`.
    The second empties every string in the copied JSON.
-3. Add the code to the language test in `cassini-viewer/src/i18n/i18n.test.ts`
+3. Add the code to the language test in `zirmeto-viewer/src/i18n/i18n.test.ts`
    and to the table above.
 4. After it merges, add the language in each Weblate component (Tools › Start new translation).
 
@@ -289,18 +289,18 @@ Requests can also arrive as a GitHub issue titled like "Translation: Swedish".
 
 ## Weblate
 
-Instance: <https://weblate.codemyriad.io>. Project: [Cassini](https://weblate.codemyriad.io/projects/cassini/).
+Instance: <https://weblate.codemyriad.io>. Project: [Zirmeto](https://weblate.codemyriad.io/projects/cassini/).
 
-One project for every Cassini app, with a category per app, so translators
+One project for every Zirmeto app, with a category per app, so translators
 share one glossary and one translation memory across them. Today only the
 Nextcloud app is in it. Native apps join as their own categories (`android`,
 `ios`, `mac`, `gnome`), each with components in that app's own format.
 
 | Category | Component | Files | Base file |
 |---|---|---|---|
-| Nextcloud | `nextcloud-common` | `cassini-viewer/src/i18n/*/index.json` | `cassini-viewer/src/i18n/en/index.json` |
-| Nextcloud | `nextcloud-viewer` | `cassini-viewer/src/i18n/*/viewer/index.json` | `cassini-viewer/src/i18n/en/viewer/index.json` |
-| Nextcloud | `nextcloud-app` | `cassini-viewer/src/i18n/*/app/index.json` | `cassini-viewer/src/i18n/en/app/index.json` |
+| Nextcloud | `nextcloud-common` | `zirmeto-viewer/src/i18n/*/index.json` | `zirmeto-viewer/src/i18n/en/index.json` |
+| Nextcloud | `nextcloud-viewer` | `zirmeto-viewer/src/i18n/*/viewer/index.json` | `zirmeto-viewer/src/i18n/en/viewer/index.json` |
+| Nextcloud | `nextcloud-app` | `zirmeto-viewer/src/i18n/*/app/index.json` | `zirmeto-viewer/src/i18n/en/app/index.json` |
 | — | `glossary` | Weblate's own (TBX) | — |
 
 Component settings, all three the same:
@@ -313,7 +313,7 @@ Component settings, all three the same:
   Weblate reads `de-DE` as a second copy of `de` and refuses the component.
 - **Adding new translation:** "Contact maintainers about new translation" (see
   Adding a language).
-- **Repository:** `codemyriad/gocassini`. Weblate pulls `main` and pushes to
+- **Repository:** `codemyriad/zirmeto-nc`. Weblate pulls `main` and pushes to
   the `weblate-translations` branch. A maintainer opens and merges the pull
   request from that branch. `nextcloud-common` holds the clone; the other two
   point at it (`weblate://cassini/nextcloud/nextcloud-common`).
@@ -335,7 +335,7 @@ Component settings, all three the same:
   accepts it.
 
 **Translator context.** The `//` comments above English keys don't survive
-into the JSON, so `npm run i18n:explain -w cassini-viewer` copies each one
+into the JSON, so `npm run i18n:explain -w zirmeto-viewer` copies each one
 (and its section's comment) onto the English string in Weblate as its
 explanation, which Weblate keeps in its own database and shows beside every
 translation. Run it after merging new or changed comments to `main`; it sends
@@ -368,7 +368,7 @@ Weblate, and nothing would mark them as unchecked.
 ### Checking progress
 
 ```sh
-npm run i18n:sync -w cassini-viewer -- --coverage
+npm run i18n:sync -w zirmeto-viewer -- --coverage
 ```
 
 prints how many strings each language has in the repository. Weblate's project

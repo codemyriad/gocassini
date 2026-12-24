@@ -9,13 +9,13 @@ function reply(body: unknown): Response {
 describe("recordings storage API", () => {
   it("reads a single setup plan and treats missing browser permission as false", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply({
-      service_account: { user: "cassini", known: true, exists: false },
+      service_account: { user: "zirmeto", known: true, exists: false },
       ok: false, state: "unavailable", step: "owner_account",
-      setup: [{ id: "owner", action: "create_user", args: { user: "cassini" } }],
+      setup: [{ id: "owner", action: "create_user", args: { user: "zirmeto" } }],
     })));
     const status = await new OperatorClient("/operator").getStorage();
     expect(status.setup).toEqual([{
-      id: "owner", action: "create_user", title: "", args: { user: "cassini" },
+      id: "owner", action: "create_user", title: "", args: { user: "zirmeto" },
       browser: false, occ: "",
     }]);
     expect(status.service_account.exists).toBe(false);
@@ -38,7 +38,7 @@ describe("Storage usage API", () => {
         duration_ms: 1420.5,
         sources: [
           { id: "published", label: "Published meetings", location: "Nextcloud Files", bytes: 12, duration_ms: 1310.25, files: 1206, collections: 48, requests: 48 },
-          { id: "current", label: "Current working archive", location: "Cassini persistent storage", bytes: 7, error: "unavailable" },
+          { id: "current", label: "Current working archive", location: "Zirmeto persistent storage", bytes: 7, error: "unavailable" },
         ],
       }),
     );
@@ -52,7 +52,7 @@ describe("Storage usage API", () => {
       duration_ms: 1420.5,
       sources: [
         { id: "published", label: "Published meetings", location: "Nextcloud Files", bytes: 12, duration_ms: 1310.25, files: 1206, collections: 48, requests: 48, error: "" },
-        { id: "current", label: "Current working archive", location: "Cassini persistent storage", bytes: 7, duration_ms: 0, files: 0, collections: 0, requests: 0, error: "unavailable" },
+        { id: "current", label: "Current working archive", location: "Zirmeto persistent storage", bytes: 7, duration_ms: 0, files: 0, collections: 0, requests: 0, error: "unavailable" },
       ],
     });
   });
@@ -73,7 +73,7 @@ describe("Storage usage API", () => {
     const fetchMock = vi.fn(async () => reply({
       measured_at: "2026-09-23T12:00:00Z",
       duration_ms: 8.5,
-      published: [{ id: "default", label: "Default storage mode", location: "CassiniNoACL/Recordings", bytes: 12 }],
+      published: [{ id: "default", label: "Default storage mode", location: "ZirmetoNoACL/Recordings", bytes: 12 }],
       directories: [{
         id: "current",
         label: "Working archive",

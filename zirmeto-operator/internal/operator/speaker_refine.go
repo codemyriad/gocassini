@@ -27,13 +27,13 @@ import (
 const (
 	envDiarizationModel = "CASSINI_DIARIZATION_MODEL"
 	// envDiarizationThreads is the native diarizer's thread count, which
-	// `cassini speakers diarize` reads (1-16) and records in the turn set.
+	// `zirmeto-nc speakers diarize` reads (1-16) and records in the turn set.
 	envDiarizationThreads = "CASSINI_DIARIZATION_THREADS"
 	// speakerDiarizeThreadsDefault is the CLI's own default, the two threads
-	// Cassini for Android runs the same model with.
+	// Zirmeto for Android runs the same model with.
 	speakerDiarizeThreadsDefault = 2
 
-	// The cassini CLI's exit codes for `speakers diarize` / `speakers apply`.
+	// The zirmeto CLI's exit codes for `speakers diarize` / `speakers apply`.
 	speakersExitDiarizationUnavailable = 3
 	speakersExitSpeakerNotFound        = 4
 	speakersExitTurnsMissing           = 5
@@ -168,7 +168,7 @@ func (rt *Runtime) executeRefineCLI(ctx context.Context, task buildTask, doc spe
 	if err != nil {
 		return meetingPath, err
 	}
-	if _, err := os.Stat(filepath.Join(source, "cassini.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(source, "zirmeto.json")); err != nil {
 		return meetingPath, fmt.Errorf("refine needs the job's published meeting: %w", err)
 	}
 	if unpublished, err := rt.speakerBuildUnpublished(ctx, task.JobID, readSpeakerMeeting(source).builtBy); err != nil {
@@ -189,8 +189,8 @@ func (rt *Runtime) executeRefineCLI(ctx context.Context, task buildTask, doc spe
 	if err := rt.applySpeakerEdits(ctx, task, meetingPath, doc, rewriteSummary, logFile); err != nil {
 		return meetingPath, err
 	}
-	if _, err := os.Stat(filepath.Join(meetingPath, "cassini.json")); err != nil {
-		return meetingPath, fmt.Errorf("refine output missing cassini.json: %w", err)
+	if _, err := os.Stat(filepath.Join(meetingPath, "zirmeto.json")); err != nil {
+		return meetingPath, fmt.Errorf("refine output missing zirmeto.json: %w", err)
 	}
 	return meetingPath, nil
 }
@@ -257,7 +257,7 @@ func (rt *Runtime) applySpeakerEdits(ctx context.Context, task buildTask, meetin
 	}
 	report = bytes.TrimSpace(report)
 	if !json.Valid(report) {
-		return fmt.Errorf("cassini speakers apply: report is not JSON")
+		return fmt.Errorf("zirmeto-nc speakers apply: report is not JSON")
 	}
 	if err := rt.store.SetAttemptSpeakerEditsReport(context.Background(), task.JobID, task.AttemptNumber, string(report)); err != nil {
 		return err
@@ -303,7 +303,7 @@ func (rt *Runtime) diarizeSpeaker(ctx context.Context, task buildTask, speakerID
 	}
 	raw, err := os.ReadFile(out)
 	if err != nil {
-		return "", fmt.Errorf("cassini speakers diarize wrote no turns for %s: %w", speakerID, err)
+		return "", fmt.Errorf("zirmeto-nc speakers diarize wrote no turns for %s: %w", speakerID, err)
 	}
 	var set struct {
 		SpeakerID string `json:"speakerId"`
@@ -315,19 +315,19 @@ func (rt *Runtime) diarizeSpeaker(ctx context.Context, task buildTask, speakerID
 		} `json:"model"`
 	}
 	if err := json.Unmarshal(raw, &set); err != nil {
-		return "", fmt.Errorf("cassini speakers diarize %s: %w", speakerID, err)
+		return "", fmt.Errorf("zirmeto-nc speakers diarize %s: %w", speakerID, err)
 	}
 	if set.SpeakerID != speakerID {
-		return "", fmt.Errorf("cassini speakers diarize returned turns for %q, asked for %q", set.SpeakerID, speakerID)
+		return "", fmt.Errorf("zirmeto-nc speakers diarize returned turns for %q, asked for %q", set.SpeakerID, speakerID)
 	}
 	return rt.store.PutSpeakerSplitTurns(context.Background(), task.JobID, speakerID, string(raw), set.Model.SHA256, set.Source.SHA256, nowUTCString())
 }
 
-// runSpeakersCLI runs `cassini speakers <args>` and returns its stdout. The
+// runSpeakersCLI runs `zirmeto-nc speakers <args>` and returns its stdout. The
 // failure names what the CLI said on stderr, whose first word is the reason
 // (`diarization-unavailable:`, `speaker-not-found:`, `turns-missing:`).
 func (rt *Runtime) runSpeakersCLI(ctx context.Context, env []string, logFile io.Writer, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, rt.cfg.CassiniBin, append([]string{"speakers"}, args...)...)
+	cmd := exec.CommandContext(ctx, rt.cfg.ZirmetoBin, append([]string{"speakers"}, args...)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = io.MultiWriter(&stdout, logFile)
 	cmd.Stderr = io.MultiWriter(&stderr, writerOrDiscard(rt.stderr), logFile)
@@ -346,11 +346,11 @@ func (rt *Runtime) runSpeakersCLI(ctx context.Context, env []string, logFile io.
 	if errors.As(err, &exitErr) && msg != "" {
 		switch exitErr.ExitCode() {
 		case speakersExitDiarizationUnavailable, speakersExitSpeakerNotFound, speakersExitTurnsMissing:
-			return nil, fmt.Errorf("cassini speakers %s: %s", args[0], firstLine(msg))
+			return nil, fmt.Errorf("zirmeto-nc speakers %s: %s", args[0], firstLine(msg))
 		}
-		return nil, fmt.Errorf("cassini speakers %s: %w: %s", args[0], err, msg)
+		return nil, fmt.Errorf("zirmeto-nc speakers %s: %w: %s", args[0], err, msg)
 	}
-	return nil, fmt.Errorf("cassini speakers %s: %w", args[0], err)
+	return nil, fmt.Errorf("zirmeto-nc speakers %s: %w", args[0], err)
 }
 
 func firstLine(s string) string {
@@ -358,12 +358,12 @@ func firstLine(s string) string {
 	return strings.TrimSpace(line)
 }
 
-// The catalogue kind of a speaker separation model in `cassini models list`,
+// The catalogue kind of a speaker separation model in `zirmeto-nc models list`,
 // and the one Settings installs.
 const (
 	modelKindDiarization     = "diarization"
 	defaultDiarizationModel  = "nemotron-3-diarization-int8"
-	diarizationInstallAdvice = "An administrator can download Voice separation in Cassini's Settings, or run `cassini models install " + defaultDiarizationModel + "` (offline: `cassini models import`)."
+	diarizationInstallAdvice = "An administrator can download Voice separation in Zirmeto's Settings, or run `zirmeto-nc models install " + defaultDiarizationModel + "` (offline: `zirmeto-nc models import`)."
 )
 
 // diarizationAvailability says whether a refine could diarize a new
@@ -381,7 +381,7 @@ func (rt *Runtime) diarizationAvailability(ctx context.Context) (bool, string) {
 	}
 	models, err := rt.cachedModelInventory(ctx, "cpu")
 	if err != nil {
-		return false, fmt.Sprintf("Cassini could not read its installed models: %v", err)
+		return false, fmt.Sprintf("Zirmeto could not read its installed models: %v", err)
 	}
 	known, unsupported := false, false
 	for _, m := range models {
@@ -398,9 +398,9 @@ func (rt *Runtime) diarizationAvailability(ctx context.Context) (bool, string) {
 	}
 	switch {
 	case !known:
-		return false, "This Cassini version has no speaker separation model."
+		return false, "This Zirmeto version has no speaker separation model."
 	case unsupported:
-		return false, "This server's Cassini runtime cannot run speaker separation (it needs the Linux build with Nemotron support)."
+		return false, "This server's Zirmeto runtime cannot run speaker separation (it needs the Linux build with Nemotron support)."
 	}
 	return false, "The speaker separation model is not installed. " + diarizationInstallAdvice
 }

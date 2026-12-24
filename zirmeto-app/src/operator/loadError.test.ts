@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OperatorHttpError } from "./client";
 import { get } from "svelte/store";
-import { LL } from "cassini-viewer/i18n";
+import { LL } from "zirmeto-viewer/i18n";
 import { buildLoadError } from "./loadError";
 
 describe("failed operator calls", () => {
@@ -51,7 +51,7 @@ describe("failed operator calls", () => {
       const error = buildLoadError(cause);
       const message = cause instanceof Error ? cause.message : cause;
       expect(error.summary).toContain("Try again");
-      expect(error.summary).toContain("Cassini support");
+      expect(error.summary).toContain("Zirmeto support");
       expect(error.summary).not.toContain(message);
       expect(error.detail).toBe(message);
     },
@@ -60,7 +60,7 @@ describe("failed operator calls", () => {
   it("names what failed, in words, and never a route or a status code", () => {
     const error = buildLoadError(new OperatorHttpError(500, "boom"));
     expect(error.title).toBe(get(LL).app.shell.load_error.title());
-    expect(error.title).toBe("Cassini couldn't read these settings");
+    expect(error.title).toBe("Zirmeto couldn't read these settings");
     expect(error.title).not.toMatch(/\/|HTTP|operator|occ/);
   });
 });

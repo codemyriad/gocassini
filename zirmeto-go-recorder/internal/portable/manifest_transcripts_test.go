@@ -388,7 +388,7 @@ func TestBuildPublishedOpusTagsEmitsPerTranscriptDescriptorsAndChunks(t *testing
 			ID: "display-qwen", Role: RoleDisplay, Default: true,
 			SourceTranscriptID: "canary",
 			Body: TranscriptBody{
-				Format: "cassini.readable.v1", WordCount: 2,
+				Format: "zirmeto.readable.v1", WordCount: 2,
 				Items: []TranscriptItem{{Speaker: "spk_0", StartMS: 0, EndMS: 800, Text: "Alpha bravo charlie."}},
 			},
 		},

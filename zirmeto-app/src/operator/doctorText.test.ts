@@ -5,7 +5,7 @@ import { OperatorHttpError } from "./client";
 import type { ReadinessCheck } from "./readiness";
 
 // doctorCatalog.json is generated from the operator's and the recorder's
-// source (cassini-operator doctor_catalog_test.go). A code there with no
+// source (zirmeto-operator doctor_catalog_test.go). A code there with no
 // wording here would show in English in every language, so it fails here.
 describe("the catalog", () => {
   it("words every message code the operator can send", () => {
@@ -55,13 +55,13 @@ describe("checkMessage", () => {
     expect(checkMessage(row({ code: "test_in_progress", params: { variant: "in_progress_at_stage", stage: "build" } })))
       .toBe("A test recording is in progress: build.");
     expect(checkMessage(row({ code: "hpb_declared_unverified", params: { variant: "secret_from_env" } })))
-      .toBe("Talk names a High Performance Backend, and the internal secret comes from Cassini's deployment configuration. Whether that secret is the right one is what this check establishes.");
+      .toBe("Talk names a High Performance Backend, and the internal secret comes from Zirmeto's deployment configuration. Whether that secret is the right one is what this check establishes.");
     expect(checkMessage(row({ id: "talk.discovery", code: "recording_secret_missing" })))
-      .toBe("Configure Cassini's recording credential and connect Talk first.");
+      .toBe("Configure Zirmeto's recording credential and connect Talk first.");
     expect(checkMessage(row({ id: "talk.hpb", code: "internal_secret_missing", state: "not_verified" })))
       .toBe("Talk has standalone signaling configured. Supply its internal client secret to verify HPB authentication.");
     expect(checkMessage(row({ code: "talk_backend_url_invalid", params: { variant: "not_a_base_url" } })))
-      .toBe("Cassini's configured Talk backend URL is not a usable base URL. It must be a plain http(s) URL with no query or fragment. Clear CASSINI_TALK_BACKEND_URL unless a deployment genuinely needs an override.");
+      .toBe("Zirmeto's configured Talk backend URL is not a usable base URL. It must be a plain http(s) URL with no query or fragment. Clear CASSINI_TALK_BACKEND_URL unless a deployment genuinely needs an override.");
   });
 
   it("names a blocking row by the panel's own label", () => {
@@ -74,25 +74,25 @@ describe("checkMessage", () => {
   it("words every sharing issue, in the operator's order", () => {
     expect(checkMessage(row({
       code: "sharing_disabled_for_account",
-      params: { issues: ["excluded_groups", "group_sharing_off"], account: "cassini", excluded_groups: ["robots", "bots"] },
-    }))).toBe("Nobody can receive recordings. Nextcloud's “Exclude some groups from sharing” lists “robots”, “bots”, and Cassini shares from its cassini account, which is in those groups. Every share is refused, so no new meetings can be published. Groups in a room do not receive recordings. Nextcloud's “Allow sharing with groups” is off, so a meeting whose room includes a group is published without access for that group's members, unless they are in the room themselves.");
+      params: { issues: ["excluded_groups", "group_sharing_off"], account: "zirmeto", excluded_groups: ["robots", "bots"] },
+    }))).toBe("Nobody can receive recordings. Nextcloud's “Exclude some groups from sharing” lists “robots”, “bots”, and Zirmeto shares from its zirmeto account, which is in those groups. Every share is refused, so no new meetings can be published. Groups in a room do not receive recordings. Nextcloud's “Allow sharing with groups” is off, so a meeting whose room includes a group is published without access for that group's members, unless they are in the room themselves.");
     expect(checkMessage(row({
       code: "sharing_limited_to_groups", state: "warn",
-      params: { issues: ["only_admins"], account: "cassini", shareable_groups: ["admin"] },
-    }))).toBe("Only administrators can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Cassini shares from its cassini account, which is only in “admin”, the administrators' group. Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all.");
+      params: { issues: ["only_admins"], account: "zirmeto", shareable_groups: ["admin"] },
+    }))).toBe("Only administrators can receive recordings. Nextcloud's “Restrict users to only share with users in their groups” is on, and Zirmeto shares from its zirmeto account, which is only in “admin”, the administrators' group. Anyone who is not an administrator cannot open the recordings of their meetings, and a recording they start is not published at all.");
   });
 
   it("words search coverage and the last re-index", () => {
     const counts = { indexed: 3, silent: 1, disabled: 0, model_unavailable: 0, transcription_failed: 2, unknown_empty: 0,
       missing_transcript: 0, unreadable_transcript: 0, backfill_candidates: 0, other_unavailable: 0, untracked: 4 };
     expect(checkMessage(row({ code: "search_coverage_partial", state: "warn", params: { variant: "coverage_unlisted", ...counts } })))
-      .toBe("3 meetings are searchable. Of the others, 1 was silent, 2 failed to transcribe and 4 are in the archive but not indexed yet. Cassini has not listed the archive yet, so older recordings may not be counted.");
+      .toBe("3 meetings are searchable. Of the others, 1 was silent, 2 failed to transcribe and 4 are in the archive but not indexed yet. Zirmeto has not listed the archive yet, so older recordings may not be counted.");
     expect(checkMessage(row({ code: "search_archive_files_accounted_for", state: "passed",
       params: { variant: "coverage_complete", ...counts, silent: 0, transcription_failed: 0, untracked: 0, indexed: 1,
         reindex: "finished", reindex_added: 1, reindex_unchanged: 0, reindex_unsearchable: 0, reindex_failed: 0 } })))
       .toBe("1 meeting is searchable. Every meeting file in the archive is accounted for. The last re-index added 1, left 0 unchanged, found 0 not searchable and failed on 0.");
     expect(checkMessage(row({ code: "search_reindex_environment", params: { variant: "coverage", ...counts, indexed: 0, silent: 0, transcription_failed: 0, untracked: 0, reindex: "environment" } })))
-      .toBe("No meetings are searchable yet. The last re-index could not read the settings AppAPI gives Cassini, so trying again would fail the same way.");
+      .toBe("No meetings are searchable yet. The last re-index could not read the settings AppAPI gives Zirmeto, so trying again would fail the same way.");
   });
 
   it("words the host rows by what doctor found", () => {
@@ -120,9 +120,9 @@ describe("checkMessage", () => {
 describe("stepLabel", () => {
   it("words a step by its id, with code spans kept", () => {
     expect(stepLabel({ id: "nextcloud_address", label: "x" }))
-      .toBe("Cassini reaches Nextcloud at `NEXTCLOUD_URL`, or at `CASSINI_TALK_BACKEND_URL` when that is set. The address has to work from inside Cassini's container, not only from your browser");
-    expect(stepLabel({ id: "leave_excluded_groups", label: "x", params: { account: "cassini", groups: ["robots", "bots"] } }))
-      .toBe("Or take `cassini` out of `robots`, `bots` on Nextcloud's Users page.");
+      .toBe("Zirmeto reaches Nextcloud at `NEXTCLOUD_URL`, or at `CASSINI_TALK_BACKEND_URL` when that is set. The address has to work from inside Zirmeto's container, not only from your browser");
+    expect(stepLabel({ id: "leave_excluded_groups", label: "x", params: { account: "zirmeto", groups: ["robots", "bots"] } }))
+      .toBe("Or take `zirmeto` out of `robots`, `bots` on Nextcloud's Users page.");
     expect(stepLabel({ id: "reindex_adds", label: "x", params: { count: 1 } }))
       .toBe("Re-index now adds the 1 recording that is not in search yet");
     expect(stepLabel({ id: "reindex_adds", label: "x", params: { count: 7 } }))
@@ -141,7 +141,7 @@ describe("blockedReason", () => {
     expect(blockedReason({ meeting: "M.opus", reason: "x", reason_code: "file_id_changed", reason_params: { from: 41, to: 42 } }))
       .toBe("Nextcloud changed the file id from 41 to 42; existing shares must be repaired");
     expect(blockedReason({ meeting: "M.opus", reason: "x", reason_code: "cli_too_old" }))
-      .toBe("the cassini CLI cannot set recordedAtUtc; upgrade it and retry");
+      .toBe("the zirmeto CLI cannot set recordedAtUtc; upgrade it and retry");
   });
 
   it("keeps the English of a file an older operator blocked", () => {

@@ -176,7 +176,7 @@ func talkChecksFailing(checks []readinessCheck) bool {
 // capped by startupCostlyFailureLimit), Talk or its conversations not yet available, a signaling server
 // not yet up or not finishing its handshake, or a probe that did not finish.
 // Everything else — no High Performance Backend, no recording secret, an
-// invalid backend URL, a certificate Cassini does not trust, a signaling
+// invalid backend URL, a certificate Zirmeto does not trust, a signaling
 // server that rejects this Nextcloud — is a real configuration answer, which
 // waiting does not change.
 func talkFindingMayRecover(code string) bool {

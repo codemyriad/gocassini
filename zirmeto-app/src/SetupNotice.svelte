@@ -1,10 +1,10 @@
 <script lang="ts">
   import { createEventDispatcher, onDestroy } from "svelte";
   import { Info, TriangleAlert } from "@lucide/svelte";
-  import { LL, operatorPlace } from "cassini-viewer/i18n";
+  import { LL, operatorPlace } from "zirmeto-viewer/i18n";
   import type { SetupNotice, SetupNoticeTone } from "./operator/setupHealth";
 
-  // What the Cassini shell shows when recordings cannot be saved. It renders a
+  // What the Zirmeto shell shows when recordings cannot be saved. It renders a
   // decision it did not make: every word and the tone it is drawn in come from
   // buildSetupNotice (setupHealth.ts), which is where the copy is tested. What
   // belongs here is presentation only.

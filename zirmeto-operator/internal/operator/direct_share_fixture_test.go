@@ -69,7 +69,7 @@ func serveTestShares(w http.ResponseWriter, r *http.Request, visible []string, f
 		rows = append(rows, map[string]any{
 			"id": testMeetingFileID(name), "share_type": 0,
 			"file_source": testMeetingFileID(name), "permissions": 1, "uid_file_owner": ncRecordingsOwner,
-			"item_type": "file", "path": "/Cassini/Recordings/meetings/" + name,
+			"item_type": "file", "path": "/Zirmeto/Recordings/meetings/" + name,
 		})
 	}
 	body, _ := json.Marshal(map[string]any{"ocs": map[string]any{"meta": map[string]any{"statuscode": 100}, "data": rows}})

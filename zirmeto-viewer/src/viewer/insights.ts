@@ -27,7 +27,7 @@ import { NO_ROOM_KEY, UNDATED_MONTH_KEY, undatedMonthLabel } from "./rooms";
 // which is the whole design: an insight belongs beside the conversations it
 // summarises, not in a separate library.
 
-// The run's state, in the operator's own four words (see gocassini's
+// The run's state, in the operator's own four words (see zirmeto's
 // internal/insight package doc, which fixes the vocabulary). Deliberately not
 // re-worded here: a second vocabulary for the same four states is how a UI and
 // its backend start disagreeing about what "done" means.
@@ -319,7 +319,7 @@ export function formatInsightCreated(record: InsightRecord): string {
 // stripInsightFrontMatter removes the YAML provenance block the recorder writes
 // at the top of every insight document, leaving the model's answer.
 //
-// The block is deliberate and it stays in the file: `cassini insight run`
+// The block is deliberate and it stays in the file: `zirmeto-nc insight run`
 // writes it so a document that gets moved, shared and found again a month later
 // can still say which meetings, which prompt version and which model produced
 // it (internal/insight/record.go). Nothing parses it back — the machine-readable

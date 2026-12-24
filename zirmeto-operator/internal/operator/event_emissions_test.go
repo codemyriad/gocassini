@@ -63,7 +63,7 @@ func eventOutboxTypes(t *testing.T, store *Store) []string {
 	return types
 }
 
-// A normal build writes its summary inside `cassini build`; the event must come
+// A normal build writes its summary inside `zirmeto-nc build`; the event must come
 // from the build's step outcomes, not only from the summarize endpoint.
 func TestNormalBuildEmitsSummaryCompleted(t *testing.T) {
 	rt, cleanup := newBareSealRuntime(t)
@@ -452,7 +452,7 @@ func TestEventPayloadsMatchTheDocumentedContract(t *testing.T) {
 			if err := json.Unmarshal([]byte(raw), &envelope); err != nil {
 				t.Fatal(err)
 			}
-			if got, want := sortedEventKeys(envelope), "at,cassini_version,data,id,type"; got != want {
+			if got, want := sortedEventKeys(envelope), "at,zirmeto_version,data,id,type"; got != want {
 				t.Fatalf("envelope keys = %s, want %s", got, want)
 			}
 			var data map[string]json.RawMessage

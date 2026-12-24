@@ -1033,7 +1033,7 @@ function formatVttTimestamp(ms: number): string {
 /**
  * How many of a turn's words the producer flagged as probable crosstalk.
  *
- * Cassini records, per word, how far the loudest other microphone sat above its
+ * Zirmeto records, per word, how far the loudest other microphone sat above its
  * own noise floor compared with the attributed speaker's. A large gap means
  * somebody else was talking and this participant's track merely picked them up.
  */

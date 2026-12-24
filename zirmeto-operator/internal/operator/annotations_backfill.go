@@ -28,7 +28,7 @@ import (
 // could not be read are a verdict, recorded unavailable.
 
 // annotationArchiveReader fetches one delivered recording and reports what
-// `cassini annotate show` read out of it, plus the digest of the bytes fetched.
+// `zirmeto-nc annotate show` read out of it, plus the digest of the bytes fetched.
 type annotationArchiveReader func(ctx context.Context, meeting meetingRef) (annotateResult, string, error)
 
 // annotationsUnreadableError is a recording that was fetched but could not be
@@ -41,7 +41,7 @@ func (e *annotationsUnreadableError) Unwrap() error { return e.err }
 // archiveAnnotationReader downloads a recording as the recordings owner — an
 // administrative rebuild whose every answer is filtered by the caller's own
 // visibility — and asks the CLI for its annotations.
-func (c ExAppConfig) archiveAnnotationReader(cassiniBin, workDir string) annotationArchiveReader {
+func (c ExAppConfig) archiveAnnotationReader(zirmetoBin, workDir string) annotationArchiveReader {
 	client := &http.Client{Timeout: archiveOpusReadTimeout}
 	return func(ctx context.Context, meeting meetingRef) (annotateResult, string, error) {
 		tmp, err := os.MkdirTemp(workDir, "annotations-backfill-")
@@ -54,7 +54,7 @@ func (c ExAppConfig) archiveAnnotationReader(cassiniBin, workDir string) annotat
 		if err != nil {
 			return annotateResult{}, "", err
 		}
-		result, err := runAnnotateShow(ctx, cassiniBin, local)
+		result, err := runAnnotateShow(ctx, zirmetoBin, local)
 		if err != nil {
 			// Only the CLI's own refusal is about the bytes.
 			if annotateExitCode(err) != 0 && ctx.Err() == nil {

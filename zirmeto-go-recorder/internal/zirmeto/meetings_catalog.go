@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -42,7 +42,7 @@ type meetingsCatalog struct {
 }
 
 // meetingsCatalogEntry is the decoded view of one catalog entry, mirroring the
-// producer's type in cassini-viewer/src/viewer/catalog.ts. Unknown fields are
+// producer's type in zirmeto-viewer/src/viewer/catalog.ts. Unknown fields are
 // tolerated: the raw entry, not this struct, is what gets re-emitted.
 type meetingsCatalogEntry struct {
 	ID        string `json:"id"`
@@ -181,7 +181,7 @@ func (c *meetingsClient) fetchCatalog(ctx context.Context) (meetingsListing, err
 // failure, because it is the only one the caller answers by asking catalog.json
 // instead. A 502 is emphatically NOT this — falling back on it would restore
 // exactly the empty-list-on-outage ambiguity the route removes.
-var errMeetingsListAbsent = errors.New("this Cassini app does not serve the meetings list route")
+var errMeetingsListAbsent = errors.New("this Zirmeto app does not serve the meetings list route")
 
 // meetingsListEnvelope is the list route's body: the catalog envelope, plus
 // what the server narrowed away.
@@ -374,7 +374,7 @@ func (l meetingsListing) find(id string) (meetingsCatalogEntry, error) {
 			return item.entry, nil
 		}
 	}
-	return meetingsCatalogEntry{}, fmt.Errorf("no recording %q you can read; run `cassini meetings list` to see what this account can read", wanted)
+	return meetingsCatalogEntry{}, fmt.Errorf("no recording %q you can read; run `zirmeto-nc meetings list` to see what this account can read", wanted)
 }
 
 // resolveAudioURL turns a catalog entry into the absolute URL of its portable

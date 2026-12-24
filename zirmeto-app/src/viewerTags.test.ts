@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
 
-import ColorSwatchPicker from "cassini-viewer/tags/ColorSwatchPicker.svelte";
-import TagChip from "cassini-viewer/tags/TagChip.svelte";
-import { colorFor } from "cassini-viewer/tagPalette";
+import ColorSwatchPicker from "zirmeto-viewer/tags/ColorSwatchPicker.svelte";
+import TagChip from "zirmeto-viewer/tags/TagChip.svelte";
+import { colorFor } from "zirmeto-viewer/tagPalette";
 
 describe("the viewer's tag components, from the app", () => {
   it("render through the package exports", () => {

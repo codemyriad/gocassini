@@ -125,7 +125,7 @@ func TestAFailedReIndexSaysWhyAndOffersRetryOnlyWhereItCanHelp(t *testing.T) {
 	}{
 		{searchRepairArchiveUnreadable, "search_reindex_archive_unreadable", "could not list the recordings archive in Nextcloud", true},
 		{searchRepairIndexUnavailable, "search_reindex_index_unavailable", "could not use the search index", false},
-		{searchRepairEnvironment, "search_reindex_environment", "could not read the settings AppAPI gives Cassini", false},
+		{searchRepairEnvironment, "search_reindex_environment", "could not read the settings AppAPI gives Zirmeto", false},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			check := readinessCheck{ID: "archive.search", State: "warn", Code: "search_coverage_partial", Message: "9 meetings are searchable.", Repair: repairBackfillSearch}

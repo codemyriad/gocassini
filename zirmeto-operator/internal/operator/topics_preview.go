@@ -8,7 +8,7 @@ import (
 
 // Topic suggestions ship as an unannounced preview (docs/topic-suggestions.md,
 // "Unannounced preview"): locked until someone with a shell in the container
-// runs `cassini-operator topics-preview on`. While locked they behave as if
+// runs `zirmeto-operator topics-preview on`. While locked they behave as if
 // they were switched off and Settings does not show them; the Settings switch
 // and every topic row are kept, so unlocking again picks up where it was.
 //

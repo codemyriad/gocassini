@@ -7,9 +7,9 @@ import { OperatorClient } from "./operator/client";
 import type { SpeechModel, SpeechModelInventory, TopicSettingsStatus } from "./operator/types";
 import { TOPIC_SUGGESTIONS_MODEL_ID } from "./speechModels";
 import { get } from "svelte/store";
-import { LL, useFormatLocale, useLocale } from "cassini-viewer/i18n";
+import { LL, useFormatLocale, useLocale } from "zirmeto-viewer/i18n";
 // The dictionaries every language is read from, to swap one for a marked copy.
-import { loadedLocales } from "../../cassini-viewer/src/i18n/i18n-util";
+import { loadedLocales } from "../../zirmeto-viewer/src/i18n/i18n-util";
 import "./app.css";
 // For the styles every Settings card takes from the page around it.
 import "./Settings.svelte";
@@ -239,7 +239,7 @@ describe("topic suggestions in Settings", () => {
   it("says why the whole worker waits", async () => {
     current = status({ ready: true, enabled: true, worker: { paused: "archive-unavailable" } });
     mountCard(true);
-    const paused = page.getByText("Paused: Nextcloud does not answer for the recordings folder. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.");
+    const paused = page.getByText("Paused: Nextcloud does not answer for the recordings folder. Zirmeto tries again on its own within 15 minutes; no meeting counts as failed meanwhile.");
     await expect.element(paused).toBeVisible();
     expect(getComputedStyle(paused.element()).color).toBe(themeColor("--color-warning"));
     await unmount(app!);
@@ -247,7 +247,7 @@ describe("topic suggestions in Settings", () => {
     // The same wait in the status reason reads the same.
     current = status({ ready: true, enabled: true, reason: "definitions-failed" });
     mountCard(true);
-    await expect.element(page.getByText("Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.")).toBeVisible();
+    await expect.element(page.getByText("Paused: the model could not read the topic definitions. Zirmeto tries again on its own within 15 minutes; no meeting counts as failed meanwhile.")).toBeVisible();
   });
 
   it("names what failed while the whole worker waits", async () => {
@@ -413,7 +413,7 @@ describe("topic suggestions in Settings", () => {
     inv.models[0].runtime_supported = false;
     mountCard(false, inv);
     await expect.element(toggleSwitch()).toBeDisabled();
-    await expect.element(page.getByText(/This server's Cassini build cannot run this model, so topic suggestions cannot work here/)).toBeVisible();
+    await expect.element(page.getByText(/This server's Zirmeto build cannot run this model, so topic suggestions cannot work here/)).toBeVisible();
     expect(host.textContent).not.toMatch(/download this model|Download the model/i);
     expect(page.getByRole("button", { name: "Download" }).query()).toBeNull();
   });
@@ -423,7 +423,7 @@ describe("topic suggestions in Settings", () => {
     const inv = inventory(false);
     inv.models[0].runtime_supported = false;
     mountCard(false, inv);
-    await expect.element(page.getByText("Paused: this server's Cassini build cannot run the model.")).toBeVisible();
+    await expect.element(page.getByText("Paused: this server's Zirmeto build cannot run the model.")).toBeVisible();
     expect(host.textContent).not.toContain("Paused until the model is installed and checked.");
     // It can still be switched off.
     await expect.element(toggleSwitch()).toBeEnabled();
@@ -678,7 +678,7 @@ describe("topic suggestions in another language", () => {
     inv.models[0].runtime_supported = false;
     current = status({ enabled: true, reason: "model-unavailable" });
     mountCard(false, inv);
-    await expect.element(page.getByText(/Paused: this server's Cassini build cannot run the model/)).toBeVisible();
+    await expect.element(page.getByText(/Paused: this server's Zirmeto build cannot run the model/)).toBeVisible();
     expect(unwrapped()).toEqual([]);
   });
 

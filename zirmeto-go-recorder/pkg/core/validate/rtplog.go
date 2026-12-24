@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"gocassini/pkg/core/store"
+	"zirmeto-nc/pkg/core/store"
 
 	"github.com/pion/rtp"
 )

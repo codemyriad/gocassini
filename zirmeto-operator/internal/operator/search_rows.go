@@ -22,7 +22,7 @@ import (
 // nothing else — D-695 decoded all 128 published meetings in the archive and
 // found every transcript role to be raw-asr, then deleted the readable-cleanup
 // producer outright. The `display` role survives in the format, but its only
-// producer is cassini-viewer's static-site export, which runs at publish, after
+// producer is zirmeto-viewer's static-site export, which runs at publish, after
 // the .opus has been sealed; nothing in the recorder or operator pipeline puts
 // a display transcript into the artifact.
 //

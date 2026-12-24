@@ -38,7 +38,7 @@ func canonicalOpusPath(workRoot, jobID string) string {
 // verifySealedPublishInput confirms that the artifact a publish is about to
 // deliver is the one its seal recorded.
 //
-// Publishing used to hand `cassini publish` the whole `current/` library, so
+// Publishing used to hand `zirmeto-nc publish` the whole `current/` library, so
 // every recording re-exported every meeting — O(archive) per publish, ~7.5
 // minutes at 67 meetings in production (D-459). Naming one meeting fixed the
 // cost; naming the *sealed* one fixes what gets delivered.

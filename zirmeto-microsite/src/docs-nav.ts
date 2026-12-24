@@ -28,7 +28,7 @@ export const docsNav: NavSection[] = [
       { label: "Agent access via the CLI", slug: "guides/agent-access" },
       { label: "Privacy and data processing", slug: "guides/privacy" },
       { label: "Troubleshooting", slug: "guides/troubleshooting" },
-      { label: "Help translate Cassini", slug: "guides/translate" },
+      { label: "Help translate Zirmeto", slug: "guides/translate" },
     ],
   },
 ];
@@ -36,5 +36,5 @@ export const docsNav: NavSection[] = [
 /** Links under the sidebar nav, outside the page order above. */
 export const docsNavFooter: NavItem[] = [
   { label: "The meeting file format", slug: "https://format.gocassini.com" },
-  { label: "GitHub", slug: "https://github.com/codemyriad/gocassini" },
+  { label: "GitHub", slug: "https://github.com/codemyriad/zirmeto-nc" },
 ];

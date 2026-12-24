@@ -37,7 +37,7 @@ describe("the actual shared word renderer", () => {
     ]);
     expect(plainText(html)).toBe("Revised plan confirmed.");
     expect(html.match(/<button\b/g)).toHaveLength(1);
-    expect(html).toContain("cassini-word-interpolated");
+    expect(html).toContain("zirmeto-word-interpolated");
     expect(html).toContain('title="Estimated word timing"');
     // Untimed words still carry their id, so a marked stretch and find can reach them.
     expect(html).toMatch(/<span data-word-id="rewritten">Revised<\/span>/);
@@ -67,11 +67,11 @@ describe("the actual shared word renderer", () => {
         chips: new Map([["second", [mark]]]),
       },
     }).body;
-    expect(html.match(/cassini-tag-start/g)).toHaveLength(1);
-    expect(html.indexOf("cassini-tag-start")).toBeGreaterThan(html.indexOf('data-gap-for="second"'));
-    expect(html.indexOf("cassini-tag-start")).toBeLessThan(html.indexOf('data-word-id="second"'));
+    expect(html.match(/zirmeto-tag-start/g)).toHaveLength(1);
+    expect(html.indexOf("zirmeto-tag-start")).toBeGreaterThan(html.indexOf('data-gap-for="second"'));
+    expect(html.indexOf("zirmeto-tag-start")).toBeLessThan(html.indexOf('data-word-id="second"'));
     expect(html).toContain('aria-label="budget, 0:00 to 0:00, marked by maya. Open it."');
     // Without chips, the words are all there is.
-    expect(renderWords([{ id: "second", text: "better", prefix: "", startMs: 260, endMs: 500 }])).not.toContain("cassini-tag-start");
+    expect(renderWords([{ id: "second", text: "better", prefix: "", startMs: 260, endMs: 500 }])).not.toContain("zirmeto-tag-start");
   });
 });

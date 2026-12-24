@@ -15,10 +15,10 @@ ROOM_NAME="${ROOM_NAME:-D-263 lifecycle $(date -u +%Y%m%d-%H%M%S)}"
 KEEP_RUNTIME="${KEEP_RUNTIME:-0}"
 
 RUN_ROOT="$(mktemp -d "$RUNTIME_DIR/d263-lifecycle.XXXXXX")"
-FAKE_CASSINI="$RUN_ROOT/fake-cassini.sh"
-OPERATOR_BIN="${CASSINI_OPERATOR_BIN:-$RUN_ROOT/cassini-operator}"
+FAKE_ZIRMETO="$RUN_ROOT/fake-zirmeto.sh"
+OPERATOR_BIN="${CASSINI_OPERATOR_BIN:-$RUN_ROOT/zirmeto-operator}"
 OPERATOR_LOG="$RUN_ROOT/operator.log"
-FAKE_LOG="$RUN_ROOT/fake-cassini.log"
+FAKE_LOG="$RUN_ROOT/fake-zirmeto.log"
 COOKIE_JAR="$RUN_ROOT/nextcloud.cookies"
 GUEST_COOKIE_JAR="$RUN_ROOT/nextcloud-guest.cookies"
 OPERATOR_PID=""
@@ -35,7 +35,7 @@ cleanup() {
   else
     log "D-263 lifecycle runtime kept at: $RUN_ROOT"
     log "Operator log: $OPERATOR_LOG"
-    log "Fake cassini log: $FAKE_LOG"
+    log "Fake zirmeto log: $FAKE_LOG"
   fi
   return "$rc"
 }
@@ -143,8 +143,8 @@ guest_ocs_json() {
     --data "$body"
 }
 
-write_fake_cassini() {
-  cat > "$FAKE_CASSINI" <<'SH'
+write_fake_zirmeto() {
+  cat > "$FAKE_ZIRMETO" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -180,10 +180,10 @@ write_recording() {
   else
     printf 'fake recording\n' > "$out/recording.mkv"
   fi
-  cat > "$out/cassini.json" <<EOF
+  cat > "$out/zirmeto.json" <<EOF
 {
   "kind": "run",
-  "version": "cassini.run.v1",
+  "version": "zirmeto.run.v1",
   "created_at_utc": "$(now_utc)",
   "state": "ready",
   "stage": "ready",
@@ -201,7 +201,7 @@ write_meeting() {
   local out="$1"
   mkdir -p "$out"
   printf 'D-263 lifecycle meeting\n' > "$out/transcript.txt"
-  cat > "$out/cassini.json" <<EOF
+  cat > "$out/zirmeto.json" <<EOF
 {
   "kind": "meeting",
   "version": "cassini.meeting.v1",
@@ -221,7 +221,7 @@ write_site() {
   local out="$1"
   mkdir -p "$out"
   printf '<!doctype html><title>D-263 lifecycle</title><h1>D-263 lifecycle</h1>\n' > "$out/index.html"
-  cat > "$out/cassini.json" <<EOF
+  cat > "$out/zirmeto.json" <<EOF
 {
   "kind": "site",
   "version": "cassini.site.v1",
@@ -275,7 +275,7 @@ case "$cmd" in
     ;;
   pack)
     # The operator seals a portable .opus before it queues a publish (D-583),
-    # so a fake cassini without this verb strands every job at seal/running.
+    # so a fake zirmeto without this verb strands every job at seal/running.
     out=""
     while [[ "$#" -gt 0 ]]; do
       case "$1" in
@@ -309,12 +309,12 @@ case "$cmd" in
     write_site "$out"
     ;;
   *)
-    echo "unexpected fake cassini command: $cmd" >&2
+    echo "unexpected fake zirmeto command: $cmd" >&2
     exit 1
     ;;
 esac
 SH
-  chmod +x "$FAKE_CASSINI"
+  chmod +x "$FAKE_ZIRMETO"
 }
 
 build_operator_if_needed() {
@@ -326,16 +326,16 @@ build_operator_if_needed() {
     return
   fi
 
-  log "Building cassini-operator test binary"
-  GOCACHE="${GOCACHE:-/tmp/gocassini-go-build-cache}" \
-    GOMODCACHE="${GOMODCACHE:-/tmp/gocassini-go-mod-cache}" \
-    go -C "$REPO_ROOT/cassini-operator" build -o "$OPERATOR_BIN" ./cmd/cassini-operator
+  log "Building zirmeto-operator test binary"
+  GOCACHE="${GOCACHE:-/tmp/zirmeto-go-build-cache}" \
+    GOMODCACHE="${GOMODCACHE:-/tmp/zirmeto-go-mod-cache}" \
+    go -C "$REPO_ROOT/zirmeto-operator" build -o "$OPERATOR_BIN" ./cmd/zirmeto-operator
 }
 
 start_operator() {
-  log "Starting temporary cassini-operator on $OPERATOR_BIND"
+  log "Starting temporary zirmeto-operator on $OPERATOR_BIND"
   CASSINI_REPO_ROOT="$REPO_ROOT" \
-    CASSINI_BIN="$FAKE_CASSINI" \
+    CASSINI_BIN="$FAKE_ZIRMETO" \
     FAKE_CASSINI_LOG="$FAKE_LOG" \
     CASSINI_TALK_RECORDING_SECRET="$CASSINI_TALK_RECORDING_SECRET" \
     CASSINI_TALK_BACKEND_URL="$NEXTCLOUD_URL" \
@@ -350,18 +350,18 @@ start_operator() {
   local end_time=$((SECONDS + 30))
   until (( SECONDS >= end_time )); do
     if curl -fsS "$OPERATOR_URL/healthz?check=record" >/dev/null 2>&1; then
-      log "cassini-operator is ready"
+      log "zirmeto-operator is ready"
       return 0
     fi
     if ! kill -0 "$OPERATOR_PID" >/dev/null 2>&1; then
-      echo "cassini-operator exited early" >&2
+      echo "zirmeto-operator exited early" >&2
       sed -n '1,160p' "$OPERATOR_LOG" >&2 || true
       exit 1
     fi
     sleep 0.5
   done
 
-  echo "cassini-operator did not become ready at $OPERATOR_URL" >&2
+  echo "zirmeto-operator did not become ready at $OPERATOR_URL" >&2
   sed -n '1,160p' "$OPERATOR_LOG" >&2 || true
   exit 1
 }
@@ -506,7 +506,7 @@ wait_for_done_succeeded() {
 
 main() {
   wait_for_nextcloud 420
-  write_fake_cassini
+  write_fake_zirmeto
   build_operator_if_needed
   start_operator
   configure_nextcloud_recording_backend

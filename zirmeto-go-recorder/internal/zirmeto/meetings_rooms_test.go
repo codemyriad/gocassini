@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -143,7 +143,7 @@ func TestMeetingsRoomsUsageAndDispatch(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit=%d", code)
 		}
-		if !strings.Contains(stderr, "cassini meetings rooms") {
+		if !strings.Contains(stderr, "zirmeto-nc meetings rooms") {
 			t.Errorf("expected leaf usage on stderr, got %q", stderr)
 		}
 		if stdout != "" {
@@ -166,7 +166,7 @@ func TestMeetingsRoomsUsageAndDispatch(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit=%d", code)
 		}
-		if !strings.Contains(stdout, "cassini meetings rooms") {
+		if !strings.Contains(stdout, "zirmeto-nc meetings rooms") {
 			t.Errorf("family usage missing rooms: %q", stdout)
 		}
 	})

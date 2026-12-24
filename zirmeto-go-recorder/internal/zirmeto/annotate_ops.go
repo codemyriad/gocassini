@@ -1,8 +1,8 @@
-package cassini
+package zirmeto
 
 import (
-	annotations "cassini-annotations"
 	"errors"
+	annotations "zirmeto-annotations"
 )
 
 type annotateOp = annotations.Op

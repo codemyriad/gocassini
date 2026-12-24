@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	inspectpkg "gocassini/internal/inspect"
+	inspectpkg "zirmeto-nc/internal/inspect"
 )
 
 func TestInspectMeetingTimes(t *testing.T) {

@@ -12,7 +12,7 @@
 - legacy `.csr` archives remain only for simulate mode and compatibility tooling
 - recorder final-output compose now prefers session-artifact remux and falls back
   to legacy per-session `.ivf/.ogg/.mkv` composition on remux failure
-- offline artifact remux is available via `cmd/gocassini-remux` and rebuilds a
+- offline artifact remux is available via `cmd/zirmeto-nc-remux` and rebuilds a
   multitrack MKV from `streams/*.rtplog` (Opus + VP8/VP9/H264/AV1)
 - VP8/VP9 elementary generation now preserves RTP clock directly in IVF
   (`timebase=1/clockRate`, frame PTS in RTP ticks) instead of deriving a
@@ -34,7 +34,7 @@
 By splitting `rtplog` into deterministic, independent segments and remuxing from
 that truth later, drift fixes become a replay problem instead of a lossy production patch.
 
-`gocassini-inspect` now reports per-logical-track segment churn (`ssrc_changes`,
+`zirmeto-nc-inspect` now reports per-logical-track segment churn (`ssrc_changes`,
 `pt_changes`, and `max_gap_ms`) to make timeline seams explicit during triage.
 It also reports per-stream timeline delta metrics (`mean_abs`, `max_abs`, `last`)
 from RTP/RTCP timeline estimation so drift regressions are visible quickly.
@@ -42,7 +42,7 @@ from RTP/RTCP timeline estimation so drift regressions are visible quickly.
 Artifact remux CLI:
 
 ```bash
-go run ./cmd/gocassini-remux \
+go run ./cmd/zirmeto-nc-remux \
   --session /tmp/sessions/<session_id>/session.json \
   --output /tmp/session-artifact-remux.mkv
 ```
@@ -60,7 +60,7 @@ The final MKV now also embeds the portable subset of that information directly:
 - container tags such as `SESSION_ID`, `CASSINI_FORMAT`, and embedded report filename
 - per-stream tags such as `LTID`, `STREAM_ID`, participant identity,
   `timeline_adjust_ns`, and `offset_seconds`
-- an attached portable JSON report (`cassini-report.v1.json`)
+- an attached portable JSON report (`zirmeto-report.v1.json`)
 
 Drift verification helper:
 

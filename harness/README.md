@@ -2,11 +2,11 @@
 
 This README separates harness setup/configuration from scenario usage.
 
-If you are using Cassini from this repo checkout, start from the repository root
+If you are using Zirmeto from this repo checkout, start from the repository root
 and prefer the product-facing commands:
 
 ```bash
-./bin/cassini dev ...
+./bin/zirmeto-nc dev ...
 ```
 
 The scripts in `harness/bin/` are still the underlying lab implementation and
@@ -46,11 +46,11 @@ Unless a section says otherwise, commands below are run from the repository root
 
 Preferred product-facing entry points:
 
-- `./bin/cassini dev stack ...`
-- `./bin/cassini dev room create`
-- `./bin/cassini dev fixture prepare-showcase`
-- `./bin/cassini dev player ...`
-- `./bin/cassini dev smoke`
+- `./bin/zirmeto-nc dev stack ...`
+- `./bin/zirmeto-nc dev room create`
+- `./bin/zirmeto-nc dev fixture prepare-showcase`
+- `./bin/zirmeto-nc dev player ...`
+- `./bin/zirmeto-nc dev smoke`
 
 ---
 
@@ -60,7 +60,7 @@ The stack is configured by combining independent dimensions:
 
 - **public/browser mode**: how browsers and bots reach Nextcloud/signaling
 - **service topology**: which Docker Compose services start
-- **Cassini mode**: whether Cassini is installed as an AppAPI ExApp
+- **Zirmeto mode**: whether Zirmeto is installed as an AppAPI ExApp
 - **recording backend**: how Talk's recording backend is wired
 - **ExApp image mode**: how an installed ExApp image is provided
 - **lifecycle mode**: how existing containers/volumes are handled
@@ -68,21 +68,21 @@ The stack is configured by combining independent dimensions:
 Use `stack plan` before expensive bring-up:
 
 ```bash
-./bin/cassini dev stack plan --services full
+./bin/zirmeto-nc dev stack plan --services full
 ```
 
 Common combinations:
 
-| Goal | Public mode | Services | Cassini | Recording backend | Command shape |
+| Goal | Public mode | Services | Zirmeto | Recording backend | Command shape |
 |---|---:|---:|---:|---:|---|
-| Historical/default local lab | `local-http` | `legacy-default` | `none` | `legacy` | `./bin/cassini dev stack up` |
-| Cheap Nextcloud/Talk API checks | `local-http` | `core` | `none` | `none` | `./bin/cassini dev stack up --services core --recording-backend none` |
-| AppAPI/HaRP route or install testing, no media | `local-http` | `appapi` | `installed-exapp` or manual | `none` | `./bin/cassini dev stack up --services appapi --cassini installed-exapp --recording-backend none --build` |
-| Local WebRTC recorder/player E2E | `local-http` | `full` | `none` | `legacy` | `./bin/cassini dev stack up --services full` |
-| Direct standalone operator debugging | `local-http` | `full` | `none` | `direct-operator` | `./bin/cassini dev stack up --services full --recording-backend direct-operator` |
-| Linux local installed-ExApp recording dev | `local-http` | `full` | `installed-exapp` | `installed-exapp` | `./bin/cassini dev stack up --services full --cassini installed-exapp --recording-backend installed-exapp --build` |
+| Historical/default local lab | `local-http` | `legacy-default` | `none` | `legacy` | `./bin/zirmeto-nc dev stack up` |
+| Cheap Nextcloud/Talk API checks | `local-http` | `core` | `none` | `none` | `./bin/zirmeto-nc dev stack up --services core --recording-backend none` |
+| AppAPI/HaRP route or install testing, no media | `local-http` | `appapi` | `installed-exapp` or manual | `none` | `./bin/zirmeto-nc dev stack up --services appapi --zirmeto installed-exapp --recording-backend none --build` |
+| Local WebRTC recorder/player E2E | `local-http` | `full` | `none` | `legacy` | `./bin/zirmeto-nc dev stack up --services full` |
+| Direct standalone operator debugging | `local-http` | `full` | `none` | `direct-operator` | `./bin/zirmeto-nc dev stack up --services full --recording-backend direct-operator` |
+| Linux local installed-ExApp recording dev | `local-http` | `full` | `installed-exapp` | `installed-exapp` | `./bin/zirmeto-nc dev stack up --services full --zirmeto installed-exapp --recording-backend installed-exapp --build` |
 | Docker Desktop for Mac installed-ExApp dev | `lan-http` | `full` | `installed-exapp` | `installed-exapp` | See [Docker Desktop for Mac](#52-docker-desktop-for-mac) for the required LAN signaling flags. |
-| Remote browser / macOS browser through HTTPS proxy | `remote-https` | `full-remote` | optional | matching backend | `./bin/cassini dev stack up --public-mode remote-https --services full-remote ...` |
+| Remote browser / macOS browser through HTTPS proxy | `remote-https` | `full-remote` | optional | matching backend | `./bin/zirmeto-nc dev stack up --public-mode remote-https --services full-remote ...` |
 
 > **macOS note:** the full local stack works with Docker Desktop 4.34 or newer
 > when **Enable host networking** is on and Talk signaling uses the Mac's LAN IP.
@@ -97,7 +97,7 @@ Common combinations:
 
 ### 2.1 Config hierarchy and explicit overrides
 
-For `cassini dev stack`, the hierarchy is:
+For `zirmeto-nc dev stack`, the hierarchy is:
 
 ```text
 explicit CLI flag > matching environment variable > default
@@ -122,10 +122,10 @@ Important details:
 Use `plan` to inspect the resolved values before `up`:
 
 ```bash
-./bin/cassini dev stack plan \
+./bin/zirmeto-nc dev stack plan \
   --public-mode local-http \
   --services full \
-  --cassini none \
+  --zirmeto none \
   --recording-backend legacy
 ```
 
@@ -162,15 +162,15 @@ Validation rules worth remembering:
 - `full-remote` requires `remote-https`.
 - `direct-operator` and `installed-exapp` recording backends require `full`,
   `full-remote`, or `legacy-default` services because they need media services.
-- `--cassini installed-exapp` requires `appapi`, `full`, `full-remote`, or
+- `--zirmeto installed-exapp` requires `appapi`, `full`, `full-remote`, or
   `legacy-default`; it is rejected with `core`.
 
-### 2.4 Cassini install modes
+### 2.4 Zirmeto install modes
 
-| `--cassini` value | Environment | What it does |
+| `--zirmeto` value | Environment | What it does |
 |---|---|---|
-| `none` | `CASSINI_HARNESS_CASSINI_MODE=none` | Default. The harness configures Nextcloud/Talk but does not install Cassini as an ExApp. Use this for recorder/player E2E and standalone-operator debugging. |
-| `installed-exapp` | `CASSINI_HARNESS_CASSINI_MODE=installed-exapp` | Installs/enables AppAPI, configures a HaRP deploy daemon, prepares the Cassini ExApp image, registers `gocassini`, verifies `/api/v1/welcome`, `/operator/status`, and `/viewer/`. |
+| `none` | `CASSINI_HARNESS_CASSINI_MODE=none` | Default. The harness configures Nextcloud/Talk but does not install Zirmeto as an ExApp. Use this for recorder/player E2E and standalone-operator debugging. |
+| `installed-exapp` | `CASSINI_HARNESS_CASSINI_MODE=installed-exapp` | Installs/enables AppAPI, configures a HaRP deploy daemon, prepares the Zirmeto ExApp image, registers `zirmeto`, verifies `/api/v1/welcome`, `/operator/status`, and `/viewer/`. |
 
 Installed ExApp setup is opt-in. It also enables the patch/image phases below.
 
@@ -180,15 +180,15 @@ Installed ExApp setup is opt-in. It also enables the patch/image phases below.
 |---|---|---|
 | `legacy` | `CASSINI_HARNESS_RECORDING_BACKEND=legacy` | Default historical mode. In media topologies, Talk recording is pointed at a host/gateway `:4000` recording backend unless `CASSINI_TALK_RECORDING_URL` overrides it. |
 | `direct-operator` | `CASSINI_HARNESS_RECORDING_BACKEND=direct-operator` | Explicit standalone-operator mode. Uses the same gateway URL resolution as `legacy`, but makes the intent clear for direct operator debugging. |
-| `installed-exapp` | `CASSINI_HARNESS_RECORDING_BACKEND=installed-exapp` | Points Talk recording at the AppAPI proxy route `http://reverse-proxy/index.php/apps/app_api/proxy/gocassini`. Requires `--cassini installed-exapp` and media services. |
+| `installed-exapp` | `CASSINI_HARNESS_RECORDING_BACKEND=installed-exapp` | Points Talk recording at the AppAPI proxy route `http://reverse-proxy/index.php/apps/app_api/proxy/zirmeto`. Requires `--zirmeto installed-exapp` and media services. |
 | `none` | `CASSINI_HARNESS_RECORDING_BACKEND=none` | Deletes Talk `recording_servers` config and sets Talk call recording to `no`. Use for core/AppAPI-only tests. |
 
 ### 2.6 ExApp image modes
 
 | Flag value | Environment | What it does |
 |---|---|---|
-| `--exapp-image-mode build` or `--build` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=build` | Builds `deployment/Dockerfile.exapp` as `cassini-exapp:e2e-v3-cpu-gpu`, then tags it as the production image reference from `appinfo/info.xml`. |
-| `--exapp-image-mode reuse-local` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=reuse-local` | Default. Reuses an existing local `cassini-exapp:e2e-v3-cpu-gpu` image and tags it as the production reference. Fails if the local image is missing. |
+| `--exapp-image-mode build` or `--build` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=build` | Builds `deployment/Dockerfile.exapp` as `zirmeto-exapp:e2e-v3-cpu-gpu`, then tags it as the production image reference from `appinfo/info.xml`. |
+| `--exapp-image-mode reuse-local` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=reuse-local` | Default. Reuses an existing local `zirmeto-exapp:e2e-v3-cpu-gpu` image and tags it as the production reference. Fails if the local image is missing. |
 | `--exapp-image-mode pull` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE=pull` | Leaves the `ghcr.io` image unmapped so AppAPI can pull the image declared by `appinfo/info.xml`. Only works on a release tag's checkout: main's manifest names its development version, which is never published ([Main's version](../docs/release.md#mains-version)), so on main build the image instead. |
 
 ### 2.7 Lifecycle modes
@@ -217,13 +217,13 @@ Installed ExApp setup is opt-in. It also enables the patch/image phases below.
 | `--public-host HOST` | `CASSINI_HARNESS_PUBLIC_HOST` | derived/unset | Bare host, no scheme/path. Derived from `--public-url` when possible. |
 | `--media-host HOST_OR_IP` | `CASSINI_HARNESS_MEDIA_HOST` | unset/derived | Advertised to WebRTC media services. Required and non-loopback for `lan-http` media and `remote-https`. |
 | `--signaling-public-url URL` | `CASSINI_HARNESS_SIGNALING_PUBLIC_URL` | `https://<public-host>:8443` in remote mode | Browser-facing standalone signaling URL. Required, HTTP, and non-loopback for `lan-http` media; HTTPS in `remote-https`. |
-| `--talk-backend-url URL` | `CASSINI_TALK_BACKEND_URL` | derived/unset | Nextcloud URL used by Cassini for Talk callbacks. Required for `lan-http` installed-ExApp recording. |
+| `--talk-backend-url URL` | `CASSINI_TALK_BACKEND_URL` | derived/unset | Nextcloud URL used by Zirmeto for Talk callbacks. Required for `lan-http` installed-ExApp recording. |
 | `--services VALUE` | `CASSINI_HARNESS_SERVICE_MODE` | `legacy-default` | Preferred service topology flag. |
 | `--service-mode VALUE` | `CASSINI_HARNESS_SERVICE_MODE` | `legacy-default` | Alias for `--services`; cannot disagree with `--services`. |
-| `--cassini none|installed-exapp` | `CASSINI_HARNESS_CASSINI_MODE` | `none` | Whether stack bring-up installs Cassini as an AppAPI ExApp. |
+| `--zirmeto none|installed-exapp` | `CASSINI_HARNESS_CASSINI_MODE` | `none` | Whether stack bring-up installs Zirmeto as an AppAPI ExApp. |
 | `--recording-backend legacy|direct-operator|installed-exapp|none` | `CASSINI_HARNESS_RECORDING_BACKEND` | `legacy` | How Talk's recording backend is configured during bootstrap. |
-| `--exapp-image-mode build|reuse-local|pull` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE` | `reuse-local` | Only meaningful with `--cassini installed-exapp`. |
-| `--build` | n/a; sets image mode | n/a | Shorthand for image mode `build`; requires `--cassini installed-exapp`. |
+| `--exapp-image-mode build|reuse-local|pull` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE` | `reuse-local` | Only meaningful with `--zirmeto installed-exapp`. |
+| `--build` | n/a; sets image mode | n/a | Shorthand for image mode `build`; requires `--zirmeto installed-exapp`. |
 | `--storage-mode acl-enabled` | `CASSINI_HARNESS_STORAGE_MODE` | unset | Accepted for existing harness commands. Installed ExApps always use private Files shares. |
 | `--debug-skip-storage-scaffold` | `CASSINI_HARNESS_SKIP_STORAGE_SCAFFOLD=1` | off | Build no recordings storage at all. Debug only. See §2.8.1. |
 | `stack up --resume` | `CASSINI_HARNESS_EXISTING=resume` | `fail` | Up-only lifecycle behavior. |
@@ -236,8 +236,8 @@ Installed ExApp setup is opt-in. It also enables the patch/image phases below.
 
 #### 2.8.1 Recording storage
 
-The harness creates a private `CassiniRecordings/meetings` directory owned by
-the `cassini` account. The installed ExApp shares each new recording with the
+The harness creates a private `ZirmetoRecordings/meetings` directory owned by
+the `zirmeto` account. The installed ExApp shares each new recording with the
 Talk room's Nextcloud participants. `--debug-skip-storage-scaffold` omits the
 service account so the app's account setup in Operator › Publish pipeline can
 be exercised.
@@ -260,10 +260,10 @@ be exercised.
 | `TURN_SERVER` / `TURN_SHARED_SECRET` | `127.0.0.1:13479` / committed dev value | TURN configuration. Remote mode derives `TURN_SERVER` from `CASSINI_HARNESS_MEDIA_HOST`. |
 | `CASSINI_TALK_RECORDING_URL` | derived | Overrides the URL written into Talk `recording_servers`. |
 | `CASSINI_TALK_RECORDING_SECRET` | committed dev value | Talk recording backend HMAC secret. Dev only. |
-| `CASSINI_TALK_SIGNALING_INTERNAL_SECRET` | `SIGNALING_INTERNAL_SECRET` | Secret passed to Cassini for HPB-internal signaling auth. |
+| `CASSINI_TALK_SIGNALING_INTERNAL_SECRET` | `SIGNALING_INTERNAL_SECRET` | Secret passed to Zirmeto for HPB-internal signaling auth. |
 
 The committed secrets and passwords are for the dev harness only. Never reuse
-them for real Nextcloud, Talk, signaling, TURN, or Cassini deployments.
+them for real Nextcloud, Talk, signaling, TURN, or Zirmeto deployments.
 
 ### 2.10 Plan validation warnings
 
@@ -330,42 +330,42 @@ interpreter, so recreate `.direnv/python-3.12` after replacing that interpreter
 if the import fails.
 
 ```bash
-./bin/cassini dev stack plan --services full
-./bin/cassini dev stack up --services full
-CALL_URL="$(./bin/cassini dev room create --name "Local smoke room" | tail -n1)"
-./bin/cassini dev player video --call-url "$CALL_URL" --duration 20
+./bin/zirmeto-nc dev stack plan --services full
+./bin/zirmeto-nc dev stack up --services full
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "Local smoke room" | tail -n1)"
+./bin/zirmeto-nc dev player video --call-url "$CALL_URL" --duration 20
 ```
 
 One-command smoke test:
 
 ```bash
-./bin/cassini dev smoke
+./bin/zirmeto-nc dev smoke
 ```
 
 ### 3.2 Stack commands
 
 ```bash
-./bin/cassini dev stack plan     # print resolved config only
-./bin/cassini dev stack up       # start/bootstrap the resolved config
-./bin/cassini dev stack status   # compose ps + Nextcloud status + last call URL
-./bin/cassini dev stack down     # remove containers, keep volumes
-./bin/cassini dev stack down --suspend  # stop containers, keep for up --resume
-./bin/cassini dev stack down --volumes  # remove current project containers + volumes
-./bin/cassini dev stack down --full     # remove all harness-owned resources
+./bin/zirmeto-nc dev stack plan     # print resolved config only
+./bin/zirmeto-nc dev stack up       # start/bootstrap the resolved config
+./bin/zirmeto-nc dev stack status   # compose ps + Nextcloud status + last call URL
+./bin/zirmeto-nc dev stack down     # remove containers, keep volumes
+./bin/zirmeto-nc dev stack down --suspend  # stop containers, keep for up --resume
+./bin/zirmeto-nc dev stack down --volumes  # remove current project containers + volumes
+./bin/zirmeto-nc dev stack down --full     # remove all harness-owned resources
 ```
 
 `stack up` is non-destructive by default. If resources already exist, it fails
 with suggested next commands. Use:
 
 ```bash
-./bin/cassini dev stack up --resume   # stopped containers or retained volumes
-./bin/cassini dev stack up --reset    # recreate resolved stack
-./bin/cassini dev stack down --full   # complete harness cleanup
+./bin/zirmeto-nc dev stack up --resume   # stopped containers or retained volumes
+./bin/zirmeto-nc dev stack up --reset    # recreate resolved stack
+./bin/zirmeto-nc dev stack down --full   # complete harness cleanup
 ```
 
 ### 3.3 Direct script equivalents
 
-The `cassini dev` commands call scripts in `harness/bin/`:
+The `zirmeto-nc dev` commands call scripts in `harness/bin/`:
 
 - `harness/bin/up.sh`
 - `harness/bin/down.sh`
@@ -374,7 +374,7 @@ The `cassini dev` commands call scripts in `harness/bin/`:
 - `harness/bin/create-room.sh`
 - `harness/bin/smoke.sh`
 
-Prefer the `./bin/cassini dev ...` surface for product-facing docs and for any
+Prefer the `./bin/zirmeto-nc dev ...` surface for product-facing docs and for any
 flow where stack flags/env resolution matters.
 
 ---
@@ -390,13 +390,13 @@ shell that also contains `CASSINI_HARNESS_PUBLIC_URL` or other remote exports.
 
 | Script/command | Stack topology | What it validates |
 |---|---|---|
-| `./bin/cassini dev smoke` | `local-http` + `full` + `cassini none` + `recording legacy` | Quick end-to-end local smoke. Keeps the normal non-destructive guard. |
-| `./bin/cassini dev ci-e2e` or `./harness/bin/ci-e2e.sh` | `local-http` + `full` + `cassini none` + `recording legacy` | Baseline full Nextcloud + recorder + player run used by CI. Uses `--reset` and tears down with `--volumes`. |
+| `./bin/zirmeto-nc dev smoke` | `local-http` + `full` + `zirmeto none` + `recording legacy` | Quick end-to-end local smoke. Keeps the normal non-destructive guard. |
+| `./bin/zirmeto-nc dev ci-e2e` or `./harness/bin/ci-e2e.sh` | `local-http` + `full` + `zirmeto none` + `recording legacy` | Baseline full Nextcloud + recorder + player run used by CI. Uses `--reset` and tears down with `--volumes`. |
 | `./harness/bin/ci-e2e-mute.sh` | same as baseline | Mute-aware three-player flow; validates multi-player capture via session artifacts and player mute logs. |
 | `./harness/bin/ci-e2e-rejoin.sh` | same as baseline | Leave/rejoin flow with two player phases; validates player phases and recorder subscription evidence. |
-| `IMAGE_REF=... LOG_DIR=... ./harness/bin/ci-nextcloud-compatibility.sh nc35` | Locked `full` stack + installed ExApp | Real Nextcloud + AppAPI installation, Talk recording, direct Files shares, restart, and browser playback. Use a dedicated Docker host with no retained Cassini fixture; see [the compatibility guide](../docs/nextcloud-compatibility.md). |
-| `IMAGE_REF=... ./harness/bin/check-route-refresh.sh` | `local-http` + `core` + `cassini none` + `recording none` | Whether `app_api:app:update` applies a **changed** `<routes>` block to an app that is already installed. Registers with one real route withheld, proves the proxy refuses it, then reads AppAPI's own route rows in Postgres after each update form. |
-| `IMAGE_REF=... ./harness/bin/ci-e2e-talk-record-roundtrip.sh` | `local-http` + `full` + `cassini none` + `recording legacy`, then custom operator container | Full Talk record-button roundtrip: Talk recording-backend HMAC -> operator -> recorder -> transcribe -> publish -> transcript check. |
+| `IMAGE_REF=... LOG_DIR=... ./harness/bin/ci-nextcloud-compatibility.sh nc35` | Locked `full` stack + installed ExApp | Real Nextcloud + AppAPI installation, Talk recording, direct Files shares, restart, and browser playback. Use a dedicated Docker host with no retained Zirmeto fixture; see [the compatibility guide](../docs/nextcloud-compatibility.md). |
+| `IMAGE_REF=... ./harness/bin/check-route-refresh.sh` | `local-http` + `core` + `zirmeto none` + `recording none` | Whether `app_api:app:update` applies a **changed** `<routes>` block to an app that is already installed. Registers with one real route withheld, proves the proxy refuses it, then reads AppAPI's own route rows in Postgres after each update form. |
+| `IMAGE_REF=... ./harness/bin/ci-e2e-talk-record-roundtrip.sh` | `local-http` + `full` + `zirmeto none` + `recording legacy`, then custom operator container | Full Talk record-button roundtrip: Talk recording-backend HMAC -> operator -> recorder -> transcribe -> publish -> transcript check. |
 | `IMAGE_REF=... ./harness/bin/ci-e2e-summary-template.sh` | same as the roundtrip, plus the opt-in `fake-llm` compose profile | The roundtrip's phases 1-7 (shared through `harness/bin/lib/talk-roundtrip.sh`) with a custom template saved through `PUT operator/settings/workflows/<id>` and the summary step pointed at it on a fake OpenAI-compatible endpoint (`harness/fake-llm/fake_llm.py`). Asserts the published manifest names that template (id, version, sha256), the endpoint received its prompt, and the published `summary.md` is the endpoint's reply. CI: `E2E summary step runs the configured template (CUDA / GPU)`. `harness/bin/test-fake-llm.sh` tests the fake offline. |
 | `./harness/bin/d263-nextcloud-lifecycle.sh` | run after a stack is up | Native Talk recording-backend lifecycle against local Nextcloud/Talk with a fake media worker. Not a full media acceptance test. |
 
@@ -413,7 +413,7 @@ own stack down on exit.
 Baseline local CI run:
 
 ```bash
-./bin/cassini dev ci-e2e
+./bin/zirmeto-nc dev ci-e2e
 ```
 
 Harness-specific variants:
@@ -429,7 +429,7 @@ Both CI entrypoints use bounded retry when creating the temporary Talk room to
 handle transient OCS/API bootstrap races in freshly-started local stacks.
 `bootstrap.sh` also auto-resolves a container-reachable signaling URL for local
 Docker runs (gateway address instead of host-loopback). The recorder publisher
-E2E also verifies that `gocassini-remux` can rebuild an artifact-based MKV from
+E2E also verifies that `zirmeto-nc-remux` can rebuild an artifact-based MKV from
 `session.json`.
 
 ### 4.2 Artifact-centric scenario assertions
@@ -491,20 +491,20 @@ Default local endpoints for stack-backed tests:
 ### 4.3 ExApp image/container checks that do not use the stack bring-up path
 
 These scripts validate the ExApp image or transcription behavior without using
-`cassini dev stack up` as their main setup surface:
+`zirmeto-nc dev stack up` as their main setup surface:
 
 ```bash
-IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-smoke-exapp.sh
-IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-e2e-exapp.sh
-IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-transcribe-smoke-exapp.sh
-IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-topics-smoke-exapp.sh
-IMAGE_REF=ghcr.io/codemyriad/gocassini:<tag> ./harness/bin/ci-transcribe-short-clip-regression.sh
+IMAGE_REF=ghcr.io/codemyriad/zirmeto-nc:<tag> ./harness/bin/ci-smoke-exapp.sh
+IMAGE_REF=ghcr.io/codemyriad/zirmeto-nc:<tag> ./harness/bin/ci-e2e-exapp.sh
+IMAGE_REF=ghcr.io/codemyriad/zirmeto-nc:<tag> ./harness/bin/ci-transcribe-smoke-exapp.sh
+IMAGE_REF=ghcr.io/codemyriad/zirmeto-nc:<tag> ./harness/bin/ci-topics-smoke-exapp.sh
+IMAGE_REF=ghcr.io/codemyriad/zirmeto-nc:<tag> ./harness/bin/ci-transcribe-short-clip-regression.sh
 ```
 
 `ci-transcribe-smoke-exapp.sh` checks bundled models and transcript quality in
 one run, including actual GPU use for CUDA images. It replaces the separate
 transcript-verification runner. It also installs the voice separation model
-and, with the network disabled, runs `cassini speakers diarize` on two showcase
+and, with the network disabled, runs `zirmeto-nc speakers diarize` on two showcase
 voices (`mira.ogg`, `leo.ogg`) mixed onto one participant's track, expecting two
 voices. Those two files are in Git LFS: run
 `git lfs pull --include="harness/media/processed/showcase-lantern-festival-v1/mira.ogg,harness/media/processed/showcase-lantern-festival-v1/leo.ogg"`
@@ -513,7 +513,7 @@ first, or set `CASSINI_SMOKE_DIARIZATION=0` to skip that part.
 `ci-topics-smoke-exapp.sh` installs the topic suggestions model
 (`embeddinggemma-2-text-int8`, about 290 MB) in the image, so its probe runs on
 the image's own ONNX Runtime, then embeds a synthetic meeting, two topic definitions and an unrelated
-control text, and checks the files `cassini topics` writes.
+control text, and checks the files `zirmeto-nc topics` writes.
 
 Use the stack-backed install/roundtrip tests above when you need Nextcloud,
 AppAPI, Talk recording-backend, or WebRTC media coverage.
@@ -522,7 +522,7 @@ AppAPI, Talk recording-backend, or WebRTC media coverage.
 
 ## 5. Guide: local installed-ExApp dev mode
 
-This is the production-shaped local development path: Nextcloud installs Cassini
+This is the production-shaped local development path: Nextcloud installs Zirmeto
 as a real AppAPI ExApp through HaRP, Talk points its recording backend at the
 AppAPI proxy, and the ExApp records through HPB-internal signaling auth.
 
@@ -535,15 +535,15 @@ reachable from both the Nextcloud container and the browser.
 ### 5.1 Start the full installed-ExApp stack
 
 ```bash
-./bin/cassini dev stack plan \
+./bin/zirmeto-nc dev stack plan \
   --services full \
-  --cassini installed-exapp \
+  --zirmeto installed-exapp \
   --recording-backend installed-exapp \
   --build
 
-./bin/cassini dev stack up \
+./bin/zirmeto-nc dev stack up \
   --services full \
-  --cassini installed-exapp \
+  --zirmeto installed-exapp \
   --recording-backend installed-exapp \
   --build
 ```
@@ -554,13 +554,13 @@ What happens:
    `appinfo/info.xml`.
 2. Compose starts Nextcloud, Postgres, reverse proxy, AppAPI HaRP, NATS, Janus,
    standalone signaling, and Coturn.
-3. Nextcloud is bootstrapped with Talk, a private `cassini` recording owner,
+3. Nextcloud is bootstrapped with Talk, a private `zirmeto` recording owner,
    trusted domains, signaling, TURN, and Talk recording settings.
 4. AppAPI is installed/enabled.
 5. The HaRP deploy daemon is registered.
-6. Cassini is registered as `gocassini` and route checks are performed.
+6. Zirmeto is registered as `zirmeto` and route checks are performed.
 
-Cassini records into the private Files directory owned by `cassini` and shares
+Zirmeto records into the private Files directory owned by `zirmeto` and shares
 each meeting with its Talk participants. Nextcloud shares control listing and
 playback. See [recording permissions](../docs/exapp-nextcloud-recordings-permissions.md).
 
@@ -592,7 +592,7 @@ Nextcloud container ────────────────────
                                                 v
                                       signaling -> Janus/TURN
 
-Cassini ExApp ── http://reverse-proxy ──> Nextcloud/Talk callbacks
+Zirmeto ExApp ── http://reverse-proxy ──> Nextcloud/Talk callbacks
 ```
 
 #### Step 1: prepare Docker Desktop and the checkout
@@ -600,7 +600,7 @@ Cassini ExApp ── http://reverse-proxy ──> Nextcloud/Talk callbacks
 1. Install Docker Desktop 4.34 or newer.
 2. Open Docker Desktop → **Settings** → **Resources** → **Network**.
 3. Enable **Enable host networking**, then apply and restart Docker Desktop.
-4. Install Go (`brew install go`); `bin/cassini` builds the CLI on every run.
+4. Install Go (`brew install go`); `bin/zirmeto-nc` builds the CLI on every run.
 5. Keep the checkout outside `~/Documents`, or grant Docker access to that
    directory. macOS TCC can otherwise reject Compose bind mounts with
    `operation not permitted`.
@@ -637,7 +637,7 @@ For the full installed-ExApp stack, these inputs are required:
 | Browser-facing signaling | `--signaling-public-url` | `CASSINI_HARNESS_SIGNALING_PUBLIC_URL` | `http://${LAN_IP}:28082` |
 | ExApp → Talk callback | `--talk-backend-url` | `CASSINI_TALK_BACKEND_URL` | `http://reverse-proxy` |
 | Services | `--services` | `CASSINI_HARNESS_SERVICE_MODE` | `full` |
-| Cassini installation | `--cassini` | `CASSINI_HARNESS_CASSINI_MODE` | `installed-exapp` |
+| Zirmeto installation | `--zirmeto` | `CASSINI_HARNESS_CASSINI_MODE` | `installed-exapp` |
 | Talk recording backend | `--recording-backend` | `CASSINI_HARNESS_RECORDING_BACKEND` | `installed-exapp` |
 | Image handling | `--build` | `CASSINI_HARNESS_EXAPP_IMAGE_MODE` | `build` |
 
@@ -647,14 +647,14 @@ room/player helpers pointed at loopback Nextcloud.
 #### Step 3: validate the plan
 
 ```bash
-./bin/cassini dev stack plan \
+./bin/zirmeto-nc dev stack plan \
   --public-mode lan-http \
   --public-url http://127.0.0.1:28080 \
   --media-host "$LAN_IP" \
   --signaling-public-url "http://${LAN_IP}:28082" \
   --talk-backend-url http://reverse-proxy \
   --services full \
-  --cassini installed-exapp \
+  --zirmeto installed-exapp \
   --recording-backend installed-exapp \
   --build
 ```
@@ -668,14 +668,14 @@ signaling addresses are hard validation errors.
 The same configuration can be passed directly to `stack up`:
 
 ```bash
-./bin/cassini dev stack up \
+./bin/zirmeto-nc dev stack up \
   --public-mode lan-http \
   --public-url http://127.0.0.1:28080 \
   --media-host "$LAN_IP" \
   --signaling-public-url "http://${LAN_IP}:28082" \
   --talk-backend-url http://reverse-proxy \
   --services full \
-  --cassini installed-exapp \
+  --zirmeto installed-exapp \
   --recording-backend installed-exapp \
   --build
 ```
@@ -699,8 +699,8 @@ export CASSINI_HARNESS_CASSINI_MODE=installed-exapp
 export CASSINI_HARNESS_RECORDING_BACKEND=installed-exapp
 export CASSINI_HARNESS_EXAPP_IMAGE_MODE=build
 
-./bin/cassini dev stack plan
-./bin/cassini dev stack up
+./bin/zirmeto-nc dev stack plan
+./bin/zirmeto-nc dev stack up
 ```
 
 Explicit CLI flags override these environment variables. Empty environment
@@ -713,7 +713,7 @@ additional operator check:
 
 ```bash
 curl -fsS "http://${LAN_IP}:28082/api/v1/welcome"
-./bin/cassini dev stack status
+./bin/zirmeto-nc dev stack status
 open http://127.0.0.1:28080/
 ```
 
@@ -734,15 +734,15 @@ Two independent configuration mistakes otherwise produce the same Talk symptom:
 
 ```bash
 # Remove containers while retaining volumes for fresh containers on resume.
-./bin/cassini dev stack down
-./bin/cassini dev stack up --resume
+./bin/zirmeto-nc dev stack down
+./bin/zirmeto-nc dev stack up --resume
 
 # Or stop and retain the existing Compose containers for resume.
-./bin/cassini dev stack down --suspend
-./bin/cassini dev stack up --resume
+./bin/zirmeto-nc dev stack down --suspend
+./bin/zirmeto-nc dev stack up --resume
 
 # Remove all harness-owned containers and volumes, including the ExApp.
-./bin/cassini dev stack down --full
+./bin/zirmeto-nc dev stack down --full
 ```
 
 #### Troubleshooting
@@ -774,7 +774,7 @@ rm -rf .direnv/python-3.12  # only needed if the existing environment is stale
 
 direnv reload
 python3 -c 'import pyexpat, xml.etree.ElementTree as ET; print(pyexpat.EXPAT_VERSION)'
-./bin/cassini dev stack plan
+./bin/zirmeto-nc dev stack plan
 ```
 
 Then retry `stack up`. If the first attempt reached Docker despite a different
@@ -793,9 +793,9 @@ docker pull node:22-bookworm-slim
 For admin/viewer proxy route work that does not need Janus/signaling/TURN:
 
 ```bash
-./bin/cassini dev stack up \
+./bin/zirmeto-nc dev stack up \
   --services appapi \
-  --cassini installed-exapp \
+  --zirmeto installed-exapp \
   --recording-backend none \
   --build
 ```
@@ -810,14 +810,14 @@ Default users:
 Default URLs:
 
 - Nextcloud: `http://127.0.0.1:28080/`
-- Cassini AppAPI proxy: `http://127.0.0.1:28080/index.php/apps/app_api/proxy/gocassini`
-- Cassini UI: open the "Cassini" entry in the Nextcloud top bar (admins get the operator surface inside it)
+- Zirmeto AppAPI proxy: `http://127.0.0.1:28080/index.php/apps/app_api/proxy/zirmeto`
+- Zirmeto UI: open the "Zirmeto" entry in the Nextcloud top bar (admins get the operator surface inside it)
 
 Create a room and play media:
 
 ```bash
-CALL_URL="$(./bin/cassini dev room create --name "Installed ExApp local dev" | tail -n1)"
-./bin/cassini dev player showcase --call-url "$CALL_URL"
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "Installed ExApp local dev" | tail -n1)"
+./bin/zirmeto-nc dev player showcase --call-url "$CALL_URL"
 ```
 
 Private installed-ExApp validation helper for a CUDA-ready stack (requires host
@@ -847,7 +847,7 @@ not decode speech.
 CI and exact-image local validation use the stack-owning faithful vertical:
 
 ```bash
-IMAGE_REF=cassini-exapp:local-faithful
+IMAGE_REF=zirmeto-exapp:local-faithful
 FFMPEG_VERSION="$(deployment/ffmpeg/resolve-latest.sh)"
 docker build \
   --build-arg "FFMPEG_VERSION=$FFMPEG_VERSION" \
@@ -858,7 +858,7 @@ CASSINI_EXPECT_GPU_UNAVAILABLE=1 IMAGE_REF="$IMAGE_REF" \
 ```
 
 That script accepts exactly one prebuilt image, tags it for `reuse-local`, lets
-AppAPI/HaRP create `nc_app_gocassini`, verifies the installed image ID and
+AppAPI/HaRP create `nc_app_zirmeto`, verifies the installed image ID and
 manifest-gated Talk configuration, performs one recording, and treats D-493
 teardown/leak checks as part of the pass. Both device modes require the
 completed viewer artifact, positive segments, and decoded words; they differ in
@@ -894,7 +894,7 @@ python3 harness/bin/make-negative-manifest.py \
 # 2. Run the control. It exits 0 when the boundary held (secret unconfigured,
 #    no recording), non-zero if the secret leaked in or the install died for an
 #    unrelated reason.
-IMAGE_REF=cassini-exapp:local-faithful \
+IMAGE_REF=zirmeto-exapp:local-faithful \
 CASSINI_EXPECT_GPU_UNAVAILABLE=1 \
 D453_EXPECT_CONFIG_FAILURE=1 \
 D453_ALLOW_TEST_HOOKS=1 \
@@ -985,16 +985,16 @@ The browser uses:
 Base remote browser harness:
 
 ```bash
-./bin/cassini dev stack plan --services full-remote
-./bin/cassini dev stack up --services full-remote --reset
+./bin/zirmeto-nc dev stack plan --services full-remote
+./bin/zirmeto-nc dev stack up --services full-remote --reset
 ```
 
 Remote installed-ExApp harness:
 
 ```bash
-./bin/cassini dev stack up \
+./bin/zirmeto-nc dev stack up \
   --services full-remote \
-  --cassini installed-exapp \
+  --zirmeto installed-exapp \
   --recording-backend installed-exapp \
   --build \
   --reset
@@ -1003,7 +1003,7 @@ Remote installed-ExApp harness:
 Equivalent flag-only shape, useful in scripts that do not export environment:
 
 ```bash
-./bin/cassini dev stack up \
+./bin/zirmeto-nc dev stack up \
   --public-mode remote-https \
   --public-url "https://${TS_FQDN}" \
   --public-host "${TS_FQDN}" \
@@ -1031,19 +1031,19 @@ Because the remote public environment is exported, `create-room` prints the
 HTTPS URL:
 
 ```bash
-CALL_URL="$(./bin/cassini dev room create --name "Remote HTTPS smoke" | tail -n1)"
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "Remote HTTPS smoke" | tail -n1)"
 echo "$CALL_URL"
 ```
 
 Open the URL in the remote browser, or stream a synthetic participant:
 
 ```bash
-./bin/cassini dev player showcase --call-url "$CALL_URL"
+./bin/zirmeto-nc dev player showcase --call-url "$CALL_URL"
 ```
 
 ### 6.6 Remote troubleshooting
 
-- Run `./bin/cassini dev stack plan --services full-remote` and confirm
+- Run `./bin/zirmeto-nc dev stack plan --services full-remote` and confirm
   `public.mode` is `remote-https`, `public.url` is HTTPS, and `media_host` is not
   loopback.
 - If remote env vars are set but you want a local run, pass explicit
@@ -1059,12 +1059,12 @@ Open the URL in the remote browser, or stream a synthetic participant:
 
 ## 7. Guide: direct operator / HPB-internal debugging
 
-For direct recorder/operator debugging without installing Cassini as an ExApp:
+For direct recorder/operator debugging without installing Zirmeto as an ExApp:
 
 ```bash
-./bin/cassini dev stack up \
+./bin/zirmeto-nc dev stack up \
   --services full \
-  --cassini none \
+  --zirmeto none \
   --recording-backend direct-operator
 ```
 
@@ -1087,21 +1087,21 @@ Minimal proof flow from the repo root:
 source harness/bin/common.sh
 harness_stack_env_resolve
 
-./bin/cassini dev stack up --services full --recording-backend legacy --reset
-CALL_URL="$(./bin/cassini dev room create --name "D-283 internal proof" | tail -n1)"
-./bin/cassini dev player video --call-url "$CALL_URL" --duration 20 &
+./bin/zirmeto-nc dev stack up --services full --recording-backend legacy --reset
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "D-283 internal proof" | tail -n1)"
+./bin/zirmeto-nc dev player video --call-url "$CALL_URL" --duration 20 &
 PLAYER_PID=$!
 
 CASSINI_TALK_RECORDING_SECRET="$CASSINI_TALK_RECORDING_SECRET" \
 CASSINI_TALK_SIGNALING_INTERNAL_SECRET="$SIGNALING_INTERNAL_SECRET" \
-./bin/cassini record --call "$CALL_URL" --duration 15 --out /tmp/d283-internal.run
+./bin/zirmeto-nc record --call "$CALL_URL" --duration 15 --out /tmp/d283-internal.run
 
 wait "$PLAYER_PID"
 ```
 
 Notes:
 
-- `cassini record` defaults to `hpb-internal` mode for Talk recordings.
+- `zirmeto-nc record` defaults to `hpb-internal` mode for Talk recordings.
 - Use `--talk-auth-mode guest-participant` only when intentionally testing the
   legacy fallback path.
 - If the run ends with `no remuxable streams`, treat that as a media-routing /
@@ -1131,18 +1131,18 @@ requiring real browser media capture.
 
 The script:
 
-- starts a temporary `cassini-operator` on port `14000`
+- starts a temporary `zirmeto-operator` on port `14000`
 - configures Talk's recording backend to call that operator
 - creates and activates a Talk room
 - starts recording through Nextcloud's Talk recording API
-- uses a fake `cassini` executable only for the media worker
+- uses a fake `zirmeto` executable only for the media worker
 - stops recording through Nextcloud's Talk recording API
 - waits for the operator job to reach `done/succeeded`
 
 Run it after a harness stack is up:
 
 ```bash
-./bin/cassini dev stack up --services full --recording-backend direct-operator
+./bin/zirmeto-nc dev stack up --services full --recording-backend direct-operator
 ./harness/bin/d263-nextcloud-lifecycle.sh
 ```
 
@@ -1151,12 +1151,12 @@ Useful overrides:
 ```bash
 OPERATOR_PORT=14001 ./harness/bin/d263-nextcloud-lifecycle.sh
 KEEP_RUNTIME=1 ./harness/bin/d263-nextcloud-lifecycle.sh
-CASSINI_OPERATOR_BIN=/abs/path/to/cassini-operator ./harness/bin/d263-nextcloud-lifecycle.sh
+CASSINI_OPERATOR_BIN=/abs/path/to/zirmeto-operator ./harness/bin/d263-nextcloud-lifecycle.sh
 ```
 
 This is not the full media acceptance test. It validates the Nextcloud/Talk
 start/stop/backend lifecycle and operator pipeline handoff. Browser media,
-HPB/WebRTC packet capture, remux, and Cassini viewer playback belong to the
+HPB/WebRTC packet capture, remux, and Zirmeto viewer playback belong to the
 manual full-media path or the full E2E roundtrip scripts.
 
 ---
@@ -1168,9 +1168,9 @@ manual full-media path or the full E2E roundtrip scripts.
 The preferred demo sample is the showcase meeting:
 
 ```bash
-./bin/cassini dev fixture prepare-showcase
-CALL_URL="$(./bin/cassini dev room create --name "Lantern Festival Demo" | tail -n1)"
-./bin/cassini dev player showcase --call-url "$CALL_URL"
+./bin/zirmeto-nc dev fixture prepare-showcase
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "Lantern Festival Demo" | tail -n1)"
+./bin/zirmeto-nc dev player showcase --call-url "$CALL_URL"
 ```
 
 That showcase scenario is synthetic, but it is written more like a real meeting
@@ -1186,7 +1186,7 @@ with every participant audible together, pass `--all-audible` or set
 `ROTATOR_ALL_AUDIBLE=1`:
 
 ```bash
-./bin/cassini dev player showcase --call-url "$CALL_URL" --all-audible
+./bin/zirmeto-nc dev player showcase --call-url "$CALL_URL" --all-audible
 ROTATOR_ALL_AUDIBLE=1 ./harness/bin/stream-video.sh --call-url "$CALL_URL" --users 3
 ```
 
@@ -1221,7 +1221,7 @@ uv run --python 3.12 --with-requirements harness/requirements-tts.txt python --v
 The wrappers default to `uv run --python 3.12`, so they can provision a
 compatible interpreter on demand. The realistic backend uses `kokoro-onnx`
 under the hood and caches its model files on first run under
-`$XDG_CACHE_HOME/gocassini/kokoro-onnx` or `~/.cache/gocassini/kokoro-onnx`.
+`$XDG_CACHE_HOME/zirmeto/kokoro-onnx` or `~/.cache/zirmeto/kokoro-onnx`.
 
 Override the Python version if needed:
 
@@ -1258,7 +1258,7 @@ demo sample.
 Play it into a room:
 
 ```bash
-CALL_URL="$(./bin/cassini dev room create --name "Synthetic Pied Piper Review" | tail -n1)"
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "Synthetic Pied Piper Review" | tail -n1)"
 ./harness/bin/stream-synthetic-meeting.sh --call-url "$CALL_URL"
 ```
 
@@ -1305,9 +1305,9 @@ Default display names:
 Start a local room and stream:
 
 ```bash
-./bin/cassini dev stack up --services full
-CALL_URL="$(./bin/cassini dev room create --name "3-song room" | tail -n1)"
-./bin/cassini dev player three-songs --call-url "$CALL_URL"
+./bin/zirmeto-nc dev stack up --services full
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "3-song room" | tail -n1)"
+./bin/zirmeto-nc dev player three-songs --call-url "$CALL_URL"
 ```
 
 Join delay override:
@@ -1374,7 +1374,7 @@ You can also pass an absolute stop time:
 Recorder + capture in one command:
 
 ```bash
-CALL_URL="$(./bin/cassini dev room create --name "3-song-recorded" | tail -n1)"
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "3-song-recorded" | tail -n1)"
 ./harness/bin/record-three-songs.sh \
   --call-url "$CALL_URL" \
   --duration 180 \
@@ -1394,7 +1394,7 @@ This generates:
 - recorder/player logs (`/tmp/three-songs.mkv.recorder.log`,
   `/tmp/three-songs.mkv.publisher.log`)
 
-The MKV is the primary meeting artifact and carries Cassini metadata inside the
+The MKV is the primary meeting artifact and carries Zirmeto metadata inside the
 container itself. When driving the recorder directly, add `--write-report` if
 you want the legacy external JSON sidecar for debug/export workflows. If you
 explicitly need a separate compatibility archive path, pass
@@ -1421,8 +1421,8 @@ Small local sample media assets are generated by:
 The basic player flow uses those sample assets:
 
 ```bash
-CALL_URL="$(./bin/cassini dev room create --name "Basic video room" | tail -n1)"
-./bin/cassini dev player video --call-url "$CALL_URL" --duration 20
+CALL_URL="$(./bin/zirmeto-nc dev room create --name "Basic video room" | tail -n1)"
+./bin/zirmeto-nc dev player video --call-url "$CALL_URL" --duration 20
 ```
 
 ---
@@ -1435,7 +1435,7 @@ below for Files; capture the operator volume separately in section 9.6. Copying
 only the operator volume does not retrieve recordings stored in Nextcloud Files.
 
 Run local commands from the repo root with the [development prerequisites](../docs/quick-start.md)
-installed (`./bin/cassini` builds the Go CLI). Seeding requires Docker Compose,
+installed (`./bin/zirmeto-nc` builds the Go CLI). Seeding requires Docker Compose,
 Python 3, and local `ffprobe`; `--annotations current` also requires `ffmpeg`.
 Use a Nextcloud app password for an account that can read the required recordings
 (see [authentication](../docs/agent-meeting-access.md)). The pull only exports
@@ -1451,8 +1451,8 @@ export CASSINI_NC_USER="your-production-user"
 read -r -s -p 'Nextcloud app password: ' CASSINI_NC_APP_PASSWORD
 printf '\n'
 export CASSINI_NC_APP_PASSWORD
-./bin/cassini dev meetings pull --out harness/runtime/seed/prod --dry-run
-./bin/cassini dev meetings pull --out harness/runtime/seed/prod --annotations current
+./bin/zirmeto-nc dev meetings pull --out harness/runtime/seed/prod --dry-run
+./bin/zirmeto-nc dev meetings pull --out harness/runtime/seed/prod --annotations current
 unset CASSINI_NC_APP_PASSWORD CASSINI_NC_URL CASSINI_NC_USER
 ```
 
@@ -1476,7 +1476,7 @@ harness/runtime/seed/prod/
 contain confidential production data and should stay out of commits and shared
 artifacts. Use separate directories for different captures.
 
-New pulls write a `cassini.seed.pack.v2` manifest with SHA-256
+New pulls write a `zirmeto.seed.pack.v2` manifest with SHA-256
 hashes, remote ETags, selection/completeness information, and the annotation
 policy. Resume skips a recording only when its strong ETag and local hash match;
 servers without ETags are downloaded again. A failed/partial v2 pull must be
@@ -1493,14 +1493,14 @@ per-meeting snapshot, not a transaction across the entire source archive.
 To import it into a local installed ExApp stack:
 
 ```bash
-./bin/cassini dev stack up --cassini installed-exapp \
+./bin/zirmeto-nc dev stack up --zirmeto installed-exapp \
   --seed-published harness/runtime/seed/prod
 ```
 
 Before building images or changing containers, the harness validates the
 manifest, `catalog.json`, and every referenced portable `.opus` with local
 `ffprobe`. It then copies the
-recordings into the private `cassini/CassiniRecordings/meetings` directory, scans
+recordings into the private `zirmeto/ZirmetoRecordings/meetings` directory, scans
 them into Nextcloud Files, and creates a read-only share for `admin` on each
 file. No other recipient is inferred from the source pack. Production account
 names in the original meeting are not assumed to exist locally.
@@ -1528,7 +1528,7 @@ from original `roomId`/`roomName`; existing destination names win. The room ID i
 preserved without deriving it again from this installation's pepper.
 
 Operator-volume seeding preserves that lookup and runs
-`cassini-operator clear-meeting-metadata` offline to discard only source-bound
+`zirmeto-operator clear-meeting-metadata` offline to discard only source-bound
 Nextcloud file IDs. It requires an image containing that command. Never remove
 the whole meetings database to rebuild the index: it now contains user edits.
 Stop the operator before copying/restoring SQLite files and retain a coherent
@@ -1539,15 +1539,15 @@ database backup because the old opener deletes unknown database versions.
 
 Capture the **entire persistent-volume root** from the Docker host running the
 production ExApp (which may differ from the Nextcloud host). The standard mount
-is `/nc_app_gocassini_data`; confirm it before copying:
+is `/nc_app_zirmeto_data`; confirm it before copying:
 
 ```bash
 # On the production Docker host; adjust the container name if necessary.
-docker inspect nc_app_gocassini --format '{{range .Mounts}}{{println .Destination .Source}}{{end}}'
+docker inspect nc_app_zirmeto --format '{{range .Mounts}}{{println .Destination .Source}}{{end}}'
 ```
 
-The required local shape is `nc_app_gocassini_data/operator/jobs/` plus a nonempty
-`nc_app_gocassini_data/operator/jobs.sqlite3`. Keep all per-attempt directories
+The required local shape is `nc_app_zirmeto_data/operator/jobs/` plus a nonempty
+`nc_app_zirmeto_data/operator/jobs.sqlite3`. Keep all per-attempt directories
 under `jobs/`, including raw media, intermediate outputs, and logs. Also retain
 other volume contents: annotation databases, any SQLite `-wal`/`-shm` sidecars,
 settings, models, and any legacy `site/` directory. Do not copy
@@ -1557,20 +1557,20 @@ and assemble the expected layout from the actual durable paths.
 
 For a consistent manual capture, arrange a maintenance window with no active
 recordings or processing and wait for annotation synchronization to finish.
-The following **production-host Bash** example stops Cassini during the copy;
+The following **production-host Bash** example stops Zirmeto during the copy;
 Nextcloud itself stays running. It uses a new directory for each capture and
 restarts the container even if the copy fails:
 
 ```bash
 set -euo pipefail
 umask 077
-snapshot_dir="$(mktemp -d "$HOME/cassini-operator-snapshot.XXXXXX")"
-mkdir "$snapshot_dir/nc_app_gocassini_data"
-trap 'docker start nc_app_gocassini >/dev/null' EXIT
-docker stop nc_app_gocassini >/dev/null
-docker cp nc_app_gocassini:/nc_app_gocassini_data/. \
-  "$snapshot_dir/nc_app_gocassini_data/"
-docker start nc_app_gocassini >/dev/null
+snapshot_dir="$(mktemp -d "$HOME/zirmeto-operator-snapshot.XXXXXX")"
+mkdir "$snapshot_dir/nc_app_zirmeto_data"
+trap 'docker start nc_app_zirmeto >/dev/null' EXIT
+docker stop nc_app_zirmeto >/dev/null
+docker cp nc_app_zirmeto:/nc_app_zirmeto_data/. \
+  "$snapshot_dir/nc_app_zirmeto_data/"
+docker start nc_app_zirmeto >/dev/null
 trap - EXIT
 printf 'Snapshot directory: %s\n' "$snapshot_dir"
 ```
@@ -1582,7 +1582,7 @@ from the **local repo root**, using a fresh destination:
 ```bash
 umask 077
 mkdir -p harness/runtime/seed/operator-prod
-scp -r operator@production-docker-host:/absolute/snapshot/path/nc_app_gocassini_data \
+scp -r operator@production-docker-host:/absolute/snapshot/path/nc_app_zirmeto_data \
   harness/runtime/seed/operator-prod/
 ```
 
@@ -1590,7 +1590,7 @@ The seed argument is the extracted volume root, **not** its `operator/` child or
 its parent snapshot directory:
 
 ```text
-harness/runtime/seed/operator-prod/nc_app_gocassini_data/
+harness/runtime/seed/operator-prod/nc_app_zirmeto_data/
   operator/
     jobs.sqlite3
     jobs/
@@ -1605,8 +1605,8 @@ source before startup and bind-mounts it read-only for the copy. It refuses
 `--resume`, since a seed belongs to a fresh volume.
 
 ```bash
-./bin/cassini dev stack up --cassini installed-exapp \
-  --seed-operator /absolute/path/to/nc_app_gocassini_data
+./bin/zirmeto-nc dev stack up --zirmeto installed-exapp \
+  --seed-operator /absolute/path/to/nc_app_zirmeto_data
 ```
 
 Keep enough free Docker storage for the copied volume and new recordings.
@@ -1635,16 +1635,16 @@ both locally without starting containers:
 ```bash
 python3 harness/bin/validate-seeds.py \
   --published harness/runtime/seed/prod \
-  --operator harness/runtime/seed/operator-prod/nc_app_gocassini_data
+  --operator harness/runtime/seed/operator-prod/nc_app_zirmeto_data
 ```
 
 Then start a fresh installed ExApp with both seeds:
 
 ```bash
-./bin/cassini dev stack up --cassini installed-exapp --build \
+./bin/zirmeto-nc dev stack up --zirmeto installed-exapp --build \
   --seed-published harness/runtime/seed/prod \
-  --seed-operator harness/runtime/seed/operator-prod/nc_app_gocassini_data
-./bin/cassini dev stack status
+  --seed-operator harness/runtime/seed/operator-prod/nc_app_zirmeto_data
+./bin/zirmeto-nc dev stack status
 ```
 
 `--build` builds the local ExApp image; omit it if the expected local image
@@ -1657,7 +1657,7 @@ Startup restores the operator volume first, then imports the published pack and
 rebuilds destination indexes. Check that preflight and the published-seed admin
 listing verification succeed. Open `http://127.0.0.1:28080/` (or your configured
 harness URL), log in as `admin` / `admin` with default credentials, and check the
-Cassini recordings and Operator job history. Imported recordings have local
+Zirmeto recordings and Operator job history. Imported recordings have local
 read-only shares for `admin`; original production shares and users are not
 recreated. Use locally recorded meetings for permission tests.
 
@@ -1727,7 +1727,7 @@ Common runtime outputs:
 - `harness/runtime/last_call_url`
 - `harness/runtime/last_room_token`
 - `harness/runtime/generated/*` remote/full-profile rendered config
-- `/tmp/gocassini-*` CI outputs and logs
+- `/tmp/zirmeto-*` CI outputs and logs
 - `/tmp/sessions/<meeting_id>/` recorder session artifacts
 - generated media under `harness/media/processed/...`
 
@@ -1739,31 +1739,31 @@ Bare `down` removes containers but keeps volumes. `--resume` recreates the
 resolved containers and mounts those retained volumes:
 
 ```bash
-./bin/cassini dev stack down
-./bin/cassini dev stack up --resume
+./bin/zirmeto-nc dev stack down
+./bin/zirmeto-nc dev stack up --resume
 ```
 
 Stop containers and keep those exact containers resumable:
 
 ```bash
-./bin/cassini dev stack down --suspend
-./bin/cassini dev stack up --resume
+./bin/zirmeto-nc dev stack down --suspend
+./bin/zirmeto-nc dev stack up --resume
 ```
 
 Remove current project containers and volumes:
 
 ```bash
-./bin/cassini dev stack down --volumes
+./bin/zirmeto-nc dev stack down --volumes
 ```
 
 Remove all known harness-owned resources, including installed ExApp containers
 and volumes:
 
 ```bash
-./bin/cassini dev stack down --full
+./bin/zirmeto-nc dev stack down --full
 ```
 
 If a stack was created with a non-default `PROJECT_NAME`, keep that environment
 set for project-scoped `status`, `down`, `--resume`, or `--volumes` operations.
 `--full` also sweeps the default harness projects (`spreedtest` and
-`cassini-exapp-test`) in addition to the current `PROJECT_NAME`.
+`zirmeto-exapp-test`) in addition to the current `PROJECT_NAME`.

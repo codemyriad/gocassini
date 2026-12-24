@@ -12,12 +12,12 @@ import (
 // local sealed file in its container and in nothing else. Backfill must tell
 // that apart from the rerun that never published — by the audio digest.
 
-// showAudioCLI answers `cassini annotate show` with the file's first word as its
+// showAudioCLI answers `zirmeto-nc annotate show` with the file's first word as its
 // audio digest, so "<audio> +marks" is a marked copy of the same audio.
 func showAudioCLI(t *testing.T) string {
 	t.Helper()
-	return fakeCassini(t, `read -r audio _ < "$3"
-printf '{"format":"cassini.annotate.result.v1","annotations":null,"resolved":true,"audioOpusSha256":"%s","containerSha256":"x"}' "$audio"`)
+	return fakeZirmeto(t, `read -r audio _ < "$3"
+printf '{"format":"zirmeto.annotate.result.v1","annotations":null,"resolved":true,"audioOpusSha256":"%s","containerSha256":"x"}' "$audio"`)
 }
 
 // stubArchiveCopy reads back an archive copy holding content.
@@ -47,7 +47,7 @@ func rowSourceAndDigest(t *testing.T, f *backfillFixture, opusName string) (stri
 func TestBackfillAcceptsAMarkedArchiveCopyOfTheSameAudio(t *testing.T) {
 	f := newBackfillFixture(t)
 	f.writeCurrent(t, "JOB1", "sealed-audio-bytes", ingestTranscript)
-	f.rt.cfg.CassiniBin = showAudioCLI(t)
+	f.rt.cfg.ZirmetoBin = showAudioCLI(t)
 	// Marked since delivery: the bytes, and the checksum the write stamped, are
 	// no longer the sealed file's. The audio is.
 	const marked = "sealed-audio-bytes +marks"
@@ -86,7 +86,7 @@ func TestBackfillStillRefusesABundleWhoseAudioDiffers(t *testing.T) {
 	f := newBackfillFixture(t)
 	f.writeCurrent(t, "JOB1", "rebuilt-audio-never-published", `{"version":"transcript.words.v1","segments":[
 	  {"id":"seg_9999","speaker":"S1","startMs":1000,"endMs":2000,"text":"undelivered rewording","words":[]}]}`)
-	f.rt.cfg.CassiniBin = showAudioCLI(t)
+	f.rt.cfg.ZirmetoBin = showAudioCLI(t)
 	archive, _ := stubArchiveCopy(t, "delivered +marks")
 
 	report, err := f.rt.backfillSearchIndex(context.Background(),
@@ -96,7 +96,7 @@ func TestBackfillStillRefusesABundleWhoseAudioDiffers(t *testing.T) {
 	}
 	// The CLI was asked — so the refusal is a verdict on the audio, not a
 	// comparison that never happened.
-	if args, _ := os.ReadFile(f.rt.cfg.CassiniBin + ".args"); !strings.Contains(string(args), canonicalOpusPath(f.workRoot, "JOB1")) {
+	if args, _ := os.ReadFile(f.rt.cfg.ZirmetoBin + ".args"); !strings.Contains(string(args), canonicalOpusPath(f.workRoot, "JOB1")) {
 		t.Fatalf("the local recording's audio digest was never read: %q", args)
 	}
 	if report.Indexed != 1 {

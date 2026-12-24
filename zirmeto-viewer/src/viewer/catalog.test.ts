@@ -328,23 +328,23 @@ describe("validateMeetingCatalog", () => {
 
   it("resolves the catalog against window.__CASSINI_VIEWER_BASE__ in the embedded build", async () => {
     // On AppAPI's embedded page the SPA runs at the Nextcloud route
-    // /index.php/apps/app_api/embedded/gocassini/viewer, but the published
+    // /index.php/apps/app_api/embedded/zirmeto/viewer, but the published
     // archive (catalog + recordings) is served by the operator THROUGH the
     // proxy at <base>published/, where <base> is the proxy base
     // src/embedded.ts captured into window.__CASSINI_VIEWER_BASE__. Resolving
     // relative to the embedded-page pathname would 404; the viewer-base branch
     // must win.
     const viewerBase =
-      "http://nextcloud.example.com/index.php/apps/app_api/proxy/gocassini/";
+      "http://nextcloud.example.com/index.php/apps/app_api/proxy/zirmeto/";
     const calls: string[] = [];
     globalThis.window = {
       location: {
-        href: "http://nextcloud.example.com/index.php/apps/app_api/embedded/gocassini/viewer",
+        href: "http://nextcloud.example.com/index.php/apps/app_api/embedded/zirmeto/viewer",
       },
       __CASSINI_VIEWER_BASE__: viewerBase,
     } as Window;
     const wantCatalogUrl =
-      "http://nextcloud.example.com/index.php/apps/app_api/proxy/gocassini/published/catalog.json";
+      "http://nextcloud.example.com/index.php/apps/app_api/proxy/zirmeto/published/catalog.json";
     const fetchMock = vi.fn(async (input: string | URL) => {
       const url = String(input);
       calls.push(url);
@@ -377,7 +377,7 @@ describe("validateMeetingCatalog", () => {
     });
     // audioPath follows the fetched catalog's response.url automatically.
     expect(catalog?.meetings[0]?.audioPath).toBe(
-      "http://nextcloud.example.com/index.php/apps/app_api/proxy/gocassini/published/meeting-x.opus",
+      "http://nextcloud.example.com/index.php/apps/app_api/proxy/zirmeto/published/meeting-x.opus",
     );
     expect(calls).toEqual([wantCatalogUrl]);
   });

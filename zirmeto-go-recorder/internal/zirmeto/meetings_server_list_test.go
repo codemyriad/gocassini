@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"fmt"
@@ -25,7 +25,7 @@ func serveMeetingsList(t *testing.T, body func(query string) string) func(http.R
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 		fmt.Fprint(w, body(r.URL.RawQuery))
 	}
 }

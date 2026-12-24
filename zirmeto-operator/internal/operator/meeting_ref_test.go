@@ -50,10 +50,10 @@ func TestMeetingIDIsNeitherAPathNorAFileName(t *testing.T) {
 }
 
 func TestMeetingFormatSetsContentType(t *testing.T) {
-	if got := meetingContentType("CassiniRecordings/meetings/x.json"); got != "application/json" {
+	if got := meetingContentType("ZirmetoRecordings/meetings/x.json"); got != "application/json" {
 		t.Fatalf("json content type = %q", got)
 	}
-	if got := meetingContentType("CassiniRecordings/meetings/x.opus"); got != ncRecordingsContentType {
+	if got := meetingContentType("ZirmetoRecordings/meetings/x.opus"); got != ncRecordingsContentType {
 		t.Fatalf("opus content type = %q", got)
 	}
 }

@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // Round trips through real packed .opus files. The op semantics in isolation
@@ -24,7 +24,7 @@ import (
 // marks land in the manifest, that nothing else in the file moves, and that the
 // result document and exit codes are the ones the operator reads.
 
-// operatorAnnotateResult mirrors cassini-operator's annotateResult field for
+// operatorAnnotateResult mirrors zirmeto-operator's annotateResult field for
 // field (internal/operator/annotate_cli.go). The operator decodes this
 // command's stdout into that struct; decoding into a copy here pins the
 // contract from this side.
@@ -70,7 +70,7 @@ func decodeAnnotateResult(t *testing.T, stdout string) operatorAnnotateResult {
 	if err := json.Unmarshal([]byte(stdout), &result); err != nil {
 		t.Fatalf("decode result into the operator's shape: %v\n%s", err, stdout)
 	}
-	if result.Format != "cassini.annotate.result.v1" {
+	if result.Format != "zirmeto.annotate.result.v1" {
 		t.Fatalf("format = %q", result.Format)
 	}
 	return result
@@ -827,10 +827,10 @@ func TestAnnotateUsageErrors(t *testing.T) {
 		})
 	}
 
-	if code, stdout, _ := runAnnotateForTest("", "--help"); code != 0 || !strings.Contains(stdout, "cassini annotate apply") {
+	if code, stdout, _ := runAnnotateForTest("", "--help"); code != 0 || !strings.Contains(stdout, "zirmeto-nc annotate apply") {
 		t.Errorf("annotate --help: exit %d stdout %q", code, stdout)
 	}
-	if code, _, stderr := runAnnotateForTest("", "apply", "--help"); code != 0 || !strings.Contains(stderr, "cassini annotate apply") {
+	if code, _, stderr := runAnnotateForTest("", "apply", "--help"); code != 0 || !strings.Contains(stderr, "zirmeto-nc annotate apply") {
 		t.Errorf("annotate apply --help: exit %d stderr %q", code, stderr)
 	}
 	var stdout, stderr bytes.Buffer

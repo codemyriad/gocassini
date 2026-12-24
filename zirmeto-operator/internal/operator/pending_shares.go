@@ -18,7 +18,7 @@ import (
 // A recording reaches its audience through Nextcloud shares, and Nextcloud
 // lets an account — or an administrator, for everyone — require that shared
 // files be accepted by hand before they appear. Such a recording is in nobody's
-// list until the person accepts it, and nothing in Cassini said so. And where
+// list until the person accepts it, and nothing in Zirmeto said so. And where
 // a sharing policy refused the person outright, the meeting was simply
 // missing for them, with no way to tell that from "nothing was recorded".
 //
@@ -214,7 +214,7 @@ func (rt *Runtime) recordingNotices(ctx context.Context, jobIDs []string) []reco
 
 // pendingRecordingJobID says which published meeting a pending share is for,
 // or false for any other pending share — a document a colleague shared, a
-// folder — which this never mentions. The file must be Cassini's: the
+// folder — which this never mentions. The file must be Zirmeto's: the
 // recordings owner's, and a meeting file. Which meeting is decided by its
 // Nextcloud id in the lifecycle ledger (byFileID), or for a file from before
 // readable names, by its <id>.<ext> name.

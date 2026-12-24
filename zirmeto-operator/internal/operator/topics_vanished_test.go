@@ -121,7 +121,7 @@ func topicTestMissingSince(t *testing.T, s *topicsService, name string) int64 {
 // never runs for it. The reconciler removes its topic data once a listing of
 // the folder it was last listed in has stopped naming it and a lookup of the
 // recording agrees, at two passes some minutes apart.
-func TestTopicsReconcileForgetsAMeetingDeletedOutsideCassini(t *testing.T) {
+func TestTopicsReconcileForgetsAMeetingDeletedOutsideZirmeto(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
 	gone := topicTestLeftovers(t, s, "job-gone")
@@ -234,13 +234,13 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 		"the listing is empty and its meetings folder is not there": {empty, notThere, folderNotThere},
 		"the listing is empty and its meetings folder cannot be looked up": {empty, notThere,
 			func(context.Context) (int64, error) {
-				return 0, errors.New("PROPFIND CassiniRecordings/meetings -> 503")
+				return 0, errors.New("PROPFIND ZirmetoRecordings/meetings -> 503")
 			}},
 		"the listing is empty and its meetings folder cannot be looked up from here": {empty, notThere, nil},
 		"the listing is minutes old and its meetings folder is not there":            {other, notThere, folderNotThere},
 		"the listing is minutes old and its meetings folder cannot be looked up": {other, notThere,
 			func(context.Context) (int64, error) {
-				return 0, errors.New("PROPFIND CassiniRecordings/meetings -> 503")
+				return 0, errors.New("PROPFIND ZirmetoRecordings/meetings -> 503")
 			}},
 		"the listing names it": {func(context.Context) ([]searchBackfillTarget, error) {
 			return []searchBackfillTarget{{"job-a", meetingFormatOpus}}, nil
@@ -271,7 +271,7 @@ func TestTopicsReconcileKeepsTopicDataItCannotProveGone(t *testing.T) {
 
 // A row queued for a meeting after its retirement ran (the backfill command
 // in a second process can do that) has no one left to remove it. Its
-// tombstone says Cassini took the recording away, so no lookup is needed.
+// tombstone says Zirmeto took the recording away, so no lookup is needed.
 func TestTopicsReconcileForgetsARowLeftAfterRetirement(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	ctx := context.Background()
@@ -355,7 +355,7 @@ func TestTopicsReconcileScrubsReceiptsLeftAloneForADeletedMeeting(t *testing.T) 
 // Deleting the last recording in Nextcloud Files leaves an empty listing.
 // The recording is then looked up like any other the listing does not name,
 // and its topic data goes once a later check finds it gone too.
-func TestTopicsReconcileForgetsTheLastRecordingDeletedOutsideCassini(t *testing.T) {
+func TestTopicsReconcileForgetsTheLastRecordingDeletedOutsideZirmeto(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	gone := topicTestLeftovers(t, s, "job-gone")
 	seenInTopicTestFolder(t, s, 7, gone)
@@ -469,7 +469,7 @@ func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(
 	stale := func(context.Context) ([]searchBackfillTarget, error) {
 		return []searchBackfillTarget{{"job-other", meetingFormatOpus}}, nil
 	}
-	noAnswer := errors.New("PROPFIND CassiniRecordings/meetings -> 503")
+	noAnswer := errors.New("PROPFIND ZirmetoRecordings/meetings -> 503")
 	type after struct {
 		id  int64
 		err error
@@ -523,7 +523,7 @@ func TestTopicsReconcileKeepsTopicDataWhenTheMeetingsFolderGoesDuringTheLookups(
 }
 
 // A meeting with a tombstone goes whatever the lookups of the others say:
-// Cassini itself took its recording away.
+// Zirmeto itself took its recording away.
 func TestTopicsReconcileForgetsARetiredMeetingWhenTheLookupsAreNotTrusted(t *testing.T) {
 	s, _ := newTopicsTestService(t)
 	there := topicTestLeftovers(t, s, "job-a")

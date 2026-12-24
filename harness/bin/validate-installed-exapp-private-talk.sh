@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Validate recordings against an already AppAPI/HaRP-installed Cassini ExApp.
+# Validate recordings against an already AppAPI/HaRP-installed Zirmeto ExApp.
 
 set -euo pipefail
 
@@ -16,8 +16,8 @@ RUN_COUNT=2
 CONVERSATION="admin"
 MEDIA_PREFIX=""
 EXPECT_BUILD_BLOCKED=0
-PROJECT_NAME="${PROJECT_NAME:-cassini-exapp-test}"
-LOG_DIR="${LOG_DIR:-/tmp/cassini-installed-validation-$(date -u +%Y%m%dT%H%M%S)-$$}"
+PROJECT_NAME="${PROJECT_NAME:-zirmeto-exapp-test}"
+LOG_DIR="${LOG_DIR:-/tmp/zirmeto-installed-validation-$(date -u +%Y%m%dT%H%M%S)-$$}"
 ADMIN_USER="${ADMIN_USER:-admin}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
 
@@ -44,7 +44,7 @@ Options:
   --conversation <name>           play-private conversation. Default: admin
   --media-prefix <path>            Existing IVF/OGG prefix used for all participants
   --expect-build-blocked          Require retained capture plus immediate build/blocked
-  --project-name <name>           Harness Compose project. Default: cassini-exapp-test
+  --project-name <name>           Harness Compose project. Default: zirmeto-exapp-test
   --log-dir <path>                Retained evidence directory
 EOF
 }
@@ -93,7 +93,7 @@ normalize_base_url() {
 }
 
 BASE_URL="$(normalize_base_url "$NEXTCLOUD_HOST")"
-PROXY_URL="$BASE_URL/index.php/apps/app_api/proxy/gocassini"
+PROXY_URL="$BASE_URL/index.php/apps/app_api/proxy/zirmeto"
 CATALOG_URL="$PROXY_URL/published/catalog.json"
 MEETINGS_LIST_URL="$PROXY_URL/published/meetings-list"
 SEARCH_URL="$PROXY_URL/published/search"
@@ -118,7 +118,7 @@ write_summary() {
   local rc="$1" image_id="unknown"
   (( SUMMARY_WRITTEN == 0 )) || return 0
   if command -v docker >/dev/null 2>&1; then
-    image_id="$(docker inspect nc_app_gocassini --format '{{.Image}}' 2>/dev/null || echo unknown)"
+    image_id="$(docker inspect nc_app_zirmeto --format '{{.Image}}' 2>/dev/null || echo unknown)"
   fi
   jq -s \
     --arg nextcloud "$BASE_URL" \
@@ -174,7 +174,7 @@ received_recording_path() {
       def names_job: endswith($id + ".opus")
         or ((capture("\\((?<end>[A-Za-z0-9_-]{6,})\\)\\.opus$") // null) as $m
             | $m != null and ($id | endswith($m.end)));
-      [.ocs.data[]? | select(.uid_file_owner == "cassini" and .item_type == "file")
+      [.ocs.data[]? | select(.uid_file_owner == "zirmeto" and .item_type == "file")
         | (.path // .file_target // "") | select(names_job)] | first // empty'
 }
 
@@ -199,7 +199,7 @@ assert_files_source() {
   [[ -z "$range" ]] || request+=(-H "Range: $range")
   code="$("${request[@]}" "$url")" || return 1
   [[ "$code" == 200 || "$code" == 206 ]] || return 1
-  grep -Eiq "^X-Cassini-Meeting-Source:[[:space:]]*nextcloud-files[[:space:]]*\r?$" "$headers"
+  grep -Eiq "^X-Zirmeto-Meeting-Source:[[:space:]]*nextcloud-files[[:space:]]*\r?$" "$headers"
 }
 
 validate_files_archive_entry() {
@@ -236,7 +236,7 @@ validate_meetings_list_endpoint() {
 # AppAPI proxy and needing NO published recording — so it runs on every PR,
 # including the --expect-build-blocked variant where nothing is ever published.
 #
-# The load-bearing assertion is the filtered one. Nothing else Cassini serves
+# The load-bearing assertion is the filtered one. Nothing else Zirmeto serves
 # through the proxy carries a query string, so that AppAPI forwards it was only
 # ever established by reading its ExAppProxyController -- never by observing it
 # on a supported Nextcloud. A stripped query is invisible to every unit test in
@@ -269,13 +269,13 @@ validate_search_finds_the_published_meeting() {
 # ever published.
 #
 # The load-bearing assertion is the same one the meetings list makes, for the
-# same reason: nothing else Cassini serves through the proxy carried a query
+# same reason: nothing else Zirmeto serves through the proxy carried a query
 # string before D-701, and a stripped query fails OPEN. Here it is proved by a
 # query the server can only reject if it actually received it.
 validate_search_contract() {
   local results="$LOG_DIR/search-contract.json" code
 
-  fetch_json "$SEARCH_URL?q=cassini" "$results" false || fail "cannot reach the search route"
+  fetch_json "$SEARCH_URL?q=zirmeto" "$results" false || fail "cannot reach the search route"
   jq -e 'has("hits") and has("coverage")' "$results" >/dev/null \
     || fail "search did not answer with hits and coverage"
   jq -e '.hits | type == "array"' "$results" >/dev/null \
@@ -471,12 +471,12 @@ validate_blocked_run_bundle() {
   local label="$1" run_path manifest recording_path recording_bytes audio_packets detail build_log_path build_log_bytes container_log
   run_path="$(jq -er '.artifact_run_path' <<<"$RUN_BLOCKED_SUMMARY")" \
     || fail "$label blocked job has no run path"
-  manifest="$LOG_DIR/run-${label}.cassini.json"
-  docker exec nc_app_gocassini cat "$run_path/cassini.json" >"$manifest" \
+  manifest="$LOG_DIR/run-${label}.zirmeto.json"
+  docker exec nc_app_zirmeto cat "$run_path/zirmeto.json" >"$manifest" \
     || fail "$label blocked run manifest is not readable"
   jq -e '
     .kind == "run"
-    and .version == "cassini.run.v1"
+    and .version == "zirmeto.run.v1"
     and .state == "ready"
     and .stage == "ready"
     and .source_mode == "talk"
@@ -485,12 +485,12 @@ validate_blocked_run_bundle() {
   recording_path="$(jq -er '.recording.path' "$manifest")"
   [[ "$recording_path" != /* && "$recording_path" != *..* ]] \
     || fail "$label blocked run manifest has unsafe recording path: $recording_path"
-  docker exec nc_app_gocassini test -s "$run_path/$recording_path" \
+  docker exec nc_app_zirmeto test -s "$run_path/$recording_path" \
     || fail "$label blocked recording is missing or empty"
-  recording_bytes="$(docker exec nc_app_gocassini stat -c %s "$run_path/$recording_path")"
+  recording_bytes="$(docker exec nc_app_zirmeto stat -c %s "$run_path/$recording_path")"
   [[ "$recording_bytes" =~ ^[1-9][0-9]*$ ]] \
     || fail "$label blocked recording size is invalid: $recording_bytes"
-  docker exec nc_app_gocassini ffprobe -v error -select_streams a:0 \
+  docker exec nc_app_zirmeto ffprobe -v error -select_streams a:0 \
     -count_packets -show_entries stream=codec_type,nb_read_packets -of json \
     "$run_path/$recording_path" >"$LOG_DIR/run-${label}.audio-streams.json" \
     || fail "$label blocked recording failed audio-stream metadata probe"
@@ -507,13 +507,13 @@ validate_blocked_run_bundle() {
   build_log_path="$(jq -er --argjson attempt "$(jq -r '.job.current_attempt_number' "$detail")" \
     '.attempts[] | select(.attempt_number == $attempt) | .build_log_path' "$detail")" \
     || fail "$label blocked attempt has no build log path"
-  docker exec nc_app_gocassini test -f "$build_log_path" \
+  docker exec nc_app_zirmeto test -f "$build_log_path" \
     || fail "$label blocked build log does not exist"
-  build_log_bytes="$(docker exec nc_app_gocassini stat -c %s "$build_log_path")"
+  build_log_bytes="$(docker exec nc_app_zirmeto stat -c %s "$build_log_path")"
   [[ "$build_log_bytes" == "0" ]] \
     || fail "$label blocked build invoked the transcription CLI (build log is ${build_log_bytes} bytes)"
   container_log="$LOG_DIR/container-${label}.log"
-  docker logs nc_app_gocassini >"$container_log" 2>&1 \
+  docker logs nc_app_zirmeto >"$container_log" 2>&1 \
     || fail "$label cannot read installed ExApp log"
   grep -F "build blocked id=$RUN_JOB_ID" "$container_log" \
     | grep -F "resource governor: CUDA runtime unavailable" >/dev/null \
@@ -573,7 +573,7 @@ run_private_job() {
     --duration "$DURATION"
   )
   [[ -z "$MEDIA_PREFIX" ]] || play_args+=(--media-prefix "$MEDIA_PREFIX")
-  (cd "$REPO_ROOT" && ./bin/cassini dev play-private "${play_args[@]}") \
+  (cd "$REPO_ROOT" && ./bin/zirmeto-nc dev play-private "${play_args[@]}") \
     > >(tee "$LOG_DIR/playback-${label}.log") \
     2> >(tee "$LOG_DIR/playback-${label}.err" >&2)
 
@@ -598,7 +598,7 @@ run_private_job() {
   fi
 }
 
-log "Validating installed Cassini ExApp at $PROXY_URL"
+log "Validating installed Zirmeto ExApp at $PROXY_URL"
 log "Evidence directory: $LOG_DIR"
 ensure_nextcloud_host_trusted "$(base_url_host)"
 curl -fsS "$PROXY_URL/api/v1/welcome" | grep -q '"version":1' || fail "welcome route did not return version=1"
@@ -650,7 +650,7 @@ printf '[validate] existing catalog ids: %s\n' "${previous_catalog_ids[*]:-(none
 log "Preparing private playback scaffold"
 scaffold_args=(--scaffold-only --nextcloud-host "$NEXTCLOUD_HOST")
 [[ -z "$MEDIA_PREFIX" ]] || scaffold_args+=(--media-prefix "$MEDIA_PREFIX")
-(cd "$REPO_ROOT" && ./bin/cassini dev play-private "${scaffold_args[@]}") \
+(cd "$REPO_ROOT" && ./bin/zirmeto-nc dev play-private "${scaffold_args[@]}") \
   > >(tee "$LOG_DIR/scaffold.log") \
   2> >(tee "$LOG_DIR/scaffold.err" >&2)
 
@@ -681,7 +681,7 @@ for run in $(seq 1 "$RUN_COUNT"); do
   if [[ "${CASSINI_VALIDATE_READINESS:-0}" == 1 ]]; then
     if (( run > 1 )); then
       "${COMPOSE[@]}" restart nextcloud >/dev/null
-      docker restart nc_app_gocassini >/dev/null
+      docker restart nc_app_zirmeto >/dev/null
       for ((attempt=0; attempt<60; attempt++)); do
         if curl -fsS "${AUTH[@]}" "$PROXY_URL/operator/health" >"$LOG_DIR/readiness-restarted.json" 2>/dev/null; then break; fi
         sleep 2
@@ -737,9 +737,9 @@ done
 archive_summary="$($VALIDATOR catalog-contains "${contains_args[@]}")" \
   || fail "archive preservation check failed"
 # Archive preservation in Files itself. This used to read
-# Cassini/Recordings/catalog.json over WebDAV as $ADMIN_USER, which only worked
+# Zirmeto/Recordings/catalog.json over WebDAV as $ADMIN_USER, which only worked
 # while `admin` was the recordings owner: the authoritative index is owner-only
-# on purpose (D-532 moved ownership to `cassini`, D-554 made the ACL
+# on purpose (D-532 moved ownership to `zirmeto`, D-554 made the ACL
 # unconditional), so that read is a 404 now and asserting on it would be
 # asserting the archive index leaks.
 #

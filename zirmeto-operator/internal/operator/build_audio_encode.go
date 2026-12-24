@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// Audio encode policies of `cassini build --audio-encode` (D-850). The operator
+// Audio encode policies of `zirmeto-nc build --audio-encode` (D-850). The operator
 // only ever repeats a policy a previous build recorded; it never picks one.
 const (
 	// audioEncodeLegacy is what every bundle without an audioEncode record was

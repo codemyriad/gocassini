@@ -6,11 +6,11 @@ import (
 	"encoding/hex"
 	"sort"
 
-	"cassini-annotations/topicterms"
+	"zirmeto-annotations/topicterms"
 )
 
 // SpeakerKeyEnv names the variable that carries the deployment's key for
-// speaker-term hashes. cassini-operator keeps the key in its annotations
+// speaker-term hashes. zirmeto-operator keeps the key in its annotations
 // database, beside the identities it already holds, and never in the
 // disposable vectors file the hashes are stored in.
 const SpeakerKeyEnv = "CASSINI_TOPICS_SPEAKER_KEY"
@@ -19,7 +19,7 @@ const SpeakerKeyEnv = "CASSINI_TOPICS_SPEAKER_KEY"
 // labels, so a caller can keep people's names out of words it shows. Keyed:
 // a plain hash of a first name is reversed with a list of names. A term is a
 // run of at least three letters, digits or marks, lower-cased
-// (topicterms.Split): the rule cassini-operator names proposals with. With no key
+// (topicterms.Split): the rule zirmeto-operator names proposals with. With no key
 // it returns nothing.
 func SpeakerTermHashes(key []byte, labels []string) []string {
 	if len(key) == 0 {

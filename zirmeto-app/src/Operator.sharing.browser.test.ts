@@ -184,7 +184,7 @@ function serveReshare(recording: ReturnType<typeof job>, answer: "fixed" | "fail
     const path = decodeURIComponent(new URL(String(input), location.href).pathname);
     if (init?.method === "POST") {
       posts.push(path);
-      if (answer === "fails") return Response.json({ error: "Cassini could not share the meeting again: Nextcloud recording shares are not ready" }, { status: 502 });
+      if (answer === "fails") return Response.json({ error: "Zirmeto could not share the meeting again: Nextcloud recording shares are not ready" }, { status: 502 });
       reshared = true;
       return Response.json({ sharing: { status: "complete", skipped: [] } });
     }
@@ -312,7 +312,7 @@ it("keeps a pending re-share's answer with the run it was made for", async () =>
   await expect.element(page.getByRole("heading", { name: "Beta" })).toBeVisible();
   // Alpha's request is still pending: Beta shows no spinner of its own.
   expect(document.querySelector(".op-detail-pane .loading")).toBeNull();
-  answer(Response.json({ error: "Cassini could not share the meeting again." }, { status: 502 }));
+  answer(Response.json({ error: "Zirmeto could not share the meeting again." }, { status: 502 }));
   await new Promise(resolve => setTimeout(resolve, 200));
   expect(document.querySelector(".op-detail-pane")?.textContent).not.toContain("could not share the meeting again");
   expect(document.querySelector(".op-detail-pane .loading")).toBeNull();

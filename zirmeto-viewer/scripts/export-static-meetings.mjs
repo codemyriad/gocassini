@@ -1246,7 +1246,7 @@ export function portableRoomFields(portable) {
 }
 
 // summaryAttachmentName is what the packer files the generated meeting summary
-// under (internal/cassini/portable_meeting.go), and what every reader — the Go
+// under (internal/zirmeto/portable_meeting.go), and what every reader — the Go
 // one in internal/inspect, readPortableSummaryMarkdown in src/viewer/portable.ts
 // — matches on.
 const summaryAttachmentName = "summary.md";
@@ -1266,7 +1266,7 @@ const summaryAttachmentName = "summary.md";
 // knows; `wordCount: 0` would be a claim that the meeting has no words.
 //
 // The count is the DEFAULT raw transcript's, which is the same one
-// `cassini meetings context` reports (internal/inspect/extract_meeting.go), so
+// `zirmeto-nc meetings context` reports (internal/inspect/extract_meeting.go), so
 // a Prepare total matches the bundle the agent is eventually handed.
 //
 // It is counted from the decoded body, not read from the index entry's declared
@@ -1369,7 +1369,7 @@ export function userPortableTitle(portable) {
 // preferredPortableTitle returns the title embedded in a portable meeting's
 // manifest when it is a real human-readable name (e.g. the Talk room name the
 // operator resolved at recording time, D-462). Packer defaults — the meeting
-// id echoed back or the generic "Cassini Meeting" — yield "" so the caller
+// id echoed back or the generic "Zirmeto Meeting" — yield "" so the caller
 // falls back to id-derived naming.
 export function preferredPortableTitle(portable, meetingId) {
   const raw = typeof portable?.meeting?.title === "string" ? portable.meeting.title.trim() : "";
@@ -1379,7 +1379,7 @@ export function preferredPortableTitle(portable, meetingId) {
   if (raw === meetingId || raw === stripVariantSuffix(meetingId)) {
     return "";
   }
-  if (raw === "Cassini Meeting") {
+  if (raw === "Zirmeto Meeting") {
     return "";
   }
   return raw;

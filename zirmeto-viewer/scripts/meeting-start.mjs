@@ -1,5 +1,5 @@
 // When a meeting happened, read from a decoded portable meeting, by the format
-// spec's "When the meeting happened" (cassini-format SPEC.md). One copy of the
+// spec's "When the meeting happened" (zirmeto-format SPEC.md). One copy of the
 // rule, shared by the exporters (Node) and the viewer (bundled by Vite); the
 // Docker images copy this file next to export-static-meetings.mjs.
 //

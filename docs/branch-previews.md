@@ -1,6 +1,6 @@
 # Branch previews
 
-Per-branch deployments of the Cassini viewer live at
+Per-branch deployments of the Zirmeto viewer live at
 `https://view.meetings.codemyriad.io/<encoded-branch>/`. Slashes in branch
 names are encoded as `--`, so `feat/foo-bar` becomes `feat--foo-bar`.
 
@@ -10,7 +10,7 @@ publish paths:
 - **UI-only preview** — rebuilds the viewer with main's processed meetings
   as the source. Cheap, runs on a GitHub-hosted runner, parallel across
   branches. Triggered automatically when viewer/workflow files change.
-- **Processing preview** — builds a GPU `cassini-bin`, downloads the latest
+- **Processing preview** — builds a GPU `zirmeto-bin`, downloads the latest
   N raw recordings, runs STT on the self-hosted GPU runner, then
   publishes per-branch meeting artifacts alongside the viewer. **Opt-in
   only.** Serialized on the single GPU.
@@ -75,8 +75,8 @@ must provide:
 
 - NVIDIA driver + CUDA 12.x + cuDNN 9.x runtime libraries reachable via
   `ldconfig` (`libcublasLt.so.12`, `libcudnn.so.9`,
-  `libnvidia-ptxjitcompiler.so.*`). The `cassini-go-recorder/scripts/
-  build-cassini-bin-gpu.sh` script bundles only sherpa-onnx and onnxruntime
+  `libnvidia-ptxjitcompiler.so.*`). The `zirmeto-go-recorder/scripts/
+  build-zirmeto-bin-gpu.sh` script bundles only sherpa-onnx and onnxruntime
   GPU shared objects; system CUDA libs are the runner's responsibility.
 - `nvidia-smi`, `ffmpeg`, `ffprobe`, `node`, `npm`, `git`, `rclone` on
   `PATH`.
@@ -89,7 +89,7 @@ These setup steps live in the operator runbook, not in this repo.
 ## Per-run cleanup
 
 Each processing run wipes the branch's `RAW_DIR` and `PROC_DIR` under
-`/mnt/data/cassini/previews/<encoded-branch>/` before downloading and
+`/mnt/data/zirmeto/previews/<encoded-branch>/` before downloading and
 processing. This keeps the published catalog matched exactly to the latest
 N selection — a previous run of `[preview:5]` followed by `[preview:3]`
 publishes 3 meetings, not 5.

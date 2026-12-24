@@ -8,98 +8,98 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       build-essential ca-certificates curl gnupg libopus-dev nasm pkg-config xz-utils \
  && rm -rf /var/lib/apt/lists/*
-COPY deployment/ffmpeg /tmp/cassini-ffmpeg-build
+COPY deployment/ffmpeg /tmp/zirmeto-ffmpeg-build
 RUN FFMPEG_BUILD_JOBS="${FFMPEG_BUILD_JOBS}" \
-    /tmp/cassini-ffmpeg-build/build.sh "${FFMPEG_VERSION}" /out/ffmpeg
+    /tmp/zirmeto-ffmpeg-build/build.sh "${FFMPEG_VERSION}" /out/ffmpeg
 
 FROM debian:bookworm-slim AS transcribe-builder
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       build-essential ca-certificates cmake git ninja-build \
  && rm -rf /var/lib/apt/lists/*
-COPY deployment/transcribe /tmp/cassini-transcribe-build
-RUN /tmp/cassini-transcribe-build/build.sh /out/transcribe
+COPY deployment/transcribe /tmp/zirmeto-transcribe-build
+RUN /tmp/zirmeto-transcribe-build/build.sh /out/transcribe
 
 FROM golang:1.25-bookworm AS go-builder
 ARG TARGETARCH
 WORKDIR /src
 
-COPY cassini-annotations ./cassini-annotations
-COPY cassini-go-recorder/go.mod cassini-go-recorder/go.sum ./cassini-go-recorder/
-COPY cassini-operator/go.mod cassini-operator/go.sum ./cassini-operator/
-RUN go -C cassini-go-recorder mod download \
- && go -C cassini-operator mod download
+COPY zirmeto-annotations ./zirmeto-annotations
+COPY zirmeto-go-recorder/go.mod zirmeto-go-recorder/go.sum ./zirmeto-go-recorder/
+COPY zirmeto-operator/go.mod zirmeto-operator/go.sum ./zirmeto-operator/
+RUN go -C zirmeto-go-recorder mod download \
+ && go -C zirmeto-operator mod download
 
-COPY cassini-go-recorder ./cassini-go-recorder
-COPY cassini-operator ./cassini-operator
-RUN go -C cassini-go-recorder build -o /out/cassini ./cmd/cassini \
- && go -C cassini-operator build -o /out/cassini-operator ./cmd/cassini-operator \
+COPY zirmeto-go-recorder ./zirmeto-go-recorder
+COPY zirmeto-operator ./zirmeto-operator
+RUN go -C zirmeto-go-recorder build -o /out/zirmeto ./cmd/zirmeto-nc \
+ && go -C zirmeto-operator build -o /out/zirmeto-operator ./cmd/zirmeto-operator \
  && case "${TARGETARCH:-amd64}" in \
       amd64) triplet=x86_64-unknown-linux-gnu ;; \
       arm64) triplet=aarch64-unknown-linux-gnu ;; \
       *) echo "unsupported TARGETARCH: ${TARGETARCH:-amd64}" >&2; exit 1 ;; \
     esac \
- && sherpa_dir=$(go -C cassini-go-recorder list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-linux/v2) \
+ && sherpa_dir=$(go -C zirmeto-go-recorder list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-linux/v2) \
  && mkdir -p /out/lib \
  && cp "$sherpa_dir/lib/$triplet"/* /out/lib/ \
  && grep -aqF "2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2" /out/lib/libsherpa-onnx-c-api.so \
- && echo "sherpa=2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2" > /out/lib/cassini-native-buildinfo.txt
+ && echo "sherpa=2.0.1+cassini.parakeet-tdt-joiner-v1.nemotron-diarization-v2" > /out/lib/zirmeto-native-buildinfo.txt
 
 FROM node:22-bookworm AS viewer-builder
-WORKDIR /src/cassini-viewer
-COPY cassini-viewer/package.json cassini-viewer/package-lock.json ./
+WORKDIR /src/zirmeto-viewer
+COPY zirmeto-viewer/package.json zirmeto-viewer/package-lock.json ./
 RUN npm ci
-COPY cassini-viewer/ ./
+COPY zirmeto-viewer/ ./
 RUN npm run build
 
 FROM node:22-bookworm-slim
 ARG FFMPEG_VERSION
-LABEL io.gocassini.ffmpeg.requested-version=${FFMPEG_VERSION}
+LABEL io.zirmeto.ffmpeg.requested-version=${FFMPEG_VERSION}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends bash ca-certificates libopus0 \
  && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /var/lib/cassini-operator
+WORKDIR /var/lib/zirmeto-operator
 # This standalone image serves the published site directly via the sibling
-# nginx cassini-viewer container (deployment/compose.yml), which expects the
+# nginx zirmeto-viewer container (deployment/compose.yml), which expects the
 # viewer shell in the published volume. So keep publish self-contained here:
-# CASSINI_PUBLISH_REBUILD_VIEWER=1 makes the operator's internal `cassini
+# CASSINI_PUBLISH_REBUILD_VIEWER=1 makes the operator's internal `zirmeto
 # publish` embed the shell (D-531). The ExApp image (Dockerfile.exapp) leaves
 # this unset and serves the shell from CASSINI_VIEWER_DIST instead.
-ENV CASSINI_BIN=/usr/local/bin/cassini \
-    CASSINI_LIB_DIR=/opt/cassini/lib \
-    LD_LIBRARY_PATH=/opt/cassini/lib \
-    CASSINI_EXPORTER_RUNNER=/opt/cassini/cassini-publisher/bin/export-static-meetings.sh \
+ENV CASSINI_BIN=/usr/local/bin/zirmeto-nc \
+    CASSINI_LIB_DIR=/opt/zirmeto/lib \
+    LD_LIBRARY_PATH=/opt/zirmeto/lib \
+    CASSINI_EXPORTER_RUNNER=/opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh \
     CASSINI_PUBLISH_REBUILD_VIEWER=1 \
-    CASSINI_OPERATOR_DB_PATH=/var/lib/cassini-operator/jobs.sqlite3 \
-    CASSINI_OPERATOR_WORK_ROOT=/var/lib/cassini-operator/jobs \
-    CASSINI_OPERATOR_SITE_ROOT=/srv/cassini-site/published \
-    CASSINI_CACHE_ROOT=/var/lib/cassini-operator/models \
+    CASSINI_OPERATOR_DB_PATH=/var/lib/zirmeto-operator/jobs.sqlite3 \
+    CASSINI_OPERATOR_WORK_ROOT=/var/lib/zirmeto-operator/jobs \
+    CASSINI_OPERATOR_SITE_ROOT=/srv/zirmeto-site/published \
+    CASSINI_CACHE_ROOT=/var/lib/zirmeto-operator/models \
     CASSINI_STT_CUDA_CAPABLE=0 \
-    TMPDIR=/var/lib/cassini-operator/tmp
-ENV PATH=/opt/cassini/ffmpeg/bin:${PATH}
+    TMPDIR=/var/lib/zirmeto-operator/tmp
+ENV PATH=/opt/zirmeto/ffmpeg/bin:${PATH}
 
-COPY --from=go-builder /out/cassini /usr/local/bin/cassini
-COPY --from=go-builder /out/cassini-operator /usr/local/bin/cassini-operator
-COPY --from=go-builder /out/lib /opt/cassini/lib
-COPY --from=transcribe-builder /out/transcribe/ /opt/cassini/lib/
-COPY --from=ffmpeg-builder /out/ffmpeg /opt/cassini/ffmpeg
-COPY cassini-publisher/bin/export-static-meetings.sh /opt/cassini/cassini-publisher/bin/export-static-meetings.sh
-COPY cassini-viewer/package.json /opt/cassini/cassini-viewer/package.json
-COPY cassini-viewer/scripts/export-static-meetings.mjs /opt/cassini/cassini-viewer/scripts/export-static-meetings.mjs
-COPY cassini-viewer/scripts/meeting-start.mjs /opt/cassini/cassini-viewer/scripts/meeting-start.mjs
-COPY cassini-viewer/scripts/display-tokens.mjs /opt/cassini/cassini-viewer/scripts/display-tokens.mjs
-COPY --from=viewer-builder /src/cassini-viewer/dist /opt/cassini/cassini-viewer/dist
-COPY deployment/operator-entrypoint.sh /usr/local/bin/cassini-operator-entrypoint.sh
+COPY --from=go-builder /out/zirmeto /usr/local/bin/zirmeto-nc
+COPY --from=go-builder /out/zirmeto-operator /usr/local/bin/zirmeto-operator
+COPY --from=go-builder /out/lib /opt/zirmeto/lib
+COPY --from=transcribe-builder /out/transcribe/ /opt/zirmeto/lib/
+COPY --from=ffmpeg-builder /out/ffmpeg /opt/zirmeto/ffmpeg
+COPY zirmeto-publisher/bin/export-static-meetings.sh /opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh
+COPY zirmeto-viewer/package.json /opt/zirmeto/zirmeto-viewer/package.json
+COPY zirmeto-viewer/scripts/export-static-meetings.mjs /opt/zirmeto/zirmeto-viewer/scripts/export-static-meetings.mjs
+COPY zirmeto-viewer/scripts/meeting-start.mjs /opt/zirmeto/zirmeto-viewer/scripts/meeting-start.mjs
+COPY zirmeto-viewer/scripts/display-tokens.mjs /opt/zirmeto/zirmeto-viewer/scripts/display-tokens.mjs
+COPY --from=viewer-builder /src/zirmeto-viewer/dist /opt/zirmeto/zirmeto-viewer/dist
+COPY deployment/operator-entrypoint.sh /usr/local/bin/zirmeto-operator-entrypoint.sh
 
-RUN printf '%s\n' /opt/cassini/lib /opt/cassini/ffmpeg/lib > /etc/ld.so.conf.d/cassini.conf \
+RUN printf '%s\n' /opt/zirmeto/lib /opt/zirmeto/ffmpeg/lib > /etc/ld.so.conf.d/zirmeto.conf \
  && ldconfig \
  && chmod +x \
-  /usr/local/bin/cassini \
-  /usr/local/bin/cassini-operator \
-  /usr/local/bin/cassini-operator-entrypoint.sh \
-  /opt/cassini/cassini-publisher/bin/export-static-meetings.sh \
- && mkdir -p /var/lib/cassini-operator /srv/cassini-site/published
+  /usr/local/bin/zirmeto-nc \
+  /usr/local/bin/zirmeto-operator \
+  /usr/local/bin/zirmeto-operator-entrypoint.sh \
+  /opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh \
+ && mkdir -p /var/lib/zirmeto-operator /srv/zirmeto-site/published
 
 EXPOSE 4000
-ENTRYPOINT ["/usr/local/bin/cassini-operator-entrypoint.sh"]
+ENTRYPOINT ["/usr/local/bin/zirmeto-operator-entrypoint.sh"]

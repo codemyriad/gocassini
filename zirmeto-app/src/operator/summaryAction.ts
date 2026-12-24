@@ -4,8 +4,8 @@
 // administrator has seen how many calls, to which model, of what size, and
 // whether it leaves this network. Pure so the wording can be tested.
 import { get } from "svelte/store";
-import { LL, operatorPlace } from "cassini-viewer/i18n";
-import { summaryCostLine, summaryEndpointLine } from "cassini-viewer/meetingSummary";
+import { LL, operatorPlace } from "zirmeto-viewer/i18n";
+import { summaryCostLine, summaryEndpointLine } from "zirmeto-viewer/meetingSummary";
 
 import type { SummaryPlan } from "./types";
 

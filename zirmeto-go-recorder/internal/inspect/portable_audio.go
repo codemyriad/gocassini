@@ -21,7 +21,7 @@ import (
 	"time"
 	"unicode"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 type probedPortableAudio struct {
@@ -101,14 +101,14 @@ func inspectPortableAudio(out io.Writer, path string) error {
 	}
 	if !isPublishedPortableFormat(formatTag) {
 		err := fmt.Errorf("unsupported CASSINI_FORMAT=%s", formatTag)
-		printPlainPortableAudio(out, audioSummary, "unknown-cassini-format", err.Error())
+		printPlainPortableAudio(out, audioSummary, "unknown-zirmeto-format", err.Error())
 		return err
 	}
 
 	payload, manifest, err := decodePortableMeeting(tags)
 	if err != nil {
 		// Nothing from an unusable manifest is safe to display.
-		printPlainPortableAudio(out, audioSummary, "invalid-cassini-metadata", err.Error())
+		printPlainPortableAudio(out, audioSummary, "invalid-zirmeto-metadata", err.Error())
 		return fmt.Errorf("%s: %w", path, err)
 	}
 
@@ -124,7 +124,7 @@ func inspectPortableAudio(out io.Writer, path string) error {
 	// A repeated load-bearing tag means the file was edited and no manifest
 	// field is trustworthy. A missing body affects only that transcript.
 	if bodies.Repeated {
-		printPlainPortableAudio(out, audioSummary, "invalid-cassini-metadata", strings.Join(bodies.Warnings, "; "))
+		printPlainPortableAudio(out, audioSummary, "invalid-zirmeto-metadata", strings.Join(bodies.Warnings, "; "))
 		return fmt.Errorf("%s: a load-bearing tag appears twice", path)
 	}
 
@@ -154,7 +154,7 @@ type portableTranscriptBodies struct {
 	Warnings []string
 }
 
-// err reports the transcripts whose bodies could not be read, so `cassini
+// err reports the transcripts whose bodies could not be read, so `zirmeto
 // inspect` exits non-zero on a file it could not read the meeting out of. A
 // command that prints a summary and exits 0 tells a script the file is fine.
 func (b portableTranscriptBodies) err(path string) error {
@@ -170,7 +170,7 @@ func (b portableTranscriptBodies) err(path string) error {
 // inspect used to print the manifest index's declared wordCount and label it
 // `words=`, which meant the one number it reported about the transcript was the
 // only one it had not checked: a file whose chunk set had a hole in it still
-// printed `cassini=ok words=900` while the transcript was unreachable. Reading
+// printed `zirmeto=ok words=900` while the transcript was unreachable. Reading
 // the bodies costs one gzip inflate each against metadata already in memory,
 // and it is the only way `words=` can mean anything.
 func readPortableTranscriptBodies(tags map[string]string, manifest portable.Manifest) portableTranscriptBodies {
@@ -226,9 +226,9 @@ type portableAudioSummary struct {
 	DurationMS int64
 }
 
-func printPlainPortableAudio(out io.Writer, audio portableAudioSummary, cassiniStatus string, warning string) {
-	fmt.Fprintf(out, "audio=%s container=%s codec=%s sample_rate=%d channels=%d duration_ms=%d cassini=%s\n",
-		audio.Path, audio.Container, audio.Codec, audio.SampleRate, audio.Channels, audio.DurationMS, cassiniStatus)
+func printPlainPortableAudio(out io.Writer, audio portableAudioSummary, zirmetoStatus string, warning string) {
+	fmt.Fprintf(out, "audio=%s container=%s codec=%s sample_rate=%d channels=%d duration_ms=%d zirmeto=%s\n",
+		audio.Path, audio.Container, audio.Codec, audio.SampleRate, audio.Channels, audio.DurationMS, zirmetoStatus)
 	if strings.TrimSpace(warning) != "" {
 		fmt.Fprintf(out, "warning=%s\n", warning)
 	}
@@ -258,7 +258,7 @@ func printPortableMeeting(out io.Writer, path string, audio portableAudioSummary
 	if integrity.DurationMS == 0 {
 		integrity.DurationMS = audio.DurationMS
 	}
-	fmt.Fprintf(out, "portable_meeting=%s title=%s meeting_id=%s created_at=%s speakers=%d words=%d duration_ms=%d cassini=%s\n",
+	fmt.Fprintf(out, "portable_meeting=%s title=%s meeting_id=%s created_at=%s speakers=%d words=%d duration_ms=%d zirmeto=%s\n",
 		path, title, meetingID, createdAt, len(portable.People(manifest.Speakers)), wordCount, manifest.Meeting.DurationMS, integrity.Status)
 	fmt.Fprintf(out, "audio container=%s codec=%s sample_rate=%d channels=%d duration_ms=%d",
 		audio.Container, audio.Codec, integrity.SampleRate, integrity.Channels, integrity.DurationMS)
@@ -298,7 +298,7 @@ func printPortableMeeting(out io.Writer, path string, audio portableAudioSummary
 // recorded in, and the operator job and attempt that produced the file.
 //
 // It is the by-hand verification path for the whole producer chain, and until
-// D-640 it did not exist — `cassini inspect` decoded the room and dropped it, so
+// D-640 it did not exist — `zirmeto-nc inspect` decoded the room and dropped it, so
 // checking that a recording carried its room meant a raw `ffprobe` against tag
 // names the docs did not list. That is a poor answer for the command the docs
 // point at, and a worse one now that a maintenance tool can rewrite these
@@ -479,7 +479,7 @@ func printProcessingStep(out io.Writer, label string, step *portable.ProcessingS
 // probeTimeout bounds one ffprobe of a portable file. It reads the container
 // headers and tags only, which takes well under a second; a probe that runs
 // this long is stuck (a stalled mount, a damaged file ffprobe loops on), and
-// some callers, such as `cassini topics embed` before it takes the inference
+// some callers, such as `zirmeto-nc topics embed` before it takes the inference
 // lock, have no other bound on it.
 var probeTimeout = 2 * time.Minute
 
@@ -518,7 +518,7 @@ func firstAudioStream(meta probedPortableAudio) (probedPortableAudioStream, erro
 	return probedPortableAudioStream{}, errors.New("portable audio file has no audio stream")
 }
 
-// decodeCassiniBase64URL decodes one concatenated chunk set.
+// decodeZirmetoBase64URL decodes one concatenated chunk set.
 //
 // Producers write the unpadded base64url alphabet of RFC 4648 section 5, and so
 // does the packer in internal/portable, but a reader is not the producer: a
@@ -532,7 +532,7 @@ func firstAudioStream(meta probedPortableAudio) (probedPortableAudioStream, erro
 // Vorbis comment value is arbitrary UTF-8 and a tool that rewrapped a long
 // chunk may legally have left a newline in it, so deciding on padding from the
 // unstripped text is a bug that only shows on some inputs.
-func decodeCassiniBase64URL(encoded string) ([]byte, error) {
+func decodeZirmetoBase64URL(encoded string) ([]byte, error) {
 	stripped := strings.Map(func(r rune) rune {
 		if unicode.IsSpace(r) {
 			return -1
@@ -598,20 +598,20 @@ func decodePortableMeeting(tags map[string]string) (portablePayloadInfo, portabl
 		encoded.WriteString(part)
 	}
 
-	compressed, err := decodeCassiniBase64URL(encoded.String())
+	compressed, err := decodeZirmetoBase64URL(encoded.String())
 	if err != nil {
-		return portablePayloadInfo{}, portable.Manifest{}, fmt.Errorf("decode base64url Cassini payload: %w", err)
+		return portablePayloadInfo{}, portable.Manifest{}, fmt.Errorf("decode base64url Zirmeto payload: %w", err)
 	}
 	reader, err := gzip.NewReader(bytes.NewReader(compressed))
 	if err != nil {
-		return portablePayloadInfo{}, portable.Manifest{}, fmt.Errorf("open gzip Cassini payload: %w", err)
+		return portablePayloadInfo{}, portable.Manifest{}, fmt.Errorf("open gzip Zirmeto payload: %w", err)
 	}
 	defer func() {
 		_ = reader.Close()
 	}()
 	rawJSON, err := io.ReadAll(reader)
 	if err != nil {
-		return portablePayloadInfo{}, portable.Manifest{}, fmt.Errorf("decompress gzip Cassini payload: %w", err)
+		return portablePayloadInfo{}, portable.Manifest{}, fmt.Errorf("decompress gzip Zirmeto payload: %w", err)
 	}
 
 	if declared := parseIntOrZero(metadataTag(tags, "CASSINI_PAYLOAD_RAW_BYTES")); declared <= 0 || declared != len(rawJSON) {
@@ -953,7 +953,7 @@ func decodeVerifiedTranscriptBody(tags map[string]string, entry portable.Transcr
 		encoded.WriteString(part)
 	}
 
-	compressed, err := decodeCassiniBase64URL(encoded.String())
+	compressed, err := decodeZirmetoBase64URL(encoded.String())
 	if err != nil {
 		return portable.TranscriptBody{}, warnings, transcriptIntegrityError{fmt.Errorf("decode base64url transcript payload: %w", err)}
 	}

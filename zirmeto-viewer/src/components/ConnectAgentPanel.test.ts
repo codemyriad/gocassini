@@ -5,7 +5,7 @@ import ConnectAgentPanel from "./ConnectAgentPanel.svelte";
 import RoomsRail from "./RoomsRail.svelte";
 import appSource from "../App.svelte?raw";
 
-const ENDPOINT = "https://cloud.example/index.php/apps/app_api/proxy/gocassini/mcp";
+const ENDPOINT = "https://cloud.example/index.php/apps/app_api/proxy/zirmeto/mcp";
 
 function rendered(appPasswordsUrl: string | null = "https://cloud.example/index.php/settings/user/security") {
   return render(ConnectAgentPanel, {
@@ -20,11 +20,11 @@ describe("ConnectAgentPanel", () => {
     const steps = html.slice(html.indexOf("<ol"), html.indexOf("</ol>"));
     expect(steps.match(/<li/g)).toHaveLength(3);
     expect(steps).toContain("Create an app password");
-    expect(steps).toContain("Add Cassini to your agent");
+    expect(steps).toContain("Add Zirmeto to your agent");
     expect(steps).toContain("Ask it something");
     // The bold phrase carries no punctuation; the sentence around it does.
     const text = steps.replace(/<!--.*?-->/g, "");
-    expect(text).toMatch(/Add Cassini to your agent<\/strong>\. For Claude Code/);
+    expect(text).toMatch(/Add Zirmeto to your agent<\/strong>\. For Claude Code/);
     expect(text).toMatch(/Ask it something<\/strong>, like <em>/);
   });
 
@@ -33,7 +33,7 @@ describe("ConnectAgentPanel", () => {
     // acceptance): the transport, the address and the bearer header.
     const html = rendered().replaceAll("&quot;", '"').replaceAll("&lt;", "<").replaceAll("&gt;", ">");
     expect(html).toContain(
-      `claude mcp add --transport http cassini ${ENDPOINT} --header "Authorization: Bearer <app password>"`,
+      `claude mcp add --transport http zirmeto ${ENDPOINT} --header "Authorization: Bearer <app password>"`,
     );
   });
 

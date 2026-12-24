@@ -2,5 +2,5 @@
 services:
   nextcloud:
     volumes:
-      - ${CASSINI_HARNESS_SEED_PUBLISHED_DIR:?published seed directory required}:/cassini-published-seed:ro
-      - ./bin/seed-published-shares.php:/usr/local/bin/cassini-seed-published-shares.php:ro
+      - ${CASSINI_HARNESS_SEED_PUBLISHED_DIR:?published seed directory required}:/zirmeto-published-seed:ro
+      - ./bin/seed-published-shares.php:/usr/local/bin/zirmeto-seed-published-shares.php:ro

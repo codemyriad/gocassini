@@ -51,7 +51,7 @@ func opusTagsPacket(comments ...string) []byte {
 		_ = binary.Write(&p, binary.LittleEndian, uint32(len(s)))
 		p.WriteString(s)
 	}
-	field("Cassini")
+	field("Zirmeto")
 	_ = binary.Write(&p, binary.LittleEndian, uint32(len(comments)))
 	for _, c := range comments {
 		field(c)

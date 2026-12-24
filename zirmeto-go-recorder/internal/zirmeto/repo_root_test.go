@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"os"
@@ -9,11 +9,11 @@ import (
 func TestFindRepoRootFrom(t *testing.T) {
 	tmp := t.TempDir()
 	root := filepath.Join(tmp, "repo")
-	start := filepath.Join(root, "cassini-go-recorder", "internal", "cassini")
-	if err := os.MkdirAll(filepath.Join(root, "cassini-go-recorder"), 0o755); err != nil {
-		t.Fatalf("mkdir cassini-go-recorder: %v", err)
+	start := filepath.Join(root, "zirmeto-go-recorder", "internal", "zirmeto")
+	if err := os.MkdirAll(filepath.Join(root, "zirmeto-go-recorder"), 0o755); err != nil {
+		t.Fatalf("mkdir zirmeto-go-recorder: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, "cassini-viewer"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "zirmeto-viewer"), 0o755); err != nil {
 		t.Fatalf("mkdir viewer: %v", err)
 	}
 	if err := os.MkdirAll(start, 0o755); err != nil {

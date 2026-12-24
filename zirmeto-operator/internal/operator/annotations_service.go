@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 // annotationsURLPath is on the ROOT mux, beside insights, where
@@ -47,16 +47,16 @@ func newAnnotationService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) *a
 	if rt == nil || !exapp.appAPIActive() || exapp.PublishSink != publishSinkNextcloudFiles {
 		return nil
 	}
-	if strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+	if strings.TrimSpace(rt.cfg.ZirmetoBin) == "" {
 		if logger != nil {
-			logger.Printf("annotations: no cassini binary configured — %s is not served", annotationsURLPath)
+			logger.Printf("annotations: no zirmeto binary configured — %s is not served", annotationsURLPath)
 		}
 		return nil
 	}
 	s := &annotationService{
 		rt:    rt,
 		exapp: exapp,
-		bin:   rt.cfg.CassiniBin,
+		bin:   rt.cfg.ZirmetoBin,
 		// As the read proxy: recordings stream, so the request context governs.
 		client:        &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: ncFilesProxyHeadersTTL}},
 		logger:        logger,

@@ -352,7 +352,7 @@ func (rt *Runtime) promotePublishedPair(job string, attempt int) error {
 		}
 		if digest, e := fileSHA256(cp); e == nil && digest == *a.ArtifactOpusSHA256 {
 			var m MeetingBundleManifest
-			b, e := os.ReadFile(filepath.Join(mp, "cassini.json"))
+			b, e := os.ReadFile(filepath.Join(mp, "zirmeto.json"))
 			_, statErr := os.Stat(mp)
 			matches := os.IsNotExist(statErr)
 			if e == nil && json.Unmarshal(b, &m) == nil {
@@ -449,7 +449,7 @@ func (rt *Runtime) preserveLegacyFailedPair(job string, attempts []JobAttempt) e
 			return err
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(mp, "cassini.json"))
+	b, err := os.ReadFile(filepath.Join(mp, "zirmeto.json"))
 	if err != nil {
 		return errors.New("ambiguous legacy intermediate")
 	}

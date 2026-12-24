@@ -33,7 +33,7 @@ export default defineConfig({
     lib: {
       entry: "src/public.ts",
       formats: ["iife"],
-      name: "CassiniMeetingEmbed",
+      name: "ZirmetoMeetingEmbed",
       fileName: () => "viewer.js",
     },
     rollupOptions: {

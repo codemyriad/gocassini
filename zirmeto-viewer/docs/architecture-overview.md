@@ -1,4 +1,4 @@
-# Cassini viewer architecture
+# Zirmeto viewer architecture
 
 The viewer provides the meeting library and playback interface used by the Nextcloud app and by standalone published sites. A user can select a meeting, search its transcript, and seek to the time a word was spoken.
 

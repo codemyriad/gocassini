@@ -29,7 +29,7 @@ const (
 	PayloadSchema           = "https://format.gocassini.com/schema/cassini-portable-meeting-manifest-v1.schema.json"
 	AudioMatchPolicy        = "exact-opus-audio-v1"
 	DefaultPayloadChunkSize = 4096
-	Description             = "Cassini portable meeting file. Decode CASSINI_PAYLOAD_*: base64url -> gzip -> UTF-8 JSON."
+	Description             = "Zirmeto portable meeting file. Decode CASSINI_PAYLOAD_*: base64url -> gzip -> UTF-8 JSON."
 	DecodeHint              = "Concatenate CASSINI_PAYLOAD_000..N for the manifest; for a transcript body concatenate CASSINI_TX_<ID>_PAYLOAD_000..N. Each chunk set: base64url decode, gzip decompress, parse UTF-8 JSON."
 
 	TranscriptBodyMIMEWords    = "application/vnd.cassini.transcript-words+json"
@@ -164,7 +164,7 @@ type Manifest struct {
 }
 
 // RecordingDetails holds structured recording and write-down metadata shared
-// across Cassini clients and the server transcription job.
+// across Zirmeto clients and the server transcription job.
 type RecordingDetails struct {
 	WritingDown *WritingDownDetails `json:"writingDown,omitempty"`
 }
@@ -302,7 +302,7 @@ type ProcessingStep struct {
 
 // EncoderProvenance is what a speech model encoder's own ONNX metadata says
 // it is: the url sherpa keys its frontend selection on and the comment where
-// a Cassini export records its weights and toolchain.
+// a Zirmeto export records its weights and toolchain.
 type EncoderProvenance struct {
 	URL     string `json:"url,omitempty"`
 	Comment string `json:"comment,omitempty"`
@@ -537,7 +537,7 @@ func validatePublishedTranscriptEntry(entry TranscriptEntry, readable bool) erro
 // declare.
 //
 // Split out of the typed encoder for editors rather than producers.
-// `cassini retag` rewrites one field of an existing file's manifest and must
+// `zirmeto-nc retag` rewrites one field of an existing file's manifest and must
 // re-emit everything else exactly as it found it, so it edits the JSON document
 // and hands the bytes here. Marshalling a portable.Manifest instead would
 // silently drop any extension field the struct does not model.

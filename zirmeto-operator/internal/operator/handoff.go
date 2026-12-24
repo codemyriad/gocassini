@@ -23,7 +23,7 @@ const (
 	// requeueScanRetryDelay is the re-scan delay while a queue was full on
 	// the previous pass.
 	requeueScanRetryDelay = 500 * time.Millisecond
-	// defaultPublishJobTimeout bounds one `cassini publish` run. Publish is
+	// defaultPublishJobTimeout bounds one `zirmeto-nc publish` run. Publish is
 	// O(entire library), so the ceiling is generous — but without one a hung
 	// publish holds the single publish worker forever.
 	defaultPublishJobTimeout = 30 * time.Minute
@@ -144,7 +144,7 @@ func pruneDispatched(dispatched, queued map[string]struct{}) {
 }
 
 // executePublishCLIWithTimeout bounds one publish run with publishJobTimeout
-// so a hung `cassini publish` cannot hold the publish worker forever (D-367).
+// so a hung `zirmeto-nc publish` cannot hold the publish worker forever (D-367).
 // The deadline derives from the worker's context, so operator shutdown still
 // cancels the run immediately.
 func (rt *Runtime) executePublishCLIWithTimeout(ctx context.Context, task publishTask) (string, error) {

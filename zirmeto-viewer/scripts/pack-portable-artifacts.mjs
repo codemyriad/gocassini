@@ -1,13 +1,13 @@
 // Pack every ready `.meeting` bundle in --source-dir into a portable `.opus`
-// file in --output-dir by delegating to `cassini pack` (set CASSINI_BIN to
-// point at the binary; default: `cassini` on PATH).
+// file in --output-dir by delegating to `zirmeto-nc pack` (set CASSINI_BIN to
+// point at the binary; default: `zirmeto` on PATH).
 //
-// A directory is packed only when it is a bundle `cassini pack` accepts — a
-// `cassini.json` whose kind is "meeting" and whose state is ready (or unset),
+// A directory is packed only when it is a bundle `zirmeto-nc pack` accepts — a
+// `zirmeto.json` whose kind is "meeting" and whose state is ready (or unset),
 // alongside `meeting.webm`, `transcript.words.v1.json`, and `manifest.json`.
 //
 // Discovery here is a shallow readiness screen so we never invoke the packer
-// on a directory it categorically rejects; `cassini pack` remains the
+// on a directory it categorically rejects; `zirmeto-nc pack` remains the
 // authority and still validates the bundle in depth (manifest `files` map,
 // audio integrity, ...).
 import { execFileSync } from "node:child_process";
@@ -73,14 +73,14 @@ export function parseArgs(argv) {
   return { outputDir, sourceDir };
 }
 
-// Mirrors the Go packer's input gate (internal/cassini: LoadMeetingBundle,
-// bundleIsReady, validateReadyMeetingBundleContents): a cassini.json of kind
+// Mirrors the Go packer's input gate (internal/zirmeto: LoadMeetingBundle,
+// bundleIsReady, validateReadyMeetingBundleContents): a zirmeto.json of kind
 // "meeting" whose state is "ready" (or unset, which the packer treats as
 // ready), plus the three files every ready bundle carries. Deeper checks —
 // the artifact manifest's `files` map naming only existing files — stay with
-// `cassini pack` itself.
+// `zirmeto-nc pack` itself.
 export function isReadyMeetingBundle(dir) {
-  const manifestPath = join(dir, "cassini.json");
+  const manifestPath = join(dir, "zirmeto.json");
   if (!existsSync(manifestPath)) {
     return false;
   }
@@ -116,10 +116,10 @@ export function listArtifactDirectories(sourceDir) {
   return candidates.filter((dir) => isReadyMeetingBundle(dir));
 }
 
-export async function packArtifactDirectory(artifactDir, outputPath, runCassini = execFileSync) {
+export async function packArtifactDirectory(artifactDir, outputPath, runZirmeto = execFileSync) {
   // Keep one portable producer. The Go packer owns the published manifest,
   // compressed-Opus identity, and the post-remux integrity check.
-  const cassiniBin = String(process.env.CASSINI_BIN ?? "cassini").trim() || "cassini";
-  runCassini(cassiniBin, ["pack", artifactDir, "--out", outputPath], { stdio: "inherit" });
+  const zirmetoBin = String(process.env.CASSINI_BIN ?? "zirmeto").trim() || "zirmeto";
+  runZirmeto(zirmetoBin, ["pack", artifactDir, "--out", outputPath], { stdio: "inherit" });
   return { status: "write" };
 }

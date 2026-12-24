@@ -42,7 +42,7 @@ describe("pathFromMultistatus", () => {
 
   it("is empty when Nextcloud found nothing, or named another tree", () => {
     expect(pathFromMultistatus(multistatus(), "ada")).toBe("");
-    expect(pathFromMultistatus(multistatus("/remote.php/dav/files/cassini/J.opus"), "ada")).toBe("");
+    expect(pathFromMultistatus(multistatus("/remote.php/dav/files/zirmeto/J.opus"), "ada")).toBe("");
   });
 });
 
@@ -82,7 +82,7 @@ describe("findRecordingInFiles", () => {
 
 describe("recordingFilesUrl", () => {
   it("opens the file with its details sidebar", () => {
-    const page = { origin: "https://cloud.example", pathname: "/nextcloud/index.php/apps/app_api/embedded/gocassini" };
+    const page = { origin: "https://cloud.example", pathname: "/nextcloud/index.php/apps/app_api/embedded/zirmeto" };
     expect(recordingFilesUrl(page, "Shared/J.opus", 7301)).toBe(
       "https://cloud.example/nextcloud/apps/files/files/7301?dir=%2FShared&opendetails",
     );

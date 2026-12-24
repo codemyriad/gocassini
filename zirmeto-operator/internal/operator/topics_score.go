@@ -8,8 +8,8 @@ import (
 )
 
 // The topic suggestions scorer (docs/proposals/automatic-tagging, "Scoring"):
-// pure Go over passage vectors from `cassini topics embed` and definition
-// vectors from `cassini topics embed-texts`. It reads no text.
+// pure Go over passage vectors from `zirmeto-nc topics embed` and definition
+// vectors from `zirmeto-nc topics embed-texts`. It reads no text.
 //
 // topicsScorerVersion names every constant below, the two control
 // definitions, the validated languages and the expected detector version.
@@ -89,7 +89,7 @@ var topicControls = []topicControl{
 }
 
 // topicsExpectedDetectorVersion is the language detector the validated
-// languages were measured with (cassini topics embed's header). A meeting
+// languages were measured with (zirmeto-nc topics embed's header). A meeting
 // detected by another version counts as language unknown.
 const topicsExpectedDetectorVersion = "whatlanggo-1.0.1/vote-1"
 

@@ -106,7 +106,7 @@ describe("insight templates panel in the browser", () => {
     await expect.element(page.getByRole("heading", { name: "Your templates" })).toBeVisible();
     await expect.element(page.getByText("None yet.", { exact: false })).toBeVisible();
     await expect.element(builtInHeading()).toHaveTextContent("Built in 2");
-    await expect.element(page.getByText("Shipped with Cassini. Duplicate one to change it.", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Shipped with Zirmeto. Duplicate one to change it.", { exact: true })).toBeVisible();
     expect(page.getByText("recorded by hash", { exact: false }).all()).toHaveLength(0);
     await expect.element(page.getByRole("heading", { name: "Meeting summary" })).toBeVisible();
     expect(page.getByRole("button", { name: /Built in/ }).all()).toHaveLength(0);

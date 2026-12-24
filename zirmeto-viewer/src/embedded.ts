@@ -1,9 +1,9 @@
 // Embedded entry for the AppAPI-registered ui/script.
 //
 // AppAPI renders the embedded page (/index.php/apps/app_api/embedded/
-// gocassini/viewer) as a bare <div id="content"></div> and loads the script
+// zirmeto/viewer) as a bare <div id="content"></div> and loads the script
 // the ExApp registered for that top-menu entry as a normal, Nextcloud-nonce'd
-//   <script defer src=".../proxy/gocassini/ui/viewer.js"></script>
+//   <script defer src=".../proxy/zirmeto/ui/viewer.js"></script>
 // The page CSP is `script-src-elem 'strict-dynamic' 'nonce-…'`, so this
 // already-trusted script runs, but any further <script src> it writes into the
 // HTML would NOT (strict-dynamic ignores host-allowlist / unsafe-inline). We
@@ -33,8 +33,8 @@ import "./app.css";
 // VIEWER_JS_SRC_PATTERN matches the registered ui/viewer.js src and captures
 // the AppAPI proxy base. Exported for the unit test so the test and the
 // runtime agree on the exact shape.
-//   ".../index.php/apps/app_api/proxy/gocassini/ui/viewer.js" -> base
-//   "   …/index.php/apps/app_api/proxy/gocassini/"
+//   ".../index.php/apps/app_api/proxy/zirmeto/ui/viewer.js" -> base
+//   "   …/index.php/apps/app_api/proxy/zirmeto/"
 export const VIEWER_JS_SRC_PATTERN = /^(.*)\/ui\/viewer\.js(?:\?.*)?$/;
 
 // captureViewerBaseFrom scans the given script list for the registered
@@ -77,10 +77,10 @@ export function captureViewerBase(doc: Document, win: Window): void {
 // served, proxy-allowed "<base>ui/viewer.css" (CSP style-src 'self' permits it).
 // Idempotent: re-uses an existing shadow host if one is already present.
 export function ensureShadowAppRoot(doc: Document, cssHref: string): HTMLElement {
-  const existingHost = doc.getElementById("cassini-shadow-host");
+  const existingHost = doc.getElementById("zirmeto-shadow-host");
   const host = existingHost ?? doc.createElement("div");
   if (!existingHost) {
-    host.id = "cassini-shadow-host";
+    host.id = "zirmeto-shadow-host";
     host.style.cssText = "display:block;width:100%;height:100%";
     (doc.getElementById("content") ?? doc.body).appendChild(host);
   }
@@ -151,7 +151,7 @@ export function applyNextcloudTheme(
 
 function mountEmbeddedViewer(): void {
   const appRoot = ensureShadowAppRoot(document, viewerStylesheetHref(window, document));
-  const shadowHost = document.getElementById("cassini-shadow-host");
+  const shadowHost = document.getElementById("zirmeto-shadow-host");
   let ncMode = false;
   if (shadowHost) {
     const oca = (window as unknown as Record<string, unknown>).OCA as Record<string, unknown> | undefined;

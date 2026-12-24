@@ -230,8 +230,8 @@
     return first <= last ? [first, last] : null;
   }
 
-  const SEL_HIGHLIGHT = "cassini-sel";
-  const LIT_HIGHLIGHT = "cassini-lit";
+  const SEL_HIGHLIGHT = "zirmeto-sel";
+  const LIT_HIGHLIGHT = "zirmeto-lit";
   const highlights =
     typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight === "function" ? CSS.highlights : null;
 
@@ -274,7 +274,7 @@
       marked.set(element, "");
       if (index === 0) return;
       const gap = element.previousElementSibling;
-      if (gap instanceof HTMLElement && gap.classList.contains("cassini-gap")) {
+      if (gap instanceof HTMLElement && gap.classList.contains("zirmeto-gap")) {
         marked.set(gap, "");
       }
     });
@@ -558,7 +558,7 @@
     textDrag = null;
     dragClick = false;
     if (!selectable || event.pointerType !== "mouse" || event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
-    const word = (event.target as Element | null)?.closest?.<HTMLElement>(".cassini-word");
+    const word = (event.target as Element | null)?.closest?.<HTMLElement>(".zirmeto-word");
     const anchor = word ? pageAt.get(word.dataset.wordId ?? "") : undefined;
     if (anchor !== undefined) textDrag = { anchor, x: event.clientX, y: event.clientY, moved: false };
   }
@@ -786,13 +786,13 @@
       if (selection) void clearSelection();
       else return;
       const active = (root.getRootNode() as Document | ShadowRoot).activeElement;
-      if (active instanceof HTMLElement && active.matches(".cassini-word, [data-pin]")) active.blur();
+      if (active instanceof HTMLElement && active.matches(".zirmeto-word, [data-pin]")) active.blur();
       claimEscape(event);
     } else if (event.key === "Enter" && selection && editing) {
       // A word is a button, and the one a drag began on keeps the focus; its
       // own Enter would seek, where the reader means the selection.
       const inText = path.some(
-        (node) => node instanceof HTMLElement && (node.hasAttribute("data-pin") || node.classList.contains("cassini-word")),
+        (node) => node instanceof HTMLElement && (node.hasAttribute("data-pin") || node.classList.contains("zirmeto-word")),
       );
       if (inText || !keyboardEventTargetsControl(event)) {
         event.preventDefault();
@@ -1116,7 +1116,7 @@
   /* An estimated word timing is drawn as a dashed underline of its own, which
      inside a tagged passage reads as the tag's rule breaking up. The tag's
      line wins there; the dashes are still on every word outside it. */
-  .frame :global(.cassini-word-interpolated:is([data-sel], [data-lit])) {
+  .frame :global(.zirmeto-word-interpolated:is([data-sel], [data-lit])) {
     text-decoration: none;
   }
 
@@ -1152,10 +1152,10 @@
     color: var(--color-base-100);
     background-color: var(--color-base-content);
   }
-  .frame :global(.tf-text *::highlight(cassini-sel)) {
+  .frame :global(.tf-text *::highlight(zirmeto-sel)) {
     background-color: var(--sel-fill);
   }
-  .frame :global(.tf-text *::highlight(cassini-lit)) {
+  .frame :global(.tf-text *::highlight(zirmeto-lit)) {
     background-color: var(--lit-fill);
   }
   .frame :global([data-sel-fill]:not([data-sel-highlight]) [data-word-id][data-sel]:not([data-active="true"])),

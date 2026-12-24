@@ -1,9 +1,9 @@
 {
   "browse": {
     "app": {
-      "document_title_meeting": "{title} | Cassini Viewer",
-      "document_title_list": "Reuniões Cassini",
-      "document_title_default": "Cassini Viewer",
+      "document_title_meeting": "{title} | Zirmeto Viewer",
+      "document_title_list": "Reuniões Zirmeto",
+      "document_title_default": "Zirmeto Viewer",
       "meta_description": "Visualizador estático de áudio e transcrição para artefactos de reunião transcript.words.v1.",
       "meeting_not_found": "Reunião não encontrada no catálogo: {id}",
       "no_context_bundle": "Esta compilação não consegue montar um pacote de contexto.",
@@ -77,7 +77,7 @@
       "retry_delete": "Tentar novamente eliminar",
       "empty_title": "Ainda não há reuniões",
       "empty_body": "As gravações que publicar a partir do Talk aparecem aqui.",
-      "empty_import_lead": "Vem de outro Cassini?",
+      "empty_import_lead": "Vem de outro Zirmeto?",
       "empty_import_link": "Importar reuniões",
       "no_insights_title": "Ainda não há análises",
       "no_insights_body": "Escolha algumas reuniões, faça-lhes uma pergunta, e a resposta fica guardada aqui, ao lado delas.",
@@ -200,7 +200,7 @@
       "current_saved_review": "Nome guardado atual: {name}. Reveja-o e guarde novamente.",
       "current_saved_draft_kept": "Nome guardado atual: {name}. O seu rascunho não foi alterado.",
       "checking": "A verificar os detalhes da sala…",
-      "scope": "Este nome é partilhado com todos os que têm acesso a esta sala no Cassini.",
+      "scope": "Este nome é partilhado com todos os que têm acesso a esta sala no Zirmeto.",
       "use_default": "Usar predefinido",
       "invalid_characters": "Use um nome sem caracteres de controlo.",
       "invalid_length": "Use um nome com 1 a {max:number|num} {{|carácter|||caracteres|caracteres}}."
@@ -215,7 +215,7 @@
       "step_password_title": "Crie uma palavra-passe de aplicação",
       "step_password_link": "Configurações pessoais › Segurança",
       "step_add": "{title}. Para o Claude Code, com a sua palavra-passe de aplicação no lugar de {placeholder}:",
-      "step_add_title": "Adicione o Cassini ao seu agente",
+      "step_add_title": "Adicione o Zirmeto ao seu agente",
       "password_placeholder": "<palavra-passe de aplicação>",
       "step_ask": "{title}, por exemplo {example}",
       "step_ask_title": "Faça-lhe uma pergunta",
@@ -224,7 +224,7 @@
     },
     "support_panel": {
       "title": "Falta uma gravação ou algo não funciona?",
-      "intro": "Transfira um pacote de suporte e envie-o a quem gere o Cassini por si.",
+      "intro": "Transfira um pacote de suporte e envie-o a quem gere o Zirmeto por si.",
       "close": "Fechar Ajuda"
     },
     "import": {
@@ -234,16 +234,16 @@
       "button_failed": "{count:number|num} {{|importação falhou|||importações falharam|importações falharam}}",
       "title": "Importar reuniões",
       "close": "Fechar importação",
-      "intro": "Adicione reuniões transferidas do Cassini, aqui ou noutro Nextcloud: a gravação (.opus) ou apenas a sua transcrição (.json). Ou adicione uma gravação áudio feita em qualquer lado, e o Cassini transforma-a numa reunião.",
+      "intro": "Adicione reuniões transferidas do Zirmeto, aqui ou noutro Nextcloud: a gravação (.opus) ou apenas a sua transcrição (.json). Ou adicione uma gravação áudio feita em qualquer lado, e o Zirmeto transforma-a numa reunião.",
       "drop_label": "Largue ficheiros para importar",
       "drop_here": "Largue os ficheiros aqui",
       "drop_more": "Largue mais ficheiros",
       "choose_files": "Escolher ficheiros",
-      "note": "Os nomes dos oradores, as etiquetas e o resumo vêm com um ficheiro do Cassini. Uma gravação áudio é transcrita e resumida aqui, com um só orador para toda a gravação. Escolha quem pode ver cada reunião antes de ser adicionada.",
+      "note": "Os nomes dos oradores, as etiquetas e o resumo vêm com um ficheiro do Zirmeto. Uma gravação áudio é transcrita e resumida aqui, com um só orador para toda a gravação. Escolha quem pode ver cada reunião antes de ser adicionada.",
       "share_all_with": "Partilhar tudo com",
       "share_all_placeholder": "Uma pessoa, grupo ou equipa",
       "files_label": "Ficheiros a importar",
-      "not_a_meeting": "Não é um ficheiro de reunião do Cassini nem uma gravação áudio, por isso foi ignorado.",
+      "not_a_meeting": "Não é um ficheiro de reunião do Zirmeto nem uma gravação áudio, por isso foi ignorado.",
       "audio_title_label": "Título",
       "audio_start_label": "Início",
       "audio_title_empty": "Dê um título à reunião.",
@@ -288,7 +288,7 @@
       "failed_disk_short": "Demasiado grande para importar agora. Contacte o seu administrador.",
       "failed_stalled": "A transferência a partir dos seus Ficheiros parou. Tente novamente.",
       "failed_timed_out": "A importação demorou demasiado. Tente novamente.",
-      "failed_invalid_file": "Não é um ficheiro de reunião válido do Cassini",
+      "failed_invalid_file": "Não é um ficheiro de reunião válido do Zirmeto",
       "failed_duplicate": "",
       "failed_duplicate_hidden": "",
       "failed_invalid_audio": "Este áudio não pode ser usado: não é possível lê-lo ou tem mais de 12 horas",
@@ -313,7 +313,7 @@
       "sharing_shared_with": "Partilhada com {count:number|num} {{|destinatário|||destinatários|destinatários}}",
       "sharing_not_yet": "Ainda não partilhada",
       "sharing_waiting": "{count:number|num} em espera",
-      "sharing_waiting_title": "O Nextcloud só permite que o Cassini crie 20 partilhas a cada 10 minutos. O Cassini partilhará esta reunião com {names} assim que puder; ninguém precisa de fazer nada.",
+      "sharing_waiting_title": "O Nextcloud só permite que o Zirmeto crie 20 partilhas a cada 10 minutos. O Zirmeto partilhará esta reunião com {names} assim que puder; ninguém precisa de fazer nada.",
       "sharing_not_shared": "{count:number|num} não partilhadas",
       "sharing_not_shared_title": "O Nextcloud recusou partilhá-la com {names}.",
       "sharing_you": "eu",
@@ -328,8 +328,8 @@
       "file_empty": "O ficheiro está vazio.",
       "file_too_large": "Este ficheiro tem mais de {limit}, por isso foi ignorado.",
       "file_unreadable": "Não foi possível ler este ficheiro, por isso foi ignorado. Tente adicioná-lo novamente.",
-      "file_damaged": "Este ficheiro está danificado ou incompleto, por isso foi ignorado. Se veio do Cassini, transfira-o novamente e tente outra vez.",
-      "file_newer": "Este ficheiro foi criado por uma versão mais recente do Cassini, por isso foi ignorado. Peça ao seu administrador para atualizar o Cassini.",
+      "file_damaged": "Este ficheiro está danificado ou incompleto, por isso foi ignorado. Se veio do Zirmeto, transfira-o novamente e tente outra vez.",
+      "file_newer": "Este ficheiro foi criado por uma versão mais recente do Zirmeto, por isso foi ignorado. Peça ao seu administrador para atualizar o Zirmeto.",
       "file_duplicate": "",
       "file_duplicate_hidden": "",
       "untitled": "Reunião sem título",
@@ -627,17 +627,17 @@
     "speaker_edits": {
       "error_revision_conflict": "Outra pessoa alterou as vozes desta reunião. As alterações dela são agora mostradas; tente novamente.",
       "error_busy": "Esta gravação está a ser atualizada. Tente novamente quando terminar.",
-      "error_invalid": "O Cassini não conseguiu aceitar estas alterações.",
-      "error_invalid_detail": "O Cassini não conseguiu aceitar estas alterações. {detail}",
+      "error_invalid": "O Zirmeto não conseguiu aceitar estas alterações.",
+      "error_invalid_detail": "O Zirmeto não conseguiu aceitar estas alterações. {detail}",
       "error_rate_limited": "Demasiadas alterações em pouco tempo. Tente novamente mais tarde.",
       "error_rate_limited_in": "Demasiadas alterações em pouco tempo. Tente novamente daqui a {minutes} min.",
       "error_not_found": "Esta reunião já não está disponível para si.",
       "error_unavailable": "As vozes desta gravação já não podem ser alteradas.",
-      "reason_no_job": "Este Cassini não guarda o áudio próprio de cada participante para esta gravação — foi importada, ou feita antes de o Cassini o guardar.",
+      "reason_no_job": "Este Zirmeto não guarda o áudio próprio de cada participante para esta gravação — foi importada, ou feita antes de o Zirmeto o guardar.",
       "reason_no_source_audio": "O áudio próprio de cada participante não foi guardado para esta gravação.",
       "reason_no_transcript": "Esta gravação não tem transcrição para separar.",
-      "reason_diarization_unavailable": "A separação de vozes não está instalada neste servidor. Um administrador pode transferi-la nas definições do Cassini.",
-      "reason_unpublished_rebuild": "Esta gravação foi processada novamente e a nova versão não foi publicada. Um administrador pode executá-la novamente a partir da administração do Cassini.",
+      "reason_diarization_unavailable": "A separação de vozes não está instalada neste servidor. Um administrador pode transferi-la nas definições do Zirmeto.",
+      "reason_unpublished_rebuild": "Esta gravação foi processada novamente e a nova versão não foi publicada. Um administrador pode executá-la novamente a partir da administração do Zirmeto.",
       "label_too_long": "Os nomes podem ter no máximo {max:number|num} {{|carácter|||caracteres|caracteres}}.",
       "label_control_characters": "Os nomes não podem conter caracteres de controlo.",
       "almost_done": "quase concluído",
@@ -784,7 +784,7 @@
         "line": "Verifique o registo da aplicação."
       },
       "interrupted": {
-        "title": "O Cassini reiniciou antes de esta análise terminar",
+        "title": "O Zirmeto reiniciou antes de esta análise terminar",
         "line": "Tente novamente."
       },
       "unknown": {
@@ -841,7 +841,7 @@
       "confirm_button": "Eliminar análise"
     },
     "export": {
-      "written_by": "Escrito pelo Cassini em {date}",
+      "written_by": "Escrito pelo Zirmeto em {date}",
       "template": "Modelo de análise: {template}",
       "model": "Modelo: {model}",
       "sources": "Com base nestas reuniões:"
@@ -1256,7 +1256,7 @@
     }
   },
   "embed": {
-    "badge": "Gravado com o Cassini"
+    "badge": "Gravado com o Zirmeto"
   },
   "export": {
     "button": "Exportar",

@@ -50,7 +50,7 @@ func (n *notificationServer) serve(t *testing.T) *httptest.Server {
 				} `json:"subject_params"`
 			} `json:"params"`
 		}
-		if r.Method != http.MethodPost || r.Header.Get("EX-APP-ID") != "cassini" || r.Header.Get("OCS-APIRequest") != "true" ||
+		if r.Method != http.MethodPost || r.Header.Get("EX-APP-ID") != "zirmeto" || r.Header.Get("OCS-APIRequest") != "true" ||
 			json.NewDecoder(r.Body).Decode(&body) != nil || body.Params.Object != "app_api" || body.Params.SubjectType != "app_api_ex_app" || body.Params.ObjectID == "" ||
 			// Nextcloud refuses an empty message and then never shows the notification.
 			(body.Params.SubjectParams.Message != nil && *body.Params.SubjectParams.Message == "") {
@@ -94,7 +94,7 @@ func notifyingService(t *testing.T, server *httptest.Server, perform func(ctx co
 	var logged strings.Builder
 	var mu sync.Mutex
 	s.logger = log.New(writerFunc(func(p []byte) (int, error) { mu.Lock(); defer mu.Unlock(); return logged.Write(p) }), "", 0)
-	s.exapp = ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret"}
+	s.exapp = ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret"}
 	s.client = server.Client()
 	s.rt.cfg.TalkBackendURL = "https://cloud.example"
 	return s, &logged
@@ -105,7 +105,7 @@ type writerFunc func([]byte) (int, error)
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
 // #523: an import that finishes or fails tells its importer, with a link to
-// the meeting (or to Cassini, for a failure) and, for a failure, what to do.
+// the meeting (or to Zirmeto, for a failure) and, for a failure, what to do.
 func TestASettledImportNotifiesItsImporter(t *testing.T) {
 	n := &notificationServer{}
 	server := n.serve(t)
@@ -131,17 +131,17 @@ func TestASettledImportNotifiesItsImporter(t *testing.T) {
 	}
 	good, bad := byUser["alice"], byUser["bob"]
 	if good.subject != "{meeting} was imported" || good.name != "good.opus" ||
-		good.link != "https://cloud.example/index.php/apps/app_api/embedded/cassini/viewer#meeting=good" {
+		good.link != "https://cloud.example/index.php/apps/app_api/embedded/zirmeto/viewer#meeting=good" {
 		t.Fatalf("done: %+v", good)
 	}
 	if bad.subject != "Import of {meeting} failed" || bad.name != "bad.opus" ||
 		!strings.Contains(bad.message, "download from your Files stopped") ||
-		bad.link != "https://cloud.example/index.php/apps/app_api/embedded/cassini/viewer" {
+		bad.link != "https://cloud.example/index.php/apps/app_api/embedded/zirmeto/viewer" {
 		t.Fatalf("failed: %+v", bad)
 	}
 }
 
-// Someone watching their imports in Cassini is not notified: the panel asks
+// Someone watching their imports in Zirmeto is not notified: the panel asks
 // for the list every few seconds while one runs.
 func TestAnImporterWatchingIsNotNotified(t *testing.T) {
 	n := &notificationServer{}

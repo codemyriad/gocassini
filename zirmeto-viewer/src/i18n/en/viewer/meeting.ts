@@ -228,22 +228,22 @@ const meeting = {
   speaker_edits: {
     error_revision_conflict: "Someone else changed the voices in this meeting. Their changes are shown now; try again.",
     error_busy: "This recording is being updated. Try again when it is done.",
-    error_invalid: "Cassini could not accept these changes.",
+    error_invalid: "Zirmeto could not accept these changes.",
     // {detail} is the server's reason, in English.
-    error_invalid_detail: "Cassini could not accept these changes. {detail}",
+    error_invalid_detail: "Zirmeto could not accept these changes. {detail}",
     error_rate_limited: "Too many changes in a short time. Try again later.",
     error_rate_limited_in: "Too many changes in a short time. Try again in {minutes} min.",
     error_not_found: "This meeting is not available to you any more.",
     error_unavailable: "The voices in this recording cannot be changed any more.",
     // Why speakers cannot be changed on this meeting.
     reason_no_job:
-      "This Cassini doesn't hold each participant's own audio for this recording — it was imported, or made before Cassini kept it.",
+      "This Zirmeto doesn't hold each participant's own audio for this recording — it was imported, or made before Zirmeto kept it.",
     reason_no_source_audio: "Each participant's own audio was not kept for this recording.",
     reason_no_transcript: "This recording has no transcript to separate.",
     reason_diarization_unavailable:
-      "Voice separation is not installed on this server. An administrator can download it in Cassini's Settings.",
+      "Voice separation is not installed on this server. An administrator can download it in Zirmeto's Settings.",
     reason_unpublished_rebuild:
-      "This recording was processed again and the new version was not published. An administrator can run it again from Cassini Admin.",
+      "This recording was processed again and the new version was not published. An administrator can run it again from Zirmeto Admin.",
     // Plural; see the translator guide. {max}: the longest a name can be.
     label_too_long: "Names can be at most {max:number|num} {{character|characters}}.",
     label_control_characters: "Names cannot contain control characters.",

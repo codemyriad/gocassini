@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -11,9 +11,9 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"gocassini/internal/inspect"
-	"gocassini/internal/passages"
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/passages"
+	"zirmeto-nc/internal/portable"
 )
 
 // A worker owns these snapshots and refreshes them serially. A nil recording
@@ -114,7 +114,7 @@ func passageRecording(source inspect.WordsSource) (passages.Recording, error) {
 	var extension struct {
 		Meeting struct{ StartedAt string }
 		X       struct {
-			Cassini struct {
+			Zirmeto struct {
 				Meeting struct {
 					passages.Metadata
 					StartedAt, StartedAtSource string
@@ -126,7 +126,7 @@ func passageRecording(source inspect.WordsSource) (passages.Recording, error) {
 	if err := json.Unmarshal(source.RawManifest, &extension); err != nil {
 		return passages.Recording{}, fmt.Errorf("read passage metadata: %w", err)
 	}
-	x := extension.X.Cassini
+	x := extension.X.Zirmeto
 	r := passages.Recording{Items: source.Body.Items, PayloadSHA256: source.Entry.PayloadRef.SHA256, Metadata: x.Meeting.Metadata}
 	if r.Speakers == nil {
 		for _, s := range source.Manifest.Speakers {
@@ -148,7 +148,7 @@ func passageRecording(source inspect.WordsSource) (passages.Recording, error) {
 }
 
 // Preserve the wall-clock representation of the highest priority start.
-// Published Cassini files can mirror the UTC instant into their DATE tag.
+// Published Zirmeto files can mirror the UTC instant into their DATE tag.
 func passageLocalStart(source inspect.WordsSource, userStart, embeddedStart string) string {
 	for _, value := range []string{userStart, embeddedStart} {
 		if start := portable.ParseMeetingStart(portable.MeetingStartDATE, value); start.Known() {

@@ -386,7 +386,7 @@ export interface LLMModel {
   context_length?: number;
 }
 
-// One Nextcloud share model. The browser only provisions Cassini's owner account.
+// One Nextcloud share model. The browser only provisions Zirmeto's owner account.
 export interface StorageServiceAccount {
   user: string;
   known: boolean;

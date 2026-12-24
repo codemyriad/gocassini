@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/config"
-	"gocassini/internal/nextcloud"
+	"zirmeto-nc/internal/config"
+	"zirmeto-nc/internal/nextcloud"
 
 	"github.com/gorilla/websocket"
 )
@@ -93,7 +93,7 @@ func writeOCSResponse(w http.ResponseWriter, status int, data string) {
 
 func newBootstrapTestRecorder(serverURL string) *Recorder {
 	return &Recorder{
-		cfg:            config.Config{GuestName: "CassiniRecorder", JoinFlags: 1},
+		cfg:            config.Config{GuestName: "ZirmetoRecorder", JoinFlags: 1},
 		baseURL:        serverURL,
 		connectBaseURL: serverURL,
 		roomToken:      "room-1",

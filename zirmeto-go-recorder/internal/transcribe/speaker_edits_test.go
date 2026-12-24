@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/insight"
+	"zirmeto-nc/internal/insight"
 )
 
 func editsBase() ([]Segment, []RosterEntry, map[string]SpeakerTurnSet) {

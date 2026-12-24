@@ -521,7 +521,7 @@ describe("what a failed run says (D-749)", () => {
     expect(said.title).toBe("The endpoint refused the request");
     expect(said.line).toBe("Check its key, quota or model name under Operator › AI providers.");
     expect(describeInsightFailure(failed("interrupted")).title).toBe(
-      "Cassini restarted before this insight finished",
+      "Zirmeto restarted before this insight finished",
     );
   });
 

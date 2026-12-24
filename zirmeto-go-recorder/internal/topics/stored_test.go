@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"testing"
 
-	"cassini-annotations/startertopics"
+	"zirmeto-annotations/startertopics"
 )
 
 // storedWithPassages pins, for each chunker version, what an embed stores

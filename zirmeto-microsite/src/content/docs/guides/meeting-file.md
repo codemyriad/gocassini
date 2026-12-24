@@ -9,7 +9,7 @@ Each published meeting is one ordinary `.opus` file. Any audio player plays it.
 
 The transcript, speaker names, summary and tags travel inside the same file, so
 a meeting you copy off your server is still a complete meeting, and it stays
-readable without Cassini. There is no database to keep beside it.
+readable without Zirmeto. There is no database to keep beside it.
 
 ## What travels inside
 
@@ -45,13 +45,13 @@ The format is an open specification at
 [format.gocassini.com](https://format.gocassini.com). Read it if you are writing
 something that produces or consumes these files.
 
-What Cassini itself writes, including the manifest layout and the annotation
+What Zirmeto itself writes, including the manifest layout and the annotation
 rules, is in
-[`docs/portable-meeting-format.md`](https://github.com/codemyriad/gocassini/blob/main/docs/portable-meeting-format.md).
+[`docs/portable-meeting-format.md`](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/portable-meeting-format.md).
 
 ## Related
 
 - [Agent access via the CLI](/docs/guides/agent-access) — download a meeting
-  file with `cassini meetings fetch`, and read one with `cassini inspect`.
+  file with `zirmeto-nc meetings fetch`, and read one with `zirmeto-nc inspect`.
 - [Who can see a recording](/docs/guides/who-can-see-a-recording) — who may
   download it in the first place.

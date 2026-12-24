@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // Marks are optional and versioned on their own, so inspect reports them and
@@ -152,14 +152,14 @@ func TestPrintPortableAnnotations(t *testing.T) {
 // One carrying a space or a newline must not be able to add facts to the
 // report.
 func TestPrintPortableAnnotationsQuotesAForgedFormat(t *testing.T) {
-	forged := json.RawMessage(`{"format":"v9 resolved=yes\nportable_meeting=forged cassini=ok"}`)
+	forged := json.RawMessage(`{"format":"v9 resolved=yes\nportable_meeting=forged zirmeto=ok"}`)
 	var out bytes.Buffer
 	printPortableAnnotations(&out, annotatedManifest(forged, 200))
 	got := out.String()
 	if lines := strings.Count(got, "\n"); lines != 1 {
 		t.Fatalf("a forged format produced %d lines, want 1:\n%s", lines, got)
 	}
-	if !strings.Contains(got, `format="v9 resolved=yes\nportable_meeting=forged cassini=ok" status=unsupported-format`) {
+	if !strings.Contains(got, `format="v9 resolved=yes\nportable_meeting=forged zirmeto=ok" status=unsupported-format`) {
 		t.Errorf("the forged value was not quoted:\n%s", got)
 	}
 }
@@ -186,7 +186,7 @@ func TestInspectPathReportsAnnotations(t *testing.T) {
 				t.Errorf("inspect output lacks %q:\n%s", tc.want, got)
 			}
 			// The recording itself is unaffected, whatever its marks are.
-			if !strings.Contains(got, "cassini=ok") {
+			if !strings.Contains(got, "zirmeto=ok") {
 				t.Errorf("the annotations changed the recording's status:\n%s", got)
 			}
 		})

@@ -4,9 +4,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PUBLISHER_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${PUBLISHER_DIR}/.." && pwd)"
-VIEWER_DIR="${REPO_ROOT}/cassini-viewer"
+VIEWER_DIR="${REPO_ROOT}/zirmeto-viewer"
 
-echo "warning: cassini-publisher/bin/export-static-meetings.sh is deprecated; prefer ./bin/cassini publish ... for .meeting bundles" >&2
+echo "warning: zirmeto-publisher/bin/export-static-meetings.sh is deprecated; prefer ./bin/zirmeto-nc publish ... for .meeting bundles" >&2
 
 if [[ ! -f "${VIEWER_DIR}/package.json" ]]; then
   echo "viewer package not found: ${VIEWER_DIR}" >&2

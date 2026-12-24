@@ -244,7 +244,7 @@ func TestTalkNotificationSkippedInModeratorMode(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer server.Close()
-	client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "gocassini", AppSecret: "test-secret", AppVersion: "1"})
+	client := newTalkNotificationClient(ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppSecret: "test-secret", AppVersion: "1"})
 	rt.publishSink = &notifyingTestSink{okPublishSink: okPublishSink{location: "remote"}, client: client}
 	rt.publishJobFn = func(context.Context, publishTask) (string, error) {
 		return filepath.Join(t.TempDir(), "attempt.site"), nil

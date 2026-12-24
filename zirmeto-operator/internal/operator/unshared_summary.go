@@ -13,7 +13,7 @@ import (
 // and since when — the oldest affected meeting's start. Nil when nothing is.
 // Retired meetings are left out. Teams are counted in neither figure: the
 // row says people and groups. Recipients Nextcloud's limit on new shares held
-// back are not counted: Cassini is still sharing with them (shareLimitedSummary).
+// back are not counted: Zirmeto is still sharing with them (shareLimitedSummary).
 type unsharedSummary struct {
 	Jobs   int    `json:"jobs"`
 	Users  int    `json:"users"`

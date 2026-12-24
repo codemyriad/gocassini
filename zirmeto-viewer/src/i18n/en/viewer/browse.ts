@@ -8,11 +8,11 @@ const browse = {
   // The viewer's frame (App.svelte): the page title, sheets and dialogs around the list.
   app: {
     // The browser tab's title while a meeting is open. {title} is the meeting's title.
-    document_title_meeting: "{title} | Cassini Viewer",
+    document_title_meeting: "{title} | Zirmeto Viewer",
     // The browser tab's title on the meeting list.
-    document_title_list: "Cassini Meetings",
+    document_title_list: "Zirmeto Meetings",
     // The browser tab's title before anything has loaded.
-    document_title_default: "Cassini Viewer",
+    document_title_default: "Zirmeto Viewer",
     meta_description: "Static audio and transcript viewer for transcript.words.v1 meeting artifacts.",
     // A link or the address named a meeting the list does not have. {id} is the meeting's id.
     meeting_not_found: "Meeting not found in catalog: {id}",
@@ -111,7 +111,7 @@ const browse = {
     empty_title: "No meetings yet",
     empty_body: "Recordings you publish from Talk show up here.",
     // Followed by the "Import meetings" link.
-    empty_import_lead: "Moving from another Cassini?",
+    empty_import_lead: "Moving from another Zirmeto?",
     empty_import_link: "Import meetings",
     no_insights_title: "No insights yet",
     no_insights_body: "Pick some meetings, ask one question of them, and the answer is kept here beside them.",
@@ -272,7 +272,7 @@ const browse = {
     // Added after the server's own message about a conflicting change.
     current_saved_draft_kept: "Current saved name: {name}. Your draft is unchanged.",
     checking: "Checking room details…",
-    scope: "This name is shared with everyone who can access this room in Cassini.",
+    scope: "This name is shared with everyone who can access this room in Zirmeto.",
     use_default: "Use default",
     invalid_characters: "Use a name without control characters.",
     // Plural; see the translator guide. {max}: the longest a name can be.
@@ -295,7 +295,7 @@ const browse = {
     // Step 2. {title} is step_add_title in bold, {placeholder} is the text to replace in the command.
     step_add: "{title}. For Claude Code, with your app password in place of {placeholder}:",
     // A phrase put into step_add; the sentence carries the punctuation.
-    step_add_title: "Add Cassini to your agent",
+    step_add_title: "Add Zirmeto to your agent",
     // Shown inside the command; the reader replaces it with their password.
     password_placeholder: "<app password>",
     // Step 3. {title} is step_ask_title in bold, {example} is step_ask_example in italics.
@@ -310,7 +310,7 @@ const browse = {
   // bundle download, comes from the Nextcloud app.
   support_panel: {
     title: "A recording missing, or something not working?",
-    intro: "Download a support bundle and send it to whoever runs Cassini for you.",
+    intro: "Download a support bundle and send it to whoever runs Zirmeto for you.",
     close: "Close Help",
   },
 
@@ -327,18 +327,18 @@ const browse = {
     title: "Import meetings",
     close: "Close import",
     intro:
-      "Add meetings downloaded from Cassini, here or on another Nextcloud: the recording (.opus), or just its transcript (.json). Or add an audio recording made anywhere, and Cassini makes it a meeting.",
+      "Add meetings downloaded from Zirmeto, here or on another Nextcloud: the recording (.opus), or just its transcript (.json). Or add an audio recording made anywhere, and Zirmeto makes it a meeting.",
     drop_label: "Drop files to import",
     drop_here: "Drop files here",
     drop_more: "Drop more files",
     choose_files: "Choose files",
-    note: "Speaker names, tags and the summary come with a Cassini file. An audio recording is transcribed and summarised here, with one speaker for the whole recording. You choose who can see each meeting before it is added.",
+    note: "Speaker names, tags and the summary come with a Zirmeto file. An audio recording is transcribed and summarised here, with one speaker for the whole recording. You choose who can see each meeting before it is added.",
     share_all_with: "Share all with",
     share_all_placeholder: "A person, group or team",
     files_label: "Files to import",
-    // Why a dropped file was skipped: it is not a meeting file from Cassini.
+    // Why a dropped file was skipped: it is not a meeting file from Zirmeto.
     // The other reasons are the file_* strings below.
-    not_a_meeting: "Not a meeting file from Cassini or an audio recording, so it was skipped.",
+    not_a_meeting: "Not a meeting file from Zirmeto or an audio recording, so it was skipped.",
     // An audio recording, before it is uploaded: the meeting's title and
     // when it started, both editable (#505).
     audio_title_label: "Title",
@@ -408,12 +408,12 @@ const browse = {
     failed_disk_short: "Too big to import right now. Ask your administrator.",
     failed_stalled: "The download from your Files stopped. Try again.",
     failed_timed_out: "The import took too long. Try again.",
-    failed_invalid_file: "Not a valid meeting file from Cassini",
-    // An import of a recording Cassini already holds (#475), which is not
+    failed_invalid_file: "Not a valid meeting file from Zirmeto",
+    // An import of a recording Zirmeto already holds (#475), which is not
     // imported twice. The person can already open that meeting.
     failed_duplicate: "You already have this recording",
     // The same, but the meeting is someone else's: nothing more is said of it.
-    failed_duplicate_hidden: "This recording is already in Cassini, in a meeting you can't open",
+    failed_duplicate_hidden: "This recording is already in Zirmeto, in a meeting you can't open",
     // The same for an audio recording: unreadable, or longer than allowed.
     failed_invalid_audio: "This audio can't be used: it can't be read, or it is longer than 12 hours",
     settled_staged: "Uploaded, not started",
@@ -444,13 +444,13 @@ const browse = {
     sharing_only_you_title: "Only you can open this meeting.",
     // Plural; see the translator guide. {count}: people or groups, the importer included.
     sharing_shared_with: "Shared with {count:number|num} {{recipient|recipients}}",
-    // Nobody can open it yet: Cassini is still waiting to share it.
+    // Nobody can open it yet: Zirmeto is still waiting to share it.
     sharing_not_yet: "Not shared yet",
     // After the sharing line, when Nextcloud's limit on new shares held some
     // recipients back (#484). Plural; see the translator guide.
     sharing_waiting: "{count:number|num} waiting",
     // On hover. {names} is a list of people and groups.
-    sharing_waiting_title: "Nextcloud lets Cassini create only 20 shares every 10 minutes. Cassini will share this meeting with {names} as soon as it can; nobody needs to do anything.",
+    sharing_waiting_title: "Nextcloud lets Zirmeto create only 20 shares every 10 minutes. Zirmeto will share this meeting with {names} as soon as it can; nobody needs to do anything.",
     // After the sharing line, when Nextcloud refused some recipients. Plural; see the translator guide.
     sharing_not_shared: "{count:number|num} not shared",
     // On hover. {names}: people or groups, each with Nextcloud's reason in brackets.
@@ -472,13 +472,13 @@ const browse = {
     // {limit}: the largest file this server imports, such as "4 GiB" or "500 MiB".
     file_too_large: "This file is larger than {limit}, so it was skipped.",
     file_unreadable: "This file couldn't be read, so it was skipped. Try adding it again.",
-    file_damaged: "This file is damaged or incomplete, so it was skipped. If it came from Cassini, download it again and retry.",
-    file_newer: "This file was made by a newer version of Cassini, so it was skipped. Ask your administrator to update Cassini.",
-    // A picked file whose recording Cassini already holds (#475): it is not
+    file_damaged: "This file is damaged or incomplete, so it was skipped. If it came from Zirmeto, download it again and retry.",
+    file_newer: "This file was made by a newer version of Zirmeto, so it was skipped. Ask your administrator to update Zirmeto.",
+    // A picked file whose recording Zirmeto already holds (#475): it is not
     // uploaded. The person can already open that meeting.
     file_duplicate: "You already have this recording, so it was skipped.",
     // The same, but the meeting is someone else's: nothing more is said of it.
-    file_duplicate_hidden: "This recording is already in Cassini, in a meeting you can't open, so it was skipped.",
+    file_duplicate_hidden: "This recording is already in Zirmeto, in a meeting you can't open, so it was skipped.",
     untitled: "Untitled meeting",
     // Asking the owner of the meeting that holds a recording the person can't
     // open to share it (#475). The owner gets a notification and decides;
@@ -487,10 +487,10 @@ const browse = {
     access_asked: "Asked. You'll see the meeting if they share it with you.",
     access_already_asked: "You already asked this week.",
     access_visible: "You can open this meeting now.",
-    access_gone: "Cassini no longer has this recording. You can import it again.",
-    access_no_one: "Cassini can't tell who has this meeting. Ask your administrator.",
+    access_gone: "Zirmeto no longer has this recording. You can import it again.",
+    access_no_one: "Zirmeto can't tell who has this meeting. Ask your administrator.",
     access_limited: "You've asked for access many times today. Try again tomorrow.",
-    access_unavailable: "Cassini can't send notifications here. Ask your administrator.",
+    access_unavailable: "Zirmeto can't send notifications here. Ask your administrator.",
     access_error: "Couldn't ask for access. Try again.",
   },
 

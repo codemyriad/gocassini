@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	inspectpkg "gocassini/internal/inspect"
+	inspectpkg "zirmeto-nc/internal/inspect"
 )
 
 const oneMeetingCatalog = `{
@@ -25,12 +25,12 @@ const oneMeetingCatalog = `{
 // meeting asset route with opusBody, 404ing everything else — the same shape the
 // app presents.
 func serveCatalogAndOpus(catalog string, opusBody []byte) func(w http.ResponseWriter, r *http.Request) {
-	const assetPath = "/index.php/apps/app_api/proxy/gocassini/published/meetings/MEETING1.opus"
+	const assetPath = "/index.php/apps/app_api/proxy/zirmeto/published/meetings/MEETING1.opus"
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case meetingsTestCatalogPath:
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, catalog)
 		case assetPath:
 			if opusBody == nil {
@@ -38,7 +38,7 @@ func serveCatalogAndOpus(catalog string, opusBody []byte) func(w http.ResponseWr
 				return
 			}
 			w.Header().Set("Content-Type", "audio/ogg")
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			_, _ = w.Write(opusBody)
 		default:
 			http.NotFound(w, r)
@@ -204,13 +204,13 @@ func TestMeetingsFetchTruncatedTransferLeavesNoFileAtDestination(t *testing.T) {
 	fake := newMeetingsFakeNextcloud(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == meetingsTestCatalogPath {
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, oneMeetingCatalog)
 			return
 		}
 		// Promise more than we send, then hang up: io.Copy sees an unexpected EOF.
 		w.Header().Set("Content-Length", "4096")
-		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("truncated"))
 		if flusher, ok := w.(http.Flusher); ok {

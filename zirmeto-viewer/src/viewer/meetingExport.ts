@@ -104,13 +104,13 @@ function escapeMarkdown(text: string): string {
 
 type StemEntry = Pick<MeetingCatalogEntry, "title" | "id"> & Partial<Pick<MeetingCatalogEntry, "dateLabel" | "recordedAtUtc">>;
 
-// A Cassini meeting id: a ULID.
+// A Zirmeto meeting id: a ULID.
 const CASSINI_MEETING_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/i;
 
 /**
  * The name, without extension, a meeting's downloads are saved under.
  *
- * A Cassini meeting is named as its file in Nextcloud is (#475):
+ * A Zirmeto meeting is named as its file in Nextcloud is (#475):
  * `YYYY-MM-DD Title (SHORTID)`, after its day, its title and the end of its
  * id; see readableMeetingName in the operator. Any other meeting (an example
  * or a file opened on the format site) keeps title and id joined by dashes.

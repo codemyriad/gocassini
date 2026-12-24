@@ -37,8 +37,8 @@ type capturedEvent struct {
 func captureEvent(r *http.Request) capturedEvent {
 	body, _ := io.ReadAll(r.Body)
 	return capturedEvent{
-		event: r.Header.Get("X-Cassini-Event"), delivery: r.Header.Get("X-Cassini-Delivery"),
-		timestamp: r.Header.Get("X-Cassini-Timestamp"), signature: r.Header.Get("X-Cassini-Signature"), body: body,
+		event: r.Header.Get("X-Zirmeto-Event"), delivery: r.Header.Get("X-Zirmeto-Delivery"),
+		timestamp: r.Header.Get("X-Zirmeto-Timestamp"), signature: r.Header.Get("X-Zirmeto-Signature"), body: body,
 	}
 }
 
@@ -49,7 +49,7 @@ func checkSignature(t *testing.T, event capturedEvent, secret string) {
 	_, _ = mac.Write([]byte("\n"))
 	_, _ = mac.Write(event.body)
 	if want := "sha256=" + hex.EncodeToString(mac.Sum(nil)); event.signature != want {
-		t.Fatalf("X-Cassini-Signature = %q, want %q", event.signature, want)
+		t.Fatalf("X-Zirmeto-Signature = %q, want %q", event.signature, want)
 	}
 }
 
@@ -152,14 +152,14 @@ func TestEventWebhookSignsAndDelivers(t *testing.T) {
 
 	event := waitForEvent(t, received)
 	if event.event != eventSummaryCompleted || event.delivery == "" {
-		t.Fatalf("X-Cassini-Event = %q, X-Cassini-Delivery = %q", event.event, event.delivery)
+		t.Fatalf("X-Zirmeto-Event = %q, X-Zirmeto-Delivery = %q", event.event, event.delivery)
 	}
 	checkSignature(t, event, secret)
 	var payload outboundEventPayload
 	if err := json.Unmarshal(event.body, &payload); err != nil {
 		t.Fatalf("unmarshal payload: %v", err)
 	}
-	if payload.Type != eventSummaryCompleted || payload.CassiniVersion != "test" || payload.Data["summary_markdown"] != "# Summary\n\nDecided to ship." {
+	if payload.Type != eventSummaryCompleted || payload.ZirmetoVersion != "test" || payload.Data["summary_markdown"] != "# Summary\n\nDecided to ship." {
 		t.Fatalf("payload = %+v", payload)
 	}
 

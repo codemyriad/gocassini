@@ -19,7 +19,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 
 	"github.com/oklog/ulid/v2"
 )
@@ -27,7 +27,7 @@ import (
 // The imports HTTP surface (D-828): the Import tab's backend.
 //
 // The browser stages each dropped file into the CALLER'S OWN Files over
-// Nextcloud's WebDAV (`.CassiniImports/<name>`), then POSTs only small
+// Nextcloud's WebDAV (`.ZirmetoImports/<name>`), then POSTs only small
 // JSON here — staged paths plus the sharing selection — keeping the operator
 // API's small-body invariant. The worker pulls each staged file server-side AS
 // THE CALLER, so a request can only ever name files its own author can read,
@@ -41,7 +41,7 @@ const importsURLPath = "/imports"
 
 // importStagingDir is the staging folder the viewer uploads into, inside the
 // caller's own Files. Hidden by the leading dot, like any app staging area.
-const importStagingDir = ".CassiniImports"
+const importStagingDir = ".ZirmetoImports"
 
 // maxImportUploadBytes bounds one staged recording. Multi-hour meetings at the
 // D-850 encode sizes reach the hundreds of MB; 4 GiB is far above any real
@@ -93,7 +93,7 @@ type importService struct {
 	// importSlots bounds how many imports run at once across all callers. A
 	// slot is held for the whole import, not just the download: the staged
 	// copy (up to maxImportUploadBytes) stays on the work volume, and the
-	// validating `cassini publish` writes a second one, until the import
+	// validating `zirmeto-nc publish` writes a second one, until the import
 	// settles. Waiters are served in arrival order. The limit is the
 	// administrator's setting, shared with the runtime, which changes it
 	// live (import_settings.go). Nil means unbounded (handler-only tests).
@@ -136,7 +136,7 @@ var (
 )
 
 // importTimeLimit bounds one import from its claim to its delivery, so that
-// no step — the download, `cassini publish`, the upload to Nextcloud, sharing
+// no step — the download, `zirmeto-nc publish`, the upload to Nextcloud, sharing
 // — can hold an import slot indefinitely. The indexing that follows has its
 // own bound, importIndexTimeout. It grows with the file:
 // a base allowance plus the time to move the file several times (fetch,
@@ -236,7 +236,7 @@ func measureImportDiskHeld(dir string) (int64, error) {
 }
 
 // importDiskNeed is what one import may write to the work volume at its peak:
-// the staged file it downloads plus the copy the validating `cassini publish`
+// the staged file it downloads plus the copy the validating `zirmeto-nc publish`
 // writes, which the importer deletes as soon as it has read the catalog.
 // Delivery adds nothing: the file is hard-linked under its new name, and the
 // check that Nextcloud holds what was uploaded hashes the read-back as it
@@ -372,7 +372,7 @@ const (
 	importFailDiskShort   = "disk_short"   // the work disk cannot take the file now: ask an administrator
 	importFailStalled     = "stalled"      // the download from the person's Files stalled: retry
 	importFailTimedOut    = "timed_out"    // the import ran past its time limit: retry
-	importFailInvalidFile = "invalid_file" // the file is not a valid Cassini meeting file
+	importFailInvalidFile = "invalid_file" // the file is not a valid Zirmeto meeting file
 
 	// The fixed start of each error a code is read from. Reword one only
 	// together with importFailureCode; TestImportFailureCodes pins them.
@@ -432,10 +432,10 @@ func (s *importService) writeImportError(w http.ResponseWriter, what string, err
 		return
 	}
 	if isImportTimeout(err) {
-		writeImportRefusal(w, http.StatusGatewayTimeout, importRefusalTimedOut, "Cassini timed out waiting for the server; check Recent imports or try again in a moment")
+		writeImportRefusal(w, http.StatusGatewayTimeout, importRefusalTimedOut, "Zirmeto timed out waiting for the server; check Recent imports or try again in a moment")
 		return
 	}
-	writeJSONError(w, http.StatusInternalServerError, "Cassini could not finish that import request; try again in a moment")
+	writeJSONError(w, http.StatusInternalServerError, "Zirmeto could not finish that import request; try again in a moment")
 }
 
 // writeImportRefusal answers with the error and its code, in the shape
@@ -520,9 +520,9 @@ func newImportService(rt *Runtime, exapp ExAppConfig, logger *log.Logger) *impor
 	if rt == nil || rt.store == nil || !exapp.appAPIActive() || exapp.PublishSink != publishSinkNextcloudFiles {
 		return nil
 	}
-	if strings.TrimSpace(rt.cfg.CassiniBin) == "" {
+	if strings.TrimSpace(rt.cfg.ZirmetoBin) == "" {
 		if logger != nil {
-			logger.Printf("imports: no cassini binary configured — %s is not served", importsURLPath)
+			logger.Printf("imports: no zirmeto binary configured — %s is not served", importsURLPath)
 		}
 		return nil
 	}
@@ -1160,7 +1160,7 @@ func (s *importService) completeWaitingShares(ctx context.Context) {
 			s.logf("import %s: finish sharing failed %d times, giving up: %v", job.ID, retry.fails, err)
 			waiting, refused = nil, nil
 			for _, principal := range job.Sharing.Waiting {
-				refused = append(refused, skippedShare{Type: principal.Type, ID: principal.ID, Reason: "Cassini could not share it: " + err.Error()})
+				refused = append(refused, skippedShare{Type: principal.Type, ID: principal.ID, Reason: "Zirmeto could not share it: " + err.Error()})
 			}
 		}
 		s.mu.Lock()

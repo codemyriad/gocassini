@@ -25,7 +25,7 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/signaling"
+	"zirmeto-nc/internal/signaling"
 )
 
 // wedgedRenegotiationPeer drives a real peer to the exact wedge: answer #1

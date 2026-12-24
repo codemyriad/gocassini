@@ -42,8 +42,8 @@ func newSpeakersFixtureBehind(t *testing.T, front func(next http.Handler) http.H
 	store, workRoot := openSpeakerTestStore(t)
 	t.Setenv(envDiarizationModel, "")
 	rt := &Runtime{store: store, logger: log.New(ioDiscard{}, "", 0)}
-	rt.cfg.CassiniBin = fakeModelsCLI(t)
-	writeDiarizerInventory(t, rt.cfg.CassiniBin, false, false, true)
+	rt.cfg.ZirmetoBin = fakeModelsCLI(t)
+	writeDiarizerInventory(t, rt.cfg.ZirmetoBin, false, false, true)
 	rt.cfg.WorkRoot = workRoot
 	rt.cfg.ModelCacheRoot = filepath.Join(t.TempDir(), "cache")
 	nc := newAnnotationsNextcloud(t, "MEETING1.opus")
@@ -74,7 +74,7 @@ func newSpeakersFixtureBehind(t *testing.T, front func(next http.Handler) http.H
 // finished model job drops it.
 func (f *speakersFixture) installModel(t *testing.T) {
 	t.Helper()
-	writeDiarizerInventory(t, f.rt.cfg.CassiniBin, true, true, true)
+	writeDiarizerInventory(t, f.rt.cfg.ZirmetoBin, true, true, true)
 	f.rt.invalidateModelInventory()
 }
 
@@ -129,7 +129,7 @@ func TestSpeakersGetReportsWhyAMeetingCannotBeSplit(t *testing.T) {
 		t.Fatalf("no model: %+v", resp)
 	}
 	// It tells an administrator how to install it.
-	if !strings.Contains(resp.ReasonDetail, "Settings") || !strings.Contains(resp.ReasonDetail, "cassini models install "+defaultDiarizationModel) {
+	if !strings.Contains(resp.ReasonDetail, "Settings") || !strings.Contains(resp.ReasonDetail, "zirmeto-nc models install "+defaultDiarizationModel) {
 		t.Fatalf("no model: reasonDetail = %q", resp.ReasonDetail)
 	}
 
@@ -230,7 +230,7 @@ func TestSpeakersPostRefusesWhatCannotBeApplied(t *testing.T) {
 
 	// No model: a new split cannot run, but naming needs no diarizer.
 	rec := annTestCall(f.h, http.MethodPost, "MEETING1/speakers", "alice", `{"expectRevision":0,"doc":{"splits":[{"speakerId":"spk_room"}]}}`)
-	if rec.Code != http.StatusServiceUnavailable || annTestError(t, rec) != "diarization-unavailable" || !strings.Contains(rec.Body.String(), "cassini models install "+defaultDiarizationModel) {
+	if rec.Code != http.StatusServiceUnavailable || annTestError(t, rec) != "diarization-unavailable" || !strings.Contains(rec.Body.String(), "zirmeto-nc models install "+defaultDiarizationModel) {
 		t.Fatalf("split without a model = %d %s", rec.Code, rec.Body.String())
 	}
 	if _, err := f.rt.store.PutSpeakerSplitTurns(context.Background(), "MEETING1", speakerTestRoom, `{}`, "", "", nowUTCString()); err != nil {
@@ -335,7 +335,7 @@ func (f *speakersFixture) useClock(at time.Time) *fakeSpeakerClock {
 }
 
 // setSpeakerMeetingAudioMs gives the job's meeting bundle a manifest that
-// says how long the meeting is, the way `cassini build` writes it.
+// says how long the meeting is, the way `zirmeto-nc build` writes it.
 func setSpeakerMeetingAudioMs(t *testing.T, workRoot, jobID string, ms int64) {
 	t.Helper()
 	manifest := fmt.Sprintf(`{"version":"cassini.meeting-artifact.v1","source":{"basename":"recording.mkv","durationMs":%d}}`, ms)
@@ -1087,7 +1087,7 @@ func TestSpeakersRefineThatFailedAfterItsBuildStaysFailedAcrossARerun(t *testing
 	if resp.Revision != 2 {
 		t.Fatalf("POST = %+v", resp)
 	}
-	if _, err := f.rt.store.db.Exec(`UPDATE job_attempts SET stage = 'done', state = 'failed', error = 'nc files: cassini/CassiniRecordings/meetings/MEETING1.opus: ETag mismatch' WHERE job_id = 'MEETING1' AND attempt_number = ?`, refine); err != nil {
+	if _, err := f.rt.store.db.Exec(`UPDATE job_attempts SET stage = 'done', state = 'failed', error = 'nc files: zirmeto/ZirmetoRecordings/meetings/MEETING1.opus: ETag mismatch' WHERE job_id = 'MEETING1' AND attempt_number = ?`, refine); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.rt.store.db.Exec(`UPDATE jobs SET stage = 'done', state = 'failed' WHERE id = 'MEETING1'`); err != nil {

@@ -5,7 +5,7 @@ source: docs/exapp-install.md, docs/exapp-nextcloud-recordings-permissions.md
 copied: "2026-09-17"
 ---
 
-Most Cassini problems are one of three things: the reverse proxy is not sending
+Most Zirmeto problems are one of three things: the reverse proxy is not sending
 `/exapps/*` to HaRP, the recordings storage is not ready, or the compute device
 the daemon asked for is not there. Each says so, in a different place. This page
 maps the symptom to the answer.
@@ -17,11 +17,11 @@ Two endpoints answer almost everything.
 ```bash
 # ADMIN — the diagnosis. Answers 503 when something is broken, so monitor this one.
 curl -fsS -u admin:<app-password> \
-  https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/operator/status
+  https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/operator/status
 
-# USER — "is Cassini set up", for anyone with an account. Always answers 200.
+# USER — "is Zirmeto set up", for anyone with an account. Always answers 200.
 curl -sS -u alice:<app-password> \
-  https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/operator/setup
+  https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/operator/setup
 ```
 
 `/operator/status` reports the app version, the transcription device and whether
@@ -39,7 +39,7 @@ administrator.
 
 **The app reports `[enabled]` but no navigation icon ever appears.** The reverse
 proxy is not routing `/exapps/*` to HaRP, so AppAPI's `PUT /enabled?enabled=1`
-callback never arrives and Cassini never registers its navigation entries. Fix
+callback never arrives and Zirmeto never registers its navigation entries. Fix
 the route — see
 [Route `/exapps/*` to HaRP](/docs/getting-started/install#route-exapps-to-harp-at-your-reverse-proxy).
 Do not test it with an unauthenticated `curl https://…/exapps/…`: that returns
@@ -51,7 +51,7 @@ container could not call back into Nextcloud. Check that `NEXTCLOUD_URL` resolve
 from inside the container:
 
 ```bash
-docker exec nc_app_gocassini sh -lc \
+docker exec nc_app_zirmeto sh -lc \
   'curl -k -s -o /dev/null -w "%{http_code}\n" "$NEXTCLOUD_URL/status.php"'
 ```
 
@@ -64,14 +64,14 @@ an update.
 ## Recording
 
 **The Record button in Talk answers "The recording failed".** Either Talk cannot
-reach Cassini, or the recordings account or file sharing is not ready, so the
-call would be captured and then not publishable. Open Cassini as an administrator; the
+reach Zirmeto, or the recordings account or file sharing is not ready, so the
+call would be captured and then not publishable. Open Zirmeto as an administrator; the
 notice names the cause, and **Show details** carries the missing thing and its
 command.
 
 **Recording stays disabled and the log says
 `talk_signaling_internal_secret_set -> false`.** The signalling internal secret is
-not set. It is the one value Cassini cannot generate for itself — see
+not set. It is the one value Zirmeto cannot generate for itself — see
 [Finding the signalling internal secret](/docs/getting-started/install#finding-the-signalling-internal-secret).
 
 **Recordings publish, but Talk's own recording backend is still the old one.**
@@ -85,17 +85,17 @@ These come from `recordings_access` on `/operator/status`.
 | Symptom | Likely cause | Fix |
 |---|---|---|
 | `/operator/status` answers 503 | Recordings cannot be published or served yet | Read `recordings_access.state` and `.step`. `unavailable` names a thing to create or enable; `degraded` means a call failed |
-| `state=unavailable`, `step=owner_account` | The `cassini` service account does not exist | Press **Create recordings account** in **Operator › Settings › Publish pipeline › Who can see recordings**, or run `occ group:add cassini` and `occ user:add --group=cassini cassini`, then press **Check again** |
-| `step=sharing_api` | `unavailable`: Nextcloud refused file sharing to the `cassini` account. `degraded`: the share API did not answer (a server error, a rate limit or a timeout), so recording continues and the next publish checks again | For `unavailable`, enable the Files sharing app (`occ app:enable files_sharing`) and allow sharing under **Administration settings › Sharing**, then press **Check again**. For `degraded`, check Nextcloud's health and logs, then press **Check again** |
-| `state=degraded`, `step=private_archive` | Cassini could not confirm its `CassiniRecordings` folder is private and writable | Check that nothing is mounted or shared at `CassiniRecordings` in the `cassini` account's Files, then press **Check again** |
+| `state=unavailable`, `step=owner_account` | The `zirmeto` service account does not exist | Press **Create recordings account** in **Operator › Settings › Publish pipeline › Who can see recordings**, or run `occ group:add zirmeto` and `occ user:add --group=zirmeto zirmeto`, then press **Check again** |
+| `step=sharing_api` | `unavailable`: Nextcloud refused file sharing to the `zirmeto` account. `degraded`: the share API did not answer (a server error, a rate limit or a timeout), so recording continues and the next publish checks again | For `unavailable`, enable the Files sharing app (`occ app:enable files_sharing`) and allow sharing under **Administration settings › Sharing**, then press **Check again**. For `degraded`, check Nextcloud's health and logs, then press **Check again** |
+| `state=degraded`, `step=private_archive` | Zirmeto could not confirm its `ZirmetoRecordings` folder is private and writable | Check that nothing is mounted or shared at `ZirmetoRecordings` in the `zirmeto` account's Files, then press **Check again** |
 | `state=degraded`, `step=nextcloud_probe` | Nextcloud did not answer the setup check | Check container-to-Nextcloud connectivity, then press **Check again** |
-| `state=unknown` | No check has completed in this process, usually just after a restart | Look again after a few seconds. If it sticks, disable and re-enable Cassini |
+| `state=unknown` | No check has completed in this process, usually just after a restart | Look again after a few seconds. If it sticks, disable and re-enable Zirmeto |
 | Publishes fail with "Nextcloud recording shares are not ready" | Deliberate: a recording that cannot be shared would be one nobody can open | Fix the state above |
-| `recordings_access.warning` names a person | One recipient's share was refused. Everyone else still has access | Share the file with that person from Files, signed in as `cassini` |
-| Someone who was in the room sees an empty list | They were a guest, email or federated participant, or the room was captured before they were added | Share the recording with them from Files, signed in as `cassini` |
-| The run says "Nextcloud's share limit held back N recipients" | Nextcloud lets one account create 20 shares every 10 minutes, and Cassini shares every recording as `cassini`. Large meetings, or several ending together, reach that | Press **Re-share with the room** on the run after 10 minutes. To stop it happening, raise Nextcloud's `ratelimit_overwrite` for `files_sharing.shareapi.createshare` (see below) |
-| An imported meeting's row says "N waiting" | The same limit held back some of the people it is shared with. Imports and recordings share it, so importing many shared meetings at once reaches it | Nothing: Cassini shares with them on its own once the limit allows, 10 minutes at a time, and the row stops saying so. Raising the limit (see below) makes large imports share at once |
-| Recordings vanished from people's lists after a group change | With "Restrict users to only share with users in their groups" on, Nextcloud deletes shares between accounts that no longer share a group when someone leaves one, including `cassini` | Put `cassini` back in the group, then **Re-share with the room** on the affected runs |
+| `recordings_access.warning` names a person | One recipient's share was refused. Everyone else still has access | Share the file with that person from Files, signed in as `zirmeto` |
+| Someone who was in the room sees an empty list | They were a guest, email or federated participant, or the room was captured before they were added | Share the recording with them from Files, signed in as `zirmeto` |
+| The run says "Nextcloud's share limit held back N recipients" | Nextcloud lets one account create 20 shares every 10 minutes, and Zirmeto shares every recording as `zirmeto`. Large meetings, or several ending together, reach that | Press **Re-share with the room** on the run after 10 minutes. To stop it happening, raise Nextcloud's `ratelimit_overwrite` for `files_sharing.shareapi.createshare` (see below) |
+| An imported meeting's row says "N waiting" | The same limit held back some of the people it is shared with. Imports and recordings share it, so importing many shared meetings at once reaches it | Nothing: Zirmeto shares with them on its own once the limit allows, 10 minutes at a time, and the row stops saying so. Raising the limit (see below) makes large imports share at once |
+| Recordings vanished from people's lists after a group change | With "Restrict users to only share with users in their groups" on, Nextcloud deletes shares between accounts that no longer share a group when someone leaves one, including `zirmeto` | Put `zirmeto` back in the group, then **Re-share with the room** on the affected runs |
 | The viewer returns 502 | Nextcloud Files is unreachable from the container | Check container-to-Nextcloud connectivity and the service account |
 
 Listings fail closed: a misconfigured instance degrades to "no meetings",
@@ -115,7 +115,7 @@ told where the person concerned looks. Either Nextcloud is holding the share
 until they accept it (their account accepts shared files by hand, or the
 server asks everyone to): Browse tells them how many recordings are waiting
 and offers **Accept**; Nextcloud's notification offers the same. Or a sharing
-setting stopped Cassini sharing with them at all: Browse tells them that too,
+setting stopped Zirmeto sharing with them at all: Browse tells them that too,
 with a link to hand to an administrator, and **Doctor › Recording sharing**
 names the setting and the fix for the administrator, with a count of what is
 currently unshared. Once the setting is fixed, **Re-share with the room** on
@@ -127,7 +127,7 @@ because the person who started it was refused is published by **Rerun**.
 **Jobs go straight to `build/blocked` on a CUDA install.** The daemon asked for
 CUDA and got the plain image, or the container cannot see the GPU. There is no
 CPU fallback: recording finishes and the build refuses rather than decoding on
-the CPU silently. Check `docker exec nc_app_gocassini nvidia-smi` and that
+the CPU silently. Check `docker exec nc_app_zirmeto nvidia-smi` and that
 `/operator/status` shows `"device": "cuda"` with `"device_usable": true`. Install
 the matching `-cuda` image, then use **Rerun**.
 

@@ -1,10 +1,10 @@
 {
-  "name": "gocassini-frontend",
+  "name": "zirmeto-nc-frontend",
   "private": true,
   "version": "0.0.0",
-  "description": "npm workspace root for the Cassini web packages (D-420). cassini-app (the in-NC shell) consumes cassini-viewer (the viewing layer). Migrating to pnpm is tracked in D-499.",
+  "description": "npm workspace root for the Zirmeto web packages (D-420). zirmeto-app (the in-NC shell) consumes zirmeto-viewer (the viewing layer). Migrating to pnpm is tracked in D-499.",
   "workspaces": [
-    "cassini-viewer",
-    "cassini-app"
+    "zirmeto-viewer",
+    "zirmeto-app"
   ]
 }

@@ -184,7 +184,7 @@ func TestTopicsAModelThatWentAwayHoldsTheWorker(t *testing.T) {
 	first := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	second := publishTopicTestMeeting(t, s, "job-b", "transcript B", 1)
 	cli.write("exit", "3")
-	cli.write("stderr", "cassini topics embed: the model is not installed")
+	cli.write("stderr", "zirmeto-nc topics embed: the model is not installed")
 	drainTopics(s)
 	if n := cli.count("inputs"); n != 1 {
 		t.Fatalf("%d meetings were tried against a model that is gone, want 1", n)

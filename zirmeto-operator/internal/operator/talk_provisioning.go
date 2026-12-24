@@ -16,22 +16,22 @@ import (
 
 // Zero-config Talk recording provisioning (D-447).
 //
-// Installing Cassini from the App Store is one click, but wiring it up as
+// Installing Zirmeto from the App Store is one click, but wiring it up as
 // Talk's recording backend historically meant the admin had to (1) invent a
-// shared secret, (2) pass it to Cassini as CASSINI_TALK_RECORDING_SECRET, and
+// shared secret, (2) pass it to Zirmeto as CASSINI_TALK_RECORDING_SECRET, and
 // (3) register it in spreed's recording_servers by hand. This file removes the
-// human from the secret: when no secret is supplied Cassini generates one on
+// human from the secret: when no secret is supplied Zirmeto generates one on
 // first start and persists it, and it derives + publishes exactly what to
 // register in Talk.
 //
-// What it does NOT do: write spreed's recording_servers itself. Cassini
+// What it does NOT do: write spreed's recording_servers itself. Zirmeto
 // deliberately does not write it: Talk's recorder choice belongs to the admin,
 // another recorder may be in use, and AIO rewrites it at startup. (AppAPI's
 // app-config write is also hard-scoped to the ExApp's own app id; spreed writes
 // recording_servers only from its admin settings / occ.) So the registration stays a single admin
 // action — but a secret-free one: the host reads the generated secret + backend
 // URL from the ADMIN-only provisioning endpoint and sets recording_servers in
-// one idempotent step. See docs/exapp-install.md and sandbox/wire-cassini.sh.
+// one idempotent step. See docs/exapp-install.md and sandbox/wire-zirmeto.sh.
 
 const (
 	// talkProvisioningFile is the persisted secret store, kept next to the
@@ -44,7 +44,7 @@ const (
 	talkRecordingSecretBytes = 32
 
 	// AppAPI proxies an ExApp's PUBLIC routes under this prefix; Talk must reach
-	// Cassini's recording-backend protocol here, so this is the server URL to
+	// Zirmeto's recording-backend protocol here, so this is the server URL to
 	// register in spreed's recording_servers.
 	appAPIProxyPathPrefix = "/index.php/apps/app_api/proxy/"
 
@@ -170,7 +170,7 @@ func resolveTalkProvisioning(dataDir, explicitSecret, nextcloudURL, appID string
 	prov.Secret = secret
 	prov.SecretSource = talkSecretSourceGenerated
 	if generated {
-		logger.Printf("talk provisioning: generated a Talk recording secret (persisted to %s); if Talk already used Cassini for recording, Talk still holds the old secret: press Connect Talk again", filepath.Join(dataDir, talkProvisioningFile))
+		logger.Printf("talk provisioning: generated a Talk recording secret (persisted to %s); if Talk already used Zirmeto for recording, Talk still holds the old secret: press Connect Talk again", filepath.Join(dataDir, talkProvisioningFile))
 	}
 	return prov
 }
@@ -212,7 +212,7 @@ type talkProvisioningResponse struct {
 // talkProvisioningHandler serves the ADMIN-only Talk provisioning bundle: the
 // effective recording secret and the recording_servers value to register in
 // spreed. This closes the loop for one-command, secret-free registration when
-// the operator generated its own secret (D-447). Cassini cannot write spreed's
+// the operator generated its own secret (D-447). Zirmeto cannot write spreed's
 // config itself (no OCS API), so the host consumes this endpoint.
 func (rt *Runtime) talkProvisioningHandler(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/talk/provisioning" {

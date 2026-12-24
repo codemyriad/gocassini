@@ -144,7 +144,7 @@ func newPublishSink(name string, cfg Config, logger *log.Logger) (publishSink, e
 //
 //  1. assets   copy → <dir>/.<name>.tmp-<jobID> → rename   (the .opus lands)
 //  2. shell    index.html / assets, if the attempt site has them
-//  3. manifest cassini.json lineage
+//  3. manifest zirmeto.json lineage
 //  4. catalog  catalog.json, written atomically, LAST
 //
 // A crash before 4 leaves an unreferenced file — invisible and harmless. A
@@ -234,7 +234,7 @@ func (s *localPublishSink) Deliver(_ context.Context, d publishDelivery) (string
 // stagedAssetSuffix marks a half-written asset in the live site. It is chosen
 // so the name cannot collide with a published artefact and is obvious in a
 // directory listing if one ever survives a crash.
-const stagedAssetSuffix = ".cassini-staged"
+const stagedAssetSuffix = ".zirmeto-staged"
 
 func commitPathForStagedAsset(tmp string) string {
 	return strings.TrimSuffix(tmp, stagedAssetSuffix)
@@ -308,15 +308,15 @@ func (s *localPublishSink) stageAsset(d publishDelivery, asset string) (staged s
 // previousShellSuffix names the live shell directory set aside during a swap.
 // It is removed on success and renamed back on failure, so it is only ever
 // visible for the length of two renames.
-const previousShellSuffix = ".cassini-previous"
+const previousShellSuffix = ".zirmeto-previous"
 
 // replaceSiteShellDirectory swaps one shell directory (assets/) for the attempt
 // site's copy without ever leaving the live site without one.
 //
-//	copy   attempt/assets  ->  site/assets.cassini-staged
-//	rename site/assets     ->  site/assets.cassini-previous
-//	rename site/assets.cassini-staged -> site/assets
-//	remove site/assets.cassini-previous
+//	copy   attempt/assets  ->  site/assets.zirmeto-staged
+//	rename site/assets     ->  site/assets.zirmeto-previous
+//	rename site/assets.zirmeto-staged -> site/assets
+//	remove site/assets.zirmeto-previous
 //
 // It used to be RemoveAll followed by copyDirectory. A failure between those two
 // — a full disk, an I/O error, a kill — left the live catalog pointing into a
@@ -368,7 +368,7 @@ func replaceSiteShellDirectory(source, destination string) error {
 // self-contained shell (index.html, assets/) rides along with every publish;
 // the wholesale promote used to refresh it implicitly. The ExApp image does not
 // embed the shell — it serves the viewer from the image — so there its attempt
-// sites carry nothing here and this is a no-op. catalog.json and cassini.json
+// sites carry nothing here and this is a no-op. catalog.json and zirmeto.json
 // are excluded because this sink owns both, and meetings/ because the asset
 // pass above owns it.
 func (s *localPublishSink) refreshSiteShell(attemptSitePath string) error {
@@ -378,7 +378,7 @@ func (s *localPublishSink) refreshSiteShell(attemptSitePath string) error {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if name == "catalog.json" || name == "cassini.json" || name == "meetings" {
+		if name == "catalog.json" || name == "zirmeto.json" || name == "meetings" {
 			continue
 		}
 		source := filepath.Join(attemptSitePath, name)

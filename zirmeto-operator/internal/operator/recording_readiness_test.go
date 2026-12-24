@@ -20,7 +20,7 @@ func readinessRuntime(t *testing.T) (*Runtime, func()) {
 	rt, cleanup := newTestRuntime(t)
 	t.Setenv(envTalkSignalingInternalSecret, "")
 	t.Setenv(envNextcloudURL, "https://cloud.test")
-	t.Setenv(envAppID, "gocassini")
+	t.Setenv(envAppID, "zirmeto")
 	t.Setenv(envSTTCUDACapable, "0")
 	rt.setSettings(STTSettings{Quality: sttQualityBalanced, DeviceOverride: deviceCPU})
 	rt.cfg.TalkSharedSecret = "recording-credential"
@@ -474,12 +474,12 @@ func TestReadinessKeepsCurrentStorageAdmissionBlockActionable(t *testing.T) {
 	t.Fatal("missing storage check")
 }
 
-// D-798 V2: media host checks come from `cassini doctor --json`, read by id.
+// D-798 V2: media host checks come from `zirmeto-nc doctor --json`, read by id.
 // doctor speaks ok/warn/fail; the checklist speaks passed/warn/needs_action.
 func TestRunDoctorProbeMapsTheDoctorLadder(t *testing.T) {
 	for status, want := range map[string]string{"ok": "passed", "warn": "warn", "fail": "needs_action"} {
 		rt, cleanup := readinessRuntime(t)
-		rt.cfg.CassiniBin = writeFakeDoctorBin(t, `[{"id":"tmpdir.writable","status":"`+status+`","summary":"a finding","advice":"do the thing"}]`)
+		rt.cfg.ZirmetoBin = writeFakeDoctorBin(t, `[{"id":"tmpdir.writable","status":"`+status+`","summary":"a finding","advice":"do the thing"}]`)
 		checks, err := rt.runDoctorProbe(context.Background())
 		if err != nil {
 			cleanup()
@@ -505,11 +505,11 @@ func TestRunDoctorProbeChecksMediaOnTheRecordingWorkVolume(t *testing.T) {
 	defer cleanup()
 	workVolume := t.TempDir()
 	rt.cfg.WorkRoot = filepath.Join(workVolume, "jobs")
-	bin := filepath.Join(t.TempDir(), "cassini")
+	bin := filepath.Join(t.TempDir(), "zirmeto")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf '[{\"id\":\"workdir\",\"status\":\"ok\",\"summary\":\"%s|%s\"}]\\n' \"$(pwd)\" \"$*\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	rt.cfg.CassiniBin = bin
+	rt.cfg.ZirmetoBin = bin
 	checks, err := rt.runDoctorProbe(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -526,7 +526,7 @@ func TestRunDoctorProbeDoesNotPassOperatorSecrets(t *testing.T) {
 	for name := range operatorOnlySecretEnv() {
 		t.Setenv(name, "sensitive")
 	}
-	bin := filepath.Join(t.TempDir(), "cassini")
+	bin := filepath.Join(t.TempDir(), "zirmeto")
 	body := `#!/bin/sh
 if [ -n "${APP_SECRET+x}" ] || [ -n "${CASSINI_TALK_RECORDING_SECRET+x}" ] || [ -n "${TALK_RECORDING_SECRET+x}" ] || [ -n "${CASSINI_TALK_SIGNALING_INTERNAL_SECRET+x}" ] || [ -n "${CASSINI_OPERATOR_API_TOKEN+x}" ]; then
   printf '[{"id":"tmpdir.writable","status":"fail","summary":"secret leaked"}]\n'
@@ -537,7 +537,7 @@ fi
 	if err := os.WriteFile(bin, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	rt.cfg.CassiniBin = bin
+	rt.cfg.ZirmetoBin = bin
 	checks, err := rt.runDoctorProbe(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -557,7 +557,7 @@ func TestRunDoctorProbeRefusesWhatItCannotUnderstand(t *testing.T) {
 		"empty array":    `[]`,
 		"not json":       `not json at all`,
 	} {
-		rt.cfg.CassiniBin = writeFakeDoctorBin(t, body)
+		rt.cfg.ZirmetoBin = writeFakeDoctorBin(t, body)
 		if _, err := rt.runDoctorProbe(context.Background()); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
@@ -569,7 +569,7 @@ func TestRunDoctorProbeRefusesWhatItCannotUnderstand(t *testing.T) {
 func TestReadinessReportsUnreachableHostChecksAsAWarning(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = filepath.Join(t.TempDir(), "does-not-exist")
+	rt.cfg.ZirmetoBin = filepath.Join(t.TempDir(), "does-not-exist")
 	rt.checkRecordingReadiness(context.Background())
 
 	report := rt.readiness(context.Background())
@@ -590,11 +590,11 @@ func TestReadinessReportsUnreachableHostChecksAsAWarning(t *testing.T) {
 func TestHealthGETUsesCachedMediaHostAndExplicitCheckRefreshesIt(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeDoctorBin(t, `[{"id":"tmpdir.writable","status":"ok","summary":"temporary directory writable"}]`)
+	rt.cfg.ZirmetoBin = writeFakeDoctorBin(t, `[{"id":"tmpdir.writable","status":"ok","summary":"temporary directory writable"}]`)
 	rt.checkRecordingReadiness(context.Background())
 
 	// Removing the binary proves GET does not invoke doctor again.
-	rt.cfg.CassiniBin = filepath.Join(t.TempDir(), "does-not-exist")
+	rt.cfg.ZirmetoBin = filepath.Join(t.TempDir(), "does-not-exist")
 	for i := 0; i < 2; i++ {
 		report := rt.readiness(context.Background())
 		found := false
@@ -671,7 +671,7 @@ func TestRecordingCapabilityStateExcludesOptionalProcessingAndArchive(t *testing
 
 func writeFakeDoctorBin(t *testing.T, body string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "cassini")
+	path := filepath.Join(t.TempDir(), "zirmeto")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\ncat <<'JSON'\n"+body+"\nJSON\n"), 0o755); err != nil {
 		t.Fatalf("write fake doctor: %v", err)
 	}
@@ -726,7 +726,7 @@ func TestNonOkChecksCarryARemedy(t *testing.T) {
 	defer cleanup()
 	// An unreachable doctor, a broken setup store: both are faults whose remedy
 	// the app cannot perform on the reader's behalf.
-	rt.cfg.CassiniBin = filepath.Join(t.TempDir(), "absent")
+	rt.cfg.ZirmetoBin = filepath.Join(t.TempDir(), "absent")
 	rt.recordingSetup.loadFailed = true
 
 	report := rt.readiness(context.Background())
@@ -763,7 +763,7 @@ func TestNonOkChecksCarryARemedy(t *testing.T) {
 func TestHostChecklistShowsOnlyTheRowsWorthActingOn(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeDoctorBin(t, `[
+	rt.cfg.ZirmetoBin = writeFakeDoctorBin(t, `[
 		{"id":"workdir","status":"ok","summary":"working directory /work"},
 		{"id":"workdir.writable","status":"ok","summary":"working directory writable: /work"},
 		{"id":"workdir.space","status":"ok","summary":"enough space"},
@@ -802,7 +802,7 @@ func TestHostChecklistShowsOnlyTheRowsWorthActingOn(t *testing.T) {
 func TestHostChecklistShowsTwoRowsWhateverDoctorReports(t *testing.T) {
 	for _, status := range []string{"ok", "warn", "fail"} {
 		rt, cleanup := readinessRuntime(t)
-		rt.cfg.CassiniBin = writeFakeDoctorBin(t, `[
+		rt.cfg.ZirmetoBin = writeFakeDoctorBin(t, `[
 			{"id":"workdir","status":"ok","summary":"working directory"},
 			{"id":"workdir.writable","status":"ok","summary":"writable"},
 			{"id":"tmpdir.writable","status":"ok","summary":"writable"},
@@ -830,7 +830,7 @@ func TestHostChecklistShowsTwoRowsWhateverDoctorReports(t *testing.T) {
 func TestCollapsedWorkdirRowKeepsTheWorseVerdict(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeDoctorBin(t, `[
+	rt.cfg.ZirmetoBin = writeFakeDoctorBin(t, `[
 		{"id":"workdir","status":"ok","summary":"working directory /work"},
 		{"id":"workdir.writable","status":"fail","summary":"working directory not writable: /work","advice":"fix the mount"}
 	]`)
@@ -854,7 +854,7 @@ func TestCollapsedWorkdirRowKeepsTheWorseVerdict(t *testing.T) {
 func TestDoctorAdviceBecomesAStepRatherThanPartOfTheMessage(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeDoctorBin(t,
+	rt.cfg.ZirmetoBin = writeFakeDoctorBin(t,
 		`[{"id":"tmpdir.writable","status":"fail","summary":"out of space","advice":"free some space in /tmp"}]`)
 
 	checks, err := rt.runDoctorProbe(context.Background())
@@ -876,7 +876,7 @@ func TestDoctorAdviceBecomesAStepRatherThanPartOfTheMessage(t *testing.T) {
 func TestPassingChecksCarryNoSteps(t *testing.T) {
 	rt, cleanup := readinessRuntime(t)
 	defer cleanup()
-	rt.cfg.CassiniBin = writeFakeDoctorBin(t,
+	rt.cfg.ZirmetoBin = writeFakeDoctorBin(t,
 		`[{"id":"tmpdir.writable","status":"ok","summary":"temporary directory writable","advice":"this should not appear"}]`)
 
 	checks, err := rt.runDoctorProbe(context.Background())

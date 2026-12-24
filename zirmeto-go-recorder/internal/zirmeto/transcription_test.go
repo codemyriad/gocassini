@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/inspect"
-	"gocassini/internal/portable"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/transcribe"
 )
 
 func TestTranscriptionRoundtripAndAnnotations(t *testing.T) {

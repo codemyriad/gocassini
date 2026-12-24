@@ -5,7 +5,7 @@ import operator from "./operator.js";
 import settings from "./settings.js";
 import shell from "./shell.js";
 
-// The Nextcloud shell (cassini-app): navigation, settings and the operator
+// The Nextcloud shell (zirmeto-app): navigation, settings and the operator
 // surface.
 const en_app = {
   shell,
@@ -13,7 +13,7 @@ const en_app = {
   doctor_checks,
   settings,
   insights,
-  // The kinds of file Cassini keeps, as Storage charts them and Retention sets
+  // The kinds of file Zirmeto keeps, as Storage charts them and Retention sets
   // how long each is kept. failed_capture to failed_publish are the kinds of
   // previous attempt.
   file_kind: {

@@ -355,7 +355,7 @@ func (rt *Runtime) sameOpusAudio(ctx context.Context, localOpus, deliveredCopy s
 	}
 	var digests [2]string
 	for i, file := range []string{deliveredCopy, localOpus} {
-		shown, err := runAnnotateShow(ctx, rt.cfg.CassiniBin, file)
+		shown, err := runAnnotateShow(ctx, rt.cfg.ZirmetoBin, file)
 		if err != nil {
 			if rt.logger != nil {
 				rt.logger.Printf("search backfill: cannot read the audio digest of %s, so the bundle stays unverified (%v)", file, err)

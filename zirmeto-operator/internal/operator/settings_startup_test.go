@@ -29,7 +29,7 @@ func startRuntimeIn(t *testing.T, dir string, logger *log.Logger) *Runtime {
 		DBPath:           filepath.Join(dir, "jobs.sqlite3"),
 		WorkRoot:         filepath.Join(dir, "jobs"),
 		SiteRoot:         filepath.Join(dir, "site"),
-		CassiniBin:       filepath.Join(repoRoot, "bin", "cassini"),
+		ZirmetoBin:       filepath.Join(repoRoot, "bin", "zirmeto"),
 		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
@@ -67,7 +67,7 @@ func TestStartLogsPersistedPolicyMigration(t *testing.T) {
 	writeSettingsFixture(t, filepath.Join(dir, "settings.json"), STTSettings{
 		Quality:            sttQualityBest,
 		DeviceOverride:     "tpu",
-		TranscriptionTerms: []string{"Gocassini"},
+		TranscriptionTerms: []string{"Zirmeto"},
 		Source:             sttSourceUser,
 	})
 	var logs bytes.Buffer
@@ -90,14 +90,14 @@ func TestStartLogsPersistedPolicyMigration(t *testing.T) {
 	}
 }
 
-// A GET serves memory: deleting or truncating both files while Cassini runs
+// A GET serves memory: deleting or truncating both files while Zirmeto runs
 // neither replaces the running policy nor recreates or rewrites a file.
 func TestGetSettingsIsAPureRead(t *testing.T) {
 	clearLLMEnv(t)
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
 	rec := httptest.NewRecorder()
-	rt.settingsHandler(rec, httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(`{"share_audience":"moderators","transcription_terms":["Gocassini"]}`)))
+	rt.settingsHandler(rec, httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(`{"share_audience":"moderators","transcription_terms":["Zirmeto"]}`)))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PUT /settings = %d %s", rec.Code, rec.Body.String())
 	}
@@ -200,7 +200,7 @@ func TestLoadNeverWritesForAHardwareChange(t *testing.T) {
 			stored := tc.stored
 			stored.TranscriptionEnabled = true
 			stored.ShareAudience = shareAudienceModerators
-			stored.TranscriptionTerms = []string{"Gocassini"}
+			stored.TranscriptionTerms = []string{"Zirmeto"}
 			stored.HardwareFingerprint = "gpu=false;cuda=false;cores=1"
 			stored.Cores = 1
 			before := writeSettingsFixture(t, path, stored)
@@ -286,7 +286,7 @@ func TestLoadOnAReadOnlyDirectoryKeepsThePolicy(t *testing.T) {
 	}
 }
 
-// A file Cassini cannot load at start is kept once, as a hard link with its
+// A file Zirmeto cannot load at start is kept once, as a hard link with its
 // own bytes and mode, before a save can replace it; the save is not refused.
 // The running defaults never widen who sees a recording (decision O7).
 func TestRejectedSettingsFileIsKeptAndSaveStillWorks(t *testing.T) {
@@ -395,7 +395,7 @@ func TestSettingsSavePreservesUnavailableCUDAPin(t *testing.T) {
 		t.Fatalf("effective device = %q, %v, want cpu", device, err)
 	}
 	response := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(`{"transcription_terms":["Cassini"]}`))
+	request := httptest.NewRequest(http.MethodPut, "/settings", strings.NewReader(`{"transcription_terms":["Zirmeto"]}`))
 	rt.handlePutSettings(response, request)
 	if response.Code != http.StatusOK {
 		t.Fatalf("save = %d: %s", response.Code, response.Body)

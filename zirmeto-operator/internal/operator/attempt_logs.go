@@ -113,9 +113,9 @@ func (rt *Runtime) handleAttemptLog(w http.ResponseWriter, r *http.Request, id s
 		writeJSONError(w, http.StatusInternalServerError, fmt.Sprintf("read log: %v", err))
 		return
 	}
-	w.Header().Set("X-Cassini-Log-Size", strconv.FormatInt(info.Size(), 10))
+	w.Header().Set("X-Zirmeto-Log-Size", strconv.FormatInt(info.Size(), 10))
 	if truncated {
-		w.Header().Set("X-Cassini-Log-Truncated", "1")
+		w.Header().Set("X-Zirmeto-Log-Truncated", "1")
 	}
 	_, _ = w.Write(body)
 }

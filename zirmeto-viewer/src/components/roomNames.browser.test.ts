@@ -181,13 +181,13 @@ it("edits the listed name immediately and keeps the draft and focus when details
 
 it("retains an editable draft through a failed details request and retry", async () => {
   fixture.provider.loadRoomName = vi.fn()
-    .mockRejectedValueOnce(new RoomNameError("Could not reach Cassini.", null))
+    .mockRejectedValueOnce(new RoomNameError("Could not reach Zirmeto.", null))
     .mockResolvedValueOnce(structuredClone(state));
   start();
   await edit();
   const input = page.getByRole("textbox", { name: "Room name", exact: true });
   await input.fill("Keep my draft");
-  await expect.element(page.getByRole("alert").filter({ hasText: "Could not reach Cassini" })).toBeVisible();
+  await expect.element(page.getByRole("alert").filter({ hasText: "Could not reach Zirmeto" })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();

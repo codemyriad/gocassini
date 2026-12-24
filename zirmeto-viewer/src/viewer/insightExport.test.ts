@@ -33,7 +33,7 @@ function insight(overrides: Partial<InsightRecord> = {}): InsightRecord {
     question: "",
     provider: "openai",
     model: "gpt-x",
-    documentPath: "Cassini Insights/2026-10-12-summarise-ins_0123456789abcdef.md",
+    documentPath: "Zirmeto Insights/2026-10-12-summarise-ins_0123456789abcdef.md",
     reason: "",
     error: "",
     createdAt: "2026-10-12T09:00:00Z",
@@ -64,7 +64,7 @@ describe("renderInsightExport", () => {
       [
         "# What did we decide?",
         "",
-        `Written by Cassini on ${exportCreated(record.createdAt)}  `,
+        `Written by Zirmeto on ${exportCreated(record.createdAt)}  `,
         "Template: summarise v3 · Model: gpt-x",
         "",
         "Drawn from these meetings:",
@@ -86,7 +86,7 @@ describe("renderInsightExport", () => {
   it("names the zone on the date, which the drawer leaves off", () => {
     const out = renderInsightExport({ record: insight(), sources: [], markdown: DOCUMENT, meetingUrl: noLink });
     // "12 Oct 2026, 09:00 UTC", or whatever the test host's zone is called.
-    expect(out).toMatch(/^Written by Cassini on \d{1,2} \w{3,4} \d{4}, \d{2}:\d{2} \S+  $/m);
+    expect(out).toMatch(/^Written by Zirmeto on \d{1,2} \w{3,4} \d{4}, \d{2}:\d{2} \S+  $/m);
   });
 
   it("keeps a multi-line question on one line in the heading", () => {
@@ -96,7 +96,7 @@ describe("renderInsightExport", () => {
       markdown: DOCUMENT,
       meetingUrl: noLink,
     });
-    expect(out.startsWith("# What did we decide? And who owns it?\n\nWritten by Cassini")).toBe(true);
+    expect(out.startsWith("# What did we decide? And who owns it?\n\nWritten by Zirmeto")).toBe(true);
   });
 
   it("keeps a title with a line break on one list item", () => {
@@ -111,7 +111,7 @@ describe("renderInsightExport", () => {
 
   it("leaves out the quote when the run had no question", () => {
     const out = renderInsightExport({ record: insight(), sources: [], markdown: "Body", meetingUrl: link });
-    expect(out.startsWith("# summarise\n\nWritten by Cassini on ")).toBe(true);
+    expect(out.startsWith("# summarise\n\nWritten by Zirmeto on ")).toBe(true);
     expect(out).not.toContain(">");
   });
 
@@ -251,7 +251,7 @@ describe("renderInsightExport with the viewer's own meeting links", () => {
   it("links each source to its meeting in this viewer, as the shell builds them", () => {
     // The shell's insightSourceUrl is viewerUrlWithHash(location.href,
     // buildViewerHash({ meeting })): the same two helpers, fed a proxy page URL.
-    const page = "https://cloud.example/index.php/apps/app_api/proxy/gocassini/viewer#meeting=m0&t=12";
+    const page = "https://cloud.example/index.php/apps/app_api/proxy/zirmeto/viewer#meeting=m0&t=12";
     const out = renderInsightExport({
       record: insight({ name: "Design sync" }),
       sources: [meeting("m1", "Design review"), meeting("m2")],
@@ -259,7 +259,7 @@ describe("renderInsightExport with the viewer's own meeting links", () => {
       meetingUrl: (source) => viewerUrlWithHash(page, buildViewerHash({ meeting: source.id })),
     });
     expect(out).toContain(
-      `- [Design review, ${formatMeetingDateWithDay("2026-10-05 14:30")}](https://cloud.example/index.php/apps/app_api/proxy/gocassini/viewer#meeting=m1)`,
+      `- [Design review, ${formatMeetingDateWithDay("2026-10-05 14:30")}](https://cloud.example/index.php/apps/app_api/proxy/zirmeto/viewer#meeting=m1)`,
     );
     expect(out).toContain("#meeting=m2)");
     expect(out).not.toContain("t=12");

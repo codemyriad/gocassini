@@ -16,9 +16,9 @@ const stamps = {
   created_at: at(0), updated_at: at(90), completed_at: at(72),
 };
 const paths = {
-  artifact_run_path: "/var/lib/cassini-operator/jobs/runs/Standup--attempt-001.run",
-  artifact_meeting_path: "/var/lib/cassini-operator/jobs/runs/Standup--attempt-001.meeting",
-  artifact_opus_path: "/var/lib/cassini-operator/jobs/runs/Standup--attempt-001.opus",
+  artifact_run_path: "/var/lib/zirmeto-operator/jobs/runs/Standup--attempt-001.run",
+  artifact_meeting_path: "/var/lib/zirmeto-operator/jobs/runs/Standup--attempt-001.meeting",
+  artifact_opus_path: "/var/lib/zirmeto-operator/jobs/runs/Standup--attempt-001.opus",
   artifact_opus_sha256: "eba6bd6674d35522dddbd774d3fc6a1fbcdab025aa30a5993d49216d0c13f59f",
   artifact_site_path: null,
 };
@@ -31,8 +31,8 @@ const job = {
 const attempt = {
   job_id: "01KSTANDUPRUN", attempt_number: 1, trigger_kind: "initial", request_json: request,
   stage: "done", state: "succeeded", build_deferral_count: 0, stop_reason: "room_empty",
-  record_log_path: "/var/lib/cassini-operator/jobs/runs/Standup--attempt-001.logs/record.log",
-  build_log_path: "/var/lib/cassini-operator/jobs/runs/Standup--attempt-001.logs/build.log",
+  record_log_path: "/var/lib/zirmeto-operator/jobs/runs/Standup--attempt-001.logs/record.log",
+  build_log_path: "/var/lib/zirmeto-operator/jobs/runs/Standup--attempt-001.logs/build.log",
   files_present: { record_log: false, build_log: true },
   transcription_status: "completed", transcription_model: "parakeet-tdt-0.6b-v3", transcription_revision: "4a1c2e9", transcription_device: "cuda",
   summary_status: "completed", summary_model: "gpt-4.1-mini",
@@ -275,7 +275,7 @@ it("says a muted call failed to capture audio, and names the real reason", async
   const emptyJob = {
     ...job, id: "01KEMPTYRUN", state: "failed", stop_reason: "no_audio_captured", audience_mode: "room",
     record_exit_code: 3, error: "no audio captured: every participant was muted or silent",
-    artifact_run_path: "/var/lib/cassini-operator/jobs/current/01KEMPTYRUN.run",
+    artifact_run_path: "/var/lib/zirmeto-operator/jobs/current/01KEMPTYRUN.run",
     artifact_meeting_path: null, artifact_opus_path: null, artifact_opus_sha256: null, artifact_site_path: null,
     build_queued_at: null, build_started_at: null, build_finished_at: null,
     seal_queued_at: null, seal_started_at: null, seal_finished_at: null,

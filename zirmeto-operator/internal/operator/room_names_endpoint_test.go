@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 func TestRoomNameEndpointFreshReadAccessAndConflicts(t *testing.T) {
@@ -38,12 +38,12 @@ func TestRoomNameEndpointFreshReadAccessAndConflicts(t *testing.T) {
 		}
 		data := "[]"
 		if allowed {
-			data = `[{"uid_file_owner":"cassini","file_source":1,"permissions":1,"path":"/Shared/A.opus","item_type":"file"}]`
+			data = `[{"uid_file_owner":"zirmeto","file_source":1,"permissions":1,"path":"/Shared/A.opus","item_type":"file"}]`
 		}
 		fmt.Fprintf(w, `{"ocs":{"meta":{"statuscode":100},"data":%s}}`, data)
 	}))
 	defer nc.Close()
-	c := ExAppConfig{NextcloudURL: nc.URL, AppID: "cassini", AppSecret: "secret", meetingMetadata: s}
+	c := ExAppConfig{NextcloudURL: nc.URL, AppID: "zirmeto", AppSecret: "secret", meetingMetadata: s}
 	request := func(method, id, body, caller string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, "/rooms/"+id+"/name", strings.NewReader(body))
 		if caller != "" {
@@ -131,14 +131,14 @@ func TestRoomNameRetirementDoesNotDeleteOverride(t *testing.T) {
 	if _, err := rt.meetingMetadata.saveRoomName(ctx, "one", &name, 1, "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('A',1,'CassiniRecordings/meetings/A.opus','retired','2026-10-21T00:00:00Z','test')`); err != nil {
+	if _, err := rt.store.db.Exec(`INSERT INTO meeting_lifecycle(name,file_id,document_path,state,age_anchor,anchor_source) VALUES('A',1,'ZirmetoRecordings/meetings/A.opus','retired','2026-10-21T00:00:00Z','test')`); err != nil {
 		t.Fatal(err)
 	}
 	nc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"ocs":{"meta":{"statuscode":100},"data":[{"uid_file_owner":"cassini","file_source":1,"permissions":1,"path":"/Shared/A.opus","item_type":"file"}]}}`)
+		fmt.Fprint(w, `{"ocs":{"meta":{"statuscode":100},"data":[{"uid_file_owner":"zirmeto","file_source":1,"permissions":1,"path":"/Shared/A.opus","item_type":"file"}]}}`)
 	}))
 	defer nc.Close()
-	c := ExAppConfig{NextcloudURL: nc.URL, AppID: "cassini", AppSecret: "secret", meetingMetadata: rt.meetingMetadata, lifecycle: rt.store}
+	c := ExAppConfig{NextcloudURL: nc.URL, AppID: "zirmeto", AppSecret: "secret", meetingMetadata: rt.meetingMetadata, lifecycle: rt.store}
 	r := httptest.NewRequest("POST", "/rooms/one/name", strings.NewReader(`{"customName":"No","expectRevision":2}`))
 	r = r.WithContext(appapi.WithUserID(r.Context(), "alice"))
 	w := httptest.NewRecorder()

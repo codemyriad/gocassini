@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"cassini-operator/internal/operator/appapi"
+	"zirmeto-operator/internal/operator/appapi"
 )
 
 func TestDraftPreviewUsesVisibleCurrentPassagesAndLeavesNoTopic(t *testing.T) {

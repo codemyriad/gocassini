@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
-// `cassini inspect` says when the meeting happened by the format's rule, the
+// `zirmeto-nc inspect` says when the meeting happened by the format's rule, the
 // shapes of conformance vectors 027-029, and warns when the
 // CASSINI_RECORDED_AT_UTC mirror disagrees with the manifest.
 func TestInspectPathReportsTheMeetingStart(t *testing.T) {
@@ -83,8 +83,8 @@ func TestInspectPathReportsTheMeetingStart(t *testing.T) {
 				t.Fatalf("inspect: %v\n%s", err, out.String())
 			}
 			got := out.String()
-			if !strings.Contains(got, "cassini=ok") {
-				t.Fatalf("a disagreement is not an error; want cassini=ok:\n%s", got)
+			if !strings.Contains(got, "zirmeto=ok") {
+				t.Fatalf("a disagreement is not an error; want zirmeto=ok:\n%s", got)
 			}
 			want := tc.want
 			if tc.wantStart != "" {

@@ -13,12 +13,12 @@ fi
 if grep -Eq 'CASSINI_STORAGE_MODE|harness_storage_mode_is_acl' "$SCRIPT_DIR/lib/stack.sh"; then
   fail "stack still selects a storage mode"
 fi
-if grep -Eq 'app:(install|enable) (groupfolders|group_everyone)|CASSINI_STORAGE_MODE' "$ROOT/sandbox/wire-cassini.sh"; then
+if grep -Eq 'app:(install|enable) (groupfolders|group_everyone)|CASSINI_STORAGE_MODE' "$ROOT/sandbox/wire-zirmeto.sh"; then
   fail "sandbox still requires a recording permission app or mode"
 fi
 if grep -q '<name>CASSINI_STORAGE_MODE</name>' "$ROOT/appinfo/info.xml"; then
   fail "manifest still declares a storage mode"
 fi
-grep -q 'ncRecordingsRoot = "CassiniRecordings"' "$ROOT/cassini-operator/internal/operator/nc_storage_paths.go" \
+grep -q 'ncRecordingsRoot = "ZirmetoRecordings"' "$ROOT/zirmeto-operator/internal/operator/nc_storage_paths.go" \
   || fail "private recordings root changed"
 echo "PASS: recordings require core Files shares and one private owner account"

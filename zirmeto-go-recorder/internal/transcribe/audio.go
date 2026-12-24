@@ -478,7 +478,7 @@ func MixDownToWebM(mkv string, streams []AudioStream, outPath string, enc AudioE
 		return fmt.Errorf("incomplete mix encode %+v; choose it with ChooseAudioEncode", enc)
 	}
 
-	workDir, err := os.MkdirTemp("", "cassini-mix-*")
+	workDir, err := os.MkdirTemp("", "zirmeto-mix-*")
 	if err != nil {
 		return fmt.Errorf("create mix work dir: %w", err)
 	}
@@ -659,13 +659,13 @@ func sparseTimelineDecodeArgs(stream AudioStream, sampleRate int) []string {
 			"anullsrc=r=%d:cl=mono:d=%s,aformat=sample_fmts=s16[silence];"+
 				"[0:%d]asetpts=PTS-STARTPTS,aresample=%d:async=1:first_pts=0,"+
 				"aformat=sample_fmts=s16:channel_layouts=mono[audio];"+
-				"[silence][audio]concat=n=2:v=0:a=1[cassini_audio]",
+				"[silence][audio]concat=n=2:v=0:a=1[zirmeto_audio]",
 			sampleRate,
 			seconds,
 			stream.Index,
 			sampleRate,
 		)
-		return []string{"-copyts", "-filter_complex", filter, "-map", "[cassini_audio]"}
+		return []string{"-copyts", "-filter_complex", filter, "-map", "[zirmeto_audio]"}
 	}
 
 	// Preserve the recorder's absolute meeting PTS in both branches. Without

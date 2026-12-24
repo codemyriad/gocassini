@@ -57,7 +57,7 @@ describe("transcript export", () => {
     );
   });
 
-  it("names a Cassini meeting's downloads as its file in Nextcloud is named", () => {
+  it("names a Zirmeto meeting's downloads as its file in Nextcloud is named", () => {
     const id = "01M9G0VJMM3EXNX2B71Z06FHCT";
     const entry = { id, title: "Test meeting renames RENAMED", dateLabel: "2026-12-10 09:30", recordedAtUtc: "2026-12-10T08:30:00Z" };
     expect(safeMeetingStem(entry)).toBe("2026-12-10 Test meeting renames RENAMED (06FHCT)");
@@ -73,7 +73,7 @@ describe("transcript export", () => {
     expect(safeMeetingStem({ id, title: "会".repeat(70), dateLabel: "2026-11-02" })).toBe(`2026-11-02 ${"会".repeat(53)} (06FHCT)`);
   });
 
-  it("keeps the dashed name for a meeting that is not Cassini's", () => {
+  it("keeps the dashed name for a meeting that is not Zirmeto's", () => {
     expect(meetingExportName({ title: "Daily Standup", id: "Daily-Standup--2026-03-13" }, "transcript")).toBe("Daily-Standup--2026-03-13-transcript.md");
   });
 });

@@ -9,13 +9,13 @@ and put the viewer in the generated site before serving it.
 
 ```sh
 npm ci
-npm run build:public -w cassini-viewer
-npm ci --prefix cassini-microsite
-npm run build --prefix cassini-microsite
-mkdir -p cassini-microsite/dist/embed/v1
-cp -R cassini-viewer/dist/public/. cassini-microsite/dist/embed/v1/
-python3 -m http.server 4178 --bind 127.0.0.1 --directory cassini-microsite/dist
+npm run build:public -w zirmeto-viewer
+npm ci --prefix zirmeto-microsite
+npm run build --prefix zirmeto-microsite
+mkdir -p zirmeto-microsite/dist/embed/v1
+cp -R zirmeto-viewer/dist/public/. zirmeto-microsite/dist/embed/v1/
+python3 -m http.server 4178 --bind 127.0.0.1 --directory zirmeto-microsite/dist
 ```
 
 Open `http://127.0.0.1:4178/nextcloud-conf-2026/`. For a release archive
-or an independent site, see [Updating the public viewer](../cassini-viewer/README.md#updating-the-public-viewer).
+or an independent site, see [Updating the public viewer](../zirmeto-viewer/README.md#updating-the-public-viewer).

@@ -56,7 +56,7 @@ const (
 //
 //	payloadSHA256 "\n" modelRevision "\n" ChunkerVersion "\n" EmbedRecipeVersion
 //
-// cassini-operator computes the same key from stored values
+// zirmeto-operator computes the same key from stored values
 // (topicVersions.embedKey); change both together. Each side has a test that
 // pins the key of the same four fixed values, so one that changes alone
 // fails.

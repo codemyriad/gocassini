@@ -12,7 +12,7 @@ CASSINI_HARNESS_LIB_E2E_LOCAL_SOURCED=1
 harness_e2e_local_stack_env() {
   local service_mode="${1:-full}"
   local recording_backend="${2:-legacy}"
-  local cassini_mode="${3:-none}"
+  local zirmeto_mode="${3:-none}"
 
   export CASSINI_HARNESS_PUBLIC_MODE=local-http
   export CASSINI_HARNESS_PUBLIC_URL=
@@ -21,7 +21,7 @@ harness_e2e_local_stack_env() {
   export CASSINI_HARNESS_SIGNALING_PUBLIC_URL=
 
   export CASSINI_HARNESS_SERVICE_MODE="$service_mode"
-  export CASSINI_HARNESS_CASSINI_MODE="$cassini_mode"
+  export CASSINI_HARNESS_CASSINI_MODE="$zirmeto_mode"
   export CASSINI_HARNESS_RECORDING_BACKEND="$recording_backend"
 
   case "$service_mode" in

@@ -38,8 +38,8 @@
       "point_moderators": "Svaka snimka dijeli se samo s vlasnikom i moderatorima sobe u Talku, bez obzira na to jesu li bili u pozivu ili ne.",
       "point_mixed": "Snimke ovdje nisu sve podijeljene s istim osobama: neke s cijelom sobom u Talku, neke s manje osoba.",
       "point_guests": "Gosti bez Nextcloud računa ne mogu je otvoriti.",
-      "point_no_reshare": "Cassini nikad ne stvara javnu poveznicu, a osobe koje prime snimku ne mogu ponovno podijeliti datoteku.",
-      "point_public_links": "Cassini nikad ne stvara javnu poveznicu. U javnim sobama ljudi mogu ponovno podijeliti datoteku ako ovaj Nextcloud to dopušta."
+      "point_no_reshare": "Zirmeto nikad ne stvara javnu poveznicu, a osobe koje prime snimku ne mogu ponovno podijeliti datoteku.",
+      "point_public_links": "Zirmeto nikad ne stvara javnu poveznicu. U javnim sobama ljudi mogu ponovno podijeliti datoteku ako ovaj Nextcloud to dopušta."
     },
     "place": {
       "operator": "Operater",

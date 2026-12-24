@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMeetingsList, resolveMeetingsListUrl } from "./catalog";
 
 const VIEWER_BASE =
-  "http://nextcloud.example.com/index.php/apps/app_api/proxy/gocassini/";
+  "http://nextcloud.example.com/index.php/apps/app_api/proxy/zirmeto/";
 const LIST_URL =
-  "http://nextcloud.example.com/index.php/apps/app_api/proxy/gocassini/published/meetings-list";
+  "http://nextcloud.example.com/index.php/apps/app_api/proxy/zirmeto/published/meetings-list";
 
 const originalWindow = globalThis.window;
 const originalFetch = globalThis.fetch;
@@ -13,7 +13,7 @@ const originalFetch = globalThis.fetch;
 function embedded(): void {
   globalThis.window = {
     location: {
-      href: "http://nextcloud.example.com/index.php/apps/app_api/embedded/gocassini/viewer",
+      href: "http://nextcloud.example.com/index.php/apps/app_api/embedded/zirmeto/viewer",
     },
     __CASSINI_VIEWER_BASE__: VIEWER_BASE,
   } as Window;
@@ -64,7 +64,7 @@ describe("loadMeetingsList", () => {
     // The endpoint's last path segment is file-shaped, so a relative asset
     // resolves beside catalog.json rather than under a directory of its own.
     expect(result.catalog.meetings[0]?.audioPath).toBe(
-      "http://nextcloud.example.com/index.php/apps/app_api/proxy/gocassini/published/meetings/JOB1.opus",
+      "http://nextcloud.example.com/index.php/apps/app_api/proxy/zirmeto/published/meetings/JOB1.opus",
     );
     expect(fetchMock).toHaveBeenCalledWith(LIST_URL, { cache: "no-store" });
   });

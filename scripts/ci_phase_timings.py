@@ -30,7 +30,7 @@ def main():
         for line in args.path.read_text().splitlines():
             row = json.loads(line)
             print(f"| {row['phase']} | {row['duration_seconds']:.1f} | {row['exit_code']} |")
-        print("\nTool preparation and Cassini image transfer/load have separate Actions step timings. "
+        print("\nTool preparation and Zirmeto image transfer/load have separate Actions step timings. "
               "Stack pull includes layer extraction. These timings do not qualify a release.")
 
 

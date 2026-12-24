@@ -51,7 +51,7 @@ it("words a refusal the operator coded", async () => {
   vi.stubGlobal("fetch", refuse({ error: "the meeting has already been added and shared; it can no longer be canceled", error_code: "import_cancel_too_late" }));
   await expect(cancelImport("a1")).rejects.toThrow("The meeting has already been added and shared, so it can no longer be canceled.");
   vi.stubGlobal("fetch", refuse({ error: "staging is busy; try again", error_code: "import_busy" }, 503));
-  await expect(startImports([{ stagedPath: ".CassiniImports/a.opus" }])).rejects.toThrow("Cassini is busy right now. Try again in a moment.");
+  await expect(startImports([{ stagedPath: ".ZirmetoImports/a.opus" }])).rejects.toThrow("Zirmeto is busy right now. Try again in a moment.");
 });
 
 it("keeps the operator's sentence for a refusal it has no words for", async () => {
@@ -60,15 +60,15 @@ it("keeps the operator's sentence for a refusal it has no words for", async () =
 });
 
 it("words coded and raw Go timeouts with operation-appropriate guidance", async () => {
-  vi.stubGlobal("fetch", refuse({ error: "Cassini timed out", error_code: "import_timed_out" }, 504));
-  await expect(startImports([{ stagedPath: ".CassiniImports/a.opus" }])).rejects.toThrow(
-    "Cassini took too long to answer. Check Recent imports below before trying again — your upload may already be there.",
+  vi.stubGlobal("fetch", refuse({ error: "Zirmeto timed out", error_code: "import_timed_out" }, 504));
+  await expect(startImports([{ stagedPath: ".ZirmetoImports/a.opus" }])).rejects.toThrow(
+    "Zirmeto took too long to answer. Check Recent imports below before trying again — your upload may already be there.",
   );
-  await expect(listImports()).rejects.toThrow("Cassini took too long to answer. Try again in a moment.");
+  await expect(listImports()).rejects.toThrow("Zirmeto took too long to answer. Try again in a moment.");
 
   vi.stubGlobal("fetch", refuse({ error: "context deadline exceeded" }, 500));
   await expect(retryImport("a1")).rejects.toThrow(
-    "Cassini took too long to answer. Check Recent imports below before trying again — your upload may already be there.",
+    "Zirmeto took too long to answer. Check Recent imports below before trying again — your upload may already be there.",
   );
 });
 

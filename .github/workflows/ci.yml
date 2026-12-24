@@ -218,7 +218,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: '**/package-lock.json'
-      # cassini-app consumes cassini-viewer via the npm workspace (D-420), so it
+      # zirmeto-app consumes zirmeto-viewer via the npm workspace (D-420), so it
       # can't be installed standalone. Install at the workspace root, then test
       # each package via -w, matching deployment/Dockerfile.exapp.
       #
@@ -229,21 +229,21 @@ jobs:
         run: npm ci
       # Both packages pin the same Playwright, hoisted once to the root.
       - name: Install Chromium for browser tests
-        run: npm exec -w cassini-viewer -- playwright install --with-deps chromium
-      - name: Test cassini-viewer
+        run: npm exec -w zirmeto-viewer -- playwright install --with-deps chromium
+      - name: Test zirmeto-viewer
         id: viewer
-        run: npm test -w cassini-viewer
+        run: npm test -w zirmeto-viewer
       # English is the source: the generated types and every language's JSON
       # must match it (docs/translations.md).
       - name: Check translation files
         if: ${{ !cancelled() && steps.viewer.outcome != 'skipped' }}
         run: |
-          npm run i18n:generate -w cassini-viewer
-          npm run i18n:sync -w cassini-viewer -- --check
-          git diff --exit-code -- cassini-viewer/src/i18n
-      - name: Test cassini-app
+          npm run i18n:generate -w zirmeto-viewer
+          npm run i18n:sync -w zirmeto-viewer -- --check
+          git diff --exit-code -- zirmeto-viewer/src/i18n
+      - name: Test zirmeto-app
         if: ${{ !cancelled() && steps.viewer.outcome != 'skipped' }}
-        run: npm test -w cassini-app
+        run: npm test -w zirmeto-app
       # A failing browser test leaves a screenshot of the page (D-900).
       - name: Upload failure screenshots
         if: failure()
@@ -266,16 +266,16 @@ jobs:
       fail-fast: false
       matrix:
         module:
-          - cassini-go-recorder
-          - cassini-operator
+          - zirmeto-go-recorder
+          - zirmeto-operator
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
       - name: Fetch pinned Cohere style audio
-        if: matrix.module == 'cassini-go-recorder'
-        run: git lfs pull --include="cassini-go-recorder/internal/transcribe/testdata/transcription-parity/d127/pipeline-resampled-16k.f32"
+        if: matrix.module == 'zirmeto-go-recorder'
+        run: git lfs pull --include="zirmeto-go-recorder/internal/transcribe/testdata/transcription-parity/d127/pipeline-resampled-16k.f32"
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
@@ -284,7 +284,7 @@ jobs:
           # "Build the recorder CLI" below).
           cache-dependency-path: |
             ${{ matrix.module }}/go.sum
-            cassini-go-recorder/go.sum
+            zirmeto-go-recorder/go.sum
             harness/go-talk-rotator/go.sum
       - name: Install Go dependencies
         working-directory: ${{ matrix.module }}
@@ -309,15 +309,15 @@ jobs:
         working-directory: ${{ matrix.module }}
         run: go vet ./...
       - name: Build the recorder CLI the operator's tests run
-        # Operator tests run bin/cassini, which builds the recorder with
+        # Operator tests run bin/zirmeto-nc, which builds the recorder with
         # `go build` on every call (cgo, sherpa-onnx) before running it. On a
         # cold build cache, inside the parallel -race test run, that first
         # build took 15-25s, longer than the 15s the template listing allows
         # (workflowsTimeout), and TestPutLLMSettingsStoresTheInsightStepAndItsTemplate
         # failed with a 502 on unrelated branches. Built here with the
         # wrapper's own command, every later call is a build-cache hit.
-        if: matrix.module == 'cassini-operator'
-        run: go -C cassini-go-recorder build -o /dev/null ./cmd/cassini
+        if: matrix.module == 'zirmeto-operator'
+        run: go -C zirmeto-go-recorder build -o /dev/null ./cmd/zirmeto-nc
       - name: Run unit tests
         working-directory: ${{ matrix.module }}
         # The operator's package takes close to Go's default 10-minute limit
@@ -338,29 +338,29 @@ jobs:
       # int8 model is about 290 MB, downloaded once and then cached; the
       # tests take about two minutes of CPU.
       - name: Restore the topic suggestions model
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         id: topics-model
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/topics-model
-          key: topics-model-v1-${{ hashFiles('cassini-go-recorder/internal/modelstore/catalogue.json') }}
+          key: topics-model-v1-${{ hashFiles('zirmeto-go-recorder/internal/modelstore/catalogue.json') }}
       - name: Install the topic suggestions model
-        if: matrix.module == 'cassini-go-recorder' && steps.topics-model.outputs.cache-hit != 'true'
+        if: matrix.module == 'zirmeto-go-recorder' && steps.topics-model.outputs.cache-hit != 'true'
         timeout-minutes: 10
-        working-directory: cassini-go-recorder
+        working-directory: zirmeto-go-recorder
         # Bytes only: the tests below are the check, and a failing check
         # must not force another download on the next run.
-        run: go run ./cmd/cassini models install embeddinggemma-2-text-int8 --cache-root "$RUNNER_TEMP/topics-model" --no-probe
+        run: go run ./cmd/zirmeto-nc models install embeddinggemma-2-text-int8 --cache-root "$RUNNER_TEMP/topics-model" --no-probe
       - name: Cache the topic suggestions model
-        if: matrix.module == 'cassini-go-recorder' && steps.topics-model.outputs.cache-hit != 'true'
+        if: matrix.module == 'zirmeto-go-recorder' && steps.topics-model.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/topics-model
           key: ${{ steps.topics-model.outputs.cache-primary-key }}
       - name: Run the topic suggestions tests with the real model
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         timeout-minutes: 10
-        working-directory: cassini-go-recorder
+        working-directory: zirmeto-go-recorder
         run: |
           set -euo pipefail
           model_dir=$(find "$RUNNER_TEMP/topics-model/models/embeddinggemma-2-text-int8" -mindepth 1 -maxdepth 1 -type d)
@@ -368,7 +368,7 @@ jobs:
             echo "want one installed revision of embeddinggemma-2-text-int8, found: ${model_dir:-none}" >&2
             exit 1
           fi
-          CASSINI_TOPICS_MODEL_DIR="$model_dir" go test -p 2 -count=1 -timeout 10m -v ./internal/topics ./internal/cassini \
+          CASSINI_TOPICS_MODEL_DIR="$model_dir" go test -p 2 -count=1 -timeout 10m -v ./internal/topics ./internal/zirmeto \
             -run 'Tokenizer|ControlToken|GoldenVectors|PaddedBatch|TooLongText|Probe|WithTheTokenizer|WithTheModel' 2>&1 | tee "$RUNNER_TEMP/topics-model-tests.log"
           # A test that skips here has lost its model: fail instead of passing quietly.
           if grep -E '^\s*--- SKIP' "$RUNNER_TEMP/topics-model-tests.log"; then
@@ -379,14 +379,14 @@ jobs:
       # CPU runner; neither full-ci nor a self-hosted GPU is needed. The tag
       # keeps model loading out of fast local unit runs, not out of CI.
       - name: Restore synthetic ASR models
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         id: asr-models
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/synthetic-asr-models
-          key: synthetic-asr-fp32-v1-${{ hashFiles('deployment/models/fetch-models.sh', 'cassini-go-recorder/internal/transcribe/testdata/synthetic-boundary/models.sha256') }}
+          key: synthetic-asr-fp32-v1-${{ hashFiles('deployment/models/fetch-models.sh', 'zirmeto-go-recorder/internal/transcribe/testdata/synthetic-boundary/models.sha256') }}
       - name: Prepare and verify synthetic ASR models
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         timeout-minutes: 15
         env:
           CASSINI_CACHE_ROOT: ${{ runner.temp }}/synthetic-asr-models
@@ -402,26 +402,26 @@ jobs:
               -o "$CASSINI_CACHE_ROOT/vad/silero_vad.onnx"
           fi
           cd "$CASSINI_CACHE_ROOT"
-          sha256sum --check "$GITHUB_WORKSPACE/cassini-go-recorder/internal/transcribe/testdata/synthetic-boundary/models.sha256"
+          sha256sum --check "$GITHUB_WORKSPACE/zirmeto-go-recorder/internal/transcribe/testdata/synthetic-boundary/models.sha256"
       # Save verified inputs before assertions: a real recognition failure
       # must not force another multi-gigabyte download on the next run.
       - name: Cache verified synthetic ASR models
-        if: matrix.module == 'cassini-go-recorder' && steps.asr-models.outputs.cache-hit != 'true'
+        if: matrix.module == 'zirmeto-go-recorder' && steps.asr-models.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/synthetic-asr-models
           key: ${{ steps.asr-models.outputs.cache-primary-key }}
       - name: Build synthetic ASR regression tests
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         timeout-minutes: 5
         env:
           ASR_TEST_BINARY: ${{ runner.temp }}/synthetic-asr.test
         run: |
-          go -C cassini-go-recorder test -c -p 2 -tags asrregression -o "$ASR_TEST_BINARY" ./internal/transcribe
+          go -C zirmeto-go-recorder test -c -p 2 -tags asrregression -o "$ASR_TEST_BINARY" ./internal/transcribe
       - name: Run synthetic speech regressions (CPU, FP32)
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         timeout-minutes: 5
-        working-directory: cassini-go-recorder/internal/transcribe
+        working-directory: zirmeto-go-recorder/internal/transcribe
         env:
           CASSINI_CACHE_ROOT: ${{ runner.temp }}/synthetic-asr-models
           CASSINI_BUNDLED_MODEL_ROOT: ${{ runner.temp }}/synthetic-asr-models
@@ -434,7 +434,7 @@ jobs:
           set -euo pipefail
           "$ASR_TEST_BINARY" -test.run '^TestSynthetic' -test.count=1 -test.v -test.timeout=5m 2>&1 | tee "$ASR_TEST_LOG"
       - name: Upload synthetic ASR results
-        if: always() && matrix.module == 'cassini-go-recorder'
+        if: always() && matrix.module == 'zirmeto-go-recorder'
         uses: actions/upload-artifact@v7
         with:
           name: synthetic-asr-cpu-results
@@ -443,17 +443,17 @@ jobs:
           retention-days: 7
       # Cross-app transcription parity (D-1349, D-1358): builds pinned
       # transcribe.cpp 0.6.0, installs Cohere Transcribe 2 Nano Q4_K_M + Silero
-      # VAD v6.3 from dist.gocassini.com, and checks exact parity against
+      # VAD v6.3 from dist.zirmeto.talk, and checks exact parity against
       # codemyriad/cassini-ux's pinned vectors/transcription-parity/ fixtures.
       - name: Restore Cohere transcribe.cpp runtime
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         id: cohere-runtime
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/cohere-runtime
           key: cohere-transcribe-cpp-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deployment/transcribe/**') }}
       - name: Build Cohere transcribe.cpp runtime
-        if: matrix.module == 'cassini-go-recorder' && steps.cohere-runtime.outputs.cache-hit != 'true'
+        if: matrix.module == 'zirmeto-go-recorder' && steps.cohere-runtime.outputs.cache-hit != 'true'
         timeout-minutes: 15
         run: |
           set -euo pipefail
@@ -461,39 +461,39 @@ jobs:
           sudo apt-get install -y --no-install-recommends cmake ninja-build patch
           ./deployment/transcribe/build.sh "$RUNNER_TEMP/cohere-runtime"
       - name: Cache Cohere transcribe.cpp runtime
-        if: matrix.module == 'cassini-go-recorder' && steps.cohere-runtime.outputs.cache-hit != 'true'
+        if: matrix.module == 'zirmeto-go-recorder' && steps.cohere-runtime.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/cohere-runtime
           key: ${{ steps.cohere-runtime.outputs.cache-primary-key }}
       - name: Restore Cohere Nano Q4_K_M model
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         id: cohere-model
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/cohere-model
-          key: cohere-nano-q4km-v1-${{ hashFiles('cassini-go-recorder/internal/modelstore/catalogue.json', 'cassini-go-recorder/internal/transcribe/testdata/transcription-parity/PIN.txt') }}
+          key: cohere-nano-q4km-v1-${{ hashFiles('zirmeto-go-recorder/internal/modelstore/catalogue.json', 'zirmeto-go-recorder/internal/transcribe/testdata/transcription-parity/PIN.txt') }}
       - name: Install and probe Cohere Nano Q4_K_M model
-        if: matrix.module == 'cassini-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
+        if: matrix.module == 'zirmeto-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
         timeout-minutes: 10
-        working-directory: cassini-go-recorder
+        working-directory: zirmeto-go-recorder
         run: |
           set -euo pipefail
           ort_dir=$(go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-linux/v2)/lib/x86_64-unknown-linux-gnu
           ORT_DISABLE_TELEMETRY=1 \
             CASSINI_LIB_DIR="$ort_dir" \
             CASSINI_TRANSCRIBE_LIB="$RUNNER_TEMP/cohere-runtime/libtranscribe.so" \
-            go run ./cmd/cassini models install cohere-transcribe-2-nano-q4km-v1 --cache-root "$RUNNER_TEMP/cohere-model"
+            go run ./cmd/zirmeto-nc models install cohere-transcribe-2-nano-q4km-v1 --cache-root "$RUNNER_TEMP/cohere-model"
       - name: Cache Cohere Nano Q4_K_M model
-        if: matrix.module == 'cassini-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
+        if: matrix.module == 'zirmeto-go-recorder' && steps.cohere-model.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/cohere-model
           key: ${{ steps.cohere-model.outputs.cache-primary-key }}
       - name: Run Cohere final parity tests (shipping backend)
-        if: matrix.module == 'cassini-go-recorder'
+        if: matrix.module == 'zirmeto-go-recorder'
         timeout-minutes: 10
-        working-directory: cassini-go-recorder
+        working-directory: zirmeto-go-recorder
         run: |
           set -euo pipefail
           model_file=$(find "$RUNNER_TEMP/cohere-model/models/cohere-transcribe-2-nano-q4km-v1" -name 'cohere-transcribe-2.0-nano-Q4_K_M.gguf' | head -n 1)
@@ -520,7 +520,7 @@ jobs:
       # from the recorder's go.mod; harness/go-talk-rotator/go.mod pins the
       # same version.
       - name: Vet and test harness/go-talk-rotator
-        if: ${{ !cancelled() && matrix.module == 'cassini-go-recorder' }}
+        if: ${{ !cancelled() && matrix.module == 'zirmeto-go-recorder' }}
         working-directory: harness/go-talk-rotator
         run: |
           go vet ./...
@@ -545,9 +545,9 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: cassini-go-recorder/go.mod
+          go-version-file: zirmeto-go-recorder/go.mod
           cache-dependency-path: |
-            cassini-go-recorder/go.sum
+            zirmeto-go-recorder/go.sum
             harness/go-talk-rotator/go.sum
       - name: Cache apt downloads
         uses: ./.github/actions/apt-cache
@@ -574,9 +574,9 @@ jobs:
         with:
           name: capture-evidence-${{ strategy.job-index }}
           path: |
-            /tmp/gocassini-ci*-janus.json
-            /tmp/gocassini-ci*-timing.json
-            /tmp/gocassini-ci*-resume.json
+            /tmp/zirmeto-ci*-janus.json
+            /tmp/zirmeto-ci*-timing.json
+            /tmp/zirmeto-ci*-resume.json
           retention-days: 7
           if-no-files-found: ignore
 
@@ -603,9 +603,9 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: cassini-go-recorder/go.mod
+          go-version-file: zirmeto-go-recorder/go.mod
           cache-dependency-path: |
-            cassini-go-recorder/go.sum
+            zirmeto-go-recorder/go.sum
             harness/go-talk-rotator/go.sum
       - name: Cache apt downloads
         uses: ./.github/actions/apt-cache
@@ -635,9 +635,9 @@ jobs:
         with:
           name: mute-diagnostics
           path: |
-            /tmp/gocassini-ci-recorder-mute.log
-            /tmp/gocassini-ci-publisher-mute.log
-            /tmp/gocassini-ci-mute-*.mkv
+            /tmp/zirmeto-ci-recorder-mute.log
+            /tmp/zirmeto-ci-publisher-mute.log
+            /tmp/zirmeto-ci-mute-*.mkv
             /tmp/sessions/
           retention-days: 7
           if-no-files-found: ignore

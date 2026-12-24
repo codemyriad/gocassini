@@ -81,7 +81,7 @@ func TestTalkNotificationInstalledExApp(t *testing.T) {
 	})
 	for _, roomType := range []string{"2", "3", "1"} {
 		t.Run("room-type-"+roomType, func(t *testing.T) {
-			form := url.Values{"roomType": {roomType}, "roomName": {"Cassini D-810 integration test"}}
+			form := url.Values{"roomType": {roomType}, "roomName": {"Zirmeto D-810 integration test"}}
 			if roomType == "1" {
 				form.Set("invite", peer)
 			}

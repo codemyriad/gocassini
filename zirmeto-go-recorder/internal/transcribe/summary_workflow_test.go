@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gocassini/internal/insight/workflows"
+	"zirmeto-nc/internal/insight/workflows"
 )
 
 // The insight seam splices these two halves itself and hashes the result. If

@@ -232,7 +232,7 @@ export function wallClockMonth(wall: WallClock): { key: string; label: string } 
   };
 }
 
-// For text that leaves Cassini (a copied transcript, an exported insight):
+// For text that leaves Zirmeto (a copied transcript, an exported insight):
 // whoever reads it may not share this clock, so an instant carries its zone
 // ("Mon 9 Nov 2026, 12:31 CET"). A label keeps the form each export already
 // used, since it has no zone to name.

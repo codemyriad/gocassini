@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 // runRetag rewrites the identity fields of an already-packed portable `.opus`
@@ -59,7 +59,7 @@ func runRetag(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		emitJSONSummary bool
 	)
 
-	fs := flag.NewFlagSet("cassini retag", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc retag", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&outPath, "out", "", "output portable .opus file (required, must differ from the input)")
 	fs.StringVar(&roomID, "room-id", "", "set the derived room id (rm_<16 hex>)")
@@ -72,11 +72,11 @@ func runRetag(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	fs.BoolVar(&emitJSONSummary, "json", false, "print a machine-readable before/after summary instead of a line of prose")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini retag ./meeting.opus --out ./retagged.opus --room-id rm_9f2a1c3d4e5b6a70
-  cassini retag ./meeting.opus --out ./retagged.opus \
+  zirmeto-nc retag ./meeting.opus --out ./retagged.opus --room-id rm_9f2a1c3d4e5b6a70
+  zirmeto-nc retag ./meeting.opus --out ./retagged.opus \
     --job-id 01K3Q7W8ZC9F0MJXQ2NB8V4RTD --attempt-number 1
-  cassini retag ./meeting.opus --out ./retagged.opus --clear-room-id --json
-  cassini retag ./meeting.opus --out ./retagged.opus \
+  zirmeto-nc retag ./meeting.opus --out ./retagged.opus --clear-room-id --json
+  zirmeto-nc retag ./meeting.opus --out ./retagged.opus \
     --recorded-at-utc 2026-11-09T11:31:48.250Z
 
 Rewrite the identity fields of an already-packed portable .opus file. The audio
@@ -393,8 +393,8 @@ func retagPortableMeeting(ctx context.Context, inputPath, outPath string, edits 
 }
 
 // commitPortableManifestRewrite is the shared write half of every command that
-// edits the manifest inside a sealed portable .opus (`cassini retag`,
-// `cassini meetings summarize`): re-encode the edited JSON document, rebuild
+// edits the manifest inside a sealed portable .opus (`zirmeto-nc retag`,
+// `zirmeto-nc meetings summarize`): re-encode the edited JSON document, rebuild
 // the OpusTags around it, stage the rewritten file next to the output, verify
 // the copied audio against the manifest's own integrity policy, read the
 // manifest back OUT of the staged file so the caller can verify its edit

@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// The ops `cassini annotate apply` takes, and the pure function that works a
+// The ops `zirmeto-nc annotate apply` takes, and the pure function that works a
 // batch out in memory before the one rewrite.
 
 const (

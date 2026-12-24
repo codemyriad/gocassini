@@ -24,7 +24,7 @@ import (
 // second way of deciding what a caller may read. The set is resolved per
 // request and never cached: revocation, group changes and deletions propagate
 // with no index maintenance, and caching would be unsound in the permissive
-// direction because Nextcloud gives Cassini no permission-change signal.
+// direction because Nextcloud gives Zirmeto no permission-change signal.
 //
 // FAILURE IS LOUD, AND SILENCE MEANS ONE THING
 //

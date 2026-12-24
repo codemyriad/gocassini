@@ -1,8 +1,8 @@
 package portable
 
 import (
-	annotations "cassini-annotations"
 	"regexp"
+	annotations "zirmeto-annotations"
 )
 
 type Annotations = annotations.Annotations

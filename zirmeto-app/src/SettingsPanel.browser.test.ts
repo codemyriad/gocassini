@@ -179,7 +179,7 @@ it("requires prepared transcription before saving deletion", async () => {
   open();
   await expect.element(page.getByText("Saved settings publish transcript-only meetings with no transcript. Save to publish the audio instead.")).toBeVisible();
   await expect.element(page.getByText("Transcription must be on to keep nothing.")).toBeVisible();
-  await page.getByRole("textbox", { name: /One name per line/ }).fill("Cassini, casino");
+  await page.getByRole("textbox", { name: /One name per line/ }).fill("Zirmeto, casino");
   await expect.element(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
 
   // Saved on and keeping nothing; switching transcription off in the draft.

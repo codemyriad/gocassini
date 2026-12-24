@@ -193,7 +193,7 @@ func annotationTablesWithColumn(tx *sql.Tx, column string) ([]string, error) {
 //
 // A meeting whose marks (meeting_annotations, annotation_head) sit under both
 // file names is a twin: one id names one meeting, so the recording's rows are
-// kept and every row of the transcript's dropped. Cassini never publishes one
+// kept and every row of the transcript's dropped. Zirmeto never publishes one
 // meeting in both formats on purpose. Any other id keeps its rows, whichever
 // format they name: a transcript-only meeting's marks are never dropped
 // because a receipt or a topic row names its id as a recording. Where a table

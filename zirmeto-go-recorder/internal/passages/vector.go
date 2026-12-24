@@ -3,7 +3,7 @@ package passages
 import (
 	"math"
 
-	"gocassini/internal/topics"
+	"zirmeto-nc/internal/topics"
 )
 
 type Codes [256]int8

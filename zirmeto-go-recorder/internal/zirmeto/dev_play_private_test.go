@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -38,16 +38,16 @@ func TestDevPlayPrivateScaffoldCreatesUsersConversationsAndState(t *testing.T) {
 	if len(captured.calls) != 0 {
 		t.Fatalf("fixture prepare should not run for complete fixture: %#v", captured.calls)
 	}
-	if !fake.createdUsers["cassini-erlich"] || !fake.createdUsers["cassini-monica"] {
+	if !fake.createdUsers["zirmeto-erlich"] || !fake.createdUsers["zirmeto-monica"] {
 		t.Fatalf("expected synthetic users to be created: %#v", fake.createdUsers)
 	}
-	if got := fake.roomCreates["cassini-erlich->cassini-monica"]; got != 1 {
+	if got := fake.roomCreates["zirmeto-erlich->zirmeto-monica"]; got != 1 {
 		t.Fatalf("synthetic room create count=%d want 1", got)
 	}
-	if got := fake.roomCreates["admin->cassini-erlich"]; got != 1 {
+	if got := fake.roomCreates["admin->zirmeto-erlich"]; got != 1 {
 		t.Fatalf("admin room create count=%d want 1", got)
 	}
-	if got := fake.roomCreates["cassini-erlich->admin"]; got != 1 {
+	if got := fake.roomCreates["zirmeto-erlich->admin"]; got != 1 {
 		t.Fatalf("admin participant fill room create count=%d want 1", got)
 	}
 
@@ -72,10 +72,10 @@ func TestDevPlayPrivateScaffoldCreatesUsersConversationsAndState(t *testing.T) {
 	if state.Fixture.MediaLabel != devPlayPiedPiperMediaLabel {
 		t.Fatalf("mediaLabel=%q", state.Fixture.MediaLabel)
 	}
-	if state.Users.Erlich.UserID != "cassini-erlich" || state.Users.Erlich.DisplayName != "Erlich Bachman" || state.Users.Erlich.SpeakerID != "erlich" {
+	if state.Users.Erlich.UserID != "zirmeto-erlich" || state.Users.Erlich.DisplayName != "Erlich Bachman" || state.Users.Erlich.SpeakerID != "erlich" {
 		t.Fatalf("unexpected Erlich user state: %#v", state.Users.Erlich)
 	}
-	if state.Users.Monica.UserID != "cassini-monica" || state.Users.Monica.DisplayName != "Monica Hall" || state.Users.Monica.SpeakerID != "monica" {
+	if state.Users.Monica.UserID != "zirmeto-monica" || state.Users.Monica.DisplayName != "Monica Hall" || state.Users.Monica.SpeakerID != "monica" {
 		t.Fatalf("unexpected Monica user state: %#v", state.Users.Monica)
 	}
 	if got := state.Conversations[devPlayPrivateConversationSynthetic].Token; got != "synthetic-token" {
@@ -84,7 +84,7 @@ func TestDevPlayPrivateScaffoldCreatesUsersConversationsAndState(t *testing.T) {
 	if got := state.Conversations[devPlayPrivateConversationAdmin].Token; got != "admin-token" {
 		t.Fatalf("admin token=%q", got)
 	}
-	if !strings.Contains(stdout.String(), "play-private scaffold -> users=cassini-erlich,cassini-monica") {
+	if !strings.Contains(stdout.String(), "play-private scaffold -> users=zirmeto-erlich,zirmeto-monica") {
 		t.Fatalf("stdout missing scaffold summary: %q", stdout.String())
 	}
 }
@@ -94,8 +94,8 @@ func TestDevPlayPrivateScaffoldIsIdempotentForExistingUsers(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "adminpass")
 
 	fake := newDevPlayPrivateScaffoldFake(t)
-	fake.users["cassini-erlich"] = true
-	fake.users["cassini-monica"] = true
+	fake.users["zirmeto-erlich"] = true
+	fake.users["zirmeto-monica"] = true
 	server := httptest.NewServer(fake)
 	defer server.Close()
 
@@ -111,16 +111,16 @@ func TestDevPlayPrivateScaffoldIsIdempotentForExistingUsers(t *testing.T) {
 	if len(fake.createdUsers) != 0 {
 		t.Fatalf("existing users should not be recreated: %#v", fake.createdUsers)
 	}
-	if got := fake.userUpdates["cassini-erlich:displayname"]; got != 1 {
+	if got := fake.userUpdates["zirmeto-erlich:displayname"]; got != 1 {
 		t.Fatalf("erlich display update count=%d want 1", got)
 	}
-	if got := fake.userUpdates["cassini-erlich:password"]; got != 1 {
+	if got := fake.userUpdates["zirmeto-erlich:password"]; got != 1 {
 		t.Fatalf("erlich password update count=%d want 1", got)
 	}
-	if got := fake.userUpdates["cassini-monica:displayname"]; got != 1 {
+	if got := fake.userUpdates["zirmeto-monica:displayname"]; got != 1 {
 		t.Fatalf("monica display update count=%d want 1", got)
 	}
-	if got := fake.userUpdates["cassini-monica:password"]; got != 1 {
+	if got := fake.userUpdates["zirmeto-monica:password"]; got != 1 {
 		t.Fatalf("monica password update count=%d want 1", got)
 	}
 
@@ -154,8 +154,8 @@ func TestDevPlayPrivateSyntheticConversationStartsRecordingBeforePlaybackAndClea
 		server.URL,
 		"dev-fallback",
 		"admin",
-		devPlayPrivateActor{UserID: "cassini-erlich", Password: devPlayPrivateFallbackPassword, DisplayName: "Erlich Bachman", SpeakerID: "erlich"},
-		devPlayPrivateActor{UserID: "cassini-monica", Password: devPlayPrivateFallbackPassword, DisplayName: "Monica Hall", SpeakerID: "monica"},
+		devPlayPrivateActor{UserID: "zirmeto-erlich", Password: devPlayPrivateFallbackPassword, DisplayName: "Erlich Bachman", SpeakerID: "erlich"},
+		devPlayPrivateActor{UserID: "zirmeto-monica", Password: devPlayPrivateFallbackPassword, DisplayName: "Monica Hall", SpeakerID: "monica"},
 		"synthetic-token",
 		"admin-token",
 	)
@@ -191,7 +191,7 @@ func TestDevPlayPrivateSyntheticConversationStartsRecordingBeforePlaybackAndClea
 		"--duration", "11",
 		"--media-prefixes", filepath.Join(repoRoot, devPlayPiedPiperOutputRel, "erlich") + "," + filepath.Join(repoRoot, devPlayPiedPiperOutputRel, "monica"),
 		"--names", "Erlich Bachman,Monica Hall",
-		"--auth-users", "cassini-erlich,cassini-monica",
+		"--auth-users", "zirmeto-erlich,zirmeto-monica",
 		"--auth-passwords", devPlayPrivateFallbackPassword + "," + devPlayPrivateFallbackPassword,
 		"--record-before-media",
 		"--recording-starter-index", "1",
@@ -201,7 +201,7 @@ func TestDevPlayPrivateSyntheticConversationStartsRecordingBeforePlaybackAndClea
 	if !reflect.DeepEqual(captured.args, wantArgs) {
 		t.Fatalf("stream args=%#v want %#v", captured.args, wantArgs)
 	}
-	if !strings.Contains(stdout.String(), "recording=player-gated") || !strings.Contains(stdout.String(), "publishers=cassini-erlich:erlich,cassini-monica:monica") {
+	if !strings.Contains(stdout.String(), "recording=player-gated") || !strings.Contains(stdout.String(), "publishers=zirmeto-erlich:erlich,zirmeto-monica:monica") {
 		t.Fatalf("stdout missing playback summary: %q", stdout.String())
 	}
 }
@@ -228,8 +228,8 @@ func TestDevPlayPrivateAdminConversationUsesAudibleStarterAndMediaOverride(t *te
 		server.URL,
 		"dev-fallback",
 		"admin",
-		devPlayPrivateActor{UserID: "cassini-erlich", Password: devPlayPrivateFallbackPassword, DisplayName: "Erlich Bachman", SpeakerID: "erlich"},
-		devPlayPrivateActor{UserID: "cassini-monica", Password: devPlayPrivateFallbackPassword, DisplayName: "Monica Hall", SpeakerID: "monica"},
+		devPlayPrivateActor{UserID: "zirmeto-erlich", Password: devPlayPrivateFallbackPassword, DisplayName: "Erlich Bachman", SpeakerID: "erlich"},
+		devPlayPrivateActor{UserID: "zirmeto-monica", Password: devPlayPrivateFallbackPassword, DisplayName: "Monica Hall", SpeakerID: "monica"},
 		"synthetic-token",
 		"admin-token",
 	)
@@ -262,7 +262,7 @@ func TestDevPlayPrivateAdminConversationUsesAudibleStarterAndMediaOverride(t *te
 		"--duration", "12",
 		"--media-prefixes", mediaOverride + "," + mediaOverride,
 		"--names", "admin,Erlich Bachman",
-		"--auth-users", "admin,cassini-erlich",
+		"--auth-users", "admin,zirmeto-erlich",
 		"--auth-passwords", "adminpass," + devPlayPrivateFallbackPassword,
 		"--record-before-media",
 		"--audio-ready-afters", "0,0",
@@ -273,7 +273,7 @@ func TestDevPlayPrivateAdminConversationUsesAudibleStarterAndMediaOverride(t *te
 	if !reflect.DeepEqual(captured.args, wantArgs) {
 		t.Fatalf("stream args=%#v want %#v", captured.args, wantArgs)
 	}
-	if !strings.Contains(stdout.String(), "conversation=admin") || !strings.Contains(stdout.String(), "publishers=cassini-erlich:erlich") {
+	if !strings.Contains(stdout.String(), "conversation=admin") || !strings.Contains(stdout.String(), "publishers=zirmeto-erlich:erlich") {
 		t.Fatalf("stdout missing admin playback summary: %q", stdout.String())
 	}
 }
@@ -289,7 +289,7 @@ func TestDevPlayPrivateConversationRequiresScaffoldState(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("code=%d want 1 stderr=%q", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "run `cassini dev play-private --scaffold-only`") {
+	if !strings.Contains(stderr.String(), "run `zirmeto-nc dev play-private --scaffold-only`") {
 		t.Fatalf("stderr missing scaffold remediation: %q", stderr.String())
 	}
 	if len(captured.calls) != 0 {
@@ -365,7 +365,7 @@ func (f *devPlayPrivatePlaybackFake) ServeHTTP(w http.ResponseWriter, r *http.Re
 		writeDevPlayOCSTestResponse(f.t, w, map[string]any{})
 		return
 	}
-	if user != "cassini-erlich" || password != devPlayPrivateFallbackPassword {
+	if user != "zirmeto-erlich" || password != devPlayPrivateFallbackPassword {
 		f.t.Fatalf("playback auth=%s:%s", user, password)
 	}
 	switch r.URL.Path {
@@ -542,17 +542,17 @@ func (f *devPlayPrivateScaffoldFake) handleRoom(w http.ResponseWriter, r *http.R
 	key := user + "->" + invite
 	f.roomCreates[key]++
 	switch key {
-	case "cassini-erlich->cassini-monica":
+	case "zirmeto-erlich->zirmeto-monica":
 		if password != "test-scaffold-secret" && password != devPlayPrivateFallbackPassword {
 			f.t.Fatalf("erlich auth password=%q", password)
 		}
 		writeDevPlayOCSTestResponse(f.t, w, map[string]string{"token": "synthetic-token"})
-	case "admin->cassini-erlich":
+	case "admin->zirmeto-erlich":
 		if password != "adminpass" {
 			f.t.Fatalf("admin auth password=%q", password)
 		}
 		writeDevPlayOCSTestResponse(f.t, w, map[string]string{"token": "admin-token"})
-	case "cassini-erlich->admin":
+	case "zirmeto-erlich->admin":
 		if password != "test-scaffold-secret" && password != devPlayPrivateFallbackPassword {
 			f.t.Fatalf("erlich admin-fill auth password=%q", password)
 		}

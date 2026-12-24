@@ -32,7 +32,7 @@ deploy daemon**: set its **Compute device** to CUDA and AppAPI tries
 that one setting and nothing else — you do not re-register the app to move
 between them.
 
-If a CUDA daemon falls back to the plain image, Cassini says so rather than
+If a CUDA daemon falls back to the plain image, Zirmeto says so rather than
 quietly decoding on the CPU: capture still works, `/operator/status` reports CUDA
 unavailable, and builds enter `build/blocked` with instructions to install the
 matching `-cuda` image.
@@ -72,7 +72,7 @@ for the new one. Meetings already transcribed keep their existing transcripts.
 Models download into the model cache on the persistent volume when an
 administrator installs them in Settings. On a host with no outbound network
 access, set `CASSINI_DISALLOW_MODEL_DOWNLOAD=1` and import the model files with
-`cassini models import`: a build whose model is missing keeps the audio and
+`zirmeto-nc models import`: a build whose model is missing keeps the audio and
 names the model, rather than starting and failing at the network.
 
 ## What the GPU buys, and what it does not
@@ -95,7 +95,7 @@ A device change is not a data migration.
    card; data-centre, professional and virtual GPUs also work with the 535,
    550, 560, 565 and 570 drivers).
 2. Set the deploy daemon's **Compute device** to CUDA (or register a second
-   daemon for a GPU node and register Cassini against it).
+   daemon for a GPU node and register Zirmeto against it).
 3. Confirm `/operator/status` shows `"device": "cuda"` with
    `"device_usable": true`.
 4. Use **Rerun** in the app to re-transcribe an existing recording on the GPU.
@@ -108,7 +108,7 @@ is back.
 
 If the Nextcloud host has no GPU, HaRP can drive a **remote Docker engine** over
 its tunnel. The steps, including the Docker-in-LXC caveat, are in
-[`docs/exapp-install.md`](https://github.com/codemyriad/gocassini/blob/main/docs/exapp-install.md#remote-gpu-node).
+[`docs/exapp-install.md`](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/exapp-install.md#remote-gpu-node).
 
 ## Related
 

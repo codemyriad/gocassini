@@ -14,7 +14,7 @@ import {
 } from "./insights";
 
 // The offline copy of an insight (D-792): what the drawer shows, as one
-// markdown file that still makes sense once it has left Cassini.
+// markdown file that still makes sense once it has left Zirmeto.
 //
 // Built from what the drawer already holds rather than fetched again, so the
 // copy is the answer the reader is looking at. The document's YAML front matter
@@ -29,7 +29,7 @@ export interface InsightExportInput {
   record: InsightRecord;
   sources: readonly MeetingCatalogEntry[];
   markdown: string;
-  // Where a source opens in this Cassini, or "" where there is no such place.
+  // Where a source opens in this Zirmeto, or "" where there is no such place.
   // Injected so this stays pure: the shell owns the URL. Someone with access
   // follows it to the meeting; anyone else gets the app's own refusal.
   meetingUrl: (source: MeetingCatalogEntry) => string;
@@ -75,7 +75,7 @@ export function renderInsightExport({
       return url ? `- [${escapeLinkText(label)}](${url})` : `- ${label}`;
     });
     // "these", not a count: the list is the meetings THIS reader can see, and
-    // on screen that convention is understood, but the file leaves Cassini and
+    // on screen that convention is understood, but the file leaves Zirmeto and
     // a number in it reads as the run's total.
     blocks.push(`${t.sources()}\n\n${items.join("\n")}`);
   }

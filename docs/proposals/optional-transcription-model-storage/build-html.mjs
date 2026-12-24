@@ -14,7 +14,7 @@ const repo = path.resolve(dir, '../../..');
 const assetDir = path.join(dir, 'html');
 await mkdir(assetDir, { recursive: true });
 const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
-const repoURL = 'https://github.com/codemyriad/gocassini/blob/' + commit + '/';
+const repoURL = 'https://github.com/codemyriad/zirmeto-nc/blob/' + commit + '/';
 const documents = [
   { id: 'proposal', file: 'README.md', label: 'Shaping proposal', short: 'Proposal', subtitle: 'Requirements, alternatives, and the recommended shape', title: 'Optional transcription and persistent models' },
   { id: 'frame', file: 'frame.md', label: 'Problem frame', short: 'Frame', subtitle: 'The request, constraints, and intended outcome', title: 'The problem worth solving' },
@@ -135,15 +135,15 @@ const articles = documents.map((doc, i) => '<article class="document doc-' + doc
   '<h1>' + esc(doc.title) + '</h1><p class="document-subtitle">' + esc(doc.subtitle) + '</p>' +
   '<div class="document-meta"><span class="proposal-badge">D-797 implementation</span><span>21 September 2026</span><span>' + doc.minutes + ' min read</span>' +
   '<a class="source-download" download="' + esc(doc.file) + '" href="data:text/plain;charset=utf-8,' + encodeURIComponent(doc.source) + '">Download source ↓</a></div></header>' +
-  '<div class="article-body">' + doc.body + '</div><footer class="document-footer"><span>gocassini · Shaping notebook</span>' +
+  '<div class="article-body">' + doc.body + '</div><footer class="document-footer"><span>zirmeto · Shaping notebook</span>' +
   (documents[i + 1] ? '<a href="#' + documents[i + 1].id + '">Next: ' + esc(documents[i + 1].label) + ' →</a>' : '<a href="#proposal">Back to proposal ↑</a>') +
   '</footer></article>').join('\n');
 
 const output = '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<meta name="color-scheme" content="light"><meta name="description" content="Research and shaping for optional transcription, configuration-time model downloads, and persistent model storage in gocassini.">' +
-  '<title>Optional transcription & persistent models — gocassini</title><style>' + css + '</style></head><body>' +
+  '<meta name="color-scheme" content="light"><meta name="description" content="Research and shaping for optional transcription, configuration-time model downloads, and persistent model storage in zirmeto.">' +
+  '<title>Optional transcription & persistent models — zirmeto</title><style>' + css + '</style></head><body>' +
   '<a class="skip-link" href="#content">Skip to document</a><div class="reading-progress" aria-hidden="true"><span></span></div>' +
-  '<aside class="sidebar" aria-label="Document navigation"><a class="brand" href="#proposal"><span class="brand-symbol" aria-hidden="true">g</span><span>gocassini<small>Shaping notebook</small></span></a>' +
+  '<aside class="sidebar" aria-label="Document navigation"><a class="brand" href="#proposal"><span class="brand-symbol" aria-hidden="true">g</span><span>zirmeto<small>Shaping notebook</small></span></a>' +
   '<div class="sidebar-caption">THE DOCUMENTS</div><nav class="document-nav" aria-label="Documents">' + nav + '</nav>' +
   '<div class="section-navigation"><div class="sidebar-caption">ON THIS PAGE</div><nav id="section-nav" aria-label="Sections"></nav></div>' +
   '<div class="sidebar-footer"><span class="status-dot"></span> Working shape · B<br><small>Verified model revisions in persistent storage</small></div></aside>' +

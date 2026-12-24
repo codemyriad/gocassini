@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"gocassini/internal/meetingcontext"
+	"zirmeto-nc/internal/meetingcontext"
 )
 
 // fakeProvider stands in for a model endpoint.

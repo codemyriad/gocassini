@@ -1,7 +1,6 @@
 package operator
 
 import (
-	ann "cassini-annotations"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -10,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	ann "zirmeto-annotations"
 )
 
 type annotationSyncStatus struct {

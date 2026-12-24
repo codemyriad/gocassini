@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"context"
@@ -13,22 +13,22 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/internal/app"
-	"gocassini/internal/config"
-	inspectpkg "gocassini/internal/inspect"
-	"gocassini/internal/portable"
-	"gocassini/internal/talk"
+	"zirmeto-nc/internal/app"
+	"zirmeto-nc/internal/config"
+	inspectpkg "zirmeto-nc/internal/inspect"
+	"zirmeto-nc/internal/portable"
+	"zirmeto-nc/internal/talk"
 )
 
-const defaultRecorderName = "CassiniRecorder"
+const defaultRecorderName = "ZirmetoRecorder"
 
-// exitUnjoinable is returned by `cassini record` when the Talk server
+// exitUnjoinable is returned by `zirmeto-nc record` when the Talk server
 // definitively rejected the join (HTTP 4xx — e.g. a non-public room the
 // guest recorder cannot see, or a refused call join). It lets callers such
 // as the operator distinguish doomed jobs from generic recorder failures.
 const exitUnjoinable = 3
 
-// exitNoAudioCaptured is returned by `cassini record` when the run failed
+// exitNoAudioCaptured is returned by `zirmeto-nc record` when the run failed
 // because it captured no audio (talk.ErrNoAudio). The operator reads it to
 // report stop reason no_audio_captured.
 const exitNoAudioCaptured = 4
@@ -75,7 +75,7 @@ type recordOptions struct {
 	simPackets        int
 }
 
-// Requestoffer retry defaults, matching the legacy gocassini binary's
+// Requestoffer retry defaults, matching the legacy zirmeto-nc-recorder binary's
 // flag defaults (internal/config: -request-offer-interval=2,
 // -max-request-offer-attempts=8). Leaving the interval zero disables
 // requestOfferLoop entirely, so a single dropped initial requestoffer —
@@ -179,7 +179,7 @@ func runRecord(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		simPackets:        150,
 	}
 
-	fs := flag.NewFlagSet("cassini record", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc record", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&opts.callURL, "call", "", "Nextcloud Talk call URL")
 	fs.StringVar(&opts.talkBaseURL, "talk-base-url", "", "Nextcloud base URL for the Talk room target")
@@ -200,9 +200,9 @@ func runRecord(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	fs.IntVar(&opts.simPackets, "sim-packets", 150, "packets per synthetic track in simulate mode")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini record --call <CALL_URL> --out "./2026-03-11 Weekly Sync.opus"
-  cassini record --talk-base-url <BASE_URL> --talk-room-token <ROOM_TOKEN> --out ./runs/meeting.run
-  cassini record --simulate --out ./runs/demo.run
+  zirmeto-nc record --call <CALL_URL> --out "./2026-03-11 Weekly Sync.opus"
+  zirmeto-nc record --talk-base-url <BASE_URL> --talk-room-token <ROOM_TOKEN> --out ./runs/meeting.run
+  zirmeto-nc record --simulate --out ./runs/demo.run
 
 `+"\n")
 		fs.PrintDefaults()
@@ -435,31 +435,31 @@ func validateRecordOptions(opts recordOptions) error {
 }
 
 func printRootUsage(w io.Writer) {
-	fmt.Fprint(w, `Cassini is the product-oriented CLI for meeting capture.
+	fmt.Fprint(w, `Zirmeto is the product-oriented CLI for meeting capture.
 
 Usage:
-  cassini doctor
-  cassini build <run-or-mkv> --out "./Meeting.opus"
-  cassini dev ...
-  cassini insight run --context ./ctx.json --out ./Insight.md
-  cassini inspect <path>
-  cassini meetings list
-  cassini meetings rooms
-  cassini meetings fetch <meeting-id> --out "./Meeting.opus"
-  cassini meetings context <meeting-id>
-  cassini meetings summarize ./Meeting.opus
-  cassini models list|install|probe|pack|import [model] [options]
-  cassini operator start [args...]
-  cassini pack ./meetings/demo.meeting --out "./Meeting.opus"
-  cassini publish ./meetings --out ./site
-  cassini record --call <CALL_URL> --out "./Meeting.opus"
-  cassini record --simulate --out ./runs/demo.run
-  cassini retag ./Meeting.opus --out ./Retagged.opus --room-id rm_9f2a1c3d4e5b6a70
-  cassini annotate show ./Meeting.opus
-  cassini annotate apply ./Meeting.opus --ops ./ops.json --actor-id alice
-  cassini serve ./site
-  cassini speakers diarize ./runs/meeting.run --speaker spk_... --out ./turns/spk_....json
-  cassini speakers apply ./meetings/meeting.meeting --edits ./edits.json --turns-dir ./turns
+  zirmeto-nc doctor
+  zirmeto-nc build <run-or-mkv> --out "./Meeting.opus"
+  zirmeto-nc dev ...
+  zirmeto-nc insight run --context ./ctx.json --out ./Insight.md
+  zirmeto-nc inspect <path>
+  zirmeto-nc meetings list
+  zirmeto-nc meetings rooms
+  zirmeto-nc meetings fetch <meeting-id> --out "./Meeting.opus"
+  zirmeto-nc meetings context <meeting-id>
+  zirmeto-nc meetings summarize ./Meeting.opus
+  zirmeto-nc models list|install|probe|pack|import [model] [options]
+  zirmeto-nc operator start [args...]
+  zirmeto-nc pack ./meetings/demo.meeting --out "./Meeting.opus"
+  zirmeto-nc publish ./meetings --out ./site
+  zirmeto-nc record --call <CALL_URL> --out "./Meeting.opus"
+  zirmeto-nc record --simulate --out ./runs/demo.run
+  zirmeto-nc retag ./Meeting.opus --out ./Retagged.opus --room-id rm_9f2a1c3d4e5b6a70
+  zirmeto-nc annotate show ./Meeting.opus
+  zirmeto-nc annotate apply ./Meeting.opus --ops ./ops.json --actor-id alice
+  zirmeto-nc serve ./site
+  zirmeto-nc speakers diarize ./runs/meeting.run --speaker spk_... --out ./turns/spk_....json
+  zirmeto-nc speakers apply ./meetings/meeting.meeting --edits ./edits.json --turns-dir ./turns
 
 Commands:
   annotate Read and write the tags and marks a packed .opus file carries
@@ -468,41 +468,41 @@ Commands:
   models   Install, check, pack and import optional models
   doctor   Validate the local environment before expensive work starts
   insight  Ask one question of several meetings and keep the answer
-  inspect  Inspect a run, meeting, site, or lower-level Cassini artifact
+  inspect  Inspect a run, meeting, site, or lower-level Zirmeto artifact
   meetings Read the meeting recordings your Nextcloud account may access
-  operator Launch the separate cassini-operator binary
+  operator Launch the separate zirmeto-operator binary
   pack     Pack a built .meeting bundle into a portable .opus file
   publish  Publish one or more meeting bundles as a static site
   record   Record a meeting into one portable artifact
   retag    Rewrite a packed .opus file's room, job and recording-start fields without re-encoding it
-  serve    Serve a static Cassini site locally
+  serve    Serve a static Zirmeto site locally
   speakers Separate the voices of people who shared one device
 
 Paths:
   Output paths are resolved from the current working directory.
   Portable .opus output is the normal user path; .run and .meeting outputs remain available for debugging.
-  Failed portable builds keep resumable state under a hidden .cassini-work directory next to the final output.
+  Failed portable builds keep resumable state under a hidden .zirmeto-work directory next to the final output.
 `+"\n")
 }
 
 func runInspect(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("cassini inspect", flag.ContinueOnError)
+	fs := flag.NewFlagSet("zirmeto-nc inspect", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	dumpMeetingTimes := fs.Bool("meeting-times", false, "dump portable meeting retention timestamps as JSON")
 	dumpMeetingIdentity := fs.Bool("meeting-identity", false, "dump portable meeting room and job identity as JSON")
 	dumpTranscript := fs.Bool("transcript", false, "dump the default words transcript from a portable .opus as transcript.words.v1.json to stdout (instead of the inspect summary)")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), `Usage:
-  cassini inspect ./runs/meeting.run
-  cassini inspect ./meetings/meeting.meeting
-  cassini inspect ./site
-  cassini inspect ./archive/meeting.opus
-  cassini inspect /path/to/meeting.mkv
-  cassini inspect /path/to/session.json
-  cassini inspect /path/to/archive.csr
-  cassini inspect --transcript ./archive/meeting.opus
-  cassini inspect --meeting-times ./archive/meeting.opus
-  cassini inspect --meeting-identity ./archive/meeting.opus
+  zirmeto-nc inspect ./runs/meeting.run
+  zirmeto-nc inspect ./meetings/meeting.meeting
+  zirmeto-nc inspect ./site
+  zirmeto-nc inspect ./archive/meeting.opus
+  zirmeto-nc inspect /path/to/meeting.mkv
+  zirmeto-nc inspect /path/to/session.json
+  zirmeto-nc inspect /path/to/archive.csr
+  zirmeto-nc inspect --transcript ./archive/meeting.opus
+  zirmeto-nc inspect --meeting-times ./archive/meeting.opus
+  zirmeto-nc inspect --meeting-identity ./archive/meeting.opus
 
 `+"\n")
 	}

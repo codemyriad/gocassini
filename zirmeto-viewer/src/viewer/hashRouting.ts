@@ -1,7 +1,7 @@
 // Hash-only routing for the viewer.
 //
 // The embedded build mounts on Nextcloud's AppAPI page
-// (/index.php/apps/app_api/embedded/gocassini/viewer); rewriting that page's
+// (/index.php/apps/app_api/embedded/zirmeto/viewer); rewriting that page's
 // pathname/search via the History API would desync the URL from the NC route
 // and break the browser back button at the NC chrome level. Encoding all
 // viewer state in location.hash (#meeting=<id>&tx=<id>&t=<time>) keeps

@@ -27,7 +27,7 @@ type reshareResponse struct {
 // errReshareNoCapturedAudience: the room's roster at the time of the meeting
 // was never captured. Re-sharing with the room as it is now would reach people
 // who were never in the meeting.
-var errReshareNoCapturedAudience = errors.New("Cassini did not capture who was in this meeting's room, so it cannot tell who to share it with again. Share it from Files instead.")
+var errReshareNoCapturedAudience = errors.New("Zirmeto did not capture who was in this meeting's room, so it cannot tell who to share it with again. Share it from Files instead.")
 
 func (rt *Runtime) handleReshareJob(w http.ResponseWriter, r *http.Request, id string) {
 	ctx := r.Context()
@@ -85,7 +85,7 @@ func (rt *Runtime) handleReshareJob(w http.ResponseWriter, r *http.Request, id s
 		return
 	case err != nil:
 		rt.logger.Printf("reshare job=%s: %v", id, err)
-		writeJSONError(w, http.StatusBadGateway, "Cassini could not share the meeting again. Check Doctor's Recording storage and Recording sharing, then try again.")
+		writeJSONError(w, http.StatusBadGateway, "Zirmeto could not share the meeting again. Check Doctor's Recording storage and Recording sharing, then try again.")
 		return
 	}
 	if fresh != nil {
@@ -203,7 +203,7 @@ func (s *directSharesPublishSink) moderatorRoomForReshare(ctx context.Context, j
 
 // errReshareModeratorsUnreadable: Talk would not say who moderates the room,
 // so the re-share shared with nobody.
-var errReshareModeratorsUnreadable = errors.New("Cassini could not read this room's moderators from Talk, so nothing was shared. Check that the conversation still exists, then try again.")
+var errReshareModeratorsUnreadable = errors.New("Zirmeto could not read this room's moderators from Talk, so nothing was shared. Check that the conversation still exists, then try again.")
 
 // captureModeratorsForReshare reads the room's moderators and saves them as
 // the recording's roster. From then on room_audience_at is when an
@@ -266,5 +266,5 @@ func (s *directSharesPublishSink) deliveredMeetingPath(ctx context.Context, jobI
 			return remote, nil
 		}
 	}
-	return "", fmt.Errorf("the published meeting %s is not in Cassini's recordings folder", jobID)
+	return "", fmt.Errorf("the published meeting %s is not in Zirmeto's recordings folder", jobID)
 }

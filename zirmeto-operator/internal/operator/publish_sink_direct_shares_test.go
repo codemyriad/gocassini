@@ -78,7 +78,7 @@ func testDirectSharePublishStoresPrivateFileAndVerifiedShares(t *testing.T, exte
 		_, _ = w.Write(body)
 	}))
 	defer server.Close()
-	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "cassini", AppVersion: "1", AppSecret: "secret", PublishSink: publishSinkNextcloudFiles}
+	cfg := ExAppConfig{NextcloudURL: server.URL, AppID: "zirmeto", AppVersion: "1", AppSecret: "secret", PublishSink: publishSinkNextcloudFiles}
 	sink := &directSharesPublishSink{&nextcloudFilesPublishSink{cfg: cfg, client: server.Client(), logger: log.New(ioDiscard{}, "", 0), rt: rt}}
 	ncAccessSubstrate.reset()
 	ncAccessSubstrate.markApplicable()

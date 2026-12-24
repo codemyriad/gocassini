@@ -1,9 +1,9 @@
-# Cassini Sandbox (Nextcloud AIO)
+# Zirmeto Sandbox (Nextcloud AIO)
 
 The staging sandbox at **https://staging.nextcloud.codemyriad.io** runs on **Nextcloud
 All-in-One (AIO)** — the substrate a real admin runs, and the one
 [cloud.codemyriad.io](https://cloud.codemyriad.io) uses. This is deliberate: the
-sandbox should mirror a real deployment installing Cassini, not the CI/dev
+sandbox should mirror a real deployment installing Zirmeto, not the CI/dev
 harness. AIO owns Nextcloud, Postgres, the **Talk HPB** (signaling + Janus +
 TURN, as the `talk` optional container), backups, and the reverse-proxy apache.
 
@@ -12,23 +12,23 @@ TURN, as the `talk` optional container), backups, and the reverse-proxy apache.
 > sandbox no longer reuses any of it (this is what [D-515] fixed). Don't wire the
 > two back together.
 
-The repo's contribution to the sandbox is one script, **`wire-cassini.sh`**,
-which installs/updates Cassini on top of an already-provisioned AIO. Everything
+The repo's contribution to the sandbox is one script, **`wire-zirmeto.sh`**,
+which installs/updates Zirmeto on top of an already-provisioned AIO. Everything
 else here is one-time host setup, documented below.
 
 ## Architecture
 
 ```
-browser ──443──▶ Caddy (host) ──/exapps/*──▶ HaRP :8780 ──frp──▶ Cassini ExApp
-                      │                                   (nc_app_gocassini)
+browser ──443──▶ Caddy (host) ──/exapps/*──▶ HaRP :8780 ──frp──▶ Zirmeto ExApp
+                      │                                   (nc_app_zirmeto)
                       └──everything else──▶ AIO apache :11000 ──▶ Nextcloud + Talk HPB
 Talk call media ──3478/tcp+udp──▶ AIO Talk (signaling + Janus + TURN)
 ```
 
 ### Why a manual HaRP daemon
 
-Cassini deploys as a Nextcloud **AppAPI ExApp**, which needs a **deploy daemon**.
-The recommended daemon is **HaRP**. This sandbox's `wire-cassini.sh` provisions
+Zirmeto deploys as a Nextcloud **AppAPI ExApp**, which needs a **deploy daemon**.
+The recommended daemon is **HaRP**. This sandbox's `wire-zirmeto.sh` provisions
 HaRP separately and routes the host proxy's `/exapps/*` to it. That is the
 sandbox's chosen topology, not a statement that every AIO version lacks HaRP.
 Current integrated AIO includes an ExApp route in its
@@ -79,7 +79,7 @@ ssh -L 8080:localhost:8080 <sandbox-host>
 In the wizard: set the domain `staging.nextcloud.codemyriad.io`, then on the
 optional-containers page **enable Talk** (and Talk recording if listed), and
 **Download and start containers**. Record the generated admin password (or let
-`wire-cassini.sh` reset it — see below).
+`wire-zirmeto.sh` reset it — see below).
 
 ### 3. Caddy
 
@@ -101,22 +101,22 @@ staging.nextcloud.codemyriad.io:443 {
 
 `sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile && sudo systemctl reload caddy`
 
-## Install / update Cassini
+## Install / update Zirmeto
 
 ```bash
 cp sandbox/env.example sandbox/.env   # first time; edit for this host
-sandbox/wire-cassini.sh               # install latest App Store release (default)
+sandbox/wire-zirmeto.sh               # install latest App Store release (default)
 ```
 
-The script is **idempotent** — re-run it to update Cassini or reconcile config. It:
+The script is **idempotent** — re-run it to update Zirmeto or reconcile config. It:
 
 1. enables AppAPI;
 2. runs + registers the HaRP daemon (`harp_aio`);
 3. resolves the latest published release from the App Store catalog (or a given
-   `--image`), pre-pulls it, and registers the `gocassini` ExApp;
-4. installs Cassini the zero-config way (D-447): **no recording secret is set**,
-   so Cassini self-generates and persists one; the script then reads it back from
-   the ExApp and points `spreed`'s recording backend at Cassini. Only AIO's Talk
+   `--image`), pre-pulls it, and registers the `zirmeto` ExApp;
+4. installs Zirmeto the zero-config way (D-447): **no recording secret is set**,
+   so Zirmeto self-generates and persists one; the script then reads it back from
+   the ExApp and points `spreed`'s recording backend at Zirmeto. Only AIO's Talk
    **`INTERNAL_SECRET`** (as `CASSINI_TALK_SIGNALING_INTERNAL_SECRET`, for
    HPB-internal recording — it cannot be generated) is injected, read from the
    AIO Talk container;
@@ -125,11 +125,11 @@ The script is **idempotent** — re-run it to update Cassini or reconcile config
 Options:
 
 ```bash
-sandbox/wire-cassini.sh --image ghcr.io/codemyriad/gocassini:sha-<shortsha>  # test a specific build
-sandbox/wire-cassini.sh --register-only                                      # re-register only
+sandbox/wire-zirmeto.sh --image ghcr.io/codemyriad/zirmeto-nc:sha-<shortsha>  # test a specific build
+sandbox/wire-zirmeto.sh --register-only                                      # re-register only
 ```
 
-The HaRP shared key persists in a fixed **`/opt/cassini-aio`**
+The HaRP shared key persists in a fixed **`/opt/zirmeto-aio`**
 (override with `CASSINI_AIO_STATE`), **not** in the repo. It must be a single
 shared path — not a per-user home — so every operator and CI use the *same* HaRP
 key; otherwise a second user's run regenerates the key and breaks the daemon.
@@ -137,25 +137,25 @@ Create it once, writable by everyone who deploys (all of whom are in the `docker
 group already):
 
 ```bash
-sudo install -d -g docker -m 2770 /opt/cassini-aio   # setgid: files inherit the docker group
+sudo install -d -g docker -m 2770 /opt/zirmeto-aio   # setgid: files inherit the docker group
 ```
 
 ## Verify
 
 ```bash
 # PUBLIC Talk welcome (proves the /exapps route + HaRP tunnel):
-curl -fsS https://staging.nextcloud.codemyriad.io/index.php/apps/app_api/proxy/gocassini/api/v1/welcome
+curl -fsS https://staging.nextcloud.codemyriad.io/index.php/apps/app_api/proxy/zirmeto/api/v1/welcome
 # → {"version":1}
 
 # ADMIN status (Talk secrets, STT device, DB/storage):
 curl -fsS -u admin:<password> \
-  https://staging.nextcloud.codemyriad.io/index.php/apps/app_api/proxy/gocassini/operator/status
+  https://staging.nextcloud.codemyriad.io/index.php/apps/app_api/proxy/zirmeto/operator/status
 # → "signaling_internal_secret_configured": true
 ```
 
 Then a real recording: a 2-party Talk call (**mics on, actually speak**), start
-recording from the call's ⋯ menu, stop after ~1 min — a Cassini job runs
-`record → build → publish` and the transcript appears in the **Cassini** viewer.
+recording from the call's ⋯ menu, stop after ~1 min — a Zirmeto job runs
+`record → build → publish` and the transcript appears in the **Zirmeto** viewer.
 
 Full production install guide (any Nextcloud, not just this sandbox):
 [`docs/exapp-install.md`](../docs/exapp-install.md).
@@ -163,7 +163,7 @@ Full production install guide (any Nextcloud, not just this sandbox):
 ## GitHub Actions
 
 The **Deploy Sandbox** workflow SSHes into the AIO host and runs
-`wire-cassini.sh` (optionally building/pushing an image first for `--image`).
+`wire-zirmeto.sh` (optionally building/pushing an image first for `--image`).
 It does **not** provision AIO — that is the one-time setup above. Repository
 config lives in the **Sandbox** environment:
 

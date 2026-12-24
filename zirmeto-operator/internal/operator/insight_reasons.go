@@ -9,14 +9,14 @@ import (
 //
 // A failed run stores ONE of these tokens and nothing else: no sentence, no
 // child stderr, no HTTP status. The words a reader sees for each token live in
-// the app (cassini-viewer/src/viewer/insights.ts), which is the only place they
+// the app (zirmeto-viewer/src/viewer/insights.ts), which is the only place they
 // exist. Before this the operator stored a finished sentence, and a run that
 // failed in one release carried that release's wording forever, the app's
 // title and the stored line repeated each other, and the copy lived in two
 // codebases. The technical detail keeps going to the operator log at the call
 // site that has it; the row carries only the classification.
 //
-// The first four are `cassini insight run`'s own reasons, one per exit code
+// The first four are `zirmeto-nc insight run`'s own reasons, one per exit code
 // (internal/insight classifies the failure; the operator only maps the code).
 // The rest name the operator's own failures around the child.
 const (
@@ -43,7 +43,7 @@ const (
 	insightReasonMeetingUnavailable = "meeting-unavailable"
 	// A recording fetch failed for any other reason.
 	insightReasonDownloadFailed = "download-failed"
-	// `cassini meetings context` could not build the bundle.
+	// `zirmeto-nc meetings context` could not build the bundle.
 	insightReasonAssembleFailed = "assemble-failed"
 	// The operator went away under the run: its context was cancelled by a
 	// shutdown, or the store's sweep found it stranded afterwards (written by
@@ -82,7 +82,7 @@ func isInsightReason(token string) bool {
 	return false
 }
 
-// insightExitReason maps `cassini insight run`'s exit code onto a reason.
+// insightExitReason maps `zirmeto-nc insight run`'s exit code onto a reason.
 //
 // The code space is the contract — it is documented in the command's own help
 // precisely so a caller need not read the message — so this switches on it and

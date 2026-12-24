@@ -8,7 +8,7 @@ import (
 )
 
 // Retirement itself, not the two scrub functions it calls, must leave
-// nothing of the meeting in either topic store: Cassini's delete and
+// nothing of the meeting in either topic store: Zirmeto's delete and
 // retention expiry both go through it.
 func TestTopicsRetirementRemovesTheMeetingFromBothTopicStores(t *testing.T) {
 	for _, action := range []string{"retire", remoteRetentionActionDelete} {

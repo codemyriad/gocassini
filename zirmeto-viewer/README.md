@@ -1,6 +1,6 @@
-# Cassini Viewer
+# Zirmeto Viewer
 
-`cassini-viewer` is the browser-facing side of the meeting artifact flow.
+`zirmeto-viewer` is the browser-facing side of the meeting artifact flow.
 
 First pass goals:
 
@@ -42,8 +42,8 @@ the repository root with Node 22 and GNU tar installed.
 ```sh
 npm ci
 npx playwright install chromium
-npm test -w cassini-viewer
-npm run pack:embed -w cassini-viewer -- --version local --out "$PWD/build/embed"
+npm test -w zirmeto-viewer
+npm run pack:embed -w zirmeto-viewer -- --version local --out "$PWD/build/embed"
 ```
 
 The archive is self-contained. Extract it into an empty directory and run
@@ -53,7 +53,7 @@ The runtime locates styles and translations beside its script, so you can
 use your own host. No deployment credentials are needed to build or test it.
 
 The release workflow runs
-`npm run pack:embed -w cassini-viewer -- --version <version> --out <absolute-dir>`
+`npm run pack:embed -w zirmeto-viewer -- --version <version> --out <absolute-dir>`
 to include the public script, map, CSS, translations and checksums. It attaches the archive and its SHA-256 file to the GitHub release. Hosts choose when to adopt it.
 
 ## Standalone meeting library
@@ -67,11 +67,11 @@ This publish-safe branch intentionally does not commit real meeting artifacts un
 To preview the runtime-catalog UI, serve the built viewer next to a generated `catalog.json` and
 artifact directories, or run the static export flow below.
 
-## Contract with Cassini meeting artifacts
+## Contract with Zirmeto meeting artifacts
 
 The viewer does not infer transcript structure from loose text.
 It expects the canonical `transcript.words.v1` JSON contract produced by the
-Cassini build pipeline and treats that as the source of truth for transcript
+Zirmeto build pipeline and treats that as the source of truth for transcript
 rendering and click-to-seek behavior.
 
 The schema snapshot used for this bootstrap lives at [schema/transcript-words-v1.schema.json](schema/transcript-words-v1.schema.json).
@@ -79,21 +79,21 @@ The schema snapshot used for this bootstrap lives at [schema/transcript-words-v1
 ## Development
 
 ```bash
-cd cassini-viewer
+cd zirmeto-viewer
 npm install
 npm run dev
 ```
 
 The dev server serves `/catalog.json` and `/meetings/*` from
-`cassini-viewer/exports/viewer-demo` (gitignored). Fill it one of two ways.
+`zirmeto-viewer/exports/viewer-demo` (gitignored). Fill it one of two ways.
 
 The public sample meeting:
 
 ```bash
-cd cassini-viewer
+cd zirmeto-viewer
 mkdir -p exports/sample
-curl -L -o exports/sample/cassini-final-moments.opus \
-  https://format.gocassini.com/demo/cassini-final-moments.opus
+curl -L -o exports/sample/zirmeto-final-moments.opus \
+  https://format.gocassini.com/demo/zirmeto-final-moments.opus
 node ./scripts/export-static-meetings.mjs \
   --source-dir exports/sample --output-dir exports/viewer-demo
 ```
@@ -102,10 +102,10 @@ Or the meetings your account can read on a Nextcloud, from the repository root
 (set `CASSINI_NC_*` first; the download is confidential):
 
 ```bash
-./bin/cassini dev meetings pull --out cassini-viewer/exports/viewer-demo
+./bin/zirmeto-nc dev meetings pull --out zirmeto-viewer/exports/viewer-demo
 ```
 
-To start over, delete `cassini-viewer/exports/viewer-demo`.
+To start over, delete `zirmeto-viewer/exports/viewer-demo`.
 
 Audio does not play on the Vite dev server; that is a known local-dev limitation.
 
@@ -115,23 +115,23 @@ From the repository root, install the workspace and Chromium once:
 
 ```bash
 npm ci
-npm exec -w cassini-viewer -- playwright install chromium
+npm exec -w zirmeto-viewer -- playwright install chromium
 ```
 
 The normal test command runs both Node unit tests and headless Chromium tests.
 CI runs the same command and installs Chromium with its Linux system dependencies.
 
 ```bash
-npm test -w cassini-viewer
-npm run build -w cassini-viewer
+npm test -w zirmeto-viewer
+npm run build -w zirmeto-viewer
 ```
 
 To run only one test project, or inspect the browser while a test runs:
 
 ```bash
-npm test -w cassini-viewer -- --project=unit
-npm test -w cassini-viewer -- --project=browser
-npm test -w cassini-viewer -- --project=browser --browser.headless=false
+npm test -w zirmeto-viewer -- --project=unit
+npm test -w zirmeto-viewer -- --project=browser
+npm test -w zirmeto-viewer -- --project=browser --browser.headless=false
 ```
 
 Browser tests use `*.browser.test.ts` beside the components they exercise. They
@@ -139,7 +139,7 @@ mount the real Svelte UI with synthetic data and require no Nextcloud instance,
 recordings, or credentials. Node tests retain their existing `*.test.ts` names.
 
 ```text
-npm test -w cassini-viewer
+npm test -w zirmeto-viewer
   +-- unit:    Node logic and server-rendered component tests
   +-- browser: Chromium interaction tests with controlled provider responses
 ```
@@ -158,7 +158,7 @@ Double-check the final behavior mechanically by auditing the clicked token again
 Quick entry point:
 
 ```bash
-fish -lc 'cd cassini-viewer && npm run audit:portable-token -- \
+fish -lc 'cd zirmeto-viewer && npm run audit:portable-token -- \
   --audio ./exports/viewer-demo/meetings/daily-meeting-2026-03-18--12:30.opus \
   --snippet "two or two or three days of work a month" \
   --word three'
@@ -176,7 +176,7 @@ Portable meetings are expected to carry enough metadata for the viewer to answer
 - when the file was processed
 - which speech-to-text pipeline produced the transcript
 
-For current Cassini files, the important fields are:
+For current Zirmeto files, the important fields are:
 
 - `meeting.recordedAtLocal`: local wall-clock recording time shown as `Recorded`
 - `meeting.processedAtUtc`: processing/export time shown as `Processed`
@@ -206,18 +206,18 @@ files.
 
 ## Static export
 
-`./bin/cassini publish` is the preferred way to publish `.meeting` bundles. The
-exporter it runs lives in `cassini-publisher` and can also be called directly.
+`./bin/zirmeto-nc publish` is the preferred way to publish `.meeting` bundles. The
+exporter it runs lives in `zirmeto-publisher` and can also be called directly.
 Build self-contained browser packages from:
 
 - directories that already contain `manifest.json`-style meeting artifacts, or
-- processed `.opus` recordings produced by `cassini` (`.opus` files that contain
-  embedded Cassini metadata)
+- processed `.opus` recordings produced by `zirmeto` (`.opus` files that contain
+  embedded Zirmeto metadata)
 
 From either source, export a ready-to-serve catalog with:
 
 ```bash
-./cassini-publisher/bin/export-static-meetings.sh \
+./zirmeto-publisher/bin/export-static-meetings.sh \
   --source-dir /path/to/meeting-artifacts \
   --output-dir /tmp/static-meetings
 ```
@@ -282,7 +282,7 @@ The generated `catalog.json` looks like:
 `roomId` is a deterministic one-way derivation of the room's identity — for a
 Talk recording, of its conversation token — never the token itself, because for
 a public conversation that token is also the link that joins it. Both are
-optional and often absent: a meeting recorded before Cassini kept the room, or
+optional and often absent: a meeting recorded before Zirmeto kept the room, or
 one whose room lookup failed, simply has no room, and no consumer may require
 one. They are separate from `title` because a title is free text that may have
 been overridden or derived from a file name, while `roomName` is a claim about
@@ -290,7 +290,7 @@ which room this is — only the second is safe to group by.
 
 **The two have different homes, which matters to anything that wants to change
 one.** `roomId` lives in the `.opus`, and the exporter re-derives it from there
-on every republish — so changing it means re-tagging the file (`cassini retag`,
+on every republish — so changing it means re-tagging the file (`zirmeto-nc retag`,
 which both maintenance scripts use). `roomName` lives only in this catalog: a
 display name is editable and a sealed recording is not, so freezing a copy into
 every artifact would mean honouring a rename by rewriting every file that room
@@ -319,6 +319,6 @@ For viewer-only development, the lower-level export implementation is still
 available from this package:
 
 ```bash
-cd cassini-viewer
+cd zirmeto-viewer
 npm run export:meetings -- --source-dir /path/to/meeting-artifacts
 ```

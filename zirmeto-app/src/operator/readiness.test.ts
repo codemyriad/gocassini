@@ -204,11 +204,11 @@ describe("where to send an administrator", () => {
   it("finds Nextcloud's Talk settings under a subdirectory install", () => {
     // The deployments most likely to be misdirected are the ones least able to
     // work out why the link 404s.
-    expect(talkSettingsURL("https://host/index.php/apps/app_api/proxy/gocassini/operator/"))
+    expect(talkSettingsURL("https://host/index.php/apps/app_api/proxy/zirmeto/operator/"))
       .toBe("https://host/settings/admin/talk");
-    expect(talkSettingsURL("https://host/nextcloud/index.php/apps/app_api/proxy/gocassini/operator/"))
+    expect(talkSettingsURL("https://host/nextcloud/index.php/apps/app_api/proxy/zirmeto/operator/"))
       .toBe("https://host/nextcloud/settings/admin/talk");
-    expect(talkSettingsURL("https://host/apps/app_api/proxy/gocassini/operator/"))
+    expect(talkSettingsURL("https://host/apps/app_api/proxy/zirmeto/operator/"))
       .toBe("https://host/settings/admin/talk");
   });
 
@@ -222,21 +222,21 @@ describe("where to send an administrator", () => {
   // connection probe; unopenable as a link. The token is the operator's, the
   // origin is this page's.
   it("rebuilds the test room link against the origin serving the page", () => {
-    expect(talkRoomURL("https://cloud.example.com/index.php/apps/app_api/proxy/gocassini/operator/", "http://reverse-proxy/call/gc6ehz8e"))
+    expect(talkRoomURL("https://cloud.example.com/index.php/apps/app_api/proxy/zirmeto/operator/", "http://reverse-proxy/call/gc6ehz8e"))
       .toBe("https://cloud.example.com/call/gc6ehz8e");
-    expect(talkRoomURL("https://host/nextcloud/apps/app_api/proxy/gocassini/operator/", "http://nextcloud/call/abc123"))
+    expect(talkRoomURL("https://host/nextcloud/apps/app_api/proxy/zirmeto/operator/", "http://nextcloud/call/abc123"))
       .toBe("https://host/nextcloud/call/abc123");
   });
 
   it("offers no room link without a token or a base", () => {
-    expect(talkRoomURL("https://host/apps/app_api/proxy/gocassini/operator/", "")).toBe("");
+    expect(talkRoomURL("https://host/apps/app_api/proxy/zirmeto/operator/", "")).toBe("");
     expect(talkRoomURL("https://host/operator/", "http://nextcloud/call/abc123")).toBe("");
   });
 });
 
 
-// The producers are cassini-operator/internal/operator/recording_readiness.go
-// and cassini-go-recorder/internal/talk/readiness.go. Keep this list in step
+// The producers are zirmeto-operator/internal/operator/recording_readiness.go
+// and zirmeto-go-recorder/internal/talk/readiness.go. Keep this list in step
 // with them: an action missing a label renders no button at all, which is
 // better than a wrong one but still means a row with no way forward.
 describe("every action the backend can send has a button", () => {
@@ -319,12 +319,12 @@ describe("a blocked row offers nothing", () => {
     expect(rowActions(live).map(a => a.action)).toContain("connect_talk");
   });
 
-  it("offers no Connect Talk while Cassini has no secret to give Talk", () => {
+  it("offers no Connect Talk while Zirmeto has no secret to give Talk", () => {
     const missing = { id: "talk.handoff", state: "needs_action", code: "recording_secret_missing", message: "" } as ReadinessCheck;
     expect(rowActions(missing).map(a => a.action)).not.toContain("connect_talk");
   });
 
-  // The test room is Cassini's to create. This button asked a reader to paste a
+  // The test room is Zirmeto's to create. This button asked a reader to paste a
   // room URL, and the tool behind it refused to run until they did — which is
   // why nobody could ever run it.
   it("no longer asks for a test room to be chosen", () => {
@@ -495,16 +495,16 @@ describe("a refresh that failed", () => {
     expect(describeRefreshFailure(http(403))).toMatch(/Reload the page and sign in again/);
   });
 
-  it("reads a gateway error as Cassini not responding", () => {
-    for (const status of [502, 503, 504]) expect(describeRefreshFailure(http(status))).toMatch(/^Cassini is not responding/);
+  it("reads a gateway error as Zirmeto not responding", () => {
+    for (const status of [502, 503, 504]) expect(describeRefreshFailure(http(status))).toMatch(/^Zirmeto is not responding/);
   });
 
   it("reads a fetch that never answered as the connection", () => {
     expect(describeRefreshFailure(new TypeError("Failed to fetch"))).toMatch(/^Your browser could not reach Nextcloud/);
   });
 
-  it("passes on what Cassini said for anything else", () => {
-    expect(describeRefreshFailure(http(500))).toBe("Cassini answered with an error: 500");
+  it("passes on what Zirmeto said for anything else", () => {
+    expect(describeRefreshFailure(http(500))).toBe("Zirmeto answered with an error: 500");
   });
 });
 

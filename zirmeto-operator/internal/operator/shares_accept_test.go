@@ -38,17 +38,17 @@ func waitingFake() *sharingFake {
 	return &sharingFake{
 		groups: []string{"staff"},
 		pending: []map[string]any{
-			pendingShare(34, ncShareTypeUser, "/CassiniRecordings/meetings/J1.opus"),
-			pendingShare(35, ncShareTypeGroup, "/CassiniRecordings/meetings/J1.opus"),
-			pendingShare(40, ncShareTypeUser, "/CassiniRecordings/meetings/J2.json"),
-			// A colleague's document, pending too: never Cassini's to accept.
+			pendingShare(34, ncShareTypeUser, "/ZirmetoRecordings/meetings/J1.opus"),
+			pendingShare(35, ncShareTypeGroup, "/ZirmetoRecordings/meetings/J1.opus"),
+			pendingShare(40, ncShareTypeUser, "/ZirmetoRecordings/meetings/J2.json"),
+			// A colleague's document, pending too: never Zirmeto's to accept.
 			{"id": "50", "share_type": 0, "permissions": 0, "uid_owner": "bob", "uid_file_owner": "bob", "item_type": "file", "path": "/Documents/plan.pdf"},
 		},
 	}
 }
 
 // The operator accepts AS the caller, and only what Nextcloud lists as
-// waiting for them among Cassini's recordings. An id outside that list —
+// waiting for them among Zirmeto's recordings. An id outside that list —
 // somebody else's share, a guess — is reported, never forwarded.
 func TestAcceptSharesAcceptsOnlyWhatWaitsForTheCaller(t *testing.T) {
 	fake := waitingFake()
@@ -134,7 +134,7 @@ const pendingListPath = "/ocs/v2.php/apps/files_sharing/api/v1/shares/pending"
 func manyWaitingFake(n int) *sharingFake {
 	fake := &sharingFake{groups: []string{"staff"}}
 	for i := 1; i <= n; i++ {
-		fake.pending = append(fake.pending, pendingShare(i, ncShareTypeUser, fmt.Sprintf("/CassiniRecordings/meetings/J%d.opus", i)))
+		fake.pending = append(fake.pending, pendingShare(i, ncShareTypeUser, fmt.Sprintf("/ZirmetoRecordings/meetings/J%d.opus", i)))
 	}
 	return fake
 }

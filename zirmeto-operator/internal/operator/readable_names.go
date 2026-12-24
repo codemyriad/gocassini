@@ -35,7 +35,7 @@ const (
 // renamed after its meeting's title keeps the day it was first named with:
 // an entry's dates can arrive or change after the first delivery, and a name
 // must not move each time they do.
-const readableNameDayKey = "cassiniNameDay"
+const readableNameDayKey = "zirmetoNameDay"
 
 // readableShortIDLengths are the lengths of id end tried in turn.
 var readableShortIDLengths = []int{6, 8, 12}
@@ -51,7 +51,7 @@ func readableMeetingName(entry json.RawMessage, ref meetingRef, shortLen int) st
 		RecordedAtLocal string `json:"recordedAtLocal"`
 		RecordedAtUTC   string `json:"recordedAtUtc"`
 		CreatedAtUTC    string `json:"createdAtUtc"`
-		NameDay         string `json:"cassiniNameDay"`
+		NameDay         string `json:"zirmetoNameDay"`
 	}
 	_ = json.Unmarshal(entry, &fields)
 	day := ""
@@ -141,7 +141,7 @@ func (c ExAppConfig) remoteFileIsOurs(ctx context.Context, client *http.Client, 
 	defer drainClose(resp.Body)
 	contentID, jobID, err := meetingTagsFrom(io.LimitReader(resp.Body, maxTranscriptionContentRead+1), format)
 	if err != nil {
-		// Not a meeting file Cassini can read: someone else's.
+		// Not a meeting file Zirmeto can read: someone else's.
 		return false, nil
 	}
 	return ours(contentID, jobID), nil

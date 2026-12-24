@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"gocassini/pkg/core/session"
+	"zirmeto-nc/pkg/core/session"
 )
 
 const (
 	MeetingFormatVersion = "cassini-meeting-mkv-v1"
 	embeddedReportSchema = "cassini.embedded-report.v1"
-	embeddedReportFile   = "cassini-report.v1.json"
+	embeddedReportFile   = "zirmeto-report.v1.json"
 )
 
 type embeddedReport struct {

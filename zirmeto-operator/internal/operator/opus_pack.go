@@ -28,7 +28,7 @@ import (
 //     a pack that did not produce a verified file must fail the job rather than
 //     let it publish something else.
 //
-// `cassini pack` verifies its own output before renaming it into place: it
+// `zirmeto-nc pack` verifies its own output before renaming it into place: it
 // compares the packed Opus audio essence against the digest in the manifest it
 // embedded. A zero exit therefore means "packed and integrity-checked", and
 // the operator's own post-conditions are the two things pack cannot tell it —
@@ -36,7 +36,7 @@ import (
 // The meeting bundle is passed in rather than re-derived: it is what the build
 // recorded and what the seal task carries, so a seal packs the bundle the DB
 // says it is packing rather than one that merely shares its naming convention.
-func packAttemptMeetingToOpus(ctx context.Context, cassiniBin, meetingPath, opusPath, title, roomToken, roomName, jobID string, attemptNumber int, logSink io.Writer, childEnv ...[]string) (string, error) {
+func packAttemptMeetingToOpus(ctx context.Context, zirmetoBin, meetingPath, opusPath, title, roomToken, roomName, jobID string, attemptNumber int, logSink io.Writer, childEnv ...[]string) (string, error) {
 	if strings.TrimSpace(meetingPath) == "" {
 		return "", fmt.Errorf("no meeting bundle to seal")
 	}
@@ -57,10 +57,10 @@ func packAttemptMeetingToOpus(ctx context.Context, cassiniBin, meetingPath, opus
 	// The room travels as its own fields alongside the title, so a consumer can
 	// group by which conversation a meeting came from instead of parsing a
 	// display string that may not be a room name at all (D-622). Each half is
-	// passed only when known — `cassini pack` records an unknown room as absent
+	// passed only when known — `zirmeto-nc pack` records an unknown room as absent
 	// rather than guessing one.
 	//
-	// The TOKEN is what is handed over, and it stops at `cassini pack`: the
+	// The TOKEN is what is handed over, and it stops at `zirmeto-nc pack`: the
 	// artifact carries only a one-way derivation of it, because for a public
 	// conversation the token is also the link that joins it.
 	if strings.TrimSpace(roomToken) != "" {
@@ -80,7 +80,7 @@ func packAttemptMeetingToOpus(ctx context.Context, cassiniBin, meetingPath, opus
 	if attemptNumber > 0 {
 		args = append(args, "--attempt-number", strconv.Itoa(attemptNumber))
 	}
-	cmd := exec.CommandContext(ctx, cassiniBin, args...)
+	cmd := exec.CommandContext(ctx, zirmetoBin, args...)
 	if logSink != nil {
 		cmd.Stdout = logSink
 		cmd.Stderr = logSink
@@ -90,11 +90,11 @@ func packAttemptMeetingToOpus(ctx context.Context, cassiniBin, meetingPath, opus
 		cmd.Env = childEnv[0]
 	}
 	// Match build/record: kill the whole process group on ctx cancel so any
-	// ffmpeg/ffprobe grandchildren spawned by `cassini pack` don't outlive it.
+	// ffmpeg/ffprobe grandchildren spawned by `zirmeto-nc pack` don't outlive it.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return killProcessGroup(cmd.Process) }
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("cassini pack: %w", err)
+		return "", fmt.Errorf("zirmeto-nc pack: %w", err)
 	}
 	info, err := os.Stat(opusPath)
 	if err != nil {

@@ -1,5 +1,5 @@
 /** SPDX-License-Identifier: AGPL-3.0-only
- * Word playback for the shared Cassini meeting view (D-734).
+ * Word playback for the shared Zirmeto meeting view (D-734).
  *
  * Build once per transcript. Frames within the same word-boundary interval do
  * nothing; crossing a boundary updates only words entering or leaving it.

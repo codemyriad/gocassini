@@ -42,8 +42,8 @@ const settings = {
     // {error} is why, a sentence of its own.
     inventory_refresh_failed: "Cannot refresh model status: {error}",
     loading_inventory: "Loading model inventory…",
-    // {pack} and {import} are the commands "cassini models pack" and "cassini models import", drawn as code.
-    downloads_disabled: "Downloads are disabled. Prepare a package with {pack} on a connected machine, copy it here, and run {import} inside this server's Cassini runtime. Imported models appear here automatically.",
+    // {pack} and {import} are the commands "zirmeto-nc models pack" and "zirmeto-nc models import", drawn as code.
+    downloads_disabled: "Downloads are disabled. Prepare a package with {pack} on a connected machine, copy it here, and run {import} inside this server's Zirmeto runtime. Imported models appear here automatically.",
     transcript_only_without: "Saved settings publish transcript-only meetings with no transcript. Save to publish the audio instead.",
     // Where transcription runs, used as {where} in the sentences below
     // ("Transcription runs on the CPU."). Include the preposition your
@@ -78,7 +78,7 @@ const settings = {
     hw_device_auto: "Auto",
     hw_device_help: "Auto uses the GPU when there is one. Change it only if the hardware above is wrong.",
     hw_no_gpu_forced: "No GPU was found, so recordings won't be processed on this setting.",
-    hw_cuda_tip: "For faster transcription, run Cassini's CUDA image on a server with a GPU.",
+    hw_cuda_tip: "For faster transcription, run Zirmeto's CUDA image on a server with a GPU.",
     // Step 2: the summary.
     summary_heading: "Summary",
     // Small pill beside the heading when transcription is off.
@@ -92,7 +92,7 @@ const settings = {
     add_provider: "Add one",
     field_provider: "Provider",
     field_template: "Insight template",
-    template_shipped: "The workflow Cassini ships",
+    template_shipped: "The workflow Zirmeto ships",
     templates_unlisted: "Templates could not be listed.",
     template_help: "Meetings published from now on are summarised with this template.",
     edit_templates: "Edit templates",
@@ -134,7 +134,7 @@ const settings = {
     // Example text in the empty field: two lines, each a name followed by ways
     // a transcriber mishears it. Keep the format (one name per line, then
     // commas); you may use your own examples of names misheard in your language.
-    search_placeholder: "Cassini, casino, casini\nEisbuk, ice book, icebook",
+    search_placeholder: "Zirmeto, casino, casini\nEisbuk, ice book, icebook",
     search_note_transcripts: "Doesn't change any transcript, only what search finds.",
     search_note_results: "Results say when they matched one of these spellings.",
     search_note_when: "Use these spellings when the transcriber mishears a name.",
@@ -146,7 +146,7 @@ const settings = {
   // Operator › Retention: how long each kind of file is kept.
   retention: {
     heading: "Retention",
-    intro: "How long Cassini keeps each kind of file. Saving never deletes anything immediately.",
+    intro: "How long Zirmeto keeps each kind of file. Saving never deletes anything immediately.",
     recordings_description: "Audio and video captured on this server. Deleting them means the meeting cannot be reprocessed.",
     current_description: "The published meeting stays in Nextcloud Files after this copy is removed.",
     history_description: "Failed recordings, failed processing, replaced output and failed publishing.",
@@ -220,7 +220,7 @@ const settings = {
   // The strip that asks an administrator to choose a retention policy.
   retention_reminder: {
     region_label: "Retention reminder",
-    title: "Choose how long Cassini keeps recordings",
+    title: "Choose how long Zirmeto keeps recordings",
     keeps_forever: "Recordings and published meetings are kept indefinitely until you set a limit.",
     unsaved_first: "Save or discard your changes before dismissing.",
     review: "Review",
@@ -246,7 +246,7 @@ const settings = {
   // The optional voice separation model's card in Settings.
   voice_separation: {
     heading: "Voice separation",
-    description: "For Cassini to tell apart several people talking on one device in a call, download this model. Anyone who can read the meeting can then split that device's audio into separate voices from its participant list. It runs on this server's CPU, only when someone asks.",
+    description: "For Zirmeto to tell apart several people talking on one device in a call, download this model. Anyone who can read the meeting can then split that device's audio into separate voices from its participant list. It runs on this server's CPU, only when someone asks.",
     progress_label: "Voice separation download progress",
   },
   // A downloadable model's state and buttons: the speech models and the
@@ -261,7 +261,7 @@ const settings = {
     // The optional models' cards: next to the card's heading.
     optional: "(optional)",
     // The optional models' cards: the model's state.
-    state_unsupported: "Not available in this server's Cassini build",
+    state_unsupported: "Not available in this server's Zirmeto build",
     state_installed: "Installed — runtime check needed",
   },
   // The optional topic suggestions model's card in Settings: the model, the
@@ -271,22 +271,22 @@ const settings = {
   topic_suggestions: {
     heading: "Topic suggestions",
     progress_label: "Topic suggestions download progress",
-    description: "For Cassini to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.",
+    description: "For Zirmeto to suggest topics for meetings from their transcripts, download this model. It reads transcripts on this server's CPU; no text leaves the server. Downloading it does not switch suggestions on.",
     // The same, when this server cannot run the model, so there is nothing to download.
-    description_unsupported: "Cassini suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.",
+    description_unsupported: "Zirmeto suggests topics for meetings from their transcripts with this model. It reads transcripts on the server's CPU; no text leaves the server.",
     preview_note: "Topic suggestions are a preview. They can be wrong or miss topics, and have been tested on English meetings only.",
-    needs_nextcloud: "Topic suggestions need Cassini running as a Nextcloud app.",
+    needs_nextcloud: "Topic suggestions need Zirmeto running as a Nextcloud app.",
     // Label of the on/off switch.
     switch_label: "Suggest topics after each meeting",
-    unsupported: "This server's Cassini build cannot run this model, so topic suggestions cannot work here. Only Cassini's amd64 (x86-64) build can run it.",
+    unsupported: "This server's Zirmeto build cannot run this model, so topic suggestions cannot work here. Only Zirmeto's amd64 (x86-64) build can run it.",
     not_ready: "Download the model and let its check pass first.",
     // Why no meeting is checked now. The last two are waits of the whole
     // worker: no meeting counts as failed while one lasts.
-    paused_unsupported: "Paused: this server's Cassini build cannot run the model.",
+    paused_unsupported: "Paused: this server's Zirmeto build cannot run the model.",
     paused_model_fault: "Paused: the model's check failed. Check it again above.",
     paused_model_unavailable: "Paused until the model is installed and checked.",
-    paused_archive_unavailable: "Paused: Nextcloud does not answer for the recordings folder. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
-    paused_definitions_failed: "Paused: the model could not read the topic definitions. Cassini tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
+    paused_archive_unavailable: "Paused: Nextcloud does not answer for the recordings folder. Zirmeto tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
+    paused_definitions_failed: "Paused: the model could not read the topic definitions. Zirmeto tries again on its own within 15 minutes; no meeting counts as failed meanwhile.",
     // Under a Paused line. {cause} is the error as the server wrote it, in English.
     hold_cause: "What failed: {cause}",
     // Plural; see the translator guide. {count}: problems, listed below it one per line, in English.
@@ -376,11 +376,11 @@ const settings = {
   },
   // The one time the service account's generated password is on screen.
   password_reveal: {
-    dialog_label: "The Cassini service account's password",
+    dialog_label: "The Zirmeto service account's password",
     // {user} is the account name, drawn as code.
     save_now: "Save the password for the {user} account now.",
     // {user} is the account name, drawn as code.
-    only_time: "This is the only time it's shown. Cassini doesn't store it and can't show it again. You only need it to sign in as {user} yourself; Cassini connects another way. If you lose it, set a new one here.",
+    only_time: "This is the only time it's shown. Zirmeto doesn't store it and can't show it again. You only need it to sign in as {user} yourself; Zirmeto connects another way. If you lose it, set a new one here.",
     field_label: "Generated password",
     copy: "Copy",
     copy_blocked: "Your browser blocked copying. The password is selected above, so copy it with your keyboard.",
@@ -421,7 +421,7 @@ const settings = {
     audience_applies:
       "Applies to recordings that start after you save. Recordings in progress or already published keep the audience they had.",
     checking: "Checking recordings setup…",
-    needs_account: "Cassini needs its recordings account before it can publish.",
+    needs_account: "Zirmeto needs its recordings account before it can publish.",
     needs_attention: "Recordings setup needs attention.",
     create_account: "Create recordings account",
     creating: "Creating…",
@@ -463,7 +463,7 @@ const settings = {
     heading: "AI providers",
     // Badge beside the heading: recording and transcription need none of this.
     optional_badge: "Optional",
-    subtitle: "Where Cassini sends transcripts for summaries and insights.",
+    subtitle: "Where Zirmeto sends transcripts for summaries and insights.",
     reload: "Reload AI providers",
     add_provider: "Add a provider",
     loading: "Loading AI providers…",
@@ -548,11 +548,11 @@ const settings = {
     insight_default_with_model: "Whoever creates an insight picks which provider it uses. If they don't pick one, it uses {provider} with {model}.",
     remove_all_turns_off: "Remove all providers to turn off both summaries and insights.",
   },
-  // Operator › Webhooks: the one receiver Cassini sends recording and summary events to.
+  // Operator › Webhooks: the one receiver Zirmeto sends recording and summary events to.
   webhook: {
     heading: "Webhooks",
     // Windmill and n8n are automation tools; keep the names.
-    intro: "Send recording and summary events to Windmill, n8n or your own service. Use them to act when a meeting is recorded, published or summarised. Every message is signed, so your service can check it came from Cassini. Events come from every recorded meeting on this Nextcloud, in every room, including one-to-one calls.",
+    intro: "Send recording and summary events to Windmill, n8n or your own service. Use them to act when a meeting is recorded, published or summarised. Every message is signed, so your service can check it came from Zirmeto. Events come from every recorded meeting on this Nextcloud, in every room, including one-to-one calls.",
     // Link to the developer documentation of the events and their contents.
     reference: "Event reference",
     loading: "Loading webhook settings…",
@@ -562,9 +562,9 @@ const settings = {
     // {post} is the HTTP method POST, drawn as code.
     empty_text: "Configure the address of a service that accepts a {post}, and a secret to sign each message with.",
     set_up: "Set up a receiver",
-    // Empty state, when the saved settings were rejected when Cassini started.
+    // Empty state, when the saved settings were rejected when Zirmeto started.
     load_failed_title: "Your receiver could not be loaded",
-    load_failed_text: "Cassini could not use its saved webhook settings when it started. It is not sending events until you set up the receiver again.",
+    load_failed_text: "Zirmeto could not use its saved webhook settings when it started. It is not sending events until you set up the receiver again.",
     // {reason} is the technical reason, in English, drawn as code.
     load_failed_reason: "Reason: {reason}",
     // Small uppercase section titles.
@@ -574,7 +574,7 @@ const settings = {
     secret: "Signing secret",
     // Pill beside "Signing secret" when one is saved.
     secret_set: "Set",
-    secret_hidden: "Hidden once saved. Your receiver uses it to check that each message came from Cassini.",
+    secret_hidden: "Hidden once saved. Your receiver uses it to check that each message came from Zirmeto.",
     replace: "Replace",
     new_secret_placeholder: "New secret",
     save_secret: "Save secret",
@@ -610,12 +610,12 @@ const settings = {
     test_auth_refused: "It did not accept the signature.",
     // {error} is the technical error, in English.
     test_no_answer: "No answer from the receiver: {error}",
-    // The receiver's address, or the address its name resolves to, is link-local or a cloud provider's metadata service. Cassini refuses to connect there, so nothing was sent.
-    test_address_not_allowed: "Not sent. This address is link-local or a cloud metadata service, and Cassini never connects to those. Use your receiver's address on your network or the internet.",
+    // The receiver's address, or the address its name resolves to, is link-local or a cloud provider's metadata service. Zirmeto refuses to connect there, so nothing was sent.
+    test_address_not_allowed: "Not sent. This address is link-local or a cloud metadata service, and Zirmeto never connects to those. Use your receiver's address on your network or the internet.",
     // The test was refused because no receiver is saved (for example, it was removed in another tab).
     test_not_configured: "No receiver is saved. Set one up before sending a test event.",
-    // The test got no answer in time: a proxy between the browser and Cassini answered 502 or 504 instead. Either the receiver was slow or Cassini itself could not be reached.
-    test_gateway_timeout: "No answer in time. Either the receiver is slow or Cassini could not be reached.",
+    // The test got no answer in time: a proxy between the browser and Zirmeto answered 502 or 504 instead. Either the receiver was slow or Zirmeto itself could not be reached.
+    test_gateway_timeout: "No answer in time. Either the receiver is slow or Zirmeto could not be reached.",
     remove: "Remove receiver",
     remove_confirm_text: "Stop sending events and delete the address and secret?",
     remove_confirm: "Remove",
@@ -626,7 +626,7 @@ const settings = {
     field_url: "Receiver address",
     url_placeholder: "https://…",
     // {post} is the HTTP method POST, drawn as code.
-    url_help: "Cassini sends a {post} with a JSON body. Redirects are not followed.",
+    url_help: "Zirmeto sends a {post} with a JSON body. Redirects are not followed.",
     field_timeout: "Wait for an answer",
     // After the number field.
     seconds: "seconds",
@@ -641,20 +641,20 @@ const settings = {
     copy_blocked: "Your browser blocked copying. The secret is selected, so copy it with your keyboard.",
     field_events: "Events to send",
     select_all: "Select all",
-    events_help: "Cassini sends only the events you tick. Events added in later versions stay off until you tick them here.",
+    events_help: "Zirmeto sends only the events you tick. Events added in later versions stay off until you tick them here.",
     // Above Save, when the address was changed and events are still waiting to be sent to the old one. They are never sent to the new address.
     address_change_drops_waiting: "{count:number|num} {{event|events}} waiting for the old address will be deleted when you save.",
     // Inline errors under the fields.
     error_url: "Enter the receiver's plain address, starting with https:// or http:// (an international name in its xn-- form).",
     // The address is link-local or a cloud provider's metadata service (as in test_address_not_allowed).
-    error_address_not_allowed: "This address is link-local or a cloud metadata service, and Cassini never connects to those. Use your receiver's address on your network or the internet.",
+    error_address_not_allowed: "This address is link-local or a cloud metadata service, and Zirmeto never connects to those. Use your receiver's address on your network or the internet.",
     error_timeout: "Enter a whole number of seconds, from 1 to 60.",
     error_secret: "A receiver needs a signing secret. Generate one, or paste the one your receiver expects.",
     // The address was changed and the secret field was left empty.
     error_secret_new_url: "A new address needs its own secret. Generate one, or paste the one the new receiver expects.",
     error_secret_short: "Use at least 32 characters. Generate one to get a strong secret.",
     error_events: "Pick at least one event.",
-    error_event_unknown: "This version of Cassini does not know one of these events. Tick them again.",
+    error_event_unknown: "This version of Zirmeto does not know one of these events. Tick them again.",
     // The optional reason, nested under summary.completed and shown while it is ticked.
     field_summary_notice: "Why summaries are sent (optional)",
     // An impersonal example: the reason is posted in Talk from the account of whoever started the recording.

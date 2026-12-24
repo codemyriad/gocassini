@@ -52,7 +52,7 @@ func (s *Store) pendingRemoteOperations(ctx context.Context) ([]remoteRetentionO
 	return result, rows.Err()
 }
 
-// Reconcile only identities already tied to successful Cassini publication.
+// Reconcile only identities already tied to successful Zirmeto publication.
 // Unknown Files entries are not adopted based on a filename alone.
 func (s *annotationService) retentionInventory(ctx context.Context) ([]meetingLifecycle, []remoteRetentionEffect, error) {
 	// List the archive first: resolving it records where renamed files are

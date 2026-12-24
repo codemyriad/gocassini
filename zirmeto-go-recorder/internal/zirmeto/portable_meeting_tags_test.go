@@ -1,11 +1,11 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
 	"strings"
 	"testing"
 
-	"gocassini/internal/portable"
+	"zirmeto-nc/internal/portable"
 )
 
 func TestBuildPortableMeetingTagsSynthesizesRawASREntry(t *testing.T) {
@@ -153,7 +153,7 @@ func TestAssembleTranscriptInputsCarriesPublishedReadableAndDisplayBodies(t *tes
 		},
 		Speakers: []portable.Speaker{{ID: "spk_0", Label: "Alice"}},
 		Provenance: &portable.Provenance{
-			DisplayTranscript: &portable.ProcessingStep{Backend: "cassini", Model: "display-v1"},
+			DisplayTranscript: &portable.ProcessingStep{Backend: "zirmeto", Model: "display-v1"},
 		},
 	})
 	display := map[string]any{

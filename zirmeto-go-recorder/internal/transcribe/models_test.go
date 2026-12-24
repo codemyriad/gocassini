@@ -54,7 +54,7 @@ func TestEnsureModelPrefersTheBundledRoot(t *testing.T) {
 
 func TestEnsureModelHasNoArchiveForParakeetUltra(t *testing.T) {
 	// Parakeet Ultra has no bundle archive; it is installed file by file from
-	// dist.gocassini.com. EnsureModel must say so instead of downloading.
+	// dist.zirmeto.talk. EnsureModel must say so instead of downloading.
 	t.Setenv(envBundledModelRoot, "")
 	t.Setenv("CASSINI_DISALLOW_MODEL_DOWNLOAD", "")
 	cacheRoot := t.TempDir()

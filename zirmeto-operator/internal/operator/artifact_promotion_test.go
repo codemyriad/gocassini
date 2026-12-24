@@ -23,7 +23,7 @@ func TestReconcilePromotionStagingRestoresBackupWhenDestinationMissing(t *testin
 	workRoot := t.TempDir()
 	stagingRoot := currentStagingRoot(workRoot)
 	backupPath := filepath.Join(stagingRoot, "job1.meeting"+promotionBackupSuffix)
-	writePromotionFixtureDir(t, backupPath, "cassini.json", "previous")
+	writePromotionFixtureDir(t, backupPath, "zirmeto.json", "previous")
 
 	actions, err := reconcilePromotionStaging(stagingRoot)
 	if err != nil {
@@ -34,7 +34,7 @@ func TestReconcilePromotionStagingRestoresBackupWhenDestinationMissing(t *testin
 	}
 
 	destination := canonicalMeetingPath(workRoot, "job1")
-	raw, err := os.ReadFile(filepath.Join(destination, "cassini.json"))
+	raw, err := os.ReadFile(filepath.Join(destination, "zirmeto.json"))
 	if err != nil {
 		t.Fatalf("read restored destination: %v", err)
 	}
@@ -51,11 +51,11 @@ func TestReconcilePromotionStagingDropsStaleBackupAndOrphans(t *testing.T) {
 	stagingRoot := currentStagingRoot(workRoot)
 
 	destination := canonicalMeetingPath(workRoot, "job1")
-	writePromotionFixtureDir(t, destination, "cassini.json", "promoted")
+	writePromotionFixtureDir(t, destination, "zirmeto.json", "promoted")
 	staleBackup := filepath.Join(stagingRoot, "job1.meeting"+promotionBackupSuffix)
-	writePromotionFixtureDir(t, staleBackup, "cassini.json", "previous")
+	writePromotionFixtureDir(t, staleBackup, "zirmeto.json", "previous")
 	orphan := filepath.Join(stagingRoot, "job2.run")
-	writePromotionFixtureDir(t, orphan, "cassini.json", "half-copied")
+	writePromotionFixtureDir(t, orphan, "zirmeto.json", "half-copied")
 
 	actions, err := reconcilePromotionStaging(stagingRoot)
 	if err != nil {
@@ -65,7 +65,7 @@ func TestReconcilePromotionStagingDropsStaleBackupAndOrphans(t *testing.T) {
 		t.Fatalf("expected two reconcile actions, got %v", actions)
 	}
 
-	raw, err := os.ReadFile(filepath.Join(destination, "cassini.json"))
+	raw, err := os.ReadFile(filepath.Join(destination, "zirmeto.json"))
 	if err != nil {
 		t.Fatalf("read destination: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestNewRuntimeReconcilesPromotionLeftoversAtStartup(t *testing.T) {
 	// Simulate a crash between replaceStagedDirectory's two renames for both
 	// staging layouts: only the ".backup" copies survive, destinations gone.
 	meetingBackup := filepath.Join(currentStagingRoot(workRoot), "job1.meeting"+promotionBackupSuffix)
-	writePromotionFixtureDir(t, meetingBackup, "cassini.json", "previous-meeting")
+	writePromotionFixtureDir(t, meetingBackup, "zirmeto.json", "previous-meeting")
 	siteBackup := filepath.Join(siteStagingRoot(siteRoot), filepath.Base(siteRoot)+promotionBackupSuffix)
 	writePromotionFixtureDir(t, siteBackup, "index.html", "previous-site")
 
@@ -116,7 +116,7 @@ func TestNewRuntimeReconcilesPromotionLeftoversAtStartup(t *testing.T) {
 	}, newSupportJournal(workRoot), log.New(io.Discard, "", 0), io.Discard, io.Discard)
 	defer rt.Shutdown()
 
-	raw, err := os.ReadFile(filepath.Join(canonicalMeetingPath(workRoot, "job1"), "cassini.json"))
+	raw, err := os.ReadFile(filepath.Join(canonicalMeetingPath(workRoot, "job1"), "zirmeto.json"))
 	if err != nil {
 		t.Fatalf("read restored meeting bundle: %v", err)
 	}

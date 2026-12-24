@@ -200,7 +200,7 @@ function findNearbyTranscriptItems(manifest, centerMs, radiusMs) {
 }
 
 function extractAudioClip({ audioPath, startMs, durationMs }) {
-  const clipPath = join(tmpdir(), `cassini-audit-${process.pid}-${Date.now()}-${basename(audioPath, ".opus")}.wav`);
+  const clipPath = join(tmpdir(), `zirmeto-audit-${process.pid}-${Date.now()}-${basename(audioPath, ".opus")}.wav`);
   execFileSync("ffmpeg", [
     "-v",
     "error",

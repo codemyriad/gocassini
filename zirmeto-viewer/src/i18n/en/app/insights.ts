@@ -83,9 +83,9 @@ const insights = {
     none_shipped: "This build ships no templates.",
     custom_heading: "Your templates",
     custom_none: "None yet. Start a new one, or duplicate a built-in template below.",
-    // Heading over the templates that come with Cassini; a count follows it.
+    // Heading over the templates that come with Zirmeto; a count follows it.
     built_in_heading: "Built in",
-    built_in_note: "Shipped with Cassini. Duplicate one to change it.",
+    built_in_note: "Shipped with Zirmeto. Duplicate one to change it.",
     // {name} is a template's name, shown in bold.
     delete_title: "Delete {name}?",
     in_use_summary:
@@ -112,11 +112,11 @@ const insights = {
     models_failed_served: "This endpoint's model list could not be read: {error}",
     models_failed_status: "This endpoint's model list could not be read (HTTP {status}).",
     pick_a_meeting: "Pick at least one meeting first.",
-    list_unreadable: "Cassini could not read the list of insights.",
-    answer_unreadable: "Cassini could not read the operator's answer.",
+    list_unreadable: "Zirmeto could not read the list of insights.",
+    answer_unreadable: "Zirmeto could not read the operator's answer.",
     // {status} is a status word the app does not know.
-    record_not_understood: "Cassini does not understand this insight record (status {status}).",
-    request_unreadable: "Cassini could not read that request for an insight.",
+    record_not_understood: "Zirmeto does not understand this insight record (status {status}).",
+    request_unreadable: "Zirmeto could not read that request for an insight.",
     create_unavailable: "One of these meetings is not available to you, or this deployment cannot create insights.",
     list_unavailable: "Insights could not be listed.",
     rename_unavailable: "That insight is not available to you, or this deployment cannot rename insights.",
@@ -124,24 +124,24 @@ const insights = {
     insight_unavailable: "That insight is not available to you, or this deployment cannot create insights.",
     already_running: "This insight is already running.",
     delete_running: "This insight is still running. Delete it once it has finished.",
-    // Cassini could not be reached. {detail} is empty, or the browser's reason
+    // Zirmeto could not be reached. {detail} is empty, or the browser's reason
     // in brackets with a space before it, e.g. " (Failed to fetch)".
     unreachable: {
-      create: "Could not reach Cassini to start the insight{detail}.",
-      list: "Could not reach Cassini to list your insights{detail}.",
-      read: "Could not reach Cassini to read the insight{detail}.",
-      retry: "Could not reach Cassini to retry the insight{detail}.",
-      rename: "Could not reach Cassini to rename the insight{detail}.",
-      delete: "Could not reach Cassini to delete the insight{detail}.",
+      create: "Could not reach Zirmeto to start the insight{detail}.",
+      list: "Could not reach Zirmeto to list your insights{detail}.",
+      read: "Could not reach Zirmeto to read the insight{detail}.",
+      retry: "Could not reach Zirmeto to retry the insight{detail}.",
+      rename: "Could not reach Zirmeto to rename the insight{detail}.",
+      delete: "Could not reach Zirmeto to delete the insight{detail}.",
     },
-    // Cassini answered that it could not do it.
-    cassini_failed: {
-      create: "Cassini could not start the insight.",
-      list: "Cassini could not list your insights.",
-      read: "Cassini could not read the insight.",
-      retry: "Cassini could not retry the insight.",
-      rename: "Cassini could not rename the insight.",
-      delete: "Cassini could not delete the insight. Its document may still be in your Files.",
+    // Zirmeto answered that it could not do it.
+    zirmeto_failed: {
+      create: "Zirmeto could not start the insight.",
+      list: "Zirmeto could not list your insights.",
+      read: "Zirmeto could not read the insight.",
+      retry: "Zirmeto could not retry the insight.",
+      rename: "Zirmeto could not rename the insight.",
+      delete: "Zirmeto could not delete the insight. Its document may still be in your Files.",
     },
     // Any other failure. {status} is an HTTP status number.
     failed_status: {

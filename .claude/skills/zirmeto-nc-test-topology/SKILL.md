@@ -1,11 +1,11 @@
 ---
-name: gocassini-test-topology
-description: Use whenever planning, adding, debugging, or reasoning about tests, harness scripts, or CI in the gocassini repo — unit matrices, recording-flow integration scripts, AppAPI/HaRP ExApp install paths, GPU transcription jobs, or workflows in `.github/workflows/`.
+name: zirmeto-nc-test-topology
+description: Use whenever planning, adding, debugging, or reasoning about tests, harness scripts, or CI in the zirmeto repo — unit matrices, recording-flow integration scripts, AppAPI/HaRP ExApp install paths, GPU transcription jobs, or workflows in `.github/workflows/`.
 ---
 
-# gocassini Test Topology & CI Conventions
+# zirmeto Test Topology & CI Conventions
 
-This skill captures **what's durable** about testing and CI topology in gocassini — harness conventions, service topologies, multi-tier CI workflow division, and constraints learned in production.
+This skill captures **what's durable** about testing and CI topology in zirmeto — harness conventions, service topologies, multi-tier CI workflow division, and constraints learned in production.
 
 **Before recommending changes:** inspect `harness/bin/`, `.github/workflows/`, and the top-of-file comment blocks in any `ci-e2e-*.sh` or `ci-transcribe-*.sh` you touch. Those define the exact current implementation; this skill defines *how testing is architected here*.
 
@@ -29,7 +29,7 @@ When adding or modifying harness scripts:
 
 ## 2. Service topology & harness modes
 
-The local and CI test harness standardizes on explicit service topologies via `cassini dev stack`:
+The local and CI test harness standardizes on explicit service topologies via `zirmeto-nc dev stack`:
 
 | Topology Mode (`--services`) | Included Services | Primary Test Purpose |
 |---|---|---|
@@ -38,7 +38,7 @@ The local and CI test harness standardizes on explicit service topologies via `c
 | `full` | `db`, `nextcloud`, `appapi-harp`, `reverse-proxy`, `nats`, `janus`, `signaling`, `coturn` | Full local Talk media path for recorder/player E2E and operator debugging. |
 | `full-remote` | Full local stack + `signaling-public-proxy` | Remote browser / macOS host-net testing requiring public HTTPS routing. |
 
-Use `./bin/cassini dev stack plan --services <mode>` (e.g. `--services full`) to inspect resolved services, ports, and environment before starting a stack. (Note: `full-remote` requires `--public-mode remote-https`, an HTTPS public URL or host, and a non-loopback media host, provided via flags or `CASSINI_HARNESS_*` environment variables).
+Use `./bin/zirmeto-nc dev stack plan --services <mode>` (e.g. `--services full`) to inspect resolved services, ports, and environment before starting a stack. (Note: `full-remote` requires `--public-mode remote-https`, an HTTPS public URL or host, and a non-loopback media host, provided via flags or `CASSINI_HARNESS_*` environment variables).
 
 ---
 
@@ -48,8 +48,8 @@ CI is partitioned into distinct workflows in `.github/workflows/` to balance fas
 
 1. **`.github/workflows/ci.yml` (Fast PR & Main Gate)**:
    - `contracts`: Offline manifest validation (`./scripts/test-info-schema.sh`), classifier checks (`./scripts/test-classify-image-relevance.sh`), harness regression scripts (`./harness/bin/test-*.sh`), and shellcheck.
-   - `ui`: One job runs both workspace suites (`cassini-viewer`, then `cassini-app`) via Vitest (`npm test -w <pkg>`) using root lockfile (`npm ci`); uploads browser-test failure screenshots. No Playwright browser suite in `ci.yml`.
-   - `unit`: Go unit test matrix with `-race` across `cassini-go-recorder` and `cassini-operator`; `harness/go-talk-rotator` runs inside the recorder leg.
+   - `ui`: One job runs both workspace suites (`zirmeto-viewer`, then `zirmeto-app`) via Vitest (`npm test -w <pkg>`) using root lockfile (`npm ci`); uploads browser-test failure screenshots. No Playwright browser suite in `ci.yml`.
+   - `unit`: Go unit test matrix with `-race` across `zirmeto-go-recorder` and `zirmeto-operator`; `harness/go-talk-rotator` runs inside the recorder leg.
    - `integration`: Fast recorder integration matrix (`ci-e2e.sh`, `ci-e2e-private.sh`, `ci-e2e-rejoin.sh`) plus `nextcloud:33` oldest CI-tested major compatibility leg (`appinfo/info.xml` declares `min-version="32"`).
    - `integration-mute`: Dedicated `ci-e2e-mute.sh` run (gated on recorder-side `stream_opened` evidence via D-444 to prevent retry noise).
    - `ci-passed` ("CI passed"): the workflow's gate (see §7).
@@ -86,7 +86,7 @@ Integration tests that stub out production components to simplify the harness te
 
 - **Faithful HaRP install path vs manual-install**:
   - `ci-e2e-installed-exapp-talk.sh` (D-453): The faithful product vertical (real image, real entrypoint, HaRP deploy daemon, reverse-proxy, Talk recording and playback).
-  - `ci-e2e-install-exapp.sh`: Fast manual-install verification (`core` topology, manual daemon registration, overrides entrypoint with `cassini-operator`).
+  - `ci-e2e-install-exapp.sh`: Fast manual-install verification (`core` topology, manual daemon registration, overrides entrypoint with `zirmeto-operator`).
 - **Real entrypoint rule**: Default to running the real container entrypoint (`exapp-start.sh`). If a test must bypass it (e.g. `ci-e2e-exapp.sh` testing bare container HTTP endpoints directly), the top comment must explicitly state what coverage is surrendered.
 - **Log parsing fragility**: Nextcloud/AppAPI log strings drift between versions. Always prefer querying `occ` with `--output=json`.
 
@@ -94,10 +94,10 @@ Integration tests that stub out production components to simplify the harness te
 
 ## 5. Constraints that won't change soon
 
-- **Public repo safety**: No secrets, private credentials, or undisclosed internal infrastructure in scripts, fixtures, or CI logs (documented self-hosted paths like `/mnt/data/cassini/...` on `george` and standard container mounts are expected). Untrusted PR inputs belong in `env:`, never interpolated directly into `run:` scripts.
+- **Public repo safety**: No secrets, private credentials, or undisclosed internal infrastructure in scripts, fixtures, or CI logs (documented self-hosted paths like `/mnt/data/zirmeto/...` on `george` and standard container mounts are expected). Untrusted PR inputs belong in `env:`, never interpolated directly into `run:` scripts.
 - **GitHub Action pinning**: First-party `actions/*` and established Docker actions (`docker/*`) pin to trusted major-version tags (e.g. `@v4`, `@v5`, `@v6`). Any unvetted third-party actions must be pinned to immutable commit SHAs.
 - **Bundled vs runtime model cache topology**:
-  - `/opt/cassini/cache`: Static bundled-model root where `deployment/Dockerfile.exapp` embeds default models (int8 Parakeet + Silero VAD) and CUDA base embeds fp32.
+  - `/opt/zirmeto/cache`: Static bundled-model root where `deployment/Dockerfile.exapp` embeds default models (int8 Parakeet + Silero VAD) and CUDA base embeds fp32.
   - Runtime writable cache: Redirected by the operator to persistent storage (`APP_PERSISTENT_STORAGE` / `operator/models`) for quality tiers not bundled in the image.
   - `EnsureModel` serializes downloads across all models using a single cache-wide lock (`.install.lock` via `withCacheLock`), guarding the volume's shared free-space budget against concurrent download overruns. Validated via completion markers.
 - **Path deny-list filtering**: Docs and planning changes are skipped via the push `paths-ignore` deny-list in `ci.yml`, mirrored in `scripts/classify-image-relevance.sh` (D-505). Pull requests always start `ci.yml` (its `CI passed` check is required); its `changes` job runs the classifier with `--ci-suite` and skips the suites when every path is docs or in `NOT_SUITE_GLOBS` (other workflows, the microsite, `.claude/`). The image classifier uses `NOT_IMAGE_GLOBS`, which adds `ci.yml` itself; the recorder classifier, which also runs in `changes` and gates the integration jobs, reuses `OTHER_WORKFLOWS`. Given `--base`/`--head`, both modes also skip an `appinfo/info.xml` change that only sets `<version>` and `<image-tag>` (a release sync, D-915); the image workflow still validates the manifest.

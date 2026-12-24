@@ -3,16 +3,16 @@
 # pinned base ref (--build-arg BASE_IMAGE=…). A bogus default would let a
 # forgotten arg build an incompatible native runtime silently, so we'd rather fail loudly.
 #
-# Dockerfile for the CUDA variant of the Cassini ExApp image — thin app layer.
+# Dockerfile for the CUDA variant of the Zirmeto ExApp image — thin app layer.
 #
 # The slow-changing substrate (nvidia/cuda runtime, apt layer, and
 # sherpa-onnx and Cohere CUDA libraries) lives in the
 # prebuilt base image Dockerfile.exapp.cuda.base, published as
-# ghcr.io/codemyriad/gocassini-cuda-base:<hash> and reused across commits (D-375).
+# ghcr.io/codemyriad/zirmeto-nc-cuda-base:<hash> and reused across commits (D-375).
 # This file builds only the fast, per-commit layers (Go binaries + SPAs) on top.
 #
 # BASE_IMAGE is required: CI passes the content-hash-pinned base ref. To build
-# locally, pass --build-arg BASE_IMAGE=ghcr.io/codemyriad/gocassini-cuda-base:<hash>.
+# locally, pass --build-arg BASE_IMAGE=ghcr.io/codemyriad/zirmeto-nc-cuda-base:<hash>.
 #  - CASSINI_STT_DEVICE=cuda
 #  - the operator must invoke recorder runs with --device cuda; CASSINI_STT_DEVICE
 #    is the default that surfaces in doctor output.
@@ -34,51 +34,51 @@ RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential ca-certificates curl gnupg libopus-dev nasm pkg-config xz-utils \
  && rm -rf /var/lib/apt/lists/*
-COPY deployment/ffmpeg /tmp/cassini-ffmpeg-build
+COPY deployment/ffmpeg /tmp/zirmeto-ffmpeg-build
 RUN FFMPEG_BUILD_JOBS="${FFMPEG_BUILD_JOBS}" \
-    /tmp/cassini-ffmpeg-build/build.sh "${FFMPEG_VERSION}" /out/ffmpeg
+    /tmp/zirmeto-ffmpeg-build/build.sh "${FFMPEG_VERSION}" /out/ffmpeg
 
 FROM ubuntu:22.04 AS transcribe-builder
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       build-essential ca-certificates cmake git ninja-build \
  && rm -rf /var/lib/apt/lists/*
-COPY deployment/transcribe /tmp/cassini-transcribe-build
-RUN /tmp/cassini-transcribe-build/build.sh /out/transcribe
+COPY deployment/transcribe /tmp/zirmeto-transcribe-build
+RUN /tmp/zirmeto-transcribe-build/build.sh /out/transcribe
 
 # ---- Stage: go-builder (recorder + operator, identical to CPU image) ----
 FROM golang:1.25-bookworm AS go-builder
 WORKDIR /src
 
-COPY cassini-annotations ./cassini-annotations
-COPY cassini-go-recorder/go.mod cassini-go-recorder/go.sum ./cassini-go-recorder/
-COPY cassini-operator/go.mod cassini-operator/go.sum ./cassini-operator/
-RUN go -C cassini-go-recorder mod download \
- && go -C cassini-operator mod download
+COPY zirmeto-annotations ./zirmeto-annotations
+COPY zirmeto-go-recorder/go.mod zirmeto-go-recorder/go.sum ./zirmeto-go-recorder/
+COPY zirmeto-operator/go.mod zirmeto-operator/go.sum ./zirmeto-operator/
+RUN go -C zirmeto-go-recorder mod download \
+ && go -C zirmeto-operator mod download
 
-COPY cassini-go-recorder ./cassini-go-recorder
-COPY cassini-operator ./cassini-operator
+COPY zirmeto-go-recorder ./zirmeto-go-recorder
+COPY zirmeto-operator ./zirmeto-operator
 RUN set -eux; \
- go -C cassini-go-recorder build -o /out/cassini ./cmd/cassini; \
- go -C cassini-operator build -o /out/cassini-operator ./cmd/cassini-operator
+ go -C zirmeto-go-recorder build -o /out/zirmeto ./cmd/zirmeto-nc; \
+ go -C zirmeto-operator build -o /out/zirmeto-operator ./cmd/zirmeto-operator
 # The CUDA native libs (the complete set the Go binding loads via
 # LD_LIBRARY_PATH at runtime) ship in the base image — the app no longer copies
 # the CPU placeholder libs from the Go module.
 
-# ---- Stage: web-builder (npm workspace: cassini-app + cassini-viewer; same as CPU image) ----
+# ---- Stage: web-builder (npm workspace: zirmeto-app + zirmeto-viewer; same as CPU image) ----
 # See Dockerfile.exapp for the full rationale (D-420 unifies the two web apps;
-# cassini-app bundles cassini-viewer via the workspace). pnpm migration: D-499.
+# zirmeto-app bundles zirmeto-viewer via the workspace). pnpm migration: D-499.
 FROM node:22-bookworm AS web-builder
 WORKDIR /src
 COPY package.json package-lock.json ./
-COPY cassini-viewer/package.json cassini-viewer/package-lock.json ./cassini-viewer/
-COPY cassini-app/package.json cassini-app/package-lock.json ./cassini-app/
+COPY zirmeto-viewer/package.json zirmeto-viewer/package-lock.json ./zirmeto-viewer/
+COPY zirmeto-app/package.json zirmeto-app/package-lock.json ./zirmeto-app/
 RUN npm ci
-COPY cassini-viewer/ ./cassini-viewer/
-COPY cassini-app/ ./cassini-app/
+COPY zirmeto-viewer/ ./zirmeto-viewer/
+COPY zirmeto-app/ ./zirmeto-app/
 ENV VITE_BASE=./
-RUN npm run build:all -w cassini-viewer
-RUN npm run build:all -w cassini-app
+RUN npm run build:all -w zirmeto-viewer
+RUN npm run build:all -w zirmeto-app
 
 # ---- Stage: frpc-fetcher (identical to CPU image) ----
 FROM debian:bookworm-slim AS frpc-fetcher
@@ -105,41 +105,41 @@ RUN set -eux; \
 # ---- Runtime stage: the prebuilt CUDA base + thin per-commit layers ----
 FROM ${BASE_IMAGE}
 # Reject an old model-bearing base; deleting files would retain its huge layer.
-RUN test ! -d /opt/cassini/cache/models
+RUN test ! -d /opt/zirmeto/cache/models
 # Fail closed when a manually supplied/cached base predates the current patch.
-COPY deployment/sherpa /tmp/cassini-native-inputs
-RUN expected=$(/tmp/cassini-native-inputs/build.sh --fingerprint) \
- && { test "$expected" = "$(cat /opt/cassini/lib/cassini-native-inputs.sha256 2>/dev/null)" \
-      || { echo "CUDA base lacks current Cassini native frontend; rebuild the base." >&2; exit 1; }; } \
- && rm -rf /tmp/cassini-native-inputs
+COPY deployment/sherpa /tmp/zirmeto-native-inputs
+RUN expected=$(/tmp/zirmeto-native-inputs/build.sh --fingerprint) \
+ && { test "$expected" = "$(cat /opt/zirmeto/lib/zirmeto-native-inputs.sha256 2>/dev/null)" \
+      || { echo "CUDA base lacks current Zirmeto native frontend; rebuild the base." >&2; exit 1; }; } \
+ && rm -rf /tmp/zirmeto-native-inputs
 ARG FFMPEG_VERSION
-LABEL io.gocassini.ffmpeg.requested-version=${FFMPEG_VERSION}
+LABEL io.zirmeto.ffmpeg.requested-version=${FFMPEG_VERSION}
 
-WORKDIR /var/lib/cassini-operator
+WORKDIR /var/lib/zirmeto-operator
 # CASSINI_OPERATOR_{DB_PATH,WORK_ROOT,SITE_ROOT} are fallbacks for runs
 # without AppAPI (smoke tests, e2e harness, plain docker run). Under an
 # AppAPI deploy the operator treats these exact values as "not explicitly
 # configured" and redirects them under APP_PERSISTENT_STORAGE — keep them
 # in sync with the imageDefault* constants in
-# cassini-operator/internal/operator/exapp.go.
-ENV CASSINI_BIN=/usr/local/bin/cassini \
-    CASSINI_LIB_DIR=/opt/cassini/lib \
-    LD_LIBRARY_PATH=/opt/cassini/lib \
+# zirmeto-operator/internal/operator/exapp.go.
+ENV CASSINI_BIN=/usr/local/bin/zirmeto-nc \
+    CASSINI_LIB_DIR=/opt/zirmeto/lib \
+    LD_LIBRARY_PATH=/opt/zirmeto/lib \
     ORT_DISABLE_TELEMETRY=1 \
-    CASSINI_EXPORTER_RUNNER=/opt/cassini/cassini-publisher/bin/export-static-meetings.sh \
-    CASSINI_OPERATOR_DB_PATH=/var/lib/cassini-operator/jobs.sqlite3 \
-    CASSINI_OPERATOR_WORK_ROOT=/var/lib/cassini-operator/jobs \
-    CASSINI_OPERATOR_SITE_ROOT=/srv/cassini-site/published \
-    CASSINI_CACHE_ROOT=/var/lib/cassini-operator/models \
-    CASSINI_VIEWER_DIST=/opt/cassini/cassini-app/dist \
-    TMPDIR=/var/lib/cassini-operator/tmp \
+    CASSINI_EXPORTER_RUNNER=/opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh \
+    CASSINI_OPERATOR_DB_PATH=/var/lib/zirmeto-operator/jobs.sqlite3 \
+    CASSINI_OPERATOR_WORK_ROOT=/var/lib/zirmeto-operator/jobs \
+    CASSINI_OPERATOR_SITE_ROOT=/srv/zirmeto-site/published \
+    CASSINI_CACHE_ROOT=/var/lib/zirmeto-operator/models \
+    CASSINI_VIEWER_DIST=/opt/zirmeto/zirmeto-app/dist \
+    TMPDIR=/var/lib/zirmeto-operator/tmp \
     APP_HOST=0.0.0.0 \
     APP_PORT=8080 \
     CASSINI_APPAPI_REQUIRED=true \
     CASSINI_STT_CUDA_CAPABLE=1 \
     CASSINI_STT_DEVICE=cuda \
     CASSINI_TRANSCRIPTION=off
-ENV PATH=/opt/cassini/ffmpeg/bin:${PATH}
+ENV PATH=/opt/zirmeto/ffmpeg/bin:${PATH}
 
 # AppAPI deploys inject only APP_*/HP_*/NEXTCLOUD_URL (see app_api
 # DockerActions::buildDeployEnvs) — never CASSINI_*. Bake the base path the
@@ -148,43 +148,43 @@ ENV PATH=/opt/cassini/ffmpeg/bin:${PATH}
 # 404s in a real install.
 ENV CASSINI_OPERATOR_BASE_PATH=/operator
 
-COPY --from=go-builder /out/cassini /usr/local/bin/cassini
-COPY --from=go-builder /out/cassini-operator /usr/local/bin/cassini-operator
+COPY --from=go-builder /out/zirmeto /usr/local/bin/zirmeto-nc
+COPY --from=go-builder /out/zirmeto-operator /usr/local/bin/zirmeto-operator
 COPY --from=frpc-fetcher /out/frpc /usr/local/bin/frpc
-COPY --from=transcribe-builder /out/transcribe/ /opt/cassini/lib/cohere/cpu/
-COPY --from=ffmpeg-builder /out/ffmpeg /opt/cassini/ffmpeg
-COPY cassini-publisher/bin/export-static-meetings.sh /opt/cassini/cassini-publisher/bin/export-static-meetings.sh
-COPY cassini-viewer/package.json /opt/cassini/cassini-viewer/package.json
-COPY cassini-viewer/scripts/export-static-meetings.mjs /opt/cassini/cassini-viewer/scripts/export-static-meetings.mjs
-COPY cassini-viewer/scripts/meeting-start.mjs /opt/cassini/cassini-viewer/scripts/meeting-start.mjs
-COPY cassini-viewer/scripts/display-tokens.mjs /opt/cassini/cassini-viewer/scripts/display-tokens.mjs
-COPY --from=web-builder /src/cassini-viewer/dist /opt/cassini/cassini-viewer/dist
-COPY --from=web-builder /src/cassini-app/dist /opt/cassini/cassini-app/dist
-COPY deployment/exapp-start.sh /usr/local/bin/cassini-exapp-entrypoint.sh
+COPY --from=transcribe-builder /out/transcribe/ /opt/zirmeto/lib/cohere/cpu/
+COPY --from=ffmpeg-builder /out/ffmpeg /opt/zirmeto/ffmpeg
+COPY zirmeto-publisher/bin/export-static-meetings.sh /opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh
+COPY zirmeto-viewer/package.json /opt/zirmeto/zirmeto-viewer/package.json
+COPY zirmeto-viewer/scripts/export-static-meetings.mjs /opt/zirmeto/zirmeto-viewer/scripts/export-static-meetings.mjs
+COPY zirmeto-viewer/scripts/meeting-start.mjs /opt/zirmeto/zirmeto-viewer/scripts/meeting-start.mjs
+COPY zirmeto-viewer/scripts/display-tokens.mjs /opt/zirmeto/zirmeto-viewer/scripts/display-tokens.mjs
+COPY --from=web-builder /src/zirmeto-viewer/dist /opt/zirmeto/zirmeto-viewer/dist
+COPY --from=web-builder /src/zirmeto-app/dist /opt/zirmeto/zirmeto-app/dist
+COPY deployment/exapp-start.sh /usr/local/bin/zirmeto-exapp-entrypoint.sh
 COPY deployment/exapp-healthcheck.sh /usr/local/bin/healthcheck.sh
 
 # Detect a stale base before publishing an image without the CUDA recorder.
-RUN test -s /opt/cassini/lib/cohere/cuda/libtranscribe.so \
- && test -s /opt/cassini/lib/cohere/cuda/libggml-cuda.so \
+RUN test -s /opt/zirmeto/lib/cohere/cuda/libtranscribe.so \
+ && test -s /opt/zirmeto/lib/cohere/cuda/libggml-cuda.so \
  || { echo "Missing Cohere GPU libraries. Rebuild the CUDA base image." >&2; exit 1; }
 
 # Refresh the linker cache and finalize the thin app artifacts.
-RUN printf '%s\n' /opt/cassini/lib /opt/cassini/ffmpeg/lib > /etc/ld.so.conf.d/cassini.conf \
+RUN printf '%s\n' /opt/zirmeto/lib /opt/zirmeto/ffmpeg/lib > /etc/ld.so.conf.d/zirmeto.conf \
  && ldconfig \
  && chmod +x \
-   /usr/local/bin/cassini \
-   /usr/local/bin/cassini-operator \
+   /usr/local/bin/zirmeto-nc \
+   /usr/local/bin/zirmeto-operator \
    /usr/local/bin/frpc \
-   /usr/local/bin/cassini-exapp-entrypoint.sh \
+   /usr/local/bin/zirmeto-exapp-entrypoint.sh \
    /usr/local/bin/healthcheck.sh \
-   /opt/cassini/cassini-publisher/bin/export-static-meetings.sh \
+   /opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh \
  && mkdir -p \
-   /var/lib/cassini-operator \
-   /var/lib/cassini-operator/jobs \
-   /var/lib/cassini-operator/tmp \
-   /srv/cassini-site/published
+   /var/lib/zirmeto-operator \
+   /var/lib/zirmeto-operator/jobs \
+   /var/lib/zirmeto-operator/tmp \
+   /srv/zirmeto-site/published
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD ["/usr/local/bin/healthcheck.sh"]
-ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/cassini-exapp-entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/zirmeto-exapp-entrypoint.sh"]

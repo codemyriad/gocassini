@@ -12,7 +12,7 @@ import (
 
 	ort "github.com/yalue/onnxruntime_go"
 
-	"gocassini/internal/modelstore"
+	"zirmeto-nc/internal/modelstore"
 )
 
 var (
@@ -32,7 +32,7 @@ const normTolerance = 1e-3
 
 // LibraryPath is the ONNX Runtime library the embedder loads:
 // $CASSINI_LIB_DIR/libonnxruntime.so in the image. Without CASSINI_LIB_DIR it
-// is the bare soname, which resolves to the copy the cassini binary already
+// is the bare soname, which resolves to the copy the zirmeto binary already
 // links for sherpa-onnx.
 func LibraryPath() string {
 	if dir := os.Getenv("CASSINI_LIB_DIR"); dir != "" {

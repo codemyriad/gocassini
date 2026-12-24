@@ -31,7 +31,7 @@ export default defineConfig({
     lib: {
       entry: "src/embedded.ts",
       formats: ["iife"],
-      name: "CassiniViewer",
+      name: "ZirmetoViewer",
       fileName: () => "embedded.js",
     },
     rollupOptions: {

@@ -19,7 +19,7 @@ const (
 // Ogg page layout and OpusTags metadata. The digest covers OpusHead, every
 // compressed audio packet with an explicit length prefix, the packet count,
 // and the normalized playable sample count. OpusTags and raw Ogg framing
-// (including granule positions) are deliberately excluded because Cassini
+// (including granule positions) are deliberately excluded because Zirmeto
 // embeds the manifest in OpusTags and FFmpeg can normalize Ogg framing during a
 // metadata-only stream copy.
 type OpusAudioIntegrity struct {
@@ -31,7 +31,7 @@ type OpusAudioIntegrity struct {
 	PacketCount uint64
 }
 
-// ComputeOpusAudioIntegrity computes Cassini's canonical compressed-audio
+// ComputeOpusAudioIntegrity computes Zirmeto's canonical compressed-audio
 // digest directly from a single-stream Ogg Opus file. It does not decode audio
 // and therefore does not depend on FFmpeg's decoder implementation or sample
 // rounding behavior.
@@ -278,7 +278,7 @@ func opusPacketSampleCount(packet []byte) (uint64, error) {
 // canonicalOpusHead validates the stream-identification packet and clears its
 // informational input-rate field. RFC 7845 says decoders must not use that
 // field for playback, so two otherwise identical Opus streams remain the same
-// Cassini audio when only the source-rate hint differs. Playback-relevant
+// Zirmeto audio when only the source-rate hint differs. Playback-relevant
 // fields such as pre-skip, output gain, mapping family, and channel map remain
 // covered by the digest.
 func canonicalOpusHead(packet []byte) ([]byte, int, uint64, error) {

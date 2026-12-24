@@ -111,7 +111,7 @@ func TestLoadExAppConfigActiveWithSecret(t *testing.T) {
 	clearExAppEnv(t)
 	setExAppEnv(t, map[string]string{
 		envAppSecret:  "shh",
-		envAppID:      "gocassini",
+		envAppID:      "zirmeto",
 		envAppVersion: "0.1.0",
 		envAAVersion:  "34.0.0",
 	})
@@ -166,8 +166,8 @@ func TestLoadExAppConfigAppPortAloneUsesDefaultHost(t *testing.T) {
 
 func TestExAppDataPathDefault(t *testing.T) {
 	const (
-		persist  = "/nc_app_gocassini_data"
-		fallback = "/repo/cassini-operator/runtime/jobs.sqlite3"
+		persist  = "/nc_app_zirmeto_data"
+		fallback = "/repo/zirmeto-operator/runtime/jobs.sqlite3"
 	)
 	cases := []struct {
 		name        string
@@ -227,7 +227,7 @@ func TestInitProgressReporterPutsToExAppStatus(t *testing.T) {
 
 	cfg := ExAppConfig{
 		NextcloudURL: srv.URL + "/", // trailing slash must be normalized away
-		AppID:        "gocassini",
+		AppID:        "zirmeto",
 		AppVersion:   "0.1.0",
 		AppSecret:    "shh",
 	}
@@ -252,8 +252,8 @@ func TestInitProgressReporterPutsToExAppStatus(t *testing.T) {
 	if wantAuth := base64.StdEncoding.EncodeToString([]byte(":shh")); gotAuth != wantAuth {
 		t.Fatalf("AUTHORIZATION-APP-API = %q, want %q", gotAuth, wantAuth)
 	}
-	if gotAppID != "gocassini" {
-		t.Fatalf("EX-APP-ID = %q, want gocassini", gotAppID)
+	if gotAppID != "zirmeto" {
+		t.Fatalf("EX-APP-ID = %q, want zirmeto", gotAppID)
 	}
 	if gotAppVersion != "0.1.0" {
 		t.Fatalf("EX-APP-VERSION = %q, want 0.1.0", gotAppVersion)
@@ -268,8 +268,8 @@ func TestInitProgressReporterNilWhenUnconfigured(t *testing.T) {
 		name string
 		cfg  ExAppConfig
 	}{
-		{"no nextcloud url", ExAppConfig{AppID: "gocassini", AppSecret: "shh"}},
-		{"no secret", ExAppConfig{NextcloudURL: "http://nc.local", AppID: "gocassini"}},
+		{"no nextcloud url", ExAppConfig{AppID: "zirmeto", AppSecret: "shh"}},
+		{"no secret", ExAppConfig{NextcloudURL: "http://nc.local", AppID: "zirmeto"}},
 		{"no app id", ExAppConfig{NextcloudURL: "http://nc.local", AppSecret: "shh"}},
 	}
 	for _, tc := range cases {
@@ -312,7 +312,7 @@ func TestUIRegistrarRegistersTopMenuEntriesAndScripts(t *testing.T) {
 
 	cfg := ExAppConfig{
 		NextcloudURL: srv.URL + "/", // trailing slash must be normalized away
-		AppID:        "gocassini",
+		AppID:        "zirmeto",
 		AppVersion:   "0.1.0",
 		AppSecret:    "shh",
 	}
@@ -322,7 +322,7 @@ func TestUIRegistrarRegistersTopMenuEntriesAndScripts(t *testing.T) {
 	}
 	registrar()
 
-	// 1 top-menu + 1 script: the single Cassini entry (D-420) mounts its SPA
+	// 1 top-menu + 1 script: the single Zirmeto entry (D-420) mounts its SPA
 	// directly on the embedded page from a self-mounting IIFE, so it registers a
 	// ui/script. No ui/style is registered — D-383 injects the stylesheet into
 	// the SPA's shadow root instead of a global link.
@@ -337,8 +337,8 @@ func TestUIRegistrarRegistersTopMenuEntriesAndScripts(t *testing.T) {
 		if c.Auth != wantAuth {
 			t.Errorf("call %d: AUTHORIZATION-APP-API = %q, want %q", i, c.Auth, wantAuth)
 		}
-		if c.AppID != "gocassini" {
-			t.Errorf("call %d: EX-APP-ID = %q, want gocassini", i, c.AppID)
+		if c.AppID != "zirmeto" {
+			t.Errorf("call %d: EX-APP-ID = %q, want zirmeto", i, c.AppID)
 		}
 		if c.OCS != "true" {
 			t.Errorf("call %d: OCS-APIRequest = %q, want true", i, c.OCS)
@@ -393,8 +393,8 @@ func TestUIRegistrarNilWhenUnconfigured(t *testing.T) {
 		name string
 		cfg  ExAppConfig
 	}{
-		{"no nextcloud url", ExAppConfig{AppID: "gocassini", AppSecret: "shh"}},
-		{"no secret", ExAppConfig{NextcloudURL: "http://nc.local", AppID: "gocassini"}},
+		{"no nextcloud url", ExAppConfig{AppID: "zirmeto", AppSecret: "shh"}},
+		{"no secret", ExAppConfig{NextcloudURL: "http://nc.local", AppID: "zirmeto"}},
 		{"no app id", ExAppConfig{NextcloudURL: "http://nc.local", AppSecret: "shh"}},
 	}
 	for _, tc := range cases {
@@ -413,7 +413,7 @@ func TestUIRegistrarLogsErrorOnOCSFailure(t *testing.T) {
 	defer srv.Close()
 
 	var logBuf bytes.Buffer
-	cfg := ExAppConfig{NextcloudURL: srv.URL, AppID: "gocassini", AppVersion: "0.1.0", AppSecret: "shh"}
+	cfg := ExAppConfig{NextcloudURL: srv.URL, AppID: "zirmeto", AppVersion: "0.1.0", AppSecret: "shh"}
 	cfg.uiRegistrar(log.New(&logBuf, "", 0))()
 
 	if !strings.Contains(logBuf.String(), "ERROR: exapp ui") {
@@ -425,7 +425,7 @@ func TestUIRegistrarLogsErrorOnOCSFailure(t *testing.T) {
 // rewrites them to proxy fetches of /ui/<entry>.{js,css}. This guards the
 // registrar JSON and the asset routes against drifting apart.
 //
-// D-381 + D-420: the single Cassini entry serves cassini-app's embedded build
+// D-381 + D-420: the single Zirmeto entry serves zirmeto-app's embedded build
 // (a self-mounting IIFE + stylesheet from <Dist>/embedded/), NOT an iframe
 // bootstrap.
 func TestUIAssetRoutesMatchRegisteredScripts(t *testing.T) {
@@ -435,10 +435,10 @@ func TestUIAssetRoutesMatchRegisteredScripts(t *testing.T) {
 	// under #content) — assert the served body is the embedded bundle, not an
 	// iframe bootstrap.
 	writeFile(t, filepath.Join(viewerDist, "embedded", "embedded.js"),
-		`(function(){/* embedded cassini */ var app=document.getElementById("app"); /* mount #app */})();`)
+		`(function(){/* embedded zirmeto */ var app=document.getElementById("app"); /* mount #app */})();`)
 	writeFile(t, filepath.Join(viewerDist, "embedded", "embedded.css"),
 		`#app{display:block}`)
-	const sourceMap = `{"version":3,"file":"embedded.js","sources":["src/App.svelte"],"sourcesContent":["<main>Cassini</main>"],"names":[],"mappings":""}`
+	const sourceMap = `{"version":3,"file":"embedded.js","sources":["src/App.svelte"],"sourcesContent":["<main>Zirmeto</main>"],"names":[],"mappings":""}`
 	writeFile(t, filepath.Join(viewerDist, "embedded", "viewer.js.map"), sourceMap)
 
 	root := http.NewServeMux()
@@ -471,7 +471,7 @@ func TestUIAssetRoutesMatchRegisteredScripts(t *testing.T) {
 		}
 	}
 
-	// --- the Cassini embedded IIFE + CSS, served from disk, NOT an iframe ---
+	// --- the Zirmeto embedded IIFE + CSS, served from disk, NOT an iframe ---
 	assertEmbeddedAsset("/ui/viewer.js", "javascript", true)
 	assertEmbeddedAsset("/ui/viewer.css", "css", false)
 	assertEmbeddedAsset("/ui/viewer.js.map", "application/json", false)
@@ -771,7 +771,7 @@ func TestNewHTTPHandlerAppAPIMiddlewareWrapsRoutes(t *testing.T) {
 
 	exappCfg := ExAppConfig{
 		Active:     true,
-		AppID:      "gocassini",
+		AppID:      "zirmeto",
 		AppVersion: "0.1.0",
 		AppSecret:  "shh",
 	}
@@ -788,7 +788,7 @@ func TestNewHTTPHandlerAppAPIMiddlewareWrapsRoutes(t *testing.T) {
 	// With valid AppAPI headers -> 200
 	r2 := httptest.NewRequest(http.MethodGet, "/operator/jobs", nil)
 	r2.Header.Set("AUTHORIZATION-APP-API", base64.StdEncoding.EncodeToString([]byte("alice:shh")))
-	r2.Header.Set("EX-APP-ID", "gocassini")
+	r2.Header.Set("EX-APP-ID", "zirmeto")
 	r2.Header.Set("EX-APP-VERSION", "0.1.0")
 	r2.Header.Set("AA-REQUEST-ID", "trace-1")
 	w2 := httptest.NewRecorder()
@@ -803,7 +803,7 @@ func TestNewHTTPHandlerLifecycleAlsoBehindMiddleware(t *testing.T) {
 	defer cleanup()
 
 	exappCfg := ExAppConfig{
-		Active: true, AppID: "gocassini", AppSecret: "shh",
+		Active: true, AppID: "zirmeto", AppSecret: "shh",
 	}
 	handler := newLifecycleTestHandler(log.New(&bytes.Buffer{}, "", 0), rt, exappCfg)
 
@@ -816,7 +816,7 @@ func TestNewHTTPHandlerLifecycleAlsoBehindMiddleware(t *testing.T) {
 
 	r2 := httptest.NewRequest(http.MethodPut, "/enabled?enabled=1", nil)
 	r2.Header.Set("AUTHORIZATION-APP-API", base64.StdEncoding.EncodeToString([]byte(":shh")))
-	r2.Header.Set("EX-APP-ID", "gocassini")
+	r2.Header.Set("EX-APP-ID", "zirmeto")
 	w2 := httptest.NewRecorder()
 	handler.ServeHTTP(w2, r2)
 	if w2.Code != http.StatusOK {
@@ -832,7 +832,7 @@ func TestNewHTTPHandlerHeartbeatBypassesMiddleware(t *testing.T) {
 	// Active middleware: heartbeat must still pass without AppAPI headers,
 	// because AppAPI's reachability probe does not send them.
 	exappCfg := ExAppConfig{
-		Active: true, AppID: "gocassini", AppVersion: "0.1.0", AppSecret: "shh",
+		Active: true, AppID: "zirmeto", AppVersion: "0.1.0", AppSecret: "shh",
 	}
 	handler := newLifecycleTestHandler(log.New(&bytes.Buffer{}, "", 0), rt, exappCfg)
 

@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"encoding/json"
@@ -21,7 +21,7 @@ func validateSeedManifest(root string, catalog meetingsCatalog) error {
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return fmt.Errorf("invalid seed manifest: %w", err)
 	}
-	if manifest.Version != seedPackManifestVersion && manifest.Version != "cassini.seed.pack.v1" {
+	if manifest.Version != seedPackManifestVersion && manifest.Version != "zirmeto.seed.pack.v1" {
 		return fmt.Errorf("unsupported seed manifest version %q", manifest.Version)
 	}
 	if manifest.Version == seedPackManifestVersion {

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-const ncRecordingsOwnerDisplayName = "Cassini recordings"
+const ncRecordingsOwnerDisplayName = "Zirmeto recordings"
 
 // ensureServiceAccountOnEnable creates the recordings account when the probe
 // did not find it. It returns an error only when the confirming lookup got no
@@ -39,7 +39,7 @@ func (c ExAppConfig) ensureServiceAccountOnEnable(ctx context.Context, client *h
 
 func ownerAccountRefusedDetail(refusal string) string {
 	if refusal == "" {
-		return "Cassini could not confirm that its recordings account was created"
+		return "Zirmeto could not confirm that its recordings account was created"
 	}
 	return fmt.Sprintf("Nextcloud refused to create the recordings account (%s); create the account in Nextcloud Users and recheck", refusal)
 }

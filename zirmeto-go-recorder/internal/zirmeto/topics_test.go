@@ -1,4 +1,4 @@
-package cassini
+package zirmeto
 
 import (
 	"bufio"
@@ -13,9 +13,9 @@ import (
 	"sync"
 	"testing"
 
-	"gocassini/internal/modelstore"
-	"gocassini/internal/topics"
-	"gocassini/internal/transcribe"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/topics"
+	"zirmeto-nc/internal/transcribe"
 )
 
 // fakeEmbedder returns a unit vector per text, or what vector says.

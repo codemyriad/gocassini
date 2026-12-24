@@ -16,7 +16,7 @@ describe("normalizeRecordedAtMigration", () => {
   });
 
   it("keeps the operator's notification facts", () => {
-    const m = status({ state: "needed", needed: 3, notifications: { known: true, account: "cassini", activity_app: true, notifications_app: false, versioning: true } });
+    const m = status({ state: "needed", needed: 3, notifications: { known: true, account: "zirmeto", activity_app: true, notifications_app: false, versioning: true } });
     expect(notificationFacts(m.notifications)).toEqual([
       { label: "File versioning", value: "Enabled" },
       { label: "Activity app", value: "Enabled" },

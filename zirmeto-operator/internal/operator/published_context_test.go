@@ -15,7 +15,7 @@ import (
 )
 
 // published/meetings-context serves a set of meetings as ONE
-// cassini.meetings.context.v1 document (D-717). Two properties matter and are
+// zirmeto.meetings.context.v1 document (D-717). Two properties matter and are
 // tested separately: it decides what a caller may read the same way every other
 // read of this archive decides it, and the bytes it serves are the CLI's own.
 
@@ -55,9 +55,9 @@ func stubRecordingsDAV(t *testing.T, catalog string, opus []byte, visible ...str
 			w.WriteHeader(http.StatusMultiStatus)
 			body := strings.Builder{}
 			body.WriteString(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">`)
-			body.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/</d:href></d:response>`)
+			body.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/</d:href></d:response>`)
 			for _, name := range visible {
-				body.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/` + name + `</d:href></d:response>`)
+				body.WriteString(`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/` + name + `</d:href></d:response>`)
 			}
 			body.WriteString(`</d:multistatus>`)
 			_, _ = w.Write([]byte(body.String()))
@@ -83,16 +83,16 @@ func stubRecordingsDAV(t *testing.T, catalog string, opus []byte, visible ...str
 
 // contextTestConfig is an AppAPI-active, nextcloud-files config pointed at a
 // stub Nextcloud and a stub CLI.
-func contextTestConfig(ncURL, cassiniBin string) ExAppConfig {
+func contextTestConfig(ncURL, zirmetoBin string) ExAppConfig {
 	cfg := testExAppConfig(ncURL)
 	cfg.PublishSink = publishSinkNextcloudFiles
-	cfg.CassiniBin = cassiniBin
+	cfg.ZirmetoBin = zirmetoBin
 	return cfg
 }
 
-// echoingCassini stands in for the CLI: it records the argv it was called with
+// echoingZirmeto stands in for the CLI: it records the argv it was called with
 // and prints document, so the wiring can be asserted without a real recording.
-func echoingCassini(t *testing.T, document string) (bin string, argvPath string, catalogCopy string) {
+func echoingZirmeto(t *testing.T, document string) (bin string, argvPath string, catalogCopy string) {
 	t.Helper()
 	dir := t.TempDir()
 	argvPath = filepath.Join(dir, "argv")
@@ -106,7 +106,7 @@ func echoingCassini(t *testing.T, document string) (bin string, argvPath string,
 	script := "printf '%s\\n' \"$@\" > " + argvPath + "\n" +
 		"for arg in \"$@\"; do case \"$arg\" in *catalog.json) cp \"$arg\" " + catalogCopy + ";; esac; done\n" +
 		"cat " + docPath + "\n"
-	return writeFakeCassini(t, script), argvPath, catalogCopy
+	return writeFakeZirmeto(t, script), argvPath, catalogCopy
 }
 
 func contextRequest(target string) *http.Request {
@@ -116,7 +116,7 @@ func contextRequest(target string) *http.Request {
 func TestMeetingsContextServesTheDocumentTheCLIPrinted(t *testing.T) {
 	srv, fetched := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"), "MEETING1.opus", "MEETING2.opus")
 	const document = "# Backlog Review\n\n---\n\n# Daily Standup\n"
-	bin, argvPath, catalogCopy := echoingCassini(t, document)
+	bin, argvPath, catalogCopy := echoingZirmeto(t, document)
 
 	handler := contextTestConfig(srv.URL, bin).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
 	if handler == nil {
@@ -175,7 +175,7 @@ func TestMeetingsContextServesTheDocumentTheCLIPrinted(t *testing.T) {
 
 func TestMeetingsContextPassesTheRequestedFlagsThrough(t *testing.T) {
 	srv, _ := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"), "MEETING1.opus")
-	bin, argvPath, _ := echoingCassini(t, `{"version":"cassini.meetings.context.v1"}`)
+	bin, argvPath, _ := echoingZirmeto(t, `{"version":"zirmeto.meetings.context.v1"}`)
 	handler := contextTestConfig(srv.URL, bin).meetingsContextHandler(nil)
 
 	w := httptest.NewRecorder()
@@ -200,7 +200,7 @@ func TestMeetingsContextPassesTheRequestedFlagsThrough(t *testing.T) {
 // and absent from alice's scan.
 func TestMeetingsContextAnswers404ForAnIDTheCallerMayNotRead(t *testing.T) {
 	srv, fetched := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"), "MEETING1.opus", "MEETING2.opus")
-	bin := writeFakeCassini(t, "echo 'the CLI must not run for a denied id' >&2\nexit 9\n")
+	bin := writeFakeZirmeto(t, "echo 'the CLI must not run for a denied id' >&2\nexit 9\n")
 	handler := contextTestConfig(srv.URL, bin).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
 
 	for _, id := range []string{"SECRET", "NEVER-EXISTED"} {
@@ -238,7 +238,7 @@ func TestMeetingsContextAnswers404WhenTheFetchIsDeniedAfterTheScan(t *testing.T)
 		case r.Method == "PROPFIND":
 			w.WriteHeader(http.StatusMultiStatus)
 			_, _ = w.Write([]byte(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">` +
-				`<d:response><d:href>/remote.php/dav/files/alice/Cassini/Recordings/meetings/MEETING1.opus</d:href></d:response>` +
+				`<d:response><d:href>/remote.php/dav/files/alice/Zirmeto/Recordings/meetings/MEETING1.opus</d:href></d:response>` +
 				`</d:multistatus>`))
 		default:
 			w.WriteHeader(http.StatusForbidden)
@@ -246,7 +246,7 @@ func TestMeetingsContextAnswers404WhenTheFetchIsDeniedAfterTheScan(t *testing.T)
 	}))
 	defer srv.Close()
 	registerTestCatalog(t, srv.URL, contextCatalog)
-	handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 9\n")).meetingsContextHandler(log.New(&logs, "", 0))
+	handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 9\n")).meetingsContextHandler(log.New(&logs, "", 0))
 
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, contextRequest("/published/meetings-context?id=MEETING1"))
@@ -261,7 +261,7 @@ func TestMeetingsContextAnswers404WhenTheFetchIsDeniedAfterTheScan(t *testing.T)
 
 func TestMeetingsContextAnswers404WhenCallerHasNoShares(t *testing.T) {
 	srv, _ := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"))
-	handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 9\n")).meetingsContextHandler(nil)
+	handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 9\n")).meetingsContextHandler(nil)
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, contextRequest("/published/meetings-context?id=MEETING1"))
 	if w.Code != http.StatusNotFound {
@@ -275,7 +275,7 @@ func TestMeetingsContextFailsLoudly(t *testing.T) {
 
 	t.Run("no caller identity", func(t *testing.T) {
 		srv, _ := stubRecordingsDAV(t, contextCatalog, opus, "MEETING1.opus")
-		handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 9\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
+		handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 9\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, callerReq(http.MethodGet, "/published/meetings-context?id=MEETING1", ""))
 		if w.Code != http.StatusBadGateway {
@@ -288,7 +288,7 @@ func TestMeetingsContextFailsLoudly(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
 		defer srv.Close()
-		handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 9\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
+		handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 9\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, contextRequest("/published/meetings-context?id=MEETING1"))
 		if w.Code != http.StatusBadGateway {
@@ -298,7 +298,7 @@ func TestMeetingsContextFailsLoudly(t *testing.T) {
 
 	t.Run("the CLI fails", func(t *testing.T) {
 		srv, _ := stubRecordingsDAV(t, contextCatalog, opus, "MEETING1.opus")
-		bin := writeFakeCassini(t, "echo 'read the downloaded meeting: not a portable meeting' >&2\nexit 1\n")
+		bin := writeFakeZirmeto(t, "echo 'read the downloaded meeting: not a portable meeting' >&2\nexit 1\n")
 		var logs bytes.Buffer
 		handler := contextTestConfig(srv.URL, bin).meetingsContextHandler(log.New(&logs, "", 0))
 		w := httptest.NewRecorder()
@@ -313,7 +313,7 @@ func TestMeetingsContextFailsLoudly(t *testing.T) {
 
 	t.Run("the CLI prints nothing", func(t *testing.T) {
 		srv, _ := stubRecordingsDAV(t, contextCatalog, opus, "MEETING1.opus")
-		handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 0\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
+		handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 0\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, contextRequest("/published/meetings-context?id=MEETING1"))
 		if w.Code != http.StatusBadGateway {
@@ -323,7 +323,7 @@ func TestMeetingsContextFailsLoudly(t *testing.T) {
 
 	t.Run("the recording is empty", func(t *testing.T) {
 		srv, _ := stubRecordingsDAV(t, contextCatalog, nil, "MEETING1.opus")
-		handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 0\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
+		handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 0\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, contextRequest("/published/meetings-context?id=MEETING1"))
 		if w.Code != http.StatusBadGateway {
@@ -349,7 +349,7 @@ func TestMeetingsContextFailsLoudly(t *testing.T) {
 		}))
 		defer srv.Close()
 		var logs bytes.Buffer
-		handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 9\n")).meetingsContextHandler(log.New(&logs, "", 0))
+		handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 9\n")).meetingsContextHandler(log.New(&logs, "", 0))
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, contextRequest("/published/meetings-context?id=MEETING1"))
 		if w.Code != http.StatusBadGateway {
@@ -366,7 +366,7 @@ func TestMeetingsContextFailsLoudly(t *testing.T) {
 // from an outage since cleared, would be served for the rest of it (D-740).
 func TestMeetingsContextRefusalsAreNeverCached(t *testing.T) {
 	srv, _ := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"), "MEETING1.opus")
-	handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 9\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
+	handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 9\n")).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
 	for _, tc := range []struct {
 		name string
 		req  *http.Request
@@ -447,7 +447,7 @@ func TestMeetingsContextRejectsABadRequestBeforeCallingNextcloud(t *testing.T) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
-	handler := contextTestConfig(srv.URL, writeFakeCassini(t, "exit 9\n")).meetingsContextHandler(nil)
+	handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, "exit 9\n")).meetingsContextHandler(nil)
 
 	many := strings.Builder{}
 	for i := 0; i <= maxContextMeetings; i++ {
@@ -486,7 +486,7 @@ func TestMeetingsContextLeavesNoStagedRecordings(t *testing.T) {
 	srv, _ := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"), "MEETING1.opus")
 
 	for _, script := range []string{"echo doc\n", "exit 1\n"} {
-		handler := contextTestConfig(srv.URL, writeFakeCassini(t, script)).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
+		handler := contextTestConfig(srv.URL, writeFakeZirmeto(t, script)).meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0))
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, contextRequest("/published/meetings-context?id=MEETING1"))
 	}
@@ -496,7 +496,7 @@ func TestMeetingsContextLeavesNoStagedRecordings(t *testing.T) {
 		t.Fatalf("read %s: %v", tmp, err)
 	}
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), "cassini-meetings-context-") {
+		if strings.HasPrefix(entry.Name(), "zirmeto-meetings-context-") {
 			t.Errorf("staging directory left behind: %s", entry.Name())
 		}
 	}
@@ -505,7 +505,7 @@ func TestMeetingsContextLeavesNoStagedRecordings(t *testing.T) {
 // Where the route cannot be served correctly it is not served at all, rather
 // than answering with something that looks like an access decision.
 func TestMeetingsContextIsNotMountedWhereItCannotBeServed(t *testing.T) {
-	bin := writeFakeCassini(t, "exit 0\n")
+	bin := writeFakeZirmeto(t, "exit 0\n")
 	for _, tc := range []struct {
 		name string
 		cfg  ExAppConfig
@@ -520,7 +520,7 @@ func TestMeetingsContextIsNotMountedWhereItCannotBeServed(t *testing.T) {
 			cfg.PublishSink = "local"
 			return cfg
 		}()},
-		{"with no cassini binary", contextTestConfig("https://nc.example.com", "")},
+		{"with no zirmeto binary", contextTestConfig("https://nc.example.com", "")},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if handler := tc.cfg.meetingsContextHandler(log.New(&bytes.Buffer{}, "", 0)); handler != nil {
@@ -571,9 +571,9 @@ func readArgv(t *testing.T, path string) []string {
 // TestMeetingsContextBytesMatchTheCLIOverTheSameIDs is the golden the ticket
 // asks for, end to end and with nothing stubbed between the two answers.
 //
-// It builds the real `cassini`, packs a real portable meeting, serves it from a
+// It builds the real `zirmeto`, packs a real portable meeting, serves it from a
 // stub Nextcloud, and then asks the same question twice: once through
-// `published/meetings-context`, and once by running `cassini meetings context
+// `published/meetings-context`, and once by running `zirmeto-nc meetings context
 // <ids>` against the operator's own published routes. Both go through the same
 // per-caller catalog and the same per-caller recording fetch; only the last
 // step differs, which is exactly the step this endpoint adds. The bytes must be
@@ -583,11 +583,11 @@ func readArgv(t *testing.T, path string) []string {
 // pack a recording are unavailable — the two modules do not build together, so
 // this cannot be a plain unit test.
 func TestMeetingsContextBytesMatchTheCLIOverTheSameIDs(t *testing.T) {
-	cassiniBin := buildCassiniCLI(t)
-	opus := packPortableMeeting(t, cassiniBin)
+	zirmetoBin := buildZirmetoCLI(t)
+	opus := packPortableMeeting(t, zirmetoBin)
 
 	srv, _ := stubRecordingsDAV(t, contextCatalog, opus, "MEETING1.opus", "MEETING2.opus")
-	cfg := contextTestConfig(srv.URL, cassiniBin)
+	cfg := contextTestConfig(srv.URL, zirmetoBin)
 	logger := log.New(&bytes.Buffer{}, "", 0)
 	published := publishedHandler("", "/published", logger, cfg.ncFilesProxy(logger, searchDeps{}), cfg.meetingsContextHandler(logger))
 
@@ -595,7 +595,7 @@ func TestMeetingsContextBytesMatchTheCLIOverTheSameIDs(t *testing.T) {
 	// caller identity. This mux is that proxy: it strips the proxied prefix and
 	// puts alice on the context, so the CLI reads the same per-caller catalog
 	// and the same per-caller recordings the endpoint does.
-	const proxyPrefix = "/index.php/apps/app_api/proxy/gocassini"
+	const proxyPrefix = "/index.php/apps/app_api/proxy/zirmeto"
 	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.URL.Path = strings.TrimPrefix(r.URL.Path, proxyPrefix)
 		published.ServeHTTP(w, callerReq(r.Method, r.URL.String(), "alice"))
@@ -621,11 +621,11 @@ func TestMeetingsContextBytesMatchTheCLIOverTheSameIDs(t *testing.T) {
 
 			args := append([]string{"meetings", "context", "MEETING2", "MEETING1",
 				"--nextcloud-url", app.URL, "--user", "alice", "--app-password", "app-pw-1234"}, mode.flags...)
-			cmd := exec.Command(cassiniBin, args...)
+			cmd := exec.Command(zirmetoBin, args...)
 			var stdout, stderr bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &stdout, &stderr
 			if err := cmd.Run(); err != nil {
-				t.Fatalf("cassini meetings context: %v: %s", err, stderr.String())
+				t.Fatalf("zirmeto-nc meetings context: %v: %s", err, stderr.String())
 			}
 
 			if w.Body.String() != stdout.String() {
@@ -638,26 +638,26 @@ func TestMeetingsContextBytesMatchTheCLIOverTheSameIDs(t *testing.T) {
 	}
 }
 
-// buildCassiniCLI builds the real CLI out of the sibling module. It is a
+// buildZirmetoCLI builds the real CLI out of the sibling module. It is a
 // separate Go module with no dependency in either direction, which is the whole
 // reason this endpoint shells out — so an end-to-end test has to build it.
-func buildCassiniCLI(t *testing.T) string {
+func buildZirmetoCLI(t *testing.T) string {
 	t.Helper()
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go toolchain not available")
 	}
-	recorder, err := filepath.Abs(filepath.Join("..", "..", "..", "cassini-go-recorder"))
+	recorder, err := filepath.Abs(filepath.Join("..", "..", "..", "zirmeto-go-recorder"))
 	if err != nil {
 		t.Fatalf("resolve the recorder module: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(recorder, "go.mod")); err != nil {
-		t.Skipf("cassini-go-recorder is not checked out beside this module: %v", err)
+		t.Skipf("zirmeto-go-recorder is not checked out beside this module: %v", err)
 	}
-	bin := filepath.Join(t.TempDir(), "cassini")
-	cmd := exec.Command("go", "build", "-o", bin, "./cmd/cassini")
+	bin := filepath.Join(t.TempDir(), "zirmeto")
+	cmd := exec.Command("go", "build", "-o", bin, "./cmd/zirmeto-nc")
 	cmd.Dir = recorder
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Skipf("cannot build the cassini CLI here: %v: %s", err, strings.TrimSpace(string(out)))
+		t.Skipf("cannot build the zirmeto CLI here: %v: %s", err, strings.TrimSpace(string(out)))
 	}
 	return bin
 }
@@ -665,7 +665,7 @@ func buildCassiniCLI(t *testing.T) string {
 // packPortableMeeting builds one real portable .opus, using ffmpeg for the
 // audio and the CLI's own packer for the file, so what the endpoint reads is a
 // meeting rather than a placeholder.
-func packPortableMeeting(t *testing.T, cassiniBin string) []byte {
+func packPortableMeeting(t *testing.T, zirmetoBin string) []byte {
 	t.Helper()
 	for _, tool := range []string{"ffmpeg", "ffprobe"} {
 		if _, err := exec.LookPath(tool); err != nil {
@@ -698,9 +698,9 @@ func packPortableMeeting(t *testing.T, cassiniBin string) []byte {
   "speakerCount": 1,
   "wordCount": 2
 }`)
-	// The bundle manifest is what `cassini pack` reads to decide the directory
+	// The bundle manifest is what `zirmeto-nc pack` reads to decide the directory
 	// is a finished .meeting rather than a directory of files.
-	writeFile(t, filepath.Join(bundle, "cassini.json"), `{
+	writeFile(t, filepath.Join(bundle, "zirmeto.json"), `{
   "kind": "meeting",
   "version": "cassini.meeting.v1",
   "created_at_utc": "2026-03-11T10:00:00Z",
@@ -713,7 +713,7 @@ func packPortableMeeting(t *testing.T, cassiniBin string) []byte {
 }`)
 
 	out := filepath.Join(dir, "meeting.opus")
-	cmd := exec.Command(cassiniBin, "pack", bundle, "--out", out, "--title", "Daily Standup")
+	cmd := exec.Command(zirmetoBin, "pack", bundle, "--out", out, "--title", "Daily Standup")
 	if combined, err := cmd.CombinedOutput(); err != nil {
 		t.Skipf("cannot pack a portable meeting here: %v: %s", err, strings.TrimSpace(string(combined)))
 	}

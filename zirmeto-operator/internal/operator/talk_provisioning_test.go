@@ -16,7 +16,7 @@ func discardLogger() *log.Logger { return log.New(io.Discard, "", 0) }
 
 func TestResolveTalkProvisioningExplicitSecretWins(t *testing.T) {
 	dir := t.TempDir()
-	prov := resolveTalkProvisioning(dir, "  injected-secret  ", "https://nc.example/", "gocassini", discardLogger())
+	prov := resolveTalkProvisioning(dir, "  injected-secret  ", "https://nc.example/", "zirmeto", discardLogger())
 
 	if prov.Secret != "injected-secret" {
 		t.Fatalf("secret = %q, want trimmed injected-secret", prov.Secret)
@@ -24,7 +24,7 @@ func TestResolveTalkProvisioningExplicitSecretWins(t *testing.T) {
 	if prov.SecretSource != talkSecretSourceEnv {
 		t.Fatalf("source = %q, want %q", prov.SecretSource, talkSecretSourceEnv)
 	}
-	if prov.BackendURL != "https://nc.example/index.php/apps/app_api/proxy/gocassini" {
+	if prov.BackendURL != "https://nc.example/index.php/apps/app_api/proxy/zirmeto" {
 		t.Fatalf("backend url = %q", prov.BackendURL)
 	}
 	// An explicit secret must never be persisted — it is externally managed.
@@ -35,7 +35,7 @@ func TestResolveTalkProvisioningExplicitSecretWins(t *testing.T) {
 
 func TestResolveTalkProvisioningGeneratesAndPersists(t *testing.T) {
 	dir := t.TempDir()
-	first := resolveTalkProvisioning(dir, "", "https://nc.example", "gocassini", discardLogger())
+	first := resolveTalkProvisioning(dir, "", "https://nc.example", "zirmeto", discardLogger())
 
 	if first.SecretSource != talkSecretSourceGenerated {
 		t.Fatalf("source = %q, want %q", first.SecretSource, talkSecretSourceGenerated)
@@ -54,7 +54,7 @@ func TestResolveTalkProvisioningGeneratesAndPersists(t *testing.T) {
 	}
 
 	// A second resolve reads the same persisted secret (stable across restart).
-	second := resolveTalkProvisioning(dir, "", "https://nc.example", "gocassini", discardLogger())
+	second := resolveTalkProvisioning(dir, "", "https://nc.example", "zirmeto", discardLogger())
 	if second.Secret != first.Secret {
 		t.Fatalf("secret changed across restart: %q -> %q", first.Secret, second.Secret)
 	}
@@ -82,7 +82,7 @@ func TestResolveTalkProvisioningStoreUnwritable(t *testing.T) {
 	if err := os.WriteFile(blocked, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	prov := resolveTalkProvisioning(blocked, "", "https://nc.example", "gocassini", discardLogger())
+	prov := resolveTalkProvisioning(blocked, "", "https://nc.example", "zirmeto", discardLogger())
 	if prov.Secret != "" || prov.SecretSource != talkSecretSourceUnset {
 		t.Fatalf("expected unset secret on unwritable store, got %#v", prov)
 	}
@@ -96,10 +96,10 @@ func TestDeriveRecordingBackendURL(t *testing.T) {
 	cases := []struct {
 		nc, appID, want string
 	}{
-		{"https://nc.example", "gocassini", "https://nc.example/index.php/apps/app_api/proxy/gocassini"},
-		{"https://nc.example/", "gocassini", "https://nc.example/index.php/apps/app_api/proxy/gocassini"},
-		{"  https://nc.example//  ", " gocassini ", "https://nc.example/index.php/apps/app_api/proxy/gocassini"},
-		{"", "gocassini", ""},
+		{"https://nc.example", "zirmeto", "https://nc.example/index.php/apps/app_api/proxy/zirmeto"},
+		{"https://nc.example/", "zirmeto", "https://nc.example/index.php/apps/app_api/proxy/zirmeto"},
+		{"  https://nc.example//  ", " zirmeto ", "https://nc.example/index.php/apps/app_api/proxy/zirmeto"},
+		{"", "zirmeto", ""},
 		{"https://nc.example", "", ""},
 	}
 	for _, c := range cases {
@@ -114,7 +114,7 @@ func TestTalkProvisioningHandlerFullBundle(t *testing.T) {
 	defer cleanup()
 	rt.cfg.TalkSharedSecret = "the-secret"
 	rt.cfg.TalkSecretSource = talkSecretSourceGenerated
-	rt.cfg.TalkRecordingBackendURL = "https://nc.example/index.php/apps/app_api/proxy/gocassini"
+	rt.cfg.TalkRecordingBackendURL = "https://nc.example/index.php/apps/app_api/proxy/zirmeto"
 
 	rec := httptest.NewRecorder()
 	rt.talkProvisioningHandler(rec, httptest.NewRequest(http.MethodGet, "/talk/provisioning", nil))

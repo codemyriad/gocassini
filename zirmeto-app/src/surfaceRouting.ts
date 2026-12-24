@@ -1,9 +1,9 @@
-// Shell-level surface routing for the Cassini app (D-420 V3, slice B5).
+// Shell-level surface routing for the Zirmeto app (D-420 V3, slice B5).
 //
 // The shell hosts N role-gated surfaces (today: browse + operator). Which
 // one is active is encoded in location.hash as `surface=operator`, layered on top
 // of the viewing layer's own hash params (meeting/tx/t — see
-// cassini-viewer/src/viewer/hashRouting.ts). We deliberately reuse the SAME
+// zirmeto-viewer/src/viewer/hashRouting.ts). We deliberately reuse the SAME
 // hash-only, fragment-only pushState mechanism the viewer uses — never a
 // pathname/history router, which would desync from the AppAPI embedded route
 // and break Nextcloud's own back button.
@@ -125,7 +125,7 @@ export function applyJob(hash: string, jobId: string): string {
 //
 // The shell and the viewing layer share ONE location.hash, and
 // core/transcript.ts's parseTimeHash anchors `#t=…` at end-of-string — which is
-// why cassini-viewer/src/viewer/hashRouting.ts always writes t= last. A shell
+// why zirmeto-viewer/src/viewer/hashRouting.ts always writes t= last. A shell
 // param appended after it does not fight the viewer for a key; it silently
 // costs a meeting deep-link its seek time, because the regex simply stops
 // matching. applySurface honours the same contract by writing surface= first.

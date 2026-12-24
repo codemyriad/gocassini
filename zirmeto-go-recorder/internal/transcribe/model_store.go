@@ -13,7 +13,7 @@ import (
 
 	sherpa "github.com/k2-fsa/sherpa-onnx-go/v2/sherpa_onnx"
 
-	"gocassini/internal/modelstore"
+	"zirmeto-nc/internal/modelstore"
 )
 
 // InstalledModel and InstalledVAD never acquire files. Runtime processing uses
@@ -27,7 +27,7 @@ func InstalledModel(root string, id ModelID, revision string, _ io.Writer) (Mode
 		return ModelPaths{}, err
 	}
 	if err := s.Installed(m); err != nil {
-		return ModelPaths{}, fmt.Errorf("model is not installed/verified; use Settings or cassini models import: %w", err)
+		return ModelPaths{}, fmt.Errorf("model is not installed/verified; use Settings or zirmeto-nc models import: %w", err)
 	}
 	spec, ok := knownModels[id]
 	if !ok {
@@ -47,7 +47,7 @@ func InstalledModel(root string, id ModelID, revision string, _ io.Writer) (Mode
 }
 
 // ModelReady reports whether shipped model id is installed and has passed its
-// runtime check on device under this runtime (`cassini models probe`).
+// runtime check on device under this runtime (`zirmeto-nc models probe`).
 func ModelReady(root string, id ModelID, device string) bool {
 	s := modelstore.New(root)
 	m, err := s.Catalogue.Model(string(id), "")

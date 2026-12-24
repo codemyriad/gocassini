@@ -107,7 +107,7 @@ func RoomIDPepperFromEnv() string {
 // IsRoomID reports whether a value has the shape this package produces.
 //
 // It exists for the tools that ACCEPT a room id rather than derive one —
-// `cassini retag`, and the maintenance scripts behind it. Those write into
+// `zirmeto-nc retag`, and the maintenance scripts behind it. Those write into
 // already-published recordings, so the one input that must never get through is
 // a raw Talk conversation token pasted where a derived id belongs: a spreed
 // token is a short alphanumeric string that looks perfectly plausible next to

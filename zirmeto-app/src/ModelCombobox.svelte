@@ -15,7 +15,7 @@
   import { createEventDispatcher, onDestroy } from "svelte";
   import { createCombobox } from "@melt-ui/svelte";
   import { ChevronDown, TriangleAlert } from "@lucide/svelte";
-  import { LL } from "cassini-viewer/i18n";
+  import { LL } from "zirmeto-viewer/i18n";
   import type { LLMModel } from "./operator/types";
 
   export let value = "";

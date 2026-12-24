@@ -1,18 +1,18 @@
-package cassini
+package zirmeto
 
 import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"gocassini/internal/modelstore"
-	"gocassini/internal/transcribe"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"zirmeto-nc/internal/modelstore"
+	"zirmeto-nc/internal/transcribe"
 
-	inspectpkg "gocassini/internal/inspect"
+	inspectpkg "zirmeto-nc/internal/inspect"
 )
 
 type portableWorkspace struct {
@@ -57,7 +57,7 @@ func portableMeetingAlreadyReady(path string) (bool, error) {
 	if err := inspectpkg.InspectPath(&out, resolved); err != nil {
 		return false, nil
 	}
-	return strings.Contains(out.String(), "cassini=ok"), nil
+	return strings.Contains(out.String(), "zirmeto=ok"), nil
 }
 
 func resetPortableWorkspaceDir(path string) error {
@@ -69,7 +69,7 @@ func resetPortableWorkspaceDir(path string) error {
 
 func printPortableResumeHint(w io.Writer, workRoot string, outPath string) {
 	fmt.Fprintf(w, "work_dir -> %s\n", workRoot)
-	fmt.Fprintf(w, "resume -> rerun the same cassini command with --out %q after fixing the issue\n", outPath)
+	fmt.Fprintf(w, "resume -> rerun the same zirmeto command with --out %q after fixing the issue\n", outPath)
 }
 
 func reusableRunBundle(runDir string, recorderName string, stdout io.Writer) (RunBundle, bool, error) {
@@ -206,7 +206,7 @@ func adoptRunBundle(runDir string, recorderName string) (RunBundle, bool, error)
 
 	bundle := RunBundle{
 		RootDir:       rootDir,
-		ManifestPath:  filepath.Join(rootDir, "cassini.json"),
+		ManifestPath:  filepath.Join(rootDir, "zirmeto.json"),
 		RecordingPath: recordingPath,
 	}
 	if err := FinalizeRunBundle(bundle, meta); err != nil {
@@ -239,7 +239,7 @@ func adoptMeetingBundle(meetingDir string, input buildInput) (MeetingBundle, boo
 
 	bundle := MeetingBundle{
 		RootDir:      rootDir,
-		ManifestPath: filepath.Join(rootDir, "cassini.json"),
+		ManifestPath: filepath.Join(rootDir, "zirmeto.json"),
 	}
 	if err := FinalizeMeetingBundle(bundle, meta); err != nil {
 		return MeetingBundle{}, false, err

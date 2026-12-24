@@ -173,7 +173,7 @@ func (rt *Runtime) orphanStorageDate(ctx context.Context, c ExAppConfig, entry d
 	if entry.size <= 0 {
 		return "", nil
 	}
-	dir, err := os.MkdirTemp("", "cassini-storage-date-")
+	dir, err := os.MkdirTemp("", "zirmeto-storage-date-")
 	if err != nil {
 		return "", err
 	}
@@ -189,7 +189,7 @@ func (rt *Runtime) orphanStorageDate(ctx context.Context, c ExAppConfig, entry d
 	if written != entry.size {
 		return "", fmt.Errorf("%s changed size during calculation", entry.relPath)
 	}
-	raw, err = exec.CommandContext(ctx, rt.cfg.CassiniBin, "inspect", "--meeting-times", file).Output()
+	raw, err = exec.CommandContext(ctx, rt.cfg.ZirmetoBin, "inspect", "--meeting-times", file).Output()
 	if err != nil {
 		return "", fmt.Errorf("inspect %s: %w", entry.relPath, err)
 	}

@@ -23,11 +23,11 @@
 !/harness/media/raw/.gitkeep
 /harness/media/youtube/*
 /harness/media/sample.*
-/cassini-operator/runtime/*
+/zirmeto-operator/runtime/*
 # Operator runtime state, written beside the sqlite DB — lands in-tree when a
 # dev run points DBPath into the source dir
-/cassini-operator/internal/operator/settings.json
-/cassini-operator/internal/operator/llm-settings.json
+/zirmeto-operator/internal/operator/settings.json
+/zirmeto-operator/internal/operator/llm-settings.json
 
 # Local recorder artifacts
 *.csr
@@ -38,33 +38,33 @@
 *.mkv
 # Test fixtures (small, committed for deterministic CI)
 !/harness/media/parakeet-smoke.mkv
-gocassini-*.log
-*gocassini*.log
+zirmeto-*.log
+*zirmeto*.log
 
 # Release build artifacts (staging trees, tarballs, release notes)
 /build/
 
 # Go build output
-/cassini-go-recorder/gocassini
-/cassini-go-recorder/*.out
-/cassini-go-recorder/tmp
-# A hand-built CLI lands here: `go build -o bin/cassini ./cmd/cassini` from
-# inside the module. The sanctioned wrapper (repo-root bin/cassini) builds into
+/zirmeto-go-recorder/zirmeto-nc-recorder
+/zirmeto-go-recorder/*.out
+/zirmeto-go-recorder/tmp
+# A hand-built CLI lands here: `go build -o bin/zirmeto-nc ./cmd/zirmeto-nc` from
+# inside the module. The sanctioned wrapper (repo-root bin/zirmeto-nc) builds into
 # $XDG_CACHE_HOME instead, so nothing in normal use writes this path — which is
 # exactly why it was never ignored, and how a 14 MB binary reached PR #261.
-/cassini-go-recorder/bin/
+/zirmeto-go-recorder/bin/
 
 # Scratch output from manual runs.
 #
 # The other half of the same PR #261 accident: months-old output of by-hand
-# `cassini` runs, sitting untracked in a working tree until a broad `git add`
+# `zirmeto` runs, sitting untracked in a working tree until a broad `git add`
 # during a merge swept it in. `scratch/` anywhere is the convention — put
 # throwaway output there and it can never be committed by accident.
 #
 # scripts/check-added-blobs.sh is the backstop for everything these two rules
 # cannot name in advance.
 scratch/
-/cassini-go-recorder/smoke/
+/zirmeto-go-recorder/smoke/
 
 # Python cache
 __pycache__/
@@ -87,8 +87,8 @@ AGENTS.md
 
 # Private local media captures
 /media/
-/cassini-viewer/exports/viewer-demo/
-bin/cassini-bin
+/zirmeto-viewer/exports/viewer-demo/
+bin/zirmeto-bin
 
 # Vite temp artefacts
 */.vite/*

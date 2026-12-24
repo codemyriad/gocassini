@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { LL } from "cassini-viewer/i18n";
-  import { richText, slotMark } from "cassini-viewer/ui/richText";
+  import { LL } from "zirmeto-viewer/i18n";
+  import { richText, slotMark } from "zirmeto-viewer/ui/richText";
   import { retentionDayPresets, type RetentionPolicy } from "./operator/retention";
   export let policy: RetentionPolicy;
   export let label: string;

@@ -20,7 +20,7 @@ import (
 // meeting.
 func fakeModelsAndSummaryCLI(t *testing.T) string {
 	t.Helper()
-	return writeFakeCassini(t, `echo "$*" >> "$0.calls"
+	return writeFakeZirmeto(t, `echo "$*" >> "$0.calls"
 case "$1 $2" in
 "models list") cat "$0.inventory.json" ;;
 "meetings summarize")
@@ -37,8 +37,8 @@ esac
 func newSummaryReadersFixture(t *testing.T) *speakersFixture {
 	t.Helper()
 	f := newSpeakersFixture(t)
-	f.rt.cfg.CassiniBin = fakeModelsAndSummaryCLI(t)
-	writeDiarizerInventory(t, f.rt.cfg.CassiniBin, true, true, true)
+	f.rt.cfg.ZirmetoBin = fakeModelsAndSummaryCLI(t)
+	writeDiarizerInventory(t, f.rt.cfg.ZirmetoBin, true, true, true)
 	f.rt.setLLMSettings(LLMSettings{
 		Providers: []LLMProvider{{ID: "p1", Name: "Hosted", BaseURL: "https://llm.example.test/v1", Model: "summary-model"}},
 		Summary:   LLMStep{Enabled: true, Provider: "p1"},
@@ -299,7 +299,7 @@ func TestReaderSummaryRequestRefusesASummaryPublishedMeanwhile(t *testing.T) {
 			f := newSummaryReadersFixture(t)
 			f.canRewriteSummary = tc.moderator
 			// The first estimate waits until the test lets it go.
-			f.rt.cfg.CassiniBin = writeFakeCassini(t, `
+			f.rt.cfg.ZirmetoBin = writeFakeZirmeto(t, `
 if [ ! -f "$0.entered" ]; then
   touch "$0.entered"
   while [ ! -f "$0.release" ]; do sleep 0.01; done
@@ -308,13 +308,13 @@ printf '[{"status":"estimated","words":2,"estimatedInputTokens":900}]\n'
 `)
 			done := make(chan *httptest.ResponseRecorder, 1)
 			go func() { done <- annTestCall(f.h, http.MethodPost, "MEETING1/summary", "alice", tc.body) }()
-			for deadline := time.Now().Add(5 * time.Second); !pathExists(f.rt.cfg.CassiniBin + ".entered"); time.Sleep(time.Millisecond) {
+			for deadline := time.Now().Add(5 * time.Second); !pathExists(f.rt.cfg.ZirmetoBin + ".entered"); time.Sleep(time.Millisecond) {
 				if time.Now().After(deadline) {
 					t.Fatal("the estimate did not start")
 				}
 			}
 			giveMeetingASummary(t, f)
-			if err := os.WriteFile(f.rt.cfg.CassiniBin+".release", nil, 0o644); err != nil {
+			if err := os.WriteFile(f.rt.cfg.ZirmetoBin+".release", nil, 0o644); err != nil {
 				t.Fatal(err)
 			}
 			select {

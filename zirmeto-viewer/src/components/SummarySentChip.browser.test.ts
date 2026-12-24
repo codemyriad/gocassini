@@ -19,7 +19,7 @@ let fixture: ReturnType<typeof speakersFixture> | undefined;
 
 function makeRoot(theme: "saturn-light" | "saturn-dark") {
   root = document.createElement("div");
-  root.className = "cassini-root";
+  root.className = "zirmeto-root";
   root.dataset.theme = theme;
   root.style.height = "100vh";
   root.style.padding = "16px";

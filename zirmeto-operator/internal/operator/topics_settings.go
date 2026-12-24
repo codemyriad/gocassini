@@ -15,7 +15,7 @@ import (
 const maxTopicThreads = 16
 
 // topicsLockedMessage refuses a change while the preview is locked.
-const topicsLockedMessage = "Topic suggestions are locked on this server. Run cassini-operator topics-preview on inside the Cassini container first."
+const topicsLockedMessage = "Topic suggestions are locked on this server. Run zirmeto-operator topics-preview on inside the Zirmeto container first."
 
 // topicsStatus is GET operator/settings/topics.
 type topicsStatus struct {
@@ -239,7 +239,7 @@ func (rt *Runtime) topicsUnavailableMessage() string {
 	if rt.topicsOpenErr != nil {
 		return "Topic suggestions cannot run: the topic vectors file could not be opened. The operator log has the reason."
 	}
-	return "Topic suggestions need Cassini running as a Nextcloud app with its annotations store."
+	return "Topic suggestions need Zirmeto running as a Nextcloud app with its annotations store."
 }
 
 // pausedWithSettings is paused for settings not saved yet.
@@ -273,7 +273,7 @@ func (rt *Runtime) postTopicBackfill(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.targets == nil {
-		writeJSONError(w, http.StatusConflict, "Past meetings can only be checked when Cassini runs as a Nextcloud app.")
+		writeJSONError(w, http.StatusConflict, "Past meetings can only be checked when Zirmeto runs as a Nextcloud app.")
 		return
 	}
 	targets, err := s.targets(r.Context())

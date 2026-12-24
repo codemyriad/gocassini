@@ -14,7 +14,7 @@ import (
 )
 
 // LockModelRuntime takes the model store's inference lock for work that runs
-// a model outside this package, such as `cassini speakers diarize`: the same
+// a model outside this package, such as `zirmeto-nc speakers diarize`: the same
 // lock builds and model probes take, so two inferences never overlap.
 func LockModelRuntime(ctx context.Context, root string) (func(), error) {
 	return lockModelRuntime(ctx, root)
@@ -115,7 +115,7 @@ func probeMemoryFloor(model ModelID, device string) int {
 }
 
 // ErrRuntimeCheckDeferred marks a runtime check refused for lack of RAM or VRAM.
-// Waiting can clear it, so `cassini models` exits 75 (EX_TEMPFAIL) and the
+// Waiting can clear it, so `zirmeto-nc models` exits 75 (EX_TEMPFAIL) and the
 // operator defers rather than giving up on transcription.
 var ErrRuntimeCheckDeferred = errors.New("runtime check deferred")
 
@@ -164,7 +164,7 @@ func admitModelProbe(ctx context.Context, model ModelID, device string) error {
 	}
 	if device == "cuda" {
 		if os.Getenv("CASSINI_STT_CUDA_CAPABLE") != "1" {
-			return fmt.Errorf("runtime check requires a CUDA-capable Cassini image (CASSINI_STT_CUDA_CAPABLE=1)")
+			return fmt.Errorf("runtime check requires a CUDA-capable Zirmeto image (CASSINI_STT_CUDA_CAPABLE=1)")
 		}
 		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
