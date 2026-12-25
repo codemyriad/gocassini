@@ -11,7 +11,6 @@ The checked-in deployment bundle exposes these main public knobs:
 | `CASSINI_OPERATOR_PORT` | host port for operator API | `4000` |
 | `CASSINI_VIEWER_PORT` | host port for viewer UI | `8765` |
 | `CASSINI_OPERATOR_BASE_PATH` | same-origin browser path used for operator requests | `/` |
-| `CASSINI_MAX_RECORD_WORKERS` | concurrent live recording slots | `1` |
 | `CASSINI_MAX_BUILD_WORKERS` | concurrent build workers | `1` |
 
 Optional storage overrides:
@@ -114,7 +113,6 @@ The operator supports these main flags:
 | `--sink` | where published meetings are delivered (`local` or `nextcloud-files`; an installed ExApp defaults to `nextcloud-files`, otherwise `local`) |
 | `--artifact-retention` | Deprecated and ignored; use Operator → Storage. All categories default to keep forever. |
 | `--cassini-bin` | Cassini CLI binary path |
-| `--max-record-workers` | recording slot count |
 | `--max-build-workers` | build worker count |
 
 Important env vars:
@@ -131,8 +129,6 @@ Important env vars:
 | `CASSINI_ARTIFACT_RETENTION` | Deprecated and ignored; retained for deployment compatibility. Use Operator → Storage. |
 | `SITE_ROOT` | fallback site-root env |
 | `CASSINI_BIN` | Cassini CLI binary path |
-| `CASSINI_MAX_RECORD_WORKERS` | record worker count |
-| `MAX_RECORD_WORKERS` | fallback record worker count |
 | `CASSINI_MAX_BUILD_WORKERS` | build worker count |
 | `MAX_BUILD_WORKERS` | fallback build worker count |
 

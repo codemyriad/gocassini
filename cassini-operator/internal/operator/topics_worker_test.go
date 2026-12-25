@@ -338,9 +338,7 @@ func TestTopicsWorkerWaitsForARecordingOnTheDefaultPolicy(t *testing.T) {
 	s, cli := newTopicsTestService(t)
 	requireDefaultPolicy(t, s.rt)
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
-	if !s.rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
+	s.rt.reserveRecordSlot()
 	ran := make(chan bool, 1)
 	go func() { ran <- s.runOnce(context.Background()) }()
 	waitForTopicPassHeld(t, s.rt, ran)
@@ -367,9 +365,7 @@ func TestTopicsRecordingStartCancelsTheEmbedWithoutAnAttempt(t *testing.T) {
 	done := make(chan bool)
 	go func() { done <- s.runOnce(context.Background()) }()
 	cli.waitFor("locked")
-	if !s.rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
+	s.rt.reserveRecordSlot()
 	<-done
 	s.rt.releaseRecordSlot()
 	row := topicRow(t, s, name)
@@ -391,9 +387,7 @@ func TestTopicsWaitingForTheInferenceLockIsNotAFailure(t *testing.T) {
 	done := make(chan bool)
 	go func() { done <- s.runOnce(ctx) }()
 	cli.waitFor("waiting")
-	if !s.rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
+	s.rt.reserveRecordSlot()
 	<-done
 	s.rt.releaseRecordSlot()
 	if row := topicRow(t, s, name); row.State != topicStateQueued || row.Attempts != 0 {
@@ -714,9 +708,7 @@ func TestTopicsSwitchingOffStopsAClaimThatWaitedForARecording(t *testing.T) {
 	embedTopicTestControls(t, s)
 	name := publishTopicTestMeeting(t, s, "job-a", "transcript A", 1)
 	before := len(cli.calls())
-	if !s.rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
+	s.rt.reserveRecordSlot()
 	done := make(chan bool, 1)
 	go func() { done <- s.runOnce(context.Background()) }()
 	// The pass passes its first switch check at once and then waits for the
@@ -1015,9 +1007,7 @@ func TestRecordingStartCancelsEveryRunningPriorityTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer doneSecond()
-	if !rt.reserveRecordSlot() {
-		t.Fatal("no record slot")
-	}
+	rt.reserveRecordSlot()
 	defer rt.releaseRecordSlot()
 	for i, ctx := range []context.Context{first, second} {
 		if !errors.Is(context.Cause(ctx), errRecordingPriority) {
@@ -1052,9 +1042,7 @@ func TestRecordingStartCancelsTopicWorkOnEveryPolicy(t *testing.T) {
 				t.Fatal("topic work was refused with no recording")
 			}
 			defer donePreview()
-			if !rt.reserveRecordSlot() {
-				t.Fatal("no record slot")
-			}
+			rt.reserveRecordSlot()
 			for name, ctx := range map[string]context.Context{"worker": worker, "preview": preview} {
 				if !errors.Is(context.Cause(ctx), errRecordingPriority) {
 					t.Fatalf("the %s's topic work was not cancelled: %v", name, context.Cause(ctx))

@@ -149,21 +149,22 @@ So the live site is based on the latest successful artifacts per job, not on a s
 
 The operator uses different rules for each stage.
 
-### Recording slots
+### Recording
 
-Recording is controlled by `max-record-workers`.
+Recording admission is unbounded: every accepted start request runs its own
+recorder goroutine and subprocess at once.
 
 Behavior:
 
 - admission happens immediately
-- there is no durable recording queue
-- if capacity is full, create-job returns `503`
-- no job row is created on recording-capacity rejection
+- there is no durable recording queue and no concurrency cap
 
 Why it works this way:
 
 - live meetings are time-sensitive
 - queueing a meeting for much later is usually the wrong behavior
+- a recorder is cheap next to a build, so capping recordings only created a
+  self-imposed bottleneck
 
 ### Build workers
 
@@ -210,7 +211,7 @@ Publish is serialized because every successful publish can replace the shared li
 
 For a new job, the operator:
 
-1. reserves a recording slot
+1. marks a recording active (admission is unbounded)
 2. persists job and attempt `1`
 3. runs record preflight
 4. runs `cassini record`

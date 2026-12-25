@@ -264,11 +264,18 @@ func TestRecordSlotFreedBeforeTalkDeliveryCompletes(t *testing.T) {
 	// the record slot must already be free even though delivery is still in
 	// flight (D-367). Before the fix the slot was held until the deferred
 	// release at goroutine exit, after delivery and the build handoff.
-	select {
-	case rt.recordSlots <- struct{}{}:
-		<-rt.recordSlots
-	case <-time.After(2 * time.Second):
-		t.Fatal("record slot still held during talk delivery")
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		rt.priorityMu.Lock()
+		active := rt.activeRecordings
+		rt.priorityMu.Unlock()
+		if active == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("record slot still held during talk delivery")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 
 	releaseFn()
