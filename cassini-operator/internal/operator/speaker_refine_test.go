@@ -338,9 +338,9 @@ func TestRefineDiarizesWithTheSpeakerThreadBudget(t *testing.T) {
 	t.Cleanup(func() { probeOnlineCPUs = orig })
 	probeOnlineCPUs = func() int { return 8 }
 
-	oldFiles := speakerCPUFiles
-	t.Cleanup(func() { speakerCPUFiles = oldFiles })
-	speakerCPUFiles = speakerTopology("ff", "0,4", "1,5", "2,6", "3,7", "0,4", "1,5", "2,6", "3,7")
+	oldFiles := cpuTopologyFiles
+	t.Cleanup(func() { cpuTopologyFiles = oldFiles })
+	cpuTopologyFiles = speakerTopology("ff", "0,4", "1,5", "2,6", "3,7", "0,4", "1,5", "2,6", "3,7")
 
 	queueSpeakerEdits(t, rt, "JOB1", 0, splitDoc(speakerTestRoom))
 	waitForSpeakerEdits(t, rt.store, "JOB1", func(r speakerEditsRecord) bool { return r.AppliedRevision == 1 })
@@ -356,9 +356,9 @@ func TestRefineDiarizesWithTheSpeakerThreadBudget(t *testing.T) {
 func TestSpeakerDiarizeThreads(t *testing.T) {
 	orig := probeOnlineCPUs
 	t.Cleanup(func() { probeOnlineCPUs = orig })
-	oldFiles := speakerCPUFiles
-	t.Cleanup(func() { speakerCPUFiles = oldFiles })
-	speakerCPUFiles = speakerTopology("ff", "0,4", "1,5", "2,6", "3,7", "0,4", "1,5", "2,6", "3,7")
+	oldFiles := cpuTopologyFiles
+	t.Cleanup(func() { cpuTopologyFiles = oldFiles })
+	cpuTopologyFiles = speakerTopology("ff", "0,4", "1,5", "2,6", "3,7", "0,4", "1,5", "2,6", "3,7")
 	for _, c := range []struct {
 		name, arch    string
 		cpus, reserve int
@@ -847,7 +847,7 @@ func speakerTopology(mask string, groups ...string) fstest.MapFS {
 	return files
 }
 
-func TestSpeakerCoreLimit(t *testing.T) {
+func TestPhysicalCoreLimit(t *testing.T) {
 	eight := []string{"0,8", "1,9", "2,10", "3,11", "4,12", "5,13", "6,14", "7,15"}
 	sixteen := speakerTopology("ffff", append(eight, eight...)...)
 	high := speakerTopology("00000002,00000001", "0,33")
@@ -868,7 +868,7 @@ func TestSpeakerCoreLimit(t *testing.T) {
 		{"no CPUs", speakerTopology("0"), 3, 3},
 		{"malformed mask", speakerTopology("invalid"), 3, 3},
 	} {
-		if got := speakerCoreLimit(tc.files, tc.budget); got != tc.want {
+		if got := physicalCoreLimit(tc.files, tc.budget); got != tc.want {
 			t.Errorf("%s: got %d threads, want %d", tc.name, got, tc.want)
 		}
 	}

@@ -7,9 +7,12 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -96,9 +99,10 @@ func TestSetEnvKey(t *testing.T) {
 }
 
 func TestApplyToEnv(t *testing.T) {
-	origCPU, origGPU := probeOnlineCPUs, probeGPUFreeMB
-	defer func() { probeOnlineCPUs, probeGPUFreeMB = origCPU, origGPU }()
+	origCPU, origGPU, origFiles := probeOnlineCPUs, probeGPUFreeMB, cpuTopologyFiles
+	defer func() { probeOnlineCPUs, probeGPUFreeMB, cpuTopologyFiles = origCPU, origGPU, origFiles }()
 	probeOnlineCPUs = func() int { return 8 }
+	cpuTopologyFiles = speakerTopology("ff", "0", "1", "2", "3", "4", "5", "6", "7")
 	l := resourceLimits{cpuReserve: 2, gpuMinFreeMB: 4096}
 
 	// CPU: no VRAM probe, device pinned so the child cannot re-detect, and the
@@ -177,6 +181,41 @@ func TestApplyToEnv(t *testing.T) {
 	}
 	if out != nil {
 		t.Errorf("unknown VRAM env = %v, want no launch environment", out)
+	}
+}
+
+func TestRecognizerThreads(t *testing.T) {
+	origCPU, origFiles := probeOnlineCPUs, cpuTopologyFiles
+	defer func() { probeOnlineCPUs, cpuTopologyFiles = origCPU, origFiles }()
+	fourCores := speakerTopology("ff", "0,4", "1,5", "2,6", "3,7", "0,4", "1,5", "2,6", "3,7")
+	for _, tc := range []struct {
+		name, arch, model string
+		cpus, reserve     int
+		files             fstest.MapFS
+		want              int
+	}{
+		{"one thread per core", "amd64", modelParakeetUltraInt8, 8, 2, fourCores, 4},
+		{"smaller quota", "amd64", modelParakeetUltraInt8, 4, 1, fourCores, 3},
+		{"stand-in model", "amd64", modelParakeetV3Int8, 8, 2, fourCores, 4},
+		{"Cohere keeps the budget", "amd64", modelCohereNanoQ4KM, 8, 2, fourCores, 6},
+		{"other architecture", "arm64", modelParakeetUltraInt8, 8, 2, fourCores, 6},
+		{"hidden topology", "amd64", modelParakeetUltraInt8, 8, 2, fstest.MapFS{}, 6},
+	} {
+		probeOnlineCPUs = func() int { return tc.cpus }
+		cpuTopologyFiles = tc.files
+		if got := (resourceLimits{cpuReserve: tc.reserve}).recognizerThreads(tc.arch, tc.model); got != tc.want {
+			t.Errorf("%s: got %d threads, want %d", tc.name, got, tc.want)
+		}
+	}
+
+	// The count reaches the recorder.
+	probeOnlineCPUs = func() int { return 8 }
+	cpuTopologyFiles = fourCores
+	l := resourceLimits{cpuReserve: 2}
+	env, err := l.applyToEnv(nil, deviceCPU, modelParakeetUltraInt8)
+	want := "CASSINI_STT_NUM_THREADS=" + strconv.Itoa(l.recognizerThreads(runtime.GOARCH, modelParakeetUltraInt8))
+	if err != nil || !contains(env, want) {
+		t.Errorf("env %v, error %v, want %s", env, err, want)
 	}
 }
 

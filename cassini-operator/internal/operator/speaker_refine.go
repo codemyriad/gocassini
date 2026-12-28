@@ -65,7 +65,7 @@ func (l resourceLimits) speakerDiarizeThreads(arch string) int {
 	}
 	n := l.threadBudgetFor(cpus)
 	if arch == "amd64" && n > 1 {
-		return speakerCoreLimit(speakerCPUFiles, n)
+		return physicalCoreLimit(cpuTopologyFiles, n)
 	}
 	return n
 }
