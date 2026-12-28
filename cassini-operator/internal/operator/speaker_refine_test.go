@@ -595,7 +595,6 @@ func newProductionBuildRuntime(t *testing.T, bin string) *Runtime {
 		WorkRoot:         filepath.Join(tmp, "jobs"),
 		SiteRoot:         filepath.Join(tmp, "site"),
 		CassiniBin:       bin,
-		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
 	}, newSupportJournal(filepath.Join(tmp, "jobs")), log.New(ioDiscard{}, "", 0), ioDiscard{}, ioDiscard{})

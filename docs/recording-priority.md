@@ -30,8 +30,8 @@ headroom; it is not a hard CPU reservation or a guarantee against brief spikes.
 Auto and concurrent retain parallel recorder finalization; only recording-first
 adds the shared remux lock. The demo explicitly uses recording-first.
 
-- `CASSINI_MAX_RECORD_WORKERS` bounds admitted recorder processes, including
-  finalization. Raise this only after measuring the target's media capacity.
+- Recording admission is unbounded: every start request is admitted and runs
+  its own recorder process. Recordings preempt builds and topic work as below.
 - `CASSINI_MAX_BUILD_WORKERS=1` is sufficient: builds remain serialized even if
   more queue consumers are configured.
 - `CASSINI_RECORDING_IDLE_GRACE=5s` (or `--recording-idle-grace`) requires a quiet
@@ -71,7 +71,7 @@ This targets capture/background contention and the demo's cache-accounting stall
 It does not eliminate Nextcloud's per-request Basic-auth cost or reserve CPU for
 Talk. Shared-host CPU saturation can still degrade media before a build starts.
 Finalization is serialized, not moved into a separate durable pipeline stage;
-a recording slot remains occupied until finalization exits. Monitor disk space
+a recording counts as active until finalization exits. Monitor disk space
 and queue age: delayed builds retain raw captures longer. In-progress builds
 release memory when cancelled; seals/uploads may briefly overlap a new recording.
 

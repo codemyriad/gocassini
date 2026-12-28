@@ -458,7 +458,6 @@ func TestRunMountsMeetingsContextWithTheFlagResolvedCassiniBin(t *testing.T) {
 func TestLoadConfigUsesCassiniPrefixedWorkerEnvAndBasePath(t *testing.T) {
 	repoRoot := makeFakeOperatorRepoRoot(t)
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
-	t.Setenv("CASSINI_MAX_RECORD_WORKERS", "2")
 	t.Setenv("CASSINI_MAX_BUILD_WORKERS", "3")
 	t.Setenv("CASSINI_OPERATOR_BASE_PATH", "/operator/")
 
@@ -474,9 +473,6 @@ func TestLoadConfigUsesCassiniPrefixedWorkerEnvAndBasePath(t *testing.T) {
 	}
 	if cfg.BasePath != "/operator" {
 		t.Fatalf("basePath = %q, want %q", cfg.BasePath, "/operator")
-	}
-	if cfg.MaxRecordWorkers != 2 {
-		t.Fatalf("maxRecordWorkers = %d, want 2", cfg.MaxRecordWorkers)
 	}
 	if cfg.MaxBuildWorkers != 3 {
 		t.Fatalf("maxBuildWorkers = %d, want 3", cfg.MaxBuildWorkers)
@@ -2243,14 +2239,12 @@ func TestCreateJobRejectsInvalidBody(t *testing.T) {
 	}
 }
 
-func TestCreateJobReturnsBusyWithoutCreatingRow(t *testing.T) {
+func TestCreateJobAdmitsConcurrentRecordings(t *testing.T) {
 	rt, cleanup := newTestRuntime(t)
 	defer cleanup()
 
 	block := make(chan struct{})
-	done := make(chan struct{})
 	rt.recordJobFn = func(ctx context.Context, job Job, req TriggerRequest) (recordResult, error) {
-		defer close(done)
 		<-block
 		runPath := attemptRunPath(rt.cfg.WorkRoot, job.ID, job.CurrentAttemptNumber)
 		bundle, err := PrepareRunBundle(runPath, false)
@@ -2266,30 +2260,29 @@ func TestCreateJobReturnsBusyWithoutCreatingRow(t *testing.T) {
 		return recordResult{ArtifactRunPath: bundle.RootDir, StopReason: "room_empty", ExitCode: intPtr(0), StopDetail: "room empty for 30s after remote participants left"}, nil
 	}
 
-	req1 := httptest.NewRequest(http.MethodPost, "/jobs?provider=nextcloud-talk", strings.NewReader(`{"platform":"nextcloud-talk","url":"https://example.test/one"}`))
-	rec1 := httptest.NewRecorder()
-	rt.jobsHandler(rec1, req1)
-	if rec1.Code != http.StatusAccepted {
-		t.Fatalf("first status = %d, want %d body=%s", rec1.Code, http.StatusAccepted, rec1.Body.String())
+	for i, url := range []string{"https://example.test/one", "https://example.test/two"} {
+		req := httptest.NewRequest(http.MethodPost, "/jobs?provider=nextcloud-talk", strings.NewReader(`{"platform":"nextcloud-talk","url":"`+url+`"}`))
+		rec := httptest.NewRecorder()
+		rt.jobsHandler(rec, req)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("request %d status = %d, want %d body=%s", i+1, rec.Code, http.StatusAccepted, rec.Body.String())
+		}
 	}
 
-	req2 := httptest.NewRequest(http.MethodPost, "/jobs?provider=nextcloud-talk", strings.NewReader(`{"platform":"nextcloud-talk","url":"https://example.test/two"}`))
-	rec2 := httptest.NewRecorder()
-	rt.jobsHandler(rec2, req2)
-	if rec2.Code != http.StatusServiceUnavailable {
-		t.Fatalf("second status = %d, want %d body=%s", rec2.Code, http.StatusServiceUnavailable, rec2.Body.String())
+	if active := rt.schedulingStatus().ActiveRecordings; active != 2 {
+		t.Fatalf("active recordings = %d, want 2", active)
 	}
-
 	jobs, err := rt.store.ListJobs(context.Background())
 	if err != nil {
 		t.Fatalf("ListJobs() error = %v", err)
 	}
-	if len(jobs) != 1 {
-		t.Fatalf("expected exactly one persisted job, got %d", len(jobs))
+	if len(jobs) != 2 {
+		t.Fatalf("expected two persisted jobs, got %d", len(jobs))
 	}
 	close(block)
-	<-done
-	_ = waitForJobState(t, rt.store, jobs[0].ID, "succeeded")
+	for _, job := range jobs {
+		_ = waitForJobState(t, rt.store, job.ID, "succeeded")
+	}
 }
 
 func TestRecordFailureRetainsAttemptRunWithoutCanonicalRun(t *testing.T) {
@@ -2838,7 +2831,6 @@ esac
 		WorkRoot:         filepath.Join(tmp, "jobs"),
 		SiteRoot:         filepath.Join(tmp, "site"),
 		CassiniBin:       cassiniBin,
-		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
 	}, newSupportJournal(filepath.Join(tmp, "jobs")), logger, ioDiscard{}, ioDiscard{})
@@ -2890,7 +2882,6 @@ func newTestRuntimeWithLogger(t *testing.T, logger *log.Logger) (*Runtime, func(
 		WorkRoot:         filepath.Join(tmp, "jobs"),
 		SiteRoot:         filepath.Join(tmp, "site"),
 		CassiniBin:       filepath.Join(repoRoot, "bin", "cassini"),
-		MaxRecordWorkers: 1,
 		MaxBuildWorkers:  1,
 		TalkSharedSecret: "test-recording-secret",
 	}, newSupportJournal(filepath.Join(tmp, "jobs")), logger, ioDiscard{}, ioDiscard{})

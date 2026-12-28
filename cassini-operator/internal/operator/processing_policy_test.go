@@ -52,7 +52,7 @@ func TestAutoUsesBothHostAndCgroupCPUHeadroom(t *testing.T) {
 }
 
 func TestAutoAllowsRecordingOverlapAndPreemptsWithoutFreshHeadroom(t *testing.T) {
-	rt := &Runtime{ctx: context.Background(), cfg: Config{ProcessingPolicy: policyAuto}, recordSlots: make(chan struct{}, 3), autoSampleAt: time.Now(), autoCanStart: true, autoCanContinue: true}
+	rt := &Runtime{ctx: context.Background(), cfg: Config{ProcessingPolicy: policyAuto}, autoSampleAt: time.Now(), autoCanStart: true, autoCanContinue: true}
 	rt.reserveRecordSlot()
 	ctx, release, err := rt.beginBackgroundBuild()
 	if err != nil {

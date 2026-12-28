@@ -108,11 +108,10 @@ func TestNewRuntimeReconcilesPromotionLeftoversAtStartup(t *testing.T) {
 	}
 	defer store.Close()
 	rt := NewRuntime(context.Background(), store, Config{
-		DBPath:           filepath.Join(tmp, "jobs.sqlite3"),
-		WorkRoot:         workRoot,
-		SiteRoot:         siteRoot,
-		MaxRecordWorkers: 1,
-		MaxBuildWorkers:  1,
+		DBPath:          filepath.Join(tmp, "jobs.sqlite3"),
+		WorkRoot:        workRoot,
+		SiteRoot:        siteRoot,
+		MaxBuildWorkers: 1,
 	}, newSupportJournal(workRoot), log.New(io.Discard, "", 0), io.Discard, io.Discard)
 	defer rt.Shutdown()
 

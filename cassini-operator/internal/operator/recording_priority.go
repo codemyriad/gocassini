@@ -11,30 +11,29 @@ var errRecordingPriority = errors.New("build yielded to recording priority")
 // reserveRecordSlot and beginBackgroundBuild share a lock: a new capture
 // cannot race a background build's idle check. Canceling a build kills its
 // process group, releasing model memory rather than freezing it in RAM.
-func (rt *Runtime) reserveRecordSlot() bool {
+//
+// Recording admission is unbounded: every reserve succeeds. This pair stays
+// the single choke point around a recording's lifetime, so a concurrency cap
+// could be reinstated here without touching the call sites.
+func (rt *Runtime) reserveRecordSlot() {
 	rt.priorityMu.Lock()
 	defer rt.priorityMu.Unlock()
-	select {
-	case rt.recordSlots <- struct{}{}:
-		rt.cancelTopicWorkLocked()
-		if rt.processingPolicy() == policyRecordingFirst || (rt.processingPolicy() == policyAuto && (!rt.autoFreshLocked() || !rt.autoCanContinue)) {
-			rt.cancelPriorityWorkLocked()
-		}
-		return true
-	default:
-		return false
+	rt.activeRecordings++
+	rt.cancelTopicWorkLocked()
+	if rt.processingPolicy() == policyRecordingFirst || (rt.processingPolicy() == policyAuto && (!rt.autoFreshLocked() || !rt.autoCanContinue)) {
+		rt.cancelPriorityWorkLocked()
 	}
 }
 
 func (rt *Runtime) releaseRecordSlot() {
 	rt.priorityMu.Lock()
 	defer rt.priorityMu.Unlock()
-	<-rt.recordSlots
+	rt.activeRecordings--
 	rt.lastRecordFinished = time.Now()
 }
 
 func (rt *Runtime) recordingIdleLocked() bool {
-	return len(rt.recordSlots) == 0 && (rt.lastRecordFinished.IsZero() || time.Since(rt.lastRecordFinished) >= rt.cfg.RecordingIdleGrace)
+	return rt.activeRecordings == 0 && (rt.lastRecordFinished.IsZero() || time.Since(rt.lastRecordFinished) >= rt.cfg.RecordingIdleGrace)
 }
 
 // Wait before claiming the durable job. Intentional waiting is neither a
@@ -189,7 +188,6 @@ type statusScheduling struct {
 	Policy                    string  `json:"policy"`
 	RecordingPriority         bool    `json:"recording_priority"`
 	RecordingIdleGraceSeconds float64 `json:"recording_idle_grace_seconds"`
-	RecordWorkers             int     `json:"record_workers"`
 	BuildWorkers              int     `json:"build_workers"`
 	ActiveRecordings          int     `json:"active_recordings"`
 	AutoTelemetryFresh        bool    `json:"auto_telemetry_fresh"`
@@ -205,9 +203,8 @@ func (rt *Runtime) schedulingStatus() statusScheduling {
 		Policy:                    rt.processingPolicy(),
 		RecordingPriority:         rt.processingPolicy() == policyRecordingFirst,
 		RecordingIdleGraceSeconds: rt.cfg.RecordingIdleGrace.Seconds(),
-		RecordWorkers:             rt.cfg.MaxRecordWorkers,
 		BuildWorkers:              rt.cfg.MaxBuildWorkers,
-		ActiveRecordings:          len(rt.recordSlots),
+		ActiveRecordings:          rt.activeRecordings,
 		AutoTelemetryFresh:        rt.autoFreshLocked(),
 		AutoCanStart:              rt.autoCanStart,
 		AutoFreeCPU:               rt.autoFreeCPU,

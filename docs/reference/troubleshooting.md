@@ -67,26 +67,6 @@ See:
 
 - [Configuration reference](./configuration.md)
 
-## The control panel opens, but starting a job fails with `503`
-
-### Meaning
-
-The operator has no free recording slots.
-
-### Why it happens
-
-Recording is admission-controlled by `CASSINI_MAX_RECORD_WORKERS`.
-There is no durable recording queue.
-
-### What to do
-
-- wait for the current recording job to finish
-- or increase `CASSINI_MAX_RECORD_WORKERS`
-
-See:
-
-- [Operator stack](../operator-stack.md)
-
 ## A job becomes `interrupted` after restart
 
 ### Meaning

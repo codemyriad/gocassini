@@ -107,9 +107,7 @@ flowchart TD
 flowchart TD
   A["POST /jobs?provider=nextcloud-talk"] --> B{"provider/body valid?"}
   B -->|no| R1["400 reject\nno job row"]
-  B -->|yes| C{"record slot available?"}
-  C -->|no| R2["503 busy\nno job row"]
-  C -->|yes| D["normalize request\ninsert queued job row + attempt 1"]
+  B -->|yes| D["normalize request\ninsert queued job row + attempt 1"]
   D --> E["start async record work"]
   E --> F["return 202 + job id"]
 ```
@@ -490,7 +488,6 @@ Flags:
 - `--work-root`
 - `--site-root`
 - `--cassini-bin`
-- `--max-record-workers`
 - `--max-build-workers`
 
 Environment:
@@ -499,7 +496,6 @@ Environment:
 - `CASSINI_BIN`
 - `WORK_ROOT`
 - `SITE_ROOT`
-- `MAX_RECORD_WORKERS`
 - `MAX_BUILD_WORKERS`
 
 ## How to run locally
@@ -532,7 +528,6 @@ Startup logs should print lines like:
 - `work_root -> ...`
 - `site_root -> ...`
 - `cassini_bin -> ...`
-- `max_record_workers -> ...`
 - `max_build_workers -> ...`
 
 ### Trigger a live job
@@ -671,8 +666,7 @@ An attempt row stores:
 
 ### Record stage
 
-- capped by `max-record-workers`
-- overflow returns busy and inserts no job row
+- admission is unbounded: every accepted start runs its own recorder at once
 - runs `cassini doctor --target record`
 - runs `cassini record --talk-auth-mode <mode> --call <url> --out <job>--attempt-XXX.run --name <guestName>`
 - forwards optional native Talk target fields `baseURL` / `roomToken` when present

@@ -38,9 +38,7 @@ func topicTestStartRecordingAt(t *testing.T, s *topicsService, at int) *[]int {
 		if i != at {
 			return
 		}
-		if !s.rt.reserveRecordSlot() {
-			t.Fatal("no record slot")
-		}
+		s.rt.reserveRecordSlot()
 		t.Cleanup(s.rt.releaseRecordSlot)
 	}
 	return &reached
