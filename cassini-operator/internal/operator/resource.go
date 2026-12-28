@@ -115,6 +115,18 @@ func (l resourceLimits) threadBudgetFor(cpus int) int {
 	}
 }
 
+// recognizerThreads is the CPU thread count for one recognizer. On amd64,
+// Parakeet is slower with two threads on a core than with one, and uses much
+// more CPU time. The recorder already limits Cohere itself, and other
+// architectures are unmeasured.
+func (l resourceLimits) recognizerThreads(arch, model string) int {
+	n := l.threadBudget()
+	if arch == "amd64" && n > 1 && strings.HasPrefix(model, "parakeet-") {
+		return physicalCoreLimit(cpuTopologyFiles, n)
+	}
+	return n
+}
+
 // resourceUnavailableError marks resource admission failures. The build worker
 // either restores transient capacity pressure to the durable queue or preserves
 // a permanent/exhausted condition in a visible, manually rerunnable blocked
@@ -221,7 +233,7 @@ func (l resourceLimits) applyToEnv(env []string, device, model string) ([]string
 		env = setEnvKey(env, envSTTDevice, "cpu")
 		// Cores minus the reserve: a CPU transcription is the one workload that
 		// would otherwise pin every core on the host running Nextcloud + Talk.
-		env = setEnvKey(env, envSTTNumThreads, strconv.Itoa(l.threadBudget()))
+		env = setEnvKey(env, envSTTNumThreads, strconv.Itoa(l.recognizerThreads(runtime.GOARCH, model)))
 		return env, nil
 	}
 

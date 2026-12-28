@@ -8,12 +8,13 @@ import (
 	"strings"
 )
 
-var speakerCPUFiles fs.FS = os.DirFS("/")
+var cpuTopologyFiles fs.FS = os.DirFS("/")
 
-// speakerCoreLimit counts physical cores available to this process. A
-// container can have a sparse CPU set and a separate, smaller CPU quota.
+// physicalCoreLimit lowers a thread budget to the physical cores available to
+// this process. A container can have a sparse CPU set and a separate, smaller
+// CPU quota.
 // Keep the original budget unless we can account for every allowed CPU.
-func speakerCoreLimit(files fs.FS, budget int) int {
+func physicalCoreLimit(files fs.FS, budget int) int {
 	status, err := fs.ReadFile(files, "proc/self/status")
 	if err != nil {
 		return budget
