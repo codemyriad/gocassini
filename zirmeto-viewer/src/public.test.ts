@@ -96,7 +96,7 @@ describe("embedStylesheetHref", () => {
 describe("the embed's published names", () => {
   it("are the ones ATTRIBUTES.md documents", () => {
     expect(ELEMENT_NAME).toBe("cassini-meeting");
-    expect(BADGE_HREF).toBe("https://gocassini.com");
+    expect(BADGE_HREF).toBe("https://nextcloud.zirmeto.talk");
     expect(badgeText()).toBe("Recorded with Zirmeto");
     expect(PLAYBACK_ERROR_EVENT).toBe("playbackerror");
     expect(attributesDoc).toContain("`playbackerror`");

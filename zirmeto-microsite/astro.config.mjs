@@ -63,7 +63,7 @@ function remarkGithubAlerts() {
 }
 
 export default defineConfig({
-  site: "https://gocassini.com",
+  site: "https://nextcloud.zirmeto.talk",
   base: process.env.BASE_PATH,
   integrations: [mdx(), sitemap()],
   markdown: {

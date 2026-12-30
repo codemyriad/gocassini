@@ -16,7 +16,7 @@ maintainer tasks handled at release time (see [Releases](#releases)).
 
 The app's words are translated on [Weblate](https://weblate.codemyriad.io/projects/cassini/).
 To add or change a string in code, see [docs/translations.md](docs/translations.md).
-To help translate, see [Help translate Zirmeto](https://gocassini.com/docs/guides/translate).
+To help translate, see [Help translate Zirmeto](https://nextcloud.zirmeto.talk/docs/guides/translate).
 
 ## Secrets
 

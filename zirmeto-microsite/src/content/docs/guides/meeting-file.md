@@ -42,7 +42,7 @@ Nextcloud user id of each mark's author, and it carries the speaker names.
 ## The specification
 
 The format is an open specification at
-[format.gocassini.com](https://format.gocassini.com). Read it if you are writing
+[format.zirmeto.talk](https://format.zirmeto.talk). Read it if you are writing
 something that produces or consumes these files.
 
 What Zirmeto itself writes, including the manifest layout and the annotation

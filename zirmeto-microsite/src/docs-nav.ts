@@ -35,6 +35,6 @@ export const docsNav: NavSection[] = [
 
 /** Links under the sidebar nav, outside the page order above. */
 export const docsNavFooter: NavItem[] = [
-  { label: "The meeting file format", slug: "https://format.gocassini.com" },
+  { label: "The meeting file format", slug: "https://format.zirmeto.talk" },
   { label: "GitHub", slug: "https://github.com/codemyriad/zirmeto-nc" },
 ];

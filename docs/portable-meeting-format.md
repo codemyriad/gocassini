@@ -4,7 +4,7 @@ Date: 2026-09-02
 
 Status: published, version 1
 
-The published specification at <https://format.gocassini.com/> is the
+The published specification at <https://format.zirmeto.talk/> is the
 portable meeting contract. A portable meeting is one normal `.opus` file that
 plays in ordinary audio software and also carries the meeting transcript,
 speaker roster, provenance, summary metadata, and attachments.

@@ -17,7 +17,7 @@
 #   - replaces main's release notes for the version (docs/release-notes.md),
 #     usually its draft, with the entries as tagged. The release commit took
 #     them out of draft, and the site deploys from main, so this is what puts
-#     them on gocassini.com;
+#     them on nextcloud.zirmeto.talk;
 #   - when main's version isn't above the release, sets it to the next minor's
 #     X.(Y+1).0-alpha.0: the untagged version main is developing
 #     (docs/release.md#mains-version).

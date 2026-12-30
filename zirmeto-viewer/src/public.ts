@@ -47,7 +47,7 @@ export const ELEMENT_NAME = "cassini-meeting";
 // Where the badge points. An embed is the one artifact that travels to people
 // who have never heard of Zirmeto, on pages we do not control, so it says what
 // produced what they are reading.
-export const BADGE_HREF = "https://gocassini.com";
+export const BADGE_HREF = "https://nextcloud.zirmeto.talk";
 // In the language the embed is showing (embedLanguages).
 export const badgeText = (): string => get(LL).viewer.embed.badge();
 

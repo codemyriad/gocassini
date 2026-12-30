@@ -52,7 +52,7 @@ document.querySelector("cassini-meeting")
 ## The badge
 
 An embed carries a small "Recorded with Zirmeto" footer linking to
-`gocassini.com`, shown by default. It is the only thing on the page that says
+`nextcloud.zirmeto.talk`, shown by default. It is the only thing on the page that says
 what produced the recording, to readers who have no other way to find out.
 
 Remove it with `hide-badge`:
