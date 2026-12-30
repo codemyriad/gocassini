@@ -110,14 +110,14 @@ jobs:
             changed="$(git diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA")"
             # The SHAs let a release sync's version-only info.xml bump skip
             # the suites (D-915); the image workflow still checks the manifest.
-            suite="$(printf '%s\n' "$changed" | ./scripts/classify-image-relevance.sh --ci-suite --base "$BASE_SHA" --head "$HEAD_SHA")"
+            suite="$(./scripts/classify-image-relevance.sh --ci-suite --base "$BASE_SHA" --head "$HEAD_SHA" <<<"$changed")"
             # The classifier's tests are in the suites it would skip.
             if grep -qxF 'scripts/classify-image-relevance.sh' <<<"$changed"; then
               suite=true
             fi
             recorder=false
             if [[ "$suite" == true ]]; then
-              recorder="$(printf '%s\n' "$changed" | ./scripts/classify-recorder-integration-relevance.sh)"
+              recorder="$(./scripts/classify-recorder-integration-relevance.sh <<<"$changed")"
             fi
           fi
           # Fork checks (D-922): the integration jobs stay with the PR run.
