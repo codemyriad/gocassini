@@ -93,7 +93,7 @@ The public sample meeting:
 cd zirmeto-viewer
 mkdir -p exports/sample
 curl -L -o exports/sample/zirmeto-final-moments.opus \
-  https://format.gocassini.com/demo/zirmeto-final-moments.opus
+  https://format.gocassini.com/demo/cassini-final-moments.opus
 node ./scripts/export-static-meetings.mjs \
   --source-dir exports/sample --output-dir exports/viewer-demo
 ```
