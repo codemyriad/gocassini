@@ -16,7 +16,7 @@ Nextcloud Talk calls, recorded and transcribed on your own hardware. Build on ev
 - 📝 **A name on every line.** Each Talk participant becomes a named speaker, so transcripts show real names. If several people share one laptop, Zirmeto can separate their voices and you label each one.
 - 🔎 **Search and tags** across all your meetings.
 - 💬 **Ask your meetings.** Optional summaries and questions across meetings, once you connect a language model, local or hosted.
-- 📦 **Check every word, keep every meeting.** Each meeting is one audio file that any player opens, with its transcript and summary inside. Listen while you read to verify what was said. The [format is open](https://format.gocassini.com), so your archive stays readable without Zirmeto.
+- 📦 **Check every word, keep every meeting.** Each meeting is one audio file that any player opens, with its transcript and summary inside. Listen while you read to verify what was said. The [format is open](https://format.zirmeto.talk), so your archive stays readable without Zirmeto.
 - 🔒 **Access follows the Talk room.** The people, groups and Teams in a room can open its meetings: recordings, transcripts and summaries. Search, tags and the CLI only reach meetings you can open.
 - 🗑️ **Keep the words, drop the audio.** Publish meetings as transcripts only and keep nothing on the server. Or set how long audio, video and published meetings are kept.
 - 🩺 **Run it from inside Nextcloud.** Setup, transcription models, storage and health checks all live in the app. The Doctor checklist tells administrators whether recording will work and fixes what it can.
@@ -39,11 +39,11 @@ Nextcloud Talk calls, recorded and transcribed on your own hardware. Build on ev
 
 ## What leaves your server
 
-Recordings and transcripts never leave your hardware. When an administrator installs a transcription model, the server downloads it from `dist.zirmeto.talk`; nothing about your meetings is sent. If you configure a language model, transcript text goes to it for summaries and for questions people ask in the app. Nothing else is sent, and there is no telemetry. [Full privacy note](https://gocassini.com/docs/guides/privacy/).
+Recordings and transcripts never leave your hardware. When an administrator installs a transcription model, the server downloads it from `dist.zirmeto.talk`; nothing about your meetings is sent. If you configure a language model, transcript text goes to it for summaries and for questions people ask in the app. Nothing else is sent, and there is no telemetry. [Full privacy note](https://nextcloud.zirmeto.talk/docs/guides/privacy/).
 
 ## Listen to it in action
 
-Listen to our [Nextcloud Conference 2026 talk](https://gocassini.com/nextcloud-conf-2026), played back in Zirmeto's own viewer with its transcript, summary and tags.
+Listen to our [Nextcloud Conference 2026 talk](https://nextcloud.zirmeto.talk/nextcloud-conf-2026), played back in Zirmeto's own viewer with its transcript, summary and tags.
 
 ## Support
 
@@ -89,13 +89,13 @@ Summaries and questions use whichever language model you connect, so their ratin
   <author homepage="https://codemyriad.io">Codemyriad</author>
   <namespace>Zirmeto</namespace>
   <documentation>
-    <user>https://gocassini.com/docs</user>
-    <admin>https://gocassini.com/docs/getting-started/install/</admin>
+    <user>https://nextcloud.zirmeto.talk/docs</user>
+    <admin>https://nextcloud.zirmeto.talk/docs/getting-started/install/</admin>
   </documentation>
   <category>social</category>
   <category>ai</category>
   <category>integration</category>
-  <website>https://gocassini.com</website>
+  <website>https://nextcloud.zirmeto.talk</website>
   <bugs>https://github.com/codemyriad/zirmeto-nc/issues</bugs>
   <repository>https://github.com/codemyriad/zirmeto-nc</repository>
 

@@ -13,7 +13,7 @@ copies of those dictionaries in [Weblate](https://weblate.codemyriad.io/projects
 Every language ships with the app, so a translation reaches readers in the
 next release.
 
-Translators don't need this page. Their guide is [Help translate Zirmeto](https://gocassini.com/docs/guides/translate)
+Translators don't need this page. Their guide is [Help translate Zirmeto](https://nextcloud.zirmeto.talk/docs/guides/translate)
 (source: `zirmeto-microsite/src/content/docs/guides/translate.md`).
 
 ## What is translated

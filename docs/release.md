@@ -185,7 +185,7 @@ It adds the tagged `## [0.2.1]` section to `CHANGELOG.md` in version order,
 deletes the fragments that release consumed, replaces main's draft of the
 release notes with the published entry, and moves main's version above the
 release when needed (see [Main's version](#mains-version)). The site deploys
-from main, so the notes appear on gocassini.com when this PR merges.
+from main, so the notes appear on nextcloud.zirmeto.talk when this PR merges.
 `prepare-release.sh` prints these commands after a cut on a release branch. Once
 a stable release publishes, also roll `canary_image` in
 `ci/nextcloud-compatibility.json` to the new `<version>@sha256:...` CPU index

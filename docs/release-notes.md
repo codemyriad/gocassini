@@ -8,7 +8,7 @@ Zirmeto has two changelogs, written for different readers.
 | Reader | developers, and operators debugging an upgrade | administrators deciding whether to upgrade, and the people who use Zirmeto |
 | Written | in each PR, one fragment per change | once per release, at release time |
 | Says | every change, in detail | what someone will notice, and what they have to do |
-| Shown | the repository | [gocassini.com/changelog](https://gocassini.com/changelog), the GitHub release, the App Store's changelog |
+| Shown | the repository | [nextcloud.zirmeto.talk/changelog](https://nextcloud.zirmeto.talk/changelog), the GitHub release, the App Store's changelog |
 
 Fragments stay as they are: precise, one per PR. Release notes are written
 from them, not instead of them. Writing them is an editing job. It reads a
@@ -55,7 +55,7 @@ main, backported to the release branch, published there, and brought back.
    Read it before you push.
 7. **Bring it back.** `./scripts/sync-release-to-main.sh` puts the notes on
    main as tagged, out of draft, with the release's `CHANGELOG.md` section. The
-   site deploys from main, so the notes appear on gocassini.com when that PR
+   site deploys from main, so the notes appear on nextcloud.zirmeto.talk when that PR
    merges.
 
 `./scripts/user-release-notes.sh --version <v>` prints a version's notes,

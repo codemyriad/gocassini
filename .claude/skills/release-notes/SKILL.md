@@ -1,6 +1,6 @@
 ---
 name: release-notes
-description: Draft or review Zirmeto's user-facing release notes — the curated summary of a release shown on gocassini.com/changelog, the GitHub release and the App Store, as opposed to the per-PR developer CHANGELOG.md. Use when asked to write, draft, update or review release notes, "what's new", or the public changelog for a version, or when prepare-release.sh refuses a stable version for missing user-facing notes.
+description: Draft or review Zirmeto's user-facing release notes — the curated summary of a release shown on nextcloud.zirmeto.talk/changelog, the GitHub release and the App Store, as opposed to the per-PR developer CHANGELOG.md. Use when asked to write, draft, update or review release notes, "what's new", or the public changelog for a version, or when prepare-release.sh refuses a stable version for missing user-facing notes.
 ---
 
 # Drafting user-facing release notes

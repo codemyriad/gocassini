@@ -52,7 +52,7 @@ Each published meeting is one ordinary `.opus` file. Any audio player plays it.
 
 The transcript, speaker names, summary and tags travel inside the same file, so a meeting you copy off your server is still a complete meeting, and it stays readable without Zirmeto.
 
-The format is an open specification at [format.gocassini.com](https://format.gocassini.com).
+The format is an open specification at [format.zirmeto.talk](https://format.zirmeto.talk).
 
 What Zirmeto writes is described in [docs/portable-meeting-format.md](docs/portable-meeting-format.md).
 
