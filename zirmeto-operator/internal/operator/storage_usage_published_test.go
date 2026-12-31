@@ -68,8 +68,8 @@ func TestPublishedStoragePublicationAndMetadataDates(t *testing.T) {
 	entries := []davSizeEntry{
 		{relPath: ncRecordingsRoot + "/meetings/known.json", size: 10, fileID: 1},
 		{relPath: ncRecordingsRoot + "/meetings/orphan.opus", size: 20, fileID: 2},
-		{relPath: "Zirmeto/Recordings/meetings/created.json", size: 30, fileID: 3},
-		{relPath: "Zirmeto/Recordings/meetings/known.json", size: 40, fileID: 4},
+		{relPath: "Cassini/Recordings/meetings/created.json", size: 30, fileID: 3},
+		{relPath: "Cassini/Recordings/meetings/known.json", size: 40, fileID: 4},
 		{relPath: ncRecordingsRoot + "/catalog.json", size: 50},
 		{relPath: ncRecordingsRoot + "/meetings/known.opus", size: 60},
 	}
@@ -190,7 +190,7 @@ func TestPublishedStorageRefreshReconcilesSuccessfulRoots(t *testing.T) {
 				case ncRecordingsRoot + "/meetings":
 					w.WriteHeader(207)
 					fmt.Fprint(w, davSizesXML(root, true, 0, root+"/known.opus", false, 10))
-				case "Zirmeto/Recordings":
+				case "Cassini/Recordings":
 					if failLegacy {
 						w.WriteHeader(503)
 						return

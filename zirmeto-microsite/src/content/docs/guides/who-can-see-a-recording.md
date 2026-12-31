@@ -160,7 +160,7 @@ can see recordings**, and on `/operator/status` as `recordings_access`.
 
 ## Recordings from before direct shares
 
-Older installs kept recordings in a Team folder or in `ZirmetoNoACL`. Zirmeto
+Older installs kept recordings in a Team folder or in `CassiniNoACL`. Zirmeto
 does not move those automatically. The
 [cutover steps](https://github.com/codemyriad/zirmeto-nc/blob/main/docs/direct-shares-cutover.md)
 show how to move them into `ZirmetoRecordings/meetings` and share them.

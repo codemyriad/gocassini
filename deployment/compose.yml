@@ -1,5 +1,7 @@
 services:
-  zirmeto-operator:
+  # Service names keep their Cassini form: renaming them would leave the old
+  # containers running beside the new ones on an upgraded stack.
+  cassini-operator:
     build:
       context: ..
       dockerfile: deployment/Dockerfile.operator
@@ -49,13 +51,13 @@ services:
   # ExApp at /viewer), not a separate SPA. Its old Dockerfile.control-panel is
   # gone too.
 
-  zirmeto-viewer:
+  cassini-viewer:
     build:
       context: ..
       dockerfile: deployment/Dockerfile.viewer
     restart: unless-stopped
     depends_on:
-      - zirmeto-operator
+      - cassini-operator
     ports:
       - "${CASSINI_PUBLISH_ADDRESS:-127.0.0.1}:${CASSINI_VIEWER_PORT:-8765}:8765"
     volumes:

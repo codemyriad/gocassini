@@ -230,7 +230,7 @@
   // Tags join the promise only where there are any. An install with no tags
   // yet would otherwise offer to search something that cannot match, which is
   // the same empty promise searchOffered exists to avoid.
-  const TAGS_SEARCHABLE_KEY = "zirmeto:list:tags-searchable";
+  const TAGS_SEARCHABLE_KEY = "cassini:list:tags-searchable";
   let rememberedTagsSearchable = false;
   try {
     rememberedTagsSearchable = localStorage.getItem(TAGS_SEARCHABLE_KEY) === "1";

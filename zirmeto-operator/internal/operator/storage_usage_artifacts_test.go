@@ -51,9 +51,9 @@ func TestDetailedStorageUsageCombinesPublishedAndDirectoryFormats(t *testing.T) 
 		switch root {
 		case "ZirmetoRecordings":
 			_, _ = w.Write([]byte(davSizesXML(root, true, 0, root+"/published.opus", false, 31)))
-		case "ZirmetoNoACL/Recordings":
+		case "CassiniNoACL/Recordings":
 			_, _ = w.Write([]byte(davSizesXML(root, true, 0, root+"/default.opus", false, 23)))
-		case "Zirmeto/Recordings":
+		case "Cassini/Recordings":
 			_, _ = w.Write([]byte(davSizesXML(root, true, 0, root+"/controlled.opus", false, 29)))
 		default:
 			w.WriteHeader(http.StatusNotFound)

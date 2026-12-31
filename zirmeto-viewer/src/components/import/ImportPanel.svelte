@@ -87,8 +87,8 @@
   // "Clear finished" hides done/canceled rows in THIS browser only, and the
   // failures already seen stop alerting. Plain per-viewer conveniences: absent
   // or blocked storage simply shows them again.
-  const CLEARED_KEY = "zirmeto.imports.cleared.v1";
-  const SEEN_KEY = "zirmeto.imports.seenFailures.v1";
+  const CLEARED_KEY = "cassini.imports.cleared.v1";
+  const SEEN_KEY = "cassini.imports.seenFailures.v1";
   let cleared: Set<string> = readSet(CLEARED_KEY);
   let seenFailures: Set<string> = readSet(SEEN_KEY);
 

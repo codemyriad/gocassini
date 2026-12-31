@@ -73,7 +73,7 @@ describe("Storage usage API", () => {
     const fetchMock = vi.fn(async () => reply({
       measured_at: "2026-09-23T12:00:00Z",
       duration_ms: 8.5,
-      published: [{ id: "default", label: "Default storage mode", location: "ZirmetoNoACL/Recordings", bytes: 12 }],
+      published: [{ id: "default", label: "Default storage mode", location: "CassiniNoACL/Recordings", bytes: 12 }],
       directories: [{
         id: "current",
         label: "Working archive",

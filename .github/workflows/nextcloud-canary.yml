@@ -44,6 +44,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: release/0.5
+      - name: Pin the frozen image in the release line's policy
+        # release/0.5's own policy file may pin an older release; the preview
+        # manifest is taken from the pinned image's tag, so both must agree.
+        env:
+          IMAGE: ${{ needs.select.outputs.image }}
+        run: |
+          jq --arg image "$IMAGE" '.canary_image = $image' ci/nextcloud-compatibility.json > "$RUNNER_TEMP/policy.json"
+          mv "$RUNNER_TEMP/policy.json" ci/nextcloud-compatibility.json
+          python3 scripts/nextcloud_compatibility.py validate
       - uses: ./.github/actions/compatibility-tools
       - uses: docker/setup-buildx-action@v4
       - name: Load frozen Zirmeto artifact

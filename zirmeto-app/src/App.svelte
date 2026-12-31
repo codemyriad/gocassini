@@ -299,7 +299,7 @@
   let themeMode: "saturn-light" | "saturn-dark" = "saturn-light";
 
   // Same key zirmeto-viewer's App persists its theme under.
-  const THEME_STORAGE_KEY = "zirmeto-theme";
+  const THEME_STORAGE_KEY = "cassini-theme";
   function resolveThemeMode(): "saturn-light" | "saturn-dark" {
     // Agree with the viewer's own theme resolution so the operator surface
     // matches browse: honour the stored preference first, else the OS

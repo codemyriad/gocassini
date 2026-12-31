@@ -86,8 +86,8 @@
   $: tagRows = tags ? matchTags(tags, "") : null;
 
   const SWAP_MS = 200;
-  const ROOMS_KEY = "zirmeto:rail:rooms";
-  const TAGS_KEY = "zirmeto:rail:tags";
+  const ROOMS_KEY = "cassini:rail:rooms";
+  const TAGS_KEY = "cassini:rail:tags";
   const SKELETON_WIDTHS = [62, 48, 70, 54, 40, 66, 58, 44];
 
   function reviewTitle(count: number | null, room: string): string {

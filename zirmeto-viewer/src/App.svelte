@@ -348,7 +348,7 @@
   $: canDelete = Boolean(dataProvider.deleteMeeting);
 
   type ThemeMode = "saturn-light" | "saturn-dark";
-  const THEME_STORAGE_KEY = "zirmeto-theme";
+  const THEME_STORAGE_KEY = "cassini-theme";
   let themeMode: ThemeMode = "saturn-light";
   // theme + theme-switching live on the .zirmeto-root wrapper (data-theme /
   // class:theme-switching), NOT on document.documentElement — in the embedded
