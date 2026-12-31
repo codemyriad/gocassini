@@ -88,10 +88,9 @@ jobs:
 
   # Deploy what the build job tested. `wrangler deploy` reads wrangler.jsonc
   # (Worker name, account, custom domains) and uploads ./dist as static assets.
-  # Needs the CLOUDFLARE_API_TOKEN secret of the environment below: an
-  # account token on the Code Myriad account with Workers Scripts: Edit, and
-  # Workers Routes: Edit on the gocassini.com and zirmeto.talk zones. The
-  # environment keeps its old name because the secret lives in it.
+  # Needs the CLOUDFLARE_API_TOKEN repository secret: an account token on the
+  # Code Myriad account with Workers Scripts: Edit, and Workers Routes: Edit
+  # on the gocassini.com and zirmeto.talk zones.
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, embed]
