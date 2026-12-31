@@ -1476,7 +1476,7 @@ harness/runtime/seed/prod/
 contain confidential production data and should stay out of commits and shared
 artifacts. Use separate directories for different captures.
 
-New pulls write a `zirmeto.seed.pack.v2` manifest with SHA-256
+New pulls write a `cassini.seed.pack.v2` manifest with SHA-256
 hashes, remote ETags, selection/completeness information, and the annotation
 policy. Resume skips a recording only when its strong ETag and local hash match;
 servers without ETags are downloaded again. A failed/partial v2 pull must be

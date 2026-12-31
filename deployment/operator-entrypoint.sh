@@ -4,15 +4,15 @@ set -euo pipefail
 export CASSINI_LIB_DIR="${CASSINI_LIB_DIR:-/opt/zirmeto/lib}"
 export LD_LIBRARY_PATH="${CASSINI_LIB_DIR}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-SITE_ROOT="${CASSINI_OPERATOR_SITE_ROOT:-/srv/zirmeto-site/published}"
+SITE_ROOT="${CASSINI_OPERATOR_SITE_ROOT:-/srv/cassini-site/published}"
 SITE_PARENT="$(dirname "$SITE_ROOT")"
 SITE_NAME="$(basename "$SITE_ROOT")"
 
 mkdir -p \
-  /var/lib/zirmeto-operator \
-  /var/lib/zirmeto-operator/jobs \
-  /var/lib/zirmeto-operator/cache \
-  /var/lib/zirmeto-operator/tmp \
+  /var/lib/cassini-operator \
+  /var/lib/cassini-operator/jobs \
+  /var/lib/cassini-operator/cache \
+  /var/lib/cassini-operator/tmp \
   "$SITE_ROOT"
 
 # Seeded-site sentinel is catalog.json, not index.html (D-531): a lightweight
@@ -42,7 +42,7 @@ if [[ ! -f "$SITE_ROOT/catalog.json" ]]; then
   "meetings": []
 }
 EOF
-  cat > "$SITE_ROOT/zirmeto.json" <<EOF
+  cat > "$SITE_ROOT/cassini.json" <<EOF
 {
   "kind": "site",
   "version": "cassini.site.v1",

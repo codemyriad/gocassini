@@ -320,8 +320,8 @@ func (rt *Runtime) executeRecordCLI(_ context.Context, job Job, req TriggerReque
 		}
 		return result, fmt.Errorf("zirmeto-nc record: %w", runErr)
 	}
-	if _, err := os.Stat(filepath.Join(runPath, "zirmeto.json")); err != nil {
-		return result, fmt.Errorf("record output missing zirmeto.json: %w", err)
+	if _, err := os.Stat(filepath.Join(runPath, "cassini.json")); err != nil {
+		return result, fmt.Errorf("record output missing cassini.json: %w", err)
 	}
 	if seen, seenErr := readSeenParticipants(filepath.Join(runPath, "seen-participants.json")); seenErr != nil {
 		if !os.IsNotExist(seenErr) {

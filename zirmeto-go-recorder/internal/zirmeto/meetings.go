@@ -61,7 +61,7 @@ const (
 	// of Nextcloud Files. Its absence on a 200 means the reply came from
 	// somewhere else — a dev operator serving a local archive with no access
 	// control — which is worth telling the caller about.
-	meetingsSourceHeader = "X-Zirmeto-Meeting-Source"
+	meetingsSourceHeader = "X-Cassini-Meeting-Source"
 
 	// ncFilesSourceValue is the only value the app sets, meaning the bytes were
 	// served out of Nextcloud Files with per-caller permissions applied.

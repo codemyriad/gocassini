@@ -453,7 +453,7 @@ func (s *insightService) perform(ctx context.Context, run InsightRun) InsightOut
 }
 
 // stageBundle downloads the run's meetings as the requester and renders them
-// into one zirmeto.meetings.context.v1 bundle on disk.
+// into one cassini.meetings.context.v1 bundle on disk.
 //
 // Access is re-resolved on every attempt rather than trusted from the create: a
 // retry can be minutes or days later, and a meeting the requester could read then

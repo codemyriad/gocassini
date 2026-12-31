@@ -180,10 +180,10 @@ write_recording() {
   else
     printf 'fake recording\n' > "$out/recording.mkv"
   fi
-  cat > "$out/zirmeto.json" <<EOF
+  cat > "$out/cassini.json" <<EOF
 {
   "kind": "run",
-  "version": "zirmeto.run.v1",
+  "version": "cassini.run.v1",
   "created_at_utc": "$(now_utc)",
   "state": "ready",
   "stage": "ready",
@@ -201,7 +201,7 @@ write_meeting() {
   local out="$1"
   mkdir -p "$out"
   printf 'D-263 lifecycle meeting\n' > "$out/transcript.txt"
-  cat > "$out/zirmeto.json" <<EOF
+  cat > "$out/cassini.json" <<EOF
 {
   "kind": "meeting",
   "version": "cassini.meeting.v1",
@@ -221,7 +221,7 @@ write_site() {
   local out="$1"
   mkdir -p "$out"
   printf '<!doctype html><title>D-263 lifecycle</title><h1>D-263 lifecycle</h1>\n' > "$out/index.html"
-  cat > "$out/zirmeto.json" <<EOF
+  cat > "$out/cassini.json" <<EOF
 {
   "kind": "site",
   "version": "cassini.site.v1",

@@ -168,7 +168,7 @@ func (rt *Runtime) executeRefineCLI(ctx context.Context, task buildTask, doc spe
 	if err != nil {
 		return meetingPath, err
 	}
-	if _, err := os.Stat(filepath.Join(source, "zirmeto.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(source, "cassini.json")); err != nil {
 		return meetingPath, fmt.Errorf("refine needs the job's published meeting: %w", err)
 	}
 	if unpublished, err := rt.speakerBuildUnpublished(ctx, task.JobID, readSpeakerMeeting(source).builtBy); err != nil {
@@ -189,8 +189,8 @@ func (rt *Runtime) executeRefineCLI(ctx context.Context, task buildTask, doc spe
 	if err := rt.applySpeakerEdits(ctx, task, meetingPath, doc, rewriteSummary, logFile); err != nil {
 		return meetingPath, err
 	}
-	if _, err := os.Stat(filepath.Join(meetingPath, "zirmeto.json")); err != nil {
-		return meetingPath, fmt.Errorf("refine output missing zirmeto.json: %w", err)
+	if _, err := os.Stat(filepath.Join(meetingPath, "cassini.json")); err != nil {
+		return meetingPath, fmt.Errorf("refine output missing cassini.json: %w", err)
 	}
 	return meetingPath, nil
 }

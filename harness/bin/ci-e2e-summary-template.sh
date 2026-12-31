@@ -266,7 +266,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, fake_dir)
 import fake_llm  # noqa: E402  the canned sentence comes from the fake itself
 
-# One meeting prints as a single zirmeto.meetings.context.v1 document; several
+# One meeting prints as a single cassini.meetings.context.v1 document; several
 # as {"meetings": [...]}.
 document = json.load(open(context_path))
 meetings = document["meetings"] if "meetings" in document else [document]

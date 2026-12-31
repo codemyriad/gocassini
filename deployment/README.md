@@ -123,8 +123,8 @@ By default the bundle uses Docker-managed named volumes:
 The operator state volume also retains installed transcription models and VAD.
 Transcription defaults to Off. See [model configuration and offline pack/import](../docs/proposals/optional-transcription-model-storage/implementation.md).
 
-The shared published-site storage is mounted at `/srv/zirmeto-site`.
-The live deployed site is the child directory `/srv/zirmeto-site/published`, so the operator can atomically swap `published/` during promotion while the viewer mounts the same shared storage read-only.
+The shared published-site storage is mounted at `/srv/cassini-site`.
+The live deployed site is the child directory `/srv/cassini-site/published`, so the operator can atomically swap `published/` during promotion while the viewer mounts the same shared storage read-only.
 
 ## Operator startup (site seeding)
 
@@ -135,7 +135,7 @@ Before starting the operator process, the operator container's entrypoint prepar
 3. migrates an older flat site layout into `published/` when necessary;
 4. seeds an initial empty live site if `published/catalog.json` is missing.
 
-The seeded site is minimal but complete — `index.html`, `assets/`, an empty `catalog.json`, and a site-level `zirmeto.json` — so the viewer starts and serves an empty catalog before any meeting has been published.
+The seeded site is minimal but complete — `index.html`, `assets/`, an empty `catalog.json`, and a site-level `cassini.json` — so the viewer starts and serves an empty catalog before any meeting has been published.
 
 The seeded-site check uses `catalog.json` (not `index.html`) as its sentinel: `zirmeto-nc publish` is lightweight by default and writes `catalog.json` + `meetings/` without a viewer shell, so gating on `index.html` would treat a real published site as unseeded and wipe it. In this standalone compose deployment the sibling `zirmeto-viewer` (nginx) serves the shell from the shared volume, so the operator image sets `CASSINI_PUBLISH_REBUILD_VIEWER=1` to keep publish self-contained (shell embedded). The Nextcloud ExApp image leaves this unset and serves the shell from the image instead (`CASSINI_VIEWER_DIST`).
 

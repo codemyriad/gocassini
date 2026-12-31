@@ -67,13 +67,13 @@ func SetMeetingBundleRoom(bundleDir, title, roomToken, roomName, jobID string, a
 	return setMeetingBundleFields(bundleDir, fields)
 }
 
-// setMeetingBundleFields merges non-blank fields into a bundle's zirmeto.json.
+// setMeetingBundleFields merges non-blank fields into a bundle's cassini.json.
 // The rewrite goes through a generic map so fields the operator's
 // MeetingBundleManifest copy does not know about survive, and lands via
 // temp-file rename so a concurrent reader (a publish scan) never sees a torn
 // manifest.
 func setMeetingBundleFields(bundleDir string, fields map[string]any) error {
-	manifestPath := filepath.Join(bundleDir, "zirmeto.json")
+	manifestPath := filepath.Join(bundleDir, "cassini.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		return fmt.Errorf("read meeting bundle manifest: %w", err)
@@ -108,7 +108,7 @@ func setMeetingBundleFields(bundleDir string, fields map[string]any) error {
 }
 
 func LoadMeetingBundleManifest(path string) (MeetingBundleManifest, bool, error) {
-	manifestPath := filepath.Join(path, "zirmeto.json")
+	manifestPath := filepath.Join(path, "cassini.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		if os.IsNotExist(err) {

@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const receiptName = ".zirmeto-model.json"
+const receiptName = ".cassini-model.json"
 const reserveBytes = int64(256 << 20)
 
 type Progress struct {

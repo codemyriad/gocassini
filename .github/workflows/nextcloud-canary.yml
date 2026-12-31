@@ -37,7 +37,13 @@ jobs:
       max-parallel: 2
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     steps:
+      # The frozen image is still the last Cassini release, whose app id is
+      # gocassini. Main's harness now installs and checks an app called
+      # zirmeto, so the run uses the harness from the Cassini release line.
+      # Switch back to main once canary_image pins a Zirmeto release.
       - uses: actions/checkout@v7
+        with:
+          ref: release/0.5
       - uses: ./.github/actions/compatibility-tools
       - uses: docker/setup-buildx-action@v4
       - name: Load frozen Zirmeto artifact
@@ -77,7 +83,7 @@ jobs:
         run: |
           report="$RUNNER_TEMP/canary/result/compatibility.json"
           if [[ -f "$report" ]]; then
-            jq -r '"Result: **\(.result)**. Frozen Zirmeto: `\(.observed.zirmeto.config_id // "not observed")`", "", (.checks | to_entries[] | "- \(.key): \(.value)")' "$report" >> "$GITHUB_STEP_SUMMARY"
+            jq -r '"Result: **\(.result)**. Frozen Zirmeto: `\((.observed.zirmeto // .observed.cassini).config_id // "not observed")`", "", (.checks | to_entries[] | "- \(.key): \(.value)")' "$report" >> "$GITHUB_STEP_SUMMARY"
           fi
           python3 scripts/ci_phase_timings.py summary "${report%/*}/phase-timings.jsonl" >> "$GITHUB_STEP_SUMMARY"
           echo 'Replay using the downloaded candidate.json as COMPAT_STACK, info.xml as D453_MANIFEST_PATH, and the Zirmeto ref recorded in compatibility.json as IMAGE_REF; COMPAT_MODE=canary.' >> "$GITHUB_STEP_SUMMARY"

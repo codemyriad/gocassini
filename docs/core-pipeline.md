@@ -56,7 +56,7 @@ The normal explicit output is a **`.run` bundle**.
 
 Typical contents:
 
-- `zirmeto.json`
+- `cassini.json`
 - `recording.mkv`
 - optional `session/` artifacts
 
@@ -111,7 +111,7 @@ In the current pipeline, build:
 
 Core outputs normally include:
 
-- `zirmeto.json`
+- `cassini.json`
 - `meeting.webm`
 - `transcript.words.v1.json`
 - `captions.vtt`
@@ -173,7 +173,7 @@ Typical contents (lightweight by default — D-531):
 
 - `catalog.json`
 - `meetings/<meeting-id>/...`
-- site-level `zirmeto.json`
+- site-level `cassini.json`
 - `index.html` + `assets/...` — **only** with `--rebuild-viewer`; otherwise the
   viewer shell is served from the image at runtime
 
@@ -189,7 +189,7 @@ Publish currently:
 6. copies the viewer shell
 7. copies or materializes per-meeting viewer artifacts
 8. writes `catalog.json`
-9. writes site-level `zirmeto.json`
+9. writes site-level `cassini.json`
 
 ### Important publish rule
 
@@ -259,7 +259,7 @@ Think of `.meeting` as:
 
 - transient build scratch: an intermediate bundle the build stage stages before packing into a portable `.opus`
 - easy to inspect while debugging the pipeline
-- not a user-facing deliverable, and scheduled for retirement (its `zirmeto.json`/`manifest.json` are internal staging manifests, not a published contract)
+- not a user-facing deliverable, and scheduled for retirement (its `cassini.json`/`manifest.json` are internal staging manifests, not a published contract)
 
 ### `.opus`
 

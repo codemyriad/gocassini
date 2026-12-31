@@ -152,12 +152,12 @@ var topMenuEntries = []uiTopMenuRegistration{
 // explicitly configured" so it can redirect the path under the AppAPI
 // persistent volume. Keep in sync with the Dockerfiles.
 const (
-	imageDefaultDBPath   = "/var/lib/zirmeto-operator/jobs.sqlite3"
-	imageDefaultWorkRoot = "/var/lib/zirmeto-operator/jobs"
-	imageDefaultSiteRoot = "/srv/zirmeto-site/published"
+	imageDefaultDBPath   = "/var/lib/cassini-operator/jobs.sqlite3"
+	imageDefaultWorkRoot = "/var/lib/cassini-operator/jobs"
+	imageDefaultSiteRoot = "/srv/cassini-site/published"
 	// Keep downloaded models beside the operator state for standalone volume
 	// mounts. AppAPI redirects this default onto its own persistent volume.
-	imageDefaultCacheRoot = "/var/lib/zirmeto-operator/models"
+	imageDefaultCacheRoot = "/var/lib/cassini-operator/models"
 )
 
 // ExAppConfig holds the AppAPI-derived runtime values resolved from env vars.
@@ -742,7 +742,7 @@ func serveSPAIndex(w http.ResponseWriter, r *http.Request, indexPath string, log
 // it, in which case the path falls through and 404s like any other miss.
 func publishedHandler(dir, urlPrefix string, logger *log.Logger, ncProxy ncFilesProxyFunc, meetingsContext http.Handler) http.Handler {
 	// nil when no sink writes a local archive. Everything outside the archive
-	// paths — including the site manifest zirmeto.json, which carries meeting
+	// paths — including the site manifest cassini.json, which carries meeting
 	// counts and job ids — then 404s instead of being served off disk.
 	var fileServer http.Handler
 	if dir != "" {

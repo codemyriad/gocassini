@@ -214,7 +214,7 @@ func fileSHA256Of(t *testing.T, body string) string {
 func TestRecordedAtFileWorkerIfMatchConflictRetriesLater(t *testing.T) {
 	f := newFileWorkerFixture(t, 0)
 	ctx := context.Background()
-	theirs := `{"format":"zirmeto.annotate.result.v1","audioOpusSha256":"` + testAudioDigest + `","durationMs":60000,"title":"theirs"}`
+	theirs := `{"format":"cassini.annotate.result.v1","audioOpusSha256":"` + testAudioDigest + `","durationMs":60000,"title":"theirs"}`
 	interfered := false
 	f.w.client.Transport = annotationRoundTripper(func(r *http.Request) (*http.Response, error) {
 		if r.Method == http.MethodPut && !interfered {
@@ -329,7 +329,7 @@ func TestRecordedAtFileWorkerDefersToInFlightWrites(t *testing.T) {
 // follows the file.
 func TestRecordedAtFileWorkerKeepsTheFilesOwnInstant(t *testing.T) {
 	f := newFileWorkerFixture(t, 0)
-	own := `{"format":"zirmeto.annotate.result.v1","audioOpusSha256":"` + testAudioDigest + `","durationMs":60000,"recordedAtUtc":"2026-11-09T11:32:28Z"}`
+	own := `{"format":"cassini.annotate.result.v1","audioOpusSha256":"` + testAudioDigest + `","durationMs":60000,"recordedAtUtc":"2026-11-09T11:32:28Z"}`
 	f.nc.seed(annTestRecording, own, nil)
 	f.w.drain(context.Background())
 	if r := f.row(t); r.state != "done" {

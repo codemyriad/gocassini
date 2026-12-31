@@ -263,7 +263,7 @@ share a display name, so the CLI keeps distinct ids separate.
 Expected: a markdown document on stdout — for each meeting, its identity and
 duration, the summary if one was generated, and the transcript as
 speaker-attributed paragraphs. Use `--out FILE` to write it to a file instead,
-or `--json` for the structured form (`zirmeto.meetings.context.v1`).
+or `--json` for the structured form (`cassini.meetings.context.v1`).
 
 **Several ids produce one document**, holding the meetings in the order you
 named them and separated by a `---` rule. In `--json` they arrive as a
@@ -559,7 +559,7 @@ disconnects the agent.
 | `rooms` | Which conversations does this account have recordings from? | `meetings rooms --json` |
 | `list` | Which meetings may this account read, optionally a room's (`room`), a date range's (`from`, `to`) or a tag's (`tag`)? A page at a time: `limit` (default 25, max 100) and `offset`, newest first | A page of `meetings list --json`: `total` counts every match, and each entry is the typed subset an agent acts on (`id`, `title`, `dateLabel`, `recordedAtUtc`, `roomId`, `roomName`, `roomDisplayName`, `speakerCount`, `segmentCount`, `durationMs`, `fetchable`), never the archive's storage paths |
 | `search` | Where was this said? (`query`, optional `speaker`, `room`, `tag`, `limit`) | `meetings search --json`: references only |
-| `context` | Give me those meetings to read. (`ids`, optional `fromMs`, `toMs`) | `zirmeto.meetings.context.v1`, always as the `meetings` container |
+| `context` | Give me those meetings to read. (`ids`, optional `fromMs`, `toMs`) | `cassini.meetings.context.v1`, always as the `meetings` container |
 | `tags` | Which tags are on the meetings I may read? | `meetings tags --json` |
 | `annotations` | What is marked in that meeting, and by whom? (`id`) | `meetings annotations --json` |
 

@@ -28,7 +28,7 @@ func seedAttemptMeeting(t *testing.T, workRoot, jobID string, attemptNumber int)
 	if err := os.MkdirAll(meetingPath, 0o755); err != nil {
 		t.Fatalf("mkdir meeting: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
 		t.Fatalf("write meeting manifest: %v", err)
 	}
 	return meetingPath
@@ -41,7 +41,7 @@ func seedPromotedMeeting(t *testing.T, workRoot, jobID string) string {
 	if err := os.MkdirAll(meetingPath, 0o755); err != nil {
 		t.Fatalf("mkdir meeting: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
 		t.Fatalf("write meeting manifest: %v", err)
 	}
 	return meetingPath
@@ -331,7 +331,7 @@ func TestPackAttemptMeetingToOpusPacksTheBundleItIsGiven(t *testing.T) {
 	if err := os.MkdirAll(elsewhere, 0o755); err != nil {
 		t.Fatalf("mkdir bundle: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(elsewhere, "zirmeto.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(elsewhere, "cassini.json"), []byte(`{"kind":"meeting"}`), 0o644); err != nil {
 		t.Fatalf("write bundle manifest: %v", err)
 	}
 	bin := writeFakeZirmeto(t, `printf '%s' "$2" > "$4"; exit 0`)

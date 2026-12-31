@@ -59,7 +59,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends bash ca-certificates libopus0 \
  && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /var/lib/zirmeto-operator
+WORKDIR /var/lib/cassini-operator
 # This standalone image serves the published site directly via the sibling
 # nginx zirmeto-viewer container (deployment/compose.yml), which expects the
 # viewer shell in the published volume. So keep publish self-contained here:
@@ -71,12 +71,12 @@ ENV CASSINI_BIN=/usr/local/bin/zirmeto-nc \
     LD_LIBRARY_PATH=/opt/zirmeto/lib \
     CASSINI_EXPORTER_RUNNER=/opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh \
     CASSINI_PUBLISH_REBUILD_VIEWER=1 \
-    CASSINI_OPERATOR_DB_PATH=/var/lib/zirmeto-operator/jobs.sqlite3 \
-    CASSINI_OPERATOR_WORK_ROOT=/var/lib/zirmeto-operator/jobs \
-    CASSINI_OPERATOR_SITE_ROOT=/srv/zirmeto-site/published \
-    CASSINI_CACHE_ROOT=/var/lib/zirmeto-operator/models \
+    CASSINI_OPERATOR_DB_PATH=/var/lib/cassini-operator/jobs.sqlite3 \
+    CASSINI_OPERATOR_WORK_ROOT=/var/lib/cassini-operator/jobs \
+    CASSINI_OPERATOR_SITE_ROOT=/srv/cassini-site/published \
+    CASSINI_CACHE_ROOT=/var/lib/cassini-operator/models \
     CASSINI_STT_CUDA_CAPABLE=0 \
-    TMPDIR=/var/lib/zirmeto-operator/tmp
+    TMPDIR=/var/lib/cassini-operator/tmp
 ENV PATH=/opt/zirmeto/ffmpeg/bin:${PATH}
 
 COPY --from=go-builder /out/zirmeto /usr/local/bin/zirmeto-nc
@@ -99,7 +99,7 @@ RUN printf '%s\n' /opt/zirmeto/lib /opt/zirmeto/ffmpeg/lib > /etc/ld.so.conf.d/z
   /usr/local/bin/zirmeto-operator \
   /usr/local/bin/zirmeto-operator-entrypoint.sh \
   /opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh \
- && mkdir -p /var/lib/zirmeto-operator /srv/zirmeto-site/published
+ && mkdir -p /var/lib/cassini-operator /srv/cassini-site/published
 
 EXPOSE 4000
 ENTRYPOINT ["/usr/local/bin/zirmeto-operator-entrypoint.sh"]

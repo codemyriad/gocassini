@@ -60,7 +60,7 @@ def validate(published, operator):
         if manifest_path.exists():
             manifest = json.loads(manifest_path.read_text())
             version = manifest.get('version')
-            if version not in ('zirmeto.seed.pack.v1', 'zirmeto.seed.pack.v2'):
+            if version not in ('cassini.seed.pack.v1', 'cassini.seed.pack.v2'):
                 raise ValueError('unsupported seed manifest version')
             if version.endswith('v2') and (manifest.get('complete') is not True or manifest.get('failed') or manifest.get('selected') != len(expected) or manifest.get('annotations') not in ('current', 'embedded')):
                 raise ValueError('incomplete or invalid v2 seed pack; resume its pull')

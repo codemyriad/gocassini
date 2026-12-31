@@ -37,7 +37,7 @@ const (
 		`{"id":"SECRET","title":"Someone else's","audioPath":"./meetings/SECRET.opus"}]}`
 
 	// annTestApplied is what the stand-in CLI reports after an apply.
-	annTestApplied = `{"format":"zirmeto.annotate.result.v1",` +
+	annTestApplied = `{"format":"cassini.annotate.result.v1",` +
 		`"annotations":{"format":"cassini.annotations.v1","revision":1,"tags":[{"id":"tag_known","label":"hiring"}],` +
 		`"items":[{"id":"mk_1","tagId":"tag_known","target":{"kind":"meeting"},"actor":{"kind":"person","id":"alice"},"operationId":"op_1"}]},` +
 		`"revision":1,"operationId":"op_1","added":["mk_1"],"resolved":true,"audioOpusSha256":"aa","containerSha256":"bb"}`

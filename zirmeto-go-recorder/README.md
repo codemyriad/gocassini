@@ -124,7 +124,7 @@ Clean up:
   - container tags such as `SESSION_ID` and `CASSINI_FORMAT`,
   - per-stream tags such as `LTID`, `STREAM_ID`, participant identity,
     `offset_seconds`, and `timeline_adjust_ns`,
-  - attached portable JSON report (`zirmeto-report.v1.json`) for richer inspection.
+  - attached portable JSON report (`cassini-report.v1.json`) for richer inspection.
 - Report: optional `<final>.json` legacy sidecar with session and compose status
   when `--write-report` is enabled.
 - Legacy archive file: `.csr` remains supported by simulate mode and inspect tooling,

@@ -145,7 +145,7 @@ func writeAttributionMeetingBundleFixture(meetingDir string) error {
 	}
 	bundle := MeetingBundle{
 		RootDir:      meetingDir,
-		ManifestPath: filepath.Join(meetingDir, "zirmeto.json"),
+		ManifestPath: filepath.Join(meetingDir, "cassini.json"),
 	}
 	return FinalizeMeetingBundle(bundle, MeetingBundleManifest{
 		SourceKind: "mkv",
@@ -454,7 +454,7 @@ func writeMeetingBundleFixtureWithManifest(meetingDir, manifest string, extraTra
 	}
 	bundle := MeetingBundle{
 		RootDir:      meetingDir,
-		ManifestPath: filepath.Join(meetingDir, "zirmeto.json"),
+		ManifestPath: filepath.Join(meetingDir, "cassini.json"),
 	}
 	return FinalizeMeetingBundle(bundle, MeetingBundleManifest{
 		SourceKind: "mkv",

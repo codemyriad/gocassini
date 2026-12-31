@@ -284,7 +284,7 @@ talk_rt_phase3_exapp() {
 
   # Both state dirs are mounted volumes (see OPERATOR_VOLUME). A new volume
   # starts as a copy of the image's directory, so the operator's record
-  # doctor still finds /var/lib/zirmeto-operator/tmp. /srv/zirmeto-site must
+  # doctor still finds /var/lib/cassini-operator/tmp. /srv/cassini-site must
   # be a mount too: on the container's overlayfs, publish promote hits EXDEV
   # on dir rename. Everything reads them through `docker exec`.
 
@@ -315,8 +315,8 @@ talk_rt_phase3_exapp() {
     --name "$CONTAINER_NAME" \
     --network host \
     "${GPU_ARGS[@]}" \
-    -v "$OPERATOR_VOLUME:/var/lib/zirmeto-operator" \
-    -v "$SITE_VOLUME:/srv/zirmeto-site" \
+    -v "$OPERATOR_VOLUME:/var/lib/cassini-operator" \
+    -v "$SITE_VOLUME:/srv/cassini-site" \
     -e CASSINI_MODEL_MIRROR \
     -e "APP_HOST=0.0.0.0" \
     -e "APP_PORT=${OPERATOR_HOST_PORT}" \
@@ -573,11 +573,11 @@ talk_rt_phase7_await_publish() {
   # v3 int8 on 30s of audio takes ~10-20s on CPU), then publish. Generous
   # timeout:
   PUBLISH_DEADLINE=$(( SECONDS + RECORD_DURATION_SECONDS + 180 ))
-  log "waiting for /srv/zirmeto-site/published/meetings/<id>.opus (up to $((PUBLISH_DEADLINE - SECONDS))s)"
+  log "waiting for /srv/cassini-site/published/meetings/<id>.opus (up to $((PUBLISH_DEADLINE - SECONDS))s)"
   PUBLISHED_OPUS=""
   while (( SECONDS < PUBLISH_DEADLINE )); do
     CANDIDATE=$(docker exec "$CONTAINER_NAME" \
-      sh -c 'ls /srv/zirmeto-site/published/meetings/*.opus 2>/dev/null | head -n1' \
+      sh -c 'ls /srv/cassini-site/published/meetings/*.opus 2>/dev/null | head -n1' \
       || true)
     if [[ -n "$CANDIDATE" ]] && \
        docker exec "$CONTAINER_NAME" test -s "$CANDIDATE"; then
@@ -616,7 +616,7 @@ CATALOG_HOST_PATH="$LOG_DIR/published-catalog.json"
 CATALOG_DEADLINE=$(( SECONDS + 90 ))
 CATALOG_READY=0
 while (( SECONDS < CATALOG_DEADLINE )); do
-  if docker exec "$CONTAINER_NAME" cat /srv/zirmeto-site/published/catalog.json \
+  if docker exec "$CONTAINER_NAME" cat /srv/cassini-site/published/catalog.json \
        >"$CATALOG_HOST_PATH" 2>/dev/null &&
      CATALOG_PATH="$CATALOG_HOST_PATH" python3 -c \
        'import json,os,sys; sys.exit(0 if json.load(open(os.environ["CATALOG_PATH"])).get("meetings") else 1)' \

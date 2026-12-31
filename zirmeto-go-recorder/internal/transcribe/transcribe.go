@@ -1236,7 +1236,7 @@ func writeSummaryArtifact(outputDir string, streams []AudioStream, segments []Se
 
 // imageDefaultCacheRoot is the CASSINI_CACHE_ROOT the operator images bake.
 // It names a directory in the image layer, not on the AppAPI volume.
-const imageDefaultCacheRoot = "/var/lib/zirmeto-operator/models"
+const imageDefaultCacheRoot = "/var/lib/cassini-operator/models"
 
 // DefaultCacheDir is the model root a CLI command uses when it is given none.
 // Under an AppAPI deploy (APP_PERSISTENT_STORAGE set) with CASSINI_CACHE_ROOT

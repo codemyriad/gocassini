@@ -17,7 +17,7 @@ func serveSearchRoute(body string) func(http.ResponseWriter, *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 		fmt.Fprint(w, body)
 	}
 }

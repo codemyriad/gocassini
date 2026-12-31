@@ -54,7 +54,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE: ${{ github.repository_owner }}/zirmeto
+  IMAGE: ${{ github.repository_owner }}/zirmeto-nc
 
 jobs:
   validate:
@@ -241,8 +241,8 @@ jobs:
 
       - name: Build, sign, and validate the tarball
         env:
-          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
-          APP_PUBLIC_CRT: ${{ secrets.APP_PUBLIC_CRT }}
+          APP_PRIVATE_KEY: ${{ secrets.ZIRMETO_APP_PRIVATE_KEY }}
+          APP_PUBLIC_CRT: ${{ secrets.ZIRMETO_APP_PUBLIC_CRT }}
         run: |
           set -euo pipefail
           # scripts/occ-nextcloud.sh provides occ via a throwaway nextcloud:stable
@@ -293,7 +293,7 @@ jobs:
       - name: Publish to apps.nextcloud.com
         if: ${{ needs.validate.outputs.publish == 'true' }}
         env:
-          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+          APP_PRIVATE_KEY: ${{ secrets.ZIRMETO_APP_PRIVATE_KEY }}
           APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
         run: |
           set -euo pipefail

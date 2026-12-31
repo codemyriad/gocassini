@@ -409,8 +409,8 @@ describe("the Topics tab", () => {
     library = { enabled: true, ready: true, library: [topic({}), topic({ tagId: "tag_wrap", label: "Wrapping up", definition: wording, revision: 2, starter: { position: "closing" } })] };
     const p = provider();
     p.loadTopicHistory = vi.fn(async () => ({ revisions: [
-      { revision: 1, kind: "create", label: "Wrapping up", definition: "An earlier wording.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: false, byZirmeto: true },
-      { revision: 2, kind: "definition", label: "Wrapping up", definition: wording, at: "2026-12-02T10:00:00Z", redacted: false, canRedact: false, byZirmeto: true },
+      { revision: 1, kind: "create", label: "Wrapping up", definition: "An earlier wording.", at: "2026-10-01T10:00:00Z", redacted: false, canRedact: false, byCassini: true },
+      { revision: 2, kind: "definition", label: "Wrapping up", definition: wording, at: "2026-12-02T10:00:00Z", redacted: false, canRedact: false, byCassini: true },
     ] }));
     open(p);
     await page.getByRole("tab", { name: "Topics" }).click();

@@ -21,7 +21,7 @@ func fakeZirmeto(t *testing.T, body string) string {
 }
 
 func TestRunAnnotateApplyHonoursTheContract(t *testing.T) {
-	bin := fakeZirmeto(t, `printf '{"format":"zirmeto.annotate.result.v1","revision":3,"operationId":"op_x","resolved":true,"audioOpusSha256":"aa","containerSha256":"bb","added":["mk_1"]}'`)
+	bin := fakeZirmeto(t, `printf '{"format":"cassini.annotate.result.v1","revision":3,"operationId":"op_x","resolved":true,"audioOpusSha256":"aa","containerSha256":"bb","added":["mk_1"]}'`)
 	two := 2
 	res, err := runAnnotateApply(context.Background(), bin, "in.opus", "out.opus", []byte(`{"ops":[]}`), annotateApplyOptions{
 		ActorID: "alice", ActorKind: "agent", OperationID: "op_x", ExpectRevision: &two,

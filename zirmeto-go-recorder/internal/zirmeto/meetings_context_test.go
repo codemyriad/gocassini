@@ -501,7 +501,7 @@ func TestBuildMeetingContextMatchesSpeakerLabelsDespiteWhitespace(t *testing.T) 
 //	go test ./internal/zirmeto -run Golden -update-golden
 //
 // A diff in those files is the review signal that the published
-// zirmeto.meetings.context.v1 bytes changed — the version string is what
+// cassini.meetings.context.v1 bytes changed — the version string is what
 // consumers pin, and until these fixtures existed nothing made a change to the
 // shape visible.
 var updateContextGolden = flag.Bool("update-golden", false, "rewrite the context golden fixtures from the current output")
@@ -773,11 +773,11 @@ func serveTwoMeetings(opusBody []byte) func(w http.ResponseWriter, r *http.Reque
 		switch r.URL.Path {
 		case meetingsTestCatalogPath:
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, bundlableMeetingCatalog)
 		case assetPrefix + "MEETING1.opus", assetPrefix + "MEETING2.opus":
 			w.Header().Set("Content-Type", "audio/ogg")
-			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 			_, _ = w.Write(opusBody)
 		default:
 			http.NotFound(w, r)
@@ -957,11 +957,11 @@ func serveMeetingsCatalogAndOpus(catalog string, opusBody []byte) func(w http.Re
 		switch {
 		case r.URL.Path == meetingsTestCatalogPath:
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, catalog)
 		case strings.HasPrefix(r.URL.Path, assetPrefix) && strings.HasSuffix(r.URL.Path, ".opus"):
 			w.Header().Set("Content-Type", "audio/ogg")
-			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 			_, _ = w.Write(opusBody)
 		default:
 			http.NotFound(w, r)

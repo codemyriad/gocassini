@@ -129,7 +129,7 @@ sandbox/wire-zirmeto.sh --image ghcr.io/codemyriad/zirmeto-nc:sha-<shortsha>  # 
 sandbox/wire-zirmeto.sh --register-only                                      # re-register only
 ```
 
-The HaRP shared key persists in a fixed **`/opt/zirmeto-aio`**
+The HaRP shared key persists in a fixed **`/opt/cassini-aio`**
 (override with `CASSINI_AIO_STATE`), **not** in the repo. It must be a single
 shared path — not a per-user home — so every operator and CI use the *same* HaRP
 key; otherwise a second user's run regenerates the key and breaks the daemon.
@@ -137,7 +137,7 @@ Create it once, writable by everyone who deploys (all of whom are in the `docker
 group already):
 
 ```bash
-sudo install -d -g docker -m 2770 /opt/zirmeto-aio   # setgid: files inherit the docker group
+sudo install -d -g docker -m 2770 /opt/cassini-aio   # setgid: files inherit the docker group
 ```
 
 ## Verify

@@ -17,7 +17,7 @@ import (
 // JSON document out, and an exit code that means something. The two are
 // separate modules, so the operator runs the CLI; change both sides together.
 
-const annotateResultFormat = "zirmeto.annotate.result.v1"
+const annotateResultFormat = "cassini.annotate.result.v1"
 
 // Anything else non-zero is a runtime failure.
 const (

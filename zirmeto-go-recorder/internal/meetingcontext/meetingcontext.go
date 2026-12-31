@@ -1,4 +1,4 @@
-// Package meetingcontext defines zirmeto.meetings.context.v1: one or more
+// Package meetingcontext defines cassini.meetings.context.v1: one or more
 // meetings rendered as context an agent can read.
 //
 // It is its own package because the contract has more than one consumer — the
@@ -25,7 +25,7 @@ import (
 
 // Version identifies the context bundle's shape. Bumping it is a breaking
 // change for every consumer, so it is versioned from the start.
-const Version = "zirmeto.meetings.context.v1"
+const Version = "cassini.meetings.context.v1"
 
 // TranscriptSourceDerived is the only transcript provenance this format
 // carries today, and it is load-bearing rather than decoration.
@@ -179,7 +179,7 @@ func (b Bundle) WithWindow(w Window) Bundle {
 	return narrowed
 }
 
-// Bundle is the document zirmeto.meetings.context.v1 describes: one or more
+// Bundle is the document cassini.meetings.context.v1 describes: one or more
 // meetings, in the order the caller asked for them.
 //
 // One meeting and many are the same document type on purpose. Asking a
@@ -311,7 +311,7 @@ func EncodeJSON(out io.Writer, b Bundle) error {
 	return encoder.Encode(b)
 }
 
-// DecodeJSON reads a zirmeto.meetings.context.v1 document in either form.
+// DecodeJSON reads a cassini.meetings.context.v1 document in either form.
 //
 // It refuses a version it does not recognise instead of decoding what it can.
 // A consumer that silently accepts a later version reads a shape it does not

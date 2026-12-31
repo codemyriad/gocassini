@@ -430,9 +430,9 @@ func TestInspectRunBundleUsesBundleManifest(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(runDir, "recording.csr"), []byte("not-a-real-archive"), 0o644); err != nil {
 		t.Fatalf("write archive: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(runDir, "zirmeto.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(runDir, "cassini.json"), []byte(`{
   "kind": "run",
-  "version": "zirmeto.run.v1",
+  "version": "cassini.run.v1",
   "source_mode": "simulate",
   "recording": {
     "path": "recording.csr",
@@ -511,7 +511,7 @@ func TestBuildUsesRunnerOverrideAndWritesMeetingManifest(t *testing.T) {
 		t.Fatalf("expected build success, got code=%d stderr=%q stdout=%q", code, stderr.String(), stdout.String())
 	}
 
-	raw, err := os.ReadFile(filepath.Join(outDir, "zirmeto.json"))
+	raw, err := os.ReadFile(filepath.Join(outDir, "cassini.json"))
 	if err != nil {
 		t.Fatalf("read meeting manifest: %v", err)
 	}
@@ -606,7 +606,7 @@ func TestBuildRejectsArtifactOutputsMissingRequiredFiles(t *testing.T) {
 	if !strings.Contains(stderr.String(), "missing required files: meeting.webm") {
 		t.Fatalf("expected missing-audio detail, got stderr=%q", stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(outDir, "zirmeto.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(outDir, "cassini.json")); err != nil {
 		t.Fatalf("expected partial meeting manifest for failed build, got err=%v", err)
 	}
 }
@@ -843,7 +843,7 @@ func TestInspectMeetingBundlePrintsBundleSummary(t *testing.T) {
 	if err := os.MkdirAll(meetingDir, 0o755); err != nil {
 		t.Fatalf("mkdir meeting dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingDir, "zirmeto.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(meetingDir, "cassini.json"), []byte(`{
   "kind": "meeting",
   "version": "cassini.meeting.v1",
   "source_kind": "mkv",
@@ -947,7 +947,7 @@ printf '{}' >"$OUTPUT_DIR/meetings/demo/manifest.json"
 		t.Fatalf("expected publish success, got code=%d stderr=%q stdout=%q", code, stderr.String(), stdout.String())
 	}
 
-	raw, err := os.ReadFile(filepath.Join(outDir, "zirmeto.json"))
+	raw, err := os.ReadFile(filepath.Join(outDir, "cassini.json"))
 	if err != nil {
 		t.Fatalf("read site manifest: %v", err)
 	}
@@ -969,7 +969,7 @@ func TestPublishRejectsPartialMeetingBundle(t *testing.T) {
 	if err := os.MkdirAll(meetingDir, 0o755); err != nil {
 		t.Fatalf("mkdir meeting dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingDir, "zirmeto.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(meetingDir, "cassini.json"), []byte(`{
   "kind": "meeting",
   "version": "cassini.meeting.v1",
   "state": "failed",
@@ -1005,7 +1005,7 @@ func TestPublishRejectsReadyMeetingBundleMissingDeclaredFiles(t *testing.T) {
 	if err := os.MkdirAll(meetingDir, 0o755); err != nil {
 		t.Fatalf("mkdir meeting dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(meetingDir, "zirmeto.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(meetingDir, "cassini.json"), []byte(`{
   "kind": "meeting",
   "version": "cassini.meeting.v1",
   "state": "ready",
@@ -1057,7 +1057,7 @@ func TestInspectSiteBundlePrintsBundleSummary(t *testing.T) {
 	if err := os.MkdirAll(siteDir, 0o755); err != nil {
 		t.Fatalf("mkdir site dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(siteDir, "zirmeto.json"), []byte(`{
+	if err := os.WriteFile(filepath.Join(siteDir, "cassini.json"), []byte(`{
   "kind": "site",
   "version": "cassini.site.v1",
   "source_path": "/tmp/meetings",
@@ -1188,7 +1188,7 @@ func writeReadyMeetingBundleFixture(meetingDir string, sourcePath string) error 
 	}
 	bundle := MeetingBundle{
 		RootDir:      meetingDir,
-		ManifestPath: filepath.Join(meetingDir, "zirmeto.json"),
+		ManifestPath: filepath.Join(meetingDir, "cassini.json"),
 	}
 	return FinalizeMeetingBundle(bundle, MeetingBundleManifest{
 		SourceKind: "mkv",
@@ -1259,7 +1259,7 @@ func TestFailedRecordKeepsCapturePolicyProvenance(t *testing.T) {
 			expected = "audio-video"
 		}
 		runRecorderApp = func(_ context.Context, cfg config.Config) error {
-			meta, err := readRunManifest(filepath.Join(output, "zirmeto.json"))
+			meta, err := readRunManifest(filepath.Join(output, "cassini.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1273,7 +1273,7 @@ func TestFailedRecordKeepsCapturePolicyProvenance(t *testing.T) {
 		if code != 1 {
 			t.Fatalf("failed record returned %d", code)
 		}
-		meta, err := readRunManifest(filepath.Join(output, "zirmeto.json"))
+		meta, err := readRunManifest(filepath.Join(output, "cassini.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

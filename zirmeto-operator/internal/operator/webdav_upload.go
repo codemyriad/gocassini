@@ -33,7 +33,7 @@ const (
 
 	ncFilesUploadTimeout   = 120 * time.Second
 	ncFilesProxyHeadersTTL = 30 * time.Second
-	ncFilesSourceHeader    = "X-Zirmeto-Meeting-Source"
+	ncFilesSourceHeader    = "X-Cassini-Meeting-Source"
 	ncFilesSourceValue     = "nextcloud-files"
 )
 

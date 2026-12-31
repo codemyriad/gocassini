@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const runManifestVersion = "zirmeto.run.v1"
+const runManifestVersion = "cassini.run.v1"
 
 type RunBundle struct {
 	RootDir       string
@@ -68,7 +68,7 @@ func PrepareRunBundle(outDir string, simulate bool) (RunBundle, error) {
 
 	bundle := RunBundle{
 		RootDir:       rootDir,
-		ManifestPath:  filepath.Join(rootDir, "zirmeto.json"),
+		ManifestPath:  filepath.Join(rootDir, "cassini.json"),
 		RecordingPath: filepath.Join(rootDir, recordingName),
 		Simulate:      simulate,
 	}
@@ -113,13 +113,13 @@ func LoadRunBundle(path string) (LoadedRunBundle, bool, error) {
 
 	root := path
 	if !info.IsDir() {
-		if filepath.Base(path) != "zirmeto.json" {
+		if filepath.Base(path) != "cassini.json" {
 			return LoadedRunBundle{}, false, nil
 		}
 		root = filepath.Dir(path)
 	}
 
-	manifestPath := filepath.Join(root, "zirmeto.json")
+	manifestPath := filepath.Join(root, "cassini.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		if os.IsNotExist(err) {

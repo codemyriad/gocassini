@@ -53,7 +53,7 @@ func (f fakeReader) Search(_ context.Context, _ string, in SearchInput) (SearchR
 }
 
 func (f fakeReader) Context(_ context.Context, _ string, in ContextInput) (ContextResult, error) {
-	return ContextResult{Version: "zirmeto.meetings.context.v1", Meetings: []MeetingContext{}}, f.err
+	return ContextResult{Version: "cassini.meetings.context.v1", Meetings: []MeetingContext{}}, f.err
 }
 
 func (f fakeReader) Annotations(_ context.Context, _ string, in AnnotationsInput) (AnnotationsResult, error) {

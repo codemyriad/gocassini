@@ -322,7 +322,7 @@ The merge order is the failure boundary, and it runs in this direction on purpos
   1. asset     stage beside its destination, verify its digest, rename into place
   2. shell     index.html / assets, staged and swapped (only when the attempt
                site carries a shell — the ExApp image serves it from the image)
-  3. manifest  zirmeto.json lineage
+  3. manifest  cassini.json lineage
   4. catalog   catalog.json, written atomically, LAST
 ```
 

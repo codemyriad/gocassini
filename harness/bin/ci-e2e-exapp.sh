@@ -209,7 +209,7 @@ log 'OK   saved recording setup is redacted'
 # --- Saved state persistence after restart ---
 
 log "restarting container; saved state should survive only if the data path is persistent"
-# State lives in /var/lib/zirmeto-operator inside the container. With docker
+# State lives in /var/lib/cassini-operator inside the container. With docker
 # restart (not run -rm), the same writable layer is reused.
 docker restart "${CONTAINER_NAME}" >/dev/null
 for attempt in $(seq 1 30); do

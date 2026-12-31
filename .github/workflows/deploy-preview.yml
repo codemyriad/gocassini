@@ -310,7 +310,7 @@ jobs:
       BRANCH: ${{ needs.detect.outputs.branch }}
       ENCODED_BRANCH: ${{ needs.detect.outputs.encoded_branch }}
       PREVIEW_COUNT: ${{ needs.detect.outputs.preview_count }}
-      PREVIEW_ROOT: /mnt/data/zirmeto/previews
+      PREVIEW_ROOT: /mnt/data/cassini/previews
       RCLONE_CONFIG_CODEMYRIAD_TYPE: s3
       RCLONE_CONFIG_CODEMYRIAD_PROVIDER: Cloudflare
       RCLONE_CONFIG_CODEMYRIAD_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

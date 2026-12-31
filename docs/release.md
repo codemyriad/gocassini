@@ -279,11 +279,13 @@ approval gate) and these **environment** secrets:
 
 | Secret | What |
 |---|---|
-| `APP_PRIVATE_KEY` | App Store code-signing private key (PEM). |
-| `APP_PUBLIC_CRT` | Matching certificate from the App Store (PEM). |
-| `APPSTORE_TOKEN` | App Store API token for `zirmeto-nc-recorder`. |
+| `ZIRMETO_APP_PRIVATE_KEY` | App Store code-signing private key (PEM) for the `zirmeto` app id. |
+| `ZIRMETO_APP_PUBLIC_CRT` | Matching certificate from the App Store (PEM). |
+| `APPSTORE_TOKEN` | App Store API token for the `zirmeto` app. |
 
-`APP_PRIVATE_KEY` must match `APP_PUBLIC_CRT`, and the cert must be the one
+`APP_PRIVATE_KEY` and `APP_PUBLIC_CRT` hold the `gocassini` key and certificate, used only by the Cassini release line.
+
+`ZIRMETO_APP_PRIVATE_KEY` must match `ZIRMETO_APP_PUBLIC_CRT`, and the cert must be the one
 registered for the `zirmeto` app id — otherwise the store rejects the upload.
 Never commit these (see [CONTRIBUTING](../CONTRIBUTING.md#secrets)).
 

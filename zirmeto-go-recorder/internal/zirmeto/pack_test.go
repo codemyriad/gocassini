@@ -13,17 +13,17 @@ import (
 	"zirmeto-nc/internal/portable"
 )
 
-// setBundleManifestTitle stamps a title into a fixture bundle's zirmeto.json,
+// setBundleManifestTitle stamps a title into a fixture bundle's cassini.json,
 // mirroring what the operator does after promotion (SetMeetingBundleTitle).
 func setBundleManifestTitle(t *testing.T, bundleDir, title string) {
 	t.Helper()
 	setBundleManifestFields(t, bundleDir, map[string]any{"title": title})
 }
 
-// setBundleManifestFields merges fields into a fixture bundle's zirmeto.json.
+// setBundleManifestFields merges fields into a fixture bundle's cassini.json.
 func setBundleManifestFields(t *testing.T, bundleDir string, fields map[string]any) {
 	t.Helper()
-	manifestPath := filepath.Join(bundleDir, "zirmeto.json")
+	manifestPath := filepath.Join(bundleDir, "cassini.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		t.Fatalf("read fixture manifest: %v", err)
@@ -608,7 +608,7 @@ func TestPackRejectsPartialMeetingBundle(t *testing.T) {
 	// A meeting manifest that is present but not in the ready state must be
 	// refused so we never pack a half-built bundle into a "durable" .opus.
 	manifest := `{"kind":"meeting","version":"cassini.meeting.v1","state":"preparing","stage":"build"}`
-	if err := os.WriteFile(filepath.Join(meeting, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(meeting, "cassini.json"), []byte(manifest), 0o644); err != nil {
 		t.Fatalf("write manifest: %v", err)
 	}
 	var stdout, stderr bytes.Buffer

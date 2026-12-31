@@ -102,7 +102,7 @@ export interface DataProvider {
   loadBundledArtifact(): Promise<LoadedArtifact>;
 
   // OPTIONAL (D-626): assemble the picked meetings into one
-  // zirmeto.meetings.context.v1 document — the bytes `zirmeto-nc meetings context`
+  // cassini.meetings.context.v1 document — the bytes `zirmeto-nc meetings context`
   // prints for the same ids in the same order.
   //
   // Optional because it is a capability, not a fallback: a deployment either

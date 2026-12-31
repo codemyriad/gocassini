@@ -74,7 +74,7 @@ def collect(log, stack_path, mode, rc, started, inventory=INVENTORY, manifest=No
     result = "passed" if passed else ("environment-failure" if not observed else "product-failure")
     if rc in (130, 143):
         result = "cancelled"
-    return {"schema": "zirmeto.compatibility.v1", "scenario": SCENARIO, "source": source(), "mode": mode,
+    return {"schema": "cassini.compatibility.v1", "scenario": SCENARIO, "source": source(), "mode": mode,
             "policy_sha256": sha(inventory), "manifest_sha256": sha(manifest or ROOT / 'appinfo/info.xml'),
             "stack": stack, "observed": observed, "checks": checks, "result": result,
             "exit_code": rc, "started_at": started,
@@ -92,7 +92,7 @@ def check_records(policy, records, expected_source, policy_hash, manifest_hash, 
     require(set(actual) == set(wanted), f"required baseline evidence mismatch: missing={sorted(set(wanted)-set(actual))}, unexpected={sorted(set(actual)-set(wanted))}")
     for record in records:
         name = record['stack']['id']
-        require(record.get('schema') == 'zirmeto.compatibility.v1', f"{name}: unsupported evidence schema")
+        require(record.get('schema') == 'cassini.compatibility.v1', f"{name}: unsupported evidence schema")
         require(record.get('scenario') == SCENARIO, f"{name}: wrong installed-product scenario")
         require(record.get('source') == expected_source, f"{name}: different source run, attempt, ref or commit")
         require(record.get('policy_sha256') == policy_hash and record.get('manifest_sha256') == manifest_hash,
@@ -151,12 +151,12 @@ def build_index(policy, records, jobs, images, src, policy_hash, manifest_hash):
     amd64 = images['cpu']['platforms']['linux/amd64']
     tested = {amd64['config_digest'], amd64['manifest_digest'], images['cpu']['digest']}
     require(all(r['observed']['zirmeto']['config_id'] in tested for r in records), 'tested CPU image differs from release image')
-    return {'schema': 'zirmeto.release-evidence.v1', 'source': src, 'policy_sha256': policy_hash,
+    return {'schema': 'cassini.release-evidence.v1', 'source': src, 'policy_sha256': policy_hash,
             'manifest_sha256': manifest_hash, 'jobs': jobs, 'images': images, 'records': records}
 
 
 def verify_index(index, policy, repo, tag, commit, run, current_images, policy_hash, manifest_hash):
-    require(index.get('schema') == 'zirmeto.release-evidence.v1', 'unsupported release evidence schema')
+    require(index.get('schema') == 'cassini.release-evidence.v1', 'unsupported release evidence schema')
     src = index['source']
     require(src['repository'] == repo and src['ref'] == 'refs/tags/' + tag and src['sha'] == commit,
             'release source does not match repository, tag and commit')

@@ -94,7 +94,7 @@ Integration tests that stub out production components to simplify the harness te
 
 ## 5. Constraints that won't change soon
 
-- **Public repo safety**: No secrets, private credentials, or undisclosed internal infrastructure in scripts, fixtures, or CI logs (documented self-hosted paths like `/mnt/data/zirmeto/...` on `george` and standard container mounts are expected). Untrusted PR inputs belong in `env:`, never interpolated directly into `run:` scripts.
+- **Public repo safety**: No secrets, private credentials, or undisclosed internal infrastructure in scripts, fixtures, or CI logs (documented self-hosted paths like `/mnt/data/cassini/...` on `george` and standard container mounts are expected). Untrusted PR inputs belong in `env:`, never interpolated directly into `run:` scripts.
 - **GitHub Action pinning**: First-party `actions/*` and established Docker actions (`docker/*`) pin to trusted major-version tags (e.g. `@v4`, `@v5`, `@v6`). Any unvetted third-party actions must be pinned to immutable commit SHAs.
 - **Bundled vs runtime model cache topology**:
   - `/opt/zirmeto/cache`: Static bundled-model root where `deployment/Dockerfile.exapp` embeds default models (int8 Parakeet + Silero VAD) and CUDA base embeds fp32.

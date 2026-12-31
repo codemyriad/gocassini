@@ -23,7 +23,7 @@ This document covers the Matroska (`.mkv`) format as Zirmeto uses it — the con
     - `Clusters` — the actual encoded media samples, time-ordered
 - Two practical consequences for Zirmeto:
   1. **Tags carry arbitrary metadata.** Zirmeto exposes session-level and per-stream metadata as tags so the MKV is self-describing without a sidecar.
-  2. **Attachments embed sidecar files.** Zirmeto attaches a JSON report (`zirmeto-report.v1.json`) inside the MKV.
+  2. **Attachments embed sidecar files.** Zirmeto attaches a JSON report (`cassini-report.v1.json`) inside the MKV.
 
 Both mechanisms are stock Matroska — any MKV reader (mkvtoolnix, ffmpeg, VLC) can extract them; we don't invent a new container.
 
@@ -34,14 +34,14 @@ A *compliant Zirmeto meeting MKV* is a Matroska file that, in addition to its au
 1. A **container-level tag** `cassini_format = "cassini-meeting-mkv-v1"` — the version sentinel.
 2. A set of **container-level tags** identifying the session, recorder identity, and aggregate remux statistics.
 3. A set of **per-stream (per-track) tags** identifying the originating logical track, packet stream, codec, and timeline adjustments.
-4. An **attached file** named `zirmeto-report.v1.json` containing the full session metadata as JSON.
+4. An **attached file** named `cassini-report.v1.json` containing the full session metadata as JSON.
 
 The constants live in [`pkg/core/remux/metadata.go:15-19`](../pkg/core/remux/metadata.go#L15-L19):
 
 ```go
 MeetingFormatVersion = "cassini-meeting-mkv-v1"
 embeddedReportSchema = "cassini.embedded-report.v1"
-embeddedReportFile   = "zirmeto-report.v1.json"
+embeddedReportFile   = "cassini-report.v1.json"
 ```
 
 If any of these are absent, the MKV predates V1.
@@ -55,7 +55,7 @@ Built by [`containerMetadataEntries`](../pkg/core/remux/metadata.go#L159-L175). 
 | `title` | caller-supplied or `"Zirmeto Artifact Remux <session_id>"` | Human-readable title |
 | `session_id` | `session.SessionID` | Stable session UUID matching `sessions/<session_id>/` |
 | `cassini_format` | constant | Format version sentinel; always `cassini-meeting-mkv-v1` for V1 |
-| `cassini_embedded_report` | constant | Filename of the attached JSON report (`zirmeto-report.v1.json`) |
+| `cassini_embedded_report` | constant | Filename of the attached JSON report (`cassini-report.v1.json`) |
 | `session_started_at` | `session.StartedWallUTC` | Wall-clock RFC3339 start time |
 | `recorded_at_local` | `session.RecordedAtLocal` | Recording-site start time (`YYYY-MM-DDTHH:MM:SS`, no offset), captured once at session creation; absent on older recordings |
 | `participant_count` | `len(sess.Participants)` | Number of participants seen |
@@ -119,7 +119,7 @@ These let `zirmeto-nc-inspect`, `verify-av-drift.sh`, and human triage answer "w
 
 ## The embedded JSON attachment
 
-`zirmeto-report.v1.json` is attached to the MKV with `-attach <path>` and tagged `mimetype=application/json`. Its schema is `cassini.embedded-report.v1` (constant in [`metadata.go:17`](../pkg/core/remux/metadata.go#L17)).
+`cassini-report.v1.json` is attached to the MKV with `-attach <path>` and tagged `mimetype=application/json`. Its schema is `cassini.embedded-report.v1` (constant in [`metadata.go:17`](../pkg/core/remux/metadata.go#L17)).
 
 Top-level shape (see [`embeddedReport`](../pkg/core/remux/metadata.go#L21-L26)):
 
@@ -147,7 +147,7 @@ Top-level shape (see [`embeddedReport`](../pkg/core/remux/metadata.go#L21-L26)):
     "total_adjust_ns": N,
     "max_abs_adjust_ns": N,
     "mean_adjust_ns_per_stream": N,
-    "embedded_report_file": "zirmeto-report.v1.json",
+    "embedded_report_file": "cassini-report.v1.json",
     "portable_meeting_format": "cassini-meeting-mkv-v1",
     "stream_plans": [ … ]
   }
@@ -163,10 +163,10 @@ To extract:
 mkvmerge -i meeting.mkv
 
 # Extract the report by attachment number
-mkvextract attachments meeting.mkv 1:zirmeto-report.v1.json
+mkvextract attachments meeting.mkv 1:cassini-report.v1.json
 
 # Or via ffmpeg
-ffmpeg -dump_attachment:t zirmeto-report.v1.json -i meeting.mkv -y -f null /dev/null
+ffmpeg -dump_attachment:t cassini-report.v1.json -i meeting.mkv -y -f null /dev/null
 ```
 
 ## How the MKV is built
@@ -189,9 +189,9 @@ ffmpeg -y -v error \
   -map 1:v:0 -metadata:s:v:0 title=<participant> -metadata:s:v:0 ltid=<…> … \
   -c copy \
   -metadata title=<…> -metadata session_id=<…> -metadata cassini_format=cassini-meeting-mkv-v1 … \
-  -attach zirmeto-report.v1.json \
+  -attach cassini-report.v1.json \
     -metadata:s:t:0 mimetype=application/json \
-    -metadata:s:t:0 filename=zirmeto-report.v1.json \
+    -metadata:s:t:0 filename=cassini-report.v1.json \
   meeting.mkv
 ```
 

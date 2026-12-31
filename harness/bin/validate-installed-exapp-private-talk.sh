@@ -199,7 +199,7 @@ assert_files_source() {
   [[ -z "$range" ]] || request+=(-H "Range: $range")
   code="$("${request[@]}" "$url")" || return 1
   [[ "$code" == 200 || "$code" == 206 ]] || return 1
-  grep -Eiq "^X-Zirmeto-Meeting-Source:[[:space:]]*nextcloud-files[[:space:]]*\r?$" "$headers"
+  grep -Eiq "^X-Cassini-Meeting-Source:[[:space:]]*nextcloud-files[[:space:]]*\r?$" "$headers"
 }
 
 validate_files_archive_entry() {
@@ -471,12 +471,12 @@ validate_blocked_run_bundle() {
   local label="$1" run_path manifest recording_path recording_bytes audio_packets detail build_log_path build_log_bytes container_log
   run_path="$(jq -er '.artifact_run_path' <<<"$RUN_BLOCKED_SUMMARY")" \
     || fail "$label blocked job has no run path"
-  manifest="$LOG_DIR/run-${label}.zirmeto.json"
-  docker exec nc_app_zirmeto cat "$run_path/zirmeto.json" >"$manifest" \
+  manifest="$LOG_DIR/run-${label}.cassini.json"
+  docker exec nc_app_zirmeto cat "$run_path/cassini.json" >"$manifest" \
     || fail "$label blocked run manifest is not readable"
   jq -e '
     .kind == "run"
-    and .version == "zirmeto.run.v1"
+    and .version == "cassini.run.v1"
     and .state == "ready"
     and .stage == "ready"
     and .source_mode == "talk"

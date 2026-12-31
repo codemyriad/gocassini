@@ -85,7 +85,7 @@ values. Only the selected mode applies.
 In the following paths:
 
 - `W` is the configured operator work root, for example
-  `/var/lib/zirmeto-operator/jobs`. Check the deployment's actual configuration.
+  `/var/lib/cassini-operator/jobs`. Check the deployment's actual configuration.
 - `J` is the logical job ID.
 - `A` is the attempt number, padded to at least three digits (`001`, `002`, ...).
 - A trailing `/` means **the entire directory and all its contents**, including
@@ -119,11 +119,11 @@ recorder, build options, and how far an attempt progressed. Typical contents are
 W/
   current/
     J.run/                         Recordings
-      zirmeto.json                 source bundle manifest
+      cassini.json                 source bundle manifest
       recording.mkv                captured audio/video container
       session/                     optional capture/session data
     J.meeting/                     Published meetings (on this server)
-      zirmeto.json
+      cassini.json
       meeting.webm
       transcript.words.v1.json
       manifest.json
@@ -376,7 +376,7 @@ More explicitly, these policies leave the following outside their scope:
 
 - Published Nextcloud Files, normally
   `zirmeto/ZirmetoRecordings/meetings/J.opus`, including their shares.
-- The live local sink site, normally `/srv/zirmeto-site/published/`, its
+- The live local sink site, normally `/srv/cassini-site/published/`, its
   `catalog.json`, and its exported `meetings/` tree. The attempt `.site/` in the
   target table is separate staging.
 - Model caches, arbitrary orphan files, abandoned generic temporary directories,

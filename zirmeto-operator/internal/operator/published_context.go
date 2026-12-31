@@ -22,7 +22,7 @@ import (
 	"zirmeto-operator/internal/operator/appapi"
 )
 
-// GET published/meetings-context?id=…&id=… — one zirmeto.meetings.context.v1
+// GET published/meetings-context?id=…&id=… — one cassini.meetings.context.v1
 // document for a set of meetings the caller may read (D-717).
 //
 // The document must be byte-identical to what `zirmeto-nc meetings context` prints
@@ -191,7 +191,7 @@ func (d *contextDocument) Close() error {
 	return err
 }
 
-// meetingsContextDocument renders one zirmeto.meetings.context.v1 document for
+// meetingsContextDocument renders one cassini.meetings.context.v1 document for
 // the meetings request names, read as caller. An id the caller may not read
 // fails the whole bundle with a 404 — the same answer as an absent id. Every
 // failure is a *readFailure.

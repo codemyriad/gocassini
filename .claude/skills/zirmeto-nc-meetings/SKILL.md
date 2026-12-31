@@ -195,7 +195,7 @@ inline:
 ./bin/zirmeto-nc meetings context <meeting-id> --out /tmp/meeting.md
 ```
 
-Add `--json` for the structured form (`zirmeto.meetings.context.v1`) when you
+Add `--json` for the structured form (`cassini.meetings.context.v1`) when you
 need the per-segment timings.
 
 ### Several meetings, one question

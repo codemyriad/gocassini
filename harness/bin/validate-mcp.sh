@@ -162,7 +162,7 @@ newest="$(jq -r '.structuredContent.meetings[0].id // empty' <<<"$list_a")"
 if [ -n "$newest" ]; then
   log "6. context for $newest"
   whole="$(rpc "${BEARER_A[@]}" -- tools/call "$(jq -cn --arg id "$newest" '{name: "context", arguments: {ids: [$id]}}')")"
-  jq -e '.result.isError != true and .result.structuredContent.version == "zirmeto.meetings.context.v1"' <<<"$whole" >/dev/null \
+  jq -e '.result.isError != true and .result.structuredContent.version == "cassini.meetings.context.v1"' <<<"$whole" >/dev/null \
     || fail "context failed: $(head -c 400 <<<"$whole")"
   success "whole: $(wc -c <<<"$whole") bytes, $(jq '.result.structuredContent.meetings[0].segments | length' <<<"$whole") passages"
   windowed="$(call "${BEARER_A[@]}" -- context "$(jq -cn --arg id "$newest" '{ids: [$id], fromMs: 0, toMs: 60000}')")"

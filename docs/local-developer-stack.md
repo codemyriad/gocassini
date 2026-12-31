@@ -109,13 +109,13 @@ This is what lets the operator publish a new site while the viewer remains a sim
 The shared storage is mounted at:
 
 ```text
-/srv/zirmeto-site
+/srv/cassini-site
 ```
 
 The live viewer root is:
 
 ```text
-/srv/zirmeto-site/published
+/srv/cassini-site/published
 ```
 
 That extra parent directory exists so the operator can:

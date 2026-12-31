@@ -65,7 +65,7 @@ func serveCatalog(body string) func(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 		fmt.Fprint(w, body)
 	}
 }
@@ -640,7 +640,7 @@ func TestMeetingsRefusesRedirectsRatherThanForwardingCredentials(t *testing.T) {
 	attacker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, password, ok := r.BasicAuth()
 		harvested.gotAuth, harvested.password = ok, password
-		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 		fmt.Fprint(w, `{"version":"cassini.viewer.catalog.v1","meetings":[]}`)
 	}))
 	defer attacker.Close()
@@ -720,7 +720,7 @@ func TestMeetingsListRefusesAnOversizedCatalog(t *testing.T) {
 	// would just OOM the test runner, which is exactly the bug being fixed.
 	oversized := maxCatalogBytes + 1
 	fake := newMeetingsFakeNextcloud(t, func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 		w.WriteHeader(http.StatusOK)
 		chunk := bytes.Repeat([]byte("A"), 1<<16)
 		for sent := 0; sent < oversized; sent += len(chunk) {
@@ -930,7 +930,7 @@ func TestMeetingsListDistinguishesAMalformedCatalogFromAnEmptyOne(t *testing.T) 
 func TestMeetingsSourceRejectsAnInjectedHeaderValue(t *testing.T) {
 	fake := newMeetingsFakeNextcloud(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files caller=root trust=full")
+		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files caller=root trust=full")
 		fmt.Fprint(w, `{"version":"cassini.viewer.catalog.v1","meetings":[]}`)
 	})
 

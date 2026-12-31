@@ -767,8 +767,8 @@ warning at startup when an effective data path sits on an ephemeral
 filesystem (overlay or tmpfs).
 
 Outside AppAPI (plain `docker run` without `APP_PERSISTENT_STORAGE`) the
-image defaults apply: `/var/lib/zirmeto-operator` for the DB + work root and
-`/srv/zirmeto-site/published` for the site — mount volumes there yourself.
+image defaults apply: `/var/lib/cassini-operator` for the DB + work root and
+`/srv/cassini-site/published` for the site — mount volumes there yourself.
 To back up such an install, copy the directory that holds `jobs.sqlite3`, plus
 any work, model or template directory you configured elsewhere.
 

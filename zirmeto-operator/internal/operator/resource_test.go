@@ -920,10 +920,10 @@ build)
   if [ -d "$out" ] && [ -n "$(ls -A "$out")" ]; then echo "output directory is not empty: $out" >&2; exit 1; fi
   mkdir -p "$out"
   if [ "$CASSINI_TRANSCRIPTION" = "on" ]; then
-    : > "$out/zirmeto.json"; : > "$out/.transcription-started"
+    : > "$out/cassini.json"; : > "$out/.transcription-started"
     echo "loading model…"; echo "CUDA error: out of memory" >&2; echo "aborting" >&2; exit 134
   fi
-  echo '{}' > "$out/zirmeto.json"
+  echo '{}' > "$out/cassini.json"
   printf '%s' "$CASSINI_TRANSCRIPTION_REASON" > "$out/reason"
   exit 0 ;;
 esac

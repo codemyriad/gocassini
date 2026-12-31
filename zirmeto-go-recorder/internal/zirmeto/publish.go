@@ -270,7 +270,7 @@ func stagePublishInput(ctx context.Context, inputPath string) (string, string, [
 		if len(skipped) > 0 {
 			return "", "", nil, summarizeSkippedMeetings(root, skipped)
 		}
-		return "", "", nil, fmt.Errorf("meeting bundle is partial or missing zirmeto.json: %s", root)
+		return "", "", nil, fmt.Errorf("meeting bundle is partial or missing cassini.json: %s", root)
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -305,7 +305,7 @@ func stagePublishInput(ctx context.Context, inputPath string) (string, string, [
 		}
 		candidate := filepath.Join(root, entry.Name())
 		if bundle, ok, err := LoadMeetingBundle(candidate); err != nil {
-			// One corrupt zirmeto.json (meeting or otherwise; the manifest is
+			// One corrupt cassini.json (meeting or otherwise; the manifest is
 			// parsed before the Kind filter) must not abort the publish of
 			// every other bundle.
 			skipped = append(skipped, publishSkippedBundle{
@@ -334,7 +334,7 @@ func stagePublishInput(ctx context.Context, inputPath string) (string, string, [
 		} else if strings.EqualFold(filepath.Ext(candidate), ".meeting") {
 			skipped = append(skipped, publishSkippedBundle{
 				Path:   candidate,
-				Reason: "partial bundle (missing zirmeto.json)",
+				Reason: "partial bundle (missing cassini.json)",
 			})
 		}
 	}

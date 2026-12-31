@@ -30,7 +30,7 @@ import (
 // document and the exit codes are a contract with
 // zirmeto-operator/internal/operator/annotate_cli.go. Change both sides together.
 
-const annotateResultFormat = "zirmeto.annotate.result.v1"
+const annotateResultFormat = "cassini.annotate.result.v1"
 
 const (
 	annotateExitRuntime    = 1

@@ -22,14 +22,14 @@ See [source disposal](../proposals/source-media-disposal/implementation.md).
 | portable `.opus` | build/packaging flow; the operator's **seal** stage | the one canonical user-facing meeting format and only durable published contract |
 
 The `.opus` portable file is the single user-facing deliverable. The `.meeting`
-bundle and its manifests (`zirmeto.json` = `cassini.meeting.v1`, `manifest.json`
+bundle and its manifests (`cassini.json` = `cassini.meeting.v1`, `manifest.json`
 = `cassini.meeting-artifact.v1`) are internal build scratch, not a published
 contract, and are scheduled for retirement once build/publish stop depending on
 them.
 
 ## Common bundle manifest idea
 
-Zirmeto bundles use `zirmeto.json` as the top-level bundle manifest.
+Zirmeto bundles use `cassini.json` as the top-level bundle manifest.
 
 Across bundle types, these fields answer the same questions:
 
@@ -49,7 +49,7 @@ That shared model is what makes stage boundaries inspectable and rerunnable.
 
 Typical contents:
 
-- `zirmeto.json`
+- `cassini.json`
 - `recording.mkv`
 - optional `session/` directory
 
@@ -78,7 +78,7 @@ is deleted.
 
 Typical contents:
 
-- `zirmeto.json`
+- `cassini.json`
 - `meeting.webm`
 - `transcript.words.v1.json`
 - `manifest.json`
@@ -112,7 +112,7 @@ the sources carried). `zirmeto-nc build --audio-encode <policy>` rebuilds with a
 named policy.
 
 The `.meeting` bundle is transient build scratch, not a published format. Its
-`zirmeto.json` and `manifest.json` are internal staging manifests, not a
+`cassini.json` and `manifest.json` are internal staging manifests, not a
 consumer contract, and are scheduled for retirement. Prefer the portable `.opus`
 as the durable, user-facing meeting artifact.
 
@@ -122,7 +122,7 @@ Typical contents (lightweight by default — D-531):
 
 - `catalog.json`
 - `meetings/<meeting-id>/...`
-- site-level `zirmeto.json`
+- site-level `cassini.json`
 - `index.html` + `assets/...` — **only** when published with `--rebuild-viewer`;
   by default the viewer shell is served from the Docker image, not the site
 
@@ -163,8 +163,8 @@ The canonical user-facing meeting artifact is the portable `.opus` file.
 
 Assume these roots:
 
-- `work-root = /var/lib/zirmeto-operator/jobs`
-- `site-root = /srv/zirmeto-site/published`
+- `work-root = /var/lib/cassini-operator/jobs`
+- `site-root = /srv/cassini-site/published`
 
 ### Canonical reusable artifacts
 
@@ -226,13 +226,13 @@ written once, digested, and never rewritten.
 In deployment packaging, the shared parent mount is:
 
 ```text
-/srv/zirmeto-site
+/srv/cassini-site
 ```
 
 and the live site itself is:
 
 ```text
-/srv/zirmeto-site/published
+/srv/cassini-site/published
 ```
 
 > **The site root is only used by the `local` publish sink.** Under

@@ -61,8 +61,8 @@ flowchart TD
   BUILD --> CLI
   PUB --> CLI
 
-  BUILD --> MAN1["failure extractor\nmeeting zirmeto.json"]
-  PUB --> MAN2["failure extractor\nsite zirmeto.json"]
+  BUILD --> MAN1["failure extractor\nmeeting cassini.json"]
+  PUB --> MAN2["failure extractor\nsite cassini.json"]
   MAN1 --> DB
   MAN2 --> DB
   DB --> HTTP
@@ -168,14 +168,14 @@ flowchart TD
 flowchart TD
   A["build worker starts"] --> B["run zirmeto-nc build <job>.run --out <job>.meeting"]
   B --> C{"build succeeded?"}
-  C -->|no| D["read partial meeting zirmeto.json when present\npersist lightweight error\nstate=failed"]
+  C -->|no| D["read partial meeting cassini.json when present\npersist lightweight error\nstate=failed"]
   C -->|yes| E["persist artifact_meeting_path\nbuild_finished_at"]
   E --> F["set stage=publish state=queued\nset publish_queued_at"]
   F --> G["single publish worker picks task"]
   G --> H["run zirmeto-nc publish <work-root>/current/<job-id>.meeting --out <job>--attempt-XXX.site"]
   H --> I{"publish succeeded?"}
-  I -->|no| J["read retained partial attempt site zirmeto.json\npersist lightweight error\nstate=failed"]
-  I -->|yes| K["publish sink upserts the meeting into <site-root>\nwrite lineage in live zirmeto.json\npersist artifact_site_path\npublish_finished_at\ncompleted_at\nstate=succeeded"]
+  I -->|no| J["read retained partial attempt site cassini.json\npersist lightweight error\nstate=failed"]
+  I -->|yes| K["publish sink upserts the meeting into <site-root>\nwrite lineage in live cassini.json\npersist artifact_site_path\npublish_finished_at\ncompleted_at\nstate=succeeded"]
 ```
 
 ## Current implementation
@@ -265,7 +265,7 @@ Important details:
 - every attempt keeps its own `.site` bundle for inspection
 - failed publishes leave the current live `<site-root>` untouched
 - successful publishes update the live `<site-root>` from the retained attempt-local `.site` bundle
-- the live `zirmeto.json` gets optional lineage fields:
+- the live `cassini.json` gets optional lineage fields:
   - `published_by_job_id`
   - `published_by_attempt_number`
   - `published_at_utc`
@@ -282,7 +282,7 @@ That gives a few benefits:
 - avoid pulling recorder internals across the sibling-module boundary
 - keep the operator focused on admission, queueing, persistence, and state transitions
 
-This also works well on failure because the CLI already writes bundle manifests such as `zirmeto.json`.
+This also works well on failure because the CLI already writes bundle manifests such as `cassini.json`.
 The operator reads those manifests back from known output paths and uses them for lightweight failure reporting.
 
 Examples:
@@ -697,8 +697,8 @@ An attempt row stores:
 The operator keeps logging on stdout/stderr.
 
 For build/publish failures it also tries to recover lightweight failure detail from partial bundle manifests:
-- build reads partial meeting `zirmeto.json`
-- publish reads partial site `zirmeto.json`
+- build reads partial meeting `cassini.json`
+- publish reads partial site `cassini.json`
 - stored error shape prefers manifest `stage` + manifest `error`
 
 For record-stage observability, the operator persists stop metadata and subprocess exit metadata on the job row.

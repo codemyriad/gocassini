@@ -319,7 +319,7 @@ type outboundEventPayload struct {
 	ID             string         `json:"id"`
 	Type           string         `json:"type"`
 	At             string         `json:"at"`
-	ZirmetoVersion string         `json:"zirmeto_version,omitempty"`
+	ZirmetoVersion string         `json:"cassini_version,omitempty"`
 	Data           map[string]any `json:"data"`
 }
 
@@ -454,10 +454,10 @@ func newSignedEventRequest(ctx context.Context, receiverURL, secret, version, ev
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", "Zirmeto/"+version)
-	req.Header.Set("X-Zirmeto-Event", eventType)
-	req.Header.Set("X-Zirmeto-Delivery", deliveryID)
-	req.Header.Set("X-Zirmeto-Timestamp", timestamp)
-	req.Header.Set("X-Zirmeto-Signature", "sha256="+signature)
+	req.Header.Set("X-Cassini-Event", eventType)
+	req.Header.Set("X-Cassini-Delivery", deliveryID)
+	req.Header.Set("X-Cassini-Timestamp", timestamp)
+	req.Header.Set("X-Cassini-Signature", "sha256="+signature)
 	return req, nil
 }
 

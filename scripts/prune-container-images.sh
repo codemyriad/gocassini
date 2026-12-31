@@ -40,7 +40,7 @@ case "${1:-}" in
       PACKAGE=zirmeto-nc-cuda-base
       KEEP="${KEEP:-5}"
     else
-      PACKAGE=zirmeto
+      PACKAGE=zirmeto-nc
       KEEP="${KEEP:-10}"
     fi
     UNTAGGED_GRACE_SECONDS="${UNTAGGED_GRACE_SECONDS:-7200}"
@@ -134,7 +134,7 @@ case "${1:-}" in
     done < "$tmp/candidates.tsv"
     ;;
   verify)
-    PACKAGE=zirmeto
+    PACKAGE=zirmeto-nc
     echo "${GH_TOKEN}" | docker login ghcr.io -u "${OWNER}" --password-stdin >/dev/null
 
     # Written by the Prune step from the same predicate it keeps by. A

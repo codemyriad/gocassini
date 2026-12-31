@@ -67,7 +67,7 @@ func PrepareMeetingBundle(outDir string) (MeetingBundle, error) {
 	}
 	bundle := MeetingBundle{
 		RootDir:      rootDir,
-		ManifestPath: filepath.Join(rootDir, "zirmeto.json"),
+		ManifestPath: filepath.Join(rootDir, "cassini.json"),
 	}
 	if err := writeMeetingManifest(bundle, MeetingBundleManifest{
 		State: bundleStatePreparing,
@@ -107,13 +107,13 @@ func LoadMeetingBundle(path string) (LoadedMeetingBundle, bool, error) {
 
 	root := path
 	if !info.IsDir() {
-		if filepath.Base(path) != "zirmeto.json" {
+		if filepath.Base(path) != "cassini.json" {
 			return LoadedMeetingBundle{}, false, nil
 		}
 		root = filepath.Dir(path)
 	}
 
-	manifestPath := filepath.Join(root, "zirmeto.json")
+	manifestPath := filepath.Join(root, "cassini.json")
 	raw, err := os.ReadFile(manifestPath)
 	if err != nil {
 		if os.IsNotExist(err) {

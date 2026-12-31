@@ -13,7 +13,7 @@
       "additionalProperties": false,
       "required": ["version", "meetings"],
       "properties": {
-        "version": { "const": "zirmeto.meetings.context.v1" },
+        "version": { "const": "cassini.meetings.context.v1" },
         "meetings": {
           "type": "array",
           "minItems": 1,
@@ -27,7 +27,7 @@
       "additionalProperties": false,
       "required": ["version", "meeting", "transcriptSource", "wordCount", "segments", "summary"],
       "properties": {
-        "version": { "const": "zirmeto.meetings.context.v1" },
+        "version": { "const": "cassini.meetings.context.v1" },
         "meeting": { "$ref": "#/$defs/meeting" },
         "speakers": {
           "type": "array",

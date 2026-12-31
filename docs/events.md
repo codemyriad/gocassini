@@ -136,7 +136,7 @@ retried, not counted in `delivery`, and sent whatever `events` lists.
   "id": "evt_01K2...",
   "type": "webhook.test",
   "at": "2026-11-17T09:10:02.000000000Z",
-  "zirmeto_version": "0.4.0",
+  "cassini_version": "0.4.0",
   "data": {}
 }
 ```
@@ -202,7 +202,7 @@ Every POST has the same envelope:
   "id": "evt_01K2...",
   "type": "summary.completed",
   "at": "2026-11-11T14:03:21.000000000Z",
-  "zirmeto_version": "0.4.0-alpha.2",
+  "cassini_version": "0.4.0-alpha.2",
   "data": {
     "job_id": "01K2...",
     "attempt_number": 1,
@@ -243,10 +243,10 @@ Headers on every request:
 
 | Header | Value |
 |---|---|
-| `X-Zirmeto-Event` | Event type, e.g. `summary.completed` |
-| `X-Zirmeto-Delivery` | Event id, unique per event; use it to deduplicate |
-| `X-Zirmeto-Timestamp` | Unix seconds when the request was signed |
-| `X-Zirmeto-Signature` | `sha256=<hex>` |
+| `X-Cassini-Event` | Event type, e.g. `summary.completed` |
+| `X-Cassini-Delivery` | Event id, unique per event; use it to deduplicate |
+| `X-Cassini-Timestamp` | Unix seconds when the request was signed |
+| `X-Cassini-Signature` | `sha256=<hex>` |
 | `User-Agent` | `Zirmeto/<version>` |
 
 The signature is:
@@ -271,7 +271,7 @@ if !hmac.Equal([]byte(expected), []byte(header)) {
 
 A receiver can reject timestamps outside a short window (for example five
 minutes) to limit replay. Delivery ids are stable across retries, so a
-receiver should deduplicate by `X-Zirmeto-Delivery`.
+receiver should deduplicate by `X-Cassini-Delivery`.
 
 ## Delivery and retries
 
@@ -322,11 +322,11 @@ given up: a delivery wins.
 1. Create a Windmill webhook trigger and set its URL as the receiver address
    in Operator › Settings › Webhooks (or `url` with
    `PUT operator/settings/webhook`).
-2. In the trigger script, verify `X-Zirmeto-Signature` with the shared secret.
+2. In the trigger script, verify `X-Cassini-Signature` with the shared secret.
 3. Tick only `summary.completed` (`"events": ["summary.completed"]`), and
    answer `webhook.test` with a `2xx`.
 4. Post the summary excerpt to Mattermost or Talk.
-5. Deduplicate on `X-Zirmeto-Delivery`.
+5. Deduplicate on `X-Cassini-Delivery`.
 
 The `data` object already includes the Markdown summary and, when Talk has
 told Zirmeto the room's name, the meeting title and room name, so the flow

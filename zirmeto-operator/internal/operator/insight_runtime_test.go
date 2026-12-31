@@ -292,7 +292,7 @@ func fakeInsightZirmetoExits(t *testing.T, document string, contextExit, insight
 	script := `printf '%s\n' "$@" >> "` + argvPath + `"
 verb="$1 $2"
 if [ "$verb" = "meetings context" ]; then
-  printf '%s' '{"version":"zirmeto.meetings.context.v1","meetings":[]}'
+  printf '%s' '{"version":"cassini.meetings.context.v1","meetings":[]}'
   exit ` + strconv.Itoa(contextExit) + `
 fi
 record=""
@@ -1008,7 +1008,7 @@ func TestEveryFailurePathStoresAReasonToken(t *testing.T) {
 			// finishes well inside it.
 			bin := writeFakeZirmeto(t, `verb="$1 $2"
 if [ "$verb" = "meetings context" ]; then
-  printf '%s' '{"version":"zirmeto.meetings.context.v1","meetings":[]}'
+  printf '%s' '{"version":"cassini.meetings.context.v1","meetings":[]}'
   exit 0
 fi
 sleep 30
@@ -1330,7 +1330,7 @@ func TestLaunchStopsWhenTheOperatorDoes(t *testing.T) {
 func TestLaunchKillsAnAttemptTheOperatorOutlives(t *testing.T) {
 	dav := newInsightDAV(t, insightTestCatalog, "MEETING1.opus", "MEETING2.opus")
 	bin := writeFakeZirmeto(t, `if [ "$1 $2" = "meetings context" ]; then
-  printf '%s' '{"version":"zirmeto.meetings.context.v1","meetings":[]}'
+  printf '%s' '{"version":"cassini.meetings.context.v1","meetings":[]}'
   exit 0
 fi
 sleep 600

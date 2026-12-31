@@ -132,7 +132,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends bash ca-certificates curl libopus0 tini \
  && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /var/lib/zirmeto-operator
+WORKDIR /var/lib/cassini-operator
 # CASSINI_OPERATOR_{DB_PATH,WORK_ROOT,SITE_ROOT} are fallbacks for runs
 # without AppAPI (smoke tests, e2e harness, plain docker run). Under an
 # AppAPI deploy the operator treats these exact values as "not explicitly
@@ -144,12 +144,12 @@ ENV CASSINI_BIN=/usr/local/bin/zirmeto-nc \
     LD_LIBRARY_PATH=/opt/zirmeto/lib \
     ORT_DISABLE_TELEMETRY=1 \
     CASSINI_EXPORTER_RUNNER=/opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh \
-    CASSINI_OPERATOR_DB_PATH=/var/lib/zirmeto-operator/jobs.sqlite3 \
-    CASSINI_OPERATOR_WORK_ROOT=/var/lib/zirmeto-operator/jobs \
-    CASSINI_OPERATOR_SITE_ROOT=/srv/zirmeto-site/published \
-    CASSINI_CACHE_ROOT=/var/lib/zirmeto-operator/models \
+    CASSINI_OPERATOR_DB_PATH=/var/lib/cassini-operator/jobs.sqlite3 \
+    CASSINI_OPERATOR_WORK_ROOT=/var/lib/cassini-operator/jobs \
+    CASSINI_OPERATOR_SITE_ROOT=/srv/cassini-site/published \
+    CASSINI_CACHE_ROOT=/var/lib/cassini-operator/models \
     CASSINI_VIEWER_DIST=/opt/zirmeto/zirmeto-app/dist \
-    TMPDIR=/var/lib/zirmeto-operator/tmp \
+    TMPDIR=/var/lib/cassini-operator/tmp \
     APP_HOST=0.0.0.0 \
     APP_PORT=8080 \
     CASSINI_APPAPI_REQUIRED=true \
@@ -191,10 +191,10 @@ RUN printf '%s\n' /opt/zirmeto/lib /opt/zirmeto/ffmpeg/lib > /etc/ld.so.conf.d/z
    /usr/local/bin/healthcheck.sh \
    /opt/zirmeto/zirmeto-publisher/bin/export-static-meetings.sh \
  && mkdir -p \
-   /var/lib/zirmeto-operator \
-   /var/lib/zirmeto-operator/jobs \
-   /var/lib/zirmeto-operator/tmp \
-   /srv/zirmeto-site/published
+   /var/lib/cassini-operator \
+   /var/lib/cassini-operator/jobs \
+   /var/lib/cassini-operator/tmp \
+   /srv/cassini-site/published
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

@@ -17,7 +17,7 @@ import (
 func showAudioCLI(t *testing.T) string {
 	t.Helper()
 	return fakeZirmeto(t, `read -r audio _ < "$3"
-printf '{"format":"zirmeto.annotate.result.v1","annotations":null,"resolved":true,"audioOpusSha256":"%s","containerSha256":"x"}' "$audio"`)
+printf '{"format":"cassini.annotate.result.v1","annotations":null,"resolved":true,"audioOpusSha256":"%s","containerSha256":"x"}' "$audio"`)
 }
 
 // stubArchiveCopy reads back an archive copy holding content.

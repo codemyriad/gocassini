@@ -57,7 +57,7 @@ Expected evidence:
 - Nextcloud reachable at `http://<vm-ip>:28080/`.
 - AppAPI is installed/enabled.
 - Zirmeto ExApp is registered/enabled.
-- Talk `recording_servers` points at the AppAPI proxy base for `zirmeto-nc-recorder`.
+- Talk `recording_servers` points at the AppAPI proxy base for `zirmeto`.
 - `/api/v1/welcome` through proxy returns `{"version":1}`.
 - `/operator/status` reports Talk recording secret and internal signaling secret configured.
 

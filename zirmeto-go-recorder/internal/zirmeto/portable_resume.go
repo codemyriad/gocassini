@@ -206,7 +206,7 @@ func adoptRunBundle(runDir string, recorderName string) (RunBundle, bool, error)
 
 	bundle := RunBundle{
 		RootDir:       rootDir,
-		ManifestPath:  filepath.Join(rootDir, "zirmeto.json"),
+		ManifestPath:  filepath.Join(rootDir, "cassini.json"),
 		RecordingPath: recordingPath,
 	}
 	if err := FinalizeRunBundle(bundle, meta); err != nil {
@@ -239,7 +239,7 @@ func adoptMeetingBundle(meetingDir string, input buildInput) (MeetingBundle, boo
 
 	bundle := MeetingBundle{
 		RootDir:      rootDir,
-		ManifestPath: filepath.Join(rootDir, "zirmeto.json"),
+		ManifestPath: filepath.Join(rootDir, "cassini.json"),
 	}
 	if err := FinalizeMeetingBundle(bundle, meta); err != nil {
 		return MeetingBundle{}, false, err

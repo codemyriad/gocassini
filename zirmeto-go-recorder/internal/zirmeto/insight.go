@@ -257,7 +257,7 @@ func runInsightRun(ctx context.Context, args []string, stdout, stderr io.Writer)
 	var contexts repeatedPath
 	fs := flag.NewFlagSet("zirmeto-nc insight run", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.Var(&contexts, "context", "path to a zirmeto.meetings.context.v1 JSON bundle; repeat for several")
+	fs.Var(&contexts, "context", "path to a cassini.meetings.context.v1 JSON bundle; repeat for several")
 	workflowID := fs.String("workflow", workflows.SummariseID, "workflow to run; `zirmeto-nc insight workflows` lists them")
 	// Only a workflow carrying insight.QuestionPlaceholder has anywhere to put
 	// this, and insight.Run refuses it both ways — a question given to a

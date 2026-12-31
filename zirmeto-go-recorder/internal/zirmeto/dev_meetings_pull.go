@@ -40,7 +40,7 @@ import (
 // seedPackManifestVersion identifies the provenance document a pull leaves
 // beside the archive. Versioned because a consumer that finds a shape it does
 // not know must say so rather than guess.
-const seedPackManifestVersion = "zirmeto.seed.pack.v2"
+const seedPackManifestVersion = "cassini.seed.pack.v2"
 
 // seedPackCatalogName and seedPackManifestName are the pack's two index files.
 // The catalog name is fixed by the format; the manifest name is ours.

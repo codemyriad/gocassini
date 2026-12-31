@@ -90,7 +90,7 @@ docker run --rm --entrypoint /bin/sh "$IMAGE_REF" -ceu '
     -filter_complex "[0:a][1:a]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95[out]" \
     -map "[out]" -ac 1 -ar 48000 -c:a libopus -b:a 64k -vbr on \
     -compression_level 10 -application voip "$bundle/meeting.webm"
-  cat >"$bundle/zirmeto.json" <<EOF
+  cat >"$bundle/cassini.json" <<EOF
 {"kind":"meeting","version":"cassini.meeting.v1","created_at_utc":"2026-08-29T00:00:00Z","state":"ready","stage":"ready","source_kind":"mkv","source_path":"smoke.mkv"}
 EOF
   cat >"$bundle/manifest.json" <<EOF

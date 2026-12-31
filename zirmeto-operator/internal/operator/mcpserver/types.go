@@ -247,7 +247,7 @@ type ContextInput struct {
 	ToMS   *int64   `json:"toMs,omitempty" jsonschema:"read only up to this point, in milliseconds from the start"`
 }
 
-// ContextResult is zirmeto.meetings.context.v1 in its container form: every
+// ContextResult is cassini.meetings.context.v1 in its container form: every
 // element of Meetings is one complete meeting document. (The CLI prints a
 // single meeting as the bare document; a tool keeps one shape.)
 type ContextResult struct {

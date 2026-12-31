@@ -27,7 +27,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE: ${{ github.repository_owner }}/zirmeto
+  IMAGE: ${{ github.repository_owner }}/zirmeto-nc
 
 jobs:
   build-and-deploy:
@@ -95,7 +95,7 @@ jobs:
           SANDBOX_HOST: ${{ secrets.SANDBOX_SSH_HOST || vars.SANDBOX_SSH_HOST }}
           SANDBOX_SSH_USER: ${{ secrets.SANDBOX_SSH_USER || vars.SANDBOX_SSH_USER }}
           SANDBOX_PORT: ${{ secrets.SANDBOX_SSH_PORT || vars.SANDBOX_SSH_PORT || '22' }}
-          SANDBOX_REPO_DIR: ${{ secrets.SANDBOX_REPO_DIR || vars.SANDBOX_REPO_DIR || '~/zirmeto' }}
+          SANDBOX_REPO_DIR: ${{ secrets.SANDBOX_REPO_DIR || vars.SANDBOX_REPO_DIR || '~/gocassini' }}
           SANDBOX_NC_ADMIN_PASSWORD: ${{ secrets.SANDBOX_NC_ADMIN_PASSWORD }}
           IMAGE_REF: ${{ steps.image.outputs.ref }}
           REGISTER_ONLY: ${{ inputs.register_only }}

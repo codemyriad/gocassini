@@ -89,7 +89,7 @@ These setup steps live in the operator runbook, not in this repo.
 ## Per-run cleanup
 
 Each processing run wipes the branch's `RAW_DIR` and `PROC_DIR` under
-`/mnt/data/zirmeto/previews/<encoded-branch>/` before downloading and
+`/mnt/data/cassini/previews/<encoded-branch>/` before downloading and
 processing. This keeps the published catalog matched exactly to the latest
 N selection — a previous run of `[preview:5]` followed by `[preview:3]`
 publishes 3 meetings, not 5.

@@ -144,7 +144,7 @@ func newPublishSink(name string, cfg Config, logger *log.Logger) (publishSink, e
 //
 //  1. assets   copy → <dir>/.<name>.tmp-<jobID> → rename   (the .opus lands)
 //  2. shell    index.html / assets, if the attempt site has them
-//  3. manifest zirmeto.json lineage
+//  3. manifest cassini.json lineage
 //  4. catalog  catalog.json, written atomically, LAST
 //
 // A crash before 4 leaves an unreferenced file — invisible and harmless. A
@@ -368,7 +368,7 @@ func replaceSiteShellDirectory(source, destination string) error {
 // self-contained shell (index.html, assets/) rides along with every publish;
 // the wholesale promote used to refresh it implicitly. The ExApp image does not
 // embed the shell — it serves the viewer from the image — so there its attempt
-// sites carry nothing here and this is a no-op. catalog.json and zirmeto.json
+// sites carry nothing here and this is a no-op. catalog.json and cassini.json
 // are excluded because this sink owns both, and meetings/ because the asset
 // pass above owns it.
 func (s *localPublishSink) refreshSiteShell(attemptSitePath string) error {
@@ -378,7 +378,7 @@ func (s *localPublishSink) refreshSiteShell(attemptSitePath string) error {
 	}
 	for _, entry := range entries {
 		name := entry.Name()
-		if name == "catalog.json" || name == "zirmeto.json" || name == "meetings" {
+		if name == "catalog.json" || name == "cassini.json" || name == "meetings" {
 			continue
 		}
 		source := filepath.Join(attemptSitePath, name)

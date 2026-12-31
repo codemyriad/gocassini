@@ -68,7 +68,7 @@ function writeReadyBundleFixture(bundleDir: string, opts: { realAudio?: boolean;
     }),
   );
   writeFileSync(
-    join(bundleDir, "zirmeto.json"),
+    join(bundleDir, "cassini.json"),
     JSON.stringify({
       kind: "meeting",
       version: "cassini.meeting.v1",
@@ -149,7 +149,7 @@ describe("listArtifactDirectories", () => {
     }
   });
 
-  it("rejects a bundle whose zirmeto.json state is not ready", () => {
+  it("rejects a bundle whose cassini.json state is not ready", () => {
     const root = mkdtempSync(join(tmpdir(), "zirmeto-pack-notready-"));
     try {
       const failedDir = join(root, "failed.meeting");
@@ -181,7 +181,7 @@ describe("listArtifactDirectories", () => {
     try {
       const dir = join(root, "unset.meeting");
       writeReadyBundleFixture(dir);
-      const manifestPath = join(dir, "zirmeto.json");
+      const manifestPath = join(dir, "cassini.json");
       const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
       delete manifest.state;
       writeFileSync(manifestPath, JSON.stringify(manifest));

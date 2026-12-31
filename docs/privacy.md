@@ -114,7 +114,7 @@ artifacts:
   was written. The answer itself is an ordinary file in the asker's Nextcloud
   Files, not an artifact on the app volume; the row, question included, stays on
   the app volume until that volume is deleted.
-- **Manifests** — internal bundle descriptors (`zirmeto.json`, `manifest.json`)
+- **Manifests** — internal bundle descriptors (`cassini.json`, `manifest.json`)
   recording each artifact's kind, state, and integrity hashes.
 - **Logs** — per-attempt operator logs (`record.log`, `build.log`, `seal.log`,
   `publish.log`), and for a speaker edit its `speakers/` directory (the edits

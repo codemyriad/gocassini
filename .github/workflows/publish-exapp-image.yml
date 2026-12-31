@@ -29,7 +29,7 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE: ${{ github.repository_owner }}/zirmeto
+  IMAGE: ${{ github.repository_owner }}/zirmeto-nc
   # The CPU image is also aliased with these suffixes (:latest-rocm,
   # :X.Y.Z-rocm) so ROCm-tagged AppAPI daemons still install — real ROCm
   # support is deferred (sherpa-onnx ships no upstream ROCm artifact).

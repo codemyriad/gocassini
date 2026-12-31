@@ -17,7 +17,7 @@ import (
 // transcript, a label or a definition, and nothing from a retired meeting.
 const topicsExportCommand = "topics-export"
 
-const topicsExportFormat = "zirmeto.topic-verdicts.v1"
+const topicsExportFormat = "cassini.topic-verdicts.v1"
 
 type topicsExportHeader struct {
 	Format          string  `json:"format"`

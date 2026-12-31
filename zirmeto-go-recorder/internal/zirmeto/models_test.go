@@ -69,7 +69,7 @@ func fakeInstall(t *testing.T, root string, m modelstore.Model) modelstore.Model
 		files[f.Path] = map[string]int64{"size": st.Size(), "mtime_ns": st.ModTime().UnixNano()}
 	}
 	receipt, _ := json.Marshal(map[string]any{"model": m.ID, "revision": m.Revision, "files": files})
-	if err := os.WriteFile(filepath.Join(dir, ".zirmeto-model.json"), receipt, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".cassini-model.json"), receipt, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Installed(m); err != nil {

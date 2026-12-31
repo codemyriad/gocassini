@@ -374,7 +374,7 @@ describe("Operator no-audio runs", () => {
   // the app must not fall back to "Failed · Process exited with error".
   const noAudio = {
     stage: "done", state: "failed", stop_reason: "no_audio_captured",
-    artifact_run_path: "/var/lib/zirmeto-operator/jobs/current/J.run",
+    artifact_run_path: "/var/lib/cassini-operator/jobs/current/J.run",
     build_retry_not_before: null, error: "no audio captured: every participant was muted or silent", record_exit_code: 3,
   };
 

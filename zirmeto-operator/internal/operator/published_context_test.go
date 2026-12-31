@@ -15,7 +15,7 @@ import (
 )
 
 // published/meetings-context serves a set of meetings as ONE
-// zirmeto.meetings.context.v1 document (D-717). Two properties matter and are
+// cassini.meetings.context.v1 document (D-717). Two properties matter and are
 // tested separately: it decides what a caller may read the same way every other
 // read of this archive decides it, and the bytes it serves are the CLI's own.
 
@@ -175,7 +175,7 @@ func TestMeetingsContextServesTheDocumentTheCLIPrinted(t *testing.T) {
 
 func TestMeetingsContextPassesTheRequestedFlagsThrough(t *testing.T) {
 	srv, _ := stubRecordingsDAV(t, contextCatalog, []byte("OPUSBYTES"), "MEETING1.opus")
-	bin, argvPath, _ := echoingZirmeto(t, `{"version":"zirmeto.meetings.context.v1"}`)
+	bin, argvPath, _ := echoingZirmeto(t, `{"version":"cassini.meetings.context.v1"}`)
 	handler := contextTestConfig(srv.URL, bin).meetingsContextHandler(nil)
 
 	w := httptest.NewRecorder()
@@ -700,7 +700,7 @@ func packPortableMeeting(t *testing.T, zirmetoBin string) []byte {
 }`)
 	// The bundle manifest is what `zirmeto-nc pack` reads to decide the directory
 	// is a finished .meeting rather than a directory of files.
-	writeFile(t, filepath.Join(bundle, "zirmeto.json"), `{
+	writeFile(t, filepath.Join(bundle, "cassini.json"), `{
   "kind": "meeting",
   "version": "cassini.meeting.v1",
   "created_at_utc": "2026-03-11T10:00:00Z",

@@ -269,8 +269,8 @@ func (rt *Runtime) executePublishCLI(ctx context.Context, task publishTask) (str
 	if err := cmd.Run(); err != nil {
 		return attemptSiteDir, fmt.Errorf("zirmeto-nc publish: %w", err)
 	}
-	if _, err := os.Stat(filepath.Join(attemptSiteDir, "zirmeto.json")); err != nil {
-		return attemptSiteDir, fmt.Errorf("publish output missing zirmeto.json: %w", err)
+	if _, err := os.Stat(filepath.Join(attemptSiteDir, "cassini.json")); err != nil {
+		return attemptSiteDir, fmt.Errorf("publish output missing cassini.json: %w", err)
 	}
 	return attemptSiteDir, nil
 }

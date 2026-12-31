@@ -165,8 +165,8 @@ exit 0
         script = "scripts/prune-container-images.sh"
         result = self.run_script(script, "images")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("DRY RUN: would delete zirmeto version 5", result.stdout)
-        self.assertIn("DRY RUN: would delete zirmeto version 6", result.stdout)
+        self.assertIn("DRY RUN: would delete zirmeto-nc version 5", result.stdout)
+        self.assertIn("DRY RUN: would delete zirmeto-nc version 6", result.stdout)
         self.assertFalse((self.directory / "deleted").exists())
         result = self.run_script(script, "images", DRY_RUN="false")
         self.assertEqual(result.returncode, 0, result.stderr)

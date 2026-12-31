@@ -70,7 +70,7 @@ func decodeAnnotateResult(t *testing.T, stdout string) operatorAnnotateResult {
 	if err := json.Unmarshal([]byte(stdout), &result); err != nil {
 		t.Fatalf("decode result into the operator's shape: %v\n%s", err, stdout)
 	}
-	if result.Format != "zirmeto.annotate.result.v1" {
+	if result.Format != "cassini.annotate.result.v1" {
 		t.Fatalf("format = %q", result.Format)
 	}
 	return result

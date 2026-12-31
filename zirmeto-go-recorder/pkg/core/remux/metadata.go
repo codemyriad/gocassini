@@ -15,7 +15,7 @@ import (
 const (
 	MeetingFormatVersion = "cassini-meeting-mkv-v1"
 	embeddedReportSchema = "cassini.embedded-report.v1"
-	embeddedReportFile   = "zirmeto-report.v1.json"
+	embeddedReportFile   = "cassini-report.v1.json"
 )
 
 type embeddedReport struct {

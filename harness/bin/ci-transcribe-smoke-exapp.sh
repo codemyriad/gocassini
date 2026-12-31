@@ -136,7 +136,7 @@ log "starting container ${CONTAINER_NAME} ${GPU_FLAGS[*]:-(cpu)}"
 # and installs download from dist.zirmeto.talk as before.
 docker run -d --rm \
   --name "${CONTAINER_NAME}" \
-  -v "${MODEL_VOLUME}:/var/lib/zirmeto-operator" \
+  -v "${MODEL_VOLUME}:/var/lib/cassini-operator" \
   -e CASSINI_MODEL_MIRROR \
   "${GPU_FLAGS[@]}" \
   --entrypoint /bin/sh \
@@ -191,7 +191,7 @@ fi
 docker rm -f "${CONTAINER_NAME}" >/dev/null
 docker run -d --rm --network none \
   --name "${CONTAINER_NAME}" \
-  -v "${MODEL_VOLUME}:/var/lib/zirmeto-operator" \
+  -v "${MODEL_VOLUME}:/var/lib/cassini-operator" \
   "${GPU_FLAGS[@]}" --entrypoint /bin/sh "${IMAGE_REF}" \
   -c 'tail -f /dev/null' >/dev/null
 docker exec "${CONTAINER_NAME}" touch /usr/local/bin/zirmeto-nc

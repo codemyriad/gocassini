@@ -25,7 +25,7 @@
 #      record job → recorder joins call → captures → stop → build →
 #      publish; Talk receives status callbacks only, never an upload)
 #   7. Wait for the published artifact in the zirmeto container
-#      (/srv/zirmeto-site/published/meetings/<id>.opus)
+#      (/srv/cassini-site/published/meetings/<id>.opus)
 #   7b. Assert the published catalog carries the room it was recorded in
 #   7c. Assert Zirmeto uploaded NOTHING to Talk's recording store: the room
 #      owner's <attachment folder>/Recording/<room token>/ is absent or

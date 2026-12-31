@@ -964,7 +964,7 @@ type topicRevisionView struct {
 	CanRedact  bool    `json:"canRedact"`
 	// ByZirmeto marks a revision the starter library made: installing the
 	// topic, or moving an unedited starter to a newer wording.
-	ByZirmeto bool `json:"byZirmeto,omitempty"`
+	ByZirmeto bool `json:"byCassini,omitempty"`
 }
 
 type topicEventRow struct {

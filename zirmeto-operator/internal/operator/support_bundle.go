@@ -236,7 +236,7 @@ func newSupportBundle(admin bool) (*supportBundle, error) {
 	if admin {
 		scope = "administrator"
 	}
-	b.manifest = supportManifest{Schema: "zirmeto.support.v1", Privacy: "original", ID: b.id, Scope: scope, GeneratedAt: now.Format(time.RFC3339Nano), WindowStart: now.AddDate(0, 0, -7).Format(time.RFC3339Nano), Sources: []supportSource{}, Limits: map[string]int{"jobs": supportMaxJobs, "attempts_per_job": supportMaxAttempts, "log_tail_bytes": supportLogTail, "uncompressed_bytes": supportMaxBytes, "collection_seconds": 15}}
+	b.manifest = supportManifest{Schema: "cassini.support.v1", Privacy: "original", ID: b.id, Scope: scope, GeneratedAt: now.Format(time.RFC3339Nano), WindowStart: now.AddDate(0, 0, -7).Format(time.RFC3339Nano), Sources: []supportSource{}, Limits: map[string]int{"jobs": supportMaxJobs, "attempts_per_job": supportMaxAttempts, "log_tail_bytes": supportLogTail, "uncompressed_bytes": supportMaxBytes, "collection_seconds": 15}}
 	return b, nil
 }
 

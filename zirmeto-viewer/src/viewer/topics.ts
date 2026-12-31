@@ -72,7 +72,7 @@ export interface TopicRevision {
   redacted: boolean;
   canRedact: boolean;
   // Zirmeto made this revision: it installed the topic or reworded it.
-  byZirmeto?: boolean;
+  byCassini?: boolean;
 }
 
 // The rooms of the caller's meetings carrying a tag: describing a tag seen in

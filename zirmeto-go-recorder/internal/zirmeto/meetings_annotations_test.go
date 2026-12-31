@@ -583,7 +583,7 @@ func TestMeetingsListNarrowsByTag(t *testing.T) {
 	routes := map[string]http.HandlerFunc{
 		"GET " + meetingsTestTagsPath: answerJSON(http.StatusOK, tagsVocabulary),
 		"GET " + meetingsTestListPath: func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 			answerJSON(http.StatusOK, taggedList)(w, r)
 		},
 	}

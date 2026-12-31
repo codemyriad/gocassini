@@ -49,7 +49,7 @@ build*)
   for a in "$@"; do [ "$prev" = "--out" ] && out="$a"; prev="$a"; done
   mkdir -p "$out"
   env | grep '^CASSINI_STT_' | sort > "$r/build-env"
-  echo '{}' > "$out/zirmeto.json"
+  echo '{}' > "$out/cassini.json"
   echo '{"processing":{"transcription":{"status":"completed"}}}' > "$out/manifest.json" ;;
 *) exit 2 ;;
 esac
@@ -432,7 +432,7 @@ func TestDisposalJobUsesV3StandInAndStillQueuesUltra(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(meeting, "zirmeto.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(meeting, "cassini.json")); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(rt.cfg.ModelCacheRoot, "build-env"))

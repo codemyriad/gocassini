@@ -741,8 +741,8 @@ for a in "$@"; do
   prev="$a"
 done
 case "$2" in
-  carry) printf 'OPUS-carried' > "$out"; printf '%s' '{"format":"zirmeto.annotate.result.v1","carried":2,"resolved":false}' ;;
-  show) printf '%s' '{"format":"zirmeto.annotate.result.v1","resolved":true}' ;;
+  carry) printf 'OPUS-carried' > "$out"; printf '%s' '{"format":"cassini.annotate.result.v1","carried":2,"resolved":false}' ;;
+  show) printf '%s' '{"format":"cassini.annotate.result.v1","resolved":true}' ;;
   *) exit 1 ;;
 esac
 `)

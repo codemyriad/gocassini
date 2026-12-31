@@ -82,7 +82,7 @@ grep -q 'CASSINI_HARNESS_EXAPP_IMAGE_MODE:-reuse-local' "$setup_sh" \
 if grep -q 'exapp_image_tag' "$setup_sh"; then
   fail "manual-test-setup.sh directly parses the manifest instead of delegating"
 fi
-if grep -nE 'zirmeto:(latest|[0-9]+\.[0-9]+\.[0-9]+)' "$setup_sh"; then
+if grep -nE 'zirmeto(-nc)?:(latest|[0-9]+\.[0-9]+\.[0-9]+)' "$setup_sh"; then
   fail "manual-test-setup.sh hardcodes a zirmeto image tag (see line above)"
 fi
 
@@ -97,7 +97,7 @@ grep -qF 'image_tag="$(exapp_image_tag "$info_xml")"' "$stack_sh" \
 # shellcheck disable=SC2016 # The pattern intentionally matches source text.
 grep -qF 'image_as_production="ghcr.io/codemyriad/zirmeto-nc:${image_tag}"' "$stack_sh" \
   || fail "canonical image helper does not compose the manifest-derived tag"
-if grep -nE 'image_as_production=.*zirmeto:(latest|[0-9]+\.[0-9]+\.[0-9]+)' "$stack_sh"; then
+if grep -nE 'image_as_production=.*zirmeto(-nc)?:(latest|[0-9]+\.[0-9]+\.[0-9]+)' "$stack_sh"; then
   fail "canonical image helper hardcodes a floating or release tag (see line above)"
 fi
 

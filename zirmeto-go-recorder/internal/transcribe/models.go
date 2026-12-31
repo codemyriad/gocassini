@@ -620,7 +620,7 @@ const diskReserveBytes = 1 << 30
 // validation. Its presence is the only proof a directory is usable: a truncated
 // file from an interrupted download still "exists", and the cache now lives on
 // a persistent volume where such a directory would survive forever (D-704).
-const completionMarker = ".zirmeto-model-complete"
+const completionMarker = ".cassini-model-complete"
 
 // modelDirComplete reports whether a model directory holds a finished download.
 func modelDirComplete(dir string) bool {

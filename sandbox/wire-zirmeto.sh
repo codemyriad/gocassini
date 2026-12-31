@@ -70,7 +70,7 @@ SANDBOX_UPDATE_CHANNEL="${SANDBOX_UPDATE_CHANNEL:-beta}"
 # shared path (not per-user $HOME) so every operator and CI share ONE HaRP key —
 # otherwise a second user's run would regenerate the key and break the daemon.
 # Create it once, writable by all deploy users (see require_state below / README).
-STATE_DIR="${CASSINI_AIO_STATE:-/opt/zirmeto-aio}"
+STATE_DIR="${CASSINI_AIO_STATE:-/opt/cassini-aio}"
 
 REGISTER_ONLY=false
 RESET_HARP=false

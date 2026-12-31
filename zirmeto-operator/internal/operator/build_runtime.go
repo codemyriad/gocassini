@@ -849,8 +849,8 @@ func (rt *Runtime) executeBuildCLI(ctx context.Context, task buildTask) (string,
 			return meetingPath, fmt.Errorf("preserve audio after transcription failure: %w", fallbackErr)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(meetingPath, "zirmeto.json")); err != nil {
-		return meetingPath, fmt.Errorf("build output missing zirmeto.json: %w", err)
+	if _, err := os.Stat(filepath.Join(meetingPath, "cassini.json")); err != nil {
+		return meetingPath, fmt.Errorf("build output missing cassini.json: %w", err)
 	}
 	// Protect already published words, including legacy builds that predate
 	// processing status. A previously audio-only meeting may stay audio-only.

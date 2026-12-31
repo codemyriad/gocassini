@@ -35,7 +35,7 @@ const (
 // renamed after its meeting's title keeps the day it was first named with:
 // an entry's dates can arrive or change after the first delivery, and a name
 // must not move each time they do.
-const readableNameDayKey = "zirmetoNameDay"
+const readableNameDayKey = "cassiniNameDay"
 
 // readableShortIDLengths are the lengths of id end tried in turn.
 var readableShortIDLengths = []int{6, 8, 12}
@@ -51,7 +51,7 @@ func readableMeetingName(entry json.RawMessage, ref meetingRef, shortLen int) st
 		RecordedAtLocal string `json:"recordedAtLocal"`
 		RecordedAtUTC   string `json:"recordedAtUtc"`
 		CreatedAtUTC    string `json:"createdAtUtc"`
-		NameDay         string `json:"zirmetoNameDay"`
+		NameDay         string `json:"cassiniNameDay"`
 	}
 	_ = json.Unmarshal(entry, &fields)
 	day := ""

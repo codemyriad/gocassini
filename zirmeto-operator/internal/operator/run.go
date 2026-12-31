@@ -953,7 +953,7 @@ func defaultOperatorDataRoot(repoRoot string) string {
 	if strings.TrimSpace(repoRoot) != "" {
 		return filepath.Join(repoRoot, "zirmeto-operator", "runtime")
 	}
-	return "/var/lib/zirmeto-operator"
+	return "/var/lib/cassini-operator"
 }
 
 func defaultZirmetoBinPath(repoRoot string) string {

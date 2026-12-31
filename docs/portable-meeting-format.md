@@ -513,7 +513,7 @@ With `--json`, all three subcommands print one result document:
 
 ```json
 {
-  "format": "zirmeto.annotate.result.v1",
+  "format": "cassini.annotate.result.v1",
   "annotations": { … },
   "revision": 5,
   "operationId": "op_…",
@@ -532,7 +532,7 @@ which is the audio digest.
 
 ## Build bundles are not portable contracts
 
-The pipeline also uses `.meeting` directories containing `zirmeto.json`,
+The pipeline also uses `.meeting` directories containing `cassini.json`,
 `manifest.json`, audio, and intermediate transcript artifacts. Those
 directories are transient build inputs. The `.opus` file described here is the
 single durable, shareable meeting artifact.

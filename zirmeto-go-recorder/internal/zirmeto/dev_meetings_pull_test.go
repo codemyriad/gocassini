@@ -37,7 +37,7 @@ func servePackArchive(catalog string, bodies map[string][]byte, gets map[string]
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == meetingsTestCatalogPath {
 			w.Header().Set("Content-Type", "application/json")
-			w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+			w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 			fmt.Fprint(w, catalog)
 			return
 		}
@@ -55,7 +55,7 @@ func servePackArchive(catalog string, bodies map[string][]byte, gets map[string]
 			gets[id]++
 		}
 		w.Header().Set("Content-Type", "audio/ogg")
-		w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+		w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 		// http.ServeContent-free on purpose: setting the length explicitly is
 		// what the real proxy relays, and it is what the pull checks against.
 		w.Header().Set("Content-Length", fmt.Sprint(len(body)))
@@ -268,7 +268,7 @@ func TestDevMeetingsPullRejectsATruncatedTransfer(t *testing.T) {
 			switch r.URL.Path {
 			case meetingsTestCatalogPath:
 				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+				w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 				fmt.Fprint(w, oneMeetingCatalog)
 			case assetPath:
 				w.Header().Set("Content-Length", "100")
@@ -299,7 +299,7 @@ func TestDevMeetingsPullRejectsATruncatedTransfer(t *testing.T) {
 			switch r.URL.Path {
 			case meetingsTestCatalogPath:
 				w.Header().Set("Content-Type", "application/json")
-				w.Header().Set("X-Zirmeto-Meeting-Source", "nextcloud-files")
+				w.Header().Set("X-Cassini-Meeting-Source", "nextcloud-files")
 				fmt.Fprint(w, oneMeetingCatalog)
 			case assetPath:
 				if r.Method == http.MethodHead {

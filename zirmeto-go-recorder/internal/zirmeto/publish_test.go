@@ -14,7 +14,7 @@ func writeCorruptBundleManifest(t *testing.T, bundleDir string) {
 	if err := os.MkdirAll(bundleDir, 0o755); err != nil {
 		t.Fatalf("mkdir bundle dir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(bundleDir, "zirmeto.json"), []byte(`{"kind": "meeting",`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(bundleDir, "cassini.json"), []byte(`{"kind": "meeting",`), 0o644); err != nil {
 		t.Fatalf("write corrupt manifest: %v", err)
 	}
 }
@@ -114,7 +114,7 @@ func TestStagePublishInputUsesBundleManifestTitle(t *testing.T) {
 	if err := writeReadyMeetingBundleFixture(bundleDir, "/tmp/source.mkv"); err != nil {
 		t.Fatalf("write ready meeting bundle: %v", err)
 	}
-	// The operator stamps the Talk room name into zirmeto.json after
+	// The operator stamps the Talk room name into cassini.json after
 	// promotion; a publish that re-packs the .meeting (durable .opus not
 	// written yet) must carry that title, not the ULID bundle name.
 	setBundleManifestTitle(t, bundleDir, "Daily Meeting")

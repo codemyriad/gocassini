@@ -36,7 +36,7 @@ func TestPublishedHandlerServesArchiveFromNextcloudAndNothingFromDisk(t *testing
 	// root left behind by a pre-sink deployment must not surface.
 	stale := t.TempDir()
 	writeFile(t, filepath.Join(stale, "catalog.json"), `{"stale":true}`)
-	writeFile(t, filepath.Join(stale, "zirmeto.json"), `{"kind":"site","meeting_count":42}`)
+	writeFile(t, filepath.Join(stale, "cassini.json"), `{"kind":"site","meeting_count":42}`)
 	proxy, seen := stubProxy(t, `{"version":"cassini.viewer.catalog.v1","meetings":[]}`)
 
 	// dir == "" is what installRoutes passes under the nextcloud-files sink.
@@ -52,14 +52,14 @@ func TestPublishedHandlerServesArchiveFromNextcloudAndNothingFromDisk(t *testing
 		t.Fatalf("proxy saw %v, want [catalog.json]", *seen)
 	}
 
-	// zirmeto.json is not an archive path, so the proxy does not handle it. It
+	// cassini.json is not an archive path, so the proxy does not handle it. It
 	// carries meeting counts and job ids, and used to be readable by any
 	// logged-in user straight off the ExApp volume.
-	r = httptest.NewRequest(http.MethodGet, "/published/zirmeto.json", nil)
+	r = httptest.NewRequest(http.MethodGet, "/published/cassini.json", nil)
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != http.StatusNotFound {
-		t.Fatalf("zirmeto.json got %d, want 404 — the site manifest must not be served", w.Code)
+		t.Fatalf("cassini.json got %d, want 404 — the site manifest must not be served", w.Code)
 	}
 	if strings.Contains(w.Body.String(), "meeting_count") {
 		t.Fatalf("the site manifest leaked: %s", w.Body.String())

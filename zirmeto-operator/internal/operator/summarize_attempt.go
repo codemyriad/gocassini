@@ -94,7 +94,7 @@ func (rt *Runtime) summaryPlanFor(ctx context.Context, job Job) (summaryPlan, er
 	if err != nil {
 		return plan, err
 	}
-	if _, err := os.Stat(filepath.Join(source, "zirmeto.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(source, "cassini.json")); err != nil {
 		// Published, but the operator's own copy of the meeting, which the
 		// summary is written into, is gone with the recording's media.
 		plan.Reason = summaryUnavailableNotPublished
@@ -269,7 +269,7 @@ func (rt *Runtime) executeSummarizeCLI(ctx context.Context, task buildTask) (str
 	if err != nil {
 		return meetingPath, err
 	}
-	if _, err := os.Stat(filepath.Join(source, "zirmeto.json")); err != nil {
+	if _, err := os.Stat(filepath.Join(source, "cassini.json")); err != nil {
 		return meetingPath, fmt.Errorf("a summary is written into the job's published meeting, and there is none: %w", err)
 	}
 	if unpublished, err := rt.speakerBuildUnpublished(ctx, task.JobID, readSpeakerMeeting(source).builtBy); err != nil {

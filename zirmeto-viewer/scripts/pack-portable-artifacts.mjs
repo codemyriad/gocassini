@@ -3,7 +3,7 @@
 // point at the binary; default: `zirmeto` on PATH).
 //
 // A directory is packed only when it is a bundle `zirmeto-nc pack` accepts — a
-// `zirmeto.json` whose kind is "meeting" and whose state is ready (or unset),
+// `cassini.json` whose kind is "meeting" and whose state is ready (or unset),
 // alongside `meeting.webm`, `transcript.words.v1.json`, and `manifest.json`.
 //
 // Discovery here is a shallow readiness screen so we never invoke the packer
@@ -74,13 +74,13 @@ export function parseArgs(argv) {
 }
 
 // Mirrors the Go packer's input gate (internal/zirmeto: LoadMeetingBundle,
-// bundleIsReady, validateReadyMeetingBundleContents): a zirmeto.json of kind
+// bundleIsReady, validateReadyMeetingBundleContents): a cassini.json of kind
 // "meeting" whose state is "ready" (or unset, which the packer treats as
 // ready), plus the three files every ready bundle carries. Deeper checks —
 // the artifact manifest's `files` map naming only existing files — stay with
 // `zirmeto-nc pack` itself.
 export function isReadyMeetingBundle(dir) {
-  const manifestPath = join(dir, "zirmeto.json");
+  const manifestPath = join(dir, "cassini.json");
   if (!existsSync(manifestPath)) {
     return false;
   }

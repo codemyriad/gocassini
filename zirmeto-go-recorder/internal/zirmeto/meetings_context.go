@@ -18,7 +18,7 @@ import (
 	"zirmeto-nc/internal/portable"
 )
 
-// The zirmeto.meetings.context.v1 contract lives in internal/meetingcontext so
+// The cassini.meetings.context.v1 contract lives in internal/meetingcontext so
 // that consumers outside this CLI — the published read surface, the insight run
 // seam — can name the type they are specified to consume (D-715). These aliases
 // keep this package's own code and tests reading the way they did.

@@ -85,7 +85,7 @@ fi
 log "starting container ${CONTAINER_NAME} ${GPU_FLAGS[*]:-(cpu)}"
 docker run -d --rm \
   --name "${CONTAINER_NAME}" \
-  -v "${MODEL_VOLUME}:/var/lib/zirmeto-operator" \
+  -v "${MODEL_VOLUME}:/var/lib/cassini-operator" \
   "${GPU_FLAGS[@]}" \
   --entrypoint /bin/sh \
   "${IMAGE_REF}" \

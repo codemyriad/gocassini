@@ -530,10 +530,10 @@ func TestLoadConfigRedirectsBakedDefaultsUnderPersistentStorage(t *testing.T) {
 	repoRoot := makeFakeOperatorRepoRoot(t)
 	t.Setenv("CASSINI_REPO_ROOT", repoRoot)
 	t.Setenv("APP_PERSISTENT_STORAGE", "/nc_app_zirmeto_data")
-	t.Setenv("CASSINI_OPERATOR_DB_PATH", "/var/lib/zirmeto-operator/jobs.sqlite3")
-	t.Setenv("CASSINI_OPERATOR_WORK_ROOT", "/var/lib/zirmeto-operator/jobs")
-	t.Setenv("CASSINI_OPERATOR_SITE_ROOT", "/srv/zirmeto-site/published")
-	t.Setenv("CASSINI_CACHE_ROOT", "/var/lib/zirmeto-operator/models")
+	t.Setenv("CASSINI_OPERATOR_DB_PATH", "/var/lib/cassini-operator/jobs.sqlite3")
+	t.Setenv("CASSINI_OPERATOR_WORK_ROOT", "/var/lib/cassini-operator/jobs")
+	t.Setenv("CASSINI_OPERATOR_SITE_ROOT", "/srv/cassini-site/published")
+	t.Setenv("CASSINI_CACHE_ROOT", "/var/lib/cassini-operator/models")
 
 	cfg, exitCode, err := loadConfig(nil, ioDiscard{})
 	if err != nil {
@@ -591,12 +591,12 @@ func TestLoadConfigKeepsExplicitPathsDespitePersistentStorage(t *testing.T) {
 func TestLoadConfigKeepsStandaloneModelsOnStateVolume(t *testing.T) {
 	t.Setenv("CASSINI_REPO_ROOT", makeFakeOperatorRepoRoot(t))
 	t.Setenv("APP_PERSISTENT_STORAGE", "")
-	t.Setenv("CASSINI_CACHE_ROOT", "/var/lib/zirmeto-operator/models")
+	t.Setenv("CASSINI_CACHE_ROOT", "/var/lib/cassini-operator/models")
 	cfg, code, err := loadConfig(nil, ioDiscard{})
 	if err != nil || code != 0 {
 		t.Fatalf("loadConfig: code=%d err=%v", code, err)
 	}
-	if cfg.ModelCacheRoot != "/var/lib/zirmeto-operator/models" {
+	if cfg.ModelCacheRoot != "/var/lib/cassini-operator/models" {
 		t.Fatalf("modelCacheRoot = %q, want inside standalone state volume", cfg.ModelCacheRoot)
 	}
 }
@@ -845,7 +845,7 @@ func TestJobDetailHandlerIncludesAttemptHistoryAfterRerun(t *testing.T) {
   "stage": "build",
   "error": "transcriber exploded"
 }`
-			if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(manifest), 0o644); err != nil {
 				return meetingPath, err
 			}
 			return meetingPath, errors.New("exit status 1")
@@ -1473,7 +1473,7 @@ func TestRerunFailedJobCreatesSecondAttemptAndPreservesFirst(t *testing.T) {
   "stage": "build",
   "error": "transcriber exploded"
 }`
-			if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(manifest), 0o644); err != nil {
 				return meetingPath, err
 			}
 			return meetingPath, errors.New("exit status 1")
@@ -1673,7 +1673,7 @@ func TestRerunFromPublishFailureRebuildsInsteadOfPublishOnly(t *testing.T) {
   "stage": "publish",
   "error": "exporter exploded"
 }`
-			if err := os.WriteFile(filepath.Join(sitePath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
+			if err := os.WriteFile(filepath.Join(sitePath, "cassini.json"), []byte(manifest), 0o644); err != nil {
 				return sitePath, err
 			}
 			return sitePath, errors.New("exit status 1")
@@ -1935,7 +1935,7 @@ func TestFailedRerunPreservesPreviouslyDeployedSite(t *testing.T) {
   "stage": "publish",
   "error": "exporter exploded"
 }`
-		if err := os.WriteFile(filepath.Join(sitePath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(sitePath, "cassini.json"), []byte(manifest), 0o644); err != nil {
 			return sitePath, err
 		}
 		return sitePath, errors.New("exit status 1")
@@ -2496,7 +2496,7 @@ func TestBuildFailurePersistsLightweightErrorDetail(t *testing.T) {
   "stage": "build",
   "error": "transcriber exploded"
 }`
-		if err := os.WriteFile(filepath.Join(meetingPath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(meetingPath, "cassini.json"), []byte(manifest), 0o644); err != nil {
 			return meetingPath, err
 		}
 		return meetingPath, errors.New("exit status 1")
@@ -2551,7 +2551,7 @@ func TestPublishFailurePersistsLightweightErrorDetail(t *testing.T) {
   "stage": "publish",
   "error": "exporter exploded"
 }`
-		if err := os.WriteFile(filepath.Join(sitePath, "zirmeto.json"), []byte(manifest), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(sitePath, "cassini.json"), []byte(manifest), 0o644); err != nil {
 			return sitePath, err
 		}
 		return sitePath, errors.New("exit status 1")
@@ -2729,15 +2729,15 @@ write_run() {
   out="$1"
   mkdir -p "$out"
   printf 'recording' > "$out/recording.mkv"
-  cat > "$out/zirmeto.json" <<'EOF'
-{"kind":"run","version":"zirmeto.run.v1","state":"ready","stage":"ready","source_mode":"talk","recording":{"path":"recording.mkv","format":"mkv"}}
+  cat > "$out/cassini.json" <<'EOF'
+{"kind":"run","version":"cassini.run.v1","state":"ready","stage":"ready","source_mode":"talk","recording":{"path":"recording.mkv","format":"mkv"}}
 EOF
 }
 write_failed_run() {
   out="$1"
   mkdir -p "$out"
-  cat > "$out/zirmeto.json" <<'EOF'
-{"kind":"run","version":"zirmeto.run.v1","state":"failed","stage":"record","source_mode":"talk","error":"no audio captured: every participant was muted or silent","recording":{"path":"","format":""}}
+  cat > "$out/cassini.json" <<'EOF'
+{"kind":"run","version":"cassini.run.v1","state":"failed","stage":"record","source_mode":"talk","error":"no audio captured: every participant was muted or silent","recording":{"path":"","format":""}}
 EOF
 }
 finalize_run() {
@@ -3213,7 +3213,7 @@ func writeReadyMeetingBundleFixture(meetingDir string, sourcePath string) error 
     "artifact_manifest": "manifest.json"
   }
 }`
-	return os.WriteFile(filepath.Join(meetingDir, "zirmeto.json"), []byte(manifest), 0o644)
+	return os.WriteFile(filepath.Join(meetingDir, "cassini.json"), []byte(manifest), 0o644)
 }
 
 func writeReadySiteBundleFixture(siteDir string, sourcePath string) error {
@@ -3238,7 +3238,7 @@ func writeReadySiteBundleFixture(siteDir string, sourcePath string) error {
   "catalog_path": "catalog.json",
   "meeting_count": 1
 }`
-	return os.WriteFile(filepath.Join(siteDir, "zirmeto.json"), []byte(manifest), 0o644)
+	return os.WriteFile(filepath.Join(siteDir, "cassini.json"), []byte(manifest), 0o644)
 }
 
 type seededJobRow struct {

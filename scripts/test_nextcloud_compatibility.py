@@ -117,7 +117,7 @@ class ReleaseTests(unittest.TestCase):
             self.jobs[job]['outputs'] = {'digest': self.images[name]['digest']}
         self.records = []
         for stack in self.policy['baselines']:
-            self.records.append({'schema': 'zirmeto.compatibility.v1', 'scenario': evidence.SCENARIO, 'source': copy.deepcopy(self.src),
+            self.records.append({'schema': 'cassini.compatibility.v1', 'scenario': evidence.SCENARIO, 'source': copy.deepcopy(self.src),
                 'mode': 'baseline', 'policy_sha256': self.policy_hash, 'manifest_sha256': self.manifest_hash,
                 'stack': copy.deepcopy(stack), 'result': 'passed', 'exit_code': 0, 'cleanup': 'passed',
                 'checks': dict.fromkeys(evidence.REQUIRED_CHECKS, True), 'observed': {
