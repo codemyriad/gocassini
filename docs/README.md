@@ -1,12 +1,12 @@
-# Cassini documentation
+# Zirmeto documentation
 
-Cassini records a Nextcloud Talk meeting, turns it into a self-contained,
+Zirmeto records a Nextcloud Talk meeting, turns it into a self-contained,
 browser-readable meeting (audio + transcript + optional summary), and publishes
 it for viewing — with no central app required to read the result.
 
 Start with concepts, installation, or the reference pages:
 
-1. **[Concepts](#1-concepts)** — what Cassini is and how the pieces fit
+1. **[Concepts](#1-concepts)** — what Zirmeto is and how the pieces fit
 2. **[Install & configure](#2-install--configure)** — run it on Nextcloud (and locally)
 3. **[Reference](#3-reference)** — exact contracts and everything else
 
@@ -28,7 +28,7 @@ to collect diagnostics without shell access.
   is not.** The operator resolves the device before each build: CUDA when the
   image carries the CUDA runtime and an NVIDIA device is visible, CPU
   otherwise. A CPU build is correct but much slower, so the resolved device is
-  reported in Cassini’s Operator section, in `/operator/status` and in the build log before
+  reported in Zirmeto’s Operator section, in `/operator/status` and in the build log before
   any audio is decoded — it is never a silent substitution. An administrator can
   pin the device (`cpu` or `cuda`); pinning `cuda` on a host that cannot provide
   it blocks the build with an actionable message rather than quietly running on
@@ -58,7 +58,7 @@ to collect diagnostics without shell access.
 
 ## 1. Concepts
 
-Start here if you are about to work with Cassini.
+Start here if you are about to work with Zirmeto.
 
 - **[Start here](./start-here.md)** — the shortest orientation: record → build → publish, and the two browser surfaces.
 - **[Mental model](./mental-model.md)** — the smallest useful system picture and the file-driven pipeline.
@@ -96,7 +96,7 @@ Talk room ──▶ record (multitrack .mkv) ──▶ build ──▶ publish �
 
 ### Production: Nextcloud AppAPI ExApp
 
-- **[Installing Cassini as a Nextcloud ExApp](./exapp-install.md)** — the
+- **[Installing Zirmeto as a Nextcloud ExApp](./exapp-install.md)** — the
   production install guide: deploy daemon (HaRP), image tag choice, app
   registration, Talk recording handoff (reversible), and the verification
   checklist.
@@ -109,11 +109,11 @@ Talk room ──▶ record (multitrack .mkv) ──▶ build ──▶ publish �
   breaking change.
 - **[Recording tutorial](./exapp-talk-recording-tutorial.md)** — a manual end-to-end validation walkthrough.
 - **[Recording permissions](./direct-shares-cutover.md)** — built-in Nextcloud Files shares for each recording, the one-user cutover, and the metadata cache.
-- **[Data processing & privacy](./privacy.md)** — what Cassini stores, where it lives, deletion/uninstall implications, and the optional LLM operations that can send text off your infrastructure.
+- **[Data processing & privacy](./privacy.md)** — what Zirmeto stores, where it lives, deletion/uninstall implications, and the optional LLM operations that can send text off your infrastructure.
 - **[Troubleshooting](./exapp-talk-troubleshooting.md)** — install/access issues seen in practice.
 - **[Production data → local harness](../harness/README.md#95-seeding-published-recordings)** — pull Nextcloud recordings, capture the operator volume, and seed an installed ExApp.
 - **[Trying the image locally](./exapp-test-locally.md)** — three tiers, from image-only checks to a production-shaped local install.
-- **[Releasing Cassini](./release.md)** — maintainer guide: the version ladder, the local `prepare-release.sh` flow, and the GitHub + App Store publish workflow.
+- **[Releasing Zirmeto](./release.md)** — maintainer guide: the version ladder, the local `prepare-release.sh` flow, and the GitHub + App Store publish workflow.
 
 ### CPU vs GPU image choice
 
@@ -124,7 +124,7 @@ Talk room ──▶ record (multitrack .mkv) ──▶ build ──▶ publish �
   administrator selects them, so the image stays small and every tier still
   runs. Best on a CPU is slower than the meeting it transcribes, which is why
   Balanced is the default. Moving to the `-cuda` image later is a device change,
-  not a data migration: use **Rerun** in Cassini’s Operator section to re-transcribe an
+  not a data migration: use **Rerun** in Zirmeto’s Operator section to re-transcribe an
   existing recording on the GPU.
 - **GPU/CUDA**: tag `X.Y.Z-cuda`. x86_64 only. CUDA-enabled sherpa-onnx + fp32 Parakeet, with
   `CASSINI_STT_DEVICE=cuda` baked in. Set the deploy daemon's **Compute device**
@@ -156,14 +156,14 @@ the first start — after that, summaries are configured in the app's Settings.
 
 ### Local development stack
 
-- **[The cassini CLI from a checkout](./cli.md)** — `./bin/cassini`: doctor, record, build, publish, serve, inspect, and the `cassini dev` harness namespace.
+- **[The zirmeto CLI from a checkout](./cli.md)** — `./bin/zirmeto-nc`: doctor, record, build, publish, serve, inspect, and the `zirmeto-nc dev` harness namespace.
 - **[Quick start](./quick-start.md)** — fastest end-to-end run on your machine (harness + deployment bundle).
 - **[Running the local developer stack](./local-developer-stack.md)** — the two-stack topology and storage model.
 - **[Operator stack](./operator-stack.md)** — jobs, attempts, workers, promotion.
 - **[Configuration reference](./reference/configuration.md)** — deployment, operator, app, and viewer settings.
 
 > `WIP` — install-time coverage of the standalone Talk **signaling/HPB** setup
-> that Cassini records against is thin here; the ExApp guide states the
+> that Zirmeto records against is thin here; the ExApp guide states the
 > requirement and the secrets, but end-to-end signaling bring-up is left to
 > upstream Nextcloud Talk docs.
 
@@ -179,8 +179,8 @@ API, artifact, component and operational details.
 - [Configuration](./reference/configuration.md) — all runtime knobs.
 - [Artifacts and filesystem](./reference/artifacts-and-filesystem.md) — `.run` / `.meeting` / `.site` / `.opus` and operator layout.
 - [Container-local retention and eviction](./container-retention.md) — policies, exact deletion targets, schedule, manual sweeps and duplicate cleanup.
-- [Agent access to meeting recordings](./agent-meeting-access.md) — reading meetings from outside Nextcloud with `cassini meetings`, as a Nextcloud user.
-- [Glossary](./reference/glossary.md) — Cassini + media terms.
+- [Agent access to meeting recordings](./agent-meeting-access.md) — reading meetings from outside Nextcloud with `zirmeto-nc meetings`, as a Nextcloud user.
+- [Glossary](./reference/glossary.md) — Zirmeto + media terms.
 - [Troubleshooting](./reference/troubleshooting.md) — common local-dev and runtime issues.
 
 ### Component pages
@@ -192,11 +192,11 @@ API, artifact, component and operational details.
 
 ### Module deep-dives (kept in place, linked here)
 
-- [`cassini-go-recorder/docs/`](../cassini-go-recorder/docs/) — live capture, MKV/remux, and the **active** local transcription pipeline (`internal/transcribe/`).
-- [`cassini-viewer/docs/`](../cassini-viewer/docs/) — the viewer package.
+- [`zirmeto-go-recorder/docs/`](../zirmeto-go-recorder/docs/) — live capture, MKV/remux, and the **active** local transcription pipeline (`internal/transcribe/`).
+- [`zirmeto-viewer/docs/`](../zirmeto-viewer/docs/) — the viewer package.
 - [Historical Python transcriber](./history/python-transcriber.md) — retained
   architecture notes for the removed implementation. Active transcription lives
-  in `cassini-go-recorder`; historical notes are not installation instructions.
+  in `zirmeto-go-recorder`; historical notes are not installation instructions.
 
 ### Proposals & operations notes
 
@@ -211,7 +211,7 @@ Flagged so readers do not mistake intent for current behavior:
 
 - **Group folders ACL inheritance is version-sensitive.** Limiting a private recording
   to the room’s audience is the audience that requires the Team
-  folders and Everyone Group apps plus a Team folder Cassini can set up from Operator › Settings.
+  folders and Everyone Group apps plus a Team folder Zirmeto can set up from Operator › Settings.
   It is worth validating traversal on your own instance — the runbook has a
   checklist.
 

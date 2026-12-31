@@ -60,8 +60,8 @@ grep -q '^secret = test-signaling-shared$' "$SIGNALING_CONF" \
   || fail "local installed allowall config lacks the shared secret"
 
 export CASSINI_HARNESS_PUBLIC_MODE=remote-https
-export CASSINI_HARNESS_PUBLIC_URL=https://cassini.example.test
-export CASSINI_HARNESS_PUBLIC_HOST=cassini.example.test
+export CASSINI_HARNESS_PUBLIC_URL=https://zirmeto.example.test
+export CASSINI_HARNESS_PUBLIC_HOST=zirmeto.example.test
 harness_render_stack_configs
 grep -q '^allowall = false$' "$SIGNALING_CONF" \
   || fail "remote signaling config should retain explicit backend allowlisting"

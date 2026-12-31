@@ -1,6 +1,6 @@
 # Artifacts and filesystem
 
-This page describes Cassini’s main artifact types and the operator’s runtime layout.
+This page describes Zirmeto’s main artifact types and the operator’s runtime layout.
 
 Transcription-only publication uses portable `.json` instead of `.opus`, including
 the corresponding current, sealed and published paths described below. The
@@ -29,7 +29,7 @@ them.
 
 ## Common bundle manifest idea
 
-Cassini bundles use `cassini.json` as the top-level bundle manifest.
+Zirmeto bundles use `cassini.json` as the top-level bundle manifest.
 
 Across bundle types, these fields answer the same questions:
 
@@ -108,7 +108,7 @@ The default, `match-source`, sizes the encode from the recording's tracks:
 
 `manifest.json` records the choice as `audioEncode`. A bundle without that
 record was built with the earlier encode, policy `fixed-64k` (64 kb/s whatever
-the sources carried). `cassini build --audio-encode <policy>` rebuilds with a
+the sources carried). `zirmeto-nc build --audio-encode <policy>` rebuilds with a
 named policy.
 
 The `.meeting` bundle is transient build scratch, not a published format. Its
@@ -135,10 +135,10 @@ Use `.site` when you need something the viewer can serve directly.
 
 ## Portable `.opus`
 
-A portable Cassini `.opus` file is:
+A portable Zirmeto `.opus` file is:
 
 - an ordinary Ogg Opus audio file
-- with Cassini metadata embedded inside it
+- with Zirmeto metadata embedded inside it
 - loadable by the viewer in portable mode
 
 Conceptually:
@@ -237,14 +237,14 @@ and the live site itself is:
 
 > **The site root is only used by the `local` publish sink.** Under
 > `--sink nextcloud-files` (the default for an installed ExApp) recordings are
-> written into the `cassini` service account's Files and nothing is written
+> written into the `zirmeto` service account's Files and nothing is written
 > here, so the operator does not serve this directory at all — archive requests
 > go to Nextcloud or 404. The per-attempt `runs/<job>--attempt-NNN.site`
 > directory is staging either way, and is removed once the sink accepts the
 > meeting. See `docs/reference/configuration.md` for `--sink`.
 
 Nextcloud Files holds installed ExApp recordings at
-`cassini/CassiniRecordings/meetings/<job-id>.opus`. This private owner directory
+`zirmeto/ZirmetoRecordings/meetings/<job-id>.opus`. This private owner directory
 has no remote `catalog.json`. The app shares each file through Nextcloud's core
 sharing API and reads it as the caller. `/status` reports the owner root as
 `recordings_access.root`. See
@@ -252,7 +252,7 @@ sharing API and reads it as the caller. `/status` reports the owner root as
 
 ## Why both `current/` and `runs/` exist
 
-The split exists so Cassini can do both of these well:
+The split exists so Zirmeto can do both of these well:
 
 - preserve attempt history
 - keep one canonical current artifact set per logical job

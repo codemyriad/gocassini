@@ -142,7 +142,7 @@ case "$url" in
   *) echo "curl-stub: unknown URL: $url" >&2; exit 22 ;;
 esac
 SH
-cat >"$TMP_DIR/cassini-stub" <<'SH'
+cat >"$TMP_DIR/zirmeto-stub" <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$1" == inspect && "$2" == --transcript ]] || exit 2
@@ -152,13 +152,13 @@ case "$(cat "$3")" in
   *) echo "corrupt portable artifact" >&2; exit 1 ;;
 esac
 SH
-chmod +x "$TMP_DIR/curl-stub" "$TMP_DIR/cassini-stub"
+chmod +x "$TMP_DIR/curl-stub" "$TMP_DIR/zirmeto-stub"
 
 artifact_check() {
   local catalog="$1" label="$2"
   FIXTURE_DIR="$TMP_DIR" \
   CASSINI_VALIDATION_CURL_BIN="$TMP_DIR/curl-stub" \
-  CASSINI_VALIDATION_CASSINI_BIN="$TMP_DIR/cassini-stub" \
+  CASSINI_VALIDATION_CASSINI_BIN="$TMP_DIR/zirmeto-stub" \
     "$ARTIFACT" --catalog "$catalog" --job-id new \
       --proxy-url https://nextcloud.test/proxy --auth admin:admin \
       --output-dir "$TMP_DIR/output-$label" --label "$label"

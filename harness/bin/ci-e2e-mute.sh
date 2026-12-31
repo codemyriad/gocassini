@@ -9,7 +9,7 @@ harness_e2e_local_stack_env full legacy none
 source "$SCRIPT_DIR/common.sh"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-export PROJECT_NAME="${PROJECT_NAME:-gocassini-ci-mute}"
+export PROJECT_NAME="${PROJECT_NAME:-zirmeto-ci-mute}"
 export SPREED_PROFILE="${SPREED_PROFILE:-full}"
 export NEXTCLOUD_URL="${NEXTCLOUD_URL:-http://127.0.0.1:28080}"
 export NEXTCLOUD_STATUS_URL="${NEXTCLOUD_STATUS_URL:-$NEXTCLOUD_URL/status.php}"
@@ -65,7 +65,7 @@ export REC_DURATION="${REC_DURATION:-85}"
 # per bot; PUB_DURATION stays as a fallback for any bot without an explicit value.
 export BOT_DURATIONS="${BOT_DURATIONS:-72,66,60}"
 export PUB_DURATION="${PUB_DURATION:-72}"
-export CALL_NAME="${CALL_NAME:-CI Gocassini mute room}"
+export CALL_NAME="${CALL_NAME:-CI Zirmeto mute room}"
 
 PREPARE_MUTE_MEDIA=0
 if [[ -z "${MEDIA_PREFIX:-}" && -z "${MEDIA_PREFIXES:-}" ]]; then
@@ -74,11 +74,11 @@ if [[ -z "${MEDIA_PREFIX:-}" && -z "${MEDIA_PREFIXES:-}" ]]; then
   PREPARE_MUTE_MEDIA=1
 fi
 
-CI_OUTPUT_BASE="/tmp/gocassini-ci-mute-$(date -u +%Y%m%dT%H%M%S)-$$"
+CI_OUTPUT_BASE="/tmp/zirmeto-ci-mute-$(date -u +%Y%m%dT%H%M%S)-$$"
 export OUTPUT="${OUTPUT:-$CI_OUTPUT_BASE.mkv}"
 export FINAL_OUTPUT="${FINAL_OUTPUT:-$OUTPUT}"
-export REC_LOG="${REC_LOG:-/tmp/gocassini-ci-recorder-mute.log}"
-export PUB_LOG="${PUB_LOG:-/tmp/gocassini-ci-publisher-mute.log}"
+export REC_LOG="${REC_LOG:-/tmp/zirmeto-ci-recorder-mute.log}"
+export PUB_LOG="${PUB_LOG:-/tmp/zirmeto-ci-publisher-mute.log}"
 
 # Deterministic mute-start barrier:
 #
@@ -103,13 +103,13 @@ export CAPTURE_READY_STREAM_KIND="${CAPTURE_READY_STREAM_KIND:-video}"
 STACK_TOPOLOGY=(
   --public-mode local-http
   --services full
-  --cassini none
+  --zirmeto none
   --recording-backend legacy
 )
 
 cleanup() {
   log "Cleaning up local test stack"
-  "$REPO_ROOT/bin/cassini" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
+  "$REPO_ROOT/bin/zirmeto-nc" dev stack down --volumes "${STACK_TOPOLOGY[@]}" || true
 }
 
 trap cleanup EXIT INT TERM
@@ -126,7 +126,7 @@ fi
 log "Starting local Nextcloud Talk stack for CI (mute rotation)"
 # --reset: e2e wants a deterministic fresh stack; a leaked project from an
 # earlier aborted run must not fail the bring-up guard.
-"$REPO_ROOT/bin/cassini" dev stack up "${STACK_TOPOLOGY[@]}" --reset
+"$REPO_ROOT/bin/zirmeto-nc" dev stack up "${STACK_TOPOLOGY[@]}" --reset
 
 log "Creating temporary room for CI capture"
 CALL_URL="$(create_room_with_retry "$CALL_NAME")"
@@ -135,7 +135,7 @@ export CALL_URL
 
 log "Running recorder + rotating publishers (mute coverage)"
 (
-  cd "$REPO_ROOT/cassini-go-recorder"
+  cd "$REPO_ROOT/zirmeto-go-recorder"
   ./e2e_with_publisher.sh
 )
 ci_rc=$?
@@ -168,8 +168,8 @@ fi
 # passing on another bot's output.
 #
 # Bot names mirror e2e_with_publisher.sh, which calls stream-video.sh with
-# --name-prefix "CassiniGoE2E" and no --names, so bots are CassiniGoE2E1..N.
-PUB_NAME_PREFIX="${PUB_NAME_PREFIX:-CassiniGoE2E}"
+# --name-prefix "ZirmetoGoE2E" and no --names, so bots are ZirmetoGoE2E1..N.
+PUB_NAME_PREFIX="${PUB_NAME_PREFIX:-ZirmetoGoE2E}"
 missing_pub_health=()
 for ((bot_idx = 1; bot_idx <= PUB_USERS; bot_idx++)); do
   bot_name="${PUB_NAME_PREFIX}${bot_idx}"
@@ -208,7 +208,7 @@ if [[ -f "$REC_LOG" ]]; then
   TRACKS_CAPTURED="$(rg -o "remote track: sid=\S+" "$REC_LOG" 2>/dev/null \
     | sed 's/^remote track: sid=//' | sort -u | awk 'NF{n++} END {print n+0}' || true)"
 fi
-SUMMARY_STREAMS_DIR="$(cassini_streams_dir_from_mkv "$FINAL_OUTPUT" 2>/dev/null || true)"
+SUMMARY_STREAMS_DIR="$(zirmeto_streams_dir_from_mkv "$FINAL_OUTPUT" 2>/dev/null || true)"
 if [[ -n "$SUMMARY_STREAMS_DIR" && -d "$SUMMARY_STREAMS_DIR" ]]; then
   SUMMARY_RTPLOGS="$(find "$SUMMARY_STREAMS_DIR" -type f -name '*.rtplog' | wc -l | tr -d ' ')"
 fi
@@ -237,7 +237,7 @@ EXPECTED_SESSIONS="$PUB_USERS"
 if (( EXPECTED_SESSIONS < 1 )); then
   EXPECTED_SESSIONS=1
 fi
-PARTICIPANT_COUNT="$(cassini_unique_participant_count_from_mkv "$FINAL_OUTPUT")"
+PARTICIPANT_COUNT="$(zirmeto_unique_participant_count_from_mkv "$FINAL_OUTPUT")"
 if (( PARTICIPANT_COUNT < EXPECTED_SESSIONS )); then
   log "Expected MKV metadata to expose at least ${EXPECTED_SESSIONS} unique participants, got ${PARTICIPANT_COUNT}"
   exit 1
@@ -245,7 +245,7 @@ fi
 
 "$SCRIPT_DIR/verify-session-artifact.sh" --final-output "$FINAL_OUTPUT"
 
-STREAMS_DIR="$(cassini_streams_dir_from_mkv "$FINAL_OUTPUT" || true)"
+STREAMS_DIR="$(zirmeto_streams_dir_from_mkv "$FINAL_OUTPUT" || true)"
 if [[ -z "$STREAMS_DIR" || ! -d "$STREAMS_DIR" ]]; then
   log "Could not derive session artifact streams directory from MKV metadata"
   exit 1

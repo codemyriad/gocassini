@@ -107,7 +107,7 @@ def validate(policy, manifest=None):
                 "preview must specify a Nextcloud image")
     require(len({p['major'] for p in previews}) == len(previews), "duplicate preview major")
     require(DIGEST.fullmatch(policy["canary_image"].rsplit("@", 1)[-1]),
-            "canary Cassini artifact must be frozen by digest")
+            "canary Zirmeto artifact must be frozen by digest")
     if manifest:
         nc = ET.parse(manifest).getroot().find("dependencies/nextcloud")
         require(nc is not None and nc.get("min-version") == policy["minimum"] and
@@ -116,8 +116,8 @@ def validate(policy, manifest=None):
 
 def select(policy, tier, paths=()):
     all_versions = tier != "pr" or any(p.startswith(("ci/", ".github/", "harness/", "appinfo/",
-        "scripts/", "deployment/", "cassini-operator/", "cassini-go-recorder/internal/nextcloud/",
-        "cassini-go-recorder/internal/talk/", "cassini-app/")) for p in paths)
+        "scripts/", "deployment/", "zirmeto-operator/", "zirmeto-go-recorder/internal/nextcloud/",
+        "zirmeto-go-recorder/internal/talk/", "zirmeto-app/")) for p in paths)
     return [s for s in policy["baselines"] if all_versions or s["id"] == policy["reference"]
             or s["nextcloud_version"] == policy["minimum"]]
 
@@ -170,7 +170,7 @@ def install_app(stack, project, app):
         require(hashlib.sha256(raw).hexdigest() == lock["sha256"], f"bundled {app} bytes differ from lock")
         require(ET.fromstring(raw).findtext("version") == lock["version"], f"bundled {app} version differs")
     else:
-        with tempfile.TemporaryDirectory(prefix="cassini-compat-app-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="zirmeto-compat-app-") as tmp:
             archive = Path(tmp) / "app.tar.gz"
             download(lock["url"], archive)
             require(sha(archive) == lock["sha256"], f"{app} archive checksum mismatch")
@@ -217,7 +217,7 @@ def observe(stack, project, image):
         require(running == identity["config_id"], f"running {service} differs from locked image")
         observed_images[service] = identity
     return {"nextcloud_version": status["versionstring"], "apps": {a: apps[a] for a in sorted(APPS)},
-            "images": observed_images, "cassini": image_identity(image)}
+            "images": observed_images, "zirmeto": image_identity(image)}
 
 
 def resolve_image(ref):

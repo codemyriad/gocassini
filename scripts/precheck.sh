@@ -37,7 +37,7 @@ step() { printf '\n== %s\n' "$1"; }
 # gofmt: each module, found from its go.mod so a new module is never missed.
 step gofmt
 if ! command -v gofmt >/dev/null; then
-  echo "gofmt not found: install Go (see cassini-operator/go.mod for the version)" >&2
+  echo "gofmt not found: install Go (see zirmeto-operator/go.mod for the version)" >&2
   failed+=(gofmt)
 else
   gofmt_ok=true

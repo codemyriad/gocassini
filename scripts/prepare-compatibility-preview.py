@@ -23,7 +23,7 @@ require(match is not None, 'frozen canary image must retain its release tag alon
 release = match[1]
 require(re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?', release), 'invalid canary release version')
 manifest = subprocess.check_output(['gh', 'api', '-H', 'Accept: application/vnd.github.raw+json',
-    f'repos/codemyriad/gocassini/contents/appinfo/info.xml?ref=v{release}'], text=True)
+    f'repos/codemyriad/zirmeto-nc/contents/appinfo/info.xml?ref=v{release}'], text=True)
 major = stack['nextcloud_version'].split('.')[0]
 original = manifest
 current_max = ET.fromstring(manifest).find('dependencies/nextcloud').get('max-version')

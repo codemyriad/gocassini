@@ -52,7 +52,7 @@ The date window is fixed in the script so future runs do not silently change it.
    Nextcloud, a separate HPB container, a separate recording backend and Traefik
    subdomains. The reported failures concern signaling URL mismatch and a missing
    PHP extension. This supports targeted connection/error diagnostics; it does
-   not prove the same implementation bug exists in Cassini.
+   not prove the same implementation bug exists in Zirmeto.
 3. **A reachable deploy daemon is not a successful ExApp deployment.** In
    [Podman: HaRP obscurity](https://help.nextcloud.com/t/podman-harp-obsucrity/247908),
    9 August 2026, the UI connection test succeeds but test deployment fails.
@@ -91,7 +91,7 @@ The date window is fixed in the script so future runs do not silently change it.
 | AIO/custom checkbox | Too coarse, and AIO is preselected without evidence | Separate installation method, execution host and administrator access |
 | Custom `sudo -u www-data php occ` | Fits only a subset of host installations | Platform-aware instructions with explicit target host, container/service and user |
 | Bash/curl/jq handoff as the primary route | Skills and access are assumed | Prefer a verified in-app operation where supported; otherwise exact guided steps or a provider request |
-| In-app checks only | Cannot help people whose ExApp never starts | Add a pre-install eligibility guide outside Cassini |
+| In-app checks only | Cannot help people whose ExApp never starts | Add a pre-install eligibility guide outside Zirmeto |
 | Public identity vs configured connection backend | Matches multi-service and proxy examples | Keep, and identify which connection failed |
 | HPB/internal-secret prerequisites | Must be explained before asking for a value | Check whether HPB exists, then explain where to obtain its internal secret |
 | CPU support | Reduces a prerequisite | Keep; distinguish CPU support from processor-architecture support |
@@ -111,7 +111,7 @@ Use four independent pieces of information:
 1. **Capabilities:** Nextcloud/Talk availability, deploy-test outcome, configured
    HPB, accepted credentials, recording reachability and storage/processing.
 2. **Installation method:** explicit authoritative metadata if available;
-   otherwise a short confirmation. Cassini's own Docker environment is not proof
+   otherwise a short confirmation. Zirmeto's own Docker environment is not proof
    of Nextcloud's installation method.
 3. **Execution target:** where the ExApp/recorder and HPB actually run, including
    remote deployment engines. Architecture checks belong to this target.
@@ -137,15 +137,15 @@ boundary have been verified.
   configuration push is already available merely because an admin is signed in.
 
 The evidence supports prioritizing and testing distinct paths. It does not yet
-support a credible percentage of Nextcloud users who can install Cassini or run
+support a credible percentage of Nextcloud users who can install Zirmeto or run
 the current handoff script successfully.
 
 ## Follow-up: first ExApp installation boundary (2026-09-12)
 
 The [first ExApp walkthrough](../../first-exapp.md) adds a bounded preparation
 path: reuse the intended daemon, complete AppAPI Test deploy through Enabled,
-then return to Cassini installation. It links upstream for deployment-service
-provisioning and keeps Talk/storage verification in Cassini Setup.
+then return to Zirmeto installation. It links upstream for deployment-service
+provisioning and keeps Talk/storage verification in Zirmeto Setup.
 
 The [host administrator's questions](https://help.nextcloud.com/t/247991/5)
 about Docker mounts and connection addresses support explaining this handoff.
@@ -153,7 +153,7 @@ A [HaRP report](https://help.nextcloud.com/t/233446/16) describes a successful
 daemon connection and healthy test container followed by an initialization
 certificate failure; [the follow-up](https://help.nextcloud.com/t/233446/17)
 reports a fix. These justify identifying the failed stage rather than treating
-a connection check as installation success. They do not establish that Cassini
+a connection check as installation success. They do not establish that Zirmeto
 has the same failure.
 
 This amendment is documentation and routing through the guides, not an

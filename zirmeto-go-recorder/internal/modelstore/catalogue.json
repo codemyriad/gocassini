@@ -1,0 +1,813 @@
+{
+  "schema_version": 2,
+  "published_at": "2026-11-27",
+  "base_url": "https://dist.zirmeto.talk",
+  "models": [
+    {
+      "id": "parakeet-tdt-ctc-110m-en-int8",
+      "kind": "speech",
+      "name": "Parakeet TDT-CTC 110M \u2014 int8",
+      "description": "Fast, English speech recognition",
+      "license": "CC-BY-4.0",
+      "source_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8.tar.bz2",
+      "source_sha256": "17f945007b52ccd8b7200ffc7c5652e9e8e961dfdf479cefcabd06cf5703630b",
+      "files": [
+        {
+          "path": "model.int8.onnx",
+          "artifact": "models/files/967c3eb817e4160dc45154f7577a4911695488897908278e913ca964c86c221f/model.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/a52c3786ee211dcc27a4afe4b89bcf8e3804c492c003697f11b563bad223bc2c/tokens.txt.zst",
+          "required": true
+        }
+      ],
+      "vad_revision": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+    },
+    {
+      "id": "parakeet-ultra-0.6b-int8-v2",
+      "kind": "speech",
+      "name": "Parakeet Ultra 0.6B \u2014 int8 v2",
+      "description": "Multilingual speech recognition, Parakeet v3 post-trained by Moondream, quantized weights; depthwise and subsampling convolutions kept in fp32",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/moondream/parakeet-ultra",
+      "source_sha256": "50c15b94ea9cb1c2f8dbcdcbc0f15b450169154deeb206923cb5388f60892366",
+      "files": [
+        {
+          "path": "encoder.int8.onnx",
+          "artifact": "models/files/44060ee9be2ac23ace05d6ea1271dd4cdbb353ac4d822f36c51ce733142d31a0/encoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "decoder.int8.onnx",
+          "artifact": "models/files/69e2e91d01225bc552f8b0113630562fc52622cb2a3c61ef4445ee779f06b295/decoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "joiner.int8.onnx",
+          "artifact": "models/files/639fda62a71242a8d7cefb6647f2094eb8ac783925ce91cbd047a0de6988f396/joiner.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a/tokens.txt.zst",
+          "required": true
+        }
+      ],
+      "vad_revision": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+      "replaces": [
+        "parakeet-ultra-0.6b-int8",
+        "parakeet-tdt-0.6b-v3-int8"
+      ]
+    },
+    {
+      "id": "parakeet-ultra-0.6b",
+      "kind": "speech",
+      "name": "Parakeet Ultra 0.6B \u2014 fp32",
+      "description": "Multilingual speech recognition, Parakeet v3 post-trained by Moondream, full precision weights",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/moondream/parakeet-ultra",
+      "source_sha256": "5030173982bf58c7975b4b26bd47cc4612f54c5c93846756f5c27cbff27f94f6",
+      "files": [
+        {
+          "path": "encoder.onnx",
+          "artifact": "models/files/798e8acbe511295581a102819634a1d0025ba0e937d0ada29b7d2e5e9f0b7dba/encoder.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "encoder.weights",
+          "artifact": "models/files/8509e45b901c712d2f627e1c4137d397833300e32474f96a0ce03eff938452f1/encoder.weights.zst",
+          "required": true
+        },
+        {
+          "path": "decoder.onnx",
+          "artifact": "models/files/e1bcde0da4b11cb2fc62ce70740ebb7afa14027f0873ad6565e5d25347ef9ff1/decoder.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "joiner.onnx",
+          "artifact": "models/files/6ba4dd9943a6088b33560b5ae65262f4fefe33bb83659b12b94849d1d86bbb2a/joiner.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a/tokens.txt.zst",
+          "required": true
+        },
+        {
+          "path": "bpe.vocab",
+          "artifact": "models/files/4e074536b073a7d18ca034e3be779868696d67784765e4ac18511e8f607d4193/bpe.vocab.zst",
+          "required": false
+        }
+      ],
+      "vad_revision": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+      "replaces": [
+        "parakeet-tdt-0.6b-v3"
+      ]
+    },
+    {
+      "id": "cohere-transcribe-2-nano-q4km-v1",
+      "kind": "speech",
+      "name": "Cohere Transcribe 2 Nano \u2014 Q4_K_M",
+      "description": "Multilingual speech recognition, 4-bit Q4_K_M GGUF weights (14 languages)",
+      "license": "Apache-2.0",
+      "source_url": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano",
+      "source_sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81",
+      "files": [
+        {
+          "path": "cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+          "artifact": "models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst",
+          "required": true
+        }
+      ],
+      "vad_revision": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+    },
+    {
+      "id": "silero-vad",
+      "kind": "vad",
+      "name": "Silero VAD v6.3",
+      "description": "Voice activity detection",
+      "license": "MIT",
+      "source_url": "https://raw.githubusercontent.com/snakers4/silero-vad/63d4a2a7bfce8cd9bb39ed8fa0afcb5236d73e01/src/silero_vad/data/silero_vad.onnx",
+      "source_sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+      "files": [
+        {
+          "path": "silero_vad.onnx",
+          "artifact": "models/files/6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78/silero_vad.onnx.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "silero-vad",
+      "kind": "vad",
+      "name": "Silero VAD",
+      "description": "Voice activity detection",
+      "license": "MIT",
+      "source_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+      "source_sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+      "files": [
+        {
+          "path": "silero_vad.onnx",
+          "artifact": "models/files/dad26acf8515705fed5510d847c69366cb2710681ec4f87484a2de65ca855a3c/silero_vad.onnx.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3-diarization-int8",
+      "kind": "diarization",
+      "name": "Nemotron 3 Diarization \u2014 int8",
+      "description": "Speaker diarization for up to 8 speakers, quantized weights (ONNX interface v2; Zirmeto runtime v2.0.1-cassini.1)",
+      "license": "OpenMDW-1.1",
+      "source_url": "https://huggingface.co/nvidia/Nemotron-3-Diarization/blob/f667ed73aee57d40cc39428eb768b4fd87a0a29e/model.safetensors",
+      "source_sha256": "47c221ea9b4d4e7f6c108bd098e769bc706cdc986c29f6133c93cae335fe6779",
+      "files": [
+        {
+          "path": "model.int8.onnx",
+          "artifact": "models/files/794720a59892189484d38a186d2b350018b4194cae55292f501b2849d6313290/model.int8.onnx.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3-diarization",
+      "kind": "diarization",
+      "name": "Nemotron 3 Diarization \u2014 fp32",
+      "description": "Speaker diarization for up to 8 speakers, full precision weights (ONNX interface v2; Zirmeto runtime v2.0.1-cassini.1)",
+      "license": "OpenMDW-1.1",
+      "source_url": "https://huggingface.co/nvidia/Nemotron-3-Diarization/blob/f667ed73aee57d40cc39428eb768b4fd87a0a29e/model.safetensors",
+      "source_sha256": "bf001d7945ee5dd9e542baf1014ebc1d6f13ea9168207a5358423ec44f0a195f",
+      "files": [
+        {
+          "path": "model.onnx",
+          "artifact": "models/files/e0bdaac848f5f10f283886079cd36424ba045c27e614e18db452e74bceef94f1/model.onnx.zst",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "embeddinggemma-2-text-int8",
+      "kind": "embedding",
+      "name": "EmbeddingGemma 2 (text) \u2014 int8",
+      "description": "Multilingual text embeddings for topic suggestions, quantized weights (ONNX export onnx-community/embeddinggemma-2-ONNX@daa72c51, tokenizer google/embeddinggemma-2@914f7f89)",
+      "license": "Apache-2.0",
+      "source_url": "https://huggingface.co/onnx-community/embeddinggemma-2-ONNX/tree/daa72c51243991dfcaf9f9137d2c573d8f7790c0/onnx",
+      "source_sha256": "89cef0454bc6e723f9f7fc53df0e2c881ba672fd00d8678c02d677f0b1ebee2c",
+      "files": [
+        {
+          "path": "model_quantized.onnx",
+          "artifact": "models/files/8f912d26b82373cdfd247def50560fd557ff8aa4b1577f2b6c00420c7dd29019/model_quantized.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "model_quantized.onnx_data",
+          "artifact": "models/files/27f17e9f046dbcd0d65ebc770eb1b365423428c7c747bbdc902272187cdf7b43/model_quantized.onnx_data.zst",
+          "required": true
+        },
+        {
+          "path": "tokenizer.model",
+          "artifact": "models/files/c6886ebe170620f8d875a316b36427438babecaa2137a34e183ff4e4775220d8/tokenizer.model.zst",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "retired_models": [
+    {
+      "id": "parakeet-ultra-0.6b-int8",
+      "kind": "speech",
+      "name": "Parakeet Ultra 0.6B \u2014 int8",
+      "description": "Multilingual speech recognition, Parakeet v3 post-trained by Moondream, quantized weights",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/moondream/parakeet-ultra",
+      "source_sha256": "18cb623004dd6c15999b93cb70b14d8a1f6e8f3a2a97ff733f104bfc3494f6a9",
+      "files": [
+        {
+          "path": "encoder.int8.onnx",
+          "artifact": "models/files/caf7a38f2ad3224c1863564fb6e975a11aa3ae6ad1e7ad0bee5c4f5e018babb4/encoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "decoder.int8.onnx",
+          "artifact": "models/files/69e2e91d01225bc552f8b0113630562fc52622cb2a3c61ef4445ee779f06b295/decoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "joiner.int8.onnx",
+          "artifact": "models/files/639fda62a71242a8d7cefb6647f2094eb8ac783925ce91cbd047a0de6988f396/joiner.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a/tokens.txt.zst",
+          "required": true
+        }
+      ],
+      "vad_revision": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3-int8",
+      "kind": "speech",
+      "name": "Parakeet TDT 0.6B v3 \u2014 int8",
+      "description": "Multilingual speech recognition, quantized weights",
+      "license": "CC-BY-4.0",
+      "source_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+      "source_sha256": "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf",
+      "files": [
+        {
+          "path": "encoder.int8.onnx",
+          "artifact": "models/files/cb9e98257d3bc2611b43d9897e67454e5893aff1ffc90229ca3fa7f9ed5bb22e/encoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "decoder.int8.onnx",
+          "artifact": "models/files/b14c3967107f0a5e4e9c0bde770c204202bde8d1a6255c27a863930e8c887c3d/decoder.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "joiner.int8.onnx",
+          "artifact": "models/files/1ef3c78137d39d45cfad961be5a45bf7abd3c13fa721c7da2327b0eb3d0e8ce6/joiner.int8.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a/tokens.txt.zst",
+          "required": true
+        }
+      ],
+      "vad_revision": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "kind": "speech",
+      "name": "Parakeet TDT 0.6B v3 \u2014 fp32",
+      "description": "Multilingual speech recognition, full precision weights",
+      "license": "CC-BY-4.0",
+      "source_url": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+      "source_sha256": "9125e6a7beb392821f19a3633b80bb2847599580e34ed42a4128732978ad759c",
+      "files": [
+        {
+          "path": "encoder.onnx",
+          "artifact": "models/files/2dff6d02d238425491fe8a2a9db8db45bdeb290b9e34643f6ae66df62bf9fd34/encoder.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "encoder.weights",
+          "artifact": "models/files/23a61cdbca1f606128fa9c2c05aa81457d3d0cce1aa7414a29f53ed5c626244d/encoder.weights.zst",
+          "required": true
+        },
+        {
+          "path": "decoder.onnx",
+          "artifact": "models/files/e8038c3ce024db1f304cbdd59775ad1b063a6f2e8e49ea59e318721de4d606f4/decoder.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "joiner.onnx",
+          "artifact": "models/files/d74aa2809fe0186d99f961acfadceff72a7e42d9d56b51bd79f636d40609eeac/joiner.onnx.zst",
+          "required": true
+        },
+        {
+          "path": "tokens.txt",
+          "artifact": "models/files/5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a/tokens.txt.zst",
+          "required": true
+        },
+        {
+          "path": "bpe.vocab",
+          "artifact": "models/files/4e074536b073a7d18ca034e3be779868696d67784765e4ac18511e8f607d4193/bpe.vocab.zst",
+          "required": false
+        }
+      ],
+      "vad_revision": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "967c3eb817e4160dc45154f7577a4911695488897908278e913ca964c86c221f",
+      "key": "models/files/967c3eb817e4160dc45154f7577a4911695488897908278e913ca964c86c221f/model.int8.onnx.zst",
+      "filename": "model.int8.onnx.zst",
+      "name": "model.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/967c3eb817e4160dc45154f7577a4911695488897908278e913ca964c86c221f/model.int8.onnx.zst",
+      "size": 100038780,
+      "sha256": "967c3eb817e4160dc45154f7577a4911695488897908278e913ca964c86c221f",
+      "uncompressed_size": 131652171,
+      "uncompressed_sha256": "9177a9146cf32ee0cc8152276ef95116f312018d316be37ccf57f7efea81fc1a",
+      "frame_size": 262144,
+      "frame_count": 503,
+      "seek_table_size": 4041,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "a52c3786ee211dcc27a4afe4b89bcf8e3804c492c003697f11b563bad223bc2c",
+      "key": "models/files/a52c3786ee211dcc27a4afe4b89bcf8e3804c492c003697f11b563bad223bc2c/tokens.txt.zst",
+      "filename": "tokens.txt.zst",
+      "name": "tokens.txt",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/a52c3786ee211dcc27a4afe4b89bcf8e3804c492c003697f11b563bad223bc2c/tokens.txt.zst",
+      "size": 5043,
+      "sha256": "a52c3786ee211dcc27a4afe4b89bcf8e3804c492c003697f11b563bad223bc2c",
+      "uncompressed_size": 9953,
+      "uncompressed_sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
+      "frame_size": 262144,
+      "frame_count": 1,
+      "seek_table_size": 25,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a",
+      "key": "models/files/5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a/tokens.txt.zst",
+      "filename": "tokens.txt.zst",
+      "name": "tokens.txt",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a/tokens.txt.zst",
+      "size": 45831,
+      "sha256": "5b3811f0c23fefc86835981f0a23ecfb817999df272ad744c597e5b669ea1b4a",
+      "uncompressed_size": 93939,
+      "uncompressed_sha256": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+      "frame_size": 262144,
+      "frame_count": 1,
+      "seek_table_size": 25,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "4e074536b073a7d18ca034e3be779868696d67784765e4ac18511e8f607d4193",
+      "key": "models/files/4e074536b073a7d18ca034e3be779868696d67784765e4ac18511e8f607d4193/bpe.vocab.zst",
+      "filename": "bpe.vocab.zst",
+      "name": "bpe.vocab",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/4e074536b073a7d18ca034e3be779868696d67784765e4ac18511e8f607d4193/bpe.vocab.zst",
+      "size": 47317,
+      "sha256": "4e074536b073a7d18ca034e3be779868696d67784765e4ac18511e8f607d4193",
+      "uncompressed_size": 117408,
+      "uncompressed_sha256": "41d5e71b3591642eff088151efd7acd4e750124cc0054c8ba9fa3245187a4804",
+      "frame_size": 262144,
+      "frame_count": 1,
+      "seek_table_size": 25,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "798e8acbe511295581a102819634a1d0025ba0e937d0ada29b7d2e5e9f0b7dba",
+      "key": "models/files/798e8acbe511295581a102819634a1d0025ba0e937d0ada29b7d2e5e9f0b7dba/encoder.onnx.zst",
+      "filename": "encoder.onnx.zst",
+      "name": "encoder.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/798e8acbe511295581a102819634a1d0025ba0e937d0ada29b7d2e5e9f0b7dba/encoder.onnx.zst",
+      "size": 37146498,
+      "sha256": "798e8acbe511295581a102819634a1d0025ba0e937d0ada29b7d2e5e9f0b7dba",
+      "uncompressed_size": 41838973,
+      "uncompressed_sha256": "198042e45120cb9e03aac09bc5e47efb0024092866c0128973a13078a5f61ce2",
+      "frame_size": 262144,
+      "frame_count": 160,
+      "seek_table_size": 1297,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "8509e45b901c712d2f627e1c4137d397833300e32474f96a0ce03eff938452f1",
+      "key": "models/files/8509e45b901c712d2f627e1c4137d397833300e32474f96a0ce03eff938452f1/encoder.weights.zst",
+      "filename": "encoder.weights.zst",
+      "name": "encoder.weights",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/8509e45b901c712d2f627e1c4137d397833300e32474f96a0ce03eff938452f1/encoder.weights.zst",
+      "size": 1406346150,
+      "sha256": "8509e45b901c712d2f627e1c4137d397833300e32474f96a0ce03eff938452f1",
+      "uncompressed_size": 2435420160,
+      "uncompressed_sha256": "1209bc92c87a2f596767ae080aec04702d94a2a41eaba4cee5a89f69a9c22c12",
+      "frame_size": 262144,
+      "frame_count": 9291,
+      "seek_table_size": 74345,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "e1bcde0da4b11cb2fc62ce70740ebb7afa14027f0873ad6565e5d25347ef9ff1",
+      "key": "models/files/e1bcde0da4b11cb2fc62ce70740ebb7afa14027f0873ad6565e5d25347ef9ff1/decoder.onnx.zst",
+      "filename": "decoder.onnx.zst",
+      "name": "decoder.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/e1bcde0da4b11cb2fc62ce70740ebb7afa14027f0873ad6565e5d25347ef9ff1/decoder.onnx.zst",
+      "size": 27162498,
+      "sha256": "e1bcde0da4b11cb2fc62ce70740ebb7afa14027f0873ad6565e5d25347ef9ff1",
+      "uncompressed_size": 47233744,
+      "uncompressed_sha256": "f0b644799b0a26286aecf82d4922ea344e8a6b782aedc846c2c8be29a2236403",
+      "frame_size": 262144,
+      "frame_count": 181,
+      "seek_table_size": 1465,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "6ba4dd9943a6088b33560b5ae65262f4fefe33bb83659b12b94849d1d86bbb2a",
+      "key": "models/files/6ba4dd9943a6088b33560b5ae65262f4fefe33bb83659b12b94849d1d86bbb2a/joiner.onnx.zst",
+      "filename": "joiner.onnx.zst",
+      "name": "joiner.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/6ba4dd9943a6088b33560b5ae65262f4fefe33bb83659b12b94849d1d86bbb2a/joiner.onnx.zst",
+      "size": 14337026,
+      "sha256": "6ba4dd9943a6088b33560b5ae65262f4fefe33bb83659b12b94849d1d86bbb2a",
+      "uncompressed_size": 25286331,
+      "uncompressed_sha256": "d15f8689b13d520a138ecfe440e6cb999cfd096c2a1a6fd27054c1dd61bcc302",
+      "frame_size": 262144,
+      "frame_count": 97,
+      "seek_table_size": 793,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "dad26acf8515705fed5510d847c69366cb2710681ec4f87484a2de65ca855a3c",
+      "key": "models/files/dad26acf8515705fed5510d847c69366cb2710681ec4f87484a2de65ca855a3c/silero_vad.onnx.zst",
+      "filename": "silero_vad.onnx.zst",
+      "name": "silero_vad.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/dad26acf8515705fed5510d847c69366cb2710681ec4f87484a2de65ca855a3c/silero_vad.onnx.zst",
+      "size": 469349,
+      "sha256": "dad26acf8515705fed5510d847c69366cb2710681ec4f87484a2de65ca855a3c",
+      "uncompressed_size": 643854,
+      "uncompressed_sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+      "frame_size": 262144,
+      "frame_count": 3,
+      "seek_table_size": 41,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78",
+      "key": "models/files/6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78/silero_vad.onnx.zst",
+      "filename": "silero_vad.onnx.zst",
+      "name": "silero_vad.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78/silero_vad.onnx.zst",
+      "size": 1914337,
+      "sha256": "6f3f95fb26aa9f1b4418ff4f49463d6e6cf1ee0bd7a9f276ffe6d7b032435e78",
+      "uncompressed_size": 2204103,
+      "uncompressed_sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+      "frame_size": 262144,
+      "frame_count": 9,
+      "seek_table_size": 89,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "794720a59892189484d38a186d2b350018b4194cae55292f501b2849d6313290",
+      "key": "models/files/794720a59892189484d38a186d2b350018b4194cae55292f501b2849d6313290/model.int8.onnx.zst",
+      "filename": "model.int8.onnx.zst",
+      "name": "model.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/794720a59892189484d38a186d2b350018b4194cae55292f501b2849d6313290/model.int8.onnx.zst",
+      "size": 64915668,
+      "sha256": "794720a59892189484d38a186d2b350018b4194cae55292f501b2849d6313290",
+      "uncompressed_size": 103967426,
+      "uncompressed_sha256": "47c221ea9b4d4e7f6c108bd098e769bc706cdc986c29f6133c93cae335fe6779",
+      "frame_size": 262144,
+      "frame_count": 397,
+      "seek_table_size": 3193,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "e0bdaac848f5f10f283886079cd36424ba045c27e614e18db452e74bceef94f1",
+      "key": "models/files/e0bdaac848f5f10f283886079cd36424ba045c27e614e18db452e74bceef94f1/model.onnx.zst",
+      "filename": "model.onnx.zst",
+      "name": "model.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/e0bdaac848f5f10f283886079cd36424ba045c27e614e18db452e74bceef94f1/model.onnx.zst",
+      "size": 170835347,
+      "sha256": "e0bdaac848f5f10f283886079cd36424ba045c27e614e18db452e74bceef94f1",
+      "uncompressed_size": 397866222,
+      "uncompressed_sha256": "bf001d7945ee5dd9e542baf1014ebc1d6f13ea9168207a5358423ec44f0a195f",
+      "frame_size": 262144,
+      "frame_count": 1518,
+      "seek_table_size": 12161,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "44060ee9be2ac23ace05d6ea1271dd4cdbb353ac4d822f36c51ce733142d31a0",
+      "key": "models/files/44060ee9be2ac23ace05d6ea1271dd4cdbb353ac4d822f36c51ce733142d31a0/encoder.int8.onnx.zst",
+      "filename": "encoder.int8.onnx.zst",
+      "name": "encoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/44060ee9be2ac23ace05d6ea1271dd4cdbb353ac4d822f36c51ce733142d31a0/encoder.int8.onnx.zst",
+      "size": 452843967,
+      "sha256": "44060ee9be2ac23ace05d6ea1271dd4cdbb353ac4d822f36c51ce733142d31a0",
+      "uncompressed_size": 653313528,
+      "uncompressed_sha256": "f9a8af14deb2e5237eebb9dfb25126180614feaf835a03f307e4077eab247015",
+      "frame_size": 262144,
+      "frame_count": 2493,
+      "seek_table_size": 19961,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "caf7a38f2ad3224c1863564fb6e975a11aa3ae6ad1e7ad0bee5c4f5e018babb4",
+      "key": "models/files/caf7a38f2ad3224c1863564fb6e975a11aa3ae6ad1e7ad0bee5c4f5e018babb4/encoder.int8.onnx.zst",
+      "filename": "encoder.int8.onnx.zst",
+      "name": "encoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/caf7a38f2ad3224c1863564fb6e975a11aa3ae6ad1e7ad0bee5c4f5e018babb4/encoder.int8.onnx.zst",
+      "size": 452306705,
+      "sha256": "caf7a38f2ad3224c1863564fb6e975a11aa3ae6ad1e7ad0bee5c4f5e018babb4",
+      "uncompressed_size": 652282922,
+      "uncompressed_sha256": "299617fefd4664d1c115b691dcb6413cabcdbcc694cdf3cb4464b72c5fc3ae69",
+      "frame_size": 262144,
+      "frame_count": 2489,
+      "seek_table_size": 19929,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "69e2e91d01225bc552f8b0113630562fc52622cb2a3c61ef4445ee779f06b295",
+      "key": "models/files/69e2e91d01225bc552f8b0113630562fc52622cb2a3c61ef4445ee779f06b295/decoder.int8.onnx.zst",
+      "filename": "decoder.int8.onnx.zst",
+      "name": "decoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/69e2e91d01225bc552f8b0113630562fc52622cb2a3c61ef4445ee779f06b295/decoder.int8.onnx.zst",
+      "size": 8841708,
+      "sha256": "69e2e91d01225bc552f8b0113630562fc52622cb2a3c61ef4445ee779f06b295",
+      "uncompressed_size": 11845274,
+      "uncompressed_sha256": "1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922",
+      "frame_size": 262144,
+      "frame_count": 46,
+      "seek_table_size": 385,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "639fda62a71242a8d7cefb6647f2094eb8ac783925ce91cbd047a0de6988f396",
+      "key": "models/files/639fda62a71242a8d7cefb6647f2094eb8ac783925ce91cbd047a0de6988f396/joiner.int8.onnx.zst",
+      "filename": "joiner.int8.onnx.zst",
+      "name": "joiner.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/639fda62a71242a8d7cefb6647f2094eb8ac783925ce91cbd047a0de6988f396/joiner.int8.onnx.zst",
+      "size": 3714640,
+      "sha256": "639fda62a71242a8d7cefb6647f2094eb8ac783925ce91cbd047a0de6988f396",
+      "uncompressed_size": 6355277,
+      "uncompressed_sha256": "8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2",
+      "frame_size": 262144,
+      "frame_count": 25,
+      "seek_table_size": 217,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "cb9e98257d3bc2611b43d9897e67454e5893aff1ffc90229ca3fa7f9ed5bb22e",
+      "key": "models/files/cb9e98257d3bc2611b43d9897e67454e5893aff1ffc90229ca3fa7f9ed5bb22e/encoder.int8.onnx.zst",
+      "filename": "encoder.int8.onnx.zst",
+      "name": "encoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/cb9e98257d3bc2611b43d9897e67454e5893aff1ffc90229ca3fa7f9ed5bb22e/encoder.int8.onnx.zst",
+      "size": 452218077,
+      "sha256": "cb9e98257d3bc2611b43d9897e67454e5893aff1ffc90229ca3fa7f9ed5bb22e",
+      "uncompressed_size": 652184281,
+      "uncompressed_sha256": "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247",
+      "frame_size": 262144,
+      "frame_count": 2488,
+      "seek_table_size": 19921,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "b14c3967107f0a5e4e9c0bde770c204202bde8d1a6255c27a863930e8c887c3d",
+      "key": "models/files/b14c3967107f0a5e4e9c0bde770c204202bde8d1a6255c27a863930e8c887c3d/decoder.int8.onnx.zst",
+      "filename": "decoder.int8.onnx.zst",
+      "name": "decoder.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/b14c3967107f0a5e4e9c0bde770c204202bde8d1a6255c27a863930e8c887c3d/decoder.int8.onnx.zst",
+      "size": 8819045,
+      "sha256": "b14c3967107f0a5e4e9c0bde770c204202bde8d1a6255c27a863930e8c887c3d",
+      "uncompressed_size": 11845275,
+      "uncompressed_sha256": "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e",
+      "frame_size": 262144,
+      "frame_count": 46,
+      "seek_table_size": 385,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "1ef3c78137d39d45cfad961be5a45bf7abd3c13fa721c7da2327b0eb3d0e8ce6",
+      "key": "models/files/1ef3c78137d39d45cfad961be5a45bf7abd3c13fa721c7da2327b0eb3d0e8ce6/joiner.int8.onnx.zst",
+      "filename": "joiner.int8.onnx.zst",
+      "name": "joiner.int8.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/1ef3c78137d39d45cfad961be5a45bf7abd3c13fa721c7da2327b0eb3d0e8ce6/joiner.int8.onnx.zst",
+      "size": 3714092,
+      "sha256": "1ef3c78137d39d45cfad961be5a45bf7abd3c13fa721c7da2327b0eb3d0e8ce6",
+      "uncompressed_size": 6355277,
+      "uncompressed_sha256": "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3",
+      "frame_size": 262144,
+      "frame_count": 25,
+      "seek_table_size": 217,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "2dff6d02d238425491fe8a2a9db8db45bdeb290b9e34643f6ae66df62bf9fd34",
+      "key": "models/files/2dff6d02d238425491fe8a2a9db8db45bdeb290b9e34643f6ae66df62bf9fd34/encoder.onnx.zst",
+      "filename": "encoder.onnx.zst",
+      "name": "encoder.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/2dff6d02d238425491fe8a2a9db8db45bdeb290b9e34643f6ae66df62bf9fd34/encoder.onnx.zst",
+      "size": 37146067,
+      "sha256": "2dff6d02d238425491fe8a2a9db8db45bdeb290b9e34643f6ae66df62bf9fd34",
+      "uncompressed_size": 41838346,
+      "uncompressed_sha256": "7f30e635992b69c55df74fcd69d6af8dde0b0c07756a77c1b1f19c9354fb8283",
+      "frame_size": 262144,
+      "frame_count": 160,
+      "seek_table_size": 1297,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "23a61cdbca1f606128fa9c2c05aa81457d3d0cce1aa7414a29f53ed5c626244d",
+      "key": "models/files/23a61cdbca1f606128fa9c2c05aa81457d3d0cce1aa7414a29f53ed5c626244d/encoder.weights.zst",
+      "filename": "encoder.weights.zst",
+      "name": "encoder.weights",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/23a61cdbca1f606128fa9c2c05aa81457d3d0cce1aa7414a29f53ed5c626244d/encoder.weights.zst",
+      "size": 2260704564,
+      "sha256": "23a61cdbca1f606128fa9c2c05aa81457d3d0cce1aa7414a29f53ed5c626244d",
+      "uncompressed_size": 2435420160,
+      "uncompressed_sha256": "3af3f51af5f2d01dbbf5af47d42c7962a2c205f11004254bb4f2b979862f39a8",
+      "frame_size": 262144,
+      "frame_count": 9291,
+      "seek_table_size": 74345,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "e8038c3ce024db1f304cbdd59775ad1b063a6f2e8e49ea59e318721de4d606f4",
+      "key": "models/files/e8038c3ce024db1f304cbdd59775ad1b063a6f2e8e49ea59e318721de4d606f4/decoder.onnx.zst",
+      "filename": "decoder.onnx.zst",
+      "name": "decoder.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/e8038c3ce024db1f304cbdd59775ad1b063a6f2e8e49ea59e318721de4d606f4/decoder.onnx.zst",
+      "size": 43725586,
+      "sha256": "e8038c3ce024db1f304cbdd59775ad1b063a6f2e8e49ea59e318721de4d606f4",
+      "uncompressed_size": 47233744,
+      "uncompressed_sha256": "cf13741631f0d3ae2f1bae07d9368af48aa314916eada9f96be68f09589f5eab",
+      "frame_size": 262144,
+      "frame_count": 181,
+      "seek_table_size": 1465,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "d74aa2809fe0186d99f961acfadceff72a7e42d9d56b51bd79f636d40609eeac",
+      "key": "models/files/d74aa2809fe0186d99f961acfadceff72a7e42d9d56b51bd79f636d40609eeac/joiner.onnx.zst",
+      "filename": "joiner.onnx.zst",
+      "name": "joiner.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/d74aa2809fe0186d99f961acfadceff72a7e42d9d56b51bd79f636d40609eeac/joiner.onnx.zst",
+      "size": 23314993,
+      "sha256": "d74aa2809fe0186d99f961acfadceff72a7e42d9d56b51bd79f636d40609eeac",
+      "uncompressed_size": 25286331,
+      "uncompressed_sha256": "24c96f15bc55f8a72039e0d4683983ae66d17d47432c26e147f4f8d945d63192",
+      "frame_size": 262144,
+      "frame_count": 97,
+      "seek_table_size": 793,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "8f912d26b82373cdfd247def50560fd557ff8aa4b1577f2b6c00420c7dd29019",
+      "key": "models/files/8f912d26b82373cdfd247def50560fd557ff8aa4b1577f2b6c00420c7dd29019/model_quantized.onnx.zst",
+      "filename": "model_quantized.onnx.zst",
+      "name": "model_quantized.onnx",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/8f912d26b82373cdfd247def50560fd557ff8aa4b1577f2b6c00420c7dd29019/model_quantized.onnx.zst",
+      "size": 24610,
+      "sha256": "8f912d26b82373cdfd247def50560fd557ff8aa4b1577f2b6c00420c7dd29019",
+      "uncompressed_size": 495165,
+      "uncompressed_sha256": "d06edd601f851c633a2519304cbeb8dc6170d7ceb61b436625c17fb9b6e74953",
+      "frame_size": 262144,
+      "frame_count": 2,
+      "seek_table_size": 33,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "27f17e9f046dbcd0d65ebc770eb1b365423428c7c747bbdc902272187cdf7b43",
+      "key": "models/files/27f17e9f046dbcd0d65ebc770eb1b365423428c7c747bbdc902272187cdf7b43/model_quantized.onnx_data.zst",
+      "filename": "model_quantized.onnx_data.zst",
+      "name": "model_quantized.onnx_data",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/27f17e9f046dbcd0d65ebc770eb1b365423428c7c747bbdc902272187cdf7b43/model_quantized.onnx_data.zst",
+      "size": 286514764,
+      "sha256": "27f17e9f046dbcd0d65ebc770eb1b365423428c7c747bbdc902272187cdf7b43",
+      "uncompressed_size": 313724928,
+      "uncompressed_sha256": "278a7ff1248c3618e4bd11a607fc54f7bdc7778854230f3956d3f86bd9db4f3b",
+      "frame_size": 262144,
+      "frame_count": 1197,
+      "seek_table_size": 9593,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "c6886ebe170620f8d875a316b36427438babecaa2137a34e183ff4e4775220d8",
+      "key": "models/files/c6886ebe170620f8d875a316b36427438babecaa2137a34e183ff4e4775220d8/tokenizer.model.zst",
+      "filename": "tokenizer.model.zst",
+      "name": "tokenizer.model",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/c6886ebe170620f8d875a316b36427438babecaa2137a34e183ff4e4775220d8/tokenizer.model.zst",
+      "size": 2194091,
+      "sha256": "c6886ebe170620f8d875a316b36427438babecaa2137a34e183ff4e4775220d8",
+      "uncompressed_size": 4689013,
+      "uncompressed_sha256": "e594c8a90eb08d8bda498ff4747977dc827ae0c3c56b5c0d41a605a22d02ef03",
+      "frame_size": 262144,
+      "frame_count": 18,
+      "seek_table_size": 161,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    },
+    {
+      "id": "6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7",
+      "key": "models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst",
+      "filename": "cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst",
+      "name": "cohere-transcribe-2.0-nano-Q4_K_M.gguf",
+      "description": "Seekable Zstandard model file",
+      "url": "https://dist.zirmeto.talk/models/files/6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7/cohere-transcribe-2.0-nano-Q4_K_M.gguf.zst",
+      "size": 297453684,
+      "sha256": "6cd765b832c189f93eedbc28c309ec7e38c057d359ca43e955660237a2848ef7",
+      "uncompressed_size": 334728224,
+      "uncompressed_sha256": "96685bb54510d43e6cd7c729d02931a232466721cc4de3cec5d5d4f3438bcf81",
+      "frame_size": 262144,
+      "frame_count": 1277,
+      "seek_table_size": 10233,
+      "compression_level": 6,
+      "encoding": "zstd-seekable",
+      "format_version": "0.1.0"
+    }
+  ]
+}

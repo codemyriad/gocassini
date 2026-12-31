@@ -1,14 +1,14 @@
-# Before installing Cassini
+# Before installing Zirmeto
 
-You should not have to install Cassini successfully to discover its prerequisites.
+You should not have to install Zirmeto successfully to discover its prerequisites.
 This guide is for the person evaluating an installation and the administrator or
 provider who can configure its services. These are things to verify, not automatic
 detection results.
 
 **New to ExApps, or unsure whether they work here?** Follow
-[Is Cassini your first external app?](first-exapp.md). It takes you through
-AppAPI's Test deploy and back to Cassini installation. If you already have a
-working deployment service, reuse it and check the Cassini requirements below.
+[Is Zirmeto your first external app?](first-exapp.md). It takes you through
+AppAPI's Test deploy and back to Zirmeto installation. If you already have a
+working deployment service, reuse it and check the Zirmeto requirements below.
 
 ## Identify who can make the changes
 
@@ -23,7 +23,7 @@ host and the Talk signaling server separately; they need not be the same machine
 
 ## Working calls do not imply recording readiness
 
-Ordinary Nextcloud Talk calls can work peer-to-peer without HPB. Cassini recording
+Ordinary Nextcloud Talk calls can work peer-to-peer without HPB. Zirmeto recording
 requires a separate standalone signaling service with HPB media support (such as
 Janus) and internal-client authentication. TURN helps connectivity but is not a
 replacement for HPB or the recording backend. See [Talk scalability](https://nextcloud-talk.readthedocs.io/en/latest/scalability/).
@@ -34,9 +34,9 @@ replacement for HPB or the recording backend. See [Talk scalability](https://nex
 | --- | --- | --- |
 | A Nextcloud version supported by the release | Compare Administration → Overview with the release manifest; the current branch requires Nextcloud 33.0.9–35 | Nextcloud administrator/provider |
 | AppAPI enabled and a working deployment engine | Administration → AppAPI; verify an actual Test deploy completes, not only the connection check | Administrator of the deployment engine |
-| A compatible execution host | Published Cassini images support Linux amd64 and arm64. Check the host where the ExApp will execute, which can differ from Nextcloud's host. CPU transcription is supported; a GPU is optional | Execution-host administrator |
+| A compatible execution host | Published Zirmeto images support Linux amd64 and arm64. Check the host where the ExApp will execute, which can differ from Nextcloud's host. CPU transcription is supported; a GPU is optional | Execution-host administrator |
 | Talk HPB with media support and internal-client authentication | Talk administration and the signaling service's configuration. A working ordinary Talk call is insufficient evidence | Talk/HPB administrator/provider |
-| A route from Talk to the recording backend, and Cassini to Nextcloud/HPB | Confirm the intended public and internal addresses, TLS and proxy routing | Network/service administrator |
+| A route from Talk to the recording backend, and Zirmeto to Nextcloud/HPB | Confirm the intended public and internal addresses, TLS and proxy routing | Network/service administrator |
 
 For AIO, check what the installed version actually provides and which deploy
 daemon is registered. Reuse an integrated HaRP service where available; older or
@@ -52,7 +52,7 @@ The CPU image runs natively on Linux amd64 and arm64 execution hosts, including
 64-bit ARM machines. The optional NVIDIA/CUDA image requires x86_64. The execution
 host can be separate from Nextcloud; emulation is not required for supported architectures.
 
-Once eligible, follow [the installation guide](exapp-install.md), then use Cassini
+Once eligible, follow [the installation guide](exapp-install.md), then use Zirmeto
 Operator → Publish pipeline to check credentials, storage, processing, and a real Talk recording. The
 [recording setup guide](recording-readiness.md) explains the checks and restart
 behavior.
@@ -61,18 +61,18 @@ behavior.
 
 Copy this text and add the public Nextcloud address separately:
 
-> I would like to use Cassini to record and transcribe Nextcloud Talk meetings.
+> I would like to use Zirmeto to record and transcribe Nextcloud Talk meetings.
 > Can you confirm whether this instance has a supported Nextcloud version,
 > AppAPI with a working ExApp deployment engine, a Linux amd64 or arm64 execution host,
 > and Talk HPB with media support and internal-client authentication?
 >
 > Please identify who manages Nextcloud, the deployment engine and the Talk
-> signaling server, and whether you can configure Talk to call Cassini. Please
+> signaling server, and whether you can configure Talk to call Zirmeto. Please
 > preserve any current recording-backend settings and make changes persistent
 > across restarts. If these capabilities are unavailable, please tell me which
 > can be provided and what installation path you support.
 >
 > Please enter required credentials directly through the agreed secure
 > configuration process; do not send secrets in this ticket. After installation,
-> I would like help completing Cassini's connection checks and a short Talk test
+> I would like help completing Zirmeto's connection checks and a short Talk test
 > recording with playback confirmation.

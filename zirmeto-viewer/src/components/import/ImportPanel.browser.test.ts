@@ -1,0 +1,588 @@
+import { mount, unmount } from "svelte";
+import { afterEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import ImportPanel from "./ImportPanel.svelte";
+import { StaticCatalogProvider } from "../../viewer/dataProvider";
+import type { DataProvider } from "../../viewer/dataProvider";
+import type { ImportJobRecord } from "../../viewer/imports";
+import type { ImportStatus } from "./importStatus";
+import fixture from "../../../../spec/testdata/transcription-v1.json";
+
+let app: ReturnType<typeof mount> | undefined;
+let host: HTMLDivElement;
+afterEach(async () => { if (app) await unmount(app); app = undefined; host?.remove(); localStorage.clear(); vi.restoreAllMocks(); });
+function job(id: string, state: ImportJobRecord["state"]): ImportJobRecord {
+ return { id, batchId: "b", createdBy: "alice", sourceName: `${id}.json`, stagedPath: `.ZirmetoImports/${id}.json`, state, stagingState: state === "upload_failed" ? "pending" : "present", sharing: { share: false }, createdAt: "", updatedAt: "", error: state === "upload_failed" ? "Upload did not complete. Add the file again to import it." : undefined };
+}
+function open(provider: DataProvider, opts: { open?: boolean; onStatus?: (status: ImportStatus) => void; openableIds?: Set<string>; onOpen?: (id: string) => void } = {}) {
+ host = document.createElement("div"); document.body.append(host);
+ app = mount(ImportPanel, {
+  target: host,
+  props: { dataProvider: provider, open: opts.open ?? true, openableIds: opts.openableIds ?? new Set() },
+  events: {
+   status: (event: CustomEvent<ImportStatus>) => opts.onStatus?.(event.detail),
+   openMeeting: (event: CustomEvent<string>) => opts.onOpen?.(event.detail),
+  },
+ });
+}
+it("offers Retry only where the upload is still there, and removes attempts durably", async () => {
+ let jobs = [job("partial", "upload_failed"), job("staged", "staged"), job("success", "done"), { ...job("swept", "failed"), stagingState: "removed" }];
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => jobs,
+  retryImport: vi.fn(async () => {}),
+  removeImport: vi.fn(async (id: string) => { jobs = jobs.filter((j) => j.id !== id); }),
+ });
+ open(provider);
+ await expect.element(page.getByText("partial.json", { exact: true })).toBeVisible();
+ const row = (name: string) => Array.from(host.querySelectorAll(".import-item")).find((r) => r.textContent?.includes(name))!;
+ expect(row("partial.json").textContent).not.toContain("Retry");
+ expect(row("swept.json").textContent).not.toContain("Retry");
+ expect(row("staged.json").textContent).toContain("Retry");
+ await page.getByRole("button", { name: "Remove" }).first().click();
+ await expect.element(page.getByText("partial.json", { exact: true })).not.toBeInTheDocument();
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText("success.json", { exact: true })).toBeVisible();
+ await expect.element(page.getByText("partial.json", { exact: true })).not.toBeInTheDocument();
+});
+it.each(["success", "failure"])("warns before leaving only during the local import (%s)", async (outcome) => {
+ let finishUpload!: (path: string) => void;
+ let finishHandoff!: () => void;
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [job("server", "validating")],
+  stageImportUpload: () => new Promise<string>((resolve) => { finishUpload = resolve; }),
+  startImports: vi.fn(async () => {
+   await new Promise<void>((resolve) => { finishHandoff = resolve; });
+   if (outcome === "failure") throw new Error("Could not start import");
+   return [];
+  }),
+ });
+ open(provider);
+ const wouldWarn = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+ const transfer = new DataTransfer();
+ transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json"));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ const submit = page.getByRole("button", { name: "Import 1 meeting", exact: true });
+ await expect.element(submit).toBeEnabled();
+ expect(wouldWarn()).toBe(false);
+ await submit.click();
+ expect(wouldWarn()).toBe(true);
+ finishUpload(".ZirmetoImports/meeting.json");
+ await vi.waitFor(() => expect(provider.startImports).toHaveBeenCalled());
+ expect(wouldWarn()).toBe(true);
+ finishHandoff();
+ await expect.poll(wouldWarn).toBe(false);
+});
+
+it("keeps staged imports recoverable when job submission fails and a new selection creates new uploads", async () => {
+ let jobs: ImportJobRecord[] = [];
+ let uploads = 0;
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => jobs,
+  stageImportUpload: vi.fn(async () => { const j = job(`attempt-${++uploads}`, "staged"); jobs = [...jobs, j]; return j.stagedPath; }),
+  startImports: vi.fn(async () => { throw new Error("Could not start import"); }),
+  retryImport: vi.fn(async () => {}),
+ });
+ open(provider);
+ async function addFile() {
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+  const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+  input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+  await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ }
+ await addFile();
+ await expect.element(page.getByText("attempt-1.json", { exact: true })).toBeVisible();
+ await expect.element(page.getByText("Could not start import", { exact: true })).toBeVisible();
+ await expect.element(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+ await unmount(app!); app = undefined; host.remove(); open(provider);
+ await expect.element(page.getByText("attempt-1.json", { exact: true })).toBeVisible();
+ await addFile();
+ await expect.element(page.getByText("attempt-2.json", { exact: true })).toBeVisible();
+ expect(uploads).toBe(2);
+});
+
+it.each(["staged", "failed", "canceled"] as const)("polls a retried %s import through completion without reloading", async (initialState) => {
+ let current = job("retry", initialState);
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: vi.fn(async () => [{ ...current }]),
+  retryImport: vi.fn(async () => { current = { ...current, state: "queued" }; }),
+ });
+ open(provider);
+ await page.getByRole("button", { name: "Retry", exact: true }).click();
+ await expect.element(page.getByText("Waiting for the server…", { exact: true })).toBeVisible();
+ // The server completes after the immediate post-Retry refresh. Only polling
+ // can discover this transition; do not remount or navigate the workbench.
+ current = { ...current, state: "done" };
+ await expect.poll(() => host.querySelector(".import-item")?.textContent ?? "", { timeout: 6000 }).toContain("Imported");
+ expect(host.querySelector(".import-item progress")).toBeNull();
+});
+
+it("says whether an import is queued behind the person's own or being worked on", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   { ...job("third", "queued"), queuePosition: 2 },
+   { ...job("second", "queued"), queuePosition: 1 },
+   job("first", "validating"),
+  ],
+ });
+ open(provider);
+ const row = async (name: string) => {
+  await expect.element(page.getByText(`${name}.json`, { exact: true })).toBeVisible();
+  return Array.from(host.querySelectorAll(".import-item")).find((item) => item.textContent?.includes(`${name}.json`))!;
+ };
+ const first = await row("first");
+ expect(first.textContent).toContain("Checking…");
+ expect(first.querySelector("progress")).not.toBeNull();
+ const second = await row("second");
+ expect(second.textContent).toContain("Queued · 1 import ahead");
+ // A queued row is waiting, not working: no progress bar.
+ expect(second.querySelector("progress")).toBeNull();
+ expect((await row("third")).textContent).toContain("Queued · 2 imports ahead");
+});
+
+it("offers Cancel until the meeting is added and shared, not while it is indexed", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [job("sharing", "sharing"), job("indexing", "indexing")],
+  cancelImport: vi.fn(async () => {}),
+ });
+ open(provider);
+ await expect.element(page.getByRole("button", { name: "Cancel sharing.json" })).toBeVisible();
+ await expect.element(page.getByText("indexing.json", { exact: true })).toBeVisible();
+ expect(page.getByRole("button", { name: "Cancel indexing.json" }).elements()).toHaveLength(0);
+});
+it.each(["failed", "canceled"] as const)("explains recovery for %s CLI imports without offering web Retry", async (state) => {
+ const cli = { ...job("cli", state), stagedPath: "local:/tmp/source.json", origin: "cli" as const, error: "CLI import failed" };
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [cli, job("browser", "failed")],
+  retryImport: vi.fn(async () => {}),
+ });
+ open(provider);
+ await expect.element(page.getByText("cli.json", { exact: true })).toBeVisible();
+ const cliRow = Array.from(host.querySelectorAll(".import-item")).find((row) => row.textContent?.includes("cli.json"))!;
+ // A plain line in the row; the operator's text only behind Details.
+ expect(cliRow.textContent).not.toContain("CLI import failed");
+ expect(cliRow.textContent).toContain(state === "failed" ? "Import on the server didn't finish" : "Canceled");
+ expect(cliRow.textContent).toContain("Dismiss");
+ expect(cliRow.textContent).not.toContain("Retry");
+ expect(cliRow.querySelector('[aria-label^="Cancel"]')).toBeNull();
+ await expect.element(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+ // Clear finished takes the row nothing can be done about, and keeps the one Retry can fix.
+ await page.getByRole("button", { name: "Clear finished" }).click();
+ await expect.element(page.getByText("cli.json", { exact: true })).not.toBeInTheDocument();
+ await expect.element(page.getByText("browser.json", { exact: true })).toBeVisible();
+});
+
+it("keeps the operator's error behind Details", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [{ ...job("broken", "failed"), error: "mkdir /seed/.import-x: read-only file system" }],
+  retryImport: vi.fn(async () => {}),
+ });
+ open(provider);
+ await expect.element(page.getByText("Couldn't import this file", { exact: true })).toBeVisible();
+ await expect.element(page.getByText(/read-only file system/)).not.toBeInTheDocument();
+ await page.getByRole("button", { name: "Details" }).click();
+ await expect.element(page.getByText(/read-only file system/)).toBeVisible();
+});
+
+// #510: a failure the server classified says what happened, and what to do,
+// in the reader's language; the operator's words stay behind Details.
+it("says why the server failed an import when it knows", async () => {
+ const failed = (id: string, errorCode: string, error: string) => ({ ...job(id, "failed"), errorCode, error });
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   failed("big", "disk_short", "This file is too big to import right now. Please contact your administrator."),
+   failed("slow", "stalled", "the download from your Files stalled: less than 64 KiB arrived in 2m0s"),
+   failed("long", "timed_out", "the import did not finish within 3h50m0s"),
+   failed("odd", "invalid_file", "not a valid portable meeting: exit status 1"),
+   failed("new", "a_code_from_a_newer_server", "something new"),
+  ],
+  retryImport: vi.fn(async () => {}),
+ });
+ open(provider);
+ const line = (name: string) => Array.from(host.querySelectorAll(".import-item")).find((r) => r.textContent?.includes(name))?.querySelector("span.text-error")?.textContent;
+ await expect.element(page.getByText("big.json", { exact: true })).toBeVisible();
+ expect(line("big.json")).toBe("Too big to import right now. Ask your administrator.");
+ expect(line("slow.json")).toBe("The download from your Files stopped. Try again.");
+ expect(line("long.json")).toBe("The import took too long. Try again.");
+ expect(line("odd.json")).toBe("Not a valid meeting file from Zirmeto");
+ expect(line("new.json")).toBe("Couldn't import this file");
+ // Retrying an invalid file would fail the same way; the others may succeed.
+ const row = (name: string) => Array.from(host.querySelectorAll(".import-item")).find((r) => r.textContent?.includes(name))!;
+ expect(row("odd.json").textContent).not.toContain("Retry");
+ expect(row("slow.json").textContent).toContain("Retry");
+ await expect.element(page.getByText(/less than 64 KiB/)).not.toBeInTheDocument();
+});
+
+// A dropped file that cannot be imported says why, in the reader's language.
+it("says why a dropped file was skipped", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: async () => [] });
+ open(provider);
+ const transfer = new DataTransfer();
+ transfer.items.add(new File(["RIFF....WAVE"], "song.bin"));
+ transfer.items.add(new File([JSON.stringify({ kind: "cassini-transcription", version: 2 })], "future.json"));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ await expect.element(page.getByText("Not a meeting file from Zirmeto or an audio recording, so it was skipped.")).toBeVisible();
+ await expect.element(page.getByText(/^This file was made by a newer version of Zirmeto/)).toBeVisible();
+ // The parser's words stay on hover.
+ expect(page.getByText("Not a meeting file from Zirmeto or an audio recording, so it was skipped.").element().getAttribute("title")).toMatch(/neither an Ogg\/Opus/);
+});
+
+it("imports a 51-file selection without hitting the server batch limit", async () => {
+ let jobs: ImportJobRecord[] = [];
+ let uploads = 0;
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [...jobs],
+  stageImportUpload: vi.fn(async () => `.ZirmetoImports/batch-${++uploads}.json`),
+  startImports: vi.fn(async (files: Array<{ stagedPath: string }>) => {
+   if (files.length > 50) throw new Error("an import names between 1 and 50 staged files");
+   const created = files.map((file) => ({ ...job(file.stagedPath.split("/").at(-1)!, "done"), stagedPath: file.stagedPath }));
+   jobs.push(...created);
+   return created;
+  }),
+ });
+ open(provider);
+ const transfer = new DataTransfer();
+ for (let i = 0; i < 51; i++) transfer.items.add(new File([JSON.stringify(fixture)], `meeting-${i}.json`, {type:"application/json"}));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change",{bubbles:true}));
+ await page.getByRole("button",{name:"Import 51 meetings",exact:true}).click();
+ await expect.poll(() => host.querySelectorAll(".import-item .text-success").length).toBe(51);
+ expect(uploads).toBe(51);
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("tells every settled row how it is shared, with the names on hover", async () => {
+ const shared = { ...job("shared", "canceled"), sharing: { share: true, audience: [{ type: "user", id: "bob", label: "Bob Lee" }, { type: "group", id: "design", label: "Design" }] } };
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [shared, job("private", "done"), job("live", "validating")],
+  retryImport: vi.fn(async () => {}),
+ });
+ open(provider);
+ await expect.element(page.getByText("Shared with 3 recipients", { exact: true })).toBeVisible();
+ expect((host.querySelector(".import-sharing") as HTMLElement).title).toBe("you, Bob Lee, Design (group)");
+ await expect.element(page.getByText("Only you", { exact: true })).toBeVisible();
+ const live = Array.from(host.querySelectorAll(".import-item")).find((row) => row.textContent?.includes("live.json"))!;
+ expect(live.querySelector(".import-sharing")).toBeNull();
+ expect(live.querySelector("progress")).not.toBeNull();
+});
+
+it("tells the Import button about failures until the sheet is opened, and about meetings that just landed", async () => {
+ let current = [job("broken", "failed")];
+ const statuses: ImportStatus[] = [];
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: vi.fn(async () => current.map((j) => ({ ...j }))) });
+ open(provider, { open: false, onStatus: (status) => statuses.push(status) });
+ await expect.poll(() => statuses.at(-1)).toEqual({ kind: "failed", count: 1 });
+ // Opening the sheet counts the failure as seen, and that sticks.
+ await unmount(app!); app = undefined; host.remove();
+ open(provider, { open: true, onStatus: (status) => statuses.push(status) });
+ await expect.poll(() => statuses.at(-1)).toEqual({ kind: "idle", count: 0 });
+ await unmount(app!); app = undefined; host.remove();
+ current = [job("broken", "failed"), job("fresh", "validating")];
+ open(provider, { open: false, onStatus: (status) => statuses.push(status) });
+ await expect.poll(() => statuses.at(-1)).toEqual({ kind: "running", count: 1 });
+ current = [job("broken", "failed"), job("fresh", "done")];
+ await expect.poll(() => statuses.at(-1), { timeout: 6000 }).toEqual({ kind: "done", count: 1 });
+});
+
+it("groups the people a meeting is shared with, and an empty list means only me", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [],
+  stageImportUpload: vi.fn(async () => ".ZirmetoImports/x.json"),
+  startImports: vi.fn(async () => []),
+  searchImportSharees: vi.fn(async () => [{ type: "group" as const, id: "sales", label: "Sales" }]),
+ });
+ open(provider);
+ const transfer = new DataTransfer();
+ transfer.items.add(new File([JSON.stringify(fixture)], "meeting.json", { type: "application/json" }));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ await page.getByRole("button", { name: "Only me" }).click();
+ await page.getByRole("combobox", { name: "Add a person, group or team" }).fill("sal");
+ await page.getByRole("option", { name: /Sales/ }).click();
+ await expect.element(page.getByText("Groups", { exact: true })).toBeVisible();
+ await expect.element(page.getByRole("button", { name: "Shared" })).toBeVisible();
+ await page.getByRole("button", { name: "Remove Sales" }).click();
+ await expect.element(page.getByText("Groups", { exact: true })).not.toBeInTheDocument();
+ await expect.element(page.getByRole("button", { name: "Only me" })).toBeVisible();
+});
+
+// #508: a file over the administrator's limit is skipped naming that limit,
+// and a later change to the limit rechecks it.
+it("skips a file over the server's size limit, and rechecks it when the limit changes", async () => {
+ let limit = 2 ** 20;
+ const importMaxFileBytes = vi.fn(() => limit);
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: async () => [], importMaxFileBytes });
+ open(provider);
+ const drop = (file: File) => {
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+  input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ };
+ // The first list has told the panel the limit.
+ await vi.waitFor(() => expect(importMaxFileBytes).toHaveBeenCalled());
+ drop(new File([new Uint8Array(2 ** 20 + 1)], "big.bin"));
+ await expect.element(page.getByText("This file is larger than 1 MiB, so it was skipped.")).toBeVisible();
+ // The limit is raised; the next list (a new drop asks for one) rechecks it.
+ limit = 4 * 2 ** 30;
+ drop(new File(["RIFF....WAVE"], "song.bin"));
+ await expect.element(page.getByText(/^This file is larger than/)).not.toBeInTheDocument();
+ await vi.waitFor(() => expect(page.getByText("Not a meeting file from Zirmeto or an audio recording, so it was skipped.").elements()).toHaveLength(2));
+});
+
+// #505: an audio recording gets a title and start, editable before upload,
+// and is registered as audio with them; a row without a title holds the
+// import back.
+it("lets the person name and date an audio recording before it is uploaded", async () => {
+ const stageImportUpload = vi.fn(async () => ".ZirmetoImports/x-call.wav");
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [],
+  stageImportUpload,
+  startImports: vi.fn(async () => []),
+ });
+ open(provider);
+ const transfer = new DataTransfer();
+ transfer.items.add(new File(["RIFF....WAVE"], "Board call.wav", { type: "audio/wav", lastModified: new Date(2026, 2, 11, 9, 30).getTime() }));
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+ const title = page.getByLabelText("Title");
+ await expect.element(title).toHaveValue("Board call");
+ await expect.element(page.getByLabelText("Started")).toHaveValue("2026-03-11T09:30");
+ await expect.element(page.getByText("Audio recording · transcribed here")).toBeVisible();
+
+ await title.fill(" ");
+ await expect.element(page.getByText("Give the meeting a title.")).toBeVisible();
+ await expect.element(page.getByRole("button", { name: "Import 1 meeting" })).toBeDisabled();
+
+ await title.fill("Weekly sync");
+ await page.getByRole("button", { name: "Import 1 meeting" }).click();
+ await vi.waitFor(() => expect(stageImportUpload).toHaveBeenCalled());
+ const audio = (stageImportUpload.mock.calls[0] as unknown[])[3];
+ expect(audio).toEqual({ title: "Weekly sync", recordedAt: new Date(2026, 2, 11, 9, 30).toISOString().replace(/\.\d{3}Z$/, "Z") });
+});
+
+it("says what an audio import is doing", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   { ...job("waiting", "validating"), kind: "audio" as const, phase: "waiting_for_recording", audioTitle: "Board call" },
+   { ...job("built", "done"), kind: "audio" as const, audioTitle: "Weekly sync" },
+  ],
+ });
+ open(provider);
+ await expect.element(page.getByText("Board call")).toBeVisible();
+ await expect.element(page.getByText("Waiting for a recording to finish…")).toBeVisible();
+ await expect.element(page.getByText("Weekly sync")).toBeVisible();
+ await expect.element(page.getByText("Meeting created")).toBeVisible();
+});
+
+// #475: a picked file whose recording Zirmeto already holds is not uploaded.
+// The person who can open that meeting is offered it; anyone else learns only
+// that it exists.
+const fixtureContentId = fixture.tags.CASSINI_MEETING_ID;
+function pick(...files: File[]) {
+ const transfer = new DataTransfer();
+ for (const file of files) transfer.items.add(file);
+ const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+ input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+}
+const meetingFile = (name: string) => new File([JSON.stringify(fixture)], name, { type: "application/json" });
+
+it("skips a file the person already has, and offers to open it", async () => {
+ const findImportDuplicates = vi.fn(async () => []);
+ const stageImportUpload = vi.fn(async () => ".ZirmetoImports/x.json");
+ const opened: string[] = [];
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: async () => [], findImportDuplicates, stageImportUpload, startImports: vi.fn(async () => []) });
+ open(provider, { openableIds: new Set([fixtureContentId]), onOpen: (id) => opened.push(id) });
+ pick(meetingFile("again.json"));
+ await expect.element(page.getByText("You already have this recording, so it was skipped.")).toBeVisible();
+ // The catalog already lists it: no need to ask the server.
+ expect(findImportDuplicates).not.toHaveBeenCalled();
+ await page.getByRole("button", { name: "Open", exact: true }).click();
+ expect(opened).toEqual([fixtureContentId]);
+ // Nothing is left to import.
+ expect(page.getByRole("button", { name: /^Import \d/ }).query()).toBeNull();
+ expect(stageImportUpload).not.toHaveBeenCalled();
+});
+
+it("asks the server about a file the catalog does not list", async () => {
+ let answer: Array<{ contentId: string; visible: boolean }> = [{ contentId: fixtureContentId, visible: false }];
+ const findImportDuplicates = vi.fn(async () => answer);
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), { listImports: async () => [], findImportDuplicates });
+ open(provider);
+ pick(meetingFile("theirs.json"));
+ await expect.element(page.getByText("This recording is already in Zirmeto, in a meeting you can't open, so it was skipped.")).toBeVisible();
+ expect(findImportDuplicates).toHaveBeenCalledWith([fixtureContentId]);
+ expect(page.getByRole("button", { name: "Open", exact: true }).query()).toBeNull();
+
+ // Not held: the file is ready to import.
+ answer = [];
+ pick(meetingFile("new.json"));
+ await expect.element(page.getByRole("button", { name: "Import 1 meeting", exact: true })).toBeVisible();
+});
+
+it("lets a file through when the check fails, for the import to check", async () => {
+ const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [],
+  findImportDuplicates: vi.fn(async () => { throw new Error("502"); }),
+ });
+ open(provider);
+ pick(meetingFile("meeting.json"));
+ await expect.element(page.getByRole("button", { name: "Import 1 meeting", exact: true })).toBeVisible();
+ expect(warn).toHaveBeenCalled();
+});
+
+it("says a refused duplicate import is already there, and offers no retry", async () => {
+ const failed = (id: string, errorCode: string, error: string) => ({ ...job(id, "failed"), errorCode, error, contentId: fixtureContentId });
+ const opened: string[] = [];
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   failed("mine", "duplicate", "this recording is already in Zirmeto, and you already have it"),
+   failed("theirs", "duplicate_hidden", "this recording is already in Zirmeto, in a meeting you cannot see"),
+  ],
+  retryImport: vi.fn(async () => {}),
+ });
+ open(provider, { openableIds: new Set([fixtureContentId]), onOpen: (id) => opened.push(id) });
+ const row = (name: string) => Array.from(host.querySelectorAll(".import-item")).find((r) => r.textContent?.includes(name))!;
+ await expect.element(page.getByText("mine.json", { exact: true })).toBeVisible();
+ expect(row("mine.json").querySelector("span.text-error")?.textContent).toBe("You already have this recording");
+ expect(row("theirs.json").querySelector("span.text-error")?.textContent).toBe("This recording is already in Zirmeto, in a meeting you can't open");
+ for (const name of ["mine.json", "theirs.json"]) expect(row(name).textContent).not.toContain("Retry");
+ expect(row("theirs.json").textContent).not.toContain("Open");
+ (Array.from(row("mine.json").querySelectorAll("button")).find((b) => b.textContent === "Open") as HTMLButtonElement).click();
+ expect(opened).toEqual([fixtureContentId]);
+});
+
+it("asks for access to a skipped file's meeting, once, and says what happened", async () => {
+ const askImportAccess = vi.fn(async () => "asked" as const);
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [],
+  findImportDuplicates: async () => [{ contentId: fixtureContentId, visible: false }],
+  askImportAccess,
+ });
+ open(provider);
+ pick(meetingFile("theirs.json"));
+ await page.getByRole("button", { name: "Ask for access", exact: true }).click();
+ await expect.element(page.getByText("Asked. You'll see the meeting if they share it with you.")).toBeVisible();
+ expect(askImportAccess).toHaveBeenCalledWith(fixtureContentId);
+ expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
+});
+
+it("asks for access from a refused import, and offers to ask again when asking failed", async () => {
+ const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+ let fail = true;
+ const askImportAccess = vi.fn(async () => {
+  if (fail) throw new Error("502");
+  return "no_one" as const;
+ });
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   { ...job("mine", "failed"), errorCode: "duplicate", error: "this recording is already in Zirmeto, and you already have it", contentId: fixtureContentId },
+   { ...job("theirs", "failed"), errorCode: "duplicate_hidden", error: "this recording is already in Zirmeto, in a meeting you cannot see", contentId: fixtureContentId.replace(/.$/, "0") },
+  ],
+  askImportAccess,
+ });
+ open(provider);
+ const row = (name: string) => Array.from(host.querySelectorAll(".import-item")).find((r) => r.textContent?.includes(name))!;
+ await expect.element(page.getByText("theirs.json", { exact: true })).toBeVisible();
+ expect(row("mine.json").textContent).not.toContain("Ask for access");
+ await page.getByRole("button", { name: "Ask for access", exact: true }).click();
+ await expect.element(page.getByText("Couldn't ask for access. Try again.")).toBeVisible();
+ expect(warn).toHaveBeenCalled();
+ fail = false;
+ await page.getByRole("button", { name: "Ask for access", exact: true }).click();
+ await expect.element(page.getByText("Zirmeto can't tell who has this meeting. Ask your administrator.")).toBeVisible();
+ expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
+});
+
+it("offers no way to ask without a provider that can", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [],
+  findImportDuplicates: async () => [{ contentId: fixtureContentId, visible: false }],
+ });
+ open(provider);
+ pick(meetingFile("theirs.json"));
+ await expect.element(page.getByText("This recording is already in Zirmeto, in a meeting you can't open, so it was skipped.")).toBeVisible();
+ expect(page.getByRole("button", { name: "Ask for access", exact: true }).query()).toBeNull();
+});
+
+it("explains uploaded-not-started rows and warns when a same-name import already finished or is running", async () => {
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => [
+   { ...job("done-1", "done"), sourceName: "Chris - Talk - Nextcloud.opus" },
+   { ...job("staged-dup", "staged"), sourceName: "Chris - Talk - Nextcloud.opus", stagedPath: ".ZirmetoImports/dup.opus" },
+   { ...job("run-1", "fetching"), sourceName: "Standup.opus" },
+   { ...job("staged-act", "staged"), sourceName: "Standup.opus", stagedPath: ".ZirmetoImports/act.opus" },
+   { ...job("staged-solo", "staged"), sourceName: "Solo.opus", stagedPath: ".ZirmetoImports/solo.opus" },
+   { ...job("staged-swept", "staged"), sourceName: "Swept.opus", stagedPath: ".ZirmetoImports/swept.opus", stagingState: "removed" },
+  ],
+  retryImport: async () => {},
+  removeImport: async () => {},
+ });
+ open(provider);
+ await expect.element(page.getByText("An import with this name already finished. If it was the same file, Remove deletes this extra upload; Retry starts another import attempt.")).toBeVisible();
+ await expect.element(page.getByText("An import with this name is already running. If it is the same file, Remove deletes this extra upload; Retry starts another import attempt.")).toBeVisible();
+ await expect.element(page.getByText("Upload finished, import didn't start. Retry starts it without uploading again; Remove deletes the temporary upload.")).toBeVisible();
+ await expect.element(page.getByText("The temporary upload was cleaned up before the import started. Add the file again to import it.")).toBeVisible();
+});
+
+it("shows Removing… immediately, blocks duplicate clicks, and refreshes the list", async () => {
+ let listed = [{ ...job("st-1", "staged"), stagedPath: ".ZirmetoImports/st-1.opus" }];
+ let releaseRemove!: () => void;
+ const removeImport = vi.fn(
+  () =>
+   new Promise<void>((resolve) => {
+    releaseRemove = () => {
+     listed = [];
+     resolve();
+    };
+   }),
+ );
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => listed,
+  removeImport,
+  retryImport: async () => {},
+ });
+ open(provider);
+ const removeBtn = await page.getByRole("button", { name: "Remove", exact: true });
+ await expect.element(removeBtn).toBeVisible();
+ (host.querySelector(".import-actions button:last-child") as HTMLButtonElement).click();
+ await expect.element(page.getByRole("button", { name: "Removing…", exact: true })).toBeDisabled();
+ // Extra clicks while Removing… is disabled must not dispatch another request.
+ (host.querySelector(".import-actions button:last-child") as HTMLButtonElement).click();
+ expect(removeImport).toHaveBeenCalledTimes(1);
+ releaseRemove();
+ await expect.element(page.getByText("st-1.json", { exact: true })).not.toBeInTheDocument();
+});
+
+it("suppresses a start timeout banner when the refreshed list shows the upload already queued, and allows dismissing errors", async () => {
+ let listed: ReturnType<typeof job>[] = [];
+ let failStartWithAlreadyQueued = true;
+ const provider: DataProvider = Object.assign(new StaticCatalogProvider(), {
+  listImports: async () => listed,
+  stageImportUpload: async () => ".ZirmetoImports/talk.json",
+  startImports: async () => {
+   if (failStartWithAlreadyQueued) {
+    listed = [{ ...job("q-1", "queued"), stagedPath: ".ZirmetoImports/talk.json" }];
+    throw new Error("Zirmeto took too long to answer.");
+   }
+   throw new Error("Zirmeto is busy right now. Try again in a moment.");
+  },
+ });
+ open(provider);
+ pick(meetingFile("talk.json"));
+ await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ await expect.element(page.getByText("q-1.json", { exact: true })).toBeVisible();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+
+ // When start genuinely did not queue the upload, the banner shows and can be dismissed.
+ listed = [{ ...job("s-2", "staged"), stagedPath: ".ZirmetoImports/talk.json" }];
+ failStartWithAlreadyQueued = false;
+ pick(meetingFile("talk-2.json"));
+ await page.getByRole("button", { name: "Import 1 meeting", exact: true }).click();
+ await expect.element(page.getByText("Zirmeto is busy right now. Try again in a moment.")).toBeVisible();
+ await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+ expect(host.querySelector('[role="alert"]')).toBeNull();
+});

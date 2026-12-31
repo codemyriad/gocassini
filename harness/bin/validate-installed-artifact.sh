@@ -12,7 +12,7 @@ AUTH=""
 OUTPUT_DIR=""
 LABEL="artifact"
 CURL_BIN="${CASSINI_VALIDATION_CURL_BIN:-curl}"
-CASSINI_BIN="${CASSINI_VALIDATION_CASSINI_BIN:-$SCRIPT_DIR/../../bin/cassini}"
+CASSINI_BIN="${CASSINI_VALIDATION_CASSINI_BIN:-$SCRIPT_DIR/../../bin/zirmeto-nc}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

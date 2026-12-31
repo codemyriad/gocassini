@@ -8,7 +8,7 @@ If you have not already seen the system run, start with:
 
 ## Pipeline overview
 
-Cassini is built around durable stage boundaries.
+Zirmeto is built around durable stage boundaries.
 
 ```text
 Nextcloud Talk room
@@ -227,9 +227,9 @@ publish" is the accurate description, not "O(1) publish".
 This is the clearest developer-facing flow when you want to see each stage boundary.
 
 ```bash
-./bin/cassini record --call "$CALL_URL" --out ./runs/demo.run
-./bin/cassini build ./runs/demo.run --out ./meetings/demo.meeting
-./bin/cassini publish ./meetings --out ./site --rebuild-viewer
+./bin/zirmeto-nc record --call "$CALL_URL" --out ./runs/demo.run
+./bin/zirmeto-nc build ./runs/demo.run --out ./meetings/demo.meeting
+./bin/zirmeto-nc publish ./meetings --out ./site --rebuild-viewer
 ```
 
 Use it when you want:
@@ -245,8 +245,8 @@ This is the shorter end-user story.
 Examples:
 
 ```bash
-./bin/cassini record --call "$CALL_URL" --out "Weekly Sync.opus"
-./bin/cassini build /path/to/meeting.mkv --out "Imported Meeting.opus"
+./bin/zirmeto-nc record --call "$CALL_URL" --out "Weekly Sync.opus"
+./bin/zirmeto-nc build /path/to/meeting.mkv --out "Imported Meeting.opus"
 ```
 
 Portable mode still uses the same logical stages internally. It just hides the intermediate workspace.
@@ -280,7 +280,7 @@ The key point is that `.opus` is the durable deliverable, not a separate capture
 
 ## Common state model across bundles
 
-Cassini bundle manifests share the same readiness idea.
+Zirmeto bundle manifests share the same readiness idea.
 
 Common state values:
 
@@ -296,7 +296,7 @@ That is what lets later stages answer questions like:
 
 ## Why this pipeline shape is useful
 
-This file-first pipeline makes Cassini easier to work on because it supports:
+This file-first pipeline makes Zirmeto easier to work on because it supports:
 
 - inspectable failures
 - reproducible downstream reruns

@@ -2,7 +2,7 @@
 # Make sure the runner's model mirror is running, and print its URL (D-1227).
 #
 # Every GPU job installs the transcription model, and each install used to
-# download it again from dist.gocassini.com: four downloads, about 4.5 GB and
+# download it again from dist.zirmeto.talk: four downloads, about 4.5 GB and
 # 3–4 minutes per workflow run. The mirror is a long-lived nginx caching proxy
 # (harness/config/model-mirror/default.conf) with its cache on a volume, so a
 # model version is downloaded once per runner. Jobs point the installer at it
@@ -22,8 +22,8 @@
 
 set -euo pipefail
 
-NAME=cassini-ci-model-mirror
-VOLUME=cassini-ci-model-mirror-cache
+NAME=zirmeto-ci-model-mirror
+VOLUME=zirmeto-ci-model-mirror-cache
 IMAGE="${MODEL_MIRROR_IMAGE:-nginx:1.31-alpine}"
 # shellcheck source=./lib/ci-ports.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/ci-ports.sh"
@@ -38,14 +38,14 @@ gateway=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
 # Recreate the container when its config, image or address changed; the
 # cache volume survives that.
 want="$(sha256sum "$CONF" | cut -c1-16) $IMAGE $gateway:$PORT"
-have=$(docker inspect -f '{{index .Config.Labels "cassini.mirror.config"}}' "$NAME" 2>/dev/null || true)
+have=$(docker inspect -f '{{index .Config.Labels "zirmeto.mirror.config"}}' "$NAME" 2>/dev/null || true)
 running=$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null || true)
 if [[ "$have" != "$want" || "$running" != "true" ]]; then
   log "starting $NAME ($want)"
   docker rm -f "$NAME" >/dev/null 2>&1 || true
   # Copied in rather than bind-mounted: the checkout is rewritten every job.
   docker create --name "$NAME" --restart unless-stopped \
-    --label "cassini.mirror.config=$want" \
+    --label "zirmeto.mirror.config=$want" \
     -p "$gateway:$PORT:80" \
     -v "$VOLUME:/var/cache/model-mirror" \
     "$IMAGE" >/dev/null

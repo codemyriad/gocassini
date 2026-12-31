@@ -8,7 +8,7 @@
 #   * deploy-exapp.sh (systems)  — production, registers into an existing
 #                                  Nextcloud, never brings a stack up
 #
-# (The AIO sandbox — sandbox/wire-cassini.sh — registers inline against AIO's
+# (The AIO sandbox — sandbox/wire-zirmeto.sh — registers inline against AIO's
 # own HaRP wiring and does not source this file.)
 #
 # The only real differences between them are the daemon parameters and whether
@@ -52,7 +52,7 @@
 #
 # * `app_api:app:register` sets the DB enabled flag but does not necessarily
 #   PUT /enabled to the container, and `app_api:app:enable` short-circuits when
-#   the flag is already set. Cassini registers its navigation entries only on
+#   the flag is already set. Zirmeto registers its navigation entries only on
 #   receiving `PUT /enabled?enabled=1`, so a missing nav icon on an app that
 #   reports [enabled] means the callback never landed. disable → enable forces
 #   it; see --enable-cycle.
@@ -335,7 +335,7 @@ exapp_register_daemon() {
 
 # exapp_app_is_registered APP_ID
 #
-# `app_api:app:list` prints one line per ExApp: "gocassini (Cassini): 1.2.3
+# `app_api:app:list` prints one line per ExApp: "zirmeto (Zirmeto): 1.2.3
 # [enabled]". Match the id at the start of a line so a substring of some other
 # app's display name cannot produce a false positive.
 exapp_app_is_registered() {

@@ -11,7 +11,7 @@ It fixes data, not code, so nothing here can be done from a pull request.
 
 ## 1. What is actually broken
 
-A Cassini meeting is published as a single `.opus` file with the transcript and
+A Zirmeto meeting is published as a single `.opus` file with the transcript and
 metadata embedded in its tags. One tag records how the audio integrity digest was
 computed:
 
@@ -116,7 +116,7 @@ Equivalently, land a commit on `main` whose message contains `[preview:39]`.
 
 ### What the run does
 
-1. Builds the GPU `cassini-bin`.
+1. Builds the GPU `zirmeto-bin`.
 2. Wipes its per-branch scratch directories.
 3. Selects the newest `N` raw `.mkv`, downloads them.
 4. Runs `scripts/process-recordings.sh` with `DEVICE=cuda`. No summaries: the

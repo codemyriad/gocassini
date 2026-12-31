@@ -1,4 +1,6 @@
 services:
+  # Service names keep their Cassini form: renaming them would leave the old
+  # containers running beside the new ones on an upgraded stack.
   cassini-operator:
     build:
       context: ..
@@ -45,7 +47,7 @@ services:
       - ${CASSINI_PUBLISHED_SITE_STORAGE:-cassini_published_site}:/srv/cassini-site
 
   # The standalone control-panel preview service was removed in D-420: the
-  # operator UI is now a surface inside the unified Cassini app (served by the
+  # operator UI is now a surface inside the unified Zirmeto app (served by the
   # ExApp at /viewer), not a separate SPA. Its old Dockerfile.control-panel is
   # gone too.
 
@@ -61,6 +63,8 @@ services:
     volumes:
       - ${CASSINI_PUBLISHED_SITE_STORAGE:-cassini_published_site}:/srv/cassini-site:ro
 
+# The default volumes keep their Cassini names, so an upgraded stack finds its
+# jobs, models and published site. They move with the rest of the transition.
 volumes:
   cassini_operator_state:
   cassini_published_site:

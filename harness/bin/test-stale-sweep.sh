@@ -48,22 +48,22 @@ run_sweep() {
 
 # --- case 1: removes this prefix's leftovers, and nothing else ---------------
 printf '%s\n' \
-  cassini-transcribe-smoke-722914 \
-  cassini-transcribe-smokehouse-1 \
-  cassini-short-clip-4242 \
-  nc_app_gocassini \
+  zirmeto-transcribe-smoke-722914 \
+  zirmeto-transcribe-smokehouse-1 \
+  zirmeto-short-clip-4242 \
+  nc_app_zirmeto \
   >"$STUB_STATE/containers"
 printf '%s\n' \
-  cassini-transcribe-smoke-722914-models \
-  cassini-transcribe-smoke-3082935-models \
-  my-cassini-transcribe-smoke-1-models \
+  zirmeto-transcribe-smoke-722914-models \
+  zirmeto-transcribe-smoke-3082935-models \
+  my-zirmeto-transcribe-smoke-1-models \
   4156604d35807e5519fcab0828454f5826648db4af2f837c486666b8f26a026d \
   >"$STUB_STATE/volumes"
 
-run_sweep cassini-transcribe-smoke
-expected="container cassini-transcribe-smoke-722914
-volume cassini-transcribe-smoke-722914-models
-volume cassini-transcribe-smoke-3082935-models"
+run_sweep zirmeto-transcribe-smoke
+expected="container zirmeto-transcribe-smoke-722914
+volume zirmeto-transcribe-smoke-722914-models
+volume zirmeto-transcribe-smoke-3082935-models"
 [[ "$(cat "$STUB_STATE/removed")" == "$expected" ]] \
   || fail "case 1 removed the wrong set:
 $(cat "$STUB_STATE/removed")"
@@ -71,15 +71,15 @@ grep -q 'removing containers left by earlier runs' "$STUB_STATE/stderr" \
   || fail "case 1 did not log what it removed"
 
 # --- case 2: nothing to sweep is a quiet no-op -------------------------------
-printf 'nc_app_gocassini\n' >"$STUB_STATE/containers"
+printf 'nc_app_zirmeto\n' >"$STUB_STATE/containers"
 : >"$STUB_STATE/volumes"
-run_sweep cassini-short-clip
+run_sweep zirmeto-short-clip
 [[ ! -s "$STUB_STATE/removed" ]] || fail "case 2 removed something with no matches"
 [[ ! -s "$STUB_STATE/stderr" ]] || fail "case 2 logged with nothing to sweep"
 
 # --- case 3: CASSINI_E2E_SKIP_SWEEP=1 touches nothing ------------------------
-printf 'cassini-short-clip-1\n' >"$STUB_STATE/containers"
-CASSINI_E2E_SKIP_SWEEP=1 run_sweep cassini-short-clip
+printf 'zirmeto-short-clip-1\n' >"$STUB_STATE/containers"
+CASSINI_E2E_SKIP_SWEEP=1 run_sweep zirmeto-short-clip
 [[ ! -s "$STUB_STATE/removed" ]] || fail "case 3 swept despite CASSINI_E2E_SKIP_SWEEP=1"
 
 echo "PASS: stale sweep removes only <prefix>- containers and volumes (3 cases)"

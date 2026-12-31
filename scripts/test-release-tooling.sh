@@ -141,7 +141,7 @@ esac
 STUB
 chmod +x "$GHSTUB/gh"
 # ctb <stub> <version> [info.xml] — run the check against the stub, echo its
-# output. The manifest defaults to a gocassini one.
+# output. The manifest defaults to a zirmeto one.
 ctb() { PATH="$GHSTUB:$PATH" GH_STUB="$1" GITHUB_REPOSITORY=o/r GITHUB_ACTIONS='' INFO_XML="${3:-$AI/gocassini.xml}" "$SCRIPT_DIR/check-tag-branch.sh" "$2" abc123 2>&1; }
 if out="$(ctb behind 0.2.1)" && grep -qF "v0.2.1 is on release/0.2" <<<"$out"; then ok "check-tag-branch passes a commit on its branch"; else bad "check-tag-branch should pass 'behind' (got: $out)"; fi
 if out="$(ctb identical 0.3.0-alpha.1)" && grep -qF "on main" <<<"$out"; then ok "check-tag-branch passes an alpha at main's head"; else bad "check-tag-branch should pass 'identical' (got: $out)"; fi
@@ -155,7 +155,7 @@ rm -rf "$GHSTUB" "$AI"
 
 echo "check-release-migrations.sh — release branches take no operator migrations"
 MR="$(mktemp -d)"
-MD="cassini-operator/internal/operator/migrations"
+MD="zirmeto-operator/internal/operator/migrations"
 git -C "$MR" init -q
 git -C "$MR" config user.email t@t; git -C "$MR" config user.name t
 mkdir -p "$MR/$MD" "$MR/docs"
@@ -411,7 +411,7 @@ if grep -qF "## [0.3.0-alpha.1]" "$PR/CHANGELOG.md"; then ok "CHANGELOG got the 
 if [[ ! -f "$PR/changelog.d/50.feature.md" ]]; then ok "fragment consumed"; else bad "fragment should be consumed"; fi
 eq "commit message" "release: 0.3.0-alpha.1" "$(git -C "$PR" log -1 --pretty=%s)"
 if git -C "$PR" rev-parse -q --verify refs/tags/v0.3.0-alpha.1 >/dev/null; then ok "tag v0.3.0-alpha.1 created"; else bad "tag should be created"; fi
-if [[ -f "$PR/build/release/gocassini-0.3.0-alpha.1-notes.md" ]] && grep -qF -- "- Added a release-prep command." "$PR/build/release/gocassini-0.3.0-alpha.1-notes.md"; then ok "release notes file written with entries"; else bad "release notes file should be written"; fi
+if [[ -f "$PR/build/release/zirmeto-0.3.0-alpha.1-notes.md" ]] && grep -qF -- "- Added a release-prep command." "$PR/build/release/zirmeto-0.3.0-alpha.1-notes.md"; then ok "release notes file written with entries"; else bad "release notes file should be written"; fi
 # Nothing pushed: no remote configured, and the working tree is clean again.
 if [[ -z "$(git -C "$PR" remote)" ]]; then ok "prepare-release added no remote / did not push"; else bad "prepare-release must not push"; fi
 if git -C "$PR" diff --quiet && git -C "$PR" diff --cached --quiet; then ok "worktree clean after prepare-release"; else bad "worktree should be clean after commit"; fi
@@ -442,9 +442,9 @@ if grep -qF "gocassini 0.6.0-alpha.1 would start a new Cassini line" <<<"$out" \
    && ! git -C "$PR" rev-parse -q --verify refs/tags/v0.6.0-alpha.1 >/dev/null; then
   ok "prepare-release refuses a gocassini alpha past the 0.5 line"
 else
-  bad "prepare-release should refuse gocassini 0.6.0-alpha.1 (got: $out)"
+  bad "prepare-release should refuse zirmeto 0.6.0-alpha.1 (got: $out)"
 fi
-eq "refused gocassini alpha changes nothing" "0.6.0-alpha.0" "$(rv_read_version "$PR/appinfo/info.xml")"
+eq "refused zirmeto alpha changes nothing" "0.6.0-alpha.0" "$(rv_read_version "$PR/appinfo/info.xml")"
 git -C "$PR" reset -q --hard HEAD~1
 
 # A patch on an older line ships after the next minor's alpha: the version is
@@ -506,18 +506,18 @@ else
   ok "prepare-release refuses a stable version without user-facing notes"
 fi
 eq "refused stable release changes nothing" "0.3.0-beta.1" "$(rv_read_version "$PR/appinfo/info.xml")"
-mkdir -p "$PR/cassini-microsite/src/content/changelog"
+mkdir -p "$PR/zirmeto-microsite/src/content/changelog"
 printf -- '---\ntitle: "Release prep in one command"\ndate: 2026-07-10\nversion: 0.3.0\ndraft: true\n---\n\nOne command prepares a release.\n' \
-  >"$PR/cassini-microsite/src/content/changelog/2026-07-10-v0-3-0.md"
+  >"$PR/zirmeto-microsite/src/content/changelog/2026-07-10-v0-3-0.md"
 git -C "$PR" add -A && git -C "$PR" commit -q -m notes
 if prep --version 0.3.0 >/dev/null 2>&1; then ok "prepare-release cuts a stable version once it has notes"; else bad "prepare-release should cut a stable version with notes"; fi
-body="$(cat "$PR/build/release/gocassini-0.3.0-notes.md" 2>/dev/null || true)"
+body="$(cat "$PR/build/release/zirmeto-0.3.0-notes.md" 2>/dev/null || true)"
 if [[ "$(head -1 <<<"$body")" == "One command prepares a release." && "$body" == *"<details>"*"- Fixed a thing."* ]]; then
   ok "release body leads with the notes and folds the developer section"
 else
   bad "release body should lead with the notes and fold the developer section"
 fi
-if ! grep -q '^draft:' "$PR/cassini-microsite/src/content/changelog/2026-07-10-v0-3-0.md" \
+if ! grep -q '^draft:' "$PR/zirmeto-microsite/src/content/changelog/2026-07-10-v0-3-0.md" \
    && git -C "$PR" diff --quiet; then
   ok "the release commit takes the notes out of draft"
 else
@@ -549,7 +549,7 @@ commit_frag 70.feature.md "A feature."
 sy_prep --bump minor
 commit_frag 60.fix.md "A fix from main."
 fix="$(git -C "$SY" rev-parse HEAD)"
-SYN="cassini-microsite/src/content/changelog"
+SYN="zirmeto-microsite/src/content/changelog"
 mkdir -p "$SY/$SYN"
 printf -- '---\ntitle: Old notes\ndate: 2026-10-13\nversion: 0.2.0\n---\n\nNotes for 0.2.0.\n' >"$SY/$SYN/2026-10-13-v0-2-0.md"
 printf -- '---\ntitle: Draft\ndate: 2026-11-01\nversion: 0.2.1\ndraft: true\n---\n\nNotes for 0.2.1.\n' >"$SY/$SYN/2026-11-01-v0-2-1.md"
@@ -643,14 +643,14 @@ rm -rf "$SY"
 echo "user-release-notes.sh — curated notes"
 UN="$(mktemp -d)"
 git -C "$UN" init -q
-mkdir -p "$UN/changelog.d" "$UN/cassini-microsite/src/content/changelog"
+mkdir -p "$UN/changelog.d" "$UN/zirmeto-microsite/src/content/changelog"
 printf '%s\n' '# Changelog' '' '## [Unreleased]' '' \
   '## [0.3.0] - 2026-07-20' '' '### Added' '- Dev entry for 0.3.0.' '' \
   '## [0.2.1] - 2026-07-10' '' '### Fixed' '- Dev entry for 0.2.1.' '' \
   '## [0.2.0] - 2026-07-01' '' '### Added' '- Dev entry for 0.2.0.' >"$UN/CHANGELOG.md"
 echo "# Fragments" >"$UN/changelog.d/README.md"
 printf '### Added\n- Pending entry.\n' >"$UN/changelog.d/70.pending.md"
-NOTES="$UN/cassini-microsite/src/content/changelog"
+NOTES="$UN/zirmeto-microsite/src/content/changelog"
 printf -- '---\ntitle: Zero two\ndate: 2026-07-01\nversion: 0.2.0\n---\n\nNotes for 0.2.0.\n' >"$NOTES/2026-07-01-v0-2-0.md"
 printf -- '---\ntitle: "First feature"\ndate: 2026-07-10\nversion: "0.2.1"\n---\nFirst body.\n' >"$NOTES/2026-07-10-1-first.md"
 printf -- '---\ntitle: Second feature\ndate: 2026-07-10\nversion: 0.2.1\n---\nSecond body.\n' >"$NOTES/2026-07-10-2-second.md"
@@ -686,7 +686,7 @@ echo "build/validate-appstore-tarball.sh — packaging"
 # Build against the real repo's source files, writing only into a temp dir.
 SRCV="$(rv_read_version "$(git rev-parse --show-toplevel)/appinfo/info.xml")"
 BD="$(mktemp -d)"
-TARBALL="$BD/gocassini.tar.gz"
+TARBALL="$BD/zirmeto.tar.gz"
 if "$SCRIPT_DIR/build-appstore-tarball.sh" --version "$SRCV" --staging "$BD/appstore" --output "$TARBALL" >/dev/null 2>&1; then
   ok "build produces a tarball"
 else
@@ -695,10 +695,10 @@ fi
 
 # Package contains exactly the allowlisted files (directories filtered out).
 files="$(tar -tzf "$TARBALL" | grep -v '/$' | LC_ALL=C sort | tr '\n' ',')"
-expected="gocassini/CHANGELOG.md,gocassini/LICENSE,gocassini/appinfo/app.php,gocassini/appinfo/info.xml,gocassini/img/app.svg,"
+expected="zirmeto/CHANGELOG.md,zirmeto/LICENSE,zirmeto/appinfo/app.php,zirmeto/appinfo/info.xml,zirmeto/img/app.svg,"
 eq "package contains only expected files" "$expected" "$files"
-packaged_changelog="$(tar -xzOf "$TARBALL" gocassini/CHANGELOG.md)"
-if [[ "$packaged_changelog" == *"What changed in each Cassini release."* ]]; then
+packaged_changelog="$(tar -xzOf "$TARBALL" zirmeto/CHANGELOG.md)"
+if [[ "$packaged_changelog" == *"What changed in each Zirmeto release."* ]]; then
   ok "package CHANGELOG.md is the user-facing rendering"
 else
   bad "package CHANGELOG.md should be the user-facing rendering"
@@ -710,10 +710,10 @@ fi
 # resulting non-zero lands in the `else` branch — so a genuinely bad archive
 # would be reported as ok, and the assertion would silently stop testing.
 tarball_files="$(tar -tzf "$TARBALL")"
-if grep -q 'gocassini/README.md' <<<"$tarball_files"; then bad "README.md must not be packaged"; else ok "README.md excluded from package"; fi
+if grep -q 'zirmeto/README.md' <<<"$tarball_files"; then bad "README.md must not be packaged"; else ok "README.md excluded from package"; fi
 
-# Every entry sits under the gocassini/ root.
-if grep -qvE '^gocassini(/|$)' <<<"$tarball_files"; then bad "archive has entries outside gocassini/"; else ok "archive root is gocassini/"; fi
+# Every entry sits under the zirmeto/ root.
+if grep -qvE '^zirmeto(/|$)' <<<"$tarball_files"; then bad "archive has entries outside zirmeto/"; else ok "archive root is zirmeto/"; fi
 
 # Validator passes on the freshly built (unsigned) tarball.
 if "$SCRIPT_DIR/validate-appstore-tarball.sh" --version "$SRCV" --tarball "$TARBALL" >/dev/null 2>&1; then
@@ -735,7 +735,7 @@ if "$SCRIPT_DIR/validate-appstore-tarball.sh" --version "$SRCV" --tarball "$TARB
 else
   ok "validate --signed rejects an unsigned tarball"
 fi
-printf '{}' >"$BD/appstore/gocassini/appinfo/signature.json"
+printf '{}' >"$BD/appstore/zirmeto/appinfo/signature.json"
 "$SCRIPT_DIR/build-appstore-tarball.sh" --version "$SRCV" --staging "$BD/appstore" --output "$TARBALL" --archive-only >/dev/null 2>&1
 if "$SCRIPT_DIR/validate-appstore-tarball.sh" --version "$SRCV" --tarball "$TARBALL" --signed >/dev/null 2>&1; then
   ok "validate --signed passes with signature.json present"
@@ -744,12 +744,12 @@ else
 fi
 
 # Forbidden signing material is caught.
-cp -r "$BD/appstore/gocassini" "$BD/leak"
+cp -r "$BD/appstore/zirmeto" "$BD/leak"
 printf 'PRIVATE' >"$BD/leak/appinfo/app.key"
 tar -czf "$BD/leak.tar.gz" -C "$BD" leak 2>/dev/null
-# Re-root as gocassini/ so only the key (not the root) is what fails validation.
-rm -rf "$BD/leakroot"; mkdir -p "$BD/leakroot"; cp -r "$BD/leak" "$BD/leakroot/gocassini"
-tar -czf "$BD/leak.tar.gz" -C "$BD/leakroot" gocassini
+# Re-root as zirmeto/ so only the key (not the root) is what fails validation.
+rm -rf "$BD/leakroot"; mkdir -p "$BD/leakroot"; cp -r "$BD/leak" "$BD/leakroot/zirmeto"
+tar -czf "$BD/leak.tar.gz" -C "$BD/leakroot" zirmeto
 if "$SCRIPT_DIR/validate-appstore-tarball.sh" --version "$SRCV" --tarball "$BD/leak.tar.gz" >/dev/null 2>&1; then
   bad "validate should reject an archive containing a .key file"
 else
@@ -757,12 +757,12 @@ else
 fi
 
 # Wrong archive root is caught.
-mkdir -p "$BD/wrong/notgocassini"; printf 'x' >"$BD/wrong/notgocassini/f"
-tar -czf "$BD/wrong.tar.gz" -C "$BD/wrong" notgocassini
+mkdir -p "$BD/wrong/notzirmeto"; printf 'x' >"$BD/wrong/notzirmeto/f"
+tar -czf "$BD/wrong.tar.gz" -C "$BD/wrong" notzirmeto
 if "$SCRIPT_DIR/validate-appstore-tarball.sh" --version "$SRCV" --tarball "$BD/wrong.tar.gz" >/dev/null 2>&1; then
   bad "validate should reject a wrong archive root"
 else
-  ok "validate rejects a non-gocassini archive root"
+  ok "validate rejects a non-zirmeto archive root"
 fi
 
 # Store-schema validation (pre-info.xslt -> info.xsd). Needs xsltproc + xmllint;
@@ -776,10 +776,10 @@ if command -v xsltproc >/dev/null 2>&1 && command -v xmllint >/dev/null 2>&1; th
   fi
   # An invalid <category> (a constrained enum) must be caught — and only the
   # store check catches it, since our other checks ignore <category>.
-  mkdir -p "$BD/badcat"; cp -r "$BD/appstore/gocassini" "$BD/badcat/gocassini"
+  mkdir -p "$BD/badcat"; cp -r "$BD/appstore/zirmeto" "$BD/badcat/zirmeto"
   sed -i 's#<category>[^<]*</category>#<category>not-a-real-category</category>#' \
-    "$BD/badcat/gocassini/appinfo/info.xml"
-  tar -czf "$BD/badcat.tar.gz" -C "$BD/badcat" gocassini
+    "$BD/badcat/zirmeto/appinfo/info.xml"
+  tar -czf "$BD/badcat.tar.gz" -C "$BD/badcat" zirmeto
   if "$SCRIPT_DIR/validate-appstore-tarball.sh" --version "$SRCV" --tarball "$BD/badcat.tar.gz" >/dev/null 2>&1; then
     bad "validate should reject a store-schema-invalid <category>"
   else
@@ -817,7 +817,7 @@ fi
 # pipeline non-zero, and the test failed with the file correctly in the archive —
 # intermittently, on ~1 run in 40, across unrelated branches.
 signed_files="$(tar -tzf "$BD/signed.tar.gz" 2>/dev/null || true)"
-if grep -qxF gocassini/appinfo/signature.json <<<"$signed_files"; then
+if grep -qxF zirmeto/appinfo/signature.json <<<"$signed_files"; then
   ok "signed tarball contains appinfo/signature.json"
 else
   bad "signed tarball should contain appinfo/signature.json"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Cassini's native frontend against pinned fork source and ORT assets.
+# Build Zirmeto's native frontend against pinned fork source and ORT assets.
 # Usage: build.sh cpu|cuda OUTPUT_LIB_DIR WORK_DIR [additional CMake options...]
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -21,7 +21,7 @@ case $(uname -s) in
   *) echo 'Native packages support Linux and macOS.' >&2; exit 1 ;;
 esac
 if [[ $backend == cuda && ( $(uname -s) != Linux || $(uname -m) != x86_64 ) ]]; then
-  echo 'Cassini CUDA packages support x86_64 only.' >&2; exit 1
+  echo 'Zirmeto CUDA packages support x86_64 only.' >&2; exit 1
 fi
 tools=(cmake curl tar sha256sum)
 if [[ $backend == cuda ]]; then tools+=(nm readelf); fi
@@ -29,7 +29,7 @@ for tool in "${tools[@]}"; do
   command -v "$tool" >/dev/null || { echo "Missing build prerequisite: $tool" >&2; exit 1; }
 done
 # codemyriad/sherpa-onnx tag v2.0.1-cassini-2: upstream master 935e5ded (v2.0.1
-# + 16 commits) + #4032 Sortformer + NeMo TDT joiner-size detection + Cassini
+# + 16 commits) + #4032 Sortformer + NeMo TDT joiner-size detection + Zirmeto
 # markers + a cudaGetDeviceProperties cache compiled into Linux x86_64 CUDA
 # builds only. The source's cmake pins ONNX Runtime 1.28.2 (CUDA:
 # onnxruntime-linux-x64-gpu_cuda12-1.28.2-patched.zip).
@@ -63,10 +63,10 @@ fi
 key=$(printf '%s\n' "$fingerprint" "$backend" "$(uname -s)" "$(uname -m)" "$ort_identity" "$@" | sha256sum | cut -c1-20)
 source_dir=$work/source-$key
 build_dir=$work/build-$key
-if [[ ! -f $source_dir/.cassini-extracted ]]; then
+if [[ ! -f $source_dir/.zirmeto-extracted ]]; then
   mkdir -p "$source_dir"
   tar -xzf "$archive" -C "$source_dir" --strip-components=1
-  touch "$source_dir/.cassini-extracted"
+  touch "$source_dir/.zirmeto-extracted"
 fi
 # Keep the dynamic-loader token literal for relocatable sibling libraries.
 # shellcheck disable=SC2016
@@ -90,7 +90,7 @@ if [[ -z $ort ]]; then echo 'Pinned ONNX Runtime library missing from build depe
 cp -L "$(dirname "$ort")"/libonnxruntime*."$extension"* "$output/"
 if [[ $backend == cuda ]]; then
   test -f "$output/libonnxruntime_providers_cuda.so"
-  # The fork's cudaGetDeviceProperties cache (CASSINI.md, patch 4) copies CUDA
+  # The fork's cudaGetDeviceProperties cache (ZIRMETO.md, patch 4) copies CUDA
   # 12 structs and its exports also catch other CUDA majors' calls, so it must
   # sit next to a CUDA 12 provider only.
   nm -D --defined-only "$output/libsherpa-onnx-c-api.so" | grep -w cudaGetDeviceProperties_v2 >/dev/null \
@@ -98,8 +98,8 @@ if [[ $backend == cuda ]]; then
   LC_ALL=C readelf -d "$output/libonnxruntime_providers_cuda.so" | grep -F '[libcudart.so.12]' >/dev/null \
     || { echo 'ONNX Runtime CUDA provider does not import libcudart.so.12; the cache is CUDA 12 only' >&2; exit 1; }
 fi
-printf '%s\n' "$fingerprint" > "$output/cassini-native-inputs.sha256"
+printf '%s\n' "$fingerprint" > "$output/zirmeto-native-inputs.sha256"
 printf 'sherpa=%s\nfrontend=nemo-log-guard\ntdt_joiner=parakeet-tdt-joiner-v1\ndiarization=nemotron-diarization-v2\nonnxruntime=1.28.2\nbackend=%s\nsource_commit=%s\nsource_sha256=%s\n' \
-  "$runtime_version" "$backend" "$source_commit" "$source_sha" > "$output/cassini-native-buildinfo.txt"
+  "$runtime_version" "$backend" "$source_commit" "$source_sha" > "$output/zirmeto-native-buildinfo.txt"
 
-printf 'onnxruntime_identity=%s\n' "$ort_identity" >> "$output/cassini-native-buildinfo.txt"
+printf 'onnxruntime_identity=%s\n' "$ort_identity" >> "$output/zirmeto-native-buildinfo.txt"

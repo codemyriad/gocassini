@@ -33,7 +33,7 @@
         else link.removeAttribute('aria-current');
       }
       document.querySelector('#current-document').textContent = active.dataset.label;
-      document.title = active.dataset.label + ' — gocassini shaping';
+      document.title = active.dataset.label + ' — zirmeto shaping';
       sections.replaceChildren();
       for (const heading of active.querySelectorAll('h2[id]')) {
         const link = document.createElement('a');

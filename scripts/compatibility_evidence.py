@@ -61,7 +61,7 @@ def collect(log, stack_path, mode, rc, started, inventory=INVENTORY, manifest=No
     access = bool(runs) and all(r.get("access", {}).get("participant") is True and
                                r.get("access", {}).get("outsider_denied") is True for r in runs)
     identity = (bool(summary.get("source_image_id")) and summary.get("source_image_id") ==
-                summary.get("installed_image_id") == observed.get("cassini", {}).get("config_id"))
+                summary.get("installed_image_id") == observed.get("zirmeto", {}).get("config_id"))
     checks = {"installation": bool(observed) and identity, "image_identity": identity,
               "recording": validated and summary.get("control", {}).get("recording_performed") is True,
               "transcription": validated and media, "publication": validated and media,
@@ -112,7 +112,7 @@ def check_records(policy, records, expected_source, policy_hash, manifest_hash, 
             image = observed['images'][service]
             require(image.get('ref') == ref and DIGEST.fullmatch(image.get('config_id', '')),
                     f"{name}: wrong observed {service} image")
-        require(DIGEST.fullmatch(observed.get('cassini', {}).get('config_id', '')), f"{name}: no tested Cassini identity")
+        require(DIGEST.fullmatch(observed.get('zirmeto', {}).get('config_id', '')), f"{name}: no tested Zirmeto identity")
 
 
 def registry_identity(ref):
@@ -150,7 +150,7 @@ def build_index(policy, records, jobs, images, src, policy_hash, manifest_hash):
     # Each pins the same amd64 image, so any of them proves the release image was the one tested.
     amd64 = images['cpu']['platforms']['linux/amd64']
     tested = {amd64['config_digest'], amd64['manifest_digest'], images['cpu']['digest']}
-    require(all(r['observed']['cassini']['config_id'] in tested for r in records), 'tested CPU image differs from release image')
+    require(all(r['observed']['zirmeto']['config_id'] in tested for r in records), 'tested CPU image differs from release image')
     return {'schema': 'cassini.release-evidence.v1', 'source': src, 'policy_sha256': policy_hash,
             'manifest_sha256': manifest_hash, 'jobs': jobs, 'images': images, 'records': records}
 

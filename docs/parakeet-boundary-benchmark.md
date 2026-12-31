@@ -1,14 +1,14 @@
 # Recorded-audio boundary benchmark
 
 Use this opt-in benchmark to test the window, overlap, synthetic silence, and
-real-context choices in Cassini's **actual Go transcription path**. It runs the
+real-context choices in Zirmeto's **actual Go transcription path**. It runs the
 same Silero detector, Parakeet decoder, overlap reconciliation, timestamp
 conversion, and energy filter as a meeting build. The benchmark does not change
 production settings through environment variables.
 
 ## Public synthetic regression
 
-The `asrregression` build tag runs a [two-track synthetic meeting regression](../cassini-go-recorder/internal/transcribe/testdata/synthetic-boundary/README.md) with no private audio or meeting text. The identical test fails on the actual pre-PR source and passes on this PR on CPU and CUDA, checking the missing spoken phrase rather than configuration or word counts. The fixture, generator, provenance and reproduction commands are included. A second synthetic acknowledgement exposed an empty-output regression in the initial PR. Empty v3 VAD decodes now receive one retry with surrounding recorded audio, bounded by the detector’s existing silence interval, using the same decoder and hints. Successful initial decodes are unchanged. The acknowledgement test also covers recording edges, interior speech, repeated turns and silence, with strict word-count and timestamp assertions. Both tests run in ordinary PR CI on the hosted CPU runner, using cached, checksum-verified FP32 Parakeet v3 and Silero models. There is no GPU or `full-ci` requirement and no allowed failure. The build tag only makes them optional for fast local unit runs; selecting it without the models fails rather than skipping.
+The `asrregression` build tag runs a [two-track synthetic meeting regression](../zirmeto-go-recorder/internal/transcribe/testdata/synthetic-boundary/README.md) with no private audio or meeting text. The identical test fails on the actual pre-PR source and passes on this PR on CPU and CUDA, checking the missing spoken phrase rather than configuration or word counts. The fixture, generator, provenance and reproduction commands are included. A second synthetic acknowledgement exposed an empty-output regression in the initial PR. Empty v3 VAD decodes now receive one retry with surrounding recorded audio, bounded by the detector’s existing silence interval, using the same decoder and hints. Successful initial decodes are unchanged. The acknowledgement test also covers recording edges, interior speech, repeated turns and silence, with strict word-count and timestamp assertions. Both tests run in ordinary PR CI on the hosted CPU runner, using cached, checksum-verified FP32 Parakeet v3 and Silero models. There is no GPU or `full-ci` requirement and no allowed failure. The build tag only makes them optional for fast local unit runs; selecting it without the models fails rather than skipping.
 
 ## Inputs
 
@@ -97,7 +97,7 @@ padding; other models retain their existing policies.
 - `audio-audit`: full-track PCM extraction and SHA-256 only; no model, VAD,
   recognizer or warmup. Emits `device=none` and empty words; rejects sample limits.
 - `production`: the normal model-specific constructor and boundary policy; v3
-  requires the marked Cassini reference runtime and retains beam decoding, whole
+  requires the marked Zirmeto reference runtime and retains beam decoding, whole
   VAD spans, 30 ms real context and no synthetic padding. Supported vocabulary and participant hints are applied through the normal build resolver. The tokenizer-less INT8 bundle and mixed-audio recovery fallback retain greedy decoding.
 
 The named production, legacy and audio-audit profiles do not need
@@ -107,10 +107,10 @@ full meeting, omit sample limits and scoring intervals and provide every track.
 Compare legacy against the original runtime and production against the packaged
 reference runtime; record both library hashes. The profile flag alone does not
 restore an old native frontend. Build the patched CPU test binary via
-`scripts/build-cassini-bin.sh --test -tags boundarybench ./internal/transcribe`.
+`scripts/build-zirmeto-bin.sh --test -tags boundarybench ./internal/transcribe`.
 
 
-From `cassini-go-recorder`, with a complete cached Parakeet v3 model and Silero:
+From `zirmeto-go-recorder`, with a complete cached Parakeet v3 model and Silero:
 
 ```sh
 CASSINI_CACHE_ROOT=/private/model-cache \
@@ -125,7 +125,7 @@ go test -tags boundarybench ./internal/transcribe \
 Use `CASSINI_BOUNDARY_DEVICE=cuda` with a compatible CUDA sherpa-onnx/ONNX Runtime
 library distribution when reproducing GPU production. `CASSINI_BOUNDARY_MODEL`
 defaults to the fp32 Parakeet v3 bundle; the runner requires a 16 kHz transducer.
-Bundled model roots use Cassini's ordinary `CASSINI_BUNDLED_MODEL_ROOT` setting.
+Bundled model roots use Zirmeto's ordinary `CASSINI_BUNDLED_MODEL_ROOT` setting.
 
 The runner refuses to overwrite results, writes each completed condition as a
 private JSONL row, and records model, device, policy, decoded-PCM SHA-256, sample

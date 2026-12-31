@@ -1,4 +1,4 @@
-# Gitleaks configuration for gocassini.
+# Gitleaks configuration for zirmeto.
 #
 # This repository ships DETERMINISTIC, DEV-ONLY credentials in its local test
 # harness — Nextcloud Talk signaling / TURN / Janus secrets, a dev Talk
@@ -16,7 +16,7 @@
 # Verify (same scan the release-readiness review used):
 #   gitleaks detect --source . --log-opts=--all --redact
 
-title = "gocassini gitleaks config"
+title = "zirmeto gitleaks config"
 
 [extend]
 useDefault = true

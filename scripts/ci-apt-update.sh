@@ -130,7 +130,7 @@ APT_UPDATE_DEADLINE="${APT_UPDATE_DEADLINE:-180s}"
 mkdir -p "$APT_CONFIG_DIR"
 printf '%s\n' 'Acquire::http::Timeout "30";' \
   'Acquire::https::Timeout "30";' 'Acquire::Retries "2";' \
-  > "$APT_CONFIG_DIR/99-cassini-network-limits"
+  > "$APT_CONFIG_DIR/99-zirmeto-network-limits"
 
 update_indexes() {
   # Fail on partial index acquisition too; stale indexes must not hide an outage.

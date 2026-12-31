@@ -1,10 +1,10 @@
 <?xml version="1.0"?>
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
-  <id>gocassini</id>
-  <name>Cassini</name>
+  <id>zirmeto</id>
+  <name>Zirmeto</name>
   <summary>Record, transcribe and search Nextcloud Talk meetings on your own hardware.</summary>
-  <description><![CDATA[> 🌱 **Early release, feedback welcome.** We run Cassini daily on our own Nextcloud, but expect rough edges. Tell us what works and what breaks in [GitHub issues](https://github.com/codemyriad/gocassini/issues).
+  <description><![CDATA[> 🌱 **Early release, feedback welcome.** We run Zirmeto daily on our own Nextcloud, but expect rough edges. Tell us what works and what breaks in [GitHub issues](https://github.com/codemyriad/zirmeto-nc/issues).
 
 > 👀 **Try it first.** Start a call with friends or colleagues on [demo.gocassini.com](https://demo.gocassini.com), press Record, and explore what was said.
 
@@ -12,11 +12,11 @@ Nextcloud Talk calls, recorded and transcribed on your own hardware. Build on ev
 
 ## What you get
 
-- 🎙️ **The same Record button.** Works in any Talk room, group calls and 1:1. Cassini is the recording server behind it.
-- 📝 **A name on every line.** Each Talk participant becomes a named speaker, so transcripts show real names. If several people share one laptop, Cassini can separate their voices and you label each one.
+- 🎙️ **The same Record button.** Works in any Talk room, group calls and 1:1. Zirmeto is the recording server behind it.
+- 📝 **A name on every line.** Each Talk participant becomes a named speaker, so transcripts show real names. If several people share one laptop, Zirmeto can separate their voices and you label each one.
 - 🔎 **Search and tags** across all your meetings.
 - 💬 **Ask your meetings.** Optional summaries and questions across meetings, once you connect a language model, local or hosted.
-- 📦 **Check every word, keep every meeting.** Each meeting is one audio file that any player opens, with its transcript and summary inside. Listen while you read to verify what was said. The [format is open](https://format.gocassini.com), so your archive stays readable without Cassini.
+- 📦 **Check every word, keep every meeting.** Each meeting is one audio file that any player opens, with its transcript and summary inside. Listen while you read to verify what was said. The [format is open](https://format.gocassini.com), so your archive stays readable without Zirmeto.
 - 🔒 **Access follows the Talk room.** The people, groups and Teams in a room can open its meetings: recordings, transcripts and summaries. Search, tags and the CLI only reach meetings you can open.
 - 🗑️ **Keep the words, drop the audio.** Publish meetings as transcripts only and keep nothing on the server. Or set how long audio, video and published meetings are kept.
 - 🩺 **Run it from inside Nextcloud.** Setup, transcription models, storage and health checks all live in the app. The Doctor checklist tells administrators whether recording will work and fixes what it can.
@@ -24,8 +24,8 @@ Nextcloud Talk calls, recorded and transcribed on your own hardware. Build on ev
 
 ## Getting started
 
-1. Install Cassini from **Apps → External apps** (needs AppAPI with a HaRP deploy daemon).
-2. Open Cassini and run the **Doctor** checklist. Paste your signalling server's `internalsecret` when it asks.
+1. Install Zirmeto from **Apps → External apps** (needs AppAPI with a HaRP deploy daemon).
+2. Open Zirmeto and run the **Doctor** checklist. Paste your signalling server's `internalsecret` when it asks.
 3. Optional: install a transcription model from **Settings**. CPU works; an NVIDIA GPU is faster.
 4. Start a Talk call and press **Record**.
 
@@ -39,17 +39,17 @@ Nextcloud Talk calls, recorded and transcribed on your own hardware. Build on ev
 
 ## What leaves your server
 
-Recordings and transcripts never leave your hardware. When an administrator installs a transcription model, the server downloads it from `dist.gocassini.com`; nothing about your meetings is sent. If you configure a language model, transcript text goes to it for summaries and for questions people ask in the app. Nothing else is sent, and there is no telemetry. [Full privacy note](https://gocassini.com/docs/guides/privacy/).
+Recordings and transcripts never leave your hardware. When an administrator installs a transcription model, the server downloads it from `dist.zirmeto.talk`; nothing about your meetings is sent. If you configure a language model, transcript text goes to it for summaries and for questions people ask in the app. Nothing else is sent, and there is no telemetry. [Full privacy note](https://gocassini.com/docs/guides/privacy/).
 
 ## Listen to it in action
 
-Listen to our [Nextcloud Conference 2026 talk](https://gocassini.com/nextcloud-conf-2026), played back in Cassini's own viewer with its transcript, summary and tags.
+Listen to our [Nextcloud Conference 2026 talk](https://gocassini.com/nextcloud-conf-2026), played back in Zirmeto's own viewer with its transcript, summary and tags.
 
 ## Support
 
-Questions and bugs: [GitHub issues](https://github.com/codemyriad/gocassini/issues).
+Questions and bugs: [GitHub issues](https://github.com/codemyriad/zirmeto-nc/issues).
 
-**Need help deploying Cassini for your organisation?** [Book a 30-minute call](https://cal.eu/chris-de-sousa-fxpsnh/cassini-setup-call) with [Codemyriad](https://codemyriad.io) to talk through your setup.
+**Need help deploying Zirmeto for your organisation?** [Book a 30-minute call](https://cal.eu/chris-de-sousa-fxpsnh/cassini-setup-call) with [Codemyriad](https://codemyriad.io) to talk through your setup.
 
 ## Ethical AI rating
 
@@ -87,7 +87,7 @@ Summaries and questions use whichever language model you connect, so their ratin
   <version>0.6.0-alpha.0</version>
   <licence>agpl</licence>
   <author homepage="https://codemyriad.io">Codemyriad</author>
-  <namespace>Cassini</namespace>
+  <namespace>Zirmeto</namespace>
   <documentation>
     <user>https://gocassini.com/docs</user>
     <admin>https://gocassini.com/docs/getting-started/install/</admin>
@@ -96,20 +96,20 @@ Summaries and questions use whichever language model you connect, so their ratin
   <category>ai</category>
   <category>integration</category>
   <website>https://gocassini.com</website>
-  <bugs>https://github.com/codemyriad/gocassini/issues</bugs>
-  <repository>https://github.com/codemyriad/gocassini</repository>
+  <bugs>https://github.com/codemyriad/zirmeto-nc/issues</bugs>
+  <repository>https://github.com/codemyriad/zirmeto-nc</repository>
 
   <!-- Store screenshots (D-406). HTTPS-hosted, ≤2 MiB each, up to 10; the store
        fetches these URLs at listing time (they are not bundled in the tarball).
        Committed under img/screenshots/, served via raw.githubusercontent.com
        from main — so they resolve once this lands on main. -->
-  <screenshot>https://raw.githubusercontent.com/codemyriad/gocassini/main/img/screenshots/01-meeting.png</screenshot>
-  <screenshot>https://raw.githubusercontent.com/codemyriad/gocassini/main/img/screenshots/02-summary.png</screenshot>
-  <screenshot>https://raw.githubusercontent.com/codemyriad/gocassini/main/img/screenshots/03-meetings.png</screenshot>
-  <screenshot>https://raw.githubusercontent.com/codemyriad/gocassini/main/img/screenshots/04-insight.png</screenshot>
-  <screenshot>https://raw.githubusercontent.com/codemyriad/gocassini/main/img/screenshots/05-publish.png</screenshot>
-  <screenshot>https://raw.githubusercontent.com/codemyriad/gocassini/main/img/screenshots/06-doctor.png</screenshot>
-  <donation title="Support Cassini" type="stripe">https://donate.stripe.com/7sY7sE5fu5C2d3d4Vz7IY00</donation>
+  <screenshot>https://raw.githubusercontent.com/codemyriad/zirmeto-nc/main/img/screenshots/01-meeting.png</screenshot>
+  <screenshot>https://raw.githubusercontent.com/codemyriad/zirmeto-nc/main/img/screenshots/02-summary.png</screenshot>
+  <screenshot>https://raw.githubusercontent.com/codemyriad/zirmeto-nc/main/img/screenshots/03-meetings.png</screenshot>
+  <screenshot>https://raw.githubusercontent.com/codemyriad/zirmeto-nc/main/img/screenshots/04-insight.png</screenshot>
+  <screenshot>https://raw.githubusercontent.com/codemyriad/zirmeto-nc/main/img/screenshots/05-publish.png</screenshot>
+  <screenshot>https://raw.githubusercontent.com/codemyriad/zirmeto-nc/main/img/screenshots/06-doctor.png</screenshot>
+  <donation title="Support Zirmeto" type="stripe">https://donate.stripe.com/7sY7sE5fu5C2d3d4Vz7IY00</donation>
 
   <dependencies>
     <!-- Support bounds are enforced by ci/nextcloud-compatibility.json. -->
@@ -119,7 +119,7 @@ Summaries and questions use whichever language model you connect, so their ratin
   <external-app>
     <docker-install>
       <registry>ghcr.io</registry>
-      <image>codemyriad/gocassini</image>
+      <image>codemyriad/zirmeto-nc</image>
       <!-- Pinned to <version> so installs are reproducible: AppAPI pulls the
            exact build this manifest was released with, never a moving
            `latest`. CI rejects a manifest where the two disagree; bump both
@@ -144,7 +144,7 @@ Summaries and questions use whichever language model you connect, so their ratin
       <variable>
         <name>CASSINI_TALK_SIGNALING_INTERNAL_SECRET</name>
         <display-name>Talk signaling internal secret</display-name>
-        <description>Shared internal secret for standalone Nextcloud Talk signaling / HPB. Must match the signaling server's [clients] internalsecret. Alternatively, leave this unset and save the secret in Cassini's recording checks (Operator, Doctor) after installation. Required for HPB-internal recording (the invisible recorder used for private, group, and one-to-one calls) — it cannot be auto-generated. How to find it: on Nextcloud All-in-One run `docker exec nextcloud-aio-talk printenv INTERNAL_SECRET`; on a standalone HPB it is the [clients] internalsecret in the signaling server config. See docs/exapp-install.md.</description>
+        <description>Shared internal secret for standalone Nextcloud Talk signaling / HPB. Must match the signaling server's [clients] internalsecret. Alternatively, leave this unset and save the secret in Zirmeto's recording checks (Operator, Doctor) after installation. Required for HPB-internal recording (the invisible recorder used for private, group, and one-to-one calls) — it cannot be auto-generated. How to find it: on Nextcloud All-in-One run `docker exec nextcloud-aio-talk printenv INTERNAL_SECRET`; on a standalone HPB it is the [clients] internalsecret in the signaling server config. See docs/exapp-install.md.</description>
       </variable>
       <variable>
         <name>CASSINI_TALK_BACKEND_URL</name>
@@ -154,12 +154,12 @@ Summaries and questions use whichever language model you connect, so their ratin
       <variable>
         <name>CASSINI_NC_ADMIN_USER</name>
         <display-name>Administrator account for setup (optional)</display-name>
-        <description>The Nextcloud administrator account Cassini uses to check whether its recordings account and built-in Files sharing are ready. Leave empty to detect an administrator automatically; set it only if detection picks the wrong account. Recordings themselves are stored by the dedicated "cassini" service account.</description>
+        <description>The Nextcloud administrator account Zirmeto uses to check whether its recordings account and built-in Files sharing are ready. Leave empty to detect an administrator automatically; set it only if detection picks the wrong account. Recordings themselves are stored by the dedicated "zirmeto" service account.</description>
       </variable>
       <variable>
         <name>CASSINI_PUBLISH_SINK</name>
         <display-name>Where published recordings are stored</display-name>
-        <description>Selects the publish destination: "nextcloud-files" stores recordings in the "cassini" service account's private Nextcloud Files tree and grants direct Files shares to captured Talk room participants. This is the default for an installed app and requires no additional Nextcloud app. "local" keeps recordings on the app's own volume for standalone development. Leave empty for the installed app. See docs/direct-shares-cutover.md for existing recordings.</description>
+        <description>Selects the publish destination: "nextcloud-files" stores recordings in the "zirmeto" service account's private Nextcloud Files tree and grants direct Files shares to captured Talk room participants. This is the default for an installed app and requires no additional Nextcloud app. "local" keeps recordings on the app's own volume for standalone development. Leave empty for the installed app. See docs/direct-shares-cutover.md for existing recordings.</description>
       </variable>
       <variable>
         <name>CASSINI_ARTIFACT_RETENTION</name>
@@ -199,7 +199,7 @@ Summaries and questions use whichever language model you connect, so their ratin
       <variable>
         <name>CASSINI_DISALLOW_MODEL_DOWNLOAD</name>
         <display-name>Never download speech models (optional)</display-name>
-        <description>Set to 1 to prevent speech-model downloads, including resuming interrupted downloads. Transcription is optional and defaults to off. Import manually transferred models with cassini models import, then enable transcription in Settings. Verified models persist across upgrades; recording and audio playback work without models.</description>
+        <description>Set to 1 to prevent speech-model downloads, including resuming interrupted downloads. Transcription is optional and defaults to off. Import manually transferred models with zirmeto-nc models import, then enable transcription in Settings. Verified models persist across upgrades; recording and audio playback work without models.</description>
       </variable>
       <variable>
         <name>CASSINI_ATTRIBUTION_DISABLED</name>
@@ -351,7 +351,7 @@ Summaries and questions use whichever language model you connect, so their ratin
         <verb>GET,POST</verb>
         <access_level>ADMIN</access_level>
       </route>
-      <!-- ADMIN: recordings storage status. GET reports whether the "cassini"
+      <!-- ADMIN: recordings storage status. GET reports whether the "zirmeto"
            service account exists and whether its Files tree and the sharing
            API are ready, with the setup steps still missing; POST
            {"action":"recheck"} re-probes Nextcloud after the browser creates
@@ -426,7 +426,7 @@ Summaries and questions use whichever language model you connect, so their ratin
         <verb>GET,HEAD</verb>
         <access_level>USER</access_level>
       </route>
-      <!-- USER: "is Cassini set up" — the one bit of /status a non-admin needs.
+      <!-- USER: "is Zirmeto set up" — the one bit of /status a non-admin needs.
            Without it the only answer an unprivileged user could get about an
            unfinished install was the viewer's own `HTTP 502`. It carries the
            substrate state and nothing else: no step, no administrator, no
@@ -590,7 +590,7 @@ Summaries and questions use whichever language model you connect, so their ratin
         <access_level>USER</access_level>
       </route>
       <!--
-        USER: the MCP server (D-813). An agent outside Cassini reads meetings
+        USER: the MCP server (D-813). An agent outside Zirmeto reads meetings
         as the person who connected it: Nextcloud checks their app password
         and names them in the proxy headers, and every tool reads through the
         same caller-visible set as published/… — so there is no second access
@@ -603,7 +603,7 @@ Summaries and questions use whichever language model you connect, so their ratin
         <verb>POST</verb>
         <access_level>USER</access_level>
       </route>
-      <!-- Cassini-local room names; fresh recording read access authorizes edits. -->
+      <!-- Zirmeto-local room names; fresh recording read access authorizes edits. -->
       <route>
         <url>^rooms\/[^\/]+\/name\/?$</url>
         <verb>GET,POST</verb>
@@ -647,7 +647,7 @@ Summaries and questions use whichever language model you connect, so their ratin
            included. The caller's visibility is checked first; the owner then
            moves the file into its own Nextcloud trashbin (no bypass — the bin
            empties on Nextcloud's schedule) and the tombstone removes the
-           meeting from every Cassini surface. Outside the caller's readable
+           meeting from every Zirmeto surface. Outside the caller's readable
            set the answer is the same 404 as for a meeting that never existed. -->
       <route>
         <url>^annotations\/meetings\/[^\/]+\/delete\/?$</url>
@@ -672,14 +672,14 @@ Summaries and questions use whichever language model you connect, so their ratin
 
       <!--
         PUBLIC: Talk recording-backend protocol. Lets the "Start recording"
-        button in Talk reach Cassini through the AppAPI proxy when Cassini
+        button in Talk reach Zirmeto through the AppAPI proxy when Zirmeto
         is deployed as an ExApp. Authentication is Talk's own HMAC over
         secret + Talk-Recording-Random + request body (verified by the
         operator's talk_backend.go) — independent of any NC session, hence
         PUBLIC at the AppAPI layer. Configure Talk's recording_servers to
-        point at ${nc_url}/index.php/apps/app_api/proxy/gocassini and the
+        point at ${nc_url}/index.php/apps/app_api/proxy/zirmeto and the
         record button works the same way it would against a standalone
-        cassini-operator bot.
+        zirmeto-operator bot.
       -->
       <route>
         <url>^api\/v1\/welcome$</url>
@@ -693,12 +693,12 @@ Summaries and questions use whichever language model you connect, so their ratin
       </route>
 
       <!--
-        ExApp UI assets behind the single "Cassini" Nextcloud navigation entry
+        ExApp UI assets behind the single "Zirmeto" Nextcloud navigation entry
         the operator registers when the app is enabled (uiRegistrar in
         exapp.go). AppAPI's embedded top-menu page loads ui/viewer.{js,css}
         through this proxy, and the navigation bar fetches the icon the same
         way, so each path needs a route. The entry renders its SPA directly on
-        the embedded page from cassini-app's embedded build (D-381/D-420); the
+        the embedded page from zirmeto-app's embedded build (D-381/D-420); the
         JS/CSS + icon are USER because every logged-in user sees the entry.
         Admin-only surfaces are gated inside the app — the operator JSON API
         routes above stay ADMIN (the real boundary).

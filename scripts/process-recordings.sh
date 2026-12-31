@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Process all MKV recordings in /mnt/data/cassini/recordings/ into portable
-# .opus files in /mnt/data/cassini/processed/ using the native cassini binary
+# .opus files in /mnt/data/cassini/processed/ using the native zirmeto binary
 # with sherpa-onnx for STT.
 #
 # Set LLM_BASE_URL (any OpenAI-compatible endpoint, hosted or self-hosted) for
@@ -9,12 +9,12 @@
 # Set DEVICE=cuda to use GPU acceleration (default: cpu).
 #
 # Can be run on any host that has ffmpeg, or from inside container 100:
-#   sudo pct exec 100 -- bash /workspace/gocassini/scripts/process-recordings.sh
+#   sudo pct exec 100 -- bash /workspace/zirmeto/scripts/process-recordings.sh
 set -euo pipefail
 
 RECORDINGS_DIR="${RECORDINGS_DIR:-/mnt/data/cassini/recordings}"
 PROCESSED_DIR="${PROCESSED_DIR:-/mnt/data/cassini/processed}"
-CASSINI_BIN="${CASSINI_BIN:-/workspace/gocassini/bin/cassini-bin}"
+CASSINI_BIN="${CASSINI_BIN:-/workspace/zirmeto/bin/zirmeto-bin}"
 DEVICE="${DEVICE:-cpu}"
 CASSINI_LIB_DIR="${CASSINI_LIB_DIR:-$(dirname "$CASSINI_BIN")}"
 

@@ -13,8 +13,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 names=(libonnxruntime_providers_cuda.so libonnxruntime.so libsherpa-onnx-c-api.so)
 
-printf 'int cassini_ok(void) { return 1; }\n' >"$tmp/ok.c"
-printf 'extern int cassini_absent(void);\nint cassini_bad(void) { return cassini_absent(); }\n' >"$tmp/bad.c"
+printf 'int zirmeto_ok(void) { return 1; }\n' >"$tmp/ok.c"
+printf 'extern int zirmeto_absent(void);\nint zirmeto_bad(void) { return zirmeto_absent(); }\n' >"$tmp/bad.c"
 # --no-as-needed keeps libc as a dependency, as every real library has one;
 # ldd reports a library with none as "statically linked".
 cc -shared -fPIC -Wl,--no-as-needed -o "$tmp/ok.so" "$tmp/ok.c" -lc
@@ -72,12 +72,12 @@ done
 expect pass 'complete Sherpa and Cohere bundles' "$tmp/clean" --cohere
 # Load a sibling just as the real CUDA libraries do. The checker must not
 # mask a missing runpath by exporting the whole bundle in LD_LIBRARY_PATH.
-printf 'extern int cassini_ok(void); int cassini_call(void) { return cassini_ok(); }\n' >"$tmp/call.c"
-cp "$tmp/ok.so" "$lib_dir/libcassini_sibling.so"
-cc -shared -fPIC -o "$lib_dir/libggml-cuda.so" "$tmp/call.c" -L"$lib_dir" -lcassini_sibling
+printf 'extern int zirmeto_ok(void); int zirmeto_call(void) { return zirmeto_ok(); }\n' >"$tmp/call.c"
+cp "$tmp/ok.so" "$lib_dir/libzirmeto_sibling.so"
+cc -shared -fPIC -o "$lib_dir/libggml-cuda.so" "$tmp/call.c" -L"$lib_dir" -lzirmeto_sibling
 expect fail 'a sibling without a runpath' "$tmp/clean" --cohere
 # shellcheck disable=SC2016
-cc -shared -fPIC -Wl,-rpath,'$ORIGIN' -o "$lib_dir/libggml-cuda.so" "$tmp/call.c" -L"$lib_dir" -lcassini_sibling
+cc -shared -fPIC -Wl,-rpath,'$ORIGIN' -o "$lib_dir/libggml-cuda.so" "$tmp/call.c" -L"$lib_dir" -lzirmeto_sibling
 expect pass 'a sibling with its own runpath' "$tmp/clean" --cohere
 
 cp "$tmp/bad.so" "$lib_dir/libggml-cuda.so"

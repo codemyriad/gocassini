@@ -29,5 +29,5 @@ if [[ -n "${CASSINI_HARNESS_SEED_PUBLISHED_DIR:-}" ]]; then
 fi
 
 log "Stack is up."
-log "Create a room: $REPO_ROOT/bin/cassini dev room create --name 'Local room'"
+log "Create a room: $REPO_ROOT/bin/zirmeto-nc dev room create --name 'Local room'"
 log "Stream media:  $REPO_ROOT/harness/bin/stream-video.sh --duration 20"
