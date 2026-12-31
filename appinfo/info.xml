@@ -6,7 +6,7 @@
   <summary>Record, transcribe and search Nextcloud Talk meetings on your own hardware.</summary>
   <description><![CDATA[> 🌱 **Early release, feedback welcome.** We run Zirmeto daily on our own Nextcloud, but expect rough edges. Tell us what works and what breaks in [GitHub issues](https://github.com/codemyriad/zirmeto-nc/issues).
 
-> 👀 **Try it first.** Start a call with friends or colleagues on [demo.zirmeto.talk](https://demo.zirmeto.talk), press Record, and explore what was said.
+> 👀 **Try it first.** Start a call with friends or colleagues on [demo.gocassini.com](https://demo.gocassini.com), press Record, and explore what was said.
 
 Nextcloud Talk calls, recorded and transcribed on your own hardware. Build on everything your team says without handing it to a third party.
 
@@ -39,7 +39,7 @@ Nextcloud Talk calls, recorded and transcribed on your own hardware. Build on ev
 
 ## What leaves your server
 
-Recordings and transcripts never leave your hardware. When an administrator installs a transcription model, the server downloads it from `dist.zirmeto.talk`; nothing about your meetings is sent. If you configure a language model, transcript text goes to it for summaries and for questions people ask in the app. Nothing else is sent, and there is no telemetry. [Full privacy note](https://gocassini.com/docs/guides/privacy/).
+Recordings and transcripts never leave your hardware. When an administrator installs a transcription model, the server downloads it from `dist.zirmeto.talk`; nothing about your meetings is sent. If you configure a language model, transcript text goes to it for summaries and for questions people ask in the app. Nothing else is sent, and there is no telemetry. [Full privacy note](https://nextcloud.zirmeto.talk/docs/guides/privacy/).
 
 ## Listen to it in action
 
